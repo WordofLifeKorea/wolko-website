@@ -1,15 +1,17 @@
 /* ── 단추 크기 3단계 (포탈 · 홈페이지 공통, 휴대폰도 같은 크기) ──
-   1단계 주요 동작   36px · 글자 14px  (로그인, 저장, 신청, 확인 같은 화면의 주된 단추)
+   1단계 주요 동작   46px · 글자 15px  (로그인, 저장, 신청, 확인 같은 화면의 주된 단추 — 2026-11-29 후원 페이지 단추 높이를 기본으로, 예전 36px)
    2단계 보통         32px · 글자 13px  (편집 · 인쇄 · 내려받기 · 탭 · 보조 단추)
    3단계 작은 단추·칩 28px · 글자 12px  (거르기 칩, 정렬, 태그, 표 안의 작은 단추)
    모서리는 모두 8px. 페이지마다 따로 정한 크기보다 우선하도록 :root:root 와 !important 를 쓴다.
    새 단추를 만들 때는 아래 목록에 클래스를 더하거나, 마크업에 .wb-1 / .wb-2 / .wb-3 을 붙인다.
    동그란 아이콘 단추 · 달력 칸 · 언어 토글 · 옆 메뉴는 여기에 넣지 않는다(각자 크기를 쓴다). */
 :root {
-  --wb-1-h: 36px; --wb-1-fs: 14px; --wb-1-lh: 20px; --wb-1-px: 16px;
+  --wb-1-h: 46px; --wb-1-fs: 15px; --wb-1-lh: 22px; --wb-1-px: 18px;
   --wb-2-h: 32px; --wb-2-fs: 13px; --wb-2-lh: 18px; --wb-2-px: 12px;
   --wb-3-h: 28px; --wb-3-fs: 12px; --wb-3-lh: 16px; --wb-3-px: 10px;
   --wb-radius: 8px;
+  /* 한 줄 입력칸 높이와, 입력칸 바로 옆에 붙은 단추의 높이 — 1단계를 46px 로 올릴 때 입력칸은 그대로 두었다 */
+  --wb-in-h: 36px; --wb-in-fs: 14px; --wb-in-lh: 20px; --wb-in-px: 16px;
 }
 
 /* 1단계 — 주요 동작
@@ -29,8 +31,6 @@
   .ex-btn:not(.sm, .ex-x), .ex-tab-new,
   /* 일정 */
   .sc-modal-btn, .sc-fab, .car-fab,
-  /* 입력칸(36px) 바로 옆에 붙은 단추는 입력칸과 같은 높이로 */
-  .cal-month-picker .sc-btn, .log-mileage button:not(.log-link), .mat-tools button, .pt-row:has(.pt-in) .pt-btn, li:has(> .pt-rename-in) .pt-btn, .camp-filter-wrap :is(.camp-rename-btn, .camp-manage-btn),
   /* 자료실 */
   .save-resource, .cancel-resource,
   /* ── 홈페이지 ── 쪽마다 머리 그림 아래 큰 단추 · 문의 · 후원 · 신청 */
@@ -49,6 +49,21 @@
   padding-inline: var(--wb-1-px) !important;
   font-size: var(--wb-1-fs) !important;
   line-height: var(--wb-1-lh) !important;
+  border-radius: var(--wb-radius) !important;
+}
+
+/* 입력칸 바로 옆에 붙은 단추 — 입력칸(36px)과 같은 높이. 1 · 2단계보다 세게(:root 넷) 써서 어느 단계에 걸려도 이 크기 */
+:root:root:root:root :is(
+  .cal-month-picker .sc-btn, .log-mileage button:not(.log-link), .mat-tools button, .pt-row:has(.pt-in) .pt-btn, li:has(> .pt-rename-in) .pt-btn, .camp-filter-wrap :is(.camp-rename-btn, .camp-manage-btn)
+) {
+  box-sizing: border-box !important;
+  height: auto !important;
+  min-height: var(--wb-in-h) !important;
+  padding-block: 2px !important;
+  align-content: center;
+  padding-inline: var(--wb-in-px) !important;
+  font-size: var(--wb-in-fs) !important;
+  line-height: var(--wb-in-lh) !important;
   border-radius: var(--wb-radius) !important;
 }
 
@@ -121,7 +136,7 @@
 :root:root .page-header-actions :is(.btn-preview, .btn-logout) { white-space: nowrap; letter-spacing: 0 !important; }
 :root:root .add-resource span[data-t] { font-size: inherit; }
 
-/* ── 입력칸도 주요 단추와 같은 36px ── (한 줄 입력 · 선택 칸 · 국가번호 · 직접 만든 선택 단추)
+/* ── 입력칸은 36px(--wb-in-h) ── (한 줄 입력 · 선택 칸 · 국가번호 · 직접 만든 선택 단추)
    여러 줄 입력(textarea) · 체크 · 라디오 · 파일 · 범위 · 색 입력과 업무관리 화면 안의 칸은 그대로 둔다. */
 :root:root:root :is(
   input:not([type]), input[type="text"], input[type="email"], input[type="password"], input[type="tel"], input[type="url"],
@@ -131,8 +146,8 @@
   .wl-cal-sel, .edit-input, .edit-input-wide, .camper-select, .group-participant-select, .group-participant-input, .teacher-assign-select,
   .camp-role-select, .cm-reg-select, .cm-select, .stage-pct-select) {   /* 달력 머리의 연 · 월 선택, 표 · 명단 안의 촘촘한 편집 칸은 각자 크기 */
   box-sizing: border-box;
-  height: var(--wb-1-h) !important;
-  min-height: var(--wb-1-h) !important;
+  height: var(--wb-in-h) !important;
+  min-height: var(--wb-in-h) !important;
   padding-top: 0 !important;
   padding-bottom: 0 !important;
 }

@@ -636,9 +636,6 @@ const involve = [
 .gv-fund-title { margin-top: 0; font-family: var(--ff-serif); font-size: clamp(24px, 2.2vw, 30px); font-weight: 700; line-height: 1.25; letter-spacing: -.03em; color: var(--gv-navy); }
 .gv-fund-desc { margin-top: 12px; max-width: 62ch; font-size: 15.5px; line-height: 1.85; color: var(--gv-text); }
 .gv-fund-btns { margin-top: 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-/* 사역 후원의 두 단추(정기후원 · 일시후원)는 이 페이지의 가장 중요한 동작이라 사이트 공통 1단계(36px)보다 조금 높게 — 두 단추는 같은 높이.
-   공통 단추 규칙(public/wolko-buttons.css, :root:root:root + !important)보다 세게 써야 적용된다 */
-:root:root:root:root .gv-fund-btns .gv-btn { min-height: 46px !important; font-size: 15px !important; }
 /* 드론 사진은 사람들이 둘러선 원이 통째로 보여야 해서 16:9 (5:2 로 자르면 원의 위아래가 잘린다) */
 .gv-fund-photo { position: relative; margin: 72px 0 0; aspect-ratio: 16 / 9; overflow: hidden; background: #0b1e27; }
 .gv-fund-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
