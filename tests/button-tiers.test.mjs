@@ -8,7 +8,8 @@ const css = readFileSync(new URL('../public/wolko-buttons.css', import.meta.url)
 test('단추 3단계: 46/15 · 32/13 · 28/12, 모서리 8px — 입력칸과 그 옆 단추는 36px', () => {
   assert.match(css, /--wb-1-h: 46px; --wb-1-fs: 15px;/, '1단계 기본은 후원 페이지 단추 높이(2026-11-29)');
   assert.match(css, /--wb-in-h: 36px; --wb-in-fs: 14px;/);
-  assert.match(css, /:root:root:root:root :is\(\n  \.cal-month-picker \.sc-btn,[^\n]*\n\) \{[\s\S]*?min-height: var\(--wb-in-h\) !important;/, '입력칸 옆 단추는 입력칸 높이');
+  assert.match(css, /:root:root:root:root :is\(\n  \.cal-month-picker \.sc-btn,[\s\S]*?\.managers-add button,[\s\S]*?\.ex-tab-new,[\s\S]*?\n\) \{[\s\S]*?min-height: var\(--wb-in-h\) !important;/, '입력칸 옆 단추(자료실 관리자 추가 · 구절 불러오기 · 카운슬러 계정 · 경비 새 리포트 등)는 입력칸 높이');
+  assert.match(css, /\.btn-confirm,   \/\*[^\n]*\n  \.btn-edit-mode/, '표 안의 확정 단추는 옆 단추와 같은 2단계');
   assert.match(css, /--wb-2-h: 32px; --wb-2-fs: 13px;/);
   assert.match(css, /--wb-3-h: 28px; --wb-3-fs: 12px;/);
   assert.match(css, /--wb-radius: 8px;/);

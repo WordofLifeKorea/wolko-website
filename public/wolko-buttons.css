@@ -39,7 +39,7 @@
   .ct-form-btn, .inv-btn, .inv-share button, .rv-rsvp-btn, .rv-share-btn, .ap-btn, .cs-submit, .lo-map-btn, .download-btn, .primary-btn, .ghost-btn, .mt-btn,
   .sa-btn, .tv-save, .tv-btn,
   /* 신청자 관리 · 행사 */
-  .btn-confirm, .account-submit, .account-cancel, .rsvp-add-save, .rsvp-add-cancel
+  .account-submit, .account-cancel, .rsvp-add-save, .rsvp-add-cancel
 ) {
   box-sizing: border-box !important;
   height: auto !important;
@@ -54,7 +54,10 @@
 
 /* 입력칸 바로 옆에 붙은 단추 — 입력칸(36px)과 같은 높이. 1 · 2단계보다 세게(:root 넷) 써서 어느 단계에 걸려도 이 크기 */
 :root:root:root:root :is(
-  .cal-month-picker .sc-btn, .log-mileage button:not(.log-link), .mat-tools button, .pt-row:has(.pt-in) .pt-btn, li:has(> .pt-rename-in) .pt-btn, .camp-filter-wrap :is(.camp-rename-btn, .camp-manage-btn)
+  .cal-month-picker .sc-btn, .log-mileage button:not(.log-link), .mat-tools button, .pt-row:has(.pt-in) .pt-btn, li:has(> .pt-rename-in) .pt-btn, .camp-filter-wrap :is(.camp-rename-btn, .camp-manage-btn),
+  .managers-add button, .tv-verse-ref .tv-btn, .admin-form-grid .field-actions .primary,
+  /* 경비: 새 리포트(옆의 36px 구분 탭과 같은 높이) · 항목 추가 · 합계 막대의 단추는 이 화면의 36px 줄에 맞춘다 */
+  .ex-tab-new, .ex-wrap .ex-btn[data-act="add-row"], .ex-wrap .ex-total-bar .ex-btn
 ) {
   box-sizing: border-box !important;
   height: auto !important;
@@ -88,6 +91,7 @@
   /* 자료실 */
   .add-resource, .delete-resource, .file-btn, .docx-download-button, .notes-trash-toggle, .viewer-notes-toggle, .viewer-annotate-toggle, .note-reply-submit,
   /* 신청자 관리 · 행사 */
+  .btn-confirm,   /* 신청자 · 스태프 표 안의 확정 · 입금 · 수락 — 옆의 되돌리기 · 다시 보내기(2단계)와 같은 크기 */
   .btn-edit-mode, .btn-print, .btn-csv, .btn-team-panel-edit, .btn-staff-secondary, .btn-revert, .btn-cm-add, .trash-restore, .trash-purge,
   .group-notes-toggle, .campus-tab, .events-tab, .events-manage, .events-add,
   /* ── 홈페이지 ── 탭 · 보조 단추 */
