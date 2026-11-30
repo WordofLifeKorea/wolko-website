@@ -85,5 +85,5 @@ test('끝난 행사(감사의 밤)는 요약 카드만 보이고, 카드를 누�
   // 아직 끝나지 않은 행사로 바꾸면 예전처럼 숫자 카드와 명단이 바로 보인다
   vm.runInContext("currentEventId = 'jeju-campus-day'; endedListOpen = false; paintEndedView();", context);
   assert.equal(element('eventSummary').hidden, true); assert.equal(element('eventStats').hidden, false); assert.equal(element('rsvp').hidden, false);
-  assert.match(page, /<button type="button" class="events-summary" id="eventSummary" aria-expanded="false" aria-controls="rsvp" hidden>/);
+  assert.match(page, /<button type="button" class="events-summary" id="eventSummary" aria-expanded="false" aria-controls="rsvp" data-wl-card="summary"[^>]* hidden>/, '요약도 카드라서 명단을 펼치면 꾸미기 단추가 나온다(카드 둘)');
 });

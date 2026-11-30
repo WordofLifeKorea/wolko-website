@@ -67,7 +67,7 @@
       <a class="events-invitation" id="eventInvite" href="/rsvp/thanksgiving/" target="_blank" rel="noopener"><span data-t="viewInvitation">초대장 보기</span><span aria-hidden="true">↗</span></a>
     </section>
     <!-- 끝난 행사: 숫자 두 개 대신 요약 카드 하나 — 누르면 아래 참석자 명단이 열리고 다시 누르면 접힌다 -->
-    <button type="button" class="events-summary" id="eventSummary" aria-expanded="false" aria-controls="rsvp" hidden>
+    <button type="button" class="events-summary" id="eventSummary" aria-expanded="false" aria-controls="rsvp" data-wl-card="summary" data-wl-card-title="행사 요약" data-wl-card-title-en="Event summary" hidden>
       <span class="events-summary-head">
         <span class="events-summary-tag" data-t="eventEnded">행사 종료</span>
         <span class="events-summary-date" id="eventSummaryDate"></span>
@@ -374,6 +374,7 @@
     async function loadRsvpData() {
       const body = document.getElementById('rsvpRegBody');
       const refresh = document.getElementById('rsvpRefresh');
+      const loadingEventId = currentEventId;   // 응답이 늦게 와도, 그 사이 다른 행사로 바꿨으면 그 행사 화면은 건드리지 않는다
       refresh.disabled = true;
       document.getElementById('rsvp').setAttribute('aria-busy', 'true');
       try {
@@ -393,7 +394,7 @@
         paintManageBtn();
         renderRsvpData();
       } catch (e) {
-        if (currentEvent().ended && !endedListOpen) { endedListOpen = true; paintEndedView(); }   // 끝난 행사라도 불러오기 실패 안내와 '다시 불러오기'가 보이게 명단을 연다
+        if (loadingEventId === currentEventId && currentEvent().ended && !endedListOpen) { endedListOpen = true; paintEndedView(); }   // 끝난 행사라도 불러오기 실패 안내와 '다시 불러오기'가 보이게 명단을 연다
         body.innerHTML = `<tr><td colspan="4"><div class="state-box"><p>${t('dataLoadRetry')}</p><button type="button" class="wb-2" onclick="loadRsvpData()" style="margin-top:12px;border:1px solid #d6dee2;background:#fff;cursor:pointer">${adminLang === 'en' ? 'Try again' : '다시 불러오기'}</button></div></td></tr>`;
       } finally {
         refresh.disabled = false;
