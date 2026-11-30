@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=18">
   <link rel="stylesheet" href="/wolko-ui.css?v=6">
-  <link rel="stylesheet" href="/wolkoevents.css?v=9">
+  <link rel="stylesheet" href="/wolkoevents.css?v=10">
   <link rel="stylesheet" href="/wolko-layout.css?v=17">
   <link rel="stylesheet" href="/wolko-site.css?v=13">
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
@@ -66,7 +66,19 @@
       <div><h1 id="eventTitle">감사의 밤</h1><p class="events-description" id="eventDesc">함께할 분들을 확인하고, 감사의 저녁을 준비하세요.</p></div>
       <a class="events-invitation" id="eventInvite" href="/rsvp/thanksgiving/" target="_blank" rel="noopener"><span data-t="viewInvitation">초대장 보기</span><span aria-hidden="true">↗</span></a>
     </section>
-    <section class="events-stats" aria-label="RSVP summary" data-wl-card="stats">
+    <!-- 끝난 행사: 숫자 두 개 대신 요약 카드 하나 — 누르면 아래 참석자 명단이 열리고 다시 누르면 접힌다 -->
+    <button type="button" class="events-summary" id="eventSummary" aria-expanded="false" aria-controls="rsvp" hidden>
+      <span class="events-summary-head">
+        <span class="events-summary-tag" data-t="eventEnded">행사 종료</span>
+        <span class="events-summary-date" id="eventSummaryDate"></span>
+      </span>
+      <span class="events-summary-nums">
+        <span class="events-summary-num"><strong id="sumGuests">—</strong><small data-t="totalGuests">총 참석 인원</small></span>
+        <span class="events-summary-num"><strong id="sumEntries">—</strong><small data-t="totalEntries">신청 건수</small></span>
+      </span>
+      <span class="events-summary-more"><span id="eventSummaryMore">명단 보기</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span>
+    </button>
+    <section class="events-stats" id="eventStats" aria-label="RSVP summary" data-wl-card="stats">
       <div class="events-stat"><span data-t="totalGuests">총 참석 인원</span><strong id="rsvpGuestCount">—</strong><small data-t="includingGuests">동반 참석자 포함</small></div>
       <div class="events-stat"><span data-t="totalEntries">신청 건수</span><strong id="rsvpEntryCount">—</strong><small data-t="latestFirst">최근 신청 순으로 표시</small></div>
     </section>
@@ -146,12 +158,25 @@
 
     // ── 행사 선택 — 감사의 밤 · 제주 캠퍼스데이 ──
     const EVENT_LIST = [
-      { id: 'thanksgiving-night', ko: '감사의 밤', en: 'Night of Thanksgiving', descKo: '함께할 분들을 확인하고, 감사의 저녁을 준비하세요.', descEn: 'See who is joining and prepare an evening of gratitude.', invite: '/rsvp/thanksgiving/' },
+      // ended: 마친 행사 — 처음에는 요약 카드만 보이고, 카드를 누르면 참석자 명단이 열린다(2026-11-30)
+      { id: 'thanksgiving-night', ko: '감사의 밤', en: 'Night of Thanksgiving', descKo: '함께해 주신 분들께 감사드립니다. 요약 카드를 누르면 참석자 명단을 볼 수 있어요.', descEn: 'Thank you to everyone who joined us. Tap the summary card to see the attendee list.', invite: '/rsvp/thanksgiving/',
+        ended: true, dateKo: '2026년 11월 26일(목)', dateEn: 'Thu, Nov 26, 2026' },
       { id: 'jeju-campus-day', ko: '제주 캠퍼스데이', en: 'Jeju Campus Day', descKo: '10월 28일(수) – 31일(토) · 3박 4일 · 제주 월비연수원 — 참석자를 직접 추가하고 명단을 확인하세요.', descEn: 'Oct 28–31 · 3 nights / 4 days · WOLBI Center, Jeju — add attendees and review the list.', invite: '' },
     ];
     let currentEventId = 'thanksgiving-night';
     try { const saved = localStorage.getItem('wolkoEventsCurrent'); if (EVENT_LIST.some(e => e.id === saved)) currentEventId = saved; } catch (e) { /* 기억한 행사가 없으면 첫 행사 */ }
     function currentEvent() { return EVENT_LIST.find(e => e.id === currentEventId) || EVENT_LIST[0]; }
+    let endedListOpen = false;   // 끝난 행사의 명단을 펼쳤는가 — 행사를 바꾸면 다시 접는다
+    function paintEndedView() {
+      const ev = currentEvent(), ended = !!ev.ended, en = adminLang === 'en';
+      const summary = document.getElementById('eventSummary');
+      summary.hidden = !ended;
+      document.getElementById('eventStats').hidden = ended;
+      document.getElementById('rsvp').hidden = ended && !endedListOpen;
+      summary.setAttribute('aria-expanded', String(ended && endedListOpen));   // 화살표 방향도 이 값으로(CSS)
+      document.getElementById('eventSummaryDate').textContent = ended ? (en ? ev.dateEn : ev.dateKo) || '' : '';
+      document.getElementById('eventSummaryMore').textContent = t(endedListOpen ? 'hideList' : 'showList');
+    }
     function renderEventHeader() {
       const ev = currentEvent(), en = adminLang === 'en';
       document.getElementById('eventTitle').textContent = en ? ev.en : ev.ko;
@@ -159,6 +184,7 @@
       const invite = document.getElementById('eventInvite');
       invite.hidden = !ev.invite; if (ev.invite) invite.href = ev.invite;
       document.getElementById('eventSwitch').innerHTML = EVENT_LIST.map(e => `<button type="button" role="tab" class="events-tab${e.id === ev.id ? ' is-active' : ''}" aria-selected="${e.id === ev.id}" data-event="${e.id}">${esc(en ? e.en : e.ko)}</button>`).join('');
+      paintEndedView();
     }
     const ADMIN_T = {
       ko: {
@@ -175,6 +201,7 @@
         trOriginal: '원문', trAuto: '자동 번역', csvDownload: 'CSV 다운로드', csvRsvpFile: 'RSVP_명단', csvNoRsvp: '다운로드할 RSVP 신청이 없습니다.', csvRsvpDone: 'RSVP 명단을 CSV로 저장했습니다.',
         loginFirst: '로그인 후 자동으로 불러옵니다.', dataLoadRetry: '데이터를 불러오지 못했습니다.<br>잠시 후 다시 시도해주세요.',
         noRsvpYet: '아직 참석 신청이 없습니다.',
+        eventEnded: '행사 종료', showList: '참석자 명단 보기', hideList: '명단 접기',
         addBtn: '참석자 추가', addTitle: '참석자 직접 추가', addName: '이름 *', addPhone: '연락처', addEmail: '이메일', addParty: '참석 인원 (본인 포함)', addNotes: '메모', addCancel: '취소', addSave: '추가', addSaving: '추가하는 중…', addNeedName: '이름을 입력해 주세요.', addDone: '참석자를 추가했습니다.', addBadge: '직접 추가',
         manageBtn: '관리', manageDone: '완료', delBtn: '삭제', delConfirm: name => `${name} 님의 신청을 목록에서 삭제할까요? 되돌릴 수 없습니다.`, delDone: '신청을 삭제했습니다.',
       },
@@ -192,6 +219,7 @@
         trOriginal: 'Original', trAuto: 'Auto-translated', csvDownload: 'Export CSV', csvRsvpFile: 'RSVP_List', csvNoRsvp: 'No RSVP entries to download.', csvRsvpDone: 'RSVP list saved as CSV.',
         loginFirst: 'Data will load after login.', dataLoadRetry: 'Could not load data.<br>Please try again shortly.',
         noRsvpYet: 'No RSVPs yet.',
+        eventEnded: 'Event ended', showList: 'Show attendee list', hideList: 'Hide list',
         addBtn: 'Add attendee', addTitle: 'Add an attendee', addName: 'Name *', addPhone: 'Phone', addEmail: 'Email', addParty: 'Party size (including them)', addNotes: 'Notes', addCancel: 'Cancel', addSave: 'Add', addSaving: 'Adding…', addNeedName: 'Please enter a name.', addDone: 'Attendee added.', addBadge: 'Added manually',
         manageBtn: 'Manage', manageDone: 'Done', delBtn: 'Delete', delConfirm: name => `Remove ${name}'s RSVP from the list? This cannot be undone.`, delDone: 'RSVP deleted.',
       },
@@ -272,9 +300,11 @@
       if (!tab || tab.dataset.event === currentEventId) return;
       currentEventId = tab.dataset.event;
       try { localStorage.setItem('wolkoEventsCurrent', currentEventId); } catch (err) { /* 저장 못 해도 이 화면에서는 바뀐다 */ }
-      rsvpEntries = []; document.getElementById('rsvpAddBtn').hidden = true; manageMode = false; paintManageBtn();
+      rsvpEntries = []; document.getElementById('rsvpAddBtn').hidden = true; manageMode = false; paintManageBtn(); endedListOpen = false;
       renderEventHeader(); renderRsvpData(); loadRsvpData();
     });
+
+    document.getElementById('eventSummary').addEventListener('click', () => { endedListOpen = !endedListOpen; paintEndedView(); });
 
     // ── 이벤트 참석 신청(RSVP) ──
     let rsvpEntries = [];
@@ -302,6 +332,8 @@
       const totalGuests = rsvpEntries.reduce((sum, r) => sum + (Number(r.partySize) || 0), 0);
       document.getElementById('rsvpGuestCount').textContent = totalGuests.toLocaleString();
       document.getElementById('rsvpEntryCount').textContent = rsvpEntries.length.toLocaleString();
+      document.getElementById('sumGuests').textContent = totalGuests.toLocaleString();
+      document.getElementById('sumEntries').textContent = rsvpEntries.length.toLocaleString();
       document.getElementById('rsvpTableCount').textContent = adminLang === 'en'
         ? `${sorted.length} of ${rsvpEntries.length} registrations`
         : `전체 ${rsvpEntries.length}건 중 ${sorted.length}건 표시`;

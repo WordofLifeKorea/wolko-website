@@ -70,3 +70,20 @@ test('초대장이 없는 행사(제주 캠퍼스데이)에서는 "초대장 보
   assert.match(page, /invite\.hidden = !ev\.invite/);
   assert.match(css, /\.events-invitation\[hidden\]\s*\{\s*display:\s*none\s*!important/);
 });
+
+test('끝난 행사(감사의 밤)는 요약 카드만 보이고, 카드를 누르면 참석자 명단이 열린다', () => {
+  const { context, element } = setup();
+  vm.runInContext(`rsvpEntries = ${JSON.stringify(entries)}; renderRsvpData();`, context);
+  assert.equal(element('eventSummary').hidden, false, '요약 카드가 보인다');
+  assert.equal(element('eventStats').hidden, true, '숫자 카드 두 개는 숨는다');
+  assert.equal(element('rsvp').hidden, true, '명단은 처음에 접혀 있다');
+  assert.equal(element('sumGuests').textContent, '5'); assert.equal(element('sumEntries').textContent, '2');
+  assert.equal(element('eventSummaryMore').textContent, '참석자 명단 보기');
+  vm.runInContext('endedListOpen = !endedListOpen; paintEndedView();', context);
+  assert.equal(element('rsvp').hidden, false, '카드를 누르면 명단이 열린다');
+  assert.equal(element('eventSummaryMore').textContent, '명단 접기');
+  // 아직 끝나지 않은 행사로 바꾸면 예전처럼 숫자 카드와 명단이 바로 보인다
+  vm.runInContext("currentEventId = 'jeju-campus-day'; endedListOpen = false; paintEndedView();", context);
+  assert.equal(element('eventSummary').hidden, true); assert.equal(element('eventStats').hidden, false); assert.equal(element('rsvp').hidden, false);
+  assert.match(page, /<button type="button" class="events-summary" id="eventSummary" aria-expanded="false" aria-controls="rsvp" hidden>/);
+});
