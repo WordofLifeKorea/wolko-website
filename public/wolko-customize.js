@@ -267,10 +267,16 @@
   var observer = new MutationObserver(function (records) { if (records.some(function (r) { return r.type === 'childList'; })) later(); });
   // 묶음이나 그 위 요소의 hidden · class 가 바뀌면(로그인 뒤 화면이 나타날 때) 다시 입힌다
   var shownWatch = new MutationObserver(function () { if (boxes().some(function (b) { return shown(b) !== b.__wlCzShown; })) later(); });
+  // 카드 자체의 hidden 이 바뀌면(예: 끝난 행사의 명단을 펼치고 접을 때) 다시 입힌다 — 블럭 배치의 자리와 꾸미기 단추(카드 수)를 다시 맞춘다.
+  // 꾸미기에서 숨긴 카드는 hidden 이 아니라 .wl-cz-off 를 쓰므로 여기서 다시 부르지 않는다
+  var cardWatch = new MutationObserver(function (records) {
+    if (records.some(function (r) { var p = r.target.parentElement; return p && p.hasAttribute('data-wl-cards'); })) later();
+  });
   function watch() {
     boxes().forEach(function (box) {
       if (box.__wlCz) return; box.__wlCz = 1;
       observer.observe(box, { childList: true });
+      cardWatch.observe(box, { attributes: true, attributeFilter: ['hidden'], subtree: true });
       for (var el = box; el && el !== document.documentElement; el = el.parentElement) shownWatch.observe(el, { attributes: true, attributeFilter: ['hidden', 'class'] });
     });
   }

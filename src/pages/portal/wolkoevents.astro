@@ -26,7 +26,7 @@
   <link rel="stylesheet" href="/wolko-layout.css?v=17">
   <link rel="stylesheet" href="/wolko-site.css?v=13">
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
-  <script src="/wolko-customize.js?v=4" defer></script>
+  <script src="/wolko-customize.js?v=5" defer></script>
   <script src="/wolko-rail.js?v=56" defer></script>
   <meta name="theme-color" content="#a5482d">
   <script is:inline src="/wolko-session.js?v=2"></script>
@@ -76,7 +76,7 @@
         <span class="events-summary-num"><strong id="sumGuests">—</strong><small data-t="totalGuests">총 참석 인원</small></span>
         <span class="events-summary-num"><strong id="sumEntries">—</strong><small data-t="totalEntries">신청 건수</small></span>
       </span>
-      <span class="events-summary-more"><span id="eventSummaryMore">명단 보기</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span>
+      <span class="events-summary-more"><span id="eventSummaryMore">참석자 명단 보기</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span>
     </button>
     <section class="events-stats" id="eventStats" aria-label="RSVP summary" data-wl-card="stats">
       <div class="events-stat"><span data-t="totalGuests">총 참석 인원</span><strong id="rsvpGuestCount">—</strong><small data-t="includingGuests">동반 참석자 포함</small></div>
@@ -393,6 +393,7 @@
         paintManageBtn();
         renderRsvpData();
       } catch (e) {
+        if (currentEvent().ended && !endedListOpen) { endedListOpen = true; paintEndedView(); }   // 끝난 행사라도 불러오기 실패 안내와 '다시 불러오기'가 보이게 명단을 연다
         body.innerHTML = `<tr><td colspan="4"><div class="state-box"><p>${t('dataLoadRetry')}</p><button type="button" class="wb-2" onclick="loadRsvpData()" style="margin-top:12px;border:1px solid #d6dee2;background:#fff;cursor:pointer">${adminLang === 'en' ? 'Try again' : '다시 불러오기'}</button></div></td></tr>`;
       } finally {
         refresh.disabled = false;
