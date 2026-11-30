@@ -116,11 +116,18 @@
 .events-note-alt b { margin-right: 4px; padding: 1px 6px; border-radius: 999px; background: #f5ebe3; color: #94472e; font-size: 10.5px; font-weight: 800; }
 
 /* ── 끝난 행사의 요약 카드: 누르면 아래 참석자 명단을 펼치고 접는다 ── */
-.events-summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 28px; width: 100%; margin: 0 0 24px; padding: 22px 24px; border: 1px solid #edddcf; border-radius: var(--ws-radius-sm, 8px); background: #faf1e8; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
+.events-cards { display: grid; gap: 16px; margin-bottom: 24px; }
+.events-card { display: grid; gap: 12px; min-width: 0; }
+.events-card-list:empty { display: none; }
+.events-wrap .events-card-list > .table-section { margin: 0; }
+.events-toolbar .events-invitation { margin-top: 6px; }
+.events-summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 28px; width: 100%; margin: 0; padding: 22px 24px; border: 1px solid #edddcf; border-radius: var(--ws-radius-sm, 8px); background: #faf1e8; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
 .events-summary[hidden], .events-stats[hidden], .events-wrap .table-section[hidden] { display: none !important; }
 .events-summary:hover { background: #f6e8db; border-color: #e3c9b5; }
 .events-summary:focus-visible { outline: 2px solid #a5482d; outline-offset: 3px; }
-.events-summary-head { display: grid; gap: 4px; }
+.events-summary-head { display: grid; gap: 6px; min-width: 0; }
+.events-summary-name { color: #39271f; font-size: 19px; font-weight: 800; letter-spacing: -.02em; line-height: 1.3; }
+.events-summary-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; word-break: keep-all; }
 .events-summary-tag { color: #94472e; font-size: 13px; font-weight: 700; }
 .events-summary-date { color: #65554a; font-size: 13px; }
 .events-summary-nums { display: flex; gap: 32px; justify-content: flex-end; }
@@ -131,8 +138,12 @@
 .events-summary-more svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
 .events-summary[aria-expanded="true"] .events-summary-more svg { transform: rotate(180deg); }
 @media (max-width: 640px) {
-  .events-summary { grid-template-columns: minmax(0, 1fr) auto; gap: 14px 16px; padding: 16px; margin-bottom: 18px; }
-  .events-summary-nums { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; gap: 28px; }
+  .events-cards { gap: 12px; margin-bottom: 18px; }
+  .events-summary { grid-template-columns: minmax(0, 1fr) auto; gap: 14px 16px; padding: 16px; }
+  .events-summary-name { font-size: 17px; }
+  .events-summary-head { grid-column: 1 / -1; }   /* 휴대폰: 1줄 행사 이름 · 날짜, 2줄 왼쪽 숫자 · 오른쪽 '명단 보기' */
+  .events-summary-nums { grid-column: 1; grid-row: 2; justify-content: flex-start; gap: 28px; }
+  .events-summary-more { grid-column: 2; grid-row: 2; align-self: end; }
   .events-summary-num { justify-items: start; }
   .events-summary-num strong { font-size: 26px; }
   .events-summary-more { margin-left: 0; }

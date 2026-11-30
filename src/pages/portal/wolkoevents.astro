@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=18">
   <link rel="stylesheet" href="/wolko-ui.css?v=6">
-  <link rel="stylesheet" href="/wolkoevents.css?v=10">
+  <link rel="stylesheet" href="/wolkoevents.css?v=11">
   <link rel="stylesheet" href="/wolko-layout.css?v=17">
   <link rel="stylesheet" href="/wolko-site.css?v=13">
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
@@ -60,33 +60,18 @@
     </div>
   </header>
 
-  <main class="adm-wrap events-wrap" data-wl-cards>
-    <div class="events-switch" id="eventSwitch" role="tablist" aria-label="Events"></div>
+  <main class="adm-wrap events-wrap" id="eventsMain">
     <section class="events-heading">
-      <div><h1 id="eventTitle">감사의 밤</h1><p class="events-description" id="eventDesc">함께할 분들을 확인하고, 감사의 저녁을 준비하세요.</p></div>
-      <a class="events-invitation" id="eventInvite" href="/rsvp/thanksgiving/" target="_blank" rel="noopener"><span data-t="viewInvitation">초대장 보기</span><span aria-hidden="true">↗</span></a>
+      <div><h1 data-t="pageHeading">행사별 참석 현황</h1><p class="events-description" data-t="pageDesc">행사 카드를 누르면 그 행사의 참석자 명단이 열려요.</p></div>
     </section>
-    <!-- 끝난 행사: 숫자 두 개 대신 요약 카드 하나 — 누르면 아래 참석자 명단이 열리고 다시 누르면 접힌다 -->
-    <button type="button" class="events-summary" id="eventSummary" aria-expanded="false" aria-controls="rsvp" data-wl-card="summary" data-wl-card-title="행사 요약" data-wl-card-title-en="Event summary" hidden>
-      <span class="events-summary-head">
-        <span class="events-summary-tag" data-t="eventEnded">행사 종료</span>
-        <span class="events-summary-date" id="eventSummaryDate"></span>
-      </span>
-      <span class="events-summary-nums">
-        <span class="events-summary-num"><strong id="sumGuests">—</strong><small data-t="totalGuests">총 참석 인원</small></span>
-        <span class="events-summary-num"><strong id="sumEntries">—</strong><small data-t="totalEntries">신청 건수</small></span>
-      </span>
-      <span class="events-summary-more"><span id="eventSummaryMore">참석자 명단 보기</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span>
-    </button>
-    <section class="events-stats" id="eventStats" aria-label="RSVP summary" data-wl-card="stats">
-      <div class="events-stat"><span data-t="totalGuests">총 참석 인원</span><strong id="rsvpGuestCount">—</strong><small data-t="includingGuests">동반 참석자 포함</small></div>
-      <div class="events-stat"><span data-t="totalEntries">신청 건수</span><strong id="rsvpEntryCount">—</strong><small data-t="latestFirst">최근 신청 순으로 표시</small></div>
-    </section>
-    <div class="table-section" id="rsvp" data-wl-card>
+    <!-- 행사마다 요약 카드 하나(상태 · 날짜 · 장소 · 총 참석 인원 · 신청 건수) — 누르면 그 카드 아래에 참석자 명단이 열리고, 다시 누르면 접힌다 -->
+    <div class="events-cards" id="eventCards"></div>
+    <div class="table-section" id="rsvp" hidden>
       <div class="table-toolbar events-toolbar">
         <div>
           <h2 class="events-list-title" data-t="rsvpTitle">참석 신청 목록</h2>
           <p class="events-list-count" id="rsvpTableCount" aria-live="polite"></p>
+          <a class="events-invitation" id="eventInvite" href="/rsvp/thanksgiving/" target="_blank" rel="noopener" hidden><span data-t="viewInvitation">초대장 보기</span><span aria-hidden="true">↗</span></a>
         </div>
         <div class="events-actions">
           <label class="events-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="rsvpSearch" type="search" placeholder="이름, 연락처, 메모 검색" aria-label="신청자 검색"></label>
@@ -156,35 +141,60 @@
     // ── Language System ──
     let adminLang = localStorage.getItem('wolkoAdminLang') || 'ko';
 
-    // ── 행사 선택 — 감사의 밤 · 제주 캠퍼스데이 ──
+    // ── 행사 카드 — 행사마다 요약 카드 하나, 누르면 그 카드 아래에 참석자 명단(2026-11-30) ──
+    // ended: 마친 행사('행사 종료'), 아니면 '신청 받는 중'
     const EVENT_LIST = [
-      // ended: 마친 행사 — 처음에는 요약 카드만 보이고, 카드를 누르면 참석자 명단이 열린다(2026-11-30)
-      { id: 'thanksgiving-night', ko: '감사의 밤', en: 'Night of Thanksgiving', descKo: '함께해 주신 분들께 감사드립니다. 요약 카드를 누르면 참석자 명단을 볼 수 있어요.', descEn: 'Thank you to everyone who joined us. Tap the summary card to see the attendee list.', invite: '/rsvp/thanksgiving/',
-        ended: true, dateKo: '2026년 11월 26일(목)', dateEn: 'Thu, Nov 26, 2026' },
-      { id: 'jeju-campus-day', ko: '제주 캠퍼스데이', en: 'Jeju Campus Day', descKo: '10월 28일(수) – 31일(토) · 3박 4일 · 제주 월비연수원 — 참석자를 직접 추가하고 명단을 확인하세요.', descEn: 'Oct 28–31 · 3 nights / 4 days · WOLBI Center, Jeju — add attendees and review the list.', invite: '' },
+      { id: 'thanksgiving-night', ko: '감사의 밤', en: 'Night of Thanksgiving', ended: true, dateKo: '2026년 11월 26일(목)', dateEn: 'Thu, Nov 26, 2026', placeKo: '평택 월코센터', placeEn: 'WOLKO Center, Pyeongtaek', invite: '/rsvp/thanksgiving/' },
+      { id: 'jeju-campus-day', ko: '제주 캠퍼스데이', en: 'Jeju Campus Day', ended: true, dateKo: '2026년 10월 28일(수) – 31일(토)', dateEn: 'Oct 28–31, 2026', placeKo: '제주 월비연수원', placeEn: 'WOLBI Center, Jeju', invite: '' },
     ];
-    let currentEventId = 'thanksgiving-night';
-    try { const saved = localStorage.getItem('wolkoEventsCurrent'); if (EVENT_LIST.some(e => e.id === saved)) currentEventId = saved; } catch (e) { /* 기억한 행사가 없으면 첫 행사 */ }
+    let currentEventId = EVENT_LIST[0].id;   // 명단(검색 · 추가 · 삭제 · CSV)이 가리키는 행사 — 마지막으로 연 카드
+    let openEventId = null;                  // 명단이 열린 카드(없으면 null)
+    const entriesByEvent = {};               // 행사별로 불러온 신청 목록 — 카드의 숫자도 여기서
+    let rsvpEntries = [];                    // 지금 명단(currentEventId)의 신청 목록 — 카드가 처음 그려질 때도 읽으므로 여기서 정한다
     function currentEvent() { return EVENT_LIST.find(e => e.id === currentEventId) || EVENT_LIST[0]; }
-    let endedListOpen = false;   // 끝난 행사의 명단을 펼쳤는가 — 행사를 바꾸면 다시 접는다
-    function paintEndedView() {
-      const ev = currentEvent(), ended = !!ev.ended, en = adminLang === 'en';
-      const summary = document.getElementById('eventSummary');
-      summary.hidden = !ended;
-      document.getElementById('eventStats').hidden = ended;
-      document.getElementById('rsvp').hidden = ended && !endedListOpen;
-      summary.setAttribute('aria-expanded', String(ended && endedListOpen));   // 화살표 방향도 이 값으로(CSS)
-      document.getElementById('eventSummaryDate').textContent = ended ? (en ? ev.dateEn : ev.dateKo) || '' : '';
-      document.getElementById('eventSummaryMore').textContent = t(endedListOpen ? 'hideList' : 'showList');
+    function eventTotals(id) {
+      const list = id === currentEventId ? rsvpEntries : entriesByEvent[id];
+      if (!Array.isArray(list)) return null;
+      return { guests: list.reduce((sum, r) => sum + (Number(r.partySize) || 0), 0), entries: list.length };
     }
-    function renderEventHeader() {
-      const ev = currentEvent(), en = adminLang === 'en';
-      document.getElementById('eventTitle').textContent = en ? ev.en : ev.ko;
-      document.getElementById('eventDesc').textContent = en ? ev.descEn : ev.descKo;
-      const invite = document.getElementById('eventInvite');
+    function paintCardCounts(id) {
+      const tot = eventTotals(id), g = document.getElementById('sumGuests-' + id), n = document.getElementById('sumEntries-' + id);
+      if (g) g.textContent = tot ? tot.guests.toLocaleString() : '—';
+      if (n) n.textContent = tot ? tot.entries.toLocaleString() : '—';
+    }
+    /** 명단 칸을 열린 카드 아래로 옮기고, 카드마다 펼침 상태 · 글자를 맞춘다 */
+    function paintOpenCard() {
+      const rsvp = document.getElementById('rsvp');
+      rsvp.hidden = !openEventId;
+      const slot = openEventId ? document.getElementById('eventSlot-' + openEventId) : document.getElementById('eventsMain');
+      if (slot && slot.appendChild && rsvp.parentElement !== slot) slot.appendChild(rsvp);
+      EVENT_LIST.forEach(e => {
+        const b = document.getElementById('eventToggle-' + e.id), more = document.getElementById('eventMore-' + e.id), open = openEventId === e.id;
+        if (b) b.setAttribute('aria-expanded', String(open));   // 화살표 방향도 이 값으로(CSS)
+        if (more) more.textContent = t(open ? 'hideList' : 'showList');
+      });
+      const ev = currentEvent(), invite = document.getElementById('eventInvite');
       invite.hidden = !ev.invite; if (ev.invite) invite.href = ev.invite;
-      document.getElementById('eventSwitch').innerHTML = EVENT_LIST.map(e => `<button type="button" role="tab" class="events-tab${e.id === ev.id ? ' is-active' : ''}" aria-selected="${e.id === ev.id}" data-event="${e.id}">${esc(en ? e.en : e.ko)}</button>`).join('');
-      paintEndedView();
+    }
+    function renderEventCards() {
+      const en = adminLang === 'en', main = document.getElementById('eventsMain'), rsvp = document.getElementById('rsvp');
+      if (main && main.appendChild && rsvp.parentElement !== main) main.appendChild(rsvp);   // 카드를 다시 그리기 전에 명단 칸을 밖으로 빼 둔다(같이 지워지지 않게)
+      document.getElementById('eventCards').innerHTML = EVENT_LIST.map(e => `<section class="events-card" aria-label="${esc(en ? e.en : e.ko)}">
+        <button type="button" class="events-summary" id="eventToggle-${e.id}" data-event-toggle="${e.id}" aria-expanded="false" aria-controls="rsvp">
+          <span class="events-summary-head">
+            <span class="events-summary-name">${esc(en ? e.en : e.ko)}</span>
+            <span class="events-summary-meta"><span class="events-summary-tag">${esc(t(e.ended ? 'eventEnded' : 'eventOpen'))}</span><span class="events-summary-date">${esc(en ? e.dateEn : e.dateKo)}${(en ? e.placeEn : e.placeKo) ? ' · ' + esc(en ? e.placeEn : e.placeKo) : ''}</span></span>
+          </span>
+          <span class="events-summary-nums">
+            <span class="events-summary-num"><strong id="sumGuests-${e.id}">—</strong><small>${esc(t('totalGuests'))}</small></span>
+            <span class="events-summary-num"><strong id="sumEntries-${e.id}">—</strong><small>${esc(t('totalEntries'))}</small></span>
+          </span>
+          <span class="events-summary-more"><span id="eventMore-${e.id}">${esc(t('showList'))}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span>
+        </button>
+        <div class="events-card-list" id="eventSlot-${e.id}"></div>
+      </section>`).join('');
+      EVENT_LIST.forEach(e => paintCardCounts(e.id));
+      paintOpenCard();
     }
     const ADMIN_T = {
       ko: {
@@ -201,7 +211,8 @@
         trOriginal: '원문', trAuto: '자동 번역', csvDownload: 'CSV 다운로드', csvRsvpFile: 'RSVP_명단', csvNoRsvp: '다운로드할 RSVP 신청이 없습니다.', csvRsvpDone: 'RSVP 명단을 CSV로 저장했습니다.',
         loginFirst: '로그인 후 자동으로 불러옵니다.', dataLoadRetry: '데이터를 불러오지 못했습니다.<br>잠시 후 다시 시도해주세요.',
         noRsvpYet: '아직 참석 신청이 없습니다.',
-        eventEnded: '행사 종료', showList: '참석자 명단 보기', hideList: '명단 접기',
+        eventEnded: '행사 종료', eventOpen: '신청 받는 중', showList: '참석자 명단 보기', hideList: '명단 접기',
+        pageHeading: '행사별 참석 현황', pageDesc: '행사 카드를 누르면 그 행사의 참석자 명단이 열려요.',
         addBtn: '참석자 추가', addTitle: '참석자 직접 추가', addName: '이름 *', addPhone: '연락처', addEmail: '이메일', addParty: '참석 인원 (본인 포함)', addNotes: '메모', addCancel: '취소', addSave: '추가', addSaving: '추가하는 중…', addNeedName: '이름을 입력해 주세요.', addDone: '참석자를 추가했습니다.', addBadge: '직접 추가',
         manageBtn: '관리', manageDone: '완료', delBtn: '삭제', delConfirm: name => `${name} 님의 신청을 목록에서 삭제할까요? 되돌릴 수 없습니다.`, delDone: '신청을 삭제했습니다.',
       },
@@ -219,7 +230,8 @@
         trOriginal: 'Original', trAuto: 'Auto-translated', csvDownload: 'Export CSV', csvRsvpFile: 'RSVP_List', csvNoRsvp: 'No RSVP entries to download.', csvRsvpDone: 'RSVP list saved as CSV.',
         loginFirst: 'Data will load after login.', dataLoadRetry: 'Could not load data.<br>Please try again shortly.',
         noRsvpYet: 'No RSVPs yet.',
-        eventEnded: 'Event ended', showList: 'Show attendee list', hideList: 'Hide list',
+        eventEnded: 'Event ended', eventOpen: 'RSVP open', showList: 'Show attendee list', hideList: 'Hide list',
+        pageHeading: 'Attendance by event', pageDesc: "Tap an event card to open that event's attendee list.",
         addBtn: 'Add attendee', addTitle: 'Add an attendee', addName: 'Name *', addPhone: 'Phone', addEmail: 'Email', addParty: 'Party size (including them)', addNotes: 'Notes', addCancel: 'Cancel', addSave: 'Add', addSaving: 'Adding…', addNeedName: 'Please enter a name.', addDone: 'Attendee added.', addBadge: 'Added manually',
         manageBtn: 'Manage', manageDone: 'Done', delBtn: 'Delete', delConfirm: name => `Remove ${name}'s RSVP from the list? This cannot be undone.`, delDone: 'RSVP deleted.',
       },
@@ -232,7 +244,7 @@
         const v = t(el.dataset.t);
         if (typeof v === 'string') el.textContent = v;
       });
-      renderEventHeader();
+      renderEventCards();
       const search = document.getElementById('rsvpSearch');
       search.placeholder = t('searchPlaceholder');
       search.setAttribute('aria-label', t('searchLabel'));
@@ -295,19 +307,24 @@
       return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${sessionStorage.getItem('wolko-hub-token') || ''}` };
     }
 
-    document.getElementById('eventSwitch').addEventListener('click', e => {
-      const tab = e.target.closest ? e.target.closest('[data-event]') : null;
-      if (!tab || tab.dataset.event === currentEventId) return;
-      currentEventId = tab.dataset.event;
-      try { localStorage.setItem('wolkoEventsCurrent', currentEventId); } catch (err) { /* 저장 못 해도 이 화면에서는 바뀐다 */ }
-      rsvpEntries = []; document.getElementById('rsvpAddBtn').hidden = true; manageMode = false; paintManageBtn(); endedListOpen = false;
-      renderEventHeader(); renderRsvpData(); loadRsvpData();
+    document.getElementById('eventCards').addEventListener('click', e => {
+      const btn = e.target.closest ? e.target.closest('[data-event-toggle]') : null;
+      if (btn) toggleEventCard(btn.dataset.eventToggle);
     });
+    function toggleEventCard(id) {
+      if (openEventId === id) { openEventId = null; paintOpenCard(); return; }
+      openEventId = id;
+      if (currentEventId !== id) {
+        currentEventId = id;
+        rsvpEntries = Array.isArray(entriesByEvent[id]) ? entriesByEvent[id] : [];
+        manageMode = false; paintManageBtn();
+        document.getElementById('rsvpSearch').value = '';
+      }
+      paintOpenCard(); renderRsvpData();
+      if (!Array.isArray(entriesByEvent[id])) loadRsvpData(id);   // 아직 못 불러왔거나 실패했으면 다시(실패 안내는 열린 명단에 보인다)
+    }
 
-    document.getElementById('eventSummary').addEventListener('click', () => { endedListOpen = !endedListOpen; paintEndedView(); });
-
-    // ── 이벤트 참석 신청(RSVP) ──
-    let rsvpEntries = [];
+    // ── 이벤트 참석 신청(RSVP) ── (rsvpEntries 는 행사 카드보다 먼저 위에서 정한다)
     let canDeleteRsvp = false;   // 서버가 관리자·마스터에게만 true 를 준다(삭제 API 도 같은 기준)
     let manageMode = false;      // [관리]를 눌렀을 때만 이름 아래 [삭제]를 보인다
     function paintManageBtn() {
@@ -329,11 +346,7 @@
       const query = document.getElementById('rsvpSearch').value.trim().toLocaleLowerCase();
       const sorted = rsvpEntries.filter(r => [r.name, r.phone, r.email, r.notes, r.tr && r.tr.notes && r.tr.notes.text].some(value => String(value || '').toLocaleLowerCase().includes(query)))
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-      const totalGuests = rsvpEntries.reduce((sum, r) => sum + (Number(r.partySize) || 0), 0);
-      document.getElementById('rsvpGuestCount').textContent = totalGuests.toLocaleString();
-      document.getElementById('rsvpEntryCount').textContent = rsvpEntries.length.toLocaleString();
-      document.getElementById('sumGuests').textContent = totalGuests.toLocaleString();
-      document.getElementById('sumEntries').textContent = rsvpEntries.length.toLocaleString();
+      paintCardCounts(currentEventId);
       document.getElementById('rsvpTableCount').textContent = adminLang === 'en'
         ? `${sorted.length} of ${rsvpEntries.length} registrations`
         : `전체 ${rsvpEntries.length}건 중 ${sorted.length}건 표시`;
@@ -371,10 +384,11 @@
         showToast(t('delDone'), 'success'); await loadRsvpData();
       } catch (error) { btn.disabled = false; showToast(error.message.replace(/<br>/g, ' '), 'error'); }
     });
-    async function loadRsvpData() {
+    /** 행사 하나의 신청 목록을 불러온다 — 카드의 숫자를 고치고, 그 행사가 지금 명단의 행사면 명단도 다시 그린다 */
+    async function loadRsvpData(eventId) {
+      if (typeof eventId !== 'string') eventId = currentEventId;   // 새로고침 · 추가 · 삭제 뒤에는 지금 명단의 행사
       const body = document.getElementById('rsvpRegBody');
       const refresh = document.getElementById('rsvpRefresh');
-      const loadingEventId = currentEventId;   // 응답이 늦게 와도, 그 사이 다른 행사로 바꿨으면 그 행사 화면은 건드리지 않는다
       refresh.disabled = true;
       document.getElementById('rsvp').setAttribute('aria-busy', 'true');
       try {
@@ -382,20 +396,23 @@
         const ctl = typeof AbortController === 'function' ? new AbortController() : null;
         const timer = ctl ? setTimeout(() => ctl.abort(), 20000) : 0;
         let res;
-        try { res = await fetch('/api/rsvp?eventId=' + encodeURIComponent(currentEventId), { headers: authHeaders(), cache: 'no-store', signal: ctl ? ctl.signal : undefined }); }
+        try { res = await fetch('/api/rsvp?eventId=' + encodeURIComponent(eventId), { headers: authHeaders(), cache: 'no-store', signal: ctl ? ctl.signal : undefined }); }
         finally { clearTimeout(timer); }
         if (res.status === 401) { goToHub(); return; }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        rsvpEntries = data.rsvps || [];
+        entriesByEvent[eventId] = data.rsvps || [];
         document.getElementById('rsvpAddBtn').hidden = !data.canAdd;
         canDeleteRsvp = data.canDelete === true;
         if (!canDeleteRsvp) manageMode = false;
         paintManageBtn();
-        renderRsvpData();
+        if (eventId === currentEventId) { rsvpEntries = entriesByEvent[eventId]; renderRsvpData(); }
+        else paintCardCounts(eventId);
       } catch (e) {
-        if (loadingEventId === currentEventId && currentEvent().ended && !endedListOpen) { endedListOpen = true; paintEndedView(); }   // 끝난 행사라도 불러오기 실패 안내와 '다시 불러오기'가 보이게 명단을 연다
-        body.innerHTML = `<tr><td colspan="4"><div class="state-box"><p>${t('dataLoadRetry')}</p><button type="button" class="wb-2" onclick="loadRsvpData()" style="margin-top:12px;border:1px solid #d6dee2;background:#fff;cursor:pointer">${adminLang === 'en' ? 'Try again' : '다시 불러오기'}</button></div></td></tr>`;
+        entriesByEvent[eventId] = null;   // 카드를 열면 다시 불러온다
+        paintCardCounts(eventId);
+        if (eventId !== currentEventId) return;   // 다른 행사의 실패는 지금 명단에 쓰지 않는다
+        body.innerHTML = `<tr><td colspan="4"><div class="state-box"><p>${t('dataLoadRetry')}</p><button type="button" class="wb-2" onclick="loadRsvpData('${eventId}')" style="margin-top:12px;border:1px solid #d6dee2;background:#fff;cursor:pointer">${adminLang === 'en' ? 'Try again' : '다시 불러오기'}</button></div></td></tr>`;
       } finally {
         refresh.disabled = false;
         document.getElementById('rsvp').setAttribute('aria-busy', 'false');
@@ -457,7 +474,7 @@
     if (hubSession) {
       document.getElementById('loginScreen').classList.add('hidden');
       setTimeout(() => { document.getElementById('loginScreen').style.display = 'none'; }, 0);
-      loadRsvpData();
+      EVENT_LIST.forEach(e => loadRsvpData(e.id));   // 카드마다 숫자를 채운다(명단은 카드를 눌렀을 때)
     }
   </script>
 
