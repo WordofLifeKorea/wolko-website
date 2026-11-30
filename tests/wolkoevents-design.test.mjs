@@ -29,7 +29,8 @@ const entries = [
 
 test('event list summarizes guests and renders newest first with escaped notes', () => {
   const { context, element } = setup();
-  vm.runInContext(`rsvpEntries = ${JSON.stringify(entries)}; renderRsvpData();`, context);
+  assert.equal(element('sumGuests-thanksgiving-night').textContent, '—', '불러오기 전에는 0 이 아니라 —');
+  vm.runInContext(`rsvpEntries = ${JSON.stringify(entries)}; entriesByEvent['thanksgiving-night'] = rsvpEntries; renderRsvpData();`, context);
   assert.equal(element('sumGuests-thanksgiving-night').textContent, '5', '지금 명단 행사의 카드에 총 참석 인원');
   assert.equal(element('sumEntries-thanksgiving-night').textContent, '2');
   const html = element('rsvpRegBody').innerHTML;
@@ -41,7 +42,7 @@ test('event list summarizes guests and renders newest first with escaped notes',
 
 test('search filters rows without changing total attendance and supports empty results', () => {
   const { context, element } = setup();
-  vm.runInContext(`rsvpEntries = ${JSON.stringify(entries)};`, context);
+  vm.runInContext(`rsvpEntries = ${JSON.stringify(entries)}; entriesByEvent['thanksgiving-night'] = rsvpEntries;`, context);
   element('rsvpSearch').value = 'thank';
   vm.runInContext('renderRsvpData()', context);
   assert.match(element('rsvpRegBody').innerHTML, /Older/);
@@ -78,6 +79,7 @@ test('행사마다 요약 카드(탭 없이) — 처음에는 명단이 닫혀 �
   assert.equal((cards.match(/data-event-toggle=/g) || []).length, 2);
   assert.match(cards, /행사 종료/); assert.match(cards, /2026년 10월 28일\(수\) – 31일\(토\) · 제주 월비연수원/);
   assert.doesNotMatch(page, /events-tab[^l]|events-switch|eventSwitch/, '행사 고르는 탭은 없다');
+  assert.match(page, /id="eventCards" data-wl-cards=".events-card"/, '행사 카드도 꾸미기(순서 · 숨기기) 대상');
   assert.equal(element('rsvp').hidden, true, '명단은 처음에 닫혀 있다');
   vm.runInContext("entriesByEvent['jeju-campus-day'] = " + JSON.stringify(entries) + "; toggleEventCard('jeju-campus-day');", context);
   assert.equal(vm.runInContext('currentEventId', context), 'jeju-campus-day');

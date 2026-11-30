@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=18">
   <link rel="stylesheet" href="/wolko-ui.css?v=6">
-  <link rel="stylesheet" href="/wolkoevents.css?v=11">
+  <link rel="stylesheet" href="/wolkoevents.css?v=12">
   <link rel="stylesheet" href="/wolko-layout.css?v=17">
   <link rel="stylesheet" href="/wolko-site.css?v=13">
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
@@ -65,7 +65,7 @@
       <div><h1 data-t="pageHeading">행사별 참석 현황</h1><p class="events-description" data-t="pageDesc">행사 카드를 누르면 그 행사의 참석자 명단이 열려요.</p></div>
     </section>
     <!-- 행사마다 요약 카드 하나(상태 · 날짜 · 장소 · 총 참석 인원 · 신청 건수) — 누르면 그 카드 아래에 참석자 명단이 열리고, 다시 누르면 접힌다 -->
-    <div class="events-cards" id="eventCards"></div>
+    <div class="events-cards" id="eventCards" data-wl-cards=".events-card"></div>
     <div class="table-section" id="rsvp" hidden>
       <div class="table-toolbar events-toolbar">
         <div>
@@ -145,7 +145,7 @@
     // ended: 마친 행사('행사 종료'), 아니면 '신청 받는 중'
     const EVENT_LIST = [
       { id: 'thanksgiving-night', ko: '감사의 밤', en: 'Night of Thanksgiving', ended: true, dateKo: '2026년 11월 26일(목)', dateEn: 'Thu, Nov 26, 2026', placeKo: '평택 월코센터', placeEn: 'WOLKO Center, Pyeongtaek', invite: '/rsvp/thanksgiving/' },
-      { id: 'jeju-campus-day', ko: '제주 캠퍼스데이', en: 'Jeju Campus Day', ended: true, dateKo: '2026년 10월 28일(수) – 31일(토)', dateEn: 'Oct 28–31, 2026', placeKo: '제주 월비연수원', placeEn: 'WOLBI Center, Jeju', invite: '' },
+      { id: 'jeju-campus-day', ko: '제주 캠퍼스데이', en: 'Jeju Campus Day', ended: true, dateKo: '2026년 10월 28일(수) – 31일(토)', dateEn: 'Wed–Sat, Oct 28–31, 2026', placeKo: '제주 월비연수원', placeEn: 'WOLBI Center, Jeju', invite: '' },
     ];
     let currentEventId = EVENT_LIST[0].id;   // 명단(검색 · 추가 · 삭제 · CSV)이 가리키는 행사 — 마지막으로 연 카드
     let openEventId = null;                  // 명단이 열린 카드(없으면 null)
@@ -153,8 +153,8 @@
     let rsvpEntries = [];                    // 지금 명단(currentEventId)의 신청 목록 — 카드가 처음 그려질 때도 읽으므로 여기서 정한다
     function currentEvent() { return EVENT_LIST.find(e => e.id === currentEventId) || EVENT_LIST[0]; }
     function eventTotals(id) {
+      if (!Array.isArray(entriesByEvent[id])) return null;   // 아직 못 불러왔거나 실패 — 0 이 아니라 '—'
       const list = id === currentEventId ? rsvpEntries : entriesByEvent[id];
-      if (!Array.isArray(list)) return null;
       return { guests: list.reduce((sum, r) => sum + (Number(r.partySize) || 0), 0), entries: list.length };
     }
     function paintCardCounts(id) {
@@ -179,7 +179,7 @@
     function renderEventCards() {
       const en = adminLang === 'en', main = document.getElementById('eventsMain'), rsvp = document.getElementById('rsvp');
       if (main && main.appendChild && rsvp.parentElement !== main) main.appendChild(rsvp);   // 카드를 다시 그리기 전에 명단 칸을 밖으로 빼 둔다(같이 지워지지 않게)
-      document.getElementById('eventCards').innerHTML = EVENT_LIST.map(e => `<section class="events-card" aria-label="${esc(en ? e.en : e.ko)}">
+      document.getElementById('eventCards').innerHTML = EVENT_LIST.map(e => `<section class="events-card" data-wl-card="ev-${e.id}" data-wl-card-title="${esc(e.ko)}" data-wl-card-title-en="${esc(e.en)}" aria-label="${esc(en ? e.en : e.ko)}">
         <button type="button" class="events-summary" id="eventToggle-${e.id}" data-event-toggle="${e.id}" aria-expanded="false" aria-controls="rsvp">
           <span class="events-summary-head">
             <span class="events-summary-name">${esc(en ? e.en : e.ko)}</span>
@@ -210,7 +210,7 @@
         thParty: '참석 인원', thNotes: '메모', thDate: '신청일시',
         trOriginal: '원문', trAuto: '자동 번역', csvDownload: 'CSV 다운로드', csvRsvpFile: 'RSVP_명단', csvNoRsvp: '다운로드할 RSVP 신청이 없습니다.', csvRsvpDone: 'RSVP 명단을 CSV로 저장했습니다.',
         loginFirst: '로그인 후 자동으로 불러옵니다.', dataLoadRetry: '데이터를 불러오지 못했습니다.<br>잠시 후 다시 시도해주세요.',
-        noRsvpYet: '아직 참석 신청이 없습니다.',
+        noRsvpYet: '아직 참석 신청이 없습니다.', loading: '불러오는 중…',
         eventEnded: '행사 종료', eventOpen: '신청 받는 중', showList: '참석자 명단 보기', hideList: '명단 접기',
         pageHeading: '행사별 참석 현황', pageDesc: '행사 카드를 누르면 그 행사의 참석자 명단이 열려요.',
         addBtn: '참석자 추가', addTitle: '참석자 직접 추가', addName: '이름 *', addPhone: '연락처', addEmail: '이메일', addParty: '참석 인원 (본인 포함)', addNotes: '메모', addCancel: '취소', addSave: '추가', addSaving: '추가하는 중…', addNeedName: '이름을 입력해 주세요.', addDone: '참석자를 추가했습니다.', addBadge: '직접 추가',
@@ -229,7 +229,7 @@
         thParty: 'Party Size', thNotes: 'Notes', thDate: 'Submitted',
         trOriginal: 'Original', trAuto: 'Auto-translated', csvDownload: 'Export CSV', csvRsvpFile: 'RSVP_List', csvNoRsvp: 'No RSVP entries to download.', csvRsvpDone: 'RSVP list saved as CSV.',
         loginFirst: 'Data will load after login.', dataLoadRetry: 'Could not load data.<br>Please try again shortly.',
-        noRsvpYet: 'No RSVPs yet.',
+        noRsvpYet: 'No RSVPs yet.', loading: 'Loading…',
         eventEnded: 'Event ended', eventOpen: 'RSVP open', showList: 'Show attendee list', hideList: 'Hide list',
         pageHeading: 'Attendance by event', pageDesc: "Tap an event card to open that event's attendee list.",
         addBtn: 'Add attendee', addTitle: 'Add an attendee', addName: 'Name *', addPhone: 'Phone', addEmail: 'Email', addParty: 'Party size (including them)', addNotes: 'Notes', addCancel: 'Cancel', addSave: 'Add', addSaving: 'Adding…', addNeedName: 'Please enter a name.', addDone: 'Attendee added.', addBadge: 'Added manually',
@@ -320,8 +320,12 @@
         manageMode = false; paintManageBtn();
         document.getElementById('rsvpSearch').value = '';
       }
-      paintOpenCard(); renderRsvpData();
-      if (!Array.isArray(entriesByEvent[id])) loadRsvpData(id);   // 아직 못 불러왔거나 실패했으면 다시(실패 안내는 열린 명단에 보인다)
+      paintOpenCard();
+      if (Array.isArray(entriesByEvent[id])) { renderRsvpData(); return; }
+      // 아직 못 불러왔거나 실패했으면 다시 — 그동안 '신청 없음' 대신 불러오는 중으로(실패 안내는 열린 명단에 보인다)
+      document.getElementById('rsvpTableCount').textContent = '';
+      document.getElementById('rsvpRegBody').innerHTML = `<tr><td colspan="4"><div class="state-box"><div class="spinner"></div><p>${esc(t('loading'))}</p></div></td></tr>`;
+      loadRsvpData(id);
     }
 
     // ── 이벤트 참석 신청(RSVP) ── (rsvpEntries 는 행사 카드보다 먼저 위에서 정한다)
@@ -377,18 +381,21 @@
       const entry = rsvpEntries.find(r => r.rsvpId === btn.dataset.del);
       if (!entry || !confirm(t('delConfirm')(entry.name))) return;
       btn.disabled = true;
+      const delEventId = currentEventId;   // 지우는 동안 다른 카드를 열어도, 지운 행사의 목록 · 숫자를 다시 불러온다
       try {
-        const res = await fetch(`/api/rsvp?eventId=${encodeURIComponent(currentEventId)}&rsvpId=${encodeURIComponent(entry.rsvpId)}`, { method: 'DELETE', headers: authHeaders() });
+        const res = await fetch(`/api/rsvp?eventId=${encodeURIComponent(delEventId)}&rsvpId=${encodeURIComponent(entry.rsvpId)}`, { method: 'DELETE', headers: authHeaders() });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(body.error || t('dataLoadRetry'));
-        showToast(t('delDone'), 'success'); await loadRsvpData();
+        showToast(t('delDone'), 'success'); await loadRsvpData(delEventId);
       } catch (error) { btn.disabled = false; showToast(error.message.replace(/<br>/g, ' '), 'error'); }
     });
     /** 행사 하나의 신청 목록을 불러온다 — 카드의 숫자를 고치고, 그 행사가 지금 명단의 행사면 명단도 다시 그린다 */
+    let loadsInFlight = 0;   // 처음에 행사마다 함께 불러오므로, 모두 끝났을 때만 새로고침 단추 · aria-busy 를 푼다
     async function loadRsvpData(eventId) {
-      if (typeof eventId !== 'string') eventId = currentEventId;   // 새로고침 · 추가 · 삭제 뒤에는 지금 명단의 행사
+      if (typeof eventId !== 'string') eventId = currentEventId;   // 새로고침 뒤에는 지금 명단의 행사
       const body = document.getElementById('rsvpRegBody');
       const refresh = document.getElementById('rsvpRefresh');
+      loadsInFlight++;
       refresh.disabled = true;
       document.getElementById('rsvp').setAttribute('aria-busy', 'true');
       try {
@@ -414,8 +421,8 @@
         if (eventId !== currentEventId) return;   // 다른 행사의 실패는 지금 명단에 쓰지 않는다
         body.innerHTML = `<tr><td colspan="4"><div class="state-box"><p>${t('dataLoadRetry')}</p><button type="button" class="wb-2" onclick="loadRsvpData('${eventId}')" style="margin-top:12px;border:1px solid #d6dee2;background:#fff;cursor:pointer">${adminLang === 'en' ? 'Try again' : '다시 불러오기'}</button></div></td></tr>`;
       } finally {
-        refresh.disabled = false;
-        document.getElementById('rsvp').setAttribute('aria-busy', 'false');
+        loadsInFlight = Math.max(0, loadsInFlight - 1);
+        if (!loadsInFlight) { refresh.disabled = false; document.getElementById('rsvp').setAttribute('aria-busy', 'false'); }
       }
     }
 
@@ -458,12 +465,13 @@
       const name = document.getElementById('addName').value.trim();
       if (!name) { err.textContent = t('addNeedName'); return; }
       err.textContent = ''; save.disabled = true; save.textContent = t('addSaving');
+      const addEventId = currentEventId;
       try {
-        const res = await fetch('/api/rsvp-manual', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId: currentEventId, name, phone: document.getElementById('addPhone').value, email: document.getElementById('addEmail').value, partySize: document.getElementById('addParty').value, notes: document.getElementById('addNotes').value }) });
+        const res = await fetch('/api/rsvp-manual', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId: addEventId, name, phone: document.getElementById('addPhone').value, email: document.getElementById('addEmail').value, partySize: document.getElementById('addParty').value, notes: document.getElementById('addNotes').value }) });
         const body = await res.json().catch(() => ({}));
         if (res.status === 401) { goToHub(); return; }
         if (!res.ok) throw new Error(body.error || t('dataLoadRetry'));
-        closeRsvpAdd(); showToast(t('addDone'), 'success'); await loadRsvpData();
+        closeRsvpAdd(); showToast(t('addDone'), 'success'); await loadRsvpData(addEventId);
       } catch (error) { err.textContent = error.message; }
       save.disabled = false; save.textContent = t('addSave');
     });
