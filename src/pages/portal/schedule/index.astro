@@ -74,7 +74,7 @@
     .sc-layout { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:18px; align-items:start; margin-bottom:16px; }
     .sc-day-panel { position:sticky; top:84px; min-width:0; padding:14px; border-radius: var(--ws-radius-sm, 8px); border:1px solid var(--border); background:#fff; max-height:calc(100vh - 108px); overflow:auto; }
     .sc-day-panel .sc-selected-date-bar { margin-bottom:12px; }
-    .sc-day-panel .sc-selected-date-bar button { display:none; }
+    .sc-day-panel .sc-selected-date-bar .sc-day-close { display:none; }
     .sc-day-panel .sc-empty { padding:36px 12px; }
     @media (max-width:1100px) {
       .sc-layout { grid-template-columns:1fr; }
@@ -162,6 +162,12 @@
       font:700 11px/1 var(--body); cursor:pointer;
     }
     .sc-selected-date-bar button:hover { color:var(--blue); }
+    .sc-selected-date-bar span#selectedDateLabel { flex:1 1 auto; min-width:0; }
+    .sc-selected-date-bar .sc-day-add { display:inline-flex; align-items:center; gap:6px; margin-left:10px; border:1px solid var(--blue); background:var(--blue); color:#fff; font-weight:700; }
+    .sc-selected-date-bar .sc-day-add:hover { background:#003d52; border-color:#003d52; color:#fff; }
+    .sc-selected-date-bar .sc-day-add span { font:inherit; color:inherit; }
+    .sc-selected-date-bar .sc-day-add.hidden { display:none; }
+    .sc-selected-date-bar .sc-day-close { margin-left:8px; }
 
     .sc-cal-legend { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin:0 0 12px; font:600 12.5px/1.4 var(--body); color:var(--mid); }
     .sc-cal-legend label { display:inline-flex; align-items:center; gap:7px; cursor:pointer; }
@@ -193,14 +199,6 @@
 
     .sc-loading { text-align:center; padding:40px 0; color:var(--light); font-size:12.5px; }
 
-    /* ── FAB(새 일정 등록) ── */
-    .sc-fab {
-      position:fixed; right:20px; bottom:24px; z-index:25; display:inline-flex; align-items:center; gap:8px;
-      padding:14px 20px; border-radius: var(--ws-radius-sm, 8px); border:none; background:var(--blue); color:#fff;
-      font:800 13.5px/1 var(--body); cursor:pointer; box-shadow:0 10px 26px rgba(0,79,104,.35); transition:transform .12s;
-    }
-    .sc-fab:hover { transform:translateY(-1px); }
-    .sc-fab:active { transform:scale(.97); }
 
     /* ── 등록/수정 모달 ── */
     .sc-modal-overlay {
@@ -269,8 +267,6 @@
       .cal-timed-dot { width:5px; height:5px; }
       .cal-more-cell { margin:1px; padding:2px 4px; font-size:8.5px; }
 
-      .sc-fab { right:14px; bottom:16px; padding:12px 16px; font-size:12.5px; }
-      .sc-fab svg { width:13px; height:13px; }
 
       .sc-field-row { grid-template-columns:1fr; gap:0; }
       .sc-modal { padding:16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
@@ -358,12 +354,6 @@
   </header>
 
   <div class="sc-wrap">
-    <div class="wl-page-actions">
-      <button class="sc-fab hidden" id="fabBtn" onclick="openCreateModal()">
-          <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M7.5 1v13M1 7.5h13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <span data-t="newEvent">새 일정</span>
-        </button>
-    </div>
     <!-- 포탈 로그인 필요 안내 -->
     <div class="sc-notice-card hidden" id="loginNotice">
       <p data-t="loginRequiredDesc">이 페이지를 보려면 먼저 포탈에 로그인해 주세요.</p>
@@ -397,7 +387,12 @@
         <aside class="sc-day-panel" id="dayPanel" aria-live="polite">
           <div class="sc-selected-date-bar hidden" id="selectedDateBar">
             <span id="selectedDateLabel"></span>
-            <button type="button" onclick="clearSelectedDate()" data-t="clearDate">닫기</button>
+            <!-- 일정 추가는 위쪽 '새 일정' 단추 대신, 날짜를 고른 뒤 그날 막대에서(2026-11-30) — 고른 날짜가 시작 · 끝 날짜로 들어간다 -->
+            <button type="button" class="sc-day-add wb-2 hidden" id="dayAddBtn" onclick="openCreateModal()">
+              <svg width="12" height="12" viewBox="0 0 15 15" fill="none" aria-hidden="true"><path d="M7.5 1v13M1 7.5h13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <span data-t="addOnDay">일정 추가</span>
+            </button>
+            <button type="button" class="sc-day-close" onclick="clearSelectedDate()" data-t="clearDate">닫기</button>
           </div>
           <div id="agendaContainer"></div>
         </aside>
@@ -475,10 +470,10 @@
         goToHubBtn: '포탈로 이동',
         today: '오늘',
         jumpBtn: '이동',
-        clearDate: '닫기',
+        clearDate: '닫기', addOnDay: '일정 추가',
         loading: '불러오는 중…',
         allDay: '종일',
-        selectDayHint: '날짜를 클릭하면 그날의 일정이 여기에 표시됩니다.',
+        selectDayHint: '날짜를 누르면 그날의 일정이 여기에 표시되고, 그날에 일정을 추가할 수 있어요.',
         emptyDay: '이 날짜에는 일정이 없습니다.',
         loadError: '캘린더를 불러오지 못했습니다.',
         mainCalendar: '월코 캘린더', calendarError: '불러오지 못함', readOnlyNote: '보기 전용',
@@ -511,10 +506,10 @@
         goToHubBtn: 'Go to Portal',
         today: 'Today',
         jumpBtn: 'Go',
-        clearDate: 'Close',
+        clearDate: 'Close', addOnDay: 'Add event',
         loading: 'Loading…',
         allDay: 'All day',
-        selectDayHint: 'Click a date to see that day\'s schedule here.',
+        selectDayHint: 'Click a date to see that day\'s schedule here and add an event on that day.',
         emptyDay: 'No events on this date.',
         loadError: 'Could not load the calendar.',
         mainCalendar: 'WOLKO Calendar', calendarError: 'could not load', readOnlyNote: 'View only',
@@ -1079,7 +1074,7 @@
     const hubSession = hubToken ? parseHubToken(hubToken) : null;
     if (hubSession) {
       canWrite = hubSession.role === 'admin' || hubSession.role === 'master';
-      $('fabBtn').classList.toggle('hidden', !canWrite);
+      $('dayAddBtn').classList.toggle('hidden', !canWrite);   // 일정 추가는 관리자 · 마스터만(예전 '새 일정' 단추와 같은 기준)
       $('calendarBody').classList.remove('hidden');
       loadEvents();
     } else {
