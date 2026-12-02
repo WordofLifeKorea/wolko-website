@@ -37,3 +37,12 @@ test('한 쪽씩 보기: ↑↓ 는 쪽을 넘기지 않고, 태블릿은 손가
   assert.match(src, /:global\(#flipbook-container\.fb-single #spread-viewport\) \{ touch-action: pan-y; \}/);
   assert.doesNotMatch(src, /zin\.disabled|zout\.disabled/, '지금 방식 단추는 꺼 두지 않고 눌린 모양(aria-pressed)으로');
 });
+
+test('영상 선교보고: 맨 위 영상은 누를 때만 유튜브를 불러온다', () => {
+  assert.match(src, /id: '4RT941QL8_0'/);
+  const video = src.indexOf('<section class="video-section"'), archive = src.indexOf('{/* Archive — Year / Quarter Grid */}');
+  assert.ok(video > 0 && video < archive, '소식지 모음 위에 있다');
+  assert.doesNotMatch(src.slice(video, src.indexOf('</section>', video)), /<iframe/, '처음에는 사진만 — iframe 은 누른 뒤에 넣는다');
+  assert.match(src, /var box = document\.getElementById\('mrVideo'\);/);
+  assert.match(src, /<span class="wl-ko">영상 재생: \{FEATURED_VIDEO\.title_ko\}/);
+});

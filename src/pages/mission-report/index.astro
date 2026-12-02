@@ -13,6 +13,15 @@ try {
 
 const latestReport = reports[0] ?? null;
 
+// 영상 선교보고 — 맨 위에 보이는 영상 하나. 바꿀 때는 유튜브 영상 번호(youtu.be/ 뒤)와 제목만 고친다
+const FEATURED_VIDEO = {
+  id: '4RT941QL8_0',
+  title_ko: '함께 심은 한 해', sub_ko: '2026 월코 한 해 이야기',
+  title_en: 'A Year We Planted Together', sub_en: 'WOLKO 2026 Year in Review',
+  desc_ko: '2026년 한 해 동안 월코가 함께 걸어온 이야기를 영상에 담았어요.',
+  desc_en: 'The story of WOLKO’s 2026, told in one short video.',
+};
+
 // Group reports by year → quarter
 const byYear: Record<string, Record<string, any>> = {};
 for (const r of reports) {
@@ -56,6 +65,31 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
   /* 작은 표시 — 앞에 가는 선 */
   .mr-eyebrow { display: flex; align-items: center; gap: 12px; color: var(--c-deep); font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
   .mr-eyebrow::before { content: ''; width: 28px; height: 1px; background: currentColor; flex: none; }
+
+  /* ── 영상 선교보고: 왼쪽 글 · 오른쪽 16:9 영상(누르면 재생) ── */
+  .video-section { padding: 104px 0 96px; background: var(--c-soft); border-bottom: 1px solid var(--c-line); }
+  .video-inner { width: min(1200px, calc(100% - 48px)); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: center; }
+  .video-title { margin-top: 20px; font-family: var(--ff-serif); font-size: clamp(30px, 3.4vw, 46px); font-weight: 700; line-height: 1.22; letter-spacing: -.03em; color: var(--c-navy); }
+  .video-sub { margin-top: 10px; font-size: 17px; font-weight: 700; color: var(--c-deep); }
+  .video-desc { margin-top: 20px; max-width: 34em; font-size: 16px; line-height: 1.75; color: var(--c-text, #34495a); word-break: keep-all; }
+  .mr-video { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #0b1e27; box-shadow: 0 10px 30px rgba(11,36,48,.14); }
+  .mr-video :global(iframe) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  .mr-video-poster { position: absolute; inset: 0; display: block; width: 100%; height: 100%; min-height: 0 !important; padding: 0 !important; border: 0; border-radius: 0; background: #0b1e27; cursor: pointer; }
+  .mr-video-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s cubic-bezier(.2,.7,.2,1); }
+  /* 재생 단추는 왼쪽 아래 — 영상 첫 화면 가운데의 글(제목·로고)을 가리지 않게 */
+  .mr-video-play { position: absolute; left: 24px; bottom: 24px; height: 48px; padding: 0 20px 0 16px; display: inline-flex; align-items: center; gap: 10px; background: #fff; color: var(--c-deep); font-size: 15px; font-weight: 700; transition: background-color .2s; }
+  .mr-video-play svg { width: 20px; height: 20px; flex: none; fill: var(--c-deep); }
+  .mr-video-poster:hover img { transform: scale(1.02); }
+  .mr-video-poster:hover .mr-video-play { background: #e8f1f4; }
+  .mr-video-poster:focus-visible { outline: 3px solid var(--c-deep); outline-offset: 3px; }
+  @media (max-width: 980px) { .video-inner { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
+  @media (max-width: 740px) {
+    .video-section { padding: 64px 0 56px; }
+    .video-inner { width: calc(100% - 40px); }
+    .mr-video-play { left: 14px; bottom: 14px; height: 42px; padding: 0 16px 0 12px; font-size: 14px; }
+    .mr-video-play svg { width: 18px; height: 18px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .mr-video-poster img, .mr-video-play { transition: none; } }
 
   /* ── 소식지 모음: 연도 선택 + 호별 표지 ── */
   .archive-section { padding: 112px 0 96px; background: var(--c-white); }
@@ -419,6 +453,27 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
 
 <div class="mr-page">
 
+{/* 영상 선교보고 — 사진을 누르면 그 자리에 유튜브 영상을 넣고 바로 재생(누르기 전에는 유튜브를 불러오지 않는다) */}
+<section class="video-section" aria-labelledby="mrVideoTitle">
+  <div class="video-inner">
+    <div class="video-text">
+      <p class="mr-eyebrow"><span class="wl-ko">영상 선교보고</span><span class="wl-en">Video Report</span></p>
+      <h2 class="video-title" id="mrVideoTitle">
+        <span class="wl-ko">{FEATURED_VIDEO.title_ko}</span><span class="wl-en">{FEATURED_VIDEO.title_en}</span>
+      </h2>
+      <p class="video-sub"><span class="wl-ko">{FEATURED_VIDEO.sub_ko}</span><span class="wl-en">{FEATURED_VIDEO.sub_en}</span></p>
+      <p class="video-desc"><span class="wl-ko">{FEATURED_VIDEO.desc_ko}</span><span class="wl-en">{FEATURED_VIDEO.desc_en}</span></p>
+    </div>
+    <div class="mr-video" id="mrVideo" data-src={`https://www.youtube.com/embed/${FEATURED_VIDEO.id}?autoplay=1&rel=0&hl=ko&cc_lang_pref=ko`} data-title={`${FEATURED_VIDEO.title_ko} | ${FEATURED_VIDEO.sub_ko}`}>
+      <button type="button" class="mr-video-poster">
+        <img src={`https://i.ytimg.com/vi/${FEATURED_VIDEO.id}/maxresdefault.jpg`} alt="" loading="lazy" decoding="async">
+        <span class="mr-video-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span class="wl-ko">영상 보기</span><span class="wl-en">Watch</span></span>
+        <span class="mr-sr"><span class="wl-ko">영상 재생: {FEATURED_VIDEO.title_ko} — {FEATURED_VIDEO.sub_ko}</span><span class="wl-en">Play video: {FEATURED_VIDEO.title_en} — {FEATURED_VIDEO.sub_en}</span></span>
+      </button>
+    </div>
+  </div>
+</section>
+
 {/* Archive — Year / Quarter Grid */}
 {reports.length > 0 && (
   <section class="archive-section">
@@ -621,6 +676,26 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
 </section>
 
 </div><!-- /.mr-page -->
+
+<script is:inline>
+/* 영상 선교보고: 사진을 누르면 그 자리에 유튜브 영상을 넣고 바로 재생 */
+(function () {
+  var box = document.getElementById('mrVideo');
+  var poster = box && box.querySelector('.mr-video-poster');
+  if (!box || !poster) return;
+  poster.addEventListener('click', function () {
+    var frame = document.createElement('iframe');
+    frame.src = box.getAttribute('data-src') || '';
+    frame.title = box.getAttribute('data-title') || 'WOLKO';
+    frame.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+    frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    frame.setAttribute('allowfullscreen', '');
+    while (box.firstChild) box.removeChild(box.firstChild);
+    box.appendChild(frame);
+    frame.focus();
+  });
+})();
+</script>
 
 <script is:inline>
   // 빈 분기 글: 지난 분기는 '발행되지 않았습니다', 지금 진행 중이거나 아직 오지 않은 분기는 '아직 발행 전'.
