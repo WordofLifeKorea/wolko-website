@@ -167,6 +167,15 @@
 @media (max-width: 760px) { .gs-ce-top { grid-template-columns: minmax(0, 1fr) 34px; } .gs-ce-top .gs-ce-event, .gs-ce-top .gs-ce-date { grid-column: 1 / -1; } }
 
 .gs-sec-note { padding: 10px 18px 0; }
+/* 캠프·전도 행사 칸 아래 — 어느 교회 · 어떤 캠프(행사)였는지 (선택) */
+.gs-tag { display: grid; gap: 8px; padding: 12px 18px 14px; border-top: 1px solid #edf3f5; background: #f9fcfd; }
+.gs-tag-q { margin: 0; color: var(--ink); font-size: 13.5px; font-weight: 800; }
+.gs-tag-inputs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.gs-tag-inputs input { box-sizing: border-box; width: 100%; min-width: 0; height: 34px !important; min-height: 34px !important; padding: 0 10px; border: 1px solid #bfd5de; border-radius: var(--ws-radius-sm, 8px); background: #fff; color: var(--ink); font: inherit; font-size: 14px; }
+.gs-tag-inputs input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px #e5f4f3; outline: none; }
+@media (max-width: 560px) { .gs-tag-inputs { grid-template-columns: minmax(0, 1fr); } }
+.gs-rep-where { flex: none; width: 100%; color: var(--ink, #102936); font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.gs-rep-where span { margin-right: 6px; color: var(--muted); font-weight: 700; }
 .gs-step-sm { margin-left: 0; justify-content: flex-end; }
 .gs-step-sm b { min-width: 34px; text-align: center; font-variant-numeric: tabular-nums; }
 #campAuto .gs-ce-hint { margin: 0 0 10px; }

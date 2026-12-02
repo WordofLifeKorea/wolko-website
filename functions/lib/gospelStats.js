@@ -263,6 +263,25 @@ export function cleanChurchEntries(raw) {
   return out;
 }
 
+/* ───────── 캠프·전도 행사 칸의 "어느 교회 · 어떤 캠프(행사)" (선택) ─────────
+ * 보고 한 건 안의 sectionTags: { camps?: { church, name }, events?: { church, name } } — 숫자를 어디서 센 것인지 구분하는 글.
+ * 숫자 합계에는 영향이 없다. 보고자 본인과 마스터·관리자(제출 현황 · 엑셀)만 본다.
+ */
+export const TAG_SECTIONS = ['camps', 'events'];
+export function cleanSectionTags(raw, allowedSections = TAG_SECTIONS) {
+  const out = {};
+  for (const sec of TAG_SECTIONS) {
+    if (!allowedSections.includes(sec)) continue;          // 이 사람이 쓸 수 없는 구역의 글은 버린다
+    const church = cleanText(raw?.[sec]?.church, 80), name = cleanText(raw?.[sec]?.name, 80);
+    if (church || name) out[sec] = { church, name };
+  }
+  return out;
+}
+/** 쓸 수 있는 항목 id → 그 항목이 들어 있는 구역 id */
+export const sectionsOfFields = ids => GOSPEL_SECTIONS.filter(sec => sec.fields.some(f => ids.includes(f.id))).map(sec => sec.id);
+/** "교회 · 이름" 한 줄 (엑셀·목록용) */
+export const tagText = tag => [tag?.church, tag?.name].filter(Boolean).join(' · ');
+
 /** 합계 화면용 — 메모·보고자 없이 행사 목록만(위치는 탭 거르기에 쓴다) */
 export function churchEvents(reports) {
   const out = [];

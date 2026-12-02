@@ -1,0 +1,81 @@
+// 복음 통계 — 캠프·전도 행사 칸 아래 "어느 교회 · 어떤 캠프(행사)" (선택) 칸
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as H from '../functions/lib/hubAccounts.js';
+import * as G from '../functions/api/portal/gospel-stats.js';
+import { cleanSectionTags, sectionsOfFields, allowedFieldIds, tagText, reportMonth } from '../functions/lib/gospelStats.js';
+import { buildGospelXlsx } from '../functions/lib/gospelReport.js';
+
+function setup() {
+  const store = new Map();
+  const kv = {
+    async get(k, t) { const v = store.get(k); if (v == null) return null; return t === 'json' ? JSON.parse(v) : v; },
+    async put(k, v) { store.set(k, v); },
+    async delete(k) { store.delete(k); },
+    async list({ prefix }) { return { keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true }; },
+  };
+  const env = { CAMP_KV: kv, ADMIN_PASSWORD: 'secret' };
+  const acc = (email, role = 'counselor', extra = {}) => kv.put(`hub:account:${email}`, JSON.stringify({ email, name: email.split('@')[0], role, status: 'approved', ...extra }));
+  const call = async (method, who, { query = '', body } = {}) => {
+    const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await H.createHubSessionToken('secret', who[0], who[1]) };
+    const request = new Request(`https://t.co/api/portal/gospel-stats${query}`, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const res = await (method === 'GET' ? G.onRequestGet : G.onRequestPost)({ env, request });
+    return { status: res.status, ...(await res.json()) };
+  };
+  return { store, acc, call };
+}
+const month = reportMonth();
+
+test('정리: 쓸 수 있는 구역만, 빈 칸은 빼고, 80자까지', () => {
+  const raw = { camps: { church: '  하늘땅교회 ', name: '겨울 수련회' }, events: { church: '', name: '' }, personal: { church: 'x' } };
+  assert.deepEqual(cleanSectionTags(raw), { camps: { church: '하늘땅교회', name: '겨울 수련회' } });
+  assert.deepEqual(cleanSectionTags(raw, ['events']), {}, '캠프를 쓸 수 없으면 캠프 글은 버린다');
+  assert.equal(cleanSectionTags({ events: { name: 'a'.repeat(200) } }).events.name.length, 80);
+  assert.deepEqual(cleanSectionTags(null), {});
+  assert.equal(tagText({ church: 'A교회', name: '' }), 'A교회');
+  assert.equal(tagText({ church: 'A교회', name: '집회' }), 'A교회 · 집회');
+});
+
+test('구역 권한: 평택 일반은 개인 전도만, 제주 멤버는 전도 행사까지, 담당자는 캠프까지', () => {
+  assert.deepEqual(sectionsOfFields(allowedFieldIds('individual', false, false)), ['personal']);
+  assert.deepEqual(sectionsOfFields(allowedFieldIds('individual', false, true)), ['personal', 'events']);
+  assert.deepEqual(sectionsOfFields(allowedFieldIds('individual', true, true)), ['personal', 'camps', 'events']);
+});
+
+test('저장 → 내 보고에 남고, 마스터 제출 현황에 보고자와 함께 보인다. 쓸 수 없는 구역 글은 버린다', async () => {
+  const t = setup();
+  await t.acc('admin@wolko.org', 'master'); await t.acc('jeju@wol.org', 'counselor', { campus: 'jeju' }); await t.acc('pt@wol.org', 'counselor', { campus: 'wolko' });
+  const tags = { camps: { church: '하늘땅교회', name: '겨울 캠프' }, events: { church: '제주중앙교회', name: '전도 집회' } };
+  const r1 = await t.call('POST', ['jeju@wol.org', 'counselor'], { body: { month, scope: 'individual', location: 'jeju', values: { eeAttendance: 40 }, sectionTags: tags } });
+  assert.equal(r1.status, 200);
+  assert.deepEqual(r1.report.sectionTags, { events: { church: '제주중앙교회', name: '전도 집회' } }, '제주 멤버는 캠프 칸을 못 쓰므로 캠프 글은 버린다');
+  const r2 = await t.call('POST', ['pt@wol.org', 'counselor'], { body: { month, scope: 'individual', location: 'mainland', values: { evangelism: 3 }, sectionTags: tags } });
+  assert.deepEqual(r2.report.sectionTags, {}, '평택 일반 멤버는 개인 전도만');
+  const mine = await t.call('GET', ['jeju@wol.org', 'counselor'], { query: `?month=${month}` });
+  assert.deepEqual(mine.mine[0].sectionTags, r1.report.sectionTags, '다시 열면 적은 글이 채워진다');
+  assert.equal(mine.submission, undefined, '일반 계정은 제출 현황을 못 본다');
+  const m = await t.call('GET', ['admin@wolko.org', 'master'], { query: `?month=${month}` });
+  const row = m.submission.reports.find(r => r.email === 'jeju@wol.org');
+  assert.equal(row.name, 'jeju');
+  assert.deepEqual(row.tags, { events: { church: '제주중앙교회', name: '전도 집회' } });
+});
+
+test('엑셀 보고 목록에 캠프·전도 행사의 교회·이름 열', () => {
+  const bytes = buildGospelXlsx({ month, summary: { all: {}, mainland: {}, jeju: {}, counts: {} }, reports: [{ scope: 'individual', location: 'jeju', values: { campCount: 1 }, sectionTags: { camps: { church: '하늘땅교회', name: '겨울 캠프' } } }] });
+  const text = new TextDecoder().decode(bytes);   // 압축하지 않은 zip 이라 글자를 그대로 찾을 수 있다
+  assert.match(text, /캠프 — 교회·이름/);
+  assert.match(text, /하늘땅교회 · 겨울 캠프/);
+});
+
+test('화면: 캠프·전도 행사 구역에 선택 칸, 저장·초안·불러오기에 같이 실린다', () => {
+  const js = readFileSync(new URL('../public/gospel-stats.js', import.meta.url), 'utf8');
+  assert.match(js, /var TAG_SECS = \['camps', 'events'\]/);
+  assert.match(js, /sectionTags: scope === 'ministry' \? \{\} : tagsFromForm\(\)/);
+  assert.match(js, /sectionTags: tagsFromForm\(\) \}/, '초안에도 담는다');
+  assert.match(js, /fillForm\(match\.values, match\.location, match\.churchEntries, match\.sectionTags\)/);
+  assert.match(js, /gs-rep-where/, '제출 현황에 보인다');
+  const page = readFileSync(new URL('../src/pages/portal/gospel-stats/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /gospel-stats\.js\?v=66/);
+  assert.match(page, /gospel-stats\.css\?v=84/);
+});

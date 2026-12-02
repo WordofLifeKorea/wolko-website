@@ -20,7 +20,7 @@ import { registerNewChurches } from '../../lib/crsChurchRegister.js';
 import { CAMPUS_OVERRIDES } from '../../../src/lib/expense-config.js';
 import {
   GOSPEL_SECTIONS, LOCATIONS, SCOPES, MONTH_RE, MONTHS_BACK, currentMonthKst, reportMonth, shiftMonth, reportableMonth,
-  cleanValues, allowedFieldIds, ministryId, cleanChurchEntries, churchEvents, cleanText, unitId, ownerOf, reportKey, loadMonth, summarize, mergeSummaries, toCsv, AGG_KEY, AGG_VERSION, aggTtlSeconds,
+  cleanValues, allowedFieldIds, ministryId, cleanChurchEntries, cleanSectionTags, sectionsOfFields, churchEvents, cleanText, unitId, ownerOf, reportKey, loadMonth, summarize, mergeSummaries, toCsv, AGG_KEY, AGG_VERSION, aggTtlSeconds,
 } from '../../lib/gospelStats.js';
 
 const H = { 'Cache-Control': 'no-store' };
@@ -56,6 +56,7 @@ async function submissionStatus(env, reports) {
       id: r.id, scope: r.scope, teamName: r.teamName || '', location: r.location, updatedAt: r.updatedAt || '',
       name: r.reporterName || who?.name || (email ? email.split('@')[0] : ''), email,
       values: Object.fromEntries(Object.entries(r.values || {}).filter(([, v]) => Number(v) > 0)),   // 0 인 항목은 빼고 숫자가 있는 것만
+      tags: r.sectionTags || {},   // 캠프·전도 행사를 어느 교회 · 어떤 캠프(행사)에서 셌는지 (선택)
     };
   }).sort((a, b) => (a.name || '\uffff').localeCompare(b.name || '\uffff', 'ko') || a.scope.localeCompare(b.scope));
   return { expected: expected.length, submitted: expected.filter(p => done.has(p.email)).length, missing: missing.map(({ email, name }) => ({ email, name })), exempt: roster.filter(p => p.exempt).map(({ email, name, fixed }) => ({ email, name, fixed })), reports: detail };
@@ -190,8 +191,11 @@ export async function onRequestPost({ env, request }) {
   if (scope === 'team' && !teamName) return fail('팀 이름을 입력해 주세요.');
   // 평택 일반 멤버는 개인 전도만, 담당자(풀타임 선교사 등)와 제주 멤버는 전도 행사·교회 행사 기록까지
   const extended = designated || await ownCampus(env, session) === 'jeju';
+  const allowed = allowedFieldIds(scope, designated, extended);
   let values;
-  try { values = cleanValues(body?.values, allowedFieldIds(scope, designated, extended)); } catch { return fail('숫자는 0 이상의 정수로 입력해 주세요.'); }
+  try { values = cleanValues(body?.values, allowed); } catch { return fail('숫자는 0 이상의 정수로 입력해 주세요.'); }
+  // 캠프·전도 행사 칸 아래 "어느 교회 · 어떤 캠프(행사)" (선택) — 그 구역을 쓸 수 있을 때만 남긴다
+  const sectionTags = scope === 'ministry' ? {} : cleanSectionTags(body?.sectionTags, sectionsOfFields(allowed));
   let churchEntries;
   try { churchEntries = scope === 'ministry' || !extended ? [] : cleanChurchEntries(body?.churchEntries); } catch (error) { return fail(String(error.message).includes('churchName') ? '교회 행사 기록에는 교회 이름이 필요합니다.' : '교회 행사 기록의 숫자는 0 이상의 정수로 입력해 주세요.'); }
 
@@ -204,7 +208,7 @@ export async function onRequestPost({ env, request }) {
   const previous = await env.CAMP_KV.get(key, 'json');
   const today = new Date().toISOString().slice(0, 10);      // 시각은 날짜까지만 남긴다
   const report = {
-    id, month, owner: await ownerOf(env, session.email), scope, teamName, location, values, churchEntries,
+    id, month, owner: await ownerOf(env, session.email), scope, teamName, location, values, churchEntries, sectionTags,
     // 팀·사역 현황 보고는 누가 냈는지 남긴다(개인 보고는 이름 없이 표식만 저장 — 제출 현황에서 마스터·관리자만 맞춰 본다) — 지정 담당자와 관리자만 본다
     ...(scope !== 'individual' ? { reporterName: displayName(session), reporterEmail: session.email.trim().toLowerCase() } : {}),
     createdAt: previous?.createdAt || today, updatedAt: today,
