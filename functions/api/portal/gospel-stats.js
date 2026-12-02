@@ -13,7 +13,6 @@ import { monthCamps, addCampsToSummary } from '../../lib/gospelCamps.js';
 import { reporterRoster, missingReporters, submittedEmails } from '../../lib/gospelReminder.js';
 import { getAccount, portalSession } from '../../lib/hubAccounts.js';
 import { isDesignated, loadReporters } from '../../lib/gospelReporters.js';
-import { campusOf } from '../../lib/campus.js';
 import { reachGoalsPayload } from '../../lib/gospelGoals.js';
 import { ministryFromCrs } from '../../lib/crsMinistry.js';
 import { loadSlimChurches } from './gospel-ministry.js';
@@ -31,14 +30,17 @@ const canReview = session => session.role === 'master' || session.role === 'admi
 const SUBMISSION_HIDDEN = ['hkim3@wol.org'];
 const canSeeSubmission = session => session.role === 'master' || (session.role === 'admin' && !SUBMISSION_HIDDEN.includes(String(session.email || '').toLowerCase()));
 /** 가입할 때 고른 소속(평택 wolko | 제주) → 보고 위치 기본값. 정보가 없으면 '' */
+async function ownCampus(env, session) {
+  return CAMPUS_OVERRIDES[session.email] || (await getAccount(env, session.email).catch(() => null))?.campus;
+}
 async function defaultLocation(env, session) {
-  const campus = CAMPUS_OVERRIDES[session.email] || (await getAccount(env, session.email).catch(() => null))?.campus;
+  const campus = await ownCampus(env, session);
   return campus === 'jeju' ? 'jeju' : campus === 'wolko' ? 'mainland' : '';
 }
 /** 화면이 보내 주는 '나' — designated: 팀·캠프·행사·제자훈련·지역교회 보고를 쓸 수 있는지 */
 async function meOf(env, session, review) {
   const designated = await isDesignated(env, session);
-  return { email: session.email, name: displayName(session), role: session.role, canReview: review, designated, extended: designated || await campusOf(env, session) === 'jeju', location: await defaultLocation(env, session) };
+  return { email: session.email, name: displayName(session), role: session.role, canReview: review, designated, extended: designated || await ownCampus(env, session) === 'jeju', location: await defaultLocation(env, session) };
 }
 const displayName = session => cleanText(session.name, 80) || session.email.split('@')[0];
 
@@ -188,7 +190,7 @@ export async function onRequestPost({ env, request }) {
   const teamName = scope === 'team' ? cleanText(body?.teamName, 60) : '';
   if (scope === 'team' && !teamName) return fail('팀 이름을 입력해 주세요.');
   // 평택 일반 멤버는 개인 전도만, 담당자(풀타임 선교사 등)와 제주 멤버는 전도 행사·교회 행사 기록까지
-  const extended = designated || await campusOf(env, session) === 'jeju';
+  const extended = designated || await ownCampus(env, session) === 'jeju';
   let values;
   try { values = cleanValues(body?.values, allowedFieldIds(scope, designated, extended)); } catch { return fail('숫자는 0 이상의 정수로 입력해 주세요.'); }
   let churchEntries;

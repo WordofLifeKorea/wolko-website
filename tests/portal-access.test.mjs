@@ -154,4 +154,7 @@ test('Joe Chapman(제주팀)은 제주로 내려가기 전까지 평택에서 �
     assert.match(read(f), /workCampus\(/, f + ' — 주방 · 차량 명단 · 메뉴가 같은 기준');
   }
   assert.doesNotMatch(read('functions/api/expense/reports.js'), /workCampus|STAYING_IN_PYEONGTAEK/, '경비 리포트는 원래 소속(제주)');
+  const gs = read('functions/api/portal/gospel-stats.js');
+  assert.doesNotMatch(gs, /campusOf\(/, '복음 통계(전도·교회 행사 기록)는 원래 소속(제주) 기준 — 평택 체류로 줄어들면 안 된다');
+  assert.match(gs, /ownCampus\(env, session\) === 'jeju'/);
 });
