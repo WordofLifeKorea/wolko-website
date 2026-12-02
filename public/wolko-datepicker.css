@@ -33,6 +33,7 @@ input[data-datepick] {
 .wl-cal-day:hover { background: #e6f1f6; }
 .wl-cal-day.out { color: #b9c7ce; }
 .wl-cal-day.sun { color: #c4574f; }
+.wl-cal-day[disabled], .wl-cal-foot button[disabled] { color: #cfd9de; background: none; cursor: not-allowed; text-decoration: line-through; text-decoration-color: rgba(0,0,0,.12); }
 .wl-cal-day.out.sun { color: #e1b9b6; }
 .wl-cal-day.cur { background: #f1f7fa; }
 .wl-cal-day.today { box-shadow: inset 0 0 0 1.8px var(--blue, #004f68); font-weight: 800; }

@@ -5,6 +5,7 @@
  * - 생년월일처럼 먼 과거를 고르는 입력칸은 data-cal-jump 를 달면 머리글에 연·월 선택칸이 생긴다.
  *   data-cal-years="최소연도,최대연도" 로 연도 범위를, data-cal-start="YYYY" 로 빈 칸일 때 처음 보여줄 연도를 정한다.
  * - 좁은 화면(640px 이하)이나 data-cal-center 입력칸은 달력을 화면 가운데에 띄우고 뒤를 살짝 어둡게 한다(스크롤해도 따라다니지 않는다).
+ * - 입력칸의 min · max 속성(YYYY-MM-DD)을 지킨다 — 범위 밖 날짜는 흐리게 보이고 고를 수 없다(예: 방문 날짜는 오늘까지).
  * - 언어는 <html lang>을 따른다(ko/en). 키보드: Enter/Space/↓ 열기, 방향키 이동, Enter 선택, Esc 닫기.
  */
 (function () {
@@ -13,6 +14,8 @@
   const todayIso = () => iso(new Date());
   const parseIso = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
   const isEn = () => (document.documentElement.lang || '').toLowerCase().startsWith('en');
+  /** 이 입력칸에서 고를 수 있는 날짜인가 — min · max 속성이 없으면 모두 된다 */
+  const allowed = (input, v) => { const lo = input && input.getAttribute('min'), hi = input && input.getAttribute('max'); return !((lo && v < lo) || (hi && v > hi)); };
 
   function enhance(input) {
     if (input.dataset.datepick !== undefined) return;
@@ -61,7 +64,8 @@
       const d = new Date(start); d.setDate(start.getDate() + i);
       const v = iso(d);
       const cls = ['wl-cal-day', d.getMonth() !== first.getMonth() ? 'out' : '', d.getDay() === 0 ? 'sun' : '', v === tIso ? 'today' : '', sel && v === iso(sel) ? 'sel' : '', cursor && v === iso(cursor) ? 'cur' : ''].filter(Boolean).join(' ');
-      days += `<button type="button" class="${cls}" data-cal-day="${v}" tabindex="-1">${d.getDate()}</button>`;
+      const ok = allowed(forInput, v);
+      days += `<button type="button" class="${cls}" data-cal-day="${v}" tabindex="-1"${ok ? '' : ' disabled aria-disabled="true"'}>${d.getDate()}</button>`;
     }
     let titleHtml = title;
     if (forInput.dataset.calJump !== undefined) {
@@ -77,7 +81,7 @@
     }
     el.innerHTML = `<div class="wl-cal-head"><button type="button" class="wl-cal-nav" data-cal-nav="-1" aria-label="prev">‹</button><div class="wl-cal-title">${titleHtml}</div><button type="button" class="wl-cal-nav" data-cal-nav="1" aria-label="next">›</button></div>
       <div class="wl-cal-week">${names.map(n => `<span>${n}</span>`).join('')}</div><div class="wl-cal-days">${days}</div>
-      <div class="wl-cal-foot"><button type="button" data-cal-today>${en ? 'Today' : '오늘'}</button><button type="button" data-cal-close>${en ? 'Close' : '닫기'}</button></div>`;
+      <div class="wl-cal-foot"><button type="button" data-cal-today${allowed(forInput, tIso) ? '' : ' disabled'}>${en ? 'Today' : '오늘'}</button><button type="button" data-cal-close>${en ? 'Close' : '닫기'}</button></div>`;
   }
   function open(input) {
     ensure(); forInput = input;
@@ -90,7 +94,7 @@
   }
   function close() { if (el) { el.hidden = true; backdrop.hidden = true; } forInput = null; }
   function pick(v) {
-    if (!forInput) return;
+    if (!forInput || !allowed(forInput, v)) return;   // 범위 밖 날짜(키보드 Enter 포함)는 고르지 않는다
     const input = forInput;
     input.value = v; close();
     input.dispatchEvent(new Event('input', { bubbles: true }));
