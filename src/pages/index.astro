@@ -1234,8 +1234,8 @@ const wmRegions = WOL_REGIONS.map((r) => ({ ...r, items: WOL_FIELDS.filter((f) =
       </ul>
       {promoMore > 0 && (
         <p class="wh-promo-more">
-          <span class="wl-ko">그 밖에 {promoMore}개 캠프가 더 있어요</span>
-          <span class="wl-en">{promoMore} more {promoMore === 1 ? 'camp' : 'camps'} coming up</span>
+          <span class="wl-ko" data-alone={`${promoMore}개 캠프가 남아 있어요`}>그 밖에 {promoMore}개 캠프가 더 있어요</span>
+          <span class="wl-en" data-alone={`${promoMore} ${promoMore === 1 ? 'camp is' : 'camps are'} still ahead`}>{promoMore} more {promoMore === 1 ? 'camp' : 'camps'} coming up</span>
         </p>
       )}
       <div class="wh-promo-actions">
@@ -1492,6 +1492,8 @@ const wmRegions = WOL_REGIONS.map((r) => ({ ...r, items: WOL_FIELDS.filter((f) =
         // 보이는 넷이 모두 시작했어도 '그 밖에' 캠프가 남아 있으면 카드는 띄운다(그 줄과 신청 단추로 안내)
         var more = card.querySelector('.wh-promo-more');
         if (rows.length && !left && !more) skip = true;
+        // 위 목록이 다 지나 비었으면 '그 밖에' 대신 '남아 있어요' 로 읽히게 바꾼다
+        if (rows.length && !left && more) [].forEach.call(more.querySelectorAll('[data-alone]'), function (el) { el.textContent = el.getAttribute('data-alone'); });
       }
       try {
         if (localStorage.getItem(cfg.perma) === '1' || sessionStorage.getItem(cfg.session) === '1') skip = true;

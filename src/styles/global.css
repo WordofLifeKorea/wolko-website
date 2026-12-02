@@ -473,4 +473,8 @@ span.wl-en   { display: none; }
   .wl-motion .rv, .mp-reveal, .rr-reveal,
   .hm-rv, .wj-rv, .ym-rv, .mh-rv, .gv-rv, .cp-rv, .ch-rv, .wr-rv, .ct-rv, .lo-rv, .jr-rv, .mr-rv, .crp-rv,
   .wl-motion .ph :is(.ph-eyebrow, .ph-title, .ph-bar, .ph-desc, .ph-mark) { opacity: 1 !important; transform: none !important; transition: none !important; }
+  /* 월코소개의 봉투 → 편지 장면: 스크롤 전에는 편지가 숨어 있으므로 인쇄할 때는 봉투를 빼고 편지를 바로 보인다 */
+  .intro-single-wrap { opacity: 1 !important; }
+  .intro-single-wrap .env { display: none !important; }
+  .letter-anim { transform: none !important; clip-path: none !important; }
 }
