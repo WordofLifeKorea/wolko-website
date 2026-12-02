@@ -293,6 +293,17 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
     box-shadow: 0 4px 22px rgba(11,36,48,.14);
     border: 1px solid rgba(11,36,48,.08);
   }
+  /* 넓은 화면 한 쪽씩 보기(+) — 두 쪽 펼침보다 한 쪽을 더 크게. 높이는 화면에 묶지 않고 페이지가 아래로 길어진다 */
+  :global(.spread-img-single) {
+    max-width: min(780px, 74%); max-height: none;
+    box-shadow: 0 4px 22px rgba(11,36,48,.14);
+    border: 1px solid rgba(11,36,48,.08);
+  }
+  /* 전체 화면에서 한 쪽씩: 화면 높이에 맞추지 않고 보기 칸 안에서 위아래로 넘겨 읽는다 */
+  :global(#flipbook-container.fb-full.fb-single #spread-viewport) { overflow-y: auto; align-items: flex-start; }
+  :global(#flipbook-container.fb-full.fb-single #flip-book) { height: auto !important; align-items: flex-start !important; }
+  :global(#flipbook-container.fb-full .spread-img-single) { max-height: none !important; max-width: min(900px, 92%); }
+  :global(#flipbook-container.fb-full.fb-single .fb-arrow-btn) { position: fixed; }   /* 위아래로 넘겨도 양옆 넘김 단추는 화면 가운데에 */
   /* 모바일 한 장 보기 — 스크립트가 넣는 둥근 모서리·짙은 그림자를 각지고 옅게 */
   :global(#mob-page-img) { border-radius: 0 !important; box-shadow: 0 4px 18px rgba(11,36,48,.16) !important; }
 
@@ -554,12 +565,12 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
             </div>
             <div class="fb-right">
               <div class="fb-zoom-btns">
-                <button class="fb-zoom-btn" id="fb-zoom-out" title="작게 보기">
-                  <span class="mr-sr"><span class="wl-ko">작게 보기</span><span class="wl-en">Zoom out</span></span>
+                <button class="fb-zoom-btn" id="fb-zoom-out" title="두 쪽 펼쳐 보기" aria-pressed="true">
+                  <span class="mr-sr"><span class="wl-ko">두 쪽 펼쳐 보기</span><span class="wl-en">Two-page spread</span></span>
                   <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
                 </button>
-                <button class="fb-zoom-btn" id="fb-zoom-in" title="크게 보기">
-                  <span class="mr-sr"><span class="wl-ko">크게 보기</span><span class="wl-en">Zoom in</span></span>
+                <button class="fb-zoom-btn" id="fb-zoom-in" title="한 쪽씩 크게 보기" aria-pressed="false">
+                  <span class="mr-sr"><span class="wl-ko">한 쪽씩 크게 보기</span><span class="wl-en">One page, larger</span></span>
                   <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
                 </button>
               </div>
@@ -665,6 +676,9 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
   var allPages     = [];
   var spreadIdx    = 0;
   var totalSpreads = 0;
+  /* 넓은 화면 보기 방식: 두 쪽 펼침(기본) ↔ 한 쪽씩 크게(+ 단추). singlePage = 한 쪽씩 볼 때 지금 쪽(0부터) */
+  var deskSingle   = false;
+  var singlePage   = 0;
 
   /* ── Helpers ── */
   function loadScript(src) {
@@ -791,7 +805,8 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
     if (m && mobilePages.length) m.alt = pageAlt(mobilePage + 1, mobilePages.length);
     var li = document.getElementById('desk-left'), ri = document.getElementById('desk-right');
     if (li && ri && allPages.length) {
-      if (spreadIdx === 0) { li.alt = ''; ri.alt = pageAlt(1, allPages.length); }
+      if (deskSingle) { li.alt = ''; ri.alt = pageAlt(singlePage + 1, allPages.length); }
+      else if (spreadIdx === 0) { li.alt = ''; ri.alt = pageAlt(1, allPages.length); }
       else { li.alt = pageAlt(spreadIdx * 2, allPages.length); ri.alt = pageAlt(spreadIdx * 2 + 1, allPages.length); }
     }
   }
@@ -885,6 +900,7 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
   function buildDesktopViewer(pages) {
     allPages     = pages;
     spreadIdx    = 0;
+    singlePage   = 0;   /* 다른 호를 열면 첫 쪽부터 — 보기 방식(두 쪽/한 쪽)은 그대로 */
     totalSpreads = 1 + Math.ceil((pages.length - 1) / 2);
 
     flipBookEl.innerHTML = '';
@@ -897,10 +913,15 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
     flipBookEl.appendChild(li);
     flipBookEl.appendChild(ri);
 
-    buildDots(totalSpreads, goDesktopSpread, spreadPages);
+    buildDeskDots();
     applySpreadImages();
     loadingEl.style.display = 'none';
     flipBookEl.style.display = 'flex';
+  }
+
+  function buildDeskDots() {
+    if (deskSingle) buildDots(allPages.length, goDesktopSingle, function (i) { return String(i + 1); });
+    else buildDots(totalSpreads, goDesktopSpread, spreadPages);
   }
 
   function applySpreadImages() {
@@ -908,7 +929,12 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
     var ri = document.getElementById('desk-right');
     if (!li || !ri) return;
 
-    if (spreadIdx === 0) {
+    if (deskSingle) {
+      li.style.display = 'none';
+      ri.className = 'spread-img spread-img-single';
+      ri.src = allPages[singlePage].url;
+      ri.style.display = 'block';
+    } else if (spreadIdx === 0) {
       li.style.display = 'none';
       ri.className = 'spread-img spread-img-cover';
       ri.src = allPages[0].url;
@@ -929,6 +955,15 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
   }
 
   function updateDesktopNav() {
+    if (deskSingle) {
+      var tot = allPages.length, first = singlePage === 0, last = singlePage >= tot - 1;
+      pageInfo.textContent = (singlePage + 1) + ' / ' + tot;
+      ['fb-prev', 'fb-first', 'fb-arrow-prev'].forEach(function (id) { document.getElementById(id).disabled = first; });
+      ['fb-next', 'fb-last', 'fb-arrow-next'].forEach(function (id) { document.getElementById(id).disabled = last; });
+      updateDots(singlePage, tot);
+      refreshAlts();
+      return;
+    }
     var fp = spreadIdx === 0 ? 1 : spreadIdx * 2;
     var lp = spreadIdx === 0 ? 1 : Math.min(spreadIdx * 2 + 1, allPages.length);
     pageInfo.textContent = fp + (lp > fp ? '–' + lp : '') + ' / ' + allPages.length;
@@ -951,15 +986,44 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
     slideSwap(dir, applySpreadImages);
   }
 
+  function goDesktopSingle(i) {
+    if (i < 0 || i >= allPages.length || i === singlePage) return;
+    var dir = i > singlePage ? 1 : -1;
+    singlePage = i;
+    slideSwap(dir, applySpreadImages);
+    /* 한 쪽이 화면보다 길어 아래를 읽다가 넘기면, 새 쪽은 맨 위부터 보이게 */
+    var vp = document.getElementById('spread-viewport');
+    if (isFull()) vp.scrollTop = 0;
+    else {
+      var top = container.getBoundingClientRect().top;
+      if (top < 0) window.scrollTo({ top: window.pageYOffset + top - 88, behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
+  }
+  /* + / − : 보던 쪽을 그대로 두고 보기 방식만 바꾼다 (펼침 n번 = 쪽 2n-1·2n, 표지 = 0번) */
+  function setDeskSingle(on) {
+    if (isMobile || on === deskSingle) return;
+    if (on) singlePage = spreadIdx === 0 ? 0 : Math.min(spreadIdx * 2 - 1, Math.max(allPages.length - 1, 0));
+    else spreadIdx = Math.floor((singlePage + 1) / 2);
+    deskSingle = on;
+    container.classList.toggle('fb-single', on);
+    var zin = document.getElementById('fb-zoom-in'), zout = document.getElementById('fb-zoom-out');
+    zin.disabled = on; zout.disabled = !on;
+    zin.setAttribute('aria-pressed', on ? 'true' : 'false'); zout.setAttribute('aria-pressed', on ? 'false' : 'true');
+    if (window.__fbResetZoom) window.__fbResetZoom();
+    if (!allPages.length) return;
+    buildDeskDots();
+    applySpreadImages();
+  }
+
   /* ── Unified build & navigation ── */
   function buildViewer(pages) {
     if (isMobile) buildMobileViewer(pages);
     else buildDesktopViewer(pages);
   }
-  function navigatePrev()  { isMobile ? goMobilePage(mobilePage - 1)         : goDesktopSpread(spreadIdx - 1); }
-  function navigateNext()  { isMobile ? goMobilePage(mobilePage + 1)         : goDesktopSpread(spreadIdx + 1); }
-  function navigateFirst() { isMobile ? goMobilePage(0)                      : goDesktopSpread(0); }
-  function navigateLast()  { isMobile ? goMobilePage(mobilePages.length - 1) : goDesktopSpread(totalSpreads - 1); }
+  function navigatePrev()  { isMobile ? goMobilePage(mobilePage - 1)         : deskSingle ? goDesktopSingle(singlePage - 1) : goDesktopSpread(spreadIdx - 1); }
+  function navigateNext()  { isMobile ? goMobilePage(mobilePage + 1)         : deskSingle ? goDesktopSingle(singlePage + 1) : goDesktopSpread(spreadIdx + 1); }
+  function navigateFirst() { isMobile ? goMobilePage(0)                      : deskSingle ? goDesktopSingle(0) : goDesktopSpread(0); }
+  function navigateLast()  { isMobile ? goMobilePage(mobilePages.length - 1) : deskSingle ? goDesktopSingle(allPages.length - 1) : goDesktopSpread(totalSpreads - 1); }
 
   /* ── Main load (cache-first) ── */
   var db = null;
@@ -1045,20 +1109,14 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
     if (!document.fullscreenElement && isFull()) setFull(false);
   });
 
-  /* Zoom = CSS display size only, SCALE(품질)은 고정 */
-  function applyDisplayZoom() {
+  /* 두 쪽 펼침의 쪽 높이(화면 높이 기준). + / − 는 크기를 조금씩 바꾸지 않고 보기 방식을 바꾼다:
+     + = 한 쪽씩 크게, − = 두 쪽 펼쳐 보기 (휴대폰은 늘 한 쪽씩이라 두 단추를 숨긴다) */
+  if (!isMobile) {
     container.style.setProperty('--page-maxh', displayVh + 'vh');
-    document.getElementById('fb-zoom-in').disabled  = displayVh >= 82;
-    document.getElementById('fb-zoom-out').disabled = displayVh <= 30;
+    document.getElementById('fb-zoom-out').disabled = true;
   }
-  if (!isMobile) applyDisplayZoom();
-
-  document.getElementById('fb-zoom-in').addEventListener('click', function () {
-    displayVh = Math.min(displayVh + 10, 82); applyDisplayZoom();
-  });
-  document.getElementById('fb-zoom-out').addEventListener('click', function () {
-    displayVh = Math.max(displayVh - 10, 30); applyDisplayZoom();
-  });
+  document.getElementById('fb-zoom-in').addEventListener('click', function () { setDeskSingle(true); });
+  document.getElementById('fb-zoom-out').addEventListener('click', function () { setDeskSingle(false); });
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && isFull()) { setFull(false); return; }

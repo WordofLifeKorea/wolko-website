@@ -1,0 +1,33 @@
+// 선교보고 보기 화면 — 넓은 화면의 + / − 는 크기를 조금씩 바꾸지 않고 보기 방식을 바꾼다
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const src = readFileSync(new URL('../src/pages/mission-report/index.astro', import.meta.url), 'utf8');
+
+test('+ = 한 쪽씩 크게, − = 두 쪽 펼쳐 보기', () => {
+  assert.match(src, /getElementById\('fb-zoom-in'\)\.addEventListener\('click', function \(\) \{ setDeskSingle\(true\); \}\)/);
+  assert.match(src, /getElementById\('fb-zoom-out'\)\.addEventListener\('click', function \(\) \{ setDeskSingle\(false\); \}\)/);
+  assert.match(src, /<span class="wl-ko">한 쪽씩 크게 보기<\/span><span class="wl-en">One page, larger<\/span>/);
+  assert.match(src, /<span class="wl-ko">두 쪽 펼쳐 보기<\/span><span class="wl-en">Two-page spread<\/span>/);
+  assert.doesNotMatch(src, /displayVh = Math\.(min|max)\(displayVh/, '예전의 조금씩 키우기는 없앴다');
+});
+
+test('보기 방식을 바꿔도 보던 쪽이 이어진다 (펼침 n = 쪽 2n-1·2n, 표지 0)', () => {
+  // setDeskSingle 의 쪽 계산을 그대로 꺼내 확인한다
+  const toSingle = (spreadIdx, total) => spreadIdx === 0 ? 0 : Math.min(spreadIdx * 2 - 1, Math.max(total - 1, 0));
+  const toSpread = page => Math.floor((page + 1) / 2);
+  assert.match(src, /if \(on\) singlePage = spreadIdx === 0 \? 0 : Math\.min\(spreadIdx \* 2 - 1, Math\.max\(allPages\.length - 1, 0\)\);/);
+  assert.match(src, /else spreadIdx = Math\.floor\(\(singlePage \+ 1\) \/ 2\);/);
+  assert.equal(toSingle(0, 8), 0);
+  assert.equal(toSingle(1, 8), 1);   // 2–3쪽 펼침 → 2쪽
+  assert.equal(toSingle(3, 8), 5);   // 6–7쪽 → 6쪽
+  assert.equal(toSpread(0), 0); assert.equal(toSpread(1), 1); assert.equal(toSpread(2), 1); assert.equal(toSpread(5), 3); assert.equal(toSpread(7), 4);
+});
+
+test('한 쪽씩 보기: 넘김 단추·점·쪽 번호가 한 쪽 단위로 움직인다', () => {
+  assert.match(src, /deskSingle \? goDesktopSingle\(singlePage - 1\)/);
+  assert.match(src, /deskSingle \? goDesktopSingle\(allPages\.length - 1\)/);
+  assert.match(src, /if \(deskSingle\) buildDots\(allPages\.length, goDesktopSingle/);
+  assert.match(src, /:global\(\.spread-img-single\) \{/);
+});
