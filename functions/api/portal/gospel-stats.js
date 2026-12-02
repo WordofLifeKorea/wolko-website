@@ -29,18 +29,17 @@ const canReview = session => session.role === 'master' || session.role === 'admi
 /** 제출 현황(누가 아직 보고하지 않았는지)은 마스터와 관리자에게 — 단, 아래 계정은 뺀다. 보고 제외 설정은 마스터만 */
 const SUBMISSION_HIDDEN = ['hkim3@wol.org'];
 const canSeeSubmission = session => session.role === 'master' || (session.role === 'admin' && !SUBMISSION_HIDDEN.includes(String(session.email || '').toLowerCase()));
-/** 가입할 때 고른 소속(평택 wolko | 제주) → 보고 위치 기본값. 정보가 없으면 '' */
+/** 원래 소속(가입할 때 고른 평택 wolko | 제주) — 평택에 잠시 머무는 제주팀(STAYING_IN_PYEONGTAEK)도 여기선 제주 */
 async function ownCampus(env, session) {
   return CAMPUS_OVERRIDES[session.email] || (await getAccount(env, session.email).catch(() => null))?.campus;
 }
-async function defaultLocation(env, session) {
-  const campus = await ownCampus(env, session);
-  return campus === 'jeju' ? 'jeju' : campus === 'wolko' ? 'mainland' : '';
-}
+/** 소속 → 보고 위치 기본값. 정보가 없으면 '' */
+const locationOf = campus => campus === 'jeju' ? 'jeju' : campus === 'wolko' ? 'mainland' : '';
 /** 화면이 보내 주는 '나' — designated: 팀·캠프·행사·제자훈련·지역교회 보고를 쓸 수 있는지 */
 async function meOf(env, session, review) {
   const designated = await isDesignated(env, session);
-  return { email: session.email, name: displayName(session), role: session.role, canReview: review, designated, extended: designated || await ownCampus(env, session) === 'jeju', location: await defaultLocation(env, session) };
+  const campus = await ownCampus(env, session);
+  return { email: session.email, name: displayName(session), role: session.role, canReview: review, designated, extended: designated || campus === 'jeju', location: locationOf(campus) };
 }
 const displayName = session => cleanText(session.name, 80) || session.email.split('@')[0];
 
