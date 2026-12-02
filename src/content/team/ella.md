@@ -8,7 +8,7 @@ bio_en: |-
   Things changed when I joined SYME (School of Youth Ministry in English) at Word of Life Korea. There, I studied God's Word deeply and began to understand the seriousness of sin and the beauty of the gospel. As I grew in my knowledge of God's grace, I also felt a growing desire to share that grace with others.
 gender: female
 name_ko: 임현지
-name_en: Hyunji Im
+name_en: Hyunji Lim
 title_ko: 캠프 코디네이터
 title_en: Camp Coordinator
 role_badge: Staff

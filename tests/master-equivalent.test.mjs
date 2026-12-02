@@ -40,7 +40,7 @@ function setup() {
 test('인원 소개 명단: 풀타임 선교사(missionary)만, 단기 사역자(stw)는 빠진다', () => {
   const names = teamRoster().map(r => r.nameEn);
   assert.ok(names.includes('Jacob & Crystal Morse') && names.includes('Samuel Song') && names.includes('Steve & Rhonda Nicholes'));
-  assert.ok(!names.some(n => /Estelle Sooy|Hyunji Im|Zach Frazier|Joanna Jung|Aiden Park/.test(n)), '단기 사역자는 없다');
+  assert.ok(!names.some(n => /Estelle Sooy|Hyunji Lim|Zach Frazier|Joanna Jung|Aiden Park/.test(n)), '단기 사역자는 없다');
   assert.ok(names.includes('Grace Webster'), '단기 사역자라도 gospel_reporter: true 면 들어간다');
 });
 
@@ -65,7 +65,7 @@ test('계정 맞춰 보기: 영어·한글 이름, 순서·띄어쓰기 무시, 
   ];
   for (const a of yes) assert.equal(matchesMissionary(keys, a), true, JSON.stringify(a));
   const no = [
-    { name: 'Joanna Jung', email: 'joanna@wol.org' }, { name: 'Estelle Sooy', email: 'esooy@wol.org' }, { name: 'Hyunji Im', email: 'hlim@wol.org' },
+    { name: 'Joanna Jung', email: 'joanna@wol.org' }, { name: 'Estelle Sooy', email: 'esooy@wol.org' }, { name: 'Hyunji Lim', email: 'hlim@wol.org' },
     { name: 'Jacob', email: 'j@wol.org' }, { name: 'Morse', email: 'm@wol.org' }, { name: 'Peter', email: 'p@wol.org' }, { name: '', email: 'a@wol.org' }, { name: '홍길동', email: 'hong@wol.org' },
   ];
   for (const a of no) assert.equal(matchesMissionary(keys, a), false, JSON.stringify(a));
