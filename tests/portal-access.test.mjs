@@ -141,3 +141,17 @@ test('제한된 도구 페이지를 쓰는 모든 포탈 페이지에 접근 스
   for (const page of ['src/pages/portal/gospel-stats/mric/index.astro', 'src/pages/portal/serve-applications/index.astro', 'src/pages/portal/serve-inquiries/index.astro', 'src/pages/portal/notify-check/index.astro']) assert.match(read(page), /wolko-access\.js/, page);
   for (const page of ['schedule/index', 'wolkoevents', 'gospel-stats/index', 'campstaff/index', 'camp-resources/index', 'car-drive/index', 'kitchen/index']) assert.match(read(`src/pages/portal/${page}.astro`), /wolko-rail\.js\?v=\d+/, page);
 });
+
+test('Joe Chapman(제주팀)은 제주로 내려가기 전까지 평택에서 지내므로 평택으로 본다 — 전체 메뉴 · 주방 보조 · 차량 명단, 경비는 원래 소속(2026-12-02)', async () => {
+  const { workCampus, STAYING_IN_PYEONGTAEK } = await import('../functions/lib/campus.js');
+  assert.ok(STAYING_IN_PYEONGTAEK.includes('jkchapman@wolko.org'));
+  assert.equal(workCampus('JKChapman@wolko.org', 'jeju'), 'wolko');
+  assert.equal(allowedTools({ role: 'counselor', campus: workCampus('jkchapman@wolko.org', 'jeju'), email: 'jkchapman@wolko.org' }), null, '전체 메뉴');
+  assert.equal(workCampus('other@wol.org', 'jeju'), 'jeju', '다른 제주팀은 그대로');
+  assert.equal(workCampus('jeremyrodgers@wol.org', 'wolko'), 'jeju', '코드로 정한 예외(CAMPUS_OVERRIDES)도 그대로');
+  const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  for (const f of ['functions/api/kitchen/duty.js', 'functions/api/kitchen/members.js', 'functions/api/car/drive.js', 'functions/api/car/drive-members.js', 'functions/lib/carDrive.js', 'functions/api/hub/me.js']) {
+    assert.match(read(f), /workCampus\(/, f + ' — 주방 · 차량 명단 · 메뉴가 같은 기준');
+  }
+  assert.doesNotMatch(read('functions/api/expense/reports.js'), /workCampus|STAYING_IN_PYEONGTAEK/, '경비 리포트는 원래 소속(제주)');
+});

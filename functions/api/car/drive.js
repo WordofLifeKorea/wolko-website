@@ -9,7 +9,7 @@
  * KV: drive:slot:{date}:{slot} — 목록 조회 없이 정해진 키만 읽는다(KV list 한도 절약).
  */
 import { isValidPhone, getAccount, isMasterEmail, normalizeEmail } from '../../lib/hubAccounts.js';
-import { CAMPUS_OVERRIDES } from '../../../src/lib/expense-config.js';
+import { workCampus } from '../../lib/campus.js';
 import { pickName } from '../../lib/expenses.js';
 import { MAX_AHEAD_DAYS, SLOTS, closedKey, driveSession, shownName, isDefaultClosedDay, isSlotClosed, parseDate, periodFor, periodStartsOf, rollingWindow, shiftPeriod, slotKey, todayKst } from '../../lib/carDrive.js';
 import { normalizePhone } from '../../lib/phone.js';
@@ -135,7 +135,7 @@ export async function onRequestPatch({ env, request }) {
   const account = await getAccount(env, email);
   const master = isMasterEmail(email);
   if (account ? account.status !== 'approved' : !master) return fail('승인된 포탈 멤버만 배정할 수 있습니다.', 404);
-  const campus = CAMPUS_OVERRIDES[email] || account?.campus || 'wolko';
+  const campus = workCampus(email, account?.campus);
   if (!master && campus !== 'wolko') return fail('평택센터 멤버만 배정할 수 있습니다.', 400);
 
   // 닫힌 칸이면 열면서 배정한다

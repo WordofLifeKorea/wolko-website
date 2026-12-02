@@ -5,7 +5,7 @@
  */
 import { getAccount, isMasterEmail, isValidPhone, normalizeEmail, parseHubSessionToken, putAccount } from '../../lib/hubAccounts.js';
 import { ACCOUNTANT_EMAILS, pickName } from '../../lib/expenses.js';
-import { CAMPUS_OVERRIDES } from '../../../src/lib/expense-config.js';
+import { workCampus } from '../../lib/campus.js';
 import { normalizePhone } from '../../lib/phone.js';
 import { allowedTools } from '../../lib/portalAccess.js';
 import { isCampRegistrationEditor } from '../../lib/campRegistrationAccess.js';
@@ -29,9 +29,9 @@ const view = (email, account, session) => ({
   email,
   role: session.role,
   phone: account?.phone || '',
-  campus: CAMPUS_OVERRIDES[email] || account?.campus || 'wolko',
+  campus: workCampus(email, account?.campus),   // 잠시 평택에서 지내는 제주팀(STAYING_IN_PYEONGTAEK)은 평택
   // 쓸 수 있는 도구 주소 목록 — null 이면 전체 메뉴 (제주팀 일반 멤버만 목록이 내려간다)
-  tools: allowedTools({ role: session.role, campus: CAMPUS_OVERRIDES[email] || account?.campus || 'wolko', email }),
+  tools: allowedTools({ role: session.role, campus: workCampus(email, account?.campus), email }),
   mustChangePassword: !!account?.mustChangePassword,
   isAccountant: ACCOUNTANT_EMAILS.includes(email),
   // 캠프 스태프 · 크루 지원서 수락(functions/api/admin/staff-accept.js)과 같은 범위

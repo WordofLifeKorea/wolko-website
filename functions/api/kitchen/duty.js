@@ -10,7 +10,7 @@
  * KV: kitchen:day:{날짜}(그날의 신청), kitchen:closed:{구간 시작일}, kitchen:cap:{구간 시작일}, kitchen:settings
  */
 import { isValidPhone, getAccount, isMasterEmail, normalizeEmail } from '../../lib/hubAccounts.js';
-import { CAMPUS_OVERRIDES } from '../../../src/lib/expense-config.js';
+import { workCampus } from '../../lib/campus.js';
 import { pickName } from '../../lib/expenses.js';
 import { MAX_AHEAD_DAYS, MAX_CAPACITY, MORNING_SLOTS, SLOTS, SLOT_TITLE, TTL, applyOpenState, capacityKey, capacityOf, defaultCapacityOf, maxCapacityOf, closedKey, isSlotClosed, isValidCapacity, kitchenSession, parseDate, periodFor, periodStartsOf, readDay, rollingWindow, shiftPeriod, shownName, todayKst, writeDay } from '../../lib/kitchenDuty.js';
 import { getSettings } from '../../lib/kitchenSettings.js';
@@ -152,7 +152,7 @@ export async function onRequestPatch({ env, request }) {
   const account = await getAccount(env, email);
   const master = isMasterEmail(email);
   if (account ? account.status !== 'approved' : !master) return fail('승인된 포탈 멤버만 배정할 수 있습니다.', 404);
-  const campus = CAMPUS_OVERRIDES[email] || account?.campus || 'wolko';
+  const campus = workCampus(email, account?.campus);
   if (!master && campus !== 'wolko') return fail('평택센터 멤버만 배정할 수 있습니다.', 400);
 
   const period = periodFor(date).start;

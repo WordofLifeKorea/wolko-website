@@ -4,7 +4,7 @@
  */
 import { kitchenSession } from '../../lib/kitchenDuty.js';
 import { listAccounts, isMasterEmail } from '../../lib/hubAccounts.js';
-import { CAMPUS_OVERRIDES } from '../../../src/lib/expense-config.js';
+import { workCampus } from '../../lib/campus.js';
 import { pickName } from '../../lib/expenses.js';
 
 const H = { 'Cache-Control': 'no-store' };
@@ -16,7 +16,7 @@ export async function onRequestGet({ env, request }) {
   if (!session.isManager) return fail('주방 관리자만 사용할 수 있습니다.', 403);
   const accounts = await listAccounts(env);
   const members = accounts
-    .filter(a => a.status === 'approved' && ((CAMPUS_OVERRIDES[a.email] || a.campus || 'wolko') === 'wolko' || isMasterEmail(a.email)))
+    .filter(a => a.status === 'approved' && (workCampus(a.email, a.campus) === 'wolko' || isMasterEmail(a.email)))
     .map(a => ({ email: a.email, name: pickName(a.email, a.name), hasPhone: !!String(a.phone || '').trim() }))
     .sort((x, y) => x.name.localeCompare(y.name, 'ko'));
   return Response.json({ members }, { headers: H });

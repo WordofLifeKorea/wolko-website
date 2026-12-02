@@ -1,5 +1,5 @@
 import { getAccount, isMasterEmail, normalizeEmail, parseHubSessionToken } from './hubAccounts.js';
-import { CAMPUS_OVERRIDES } from '../../src/lib/expense-config.js';
+import { workCampus } from './campus.js';
 import { pickName } from './expenses.js';
 
 export const SLOTS = ['pickup', 'dropoff'];
@@ -86,7 +86,7 @@ export async function driveSession(request, env) {
   const account = await getAccount(env, email);
   const master = isMasterEmail(email);
   if (account ? account.status !== 'approved' : !master) return { status: 401, error: '포탈 로그인이 필요합니다.' };
-  const campus = CAMPUS_OVERRIDES[email] || account?.campus || 'wolko';
+  const campus = workCampus(email, account?.campus);
   if (!master && campus !== 'wolko') return { status: 403, error: '평택센터 멤버만 사용할 수 있습니다.' };
   const isAdmin = master || signed.role === 'master';
   return { email, name: pickName(email, account?.name), phone: account?.phone || '', isAdmin, isManager: isAdmin || DRIVE_MANAGER_EMAILS.includes(email) };
