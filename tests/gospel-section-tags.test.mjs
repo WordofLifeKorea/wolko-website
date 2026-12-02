@@ -35,6 +35,11 @@ test('정리: 쓸 수 있는 구역만, 빈 칸은 빼고, 80자까지', () => {
   assert.deepEqual(cleanSectionTags(null), {});
   assert.equal(tagText({ church: 'A교회', name: '' }), 'A교회');
   assert.equal(tagText({ church: 'A교회', name: '집회' }), 'A교회 · 집회');
+  assert.equal(tagText({ church: '평택중앙교회, 송탄교회', name: '전도 집회, 여름 성경학교' }), '평택중앙교회 · 전도 집회, 송탄교회 · 여름 성경학교', '같은 수면 짝을 짓는다');
+  assert.equal(tagText({ church: 'A교회, B교회', name: '연합 집회' }), 'A교회, B교회 · 연합 집회');
+  const js = readFileSync(new URL('../public/gospel-stats.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(js, /마스터와 일부 관리자의 제출 현황에서 구분돼요/, '이제 통계 표에서 모두에게 보인다고 안내');
+  assert.match(js, /모두에게 보여요/);
 });
 
 test('구역 권한: 평택 일반은 개인 전도만, 제주 멤버는 전도 행사까지, 담당자는 캠프까지', () => {

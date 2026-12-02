@@ -281,7 +281,13 @@ export function cleanSectionTags(raw, allowedSections = TAG_SECTIONS) {
 /** 쓸 수 있는 항목 id → 그 항목이 들어 있는 구역 id */
 export const sectionsOfFields = ids => GOSPEL_SECTIONS.filter(sec => sec.fields.some(f => ids.includes(f.id))).map(sec => sec.id);
 /** "교회 · 이름" 한 줄 (엑셀·목록용) */
-export const tagText = tag => [tag?.church, tag?.name].filter(Boolean).join(' · ');
+export function tagText(tag) {
+  const church = String(tag?.church || '').trim(), name = String(tag?.name || '').trim();
+  const cs = church.split(',').map(x => x.trim()).filter(Boolean), ns = name.split(',').map(x => x.trim()).filter(Boolean);
+  // 여러 곳을 같은 순서로 쉼표로 적었으면 짝을 지어 보여 준다: "A교회 · 집회, B교회 · 성경학교"
+  if (cs.length > 1 && cs.length === ns.length) return cs.map((c, i) => `${c} · ${ns[i]}`).join(', ');
+  return [cs.join(', '), ns.join(', ')].filter(Boolean).join(' · ');
+}
 
 /** 통계 표의 항목 아래 목록 — 같은 "교회 · 이름"끼리 숫자를 더한다(보고자는 넣지 않는다). 숫자가 하나도 없는 것은 뺀다
  *  [{ sec, label, mainland: { fieldId: n }, jeju: {...}, all: {...} }] */
@@ -293,7 +299,7 @@ export function tagBreakdown(reports) {
     for (const sec of TAG_SECTIONS) {
       const label = tagText(r.sectionTags?.[sec]);
       if (!label) continue;
-      const key = `${sec}|${label.toLowerCase()}`;
+      const key = `${sec}|${label.toLowerCase().replace(/\s+/g, ' ')}`;
       const row = map.get(key) || { sec, label, mainland: {}, jeju: {}, all: {} };
       for (const f of GOSPEL_SECTIONS.find(x => x.id === sec).fields) {
         const n = Number(r.values?.[f.id]) || 0;
@@ -309,7 +315,7 @@ export function tagBreakdown(reports) {
 export function mergeTagBreakdowns(lists) {
   const map = new Map();
   for (const list of lists || []) for (const item of list || []) {
-    const key = `${item.sec}|${String(item.label).toLowerCase()}`;
+    const key = `${item.sec}|${String(item.label).toLowerCase().replace(/\s+/g, ' ')}`;
     const row = map.get(key) || { sec: item.sec, label: item.label, mainland: {}, jeju: {}, all: {} };
     for (const place of ['mainland', 'jeju', 'all']) for (const [id, n] of Object.entries(item[place] || {})) row[place][id] = (row[place][id] || 0) + (Number(n) || 0);
     map.set(key, row);
