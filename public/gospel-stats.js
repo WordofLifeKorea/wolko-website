@@ -175,6 +175,13 @@
           + '<td class="gs-total">' + num(g.students) + '</td><td>' + num(g.salv) + '</td><td>' + num(g.ded) + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
+  /** "교회 · 이름" 한 줄 — 같은 수로 쉼표로 적었으면 짝을 짓는다 (서버 tagText 와 같은 규칙) */
+  function tagLabel(tag) {
+    var split = function (v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
+    var cs = split(tag.church), ns = split(tag.name);
+    if (cs.length > 1 && cs.length === ns.length) return cs.map(function (c, i) { return c + ' · ' + ns[i]; }).join(', ');
+    return [cs.join(', '), ns.join(', ')].filter(Boolean).join(' · ');
+  }
   /** 제출 현황(마스터·관리자) — 이 달 보고를 아직 안 낸 사람, 보고 제외(바꾸기는 마스터만) */
   function renderSubmission() {
     var wrap = $('subWrap'), box = $('subBox'); if (!wrap || !box) return;
@@ -189,7 +196,7 @@
       var rows = [];
       data.schema.sections.forEach(function (section) {
         var items = section.fields.filter(function (f) { return Number(r.values[f.id]) > 0; });
-        var tag = (r.tags || {})[section.id], where = tag ? [tag.church, tag.name].filter(Boolean).join(' · ') : '';   // 어느 교회 · 어떤 캠프(행사)에서 셌는지
+        var tag = (r.tags || {})[section.id], where = tag ? tagLabel(tag) : '';   // 어느 교회 · 어떤 캠프(행사)에서 셌는지
         if (items.length || where) rows.push('<div class="gs-rep-sec">' + esc(tx(section.title)) + '</div>' + items.map(function (f) { return '<div class="gs-rep-row"><span>' + esc(tx(f.short)) + '</span><b>' + num(r.values[f.id]) + '</b></div>'; }).join('')
           + (where ? '<div class="gs-rep-where"><span>' + esc(t('tagShown')) + '</span>' + esc(where) + '</div>' : ''));
       });
