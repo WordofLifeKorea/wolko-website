@@ -265,7 +265,7 @@ export function cleanChurchEntries(raw) {
 
 /* ───────── 캠프·전도 행사 칸의 "어느 교회 · 어떤 캠프(행사)" (선택) ─────────
  * 보고 한 건 안의 sectionTags: { camps?: { church, name }, events?: { church, name } } — 숫자를 어디서 센 것인지 구분하는 글.
- * 숫자 합계에는 영향이 없다. 보고자 본인과 마스터·관리자(제출 현황 · 엑셀)만 본다.
+ * 숫자 합계에는 영향이 없다. 보고자 본인과, 제출 현황을 볼 수 있는 계정(마스터·일부 관리자 — 화면과 엑셀)만 본다.
  */
 export const TAG_SECTIONS = ['camps', 'events'];
 export function cleanSectionTags(raw, allowedSections = TAG_SECTIONS) {

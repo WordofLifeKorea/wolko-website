@@ -1,6 +1,7 @@
 /**
  * 복음 통계 — 엑셀(.xlsx) 보고서. CSV 원본과 달리 제목·핵심 지표·구역별 표·최근 6개월 추이를 보기 좋게 꾸민 파일로 내보낸다.
- * 시트: 월간 요약 / 최근 6개월 / 보고 목록(익명 — 이름·이메일·팀 이름 없이 위치·구분과 숫자만)
+ * 시트: 월간 요약 / 최근 6개월 / 보고 목록(익명 — 이름·이메일·팀 이름 없이 위치·구분과 숫자만.
+ *   캠프·전도 행사의 교회·이름 열은 제출 현황을 볼 수 있는 계정(마스터·일부 관리자)의 파일에만 붙는다)
  */
 import { GOSPEL_SECTIONS, GOSPEL_FIELDS, tagText } from './gospelStats.js';
 import { buildXlsx } from './xlsxLite.js';
@@ -92,12 +93,13 @@ function trendSheet(trend) {
   return { name: '최근 6개월', cols: [14, 10, ...Array(12).fill(14)], rows, merges, rowHeights: heights, freezeRow: 3, landscape: true };
 }
 
-// 캠프·전도 행사를 어느 교회 · 어떤 캠프(행사)에서 셌는지 (보고자가 적은 경우만, 선택)
+// 캠프·전도 행사를 어느 교회 · 어떤 캠프(행사)에서 셌는지 (보고자가 적은 경우만, 선택) — 제출 현황을 볼 수 있는 계정(withTags)의 파일에만
 const TAG_COLS = [['camps', '캠프 — 교회·이름', 'Camps — church · name', 26], ['events', '전도 행사 — 교회·이름', 'Events — church · name', 26]];
-function reportsSheet(reports) {
+function reportsSheet(reports, withTags = false) {
+  const tagCols = withTags ? TAG_COLS : [];   // 교회·이름은 보고한 사람을 짐작하게 할 수 있어 제출 현황을 볼 수 있는 계정의 파일에만 넣는다
   // 익명 — 누가 보고했는지 알 수 있는 열(이름·이메일·팀·시각)은 넣지 않는다. 줄은 위치·구분별로 숫자 합이 큰 순서
   const fixed = [['위치', 'Place', 10], ['구분', 'Type', 9]];
-  const head = [...fixed.map(([ko, en]) => ({ v: `${ko}\n${en}`, s: S.head })), ...GOSPEL_FIELDS.map(f => ({ v: `${f.short.ko}\n${f.short.en}`, s: S.head })), ...TAG_COLS.map(([, ko, en]) => ({ v: `${ko}\n${en}`, s: S.head }))];
+  const head = [...fixed.map(([ko, en]) => ({ v: `${ko}\n${en}`, s: S.head })), ...GOSPEL_FIELDS.map(f => ({ v: `${f.short.ko}\n${f.short.en}`, s: S.head })), ...tagCols.map(([, ko, en]) => ({ v: `${ko}\n${en}`, s: S.head }))];
   const total = r => GOSPEL_FIELDS.reduce((n, f) => n + (Number(r.values?.[f.id]) || 0), 0);
   const sorted = reports.slice().sort((a, b) => (a.location === 'jeju') - (b.location === 'jeju') || (a.scope === 'team') - (b.scope === 'team') || total(b) - total(a));
   const rows = [head];
@@ -106,11 +108,11 @@ function reportsSheet(reports) {
     rows.push([
       { v: r.location === 'jeju' ? '제주' : '평택', s: text }, { v: r.scope === 'team' ? '팀' : '개인', s: text },
       ...GOSPEL_FIELDS.map(f => ({ v: Number(r.values?.[f.id]) || 0, s: num })),
-      ...TAG_COLS.map(([sec]) => ({ v: tagText(r.sectionTags?.[sec]), s: text })),
+      ...tagCols.map(([sec]) => ({ v: tagText(r.sectionTags?.[sec]), s: { ...text, wrap: true } })),
     ]);
   });
-  const lastCol = fixed.length + GOSPEL_FIELDS.length + TAG_COLS.length;
-  return { name: '보고 목록 (익명)', cols: [...fixed.map(f => f[2]), ...GOSPEL_FIELDS.map(() => 13), ...TAG_COLS.map(c => c[3])], rows, rowHeights: { 1: 54 }, freezeRow: 1, filter: `A1:${colName(lastCol - 1)}${Math.max(rows.length, 2)}`, landscape: true };
+  const lastCol = fixed.length + GOSPEL_FIELDS.length + tagCols.length;
+  return { name: '보고 목록 (익명)', cols: [...fixed.map(f => f[2]), ...GOSPEL_FIELDS.map(() => 13), ...tagCols.map(c => c[3])], rows, rowHeights: { 1: 54 }, freezeRow: 1, filter: `A1:${colName(lastCol - 1)}${Math.max(rows.length, 2)}`, landscape: true };
 }
 function churchSheet(reports) {
   const head = [['월', 'Month', 10], ['위치', 'Place', 9], ['교회', 'Church', 26], ['행사', 'Event', 26], ['날짜', 'Date', 12], ['학생', 'Students', 10], ['구원', 'Salvations', 10], ['헌신', 'Dedications', 10]];
@@ -139,12 +141,12 @@ function campAutoSheet(camps) {
 const colName = i => { let n = i + 1, s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - m) / 26); } return s; };
 
 /** month: 'YYYY-MM' · summary: summarize() 결과 · trend: [{ month, ...summarize }] · reports: 보고 원본 목록 */
-export function buildGospelXlsx({ month, summary, trend = [], reports = [], camps = [] }) {
+export function buildGospelXlsx({ month, summary, trend = [], reports = [], camps = [], withTags = false }) {
   const sheets = [summarySheet(month, summary)];
   const countedCamps = camps.filter(c => c.counted);
   if (countedCamps.length) sheets.push(campAutoSheet(countedCamps));
   if (trend.length) sheets.push(trendSheet(trend));
-  if (reports.length) sheets.push(reportsSheet(reports));
+  if (reports.length) sheets.push(reportsSheet(reports, withTags));
   if (reports.some(r => (r.churchEntries || []).length)) sheets.push(churchSheet(reports.map(r => ({ ...r, month }))));
   return buildXlsx({ sheets, title: `WOLKO Monthly Gospel Outreach Report ${month}`, creator: 'WOLKO' });
 }

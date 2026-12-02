@@ -147,7 +147,7 @@ export async function onRequestGet({ env, request }) {
 
   if (url.searchParams.get('format') === 'xlsx') {
     if (!canReview(session)) return fail('내려받을 권한이 없습니다.', 403);
-    const bytes = buildGospelXlsx({ month, summary: summaries.get(month), trend, reports, camps });
+    const bytes = buildGospelXlsx({ month, summary: summaries.get(month), trend, reports, camps, withTags: canSeeSubmission(session) });
     return new Response(bytes, { headers: { ...H, 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="WOLKO-Gospel-Report-${month}.xlsx"` } });
   }
 

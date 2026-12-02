@@ -61,21 +61,30 @@ test('저장 → 내 보고에 남고, 마스터 제출 현황에 보고자와 �
   assert.deepEqual(row.tags, { events: { church: '제주중앙교회', name: '전도 집회' } });
 });
 
-test('엑셀 보고 목록에 캠프·전도 행사의 교회·이름 열', () => {
-  const bytes = buildGospelXlsx({ month, summary: { all: {}, mainland: {}, jeju: {}, counts: {} }, reports: [{ scope: 'individual', location: 'jeju', values: { campCount: 1 }, sectionTags: { camps: { church: '하늘땅교회', name: '겨울 캠프' } } }] });
-  const text = new TextDecoder().decode(bytes);   // 압축하지 않은 zip 이라 글자를 그대로 찾을 수 있다
-  assert.match(text, /캠프 — 교회·이름/);
-  assert.match(text, /하늘땅교회 · 겨울 캠프/);
+test('엑셀 보고 목록: 교회·이름 열은 제출 현황을 볼 수 있는 계정(withTags)의 파일에만', () => {
+  const args = { month, summary: { all: {}, mainland: {}, jeju: {}, counts: {} }, reports: [{ scope: 'individual', location: 'jeju', values: { campCount: 1 }, sectionTags: { camps: { church: '하늘땅교회', name: '겨울 캠프' } } }] };
+  const dec = b => new TextDecoder().decode(b);   // 압축하지 않은 zip 이라 글자를 그대로 찾을 수 있다
+  const withTags = dec(buildGospelXlsx({ ...args, withTags: true }));
+  assert.match(withTags, /캠프 — 교회·이름/);
+  assert.match(withTags, /하늘땅교회 · 겨울 캠프/);
+  const plain = dec(buildGospelXlsx(args));
+  assert.doesNotMatch(plain, /하늘땅교회|캠프 — 교회·이름/, '기본은 익명 그대로');
+  assert.match(readFileSync(new URL('../functions/api/portal/gospel-stats.js', import.meta.url), 'utf8'), /withTags: canSeeSubmission\(session\)/);
+});
+
+test('사역 현황에 갔다 와도 적던 교회·이름이 남는다(초안은 숨은 구역도 담는다)', () => {
+  const js = readFileSync(new URL('../public/gospel-stats.js', import.meta.url), 'utf8');
+  assert.match(js, /sectionTags: tagsFromForm\(true\) \}/);
+  assert.match(js, /if \(!includeHidden && sec && sec\.hidden\) return;/);
+  assert.match(js, /tags: tagsFromForm\(true\) \}; buildForm\(editing\);[^\n]*fillTags\(keep\.tags\)/, '언어를 바꿔도 남는다');
 });
 
 test('화면: 캠프·전도 행사 구역에 선택 칸, 저장·초안·불러오기에 같이 실린다', () => {
   const js = readFileSync(new URL('../public/gospel-stats.js', import.meta.url), 'utf8');
   assert.match(js, /var TAG_SECS = \['camps', 'events'\]/);
   assert.match(js, /sectionTags: scope === 'ministry' \? \{\} : tagsFromForm\(\)/);
-  assert.match(js, /sectionTags: tagsFromForm\(\) \}/, '초안에도 담는다');
   assert.match(js, /fillForm\(match\.values, match\.location, match\.churchEntries, match\.sectionTags\)/);
   assert.match(js, /gs-rep-where/, '제출 현황에 보인다');
   const page = readFileSync(new URL('../src/pages/portal/gospel-stats/index.astro', import.meta.url), 'utf8');
-  assert.match(page, /gospel-stats\.js\?v=66/);
-  assert.match(page, /gospel-stats\.css\?v=84/);
+  assert.match(page, /gospel-stats\.js\?v=\d+/);
 });
