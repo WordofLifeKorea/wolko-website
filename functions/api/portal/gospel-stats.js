@@ -20,7 +20,7 @@ import { registerNewChurches } from '../../lib/crsChurchRegister.js';
 import { CAMPUS_OVERRIDES } from '../../../src/lib/expense-config.js';
 import {
   GOSPEL_SECTIONS, LOCATIONS, SCOPES, MONTH_RE, MONTHS_BACK, currentMonthKst, reportMonth, shiftMonth, reportableMonth,
-  cleanValues, allowedFieldIds, ministryId, cleanChurchEntries, cleanSectionTags, sectionsOfFields, churchEvents, cleanText, unitId, ownerOf, reportKey, loadMonth, summarize, mergeSummaries, toCsv, AGG_KEY, AGG_VERSION, aggTtlSeconds,
+  cleanValues, allowedFieldIds, ministryId, cleanChurchEntries, cleanSectionTags, sectionsOfFields, tagBreakdown, mergeTagBreakdowns, churchEvents, cleanText, unitId, ownerOf, reportKey, loadMonth, summarize, mergeSummaries, toCsv, AGG_KEY, AGG_VERSION, aggTtlSeconds,
 } from '../../lib/gospelStats.js';
 
 const H = { 'Cache-Control': 'no-store' };
@@ -92,7 +92,7 @@ async function aggregateOf(env, request, month, current, { fresh = false, report
   }
   const list = reports || await loadMonth(env, month);
   const monthCampList = camps || await monthCamps(env, request, month);
-  const agg = { v: AGG_VERSION, month, summary: addCampsToSummary(summarize(await withLiveCrs(env, list, month, current)), monthCampList), camps: monthCampList, churchEvents: churchEvents(list), at: new Date().toISOString() };
+  const agg = { v: AGG_VERSION, month, summary: addCampsToSummary(summarize(await withLiveCrs(env, list, month, current)), monthCampList), camps: monthCampList, churchEvents: churchEvents(list), tagBreakdown: tagBreakdown(list), at: new Date().toISOString() };
   await env.CAMP_KV.put(AGG_KEY(month), JSON.stringify(agg), { expirationTtl: aggTtlSeconds(month, current) });
   return agg;
 }
@@ -116,6 +116,7 @@ async function yearView(env, request, session, url, current) {
     summary, ytd: { year, from: months[0], to: months[months.length - 1], summary },
     campAuto: memo.flatMap(x => x.camps.map(c => ({ ...c, month: x.month }))),
     churchEvents: memo.flatMap(x => x.churchEvents.map(e => ({ ...e, month: x.month }))),
+    tagBreakdown: mergeTagBreakdowns(memo.map(x => x.tagBreakdown || [])),   // 캠프·전도 행사 항목 아래 교회·이름별 목록
     trend: memo.map(x => ({ month: x.month, ...x.summary })),
     mine: [],
   }, { headers: H });
@@ -160,6 +161,7 @@ export async function onRequestGet({ env, request }) {
     summary: summaries.get(month),
     campAuto: camps,
     churchEvents: churchEvents(reports),
+    tagBreakdown: selected.tagBreakdown || [],   // 캠프·전도 행사 항목 아래 교회·이름별 목록 — 보고자 없이 숫자만
     trend,
     mine: reports.filter(r => r.owner === owner && r.scope !== 'ministry').map(({ owner: _o, ...mine }) => mine),   // 내 보고만 — 표식은 내보내지 않는다
     // 사역 현황(제자훈련·지역교회)은 위치마다 한 건을 지정 담당자들이 함께 고친다 — 담당자에게만 보여 준다

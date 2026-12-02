@@ -306,6 +306,10 @@
         var extra = tx(f.note);   // 월코 정의서 각주 — 해당 항목에만 ⓘ
         // 휴대폰에서는 이름·설명을 한 줄 전체로, 숫자 셋(평택·제주·합계)을 그 아래 한 줄로 놓는다 — data-label 이 숫자 위 작은 이름이 된다
         html += '<tr><td><span class="gs-itemname">' + esc(tx(f.short)) + '</span>' + infoBtn(extra, tx(f.short)) + (desc ? '<span class="gs-itemdesc">' + esc(desc) + '</span>' : '') + '</td>' + cols.map(function (c) { return '<td class="' + (tab === c[0] ? 'is-col ' : '') + (c[0] === 'all' ? 'gs-total' : '') + '" data-label="' + esc(c[1]) + '">' + num(s[c[0]][f.id]) + '</td>'; }).join('') + '</tr>';
+        // 보고할 때 적은 "어떤 캠프 · 어떤 교회의 행사" — 그 항목 바로 아래에 이름별 숫자를 작게(보고자 없이)
+        (data.tagBreakdown || []).filter(function (b) { return b.sec === section.id && Number(b.all[f.id]) > 0; })
+          .sort(function (a, b) { return b.all[f.id] - a.all[f.id] || a.label.localeCompare(b.label, 'ko'); })
+          .forEach(function (b) { html += '<tr class="gs-subrow"><td><span class="gs-subname">' + esc(b.label) + '</span></td>' + cols.map(function (c) { return '<td class="' + (tab === c[0] ? 'is-col' : '') + '">' + num(b[c[0]][f.id] || 0) + '</td>'; }).join('') + '</tr>'; });
       });
     });
     $('statsTable').innerHTML = html + '</tbody>';

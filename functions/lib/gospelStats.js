@@ -265,7 +265,8 @@ export function cleanChurchEntries(raw) {
 
 /* ───────── 캠프·전도 행사 칸의 "어느 교회 · 어떤 캠프(행사)" (선택) ─────────
  * 보고 한 건 안의 sectionTags: { camps?: { church, name }, events?: { church, name } } — 숫자를 어디서 센 것인지 구분하는 글.
- * 숫자 합계에는 영향이 없다. 보고자 본인과, 제출 현황을 볼 수 있는 계정(마스터·일부 관리자 — 화면과 엑셀)만 본다.
+ * 숫자 합계에는 영향이 없다. 보고자와 함께 보는 것은 제출 현황을 볼 수 있는 계정(마스터·일부 관리자 — 화면과 엑셀)뿐이다.
+ * 통계 표에는 보고자 없이 같은 "교회 · 이름"끼리 더한 숫자(tagBreakdown)만 항목 아래 목록으로 모두에게 보인다.
  */
 export const TAG_SECTIONS = ['camps', 'events'];
 export function cleanSectionTags(raw, allowedSections = TAG_SECTIONS) {
@@ -281,6 +282,40 @@ export function cleanSectionTags(raw, allowedSections = TAG_SECTIONS) {
 export const sectionsOfFields = ids => GOSPEL_SECTIONS.filter(sec => sec.fields.some(f => ids.includes(f.id))).map(sec => sec.id);
 /** "교회 · 이름" 한 줄 (엑셀·목록용) */
 export const tagText = tag => [tag?.church, tag?.name].filter(Boolean).join(' · ');
+
+/** 통계 표의 항목 아래 목록 — 같은 "교회 · 이름"끼리 숫자를 더한다(보고자는 넣지 않는다). 숫자가 하나도 없는 것은 뺀다
+ *  [{ sec, label, mainland: { fieldId: n }, jeju: {...}, all: {...} }] */
+export function tagBreakdown(reports) {
+  const map = new Map();
+  for (const r of reports || []) {
+    if (!r || r.scope === 'ministry') continue;
+    const place = r.location === 'jeju' ? 'jeju' : 'mainland';
+    for (const sec of TAG_SECTIONS) {
+      const label = tagText(r.sectionTags?.[sec]);
+      if (!label) continue;
+      const key = `${sec}|${label.toLowerCase()}`;
+      const row = map.get(key) || { sec, label, mainland: {}, jeju: {}, all: {} };
+      for (const f of GOSPEL_SECTIONS.find(x => x.id === sec).fields) {
+        const n = Number(r.values?.[f.id]) || 0;
+        if (!n) continue;
+        row[place][f.id] = (row[place][f.id] || 0) + n; row.all[f.id] = (row.all[f.id] || 0) + n;
+      }
+      map.set(key, row);
+    }
+  }
+  return mergeTagBreakdowns([[...map.values()]]);
+}
+/** 여러 달의 목록을 하나로(연간 보기) */
+export function mergeTagBreakdowns(lists) {
+  const map = new Map();
+  for (const list of lists || []) for (const item of list || []) {
+    const key = `${item.sec}|${String(item.label).toLowerCase()}`;
+    const row = map.get(key) || { sec: item.sec, label: item.label, mainland: {}, jeju: {}, all: {} };
+    for (const place of ['mainland', 'jeju', 'all']) for (const [id, n] of Object.entries(item[place] || {})) row[place][id] = (row[place][id] || 0) + (Number(n) || 0);
+    map.set(key, row);
+  }
+  return [...map.values()].filter(row => Object.keys(row.all).length).sort((a, b) => a.label.localeCompare(b.label, 'ko'));
+}
 
 /** 합계 화면용 — 메모·보고자 없이 행사 목록만(위치는 탭 거르기에 쓴다) */
 export function churchEvents(reports) {
@@ -319,7 +354,7 @@ export function mergeSummaries(list) {
 
 /** 달별 집계(합계·끝난 캠프·교회 행사)를 담아 두는 KV 키 — 개인정보 없이 숫자만. 보고가 바뀌면 지운다 */
 export const AGG_KEY = month => `gospel:agg:${month}`;
-export const AGG_VERSION = 3;   // 3: 교회 행사 기록을 전도 행사 합계에 더한다 — 예전 캐시는 다시 계산
+export const AGG_VERSION = 4;   // 3: 교회 행사 기록을 전도 행사 합계에 더한다 · 4: 캠프·전도 행사의 교회·이름별 목록(tagBreakdown) — 예전 캐시는 다시 계산
 /** 지난달들은 거의 안 바뀌니 길게, 이번 달·지난달은 짧게(캠프 구원·헌신 체크가 늦게 들어올 수 있다) */
 export function aggTtlSeconds(month, current) {
   const diff = (Number(current.slice(0, 4)) - Number(month.slice(0, 4))) * 12 + Number(current.slice(5)) - Number(month.slice(5));

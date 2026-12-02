@@ -88,3 +88,33 @@ test('화면: 캠프·전도 행사 구역에 선택 칸, 저장·초안·불러
   const page = readFileSync(new URL('../src/pages/portal/gospel-stats/index.astro', import.meta.url), 'utf8');
   assert.match(page, /gospel-stats\.js\?v=\d+/);
 });
+
+test('통계 표 목록: 같은 교회·이름끼리 더하고, 위치별로 나누고, 보고자는 넣지 않는다', async () => {
+  const { tagBreakdown, mergeTagBreakdowns } = await import('../functions/lib/gospelStats.js');
+  const reports = [
+    { scope: 'individual', location: 'mainland', owner: 'o1', values: { campCount: 1, campAttendance: 22, campSalvations: 2 }, sectionTags: { camps: { church: '하늘땅교회', name: '겨울 캠프' } } },
+    { scope: 'team', location: 'jeju', owner: 'o2', reporterName: 'Ben', values: { campAttendance: 21, campSalvations: 5, eeAttendance: 100 }, sectionTags: { camps: { church: '하늘땅교회', name: '겨울 캠프' }, events: { church: '제주중앙교회', name: '' } } },
+    { scope: 'individual', location: 'jeju', values: { eeAttendance: 1 }, sectionTags: { events: { church: '', name: '' } } },
+    { scope: 'individual', location: 'jeju', values: { campCount: 0 }, sectionTags: { camps: { church: '빈교회' } } },   // 숫자가 없으면 빠진다
+    { scope: 'ministry', location: 'jeju', values: {}, sectionTags: { camps: { church: 'x' } } },
+  ];
+  const out = tagBreakdown(reports);
+  assert.deepEqual(out.map(r => [r.sec, r.label]), [['events', '제주중앙교회'], ['camps', '하늘땅교회 · 겨울 캠프']], '이름 순서');
+  const camp = out.find(r => r.sec === 'camps');
+  assert.deepEqual(camp.all, { campCount: 1, campAttendance: 43, campSalvations: 7 });
+  assert.deepEqual(camp.mainland, { campCount: 1, campAttendance: 22, campSalvations: 2 });
+  assert.deepEqual(camp.jeju, { campAttendance: 21, campSalvations: 5 });
+  assert.equal(camp.all.eeAttendance, undefined, '캠프 목록에는 캠프 항목만');
+  assert.doesNotMatch(JSON.stringify(out), /Ben|o1|o2/, '보고자 정보는 없다');
+  const year = mergeTagBreakdowns([out, out]);
+  assert.equal(year.find(r => r.sec === 'camps').all.campAttendance, 86);
+});
+
+test('통계 화면: 항목 바로 아래 줄로 보인다(달·연간 응답 모두)', () => {
+  const api = readFileSync(new URL('../functions/api/portal/gospel-stats.js', import.meta.url), 'utf8');
+  assert.match(api, /tagBreakdown: tagBreakdown\(list\)/);
+  assert.match(api, /tagBreakdown: mergeTagBreakdowns\(memo\.map/);
+  assert.match(api, /tagBreakdown: selected\.tagBreakdown \|\| \[\]/);
+  const js = readFileSync(new URL('../public/gospel-stats.js', import.meta.url), 'utf8');
+  assert.match(js, /<tr class="gs-subrow"><td><span class="gs-subname">' \+ esc\(b\.label\)/);
+});
