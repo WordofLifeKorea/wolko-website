@@ -90,22 +90,33 @@ test('기도제목: 하루 5개까지, 첫 화면은 최근 10개·전체 보기
   assert.equal(d.prayers.length, DAILY_LIMIT); assert.equal(d.prayerTotal, DAILY_LIMIT + 14);
 });
 
-test('기도제목: 올린 지 1주일이 지나면 첫 화면에서만 숨고, 목록(all)에는 남는다', async () => {
+test('기도제목: 올린 지 1주일(한국 날짜 7일째)이 되면 첫 화면에서만 숨고, 목록(all)에는 남는다', async () => {
   const t = setup(); t.acc(anna[0]);
-  const now = Date.now(), day = 86400000;
-  const mk = (id, ago) => ({ id, title: id, text: '', name: 'A', owner: 'x', createdAt: new Date(now - ago).toISOString(), prayedBy: [] });
-  t.store.set(PRAYERS_KEY, JSON.stringify([mk('d0', 0), mk('d6', 6 * day + 23 * 3600000), mk('d7', 7 * day + 60000), mk('d35', 35 * day)]));
-  const dash = await t.call('GET', anna);
-  assert.deepEqual(dash.prayers.map(p => p.id), ['d0', 'd6'], '7일이 지난 것은 숨는다');
-  assert.equal(dash.total, 4, '지우지 않는다');
+  const day = 86400000;
+  const now = Date.UTC(2026, 11, 2, 0, 0);   // 2026-12-02 09:00 KST
+  const at = kst => new Date(Date.parse(kst + '+09:00')).toISOString();
+  const mk = (id, created) => ({ id, title: id, text: '', name: 'A', owner: 'x', createdAt: created, prayedBy: [] });
+  t.store.set(PRAYERS_KEY, JSON.stringify([
+    mk('today', at('2026-12-02T08:00:00')), mk('d6', at('2026-11-26T00:10:00')),
+    mk('d7late', at('2026-11-25T23:30:00')),   // 6일 9시간 반 전이지만 한국 날짜로는 "7일 전" — 숨는다
+    mk('d35', new Date(now - 35 * day).toISOString()),
+  ]));
+  const d = await buildDashboard(t.env, { email: anna[0], role: 'counselor', name: 'Anna' }, now);
+  assert.deepEqual(d.prayers.map(p => p.id), ['today', 'd6'], '오늘과 앞선 6일만');
+  assert.equal(d.prayerTotal, 4, '지우지 않는다');
   const all = await t.call('GET', anna, { query: '?all=1' });
-  assert.deepEqual(all.prayers.map(p => p.id), ['d0', 'd6', 'd7', 'd35']);
-  const d = await buildDashboard(t.env, { email: anna[0], role: 'counselor', name: 'Anna' }, now + 2 * day);
-  assert.deepEqual(d.prayers.map(p => p.id), ['d0'], '첫 화면은 그 시각 기준으로 센다');
-  assert.equal(d.prayerTotal, 4);
-  // 모두 1주일이 지나면 "없어요" 대신 지난 기도제목 보기 링크
+  assert.equal(all.prayers.length, 4);
+  const later = await buildDashboard(t.env, { email: anna[0], role: 'counselor', name: 'Anna' }, now + 6 * day);
+  assert.deepEqual(later.prayers.map(p => p.id), ['today'], '그 시각 기준으로 센다');
+  // 최근 1주일 것이 많아도 첫 화면은 최근 10개까지
+  const many = Array.from({ length: 12 }, (_, i) => mk('m' + i, new Date(Date.now() - i * 3600000).toISOString()));
+  t.store.set(PRAYERS_KEY, JSON.stringify(many));
+  const dash = await t.call('GET', anna);
+  assert.equal(dash.prayers.length, DASH_SHOWN); assert.equal(dash.total, 12);
+  // 모두 1주일이 지나면 "없어요" 대신 안내와 지난 기도제목 보기 링크
   const page = readFileSync(new URL('../src/pages/portal.astro', import.meta.url), 'utf8');
-  assert.match(page, /!list\.length && \(d\.prayerTotal \|\| 0\) > 0\) body = dashEmpty\('heart', t\('dashPrayerWeekEmpty'\)/);
+  assert.match(page, /dashPrayerWeekEmpty: '최근 1주일 동안 나눈 기도제목이 없어요\.'/);
+  assert.match(page, /t\('dashPrayerWeekEmpty'\)/);
 });
 
 test('기도제목: 제목이 없던 예전 기도제목은 내용 첫 줄이 제목으로 보인다', async () => {

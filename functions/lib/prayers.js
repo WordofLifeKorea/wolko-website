@@ -1,6 +1,6 @@
 /**
  * 포탈 첫 화면의 "기도제목" 나눔 — 포탈에 로그인한 사람끼리 기도제목을 올리고 "함께 기도해요"를 누른다.
- * KV: portal:prayers (배열, 최대 500개 — 넘으면 가장 오래된 것부터 정리). 첫 화면에는 최근 10개 제목만, "기도제목 나누기" 페이지에는 지난 것까지 모두.
+ * KV: portal:prayers (배열, 최대 500개 — 넘으면 가장 오래된 것부터 정리). 첫 화면에는 최근 1주일(오늘과 앞선 6일, 한국 날짜) 것 중 최근 10개만, "기도제목 나누기" 페이지에는 지난 것까지 모두.
  * 올린 사람은 서버 비밀값으로 만든 표식(owner)으로만 저장한다. 익명으로 올리면 이름도 저장하지 않는다.
  */
 import { anonHex } from './gospelStats.js';
@@ -101,10 +101,11 @@ export async function removePrayer(env, session, id, now = Date.now()) {
   return { ok: true };
 }
 
-/** 첫 화면용(최근 10개)이나 전체 — total 은 지금까지 나눈 기도제목 수 */
-/** 포탈 첫 화면에는 올린 지 1주일(7일)이 안 된 기도제목만 — 지난 것은 지우지 않고 「기도제목 나누기」 페이지(all)에 그대로 남는다 */
+/** 첫 화면용(최근 1주일 중 최근 10개)이나 전체(all) — total 은 지금까지 나눈 기도제목 수.
+ *  1주일은 한국 날짜로 센다: 오늘과 앞선 6일(첫 화면에 "6일 전"까지 보이고 "7일 전"부터 숨는다). 지난 것은 지우지 않고 「기도제목 나누기」 페이지에 그대로 남는다 */
 export const DASH_DAYS = 7;
-export const isRecentPrayer = (p, now = Date.now()) => now - Date.parse(p?.createdAt || '') < DASH_DAYS * 86400000;
+const kstDayNo = ms => Math.floor((ms + 9 * 3600000) / 86400000);
+export const isRecentPrayer = (p, now = Date.now()) => kstDayNo(now) - kstDayNo(Date.parse(p?.createdAt || '')) < DASH_DAYS;
 export async function prayerBoard(env, session, { all = false, now = Date.now() } = {}) {
   const owner = session?.email ? await prayerOwner(env, session.email) : '';
   const list = await readPrayers(env);

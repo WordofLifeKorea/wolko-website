@@ -1,6 +1,6 @@
 /**
  * 포탈 첫 화면의 기도제목 나눔 — 포탈에 로그인한 계정이면 누구나
- *   GET    /api/portal/prayers[?all=1]               → { prayers: [...], total } (최근 것부터 10개, all=1 이면 지난 것까지 전부)
+ *   GET    /api/portal/prayers[?all=1]               → { prayers: [...], total } (최근 1주일 것 중 최근 10개, all=1 이면 지난 것까지 전부)
  *   POST   /api/portal/prayers  { text, anonymous? } → 기도제목 올리기
  *   POST   /api/portal/prayers  { action:'pray', id } → "함께 기도해요" 켜고 끄기
  *   POST   /api/portal/prayers  { action:'edit', id, title, text, anonymous? } → 내가 올린 것 고치기 (본인만)
