@@ -471,5 +471,6 @@ span.wl-en   { display: none; }
 /* 인쇄 · 저장(PDF)할 때는 스크롤로 나타나는 글도 모두 보이게 한다 — 스크롤하지 않은 아래쪽이 빈칸으로 찍히지 않게 */
 @media print {
   .wl-motion .rv, .mp-reveal, .rr-reveal,
-  .wl-motion .ph :is(.ph-eyebrow, .ph-title, .ph-bar, .ph-desc, .ph-mark) { opacity: 1 !important; transform: none !important; }
+  .hm-rv, .wj-rv, .ym-rv, .mh-rv, .gv-rv, .cp-rv, .ch-rv, .wr-rv, .ct-rv, .lo-rv, .jr-rv, .mr-rv, .crp-rv,
+  .wl-motion .ph :is(.ph-eyebrow, .ph-title, .ph-bar, .ph-desc, .ph-mark) { opacity: 1 !important; transform: none !important; transition: none !important; }
 }

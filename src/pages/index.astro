@@ -13,7 +13,8 @@ const promoAll = campSchedules
 const promoCamps = promoAll.slice(0, 4);
 // 네 개를 넘는 캠프는 줄로 늘리지 않고 "그 밖에 N개 캠프가 더 있어요" 한 줄로 알린다(예: 연합캠프가 다섯째일 때 빠져 보이지 않게)
 const promoMore = promoAll.length - promoCamps.length;
-const promoCampsEnd = promoCamps.length ? String(promoCamps[promoCamps.length - 1].data.start_date ?? '').slice(0, 10) : '';
+// 카드를 내리는 날은 '그 밖에' 캠프까지 포함한 맨 마지막 캠프의 시작일 — 넷째 캠프가 시작해도 다섯째 캠프 신청이 남아 있으면 카드를 계속 띄운다
+const promoCampsEnd = promoAll.length ? String(promoAll[promoAll.length - 1].data.start_date ?? '').slice(0, 10) : '';
 const shortCampDate = (s) => String(s ?? '').split(' · ')[0];   // '2027년 1월 11일(월) – 16일(토) · 5박 6일' → 날짜 부분만
 // 캠프 장소(지역 이름만): 제주 캠프는 '제주', 나머지는 안내 글(notes_ko)의 '장소' 줄에서 '○○시'를 찾는다.
 // 장소 줄이 없으면 월코 영어 캠프(제목에 '월코')만 월코센터가 있는 '평택' — 그 밖에는 지역을 비워 둔다(틀린 지역을 보이지 않게)
@@ -1234,7 +1235,7 @@ const wmRegions = WOL_REGIONS.map((r) => ({ ...r, items: WOL_FIELDS.filter((f) =
       {promoMore > 0 && (
         <p class="wh-promo-more">
           <span class="wl-ko">그 밖에 {promoMore}개 캠프가 더 있어요</span>
-          <span class="wl-en">{promoMore} more {promoMore === 1 ? 'camp' : 'camps'} open</span>
+          <span class="wl-en">{promoMore} more {promoMore === 1 ? 'camp' : 'camps'} coming up</span>
         </p>
       )}
       <div class="wh-promo-actions">
@@ -1488,7 +1489,9 @@ const wmRegions = WOL_REGIONS.map((r) => ({ ...r, items: WOL_FIELDS.filter((f) =
           var rs = (rows[r].getAttribute('data-start') || '').slice(0, 10);
           if (rs && todayKst >= rs) rows[r].hidden = true; else left++;
         }
-        if (rows.length && !left) skip = true;
+        // 보이는 넷이 모두 시작했어도 '그 밖에' 캠프가 남아 있으면 카드는 띄운다(그 줄과 신청 단추로 안내)
+        var more = card.querySelector('.wh-promo-more');
+        if (rows.length && !left && !more) skip = true;
       }
       try {
         if (localStorage.getItem(cfg.perma) === '1' || sessionStorage.getItem(cfg.session) === '1') skip = true;
