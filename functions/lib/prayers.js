@@ -102,10 +102,14 @@ export async function removePrayer(env, session, id, now = Date.now()) {
 }
 
 /** 첫 화면용(최근 10개)이나 전체 — total 은 지금까지 나눈 기도제목 수 */
-export async function prayerBoard(env, session, { all = false } = {}) {
+/** 포탈 첫 화면에는 올린 지 1주일(7일)이 안 된 기도제목만 — 지난 것은 지우지 않고 「기도제목 나누기」 페이지(all)에 그대로 남는다 */
+export const DASH_DAYS = 7;
+export const isRecentPrayer = (p, now = Date.now()) => now - Date.parse(p?.createdAt || '') < DASH_DAYS * 86400000;
+export async function prayerBoard(env, session, { all = false, now = Date.now() } = {}) {
   const owner = session?.email ? await prayerOwner(env, session.email) : '';
   const list = await readPrayers(env);
-  return { prayers: viewPrayers(list, owner, session?.role === 'master' || session?.role === 'admin', all ? Infinity : DASH_SHOWN), total: list.length };
+  const shown = all ? list : list.filter(p => isRecentPrayer(p, now));
+  return { prayers: viewPrayers(shown, owner, session?.role === 'master' || session?.role === 'admin', all ? Infinity : DASH_SHOWN), total: list.length };
 }
 
 /** 번역이 없거나 번역 언어가 잘못 저장된 기도제목을 뒤에서 번역해 저장한다 — 첫 화면을 열 때 돌고, 실패하면 1시간 뒤에 다시 시도한다 */

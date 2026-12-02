@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import * as api from '../functions/api/portal/prayers.js';
 import { parsePrayerInput, readPrayers, PRAYERS_KEY, DAILY_LIMIT, DASH_SHOWN } from '../functions/lib/prayers.js';
@@ -81,12 +82,30 @@ test('기도제목: 하루 5개까지, 첫 화면은 최근 10개·전체 보기
   t.store.set(PRAYERS_KEY, JSON.stringify(list));
   assert.equal((await readPrayers(t.env)).length, DAILY_LIMIT + 14, '오래된 것도 남아 있다');
   const dash = await t.call('GET', anna);
-  assert.equal(dash.prayers.length, DASH_SHOWN); assert.equal(dash.total, DAILY_LIMIT + 14);
+  assert.equal(dash.prayers.length, DAILY_LIMIT, '첫 화면에는 1주일이 안 된 것만 — 30일 넘은 14개는 숨는다'); assert.equal(dash.total, DAILY_LIMIT + 14);
   assert.equal(dash.prayers[0].title.startsWith('기도'), true, '최근 것이 먼저');
   const all = await t.call('GET', anna, { query: '?all=1' });
   assert.equal(all.prayers.length, DAILY_LIMIT + 14); assert.equal(all.prayers.at(-1).title.startsWith('지난'), true);
   const d = await buildDashboard(t.env, { email: anna[0], role: 'counselor', name: 'Anna' }, Date.now());
-  assert.equal(d.prayers.length, DASH_SHOWN); assert.equal(d.prayerTotal, DAILY_LIMIT + 14);
+  assert.equal(d.prayers.length, DAILY_LIMIT); assert.equal(d.prayerTotal, DAILY_LIMIT + 14);
+});
+
+test('기도제목: 올린 지 1주일이 지나면 첫 화면에서만 숨고, 목록(all)에는 남는다', async () => {
+  const t = setup(); t.acc(anna[0]);
+  const now = Date.now(), day = 86400000;
+  const mk = (id, ago) => ({ id, title: id, text: '', name: 'A', owner: 'x', createdAt: new Date(now - ago).toISOString(), prayedBy: [] });
+  t.store.set(PRAYERS_KEY, JSON.stringify([mk('d0', 0), mk('d6', 6 * day + 23 * 3600000), mk('d7', 7 * day + 60000), mk('d35', 35 * day)]));
+  const dash = await t.call('GET', anna);
+  assert.deepEqual(dash.prayers.map(p => p.id), ['d0', 'd6'], '7일이 지난 것은 숨는다');
+  assert.equal(dash.total, 4, '지우지 않는다');
+  const all = await t.call('GET', anna, { query: '?all=1' });
+  assert.deepEqual(all.prayers.map(p => p.id), ['d0', 'd6', 'd7', 'd35']);
+  const d = await buildDashboard(t.env, { email: anna[0], role: 'counselor', name: 'Anna' }, now + 2 * day);
+  assert.deepEqual(d.prayers.map(p => p.id), ['d0'], '첫 화면은 그 시각 기준으로 센다');
+  assert.equal(d.prayerTotal, 4);
+  // 모두 1주일이 지나면 "없어요" 대신 지난 기도제목 보기 링크
+  const page = readFileSync(new URL('../src/pages/portal.astro', import.meta.url), 'utf8');
+  assert.match(page, /!list\.length && \(d\.prayerTotal \|\| 0\) > 0\) body = dashEmpty\('heart', t\('dashPrayerWeekEmpty'\)/);
 });
 
 test('기도제목: 제목이 없던 예전 기도제목은 내용 첫 줄이 제목으로 보인다', async () => {

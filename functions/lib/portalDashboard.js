@@ -210,7 +210,7 @@ export async function buildDashboard(env, session, now = Date.now(), { campus = 
     jeju || !may('/portal/car-drive') ? null : settle(() => carToday(env, today)),
     may('/portal/schedule') ? settle(() => upcomingEvents(env, today, 5, campus)) : null,
     settle(() => recentChurchList(env, campus)),
-    settle(() => prayerBoard(env, session)),
+    settle(() => prayerBoard(env, session, { now })),   // 첫 화면 — 올린 지 1주일이 안 된 것만
     settle(() => mySchedule(env, session, today)),
   ]);
   if (me) me.campRequests = (await settle(() => inboxFor(env, session.email))) || [];   // 캠프팀 포털에서 온 요청(환규 선교사님께는 인계 요청, 팀에게는 완료 알림) — 해당하는 사람에게만 있다
