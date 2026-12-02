@@ -308,7 +308,7 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
   /* 화면 밖으로 길어진 보기 칸의 가운데(50%)는 화면 아래로 내려가니, 쪽 윗부분 높이에 둔다 */
   :global(#flipbook-container.fb-single:not(.fb-full) .fb-arrow-btn) { top: 340px; }
   /* 지금 보기 방식 단추는 눌린 모양(aria-pressed) — 꺼 두지 않아 키보드 초점이 그대로 남는다 */
-  .fb-zoom-btn[aria-pressed="true"] { background: var(--c-fill); border-color: #9fb3bd; cursor: default; }
+  .fb-zoom-btn[aria-pressed="true"], .fb-zoom-btn[aria-pressed="true"]:hover { background: #dde8ed; border-color: var(--c-navy); cursor: default; }
   :global(#flipbook-container.fb-full.fb-single .fb-arrow-btn) { position: fixed; }   /* 위아래로 넘겨도 양옆 넘김 단추는 화면 가운데에 */
   /* 모바일 한 장 보기 — 스크립트가 넣는 둥근 모서리·짙은 그림자를 각지고 옅게 */
   :global(#mob-page-img) { border-radius: 0 !important; box-shadow: 0 4px 18px rgba(11,36,48,.16) !important; }
