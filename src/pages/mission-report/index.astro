@@ -295,14 +295,20 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
   }
   /* 넓은 화면 한 쪽씩 보기(+) — 두 쪽 펼침보다 한 쪽을 더 크게. 높이는 화면에 묶지 않고 페이지가 아래로 길어진다 */
   :global(.spread-img-single) {
-    max-width: min(780px, 74%); max-height: none;
+    max-width: min(680px, 66%); max-height: none;
     box-shadow: 0 4px 22px rgba(11,36,48,.14);
     border: 1px solid rgba(11,36,48,.08);
   }
   /* 전체 화면에서 한 쪽씩: 화면 높이에 맞추지 않고 보기 칸 안에서 위아래로 넘겨 읽는다 */
   :global(#flipbook-container.fb-full.fb-single #spread-viewport) { overflow-y: auto; align-items: flex-start; }
   :global(#flipbook-container.fb-full.fb-single #flip-book) { height: auto !important; align-items: flex-start !important; }
-  :global(#flipbook-container.fb-full .spread-img-single) { max-height: none !important; max-width: min(900px, 92%); }
+  :global(#flipbook-container.fb-full .spread-img-single) { max-height: none !important; max-width: min(820px, 90%); }
+  /* 한 쪽씩 보기는 쪽이 화면보다 길다 — 태블릿에서 손가락으로 위아래로 넘길 수 있게(두 손가락 확대는 스크립트가 따로 막는다) */
+  :global(#flipbook-container.fb-single #spread-viewport) { touch-action: pan-y; }
+  /* 화면 밖으로 길어진 보기 칸의 가운데(50%)는 화면 아래로 내려가니, 쪽 윗부분 높이에 둔다 */
+  :global(#flipbook-container.fb-single:not(.fb-full) .fb-arrow-btn) { top: 340px; }
+  /* 지금 보기 방식 단추는 눌린 모양(aria-pressed) — 꺼 두지 않아 키보드 초점이 그대로 남는다 */
+  .fb-zoom-btn[aria-pressed="true"] { background: var(--c-fill); border-color: #9fb3bd; cursor: default; }
   :global(#flipbook-container.fb-full.fb-single .fb-arrow-btn) { position: fixed; }   /* 위아래로 넘겨도 양옆 넘김 단추는 화면 가운데에 */
   /* 모바일 한 장 보기 — 스크립트가 넣는 둥근 모서리·짙은 그림자를 각지고 옅게 */
   :global(#mob-page-img) { border-radius: 0 !important; box-shadow: 0 4px 18px rgba(11,36,48,.16) !important; }
@@ -990,14 +996,15 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
     if (i < 0 || i >= allPages.length || i === singlePage) return;
     var dir = i > singlePage ? 1 : -1;
     singlePage = i;
-    slideSwap(dir, applySpreadImages);
-    /* 한 쪽이 화면보다 길어 아래를 읽다가 넘기면, 새 쪽은 맨 위부터 보이게 */
-    var vp = document.getElementById('spread-viewport');
-    if (isFull()) vp.scrollTop = 0;
-    else {
-      var top = container.getBoundingClientRect().top;
-      if (top < 0) window.scrollTo({ top: window.pageYOffset + top - 88, behavior: reduceMotion ? 'auto' : 'smooth' });
-    }
+    slideSwap(dir, function () {
+      applySpreadImages();
+      /* 한 쪽이 화면보다 길어 아래를 읽다가 넘기면, 새 쪽은 맨 위부터 보이게(새 쪽으로 바뀌는 순간에) */
+      if (isFull()) document.getElementById('spread-viewport').scrollTop = 0;
+      else {
+        var top = container.getBoundingClientRect().top;
+        if (top < 0) window.scrollTo({ top: window.pageYOffset + top - 88, behavior: reduceMotion ? 'auto' : 'smooth' });
+      }
+    });
   }
   /* + / − : 보던 쪽을 그대로 두고 보기 방식만 바꾼다 (펼침 n번 = 쪽 2n-1·2n, 표지 = 0번) */
   function setDeskSingle(on) {
@@ -1007,7 +1014,6 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
     deskSingle = on;
     container.classList.toggle('fb-single', on);
     var zin = document.getElementById('fb-zoom-in'), zout = document.getElementById('fb-zoom-out');
-    zin.disabled = on; zout.disabled = !on;
     zin.setAttribute('aria-pressed', on ? 'true' : 'false'); zout.setAttribute('aria-pressed', on ? 'false' : 'true');
     if (window.__fbResetZoom) window.__fbResetZoom();
     if (!allPages.length) return;
@@ -1111,15 +1117,21 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
 
   /* 두 쪽 펼침의 쪽 높이(화면 높이 기준). + / − 는 크기를 조금씩 바꾸지 않고 보기 방식을 바꾼다:
      + = 한 쪽씩 크게, − = 두 쪽 펼쳐 보기 (휴대폰은 늘 한 쪽씩이라 두 단추를 숨긴다) */
-  if (!isMobile) {
-    container.style.setProperty('--page-maxh', displayVh + 'vh');
-    document.getElementById('fb-zoom-out').disabled = true;
-  }
+  if (!isMobile) container.style.setProperty('--page-maxh', displayVh + 'vh');
   document.getElementById('fb-zoom-in').addEventListener('click', function () { setDeskSingle(true); });
   document.getElementById('fb-zoom-out').addEventListener('click', function () { setDeskSingle(false); });
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && isFull()) { setFull(false); return; }
+    /* 한 쪽씩 보기(넓은 화면)는 쪽이 길어 위아래로 읽는다 — ↑↓ 는 넘기지 않고 스크롤(전체 화면이면 보기 칸 안을), ←→ 만 쪽을 넘긴다 */
+    if (deskSingle && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      if (isFull()) {
+        e.preventDefault();
+        var vpEl = document.getElementById('spread-viewport');
+        vpEl.scrollBy({ top: (e.key === 'ArrowDown' ? 1 : -1) * Math.round(vpEl.clientHeight * 0.15), behavior: reduceMotion ? 'auto' : 'smooth' });
+      }
+      return;
+    }
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') navigateNext();
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') navigatePrev();
   });

@@ -31,3 +31,9 @@ test('한 쪽씩 보기: 넘김 단추·점·쪽 번호가 한 쪽 단위로 움
   assert.match(src, /if \(deskSingle\) buildDots\(allPages\.length, goDesktopSingle/);
   assert.match(src, /:global\(\.spread-img-single\) \{/);
 });
+
+test('한 쪽씩 보기: ↑↓ 는 쪽을 넘기지 않고, 태블릿은 손가락으로 위아래로 넘긴다', () => {
+  assert.match(src, /if \(deskSingle && \(e\.key === 'ArrowDown' \|\| e\.key === 'ArrowUp'\)\) \{/);
+  assert.match(src, /:global\(#flipbook-container\.fb-single #spread-viewport\) \{ touch-action: pan-y; \}/);
+  assert.doesNotMatch(src, /zin\.disabled|zout\.disabled/, '지금 방식 단추는 꺼 두지 않고 눌린 모양(aria-pressed)으로');
+});
