@@ -17,7 +17,7 @@ role_badge: Jeju Director
 campus: jeju
 category: missionary
 order: 1
-photo_url: /images/uploads/스티브-란다.png
+photo_url: /images/uploads/스티브-란다.webp
 photo_story: /images/uploads/steve.jpg
 photo_url_2: /images/uploads/rhonda.jpg
 hero_tagline_ko: 말씀으로

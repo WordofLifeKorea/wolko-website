@@ -2,7 +2,7 @@
 
 @font-face {
   font-family: 'GmarketSans';
-  src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff') format('woff');
+  src: url('/fonts/GmarketSansBold.woff2') format('woff2');
   font-weight: 700 900;
   font-style: normal;
   font-display: swap;
@@ -467,3 +467,9 @@ span.wl-en   { display: none; }
 .nav.language-only .nav-hamburger { display: none !important; }
 .nav.language-only .nav-right { margin-left: 0; }
 .nav.language-only .lang-toggle { margin-left: 0; }
+
+/* 인쇄 · 저장(PDF)할 때는 스크롤로 나타나는 글도 모두 보이게 한다 — 스크롤하지 않은 아래쪽이 빈칸으로 찍히지 않게 */
+@media print {
+  .wl-motion .rv, .mp-reveal, .rr-reveal,
+  .wl-motion .ph :is(.ph-eyebrow, .ph-title, .ph-bar, .ph-desc, .ph-mark) { opacity: 1 !important; transform: none !important; }
+}

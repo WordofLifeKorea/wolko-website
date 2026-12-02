@@ -2,7 +2,7 @@
 //
 //   node scripts/make-photo-sizes.mjs
 //
-// - public/images/uploads/ 바로 아래의 jpg · jpeg · png 만 읽는다(하위 폴더 · 다른 폴더 · 로고는 보지 않는다).
+// - public/images/uploads/ 바로 아래의 jpg · jpeg · png · webp 만 읽는다(하위 폴더 · 다른 폴더 · 로고는 보지 않는다).
 // - 긴 변 480 · 960px 두 크기를 public/images/uploads/sizes/ 에 만든다.
 //   원본보다 크게 키우지 않는다(원본 긴 변이 그 크기 이하면 그 크기는 만들지 않는다).
 // - 사진 방향(EXIF)을 바로 세우고, 색은 sRGB 로 맞춘다.
@@ -39,7 +39,7 @@ let made = 0, kept = 0, srcBytes = 0, outBytes = 0;
 for (const ent of entries) {
   if (!ent.isFile()) continue;
   const name = ent.name;
-  if (!['.jpg', '.jpeg', '.png'].includes(extname(name).toLowerCase())) continue;
+  if (!['.jpg', '.jpeg', '.png', '.webp'].includes(extname(name).toLowerCase())) continue;
   const key = name.normalize('NFC');
   const buf = await readFile(join(SRC_DIR, name));
   const hash = sha1(buf);

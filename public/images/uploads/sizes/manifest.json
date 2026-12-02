@@ -181,6 +181,28 @@
     }
    ]
   },
+  "beak.webp": {
+   "sha1": "c07fdbc4dc55b949fce094f7e07c05c105020e2c",
+   "bytes": 70828,
+   "w": 1400,
+   "h": 1050,
+   "copies": [
+    {
+     "size": 480,
+     "file": "beak.webp.480.webp",
+     "w": 480,
+     "h": 360,
+     "bytes": 16116
+    },
+    {
+     "size": 960,
+     "file": "beak.webp.960.webp",
+     "w": 960,
+     "h": 720,
+     "bytes": 41936
+    }
+   ]
+  },
   "ben-jane-photo_url-1779775546015.jpg": {
    "sha1": "00de42544222712067271e24dfb8f78a83508bc2",
    "bytes": 85933,
@@ -248,46 +270,46 @@
    ]
   },
   "berny-photo_story-1779239411685.jpg": {
-   "sha1": "bf978dfce105f287149882a0b69ae2dcb4325eda",
-   "bytes": 816006,
-   "w": 3264,
-   "h": 2448,
+   "sha1": "b0fc173d576499a3cfcf58eacf93e7ce002d5cbe",
+   "bytes": 329045,
+   "w": 2000,
+   "h": 1500,
    "copies": [
     {
      "size": 480,
      "file": "berny-photo_story-1779239411685.jpg.480.webp",
      "w": 480,
      "h": 360,
-     "bytes": 16068
+     "bytes": 16586
     },
     {
      "size": 960,
      "file": "berny-photo_story-1779239411685.jpg.960.webp",
      "w": 960,
      "h": 720,
-     "bytes": 44814
+     "bytes": 45892
     }
    ]
   },
   "berny-photo_url-1779239309510.jpg": {
-   "sha1": "b110da54b04a5f29fec2ab27c931d801b51ff7dd",
-   "bytes": 6013190,
-   "w": 4000,
-   "h": 6000,
+   "sha1": "01b9f7bc72fbf109243c8f5dfefc3de26a71200f",
+   "bytes": 222266,
+   "w": 1333,
+   "h": 2000,
    "copies": [
     {
      "size": 480,
      "file": "berny-photo_url-1779239309510.jpg.480.webp",
      "w": 320,
      "h": 480,
-     "bytes": 13454
+     "bytes": 13562
     },
     {
      "size": 960,
      "file": "berny-photo_url-1779239309510.jpg.960.webp",
      "w": 640,
      "h": 960,
-     "bytes": 32446
+     "bytes": 32558
     }
    ]
   },
@@ -490,134 +512,134 @@
    ]
   },
   "estelle-photo_url-1791355343631.jpg": {
-   "sha1": "02eb7bb2abd2089bc506ccc2170d0e264b7bf387",
-   "bytes": 3154183,
-   "w": 4000,
-   "h": 3000,
+   "sha1": "afb5ff92fbd5522322f82bab67c0cd4486696c8a",
+   "bytes": 529718,
+   "w": 2000,
+   "h": 1500,
    "copies": [
     {
      "size": 480,
      "file": "estelle-photo_url-1791355343631.jpg.480.webp",
      "w": 480,
      "h": 360,
-     "bytes": 31246
+     "bytes": 30720
     },
     {
      "size": 960,
      "file": "estelle-photo_url-1791355343631.jpg.960.webp",
      "w": 960,
      "h": 720,
-     "bytes": 107514
+     "bytes": 108476
     }
    ]
   },
   "estelle-photo_url-1791355374417.jpg": {
-   "sha1": "02eb7bb2abd2089bc506ccc2170d0e264b7bf387",
-   "bytes": 3154183,
-   "w": 4000,
-   "h": 3000,
+   "sha1": "afb5ff92fbd5522322f82bab67c0cd4486696c8a",
+   "bytes": 529718,
+   "w": 2000,
+   "h": 1500,
    "copies": [
     {
      "size": 480,
      "file": "estelle-photo_url-1791355374417.jpg.480.webp",
      "w": 480,
      "h": 360,
-     "bytes": 31246
+     "bytes": 30720
     },
     {
      "size": 960,
      "file": "estelle-photo_url-1791355374417.jpg.960.webp",
      "w": 960,
      "h": 720,
-     "bytes": 107514
+     "bytes": 108476
     }
    ]
   },
   "estelle-photo_url-1791356117219.jpg": {
-   "sha1": "086abd7086a0b0d0f2992c58b9f6da75d662e8cf",
-   "bytes": 4357995,
-   "w": 3000,
-   "h": 4000,
+   "sha1": "f923364bc9ceac61cdbbec996763902762c720ff",
+   "bytes": 738309,
+   "w": 1500,
+   "h": 2000,
    "copies": [
     {
      "size": 480,
      "file": "estelle-photo_url-1791356117219.jpg.480.webp",
      "w": 360,
      "h": 480,
-     "bytes": 42060
+     "bytes": 41554
     },
     {
      "size": 960,
      "file": "estelle-photo_url-1791356117219.jpg.960.webp",
      "w": 720,
      "h": 960,
-     "bytes": 170094
+     "bytes": 170032
     }
    ]
   },
   "estelle-photo_url_2-1791355262594.jpg": {
-   "sha1": "f158eb54d0cdd34e66187e3ecbbc031076727635",
-   "bytes": 1359131,
-   "w": 1367,
-   "h": 2048,
+   "sha1": "c1eba7b78719d4bf939860c467a2a4bb335e6c49",
+   "bytes": 155187,
+   "w": 1335,
+   "h": 2000,
    "copies": [
     {
      "size": 480,
      "file": "estelle-photo_url_2-1791355262594.jpg.480.webp",
      "w": 320,
      "h": 480,
-     "bytes": 7804
+     "bytes": 7800
     },
     {
      "size": 960,
      "file": "estelle-photo_url_2-1791355262594.jpg.960.webp",
      "w": 641,
      "h": 960,
-     "bytes": 21148
+     "bytes": 21322
     }
    ]
   },
   "estelle-photo_url_2-1791355285948.jpg": {
-   "sha1": "f158eb54d0cdd34e66187e3ecbbc031076727635",
-   "bytes": 1359131,
-   "w": 1367,
-   "h": 2048,
+   "sha1": "c1eba7b78719d4bf939860c467a2a4bb335e6c49",
+   "bytes": 155187,
+   "w": 1335,
+   "h": 2000,
    "copies": [
     {
      "size": 480,
      "file": "estelle-photo_url_2-1791355285948.jpg.480.webp",
      "w": 320,
      "h": 480,
-     "bytes": 7804
+     "bytes": 7800
     },
     {
      "size": 960,
      "file": "estelle-photo_url_2-1791355285948.jpg.960.webp",
      "w": 641,
      "h": 960,
-     "bytes": 21148
+     "bytes": 21322
     }
    ]
   },
   "estelle-photo_url_2-1791355392473.jpg": {
-   "sha1": "f158eb54d0cdd34e66187e3ecbbc031076727635",
-   "bytes": 1359131,
-   "w": 1367,
-   "h": 2048,
+   "sha1": "c1eba7b78719d4bf939860c467a2a4bb335e6c49",
+   "bytes": 155187,
+   "w": 1335,
+   "h": 2000,
    "copies": [
     {
      "size": 480,
      "file": "estelle-photo_url_2-1791355392473.jpg.480.webp",
      "w": 320,
      "h": 480,
-     "bytes": 7804
+     "bytes": 7800
     },
     {
      "size": 960,
      "file": "estelle-photo_url_2-1791355392473.jpg.960.webp",
      "w": 641,
      "h": 960,
-     "bytes": 21148
+     "bytes": 21322
     }
    ]
   },
@@ -662,6 +684,28 @@
      "w": 640,
      "h": 960,
      "bytes": 46474
+    }
+   ]
+  },
+  "grace-webster.webp": {
+   "sha1": "456035b513bf3f214258814a0e3af7b39dfb60ec",
+   "bytes": 62478,
+   "w": 833,
+   "h": 1250,
+   "copies": [
+    {
+     "size": 480,
+     "file": "grace-webster.webp.480.webp",
+     "w": 320,
+     "h": 480,
+     "bytes": 19498
+    },
+    {
+     "size": 960,
+     "file": "grace-webster.webp.960.webp",
+     "w": 640,
+     "h": 960,
+     "bytes": 41894
     }
    ]
   },
@@ -915,46 +959,46 @@
    "copies": []
   },
   "joanna-photo_story-1779343356274.png": {
-   "sha1": "d37fdc28d04e47ddc90371ca232d660881d489f8",
-   "bytes": 2562954,
-   "w": 1972,
-   "h": 1665,
+   "sha1": "3ae9819c7c5f4e34aa4effa4ee811c9db9ca01c5",
+   "bytes": 1202074,
+   "w": 1400,
+   "h": 1182,
    "copies": [
     {
      "size": 480,
      "file": "joanna-photo_story-1779343356274.png.480.webp",
      "w": 480,
      "h": 405,
-     "bytes": 16818
+     "bytes": 16806
     },
     {
      "size": 960,
      "file": "joanna-photo_story-1779343356274.png.960.webp",
      "w": 960,
      "h": 811,
-     "bytes": 36782
+     "bytes": 35672
     }
    ]
   },
   "joanna-photo_story-1779344054479.png": {
-   "sha1": "e9c546f67d04fc6808f0fa5228d6e9e12f037a0e",
-   "bytes": 4740148,
-   "w": 2880,
-   "h": 1800,
+   "sha1": "f0118931d8bead6176a9e8a540913ef52255610c",
+   "bytes": 1034899,
+   "w": 1400,
+   "h": 875,
    "copies": [
     {
      "size": 480,
      "file": "joanna-photo_story-1779344054479.png.480.webp",
      "w": 480,
      "h": 300,
-     "bytes": 14812
+     "bytes": 14972
     },
     {
      "size": 960,
      "file": "joanna-photo_story-1779344054479.png.960.webp",
      "w": 960,
      "h": 600,
-     "bytes": 34072
+     "bytes": 32830
     }
    ]
   },
@@ -980,6 +1024,28 @@
     }
    ]
   },
+  "joanna-photo_story-1779344839367.webp": {
+   "sha1": "768645559a823def8af557304e171197034d34cc",
+   "bytes": 44576,
+   "w": 1080,
+   "h": 1350,
+   "copies": [
+    {
+     "size": 480,
+     "file": "joanna-photo_story-1779344839367.webp.480.webp",
+     "w": 384,
+     "h": 480,
+     "bytes": 11346
+    },
+    {
+     "size": 960,
+     "file": "joanna-photo_story-1779344839367.webp.960.webp",
+     "w": 768,
+     "h": 960,
+     "bytes": 31124
+    }
+   ]
+  },
   "joanna-photo_url-1779861158408.png": {
    "sha1": "27c47dafa051f5946e599d41f7af54d0201923da",
    "bytes": 2231692,
@@ -999,6 +1065,28 @@
      "w": 640,
      "h": 960,
      "bytes": 66804
+    }
+   ]
+  },
+  "joanna-photo_url-1779861158408.webp": {
+   "sha1": "ca7e5652281489bfaf0e534959acf5ed682d56dd",
+   "bytes": 106658,
+   "w": 910,
+   "h": 1366,
+   "copies": [
+    {
+     "size": 480,
+     "file": "joanna-photo_url-1779861158408.webp.480.webp",
+     "w": 320,
+     "h": 480,
+     "bytes": 18750
+    },
+    {
+     "size": 960,
+     "file": "joanna-photo_url-1779861158408.webp.960.webp",
+     "w": 640,
+     "h": 960,
+     "bytes": 56522
     }
    ]
   },
@@ -1157,68 +1245,68 @@
    ]
   },
   "kim-photo_url-1793419496894.jpg": {
-   "sha1": "5c3ae296ab3c947cd8b2d269ec9e90301784daa1",
-   "bytes": 6663969,
-   "w": 6026,
-   "h": 4017,
+   "sha1": "90fed50f98d05f2a28da8a8d05b67c14a62db1b4",
+   "bytes": 690543,
+   "w": 2000,
+   "h": 1333,
    "copies": [
     {
      "size": 480,
      "file": "kim-photo_url-1793419496894.jpg.480.webp",
      "w": 480,
      "h": 320,
-     "bytes": 46460
+     "bytes": 47256
     },
     {
      "size": 960,
      "file": "kim-photo_url-1793419496894.jpg.960.webp",
      "w": 960,
      "h": 640,
-     "bytes": 160548
+     "bytes": 164348
     }
    ]
   },
   "kim-photo_url-1793419660614.jpg": {
-   "sha1": "d35ac4154e41a7e02a6885ec8183f4aedff9c180",
-   "bytes": 1079335,
-   "w": 2400,
-   "h": 1600,
+   "sha1": "48211c369d2447d5fd7ed2fbc31b775227267cc5",
+   "bytes": 686526,
+   "w": 2000,
+   "h": 1333,
    "copies": [
     {
      "size": 480,
      "file": "kim-photo_url-1793419660614.jpg.480.webp",
      "w": 480,
      "h": 320,
-     "bytes": 45658
+     "bytes": 47094
     },
     {
      "size": 960,
      "file": "kim-photo_url-1793419660614.jpg.960.webp",
      "w": 960,
      "h": 640,
-     "bytes": 164758
+     "bytes": 163588
     }
    ]
   },
   "kim-photo_url-1793420104061.jpg": {
-   "sha1": "9633869d03ccfd180ecd4ac6ebd59392c92e6462",
-   "bytes": 1139782,
-   "w": 2400,
-   "h": 1600,
+   "sha1": "9251a9a2b1dc0a120677ca5c1256f762ec7f6c58",
+   "bytes": 643110,
+   "w": 2000,
+   "h": 1333,
    "copies": [
     {
      "size": 480,
      "file": "kim-photo_url-1793420104061.jpg.480.webp",
      "w": 480,
      "h": 320,
-     "bytes": 45132
+     "bytes": 46948
     },
     {
      "size": 960,
      "file": "kim-photo_url-1793420104061.jpg.960.webp",
      "w": 960,
      "h": 640,
-     "bytes": 160470
+     "bytes": 159686
     }
    ]
   },
@@ -1285,6 +1373,28 @@
      "w": 640,
      "h": 960,
      "bytes": 40258
+    }
+   ]
+  },
+  "miran.webp": {
+   "sha1": "0658122f11ca264ecd3badd4f4a36f293cded337",
+   "bytes": 59080,
+   "w": 933,
+   "h": 1400,
+   "copies": [
+    {
+     "size": 480,
+     "file": "miran.webp.480.webp",
+     "w": 320,
+     "h": 480,
+     "bytes": 8820
+    },
+    {
+     "size": 960,
+     "file": "miran.webp.960.webp",
+     "w": 640,
+     "h": 960,
+     "bytes": 27178
     }
    ]
   },
@@ -1493,6 +1603,28 @@
     }
    ]
   },
+  "김유진-선교사님.webp": {
+   "sha1": "1aafe2b035543a6ada25d8a1491f3f0ebc09b8c9",
+   "bytes": 90628,
+   "w": 1050,
+   "h": 1400,
+   "copies": [
+    {
+     "size": 480,
+     "file": "x-431b3f9030d8.webp.480.webp",
+     "w": 360,
+     "h": 480,
+     "bytes": 22666
+    },
+    {
+     "size": 960,
+     "file": "x-431b3f9030d8.webp.960.webp",
+     "w": 720,
+     "h": 960,
+     "bytes": 56072
+    }
+   ]
+  },
   "민선교사님-가족사진.jpg": {
    "sha1": "f5a6321e083f2c2e8703a9373270bf441d4b9216",
    "bytes": 149588,
@@ -1534,6 +1666,28 @@
      "w": 960,
      "h": 640,
      "bytes": 80574
+    }
+   ]
+  },
+  "스티브-란다.webp": {
+   "sha1": "55e7117afd20a21ffa21716f7f0881b9d04e9c66",
+   "bytes": 118592,
+   "w": 1400,
+   "h": 934,
+   "copies": [
+    {
+     "size": 480,
+     "file": "x-566d8a200fb6.webp.480.webp",
+     "w": 480,
+     "h": 320,
+     "bytes": 23424
+    },
+    {
+     "size": 960,
+     "file": "x-566d8a200fb6.webp.960.webp",
+     "w": 960,
+     "h": 640,
+     "bytes": 65270
     }
    ]
   },

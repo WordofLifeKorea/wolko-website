@@ -44,7 +44,7 @@ import PageHero from '../../components/PageHero.astro';
 <section class="wj-sec wj-intro">
   <div class="wj-shell wj-split">
     <figure class="wj-split-media">
-      <img src="https://wolko.synology.me/Jeju_WOLBI/Drone/campus2.jpg" alt="제주 월비 캠퍼스 전경" data-wl-alt-ko="제주 월비 캠퍼스 전경" data-wl-alt-en="Aerial view of the WOLBI Jeju campus" loading="lazy">
+      <img src="/images/wolbi-jeju/campus-drone.webp" alt="제주 월비 캠퍼스 전경" data-wl-alt-ko="제주 월비 캠퍼스 전경" data-wl-alt-en="Aerial view of the WOLBI Jeju campus" loading="lazy">
     </figure>
     <div class="wj-split-body">
       <p class="wj-eyebrow"><span class="wl-ko">WOLBI JEJU 소개</span><span class="wl-en">ABOUT WOLBI JEJU</span></p>
@@ -275,7 +275,7 @@ import PageHero from '../../components/PageHero.astro';
     <div class="wj-trips-grid">
       <article class="wj-trip">
         <div class="wj-trip-media">
-          <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Jerusalem%20Old%20City%20Western%20Wall%20%28Wailing%20Wall%2C%20Kotel%2C%20or%20Buraq%20Wall%29%20%2829305986108%29.jpg?width=1200" alt="이스라엘 예루살렘 서쪽 벽" data-wl-alt-ko="이스라엘 예루살렘 서쪽 벽" data-wl-alt-en="The Western Wall in Jerusalem, Israel" loading="lazy">
+          <img src="/images/wolbi-jeju/trip-israel.webp" alt="이스라엘 예루살렘 서쪽 벽" data-wl-alt-ko="이스라엘 예루살렘 서쪽 벽" data-wl-alt-en="The Western Wall in Jerusalem, Israel" loading="lazy">
         </div>
         <p class="wj-trip-when"><span class="wl-ko">매년 3월</span><span class="wl-en">Every March</span></p>
         <h3 class="wj-trip-title"><span class="wl-ko">이스라엘 성지 순례</span><span class="wl-en">Israel Holy Land Pilgrimage</span></h3>
@@ -286,7 +286,8 @@ import PageHero from '../../components/PageHero.astro';
       </article>
       <article class="wj-trip">
         <div class="wj-trip-media">
-          <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Wat%20Phra%20That%20Doi%20Suthep%20%28I%29.jpg?width=1200" alt="태국 치앙마이 도이수텝 사원" data-wl-alt-ko="태국 치앙마이 도이수텝 사원" data-wl-alt-en="Wat Phra That Doi Suthep temple in Chiang Mai, Thailand" loading="lazy">
+          <img src="/images/wolbi-jeju/trip-thailand.webp" alt="태국 치앙마이 도이수텝 사원" data-wl-alt-ko="태국 치앙마이 도이수텝 사원" data-wl-alt-en="Wat Phra That Doi Suthep temple in Chiang Mai, Thailand" loading="lazy">
+          <small class="wj-trip-credit">Photo: Supanut Arunoprayote · CC BY 4.0</small>
         </div>
         <p class="wj-trip-when"><span class="wl-ko">매년 12월</span><span class="wl-en">Every December</span></p>
         <h3 class="wj-trip-title"><span class="wl-ko">태국 선교 여행</span><span class="wl-en">Thailand Mission Trip</span></h3>
@@ -297,7 +298,7 @@ import PageHero from '../../components/PageHero.astro';
       </article>
       <article class="wj-trip">
         <div class="wj-trip-media">
-          <img src="https://commons.wikimedia.org/wiki/Special:FilePath/The%20Earth%20seen%20from%20Apollo%2017.jpg?width=1200" alt="우주에서 본 지구" data-wl-alt-ko="우주에서 본 지구" data-wl-alt-en="Earth seen from space" loading="lazy">
+          <img src="/images/wolbi-jeju/trip-overseas.webp" alt="우주에서 본 지구" data-wl-alt-ko="우주에서 본 지구" data-wl-alt-en="Earth seen from space" loading="lazy">
         </div>
         <p class="wj-trip-when"><span class="wl-ko">매년 12월</span><span class="wl-en">Every December</span></p>
         <h3 class="wj-trip-title"><span class="wl-ko">해외 선교 여행</span><span class="wl-en">Overseas Mission Trip</span></h3>
@@ -632,7 +633,9 @@ import PageHero from '../../components/PageHero.astro';
 
   /* TRIPS — 사진 + 아래 글 */
   .wj-trips-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
-  .wj-trip-media { aspect-ratio: 4 / 3; overflow: hidden; background: var(--wj-navy); }
+  .wj-trip-media { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--wj-navy); }
+  /* 사진 저작자 표시(CC BY) — 사진 오른쪽 아래에 작게 */
+  .wj-trip-credit { position: absolute; right: 0; bottom: 0; padding: 3px 8px; font-size: 11px; line-height: 1.4; color: #fff; background: rgba(0,0,0,.5); }
   .wj-trip-media img { width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s cubic-bezier(.2,.7,.2,1); }
   .wj-trip:hover .wj-trip-media img { transform: scale(1.03); }
   .wj-trip-when { margin-top: 24px; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--wj-deep); }

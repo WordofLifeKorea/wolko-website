@@ -218,6 +218,12 @@ export async function onRequestPost(context) {
     return Response.json({ error: '업데이트할 필드가 없습니다.' }, { status: 400, headers: CORS });
   }
 
+  // 사역보고 링크에 https:// 가 빠지면(예: "gracew.kit.com/join") 사이트 안 주소로 읽혀 404 가 난다 — 저장할 때 붙여 준다
+  if (typeof safeFields.report_url === 'string') {
+    const u = safeFields.report_url.trim();
+    safeFields.report_url = u && !/^(https?:)?\/\//i.test(u) && !u.startsWith('/') ? 'https://' + u : u;
+  }
+
   try {
     const filePath = `src/content/team/${slug}.md`;
     // 다른 커밋과 겹쳐(409/422) 실패하면 최신 파일을 다시 받아 한 번 더 시도한다

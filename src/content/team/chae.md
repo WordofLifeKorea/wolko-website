@@ -17,7 +17,7 @@ prayer_en: Please pray that the Gospel Multiplication Movement would expand as w
 gender: male
 photo_url: /images/uploads/채병국-선교사님.jpeg
 photo_story: /images/uploads/7r505996-수정.jpg
-photo_url_2: /images/uploads/miran.png
+photo_url_2: /images/uploads/miran.webp
 hero_tagline_ko: 교회와 함께
 hero_tagline_en: Ministry Built 
 hero_tagline2_ko: 세워가는 사역

@@ -9,7 +9,9 @@
   /** 띠의 숫자를 0 에서 올라가게 — 띠가 화면에 보일 때 한 번만. 모션 줄이기·IntersectionObserver 가 없으면 바로 최종 숫자 */
   function countUp(root, to) {
     var els = root.querySelectorAll('.pc-count'), done = false;
-    var still = reduce || !('IntersectionObserver' in window);
+    // 띠가 이미 화면 안에 있으면(첫 화면) 0 을 보이지 않고 바로 최종 숫자 — "현재 0개의 교회" 로 읽히지 않게
+    var r = root.getBoundingClientRect(), visibleNow = r.bottom > 0 && r.top < window.innerHeight;
+    var still = reduce || visibleNow || !('IntersectionObserver' in window);
     Array.prototype.forEach.call(els, function (e) { e.style.minWidth = String(to).length + 'ch'; e.textContent = still ? to : 0; });   // 자릿수만큼 폭을 먼저 잡아 두어, 숫자가 올라가도 줄이 밀리지 않는다
     if (still) { if (!reduce) root.classList.add('is-counted'); return; }   // 숫자가 다 올라간 뒤에만 숫자를 가끔 튀게 한다(숫자가 바뀌는 중에는 튀지 않는다)
     function run() {

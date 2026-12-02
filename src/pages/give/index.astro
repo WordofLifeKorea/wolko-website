@@ -542,7 +542,9 @@ const involve = [
   (function () {
     if (!('IntersectionObserver' in window)) return;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    var els = [].slice.call(document.querySelectorAll('[data-count-to]'));
+    // 처음부터 화면에 보이는 숫자는 최종 숫자 그대로 둔다(첫 화면에 "0%" 가 비치지 않게) — 화면 아래 숫자만 스크롤로 들어오면 올라간다
+    var inView = function (el) { var r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < window.innerHeight; };
+    var els = [].slice.call(document.querySelectorAll('[data-count-to]')).filter(function (el) { return !inView(el); });
     els.forEach(function (el) { el.textContent = '0'; });
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (en) {

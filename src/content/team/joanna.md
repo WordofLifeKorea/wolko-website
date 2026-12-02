@@ -10,7 +10,7 @@ role_badge: Staff
 campus: jeju
 category: stw
 order: 3
-photo_url: "/images/uploads/joanna-photo_url-1779861158408.png"
+photo_url: "/images/uploads/joanna-photo_url-1779861158408.webp"
 hero_tagline_ko: "\"날마다 숨 쉬는 순간마다\""
 hero_tagline_en: "\"With Every Breath We Take\""
 hero_tagline2_ko: "\"하나님의 사랑 안에 거하는 삶\""
@@ -28,6 +28,6 @@ hero_subtitle_ko: |-
 hero_subtitle_en: "Serves as a Camp A/S (After-Service) Coordinator, supporting campers and parents through counseling while helping teenagers continue to abide in God’s love and Word and walk with the Lord even after camp. Serving the students studying at WOLBI Jeju, walking alongside them with prayer and a desire to grow together in becoming more like Jesus Christ."
 prayer_ko: ""
 prayer_en: ""
-photo_story: /images/uploads/joanna-photo_story-1779344839367.png
+photo_story: /images/uploads/joanna-photo_story-1779344839367.webp
 report_url: "https://canva.link/vcyslzfri3a0bi1"
 ---

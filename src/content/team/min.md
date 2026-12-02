@@ -19,7 +19,7 @@ category: missionary
 order: 2
 photo_url: /images/uploads/민선교사님-가족사진.jpg
 photo_story: /images/uploads/min.jpg
-photo_url_2: /images/uploads/김유진-선교사님.png
+photo_url_2: /images/uploads/김유진-선교사님.webp
 hero_tagline_ko: 청소년을
 hero_tagline_en: Reaching Youth
 hero_tagline2_ko: 만나는 캠프 사역

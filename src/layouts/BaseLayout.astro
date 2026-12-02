@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { hasOpenEvent } from '../data/events.js';
 export interface Props {
   title: string;
   description?: string;
@@ -22,7 +23,7 @@ const {
   languageOnlyNav = false,
   ogTitle = title,
   ogDescription = description,
-  ogImage = '/images/WOLKO Circle.png',
+  ogImage = '/images/og-default.jpg',   // 1200×630 공유 미리보기(카카오톡 · 페이스북). 예전 로고(300×300)는 미리보기가 흐렸다
   noindex = false,
 } = Astro.props;
 // 불러오는 중 · 처리 중 덮개(wolko-busy.js)는 포탈에서만 — 공개 홈페이지(랜딩 · 하위 페이지)에는 띄우지 않는다
@@ -43,10 +44,15 @@ const year = new Date().getFullYear();
   <script is:inline src="/wolko-season.js?v=3" defer></script>
   {!isPortal && <script is:inline src="/wolko-ads.js?v=7" defer></script>}
   <title>{title}</title>
+  <!-- 제목 글꼴(G마켓 산스, 자주 쓰는 한글만 담은 woff2)을 미리 받아 둔다 — 제목이 늦게 바뀌어 보이지 않게 -->
+  <link rel="preload" href="/fonts/GmarketSansBold.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="description" content={description}>
   {noindex && <meta name="robots" content="noindex, nofollow">}
   <meta name="keywords" content="월코, WOLKO, Word of Life Korea (월코), 워드오브라이프 코리아, 워드오브라이프, Word of Life Korea, 월비, 제주월비, WOLBI, 청소년 사역, 복음, 캠프, 영어캠프, 제주캠프, 다음 세대, 선교, 제자훈련">
-  <link rel="icon" type="image/png" href="/images/WOLKO Circle.png">
+  <!-- 탭 아이콘: 작은 크기 전용 파일(예전엔 32KB 300px 로고를 그대로 썼다).
+       아이폰 홈 화면 아이콘은 여기 적지 않는다 — 캠프팀 앱이 자기 아이콘을 쓰도록(tests/campteam-now-share). 사파리는 적힌 게 없으면 사이트 맨 위의 홈 화면 아이콘 파일(public 폴더)을 저절로 찾는다 -->
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="/images/favicon-64.png" sizes="64x64">
   <!-- Naver Search Advisor 소유권 인증 -->
   <meta name="naver-site-verification" content="82acfea2246b60e8bd7ab6fb68bcfad2aabf2bd8">
   <!-- canonical -->
@@ -107,7 +113,7 @@ const year = new Date().getFullYear();
           <li><a href="/contact"><span class="wl-ko">문의</span><span class="wl-en">Contact</span></a></li>
           <li><a href="/mission-report"><span class="wl-ko">선교보고</span><span class="wl-en">Mission Reports</span></a></li>
           <li><a href="/camp-register"><span class="wl-ko">캠프 신청</span><span class="wl-en">Camp Register</span></a></li>
-          <li><a href="/rsvp"><span class="wl-ko">이벤트 참석 신청</span><span class="wl-en">Event RSVP</span></a></li>
+          {hasOpenEvent && <li><a href="/rsvp"><span class="wl-ko">이벤트 참석 신청</span><span class="wl-en">Event RSVP</span></a></li>}
         </ul>
       </li>
       <li class="nav-item">
@@ -196,7 +202,7 @@ const year = new Date().getFullYear();
         <li><a href="/contact"><span class="wl-ko">문의</span><span class="wl-en">Contact</span></a></li>
         <li><a href="/mission-report"><span class="wl-ko">선교보고</span><span class="wl-en">Mission Reports</span></a></li>
         <li><a href="/camp-register"><span class="wl-ko">캠프 신청</span><span class="wl-en">Camp Register</span></a></li>
-        <li><a href="/rsvp"><span class="wl-ko">이벤트 참석 신청</span><span class="wl-en">Event RSVP</span></a></li>
+        {hasOpenEvent && <li><a href="/rsvp"><span class="wl-ko">이벤트 참석 신청</span><span class="wl-en">Event RSVP</span></a></li>}
       </ul>
     </div>
 
@@ -256,7 +262,7 @@ const year = new Date().getFullYear();
         <a href="/contact"><span class="wl-ko">문의</span><span class="wl-en">Contact</span></a>
         <a href="/mission-report"><span class="wl-ko">선교보고</span><span class="wl-en">Mission Reports</span></a>
         <a href="/camp-register"><span class="wl-ko">캠프 신청</span><span class="wl-en">Camp Register</span></a>
-        <a href="/rsvp"><span class="wl-ko">이벤트 참석 신청</span><span class="wl-en">Event RSVP</span></a>
+        {hasOpenEvent && <a href="/rsvp"><span class="wl-ko">이벤트 참석 신청</span><span class="wl-en">Event RSVP</span></a>}
       </div>
       <div class="footer-col">
         <!-- 위 메뉴와 같은 순서: 소개 · 사역 · 소통 · 후원 · 오시는길 -->

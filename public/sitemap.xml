@@ -81,13 +81,13 @@
     <priority>0.6</priority>
   </url>
 
-  <!-- 섬기는이 개인 페이지 -->
+
+  <!-- 섬기는이 개인 소개 (active: false 인 사람은 페이지가 없으므로 넣지 않는다 — tests/sitemap.test.mjs 가 맞는지 확인한다) -->
   <url><loc>https://wolko.org/team/abby/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://wolko.org/team/aiden/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://wolko.org/team/anderson/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://wolko.org/team/baek/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
-  <url><loc>https://wolko.org/team/berny/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
-  <url><loc>https://wolko.org/team/brinkley/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://wolko.org/team/ben-jane/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://wolko.org/team/chae/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://wolko.org/team/ella/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://wolko.org/team/estelle/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
@@ -98,6 +98,7 @@
   <url><loc>https://wolko.org/team/jenny/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://wolko.org/team/joanna/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://wolko.org/team/joe/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
+  <url><loc>https://wolko.org/team/julia/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://wolko.org/team/kazuto/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://wolko.org/team/kim/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://wolko.org/team/min/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
@@ -108,4 +109,10 @@
   <url><loc>https://wolko.org/team/song/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://wolko.org/team/zach/</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
 
+  <!-- 개인정보처리방침 -->
+  <url>
+    <loc>https://wolko.org/privacy/</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.3</priority>
+  </url>
 </urlset>

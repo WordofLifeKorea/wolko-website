@@ -103,7 +103,7 @@ function enRefToKo(ref: string): string {
 }
 const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
 ---
-<BaseLayout title={`${d.name_ko} — WOLKO 월코`} description={`${d.name_en} | ${d.title_en} | Word of Life Korea`} activeNav="about">
+<BaseLayout title={`${d.name_ko} (${d.name_en}) — Word of Life Korea`} description={`${d.name_ko} · ${d.title_ko} — ${d.name_en} | ${d.title_en} | Word of Life Korea (월코)`} activeNav="about">
 <style>
 .mp-wrap * { box-sizing: border-box; }
 

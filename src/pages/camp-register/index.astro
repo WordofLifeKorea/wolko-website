@@ -38,6 +38,43 @@ const typeLabel: Record<string, { ko: string; en: string }> = {
   jeju:    { ko: '제주캠프', en: 'Jeju Camp' },
   union:   { ko: '연합캠프', en: 'Unity Camp' },
 };
+// 검색엔진용 행사 정보(schema.org Event) — 구글 '행사' 검색 결과에 캠프 일정 · 장소 · 참가비가 바로 뜰 수 있게.
+// 신청 중 · 준비 중이고 아직 시작 전인 공개 캠프만, 장소를 알 수 있는 캠프만 넣는다(장소가 '추후 공지'면 뺀다).
+import { campEndDate } from '../../../functions/lib/campDates.js';
+const JEJU_PLACE = { name: '제주 월비연수원 (WOLBI Jeju)', address: '제주특별자치도 제주시 애월읍 광상로 622' };
+const campLocation = (d) => {
+  if (d.camp_type === 'jeju') return JEJU_PLACE;
+  const line = String(d.notes_ko ?? '').split('\n').map((l) => l.trim()).find((l) => /^장소\s*[:·]/.test(l));
+  if (!line) return null;
+  const v = line.replace(/^장소\s*[:·]\s*/, '');
+  const m = v.match(/^(.*?)\s*\((.+)\)\s*$/);
+  return m ? { name: m[1], address: m[2] } : { name: v, address: v };
+};
+const buildDay = new Date().toISOString().slice(0, 10);
+const campEvents = schedules
+  .filter((s) => (s.data.status === 'open' || s.data.status === 'upcoming') && String(s.data.start_date ?? '').slice(0, 10) > buildDay)
+  .map((s) => {
+    const d = s.data, place = campLocation(d);
+    if (!place) return null;
+    const start = String(d.start_date).slice(0, 10), end = campEndDate(String(d.start_date), d.date_ko || '') || start;
+    const price = (String(d.price_ko ?? '').match(/([\d,]{4,})\s*원/) || [])[1];
+    return {
+      '@type': 'Event',
+      name: d.title_ko,
+      alternateName: d.title_en,
+      startDate: start,
+      endDate: end,
+      eventStatus: 'https://schema.org/EventScheduled',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location: { '@type': 'Place', name: place.name, address: { '@type': 'PostalAddress', streetAddress: place.address, addressCountry: 'KR' } },
+      description: [d.target_ko, d.date_ko].filter(Boolean).join(' · '),
+      image: 'https://wolko.org/images/og-default.jpg',
+      url: 'https://wolko.org/camp-register/',
+      organizer: { '@type': 'Organization', name: 'Word of Life Korea (월코)', url: 'https://wolko.org' },
+      ...(price ? { offers: { '@type': 'Offer', price: price.replace(/,/g, ''), priceCurrency: 'KRW', url: 'https://wolko.org/camp-register/', availability: d.status === 'open' ? 'https://schema.org/InStock' : 'https://schema.org/PreOrder' } } : {}),
+    };
+  })
+  .filter(Boolean);
 const statusLabel: Record<string, { ko: string; en: string; cls: string }> = {
   open:     { ko: '신청 중',   en: 'Open',               cls: 'status-open' },
   closed:   { ko: '마감',      en: 'Closed',             cls: 'status-closed' },
@@ -73,6 +110,11 @@ const REFERRAL_OPTIONS = [
   description="월코 캠프 신청 페이지 — 영어캠프, 연합캠프 신청 접수"
   activeNav="connect"
 >
+{campEvents.length > 0 && (
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={JSON.stringify({ '@context': 'https://schema.org', '@graph': campEvents })} />
+  </Fragment>
+)}
 
 <link rel="stylesheet" href="/phone-input.css?v=6">
 <script is:inline src="/phone-input.js?v=4" defer></script>
@@ -2979,11 +3021,11 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
         <div class="crp-form-grid staff-applicant-grid">
           <div class="staff-applicant-top">
           <div class="crp-field">
-            <label><span class="wl-ko">이름</span><span class="wl-en">Name</span> <span class="req">*</span></label>
+            <label for="staffName"><span class="wl-ko">이름</span><span class="wl-en">Name</span> <span class="req">*</span></label>
             <input id="staffName" name="name" maxlength="60" data-ph-ko="홍길동" data-ph-en="Full name" placeholder="홍길동">
           </div>
           <div class="crp-field">
-            <label><span class="wl-ko">성별</span><span class="wl-en">Gender</span> <span class="req">*</span></label>
+            <label for="staffGender"><span class="wl-ko">성별</span><span class="wl-en">Gender</span> <span class="req">*</span></label>
             <select id="staffGender" name="gender" data-opt-ko="선택" data-opt-en="Select">
               <option value="" disabled selected>선택</option>
               <option value="male" data-ko="남" data-en="Male">남</option>
@@ -2991,26 +3033,26 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
             </select>
           </div>
           <div class="crp-field staff-applicant-birth">
-            <label><span class="wl-ko">생년월일</span><span class="wl-en">Date of Birth</span> <span class="req">*</span></label>
+            <label for="staffBirthYear"><span class="wl-ko">생년월일</span><span class="wl-en">Date of Birth</span> <span class="req">*</span></label>
             <div class="staff-birth-grid">
               <select id="staffBirthYear" name="birthYear" data-opt-ko="년도" data-opt-en="Year">
                 <option value="" disabled selected>년도</option>
               </select>
-              <select id="staffBirthMonth" name="birthMonth" data-opt-ko="월" data-opt-en="MM">
+              <select id="staffBirthMonth" name="birthMonth" aria-label="생년월일 · 월 (Birth month)" data-opt-ko="월" data-opt-en="MM">
                 <option value="" disabled selected>월</option>
               </select>
-              <select id="staffBirthDay" name="birthDay" data-opt-ko="일" data-opt-en="DD">
+              <select id="staffBirthDay" name="birthDay" aria-label="생년월일 · 일 (Birth day)" data-opt-ko="일" data-opt-en="DD">
                 <option value="" disabled selected>일</option>
               </select>
             </div>
           </div>
           </div>
           <div class="crp-field">
-            <label><span class="wl-ko">연락 가능한 전화번호</span><span class="wl-en">Phone Number</span> <span class="req">*</span></label>
+            <label for="staffPhone"><span class="wl-ko">연락 가능한 전화번호</span><span class="wl-en">Phone Number</span> <span class="req">*</span></label>
             <input id="staffPhone" name="phone" type="tel" maxlength="30" data-intl-phone placeholder="010-0000-0000">
           </div>
           <div class="crp-field">
-            <label><span class="wl-ko">이메일 주소</span><span class="wl-en">Email Address</span> <span class="req">*</span></label>
+            <label for="staffEmail"><span class="wl-ko">이메일 주소</span><span class="wl-en">Email Address</span> <span class="req">*</span></label>
             <input id="staffEmail" name="email" type="email" maxlength="120" placeholder="example@email.com">
           </div>
         </div>
@@ -3029,11 +3071,11 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
           </p>
           <div class="crp-form-grid">
             <div class="crp-field">
-              <label><span class="wl-ko">보호자 성함</span><span class="wl-en">Guardian Name</span> <span class="req">*</span></label>
+              <label for="staffGuardianName"><span class="wl-ko">보호자 성함</span><span class="wl-en">Guardian Name</span> <span class="req">*</span></label>
               <input id="staffGuardianName" name="guardianName" maxlength="60" data-ph-ko="보호자 성함" data-ph-en="Guardian's full name" placeholder="보호자 성함">
             </div>
             <div class="crp-field">
-              <label><span class="wl-ko">관계</span><span class="wl-en">Relationship</span> <span class="req">*</span></label>
+              <label for="staffGuardianRelation"><span class="wl-ko">관계</span><span class="wl-en">Relationship</span> <span class="req">*</span></label>
               <select id="staffGuardianRelation" name="guardianRelation" data-opt-ko="선택" data-opt-en="Select">
                 <option value="" disabled selected>선택</option>
                 <option value="부" data-ko="부" data-en="Father">부</option>
@@ -3043,11 +3085,11 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
               </select>
             </div>
             <div class="crp-field">
-              <label><span class="wl-ko">보호자 휴대폰 번호</span><span class="wl-en">Guardian Mobile</span></label>
+              <label for="staffGuardianPhone"><span class="wl-ko">보호자 휴대폰 번호</span><span class="wl-en">Guardian Mobile</span></label>
               <input id="staffGuardianPhone" name="guardianPhone" type="tel" maxlength="30" data-intl-phone placeholder="010-0000-0000">
             </div>
             <div class="crp-field">
-              <label><span class="wl-ko">보호자 이메일</span><span class="wl-en">Guardian Email</span></label>
+              <label for="staffGuardianEmail"><span class="wl-ko">보호자 이메일</span><span class="wl-en">Guardian Email</span></label>
               <input id="staffGuardianEmail" name="guardianEmail" type="email" maxlength="120" placeholder="parent@email.com">
             </div>
             <p class="crp-help crp-field--full" style="margin:-8px 0 0;">
@@ -3066,31 +3108,31 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
 
         <div class="crp-form-grid">
           <div class="crp-field crp-field--full">
-            <label><span class="wl-ko">간단한 자기소개</span><span class="wl-en">Brief Self-Introduction</span> <span class="req">*</span></label>
+            <label for="staffIntro"><span class="wl-ko">간단한 자기소개</span><span class="wl-en">Brief Self-Introduction</span> <span class="req">*</span></label>
             <textarea id="staffIntro" name="introduction" rows="4" maxlength="2000"></textarea>
           </div>
           <div class="crp-field crp-field--full">
-            <label><span class="wl-ko">언제, 어떻게 예수님을 믿게 되었나요?</span><span class="wl-en">When and how did you come to believe in Jesus?</span> <span class="req">*</span></label>
+            <label for="staffFaith"><span class="wl-ko">언제, 어떻게 예수님을 믿게 되었나요?</span><span class="wl-en">When and how did you come to believe in Jesus?</span> <span class="req">*</span></label>
             <textarea id="staffFaith" name="faithStory" rows="5" maxlength="3000"></textarea>
           </div>
           <div class="crp-field">
-            <label><span class="wl-ko">출석 교회</span><span class="wl-en">Church</span> <span class="req">*</span></label>
+            <label for="staffChurch"><span class="wl-ko">출석 교회</span><span class="wl-en">Church</span> <span class="req">*</span></label>
             <input id="staffChurch" name="church" maxlength="100" data-ph-ko="예: 월코교회 또는 없음" data-ph-en="e.g. WOLKO Church, or None" placeholder="예: 월코교회 또는 없음">
           </div>
           <div class="crp-field">
-            <label><span class="wl-ko">출석 교회 홈페이지</span><span class="wl-en">Church Website</span></label>
+            <label for="staffChurchWebsite"><span class="wl-ko">출석 교회 홈페이지</span><span class="wl-en">Church Website</span></label>
             <input id="staffChurchWebsite" name="churchWebsite" maxlength="200" data-ph-ko="없으면 비워두세요" data-ph-en="Leave blank if none" placeholder="없으면 비워두세요">
           </div>
           <div class="crp-field">
-            <label><span class="wl-ko">담임 목사님 성함</span><span class="wl-en">Senior Pastor's Name</span></label>
+            <label for="staffPastorName"><span class="wl-ko">담임 목사님 성함</span><span class="wl-en">Senior Pastor's Name</span></label>
             <input id="staffPastorName" name="pastorName" maxlength="60" data-ph-ko="예: 홍길동 목사님" data-ph-en="e.g. Pastor Kim" placeholder="예: 홍길동 목사님">
           </div>
           <div class="crp-field">
-            <label><span class="wl-ko">담임 목사님 혹은 교회 연락처</span><span class="wl-en">Pastor or Church Contact</span></label>
+            <label for="staffPastorContact"><span class="wl-ko">담임 목사님 혹은 교회 연락처</span><span class="wl-en">Pastor or Church Contact</span></label>
             <input id="staffPastorContact" name="pastorContact" type="tel" maxlength="60" data-ph-ko="예: 010-0000-0000" data-ph-en="e.g. 010-0000-0000" placeholder="예: 010-0000-0000">
           </div>
           <div class="crp-field crp-field--full">
-            <label><span class="wl-ko">하나님의 교회나 신천지에 참여한 적이 있으신가요?</span><span class="wl-en">Have you ever been involved with the World Mission Society Church of God or Shincheonji?</span> <span class="req">*</span></label>
+            <label for="staffCultHistory"><span class="wl-ko">하나님의 교회나 신천지에 참여한 적이 있으신가요?</span><span class="wl-en">Have you ever been involved with the World Mission Society Church of God or Shincheonji?</span> <span class="req">*</span></label>
             <select id="staffCultHistory" name="cultHistory" data-opt-ko="선택" data-opt-en="Select">
               <option value="" disabled selected>선택</option>
               <option value="yes" data-ko="예" data-en="Yes">예</option>
@@ -3108,7 +3150,7 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
 
         <div class="crp-form-grid">
           <div class="crp-field">
-            <label><span class="wl-ko">일상 생활 영어 어느 정도 가능하신가요?</span><span class="wl-en">How well can you use everyday English?</span> <span class="req">*</span></label>
+            <label for="staffEnglish"><span class="wl-ko">일상 생활 영어 어느 정도 가능하신가요?</span><span class="wl-en">How well can you use everyday English?</span> <span class="req">*</span></label>
             <select id="staffEnglish" name="englishAbility" data-opt-ko="선택 (0–5)" data-opt-en="Select (0–5)">
               <option value="" disabled selected>선택 (0–5)</option>
               <option value="0" data-ko="0 · 못함" data-en="0 · Not at all">0 · 못함</option>
@@ -3120,7 +3162,7 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
             </select>
           </div>
           <div class="crp-field">
-            <label><span class="wl-ko">미디어나 테크를 어느 정도 다루시나요?</span><span class="wl-en">How well can you handle media or tech?</span> <span class="req">*</span></label>
+            <label for="staffMediaTech"><span class="wl-ko">미디어나 테크를 어느 정도 다루시나요?</span><span class="wl-en">How well can you handle media or tech?</span> <span class="req">*</span></label>
             <select id="staffMediaTech" name="mediaTech" data-opt-ko="선택 (0–5)" data-opt-en="Select (0–5)">
               <option value="" disabled selected>선택 (0–5)</option>
               <option value="0" data-ko="0 · 못함" data-en="0 · Not at all">0 · 못함</option>
@@ -3155,7 +3197,7 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
             <input id="staffInstrumentsOther" class="staff-chip-other" maxlength="100" hidden data-ph-ko="어떤 악기인지 적어 주세요 (예: 바이올린)" data-ph-en="Which instrument? (e.g. violin)" placeholder="어떤 악기인지 적어 주세요 (예: 바이올린)">
           </div>
           <div class="crp-field crp-field--full">
-            <label><span class="wl-ko">기독교 캠프에서 봉사했던 경험이 있나요?</span><span class="wl-en">Have you served at a Christian camp before?</span> <span class="req">*</span></label>
+            <label for="staffPreviousCamp"><span class="wl-ko">기독교 캠프에서 봉사했던 경험이 있나요?</span><span class="wl-en">Have you served at a Christian camp before?</span> <span class="req">*</span></label>
             <select id="staffPreviousCamp" name="previousCamp" data-opt-ko="선택" data-opt-en="Select">
               <option value="" disabled selected>선택</option>
               <option value="yes" data-ko="예" data-en="Yes">예</option>
@@ -3163,7 +3205,7 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
             </select>
           </div>
           <div class="crp-field crp-field--full" id="staffPreviousCampDetailField" hidden>
-            <label><span class="wl-ko">있으면 자세히 나눠주세요</span><span class="wl-en">Please share the details</span> <span class="req">*</span></label>
+            <label for="staffPreviousCampDetail"><span class="wl-ko">있으면 자세히 나눠주세요</span><span class="wl-en">Please share the details</span> <span class="req">*</span></label>
             <textarea id="staffPreviousCampDetail" name="previousCampDetail" rows="3" maxlength="2000" data-ph-ko="어떤 캠프에서, 언제, 어떤 역할로 섬겼는지 적어주세요." data-ph-en="Which camp, when, and what role you served in." placeholder="어떤 캠프에서, 언제, 어떤 역할로 섬겼는지 적어주세요."></textarea>
           </div>
         </div>
@@ -3177,7 +3219,7 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
 
         <div class="crp-form-grid">
           <div class="crp-field">
-            <label><span class="wl-ko">선호하는 팀 (1지망)</span><span class="wl-en">Preferred Team (1st choice)</span> <span class="req">*</span></label>
+            <label for="staffTeam1"><span class="wl-ko">선호하는 팀 (1지망)</span><span class="wl-en">Preferred Team (1st choice)</span> <span class="req">*</span></label>
             <select id="staffTeam1" name="team1" data-opt-ko="선택" data-opt-en="Select">
               <option value="" disabled selected>선택</option>
               <option value="프로그램" data-ko="프로그램" data-en="Program">프로그램</option>
@@ -3188,7 +3230,7 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
             </select>
           </div>
           <div class="crp-field">
-            <label><span class="wl-ko">선호하는 팀 (2지망)</span><span class="wl-en">Preferred Team (2nd choice)</span></label>
+            <label for="staffTeam2"><span class="wl-ko">선호하는 팀 (2지망)</span><span class="wl-en">Preferred Team (2nd choice)</span></label>
             <select id="staffTeam2" name="team2" data-opt-ko="선택 안 함" data-opt-en="None">
               <option value="" selected>선택 안 함</option>
               <option value="프로그램" data-ko="프로그램" data-en="Program">프로그램</option>
@@ -3199,7 +3241,7 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
             </select>
           </div>
           <div class="crp-field crp-field--full crew-only">
-            <label><span class="wl-ko">어떤 경로를 통해 월코 캠프를 알게 되었나요?</span><span class="wl-en">How did you hear about WOLKO Camp?</span> <span class="req">*</span></label>
+            <label for="staffReferral"><span class="wl-ko">어떤 경로를 통해 월코 캠프를 알게 되었나요?</span><span class="wl-en">How did you hear about WOLKO Camp?</span> <span class="req">*</span></label>
             <select id="staffReferral" name="referral" data-opt-ko="선택" data-opt-en="Select">
               <option value="" disabled selected>선택</option>
               {REFERRAL_OPTIONS.map(o => <option value={o.value} data-ko={o.ko} data-en={o.en}>{o.ko}</option>)}
@@ -3232,7 +3274,7 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
             </div>
           </div>
           <div class="crp-field crp-field--full">
-            <label><span class="wl-ko">참고 사항이 있으면 알려주세요</span><span class="wl-en">Anything else we should know?</span></label>
+            <label for="staffNotes"><span class="wl-ko">참고 사항이 있으면 알려주세요</span><span class="wl-en">Anything else we should know?</span></label>
             <textarea id="staffNotes" name="notes" rows="3" maxlength="2000" data-ph-ko="건강 문제, 알레르기, 복용 중인 약 등 미리 알아야 할 내용이 있으면 적어 주세요." data-ph-en="Health issues, allergies, medications, or anything else we should know." placeholder="건강 문제, 알레르기, 복용 중인 약 등 미리 알아야 할 내용이 있으면 적어 주세요."></textarea>
           </div>
         </div>

@@ -10,7 +10,7 @@ role_badge: Missionaries
 campus: jeju
 category: missionary
 order: 2
-photo_url: /images/uploads/beak.png
+photo_url: /images/uploads/beak.webp
 photo_position: "center 20%"
 photo_story: /images/uploads/david.jpg
 photo_url_2: /images/uploads/anna.jpg

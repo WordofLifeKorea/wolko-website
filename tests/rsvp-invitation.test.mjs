@@ -4,9 +4,11 @@ import test from 'node:test';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
+// 행사 목록은 src/data/events.js 로 옮겼다(메뉴도 같은 목록을 본다) — 목록 페이지를 볼 때는 둘을 함께 읽는다
+const readListing = async () => (await read('src/pages/rsvp/index.astro')) + '\n' + (await read('src/data/events.js'));
 
 test('RSVP listing page links out to the dedicated invitation instead of a modal', async () => {
-  const page = await read('src/pages/rsvp/index.astro');
+  const page = await readListing();
 
   assert.match(page, /invite: '\/rsvp\/thanksgiving\/'/);
   assert.match(page, /href=\{event\.invite\}/);
@@ -32,7 +34,7 @@ test('RSVP invitation includes the parking notice', async () => {
 });
 
 test('RSVP listing keeps parking details in the invitation and sizes mobile actions equally', async () => {
-  const listing = await read('src/pages/rsvp/index.astro');
+  const listing = await readListing();
 
   assert.doesNotMatch(listing, /rv-parking|주차장이 협소하여/);
   // 휴대폰에서는 두 버튼을 한 줄에 반씩 — 같은 폭(2칸 격자), 높이는 사이트 공통 단추 규격(wolko-buttons.css 1단계 46px)
@@ -44,7 +46,7 @@ test('RSVP listing keeps parking details in the invitation and sizes mobile acti
 
 test('RSVP card and cover use a quiet invitation line while details retain the address', async () => {
   const [listing, invite] = await Promise.all([
-    read('src/pages/rsvp/index.astro'),
+    readListing(),
     read('src/pages/rsvp/thanksgiving.astro'),
   ]);
 
@@ -103,7 +105,7 @@ test('RSVP invitation fireworks vary their burst shape and pause when motion is 
 });
 
 test('RSVP listing uses native sharing with a copy fallback', async () => {
-  const listing = await read('src/pages/rsvp/index.astro');
+  const listing = await readListing();
 
   assert.match(listing, /if \(navigator\.share\)/);
   assert.match(listing, /await navigator\.share\(\{/);
@@ -113,7 +115,7 @@ test('RSVP listing uses native sharing with a copy fallback', async () => {
 test('RSVP pages supply a Kakao-compatible social preview', async () => {
   const [layout, listing, invite, image] = await Promise.all([
     read('src/layouts/BaseLayout.astro'),
-    read('src/pages/rsvp/index.astro'),
+    readListing(),
     read('src/pages/rsvp/thanksgiving.astro'),
     readFile(new URL('public/images/rsvp-share.png', root)),
   ]);
@@ -135,7 +137,7 @@ test('감사의 밤 참석 신청은 닫혔다(2026-11-28): 서버가 받지 않
   assert.equal(res.status, 410);
   assert.match((await res.json()).error, /마감/);
   assert.equal(store.size, 0, '아무것도 저장하지 않는다');
-  const [listing, invite] = await Promise.all([read('src/pages/rsvp/index.astro'), read('src/pages/rsvp/thanksgiving.astro')]);
+  const [listing, invite] = await Promise.all([readListing(), read('src/pages/rsvp/thanksgiving.astro')]);
   assert.match(listing, /open: false,/);
   assert.match(listing, /신청 마감/); assert.match(listing, /참석 신청이 마감되었습니다/);
   assert.match(invite, /const rsvpOpen = false;/);

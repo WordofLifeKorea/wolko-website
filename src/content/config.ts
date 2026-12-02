@@ -47,7 +47,12 @@ const team = defineCollection({
     // 성별 (His/Her Story 라벨)
     gender: z.enum(['male', 'female']).default('male').optional(),
     // 사역보고 (URL 또는 업로드 PDF 경로)
-    report_url: z.string().optional(),
+    // https:// 가 빠진 외부 주소는 붙여서 읽는다(빠지면 /team/<이름>/… 내부 주소로 읽혀 404)
+    report_url: z.string().optional().transform(u => {
+      const v = (u ?? '').trim();
+      if (!v) return u;
+      return /^(https?:)?\/\//i.test(v) || v.startsWith('/') ? v : 'https://' + v;
+    }),
     // 후원
     support_url: z.string().optional(),
     support_url_en: z.string().optional(),

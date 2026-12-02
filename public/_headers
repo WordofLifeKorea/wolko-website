@@ -1,3 +1,11 @@
+# 모든 주소 공통 보안 헤더 (2026-12-02)
+#  HSTS: 한 번 들어온 브라우저는 1년 동안 https 로만 접속한다(서브도메인 포함 X · preload 없음 — 되돌리기 쉽게)
+#  frame-ancestors: 다른 사이트가 우리 페이지(신청서 · 포탈)를 몰래 액자(iframe)로 띄우지 못하게 — wolko.org 와 하위 도메인만 허용
+#  (nosniff · Referrer-Policy 는 Cloudflare 가 이미 붙인다 — 여기 또 적으면 같은 헤더가 두 번 붙는다)
+/*
+  Strict-Transport-Security: max-age=31536000
+  Content-Security-Policy: frame-ancestors 'self' https://*.wolko.org
+
 /onlyoffice/*
   Access-Control-Allow-Origin: https://docs.wolko.org
   Access-Control-Allow-Methods: GET, HEAD, OPTIONS
