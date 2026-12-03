@@ -261,13 +261,15 @@
         <label class="bp-field"><span>${esc(t('name'))}</span><input data-f="svc-name" value="${esc(svc.name)}"></label>
         <label class="bp-field"><span>${esc(t('date'))}</span><input type="date" data-f="svc-date" value="${esc(svc.date)}"></label></div>`;
     let group = null;
-    svc.items.forEach((it, i) => {
+    // 옛 앱이 어긋나게 저장한 순서도 묶음 순서대로 보인다(↑↓는 이 순서로 옮긴다)
+    const items = C.sortByGroup(svc.items);
+    items.forEach((it, i) => {
       // 활동은 group 'word' + section 'activity'로 저장된다. 묶음은 앱 규칙(effectiveGroup)으로 본다
       const g = C.effectiveGroup(it);
       if (g !== group) { group = g; html += `<p class="bp-group">${esc(groupLabel(group))}</p>`; }
       const title = C.itemTitle(it, songs());
-      const canUp = i > 0 && C.effectiveGroup(svc.items[i - 1]) === g;
-      const canDown = i < svc.items.length - 1 && C.effectiveGroup(svc.items[i + 1]) === g;
+      const canUp = i > 0 && C.effectiveGroup(items[i - 1]) === g;
+      const canDown = i < items.length - 1 && C.effectiveGroup(items[i + 1]) === g;
       const open = view.openItem === it.id;
       html += `<div class="bp-row"><div class="bp-row-main"><strong>${esc(title)}</strong></div><div class="bp-actions">
         ${btn('item-move', '↑', `data-id="${esc(it.id)}" data-d="-1" aria-label="${esc(title)} ${esc(t('up'))}" ${canUp ? '' : 'disabled'}`)}

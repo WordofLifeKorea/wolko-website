@@ -15,6 +15,9 @@ export async function onRequestPost({ request, env }) {
   if (auth.response) return auth.response;
   if (!String(env.ANTHROPIC_API_KEY || '').trim()) return bpJson({ code: 'ai_off' }, 503);
 
+  // 큰 몸은 읽기 전에 막는다
+  const declared = Number(request.headers.get('Content-Length') || 0);
+  if (declared > MAX_BYTES) return bpJson({ error: 'too-large' }, 400);
   const raw = await request.text();
   if (raw.length > MAX_BYTES) return bpJson({ error: 'too-large' }, 400);
   let body;

@@ -154,3 +154,15 @@ test('포털 편집: 슬라이드 글을 고쳐도 영상 칸이 남는다', () 
   const next = M.updateItem(svc, item.id, { slides: [C.touch({ ...slide, text: '고친 글' })] });
   assert.deepEqual(plain(next.items[0].slides[0].video), { mediaId: 'vid' });
 });
+
+test('포털 편집: 옛 앱이 말씀 사이에 둔 활동 항목도 묶음 순서로 보이고 옮겨진다', () => {
+  const w1 = C.newSlidesItem('word', 'sermon');
+  const act = C.newSlidesItem('activity', 'worship');
+  const w2 = C.newSlidesItem('word', 'sermon');
+  const svc = service([w1, act, w2]);
+  assert.deepEqual(plain(M.previewOf(svc, []).map((x) => x.group)), ['활동', '말씀', '말씀']);
+  const added = M.addSlides(svc, 'activity', 'worship');
+  assert.deepEqual(plain(added.items.map((x) => C.effectiveGroup(x))), ['activity', 'activity', 'word', 'word']);
+  const moved = M.moveItem(svc, w2.id, -1);
+  assert.deepEqual(plain(moved.items.map((x) => x.id)), [act.id, w2.id, w1.id]);
+});

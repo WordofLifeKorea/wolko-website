@@ -23,23 +23,29 @@ export function cleanRequest(body) {
   let chars = 0;
   const pages = body.pages.map((p, i) => {
     const lines = strList(p?.lines, 20, 200);
-    for (const l of lines) chars += l.length;
+    const big = strList(p?.big, 20, 200);
+    const title = typeof p?.title === 'string' ? cut(p.title, 200) : null;
+    // AI에 가는 글은 모두 센다(글줄·큰 글·제목 칸)
+    for (const l of [...lines, ...big, title ?? '']) chars += l.length;
     return {
       i,
       lines,
-      title: typeof p?.title === 'string' ? cut(p.title, 200) : null,
+      title,
       titleSlide: p?.titleSlide === true,
       size: Number.isFinite(p?.size) ? p.size : null,
       layout: typeof p?.layout === 'string' ? cut(p.layout, 100) : null,
       picture: p?.picture === true,
       video: p?.video === true,
-      big: strList(p?.big, 20, 200),
+      big,
     };
   });
   if (chars > MAX_CHARS) return { error: 'too-much-text' };
-  const rules = (Array.isArray(body.rules) ? body.rules : []).slice(0, MAX_PAGES).map((r) => ({
-    start: Number.isInteger(r?.start) ? r.start : 0,
-    end: Number.isInteger(r?.end) ? r.end : 0,
+  const n = pages.length;
+  const inPages = (r) => Number.isInteger(r?.start) && Number.isInteger(r?.end) && r.start >= 0 && r.start <= r.end && r.end < n;
+  // 장 밖을 가리키는 규칙 덩어리는 버린다
+  const rules = (Array.isArray(body.rules) ? body.rules : []).filter(inPages).slice(0, MAX_PAGES).map((r) => ({
+    start: r.start,
+    end: r.end,
     kind: KINDS.includes(r?.kind) ? r.kind : 'worship',
     title: str(r?.title, MAX_TITLE),
     reason: str(r?.reason, MAX_REASON),
@@ -103,7 +109,7 @@ export function buildSystemPrompt() {
     '- skip: 덩어리에 넣지 않을 장. "찬양", "말씀", "광고" 같은 표지 장(그림 없는 글 표지)과 글도 그림도 없는 빈 장. PDF의 표지 그림은 디자인이 있으니 그 덩어리의 첫 장으로 넣는다.',
     '- 찬양은 곡마다 따로 나눈다. 곡 제목 장이 첫 장이면 songTitle=true (pptx 글 장일 때만).',
     '- title: 곡 제목, 설교 제목, 활동 이름 등 짧게(100자 이하). subtitle: 담당자나 부제가 있으면, 없으면 null.',
-    '- reason: 이렇게 나눈 까닭을 한국어로 한 문장(200자 이하).',
+    '- reason: 이렇게 나눈 까닭을 한국어로 짧게 한 문장(80자 이하).',
   ].join('\n');
 }
 
@@ -151,7 +157,8 @@ export async function classifyWithClaude(env, req, fetchImpl = fetch) {
         model: String(env.BULLETPOINT_AI_MODEL || '').trim() || DEFAULT_MODEL,
         max_tokens: 16000,
         system: buildSystemPrompt(),
-        messages: [{ role: 'user', content: `<file>\n${JSON.stringify(req)}\n</file>` }],
+        // 슬라이드 글의 '<'를 바꿔 </file>로 감싼 칸을 닫지 못하게 한다(JSON 안에서는 같은 글자)
+        messages: [{ role: 'user', content: `<file>\n${JSON.stringify(req).replace(/</g, '\\u003c')}\n</file>` }],
         // 앱은 60초를 기다린다. 큰 파일도 그 안에 오도록 중간 깊이로
         output_config: { effort: 'medium', format: { type: 'json_schema', schema: ANSWER_SCHEMA } },
       }),
