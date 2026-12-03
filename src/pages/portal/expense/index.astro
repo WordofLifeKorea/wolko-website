@@ -469,8 +469,8 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
         // 작은 글씨 한 줄 + 확인 — 중복이면 같은 줄에 짧게(첫 곳 + 외 n건, 전체는 말풍선)
         // 짧은 문구를 누르면(휴대폰 포함) 바로 아래에 전체 목록 — 화면 읽기 프로그램에는 전체 목록을 이름으로
         const full = dups.length ? t('dupLead') + ': ' + duplicatesOf(r, true).join(', ') : '';
-        const dupHtml = dups.length ? `<button type="button" class="ex-scandup" data-act="scan-dup" data-i="${i}" aria-expanded="${s.open ? 'true' : 'false'}" aria-label="${esc(full)}">${esc(t('dupShort', dups[0], dups.length - 1))}</button>` : '';
-        const allHtml = dups.length && s.open ? `<span class="ex-scandup-all">${esc(full)}</span>` : '';
+        const dupHtml = dups.length ? `<button type="button" class="ex-scandup" data-act="scan-dup" data-i="${i}" aria-expanded="${s.open ? 'true' : 'false'}" aria-controls="exDupAll${i}">${esc(t('dupShort', dups[0], dups.length - 1))}</button>` : '';
+        const allHtml = dups.length && s.open ? `<span class="ex-scandup-all" id="exDupAll${i}">${esc(full)}</span>` : '';
         return `<div class="ex-scanline is-check${dups.length ? ' has-dup' : ''}"><span class="ex-scanmain"><span class="ex-scantext">${esc(t('scanCheck'))}</span>${dupHtml}</span><button type="button" class="ex-scanok" data-act="scan-ok" data-i="${i}">${esc(t('scanOk'))}</button>${allHtml}</div>`;
       }
       if (s.state === 'failed') return `<div class="ex-scanline is-failed"><span class="ex-scantext">${esc(s.text || t(s.msg || 'scanFail'))}</span><button type="button" class="ex-scanx" data-act="scan-ok" data-i="${i}" aria-label="${esc(t('scanDismiss'))}">×</button></div>`;
@@ -1169,6 +1169,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
     document.addEventListener('click', () => { if (pressing || afterPress.size) setTimeout(flushPress, 0); }, true);
     document.addEventListener('pointerup', () => { setTimeout(() => { if (pressing) flushPress(); }, 400); }, true);   // 클릭이 생기지 않은 경우(끌기 등)
     document.addEventListener('pointercancel', () => { setTimeout(flushPress, 0); }, true);
+    const focusAfter = new Map();   // 다시 그린 뒤 초점을 둘 곳(키보드 · 화면 읽기 프로그램이 자리를 잃지 않게): row → 선택자
     function paintRow(row) {
       if (pressing) { afterPress.add(row); return; }
       const i = form.rows.indexOf(row); if (i < 0) return;
@@ -1181,6 +1182,8 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
       el.replaceWith(fresh);
       refreshComputed();
       if (f) { const back = fresh.querySelector(`[data-f="${f}"]`); if (back) { back.focus({ preventScroll: true }); try { if (sel) back.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
+      else if (focusAfter.has(row)) { fresh.querySelector(focusAfter.get(row))?.focus({ preventScroll: true }); }
+      focusAfter.delete(row);
     }
     /* form.rows 의 at 자리에 rows 를 막 끼워 넣었을 때 — 화면에서도 그 자리에 새 항목만 넣고, 뒤 항목들의 번호(data-i · 숫자)를 고친다.
        쓰던 항목은 바꾸지 않으므로 초점 · 한글 조합이 그대로고, 입력이 엉뚱한 항목으로 가지 않는다 */
@@ -1701,8 +1704,8 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
 
       try {
         if (act === 'add-row') { form.rows.push(blankRow(form.rows[form.rows.length - 1])); renderNew(); }
-        else if (act === 'scan-dup') { const r = form.rows[i]; if (r && r.scan) { r.scan.open = !r.scan.open; paintRow(r); } }
-        else if (act === 'scan-ok') { const r = form.rows[i]; if (r) { r.scan = null; paintRow(r); scheduleDraft(); } }
+        else if (act === 'scan-dup') { const r = form.rows[i]; if (r && r.scan) { r.scan.open = !r.scan.open; focusAfter.set(r, '.ex-scandup'); paintRow(r); } }
+        else if (act === 'scan-ok') { const r = form.rows[i]; if (r) { r.scan = null; focusAfter.set(r, '[data-f="item"]'); paintRow(r); scheduleDraft(); } }   // 확인 단추가 사라지니 그 항목의 품목 칸으로
         else if (act === 'del-row') {
           const gone = form.rows.splice(i, 1)[0];
           if (gone?.recurring) form.skippedRecurring = [...(form.skippedRecurring || []), recKey(gone)]; // 이 초안에는 다시 넣지 않고, 리포트에 담기 전까지 다음 리포트로 이월된다
