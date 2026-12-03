@@ -138,4 +138,5 @@ test('중복 의심: 날짜 · 금액 · 통화가 같은 항목(이번 리포�
   const dupBlock = src.slice(src.indexOf('let dupTimer'), src.indexOf('/* ─────────── 영수증 자동 인식 — 채운 칸 표시'));
   assert.doesNotMatch(dupBlock, /focusout/, '칸을 떠날 때 다시 그리면 달력 날짜가 사라진다 — change 때만');
   assert.match(dupBlock, /document\.addEventListener\('change'/);
+  assert.match(src, /function paintRow\(row\) \{\n      if \(pressing\) \{ afterPress\.add\(row\); return; \}/, '누르고 있는 동안은 다시 그리지 않는다(확인 클릭이 사라지지 않게)');
 });

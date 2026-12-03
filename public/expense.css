@@ -1490,26 +1490,26 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 .ex-item-split > .ex-item-account { flex: 1 1 300px; max-width: 420px; }
 @container (max-width: 860px) { .ex-table--approve .ex-item-split > .ex-itemrow, .ex-table--approve .ex-item-split > .ex-item-account { flex: none; max-width: none; } }
 
-/* 영수증 자동 인식 — 읽는 중 · 확인 필요 · 못 읽음 줄과 자동으로 채운 칸 */
-:root:root body .ex-wrap .ex-scanline { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; line-height: 1.5; }
-:root:root body .ex-wrap .ex-scanline.is-busy { color: var(--mid, #587383); }
-:root:root body .ex-wrap .ex-scanline.is-check { padding: 8px 10px; border: 1px solid #f0d58a; border-radius: var(--ws-radius-sm, 8px); background: #fffaeb; color: #5c4400; }
-:root:root body .ex-wrap .ex-scanline.is-failed { padding: 6px 10px; border-radius: var(--ws-radius-sm, 8px); background: #f4f6f7; color: var(--mid, #587383); }
-.ex-scantag { flex: none; padding: 2px 8px; border-radius: var(--ws-radius-sm, 8px); background: #f6e3a6; color: #5c4400; font-size: 12px; font-weight: 800; }
-.ex-scantext { flex: 1 1 200px; min-width: 0; }
-:root:root body .ex-wrap .ex-scanline .ex-scanok { flex: none; }
-.ex-scanx { flex: none; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
-.ex-scanspin { width: 14px; height: 14px; border: 2px solid #c9d8e0; border-top-color: var(--blue, #0f5e78); border-radius: 50%; animation: exspin .8s linear infinite; }
+/* 영수증 자동 인식 — 한 줄짜리 차분한 안내(읽는 중 · 확인 필요 · 못 읽음)와 채운 칸의 얇은 테두리 */
+:root:root body .ex-wrap .ex-scanline { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; line-height: 1.5; color: var(--mid, #587383); }
+.ex-scanspin { width: 13px; height: 13px; border: 2px solid #c9d8e0; border-top-color: var(--blue, #0f5e78); border-radius: 50%; animation: exspin .8s linear infinite; }
 @keyframes exspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ex-scanspin { animation: none; } }
-:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row :is(.ex-input, .ex-select).ex-autofill { background: #fffaeb !important; border: 1px solid #f0d58a !important; }   /* 영수증에서 채운 칸 — 확인할 때까지 */
-/* 넓은 화면의 padding-left:0 규칙보다 뒤 · 더 세게 — 확인 · 못 읽음 상자 안쪽 여백 */
-:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row > .ex-scanline.is-check { padding: 8px 10px !important; }
-:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row > .ex-scanline.is-failed { padding: 6px 6px 6px 10px !important; }
-.ex-scanx { width: 32px; height: 32px; }
-/* 중복 의심 — 확인 상자 안 둘째 줄 */
-.ex-scandup { flex: 1 1 100%; display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; color: #7a2a18; }
-.ex-scandup b { font-weight: 700; color: #7a2a18; }
-.ex-scantag.is-dup { background: #fbd9cf; color: #7a2a18; }
-:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row > .ex-scanline.is-check.has-dup { border-color: #e9a28d; background: #fff4ef; }
-@media (max-width: 640px) { :root:root body .ex-wrap .ex-scanline.has-dup .ex-scanok { order: 3; } }   /* 휴대폰: 중복 안내를 다 읽은 뒤 맨 아래에서 확인 */
+.ex-scanmain { flex: 1 1 220px; min-width: 0; display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; }
+.ex-scanlabel { flex: none; color: #8a5a00; font-weight: 800; }
+.ex-scantext { min-width: 0; color: var(--mid, #587383); word-break: keep-all; }
+.ex-scandup span { word-break: keep-all; overflow-wrap: anywhere; }
+.ex-scanok { flex: none; height: 30px; padding: 0 14px; border: 1px solid #d9c38a; border-radius: var(--ws-radius-sm, 8px); background: #fff; color: #6b4a00; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
+.ex-scanok:hover { background: #fff8e6; }
+.ex-scandup { flex: 1 1 100%; display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; font-size: 12.5px; color: #8c3a22; }
+.ex-scandup b { flex: none; font-weight: 800; }
+.ex-scanx { flex: none; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+/* 확인 필요: 옅은 바탕 한 칸 — 넓은 화면의 padding-left:0 규칙보다 뒤 · 더 세게 */
+:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row > .ex-scanline.is-check { padding: 6px 6px 6px 12px !important; border-radius: var(--ws-radius-sm, 8px); background: #fbf7ec; }
+:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row > .ex-scanline.is-check.has-dup { background: #fcf3ee; }
+:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row > .ex-scanline.is-check.has-dup .ex-scandup { padding-bottom: 4px; }
+:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row > .ex-scanline.is-failed { padding: 2px 4px 2px 12px !important; border-radius: var(--ws-radius-sm, 8px); background: #f4f6f7; }
+/* 채운 칸: 바탕은 그대로, 얇은 노란 테두리만 */
+:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row :is(.ex-input, .ex-select).ex-autofill { border: 1px solid #e3cf95 !important; }
+@media (max-width: 640px) { :root:root body .ex-wrap .ex-scanline.has-dup .ex-scanok { order: 3; } }
+
