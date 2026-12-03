@@ -445,9 +445,12 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
       clearTimeout(dupTimer);
       dupTimer = setTimeout(() => form.rows.filter(x => x.scan && x.scan.state === 'check' && !focusedField(x)).forEach(paintRow), 400);
     }
-    document.addEventListener('focusout', e => {
-      const el = e.target.closest?.('#fRows .ex-row'); if (!el) return;
-      setTimeout(() => { if (el.contains(document.activeElement)) return; const r = form.rows[+el.dataset.i]; if (r && r.scan && r.scan.state === 'check' && rowEl(r) === el) paintRow(r); }, 0);
+    // 값이 정해진 뒤(change — 달력은 날짜를 넣은 다음에 보낸다)에만 그 항목을 다시 그린다. 칸을 떠날 때 다시 그리면 달력에서 고른 날짜가 사라진다
+    document.addEventListener('change', e => {
+      const f = e.target?.dataset?.f; if (!['amount', 'when', 'currency'].includes(f)) return;
+      const el = e.target.closest('#fRows .ex-row'); if (!el) return;
+      const r = form.rows[+el.dataset.i];
+      if (r && r.scan && r.scan.state === 'check') setTimeout(() => { if (rowEl(r) === el) paintRow(r); }, 0);
     });
 
     /* ─────────── 영수증 자동 인식 — 채운 칸 표시 · 확인 줄 ─────────── */

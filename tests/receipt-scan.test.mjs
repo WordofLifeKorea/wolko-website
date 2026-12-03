@@ -135,4 +135,7 @@ test('중복 의심: 날짜 · 금액 · 통화가 같은 항목(이번 리포�
   assert.match(src, /pastRows = null;   \/\/ 방금 낸 리포트도/, '제출하면 예전 리포트 목록을 새로 받는다');
   assert.match(src, /title: String\(rep\.project \|\| rep\.description \|\| ''\)\.trim\(\)/, '리포트 제목은 project');
   assert.match(src, /date: fmtDate\(rep\.submittedAt\)/, '날짜는 한국 시간으로');
+  const dupBlock = src.slice(src.indexOf('let dupTimer'), src.indexOf('/* ─────────── 영수증 자동 인식 — 채운 칸 표시'));
+  assert.doesNotMatch(dupBlock, /focusout/, '칸을 떠날 때 다시 그리면 달력 날짜가 사라진다 — change 때만');
+  assert.match(dupBlock, /document\.addEventListener\('change'/);
 });
