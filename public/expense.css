@@ -1502,4 +1502,8 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 .ex-scanspin { width: 14px; height: 14px; border: 2px solid #c9d8e0; border-top-color: var(--blue, #0f5e78); border-radius: 50%; animation: exspin .8s linear infinite; }
 @keyframes exspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ex-scanspin { animation: none; } }
-:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row .ex-input.ex-autofill { background: #fffaeb !important; border: 1px solid #f0d58a !important; }   /* 영수증에서 채운 칸 — 확인할 때까지 */
+:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row :is(.ex-input, .ex-select).ex-autofill { background: #fffaeb !important; border: 1px solid #f0d58a !important; }   /* 영수증에서 채운 칸 — 확인할 때까지 */
+/* 넓은 화면의 padding-left:0 규칙보다 뒤 · 더 세게 — 확인 · 못 읽음 상자 안쪽 여백 */
+:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row > .ex-scanline.is-check { padding: 8px 10px !important; }
+:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row > .ex-scanline.is-failed { padding: 6px 6px 6px 10px !important; }
+.ex-scanx { width: 32px; height: 32px; }

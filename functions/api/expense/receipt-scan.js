@@ -1,6 +1,7 @@
 /**
  * POST /api/expense/receipt-scan   body: { id }  — 방금 올린 내 임시 영수증(/api/expense/receipt)을 읽어
- *   → { date, amount, currency, item }  (모르는 칸은 null — 화면은 빈 칸만 채우고 "확인 필요"로 표시한다)
+ *   → { receipts: [{ date, amount, currency, item }] }  (사진 한 장에 영수증이 여러 장 찍혀 있으면 여러 개, 모르는 칸은 null —
+ *     화면은 빈 칸만 채우고 "확인 필요"로 표시한다)
  * 로그인한 포탈 사용자만, 내가 올린 임시 파일만(키에 내 이메일이 들어 있다). 남용 방지로 사용자당 하루 80장까지.
  */
 import { fileKV } from '../../lib/nasFileKV.js';

@@ -17,14 +17,19 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];   // HEIC 는 인
 export const scanConfigured = env => !!String(env.RECEIPT_SCAN_API_KEY || env.ANTHROPIC_API_KEY || '').trim();
 export const scannable = type => IMAGE_TYPES.includes(type) || type === 'application/pdf';
 
-const SYSTEM = `You read one purchase receipt (a photo or a PDF) and report four fields for an expense report.
+export const MAX_RECEIPTS_PER_FILE = 10;
+const SYSTEM = `You read purchase receipts (a photo or a PDF) for an expense report.
+The file may show ONE receipt or SEVERAL separate receipts (for example several paper receipts photographed together, or a PDF with one receipt per page).
+Return one entry per separate receipt (at most ${MAX_RECEIPTS_PER_FILE}), in reading order (left to right, top to bottom, page by page).
+A single receipt that lists several purchased items is still ONE entry with its final total. Skip anything that is not a receipt.
+For each receipt report four fields:
 - date: the purchase date as YYYY-MM-DD. Korean receipts often print 2026.11.17 or 26/11/17. Use "" if no date is printed.
 - amount: the FINAL total actually paid (합계 / 결제금액 / 받을금액 / Total / Amount paid), including tax and after discounts. If several items are listed, give only this final total, never a single line item. Use 0 if no total is readable.
 - currency: one of ${SCAN_CURRENCIES.join(', ')} (₩ or 원 = KRW, $ in the US = USD, C$ or CAD = CAD, ₫ or đ = VND). Use "" if unclear.
 - item: a short description of what was bought, max 40 characters, in the receipt's own language: the store name plus the kind of purchase (e.g. "이마트 식료품", "GS칼텍스 주유", "Costco groceries"). For several items, describe the purchase as a whole; do not list them.
 If a field is unclear or not on the receipt, use the empty value above instead of guessing.`;
 
-const SCHEMA = {
+const RECEIPT_SCHEMA = {
   type: 'object',
   properties: {
     date: { type: 'string' },
@@ -33,6 +38,12 @@ const SCHEMA = {
     item: { type: 'string' },
   },
   required: ['date', 'amount', 'currency', 'item'],
+  additionalProperties: false,
+};
+const SCHEMA = {
+  type: 'object',
+  properties: { receipts: { type: 'array', items: RECEIPT_SCHEMA } },
+  required: ['receipts'],
   additionalProperties: false,
 };
 
@@ -56,7 +67,13 @@ function base64(bytes) {
   return btoa(binary);
 }
 
-/** 영수증 한 장 읽기 → { date, amount, currency, item } (모르는 칸은 null). 실패하면 code 가 붙은 오류 */
+/** 모델 답 { receipts: [...] } → 정리된 영수증 목록(읽을 수 있는 칸이 하나도 없는 것은 뺀다, 최대 10장) */
+export function cleanScanList(raw, now = Date.now()) {
+  const list = Array.isArray(raw?.receipts) ? raw.receipts : [];
+  return list.slice(0, MAX_RECEIPTS_PER_FILE).map(r => cleanScan(r, now)).filter(r => r.date || r.amount || r.item);
+}
+
+/** 파일 하나(사진 · PDF) 읽기 → { receipts: [{ date, amount, currency, item }] } — 여러 장이 함께 찍혀 있으면 여러 개. 실패하면 code 가 붙은 오류 */
 export async function scanReceipt(env, bytes, type, fetchImpl = fetch, now = Date.now()) {
   const key = String(env.RECEIPT_SCAN_API_KEY || env.ANTHROPIC_API_KEY || '').trim();
   if (!key) throw Object.assign(new Error('자동 인식이 설정되지 않았습니다.'), { code: 'not-configured' });
@@ -75,7 +92,7 @@ export async function scanReceipt(env, bytes, type, fetchImpl = fetch, now = Dat
       system: SYSTEM,
       // 간단한 읽기라 생각은 짧게(effort low), 답은 정해진 JSON 모양으로만
       output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
-      messages: [{ role: 'user', content: [file, { type: 'text', text: `Read this receipt. Today is ${kstDay(now)} (Korea time).` }] }],
+      messages: [{ role: 'user', content: [file, { type: 'text', text: `Read the receipt(s) in this file. Today is ${kstDay(now)} (Korea time).` }] }],
     }),
   });
   if (!res.ok) {
@@ -84,9 +101,9 @@ export async function scanReceipt(env, bytes, type, fetchImpl = fetch, now = Dat
   }
   const out = await res.json();
   // 안전 분류로 거절되면(stop_reason: refusal) 내용을 믿지 않고 빈 결과 — 화면에서 직접 입력
-  if (out.stop_reason === 'refusal' || out.stop_reason === 'max_tokens') return { date: null, amount: null, currency: null, item: null };
+  if (out.stop_reason === 'refusal' || out.stop_reason === 'max_tokens') return { receipts: [] };
   const text = (out.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
   let parsed = {};
   try { parsed = JSON.parse(text); } catch { parsed = {}; }
-  return cleanScan(parsed, now);
+  return { receipts: cleanScanList(parsed, now) };
 }

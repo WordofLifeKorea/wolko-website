@@ -18,7 +18,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/expense.css?v=141">
+  <link rel="stylesheet" href="/expense.css?v=143">
   <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=18">
@@ -91,7 +91,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
         lblProject: 'Expense Report Title<span class="ko">경비 리포트 제목 (날짜로 자동 입력)</span>', projPh: '예: 10월 전도 사역 (October evangelism)',
         tipInfo: '설명', tipDesc: '이 경비 리포트의 대상이 되는 사람의 이름입니다. 보통은 리포트를 작성하는 본인의 이름을 적습니다.',
         tipTitle: '이 경비 리포트에 붙일 이름입니다. 예를 들어 10월 전도 사역의 주유 영수증을 제출한다면 "October evangelism"(10월 전도 사역)처럼 이름을 붙일 수 있습니다.',
-        addRow: '＋ 항목 추가', scanMany: '📷 영수증 여러 장으로 항목 만들기', scanManyTitle: '영수증 사진·PDF를 여러 장 고르면 한 장마다 항목이 하나씩 생기고, 날짜·최종 금액·품목이 자동으로 채워져요.', scanUploading: '영수증 올리는 중…', scanReading: '영수증 읽는 중…', scanProgress: (a, b) => `영수증 읽는 중 (${a}/${b})`, scanCheck: '영수증에서 읽어 채웠어요. 날짜·금액·품목이 맞는지 확인해 주세요.', scanOk: '확인', scanFail: '영수증을 읽지 못했어요. 직접 입력해 주세요.', scanNothing: '영수증에서 읽을 수 있는 내용이 없었어요. 직접 입력해 주세요.', scanNeedCheck: '영수증에서 자동으로 채운 항목을 확인해 주세요. (각 항목의 “확인”)', scanStillReading: '영수증을 아직 읽고 있어요. 잠시 뒤에 제출해 주세요.', scanDone: n => `영수증 ${n}장을 항목으로 만들었어요. 내용을 확인해 주세요.`, scanTag: '확인 필요', resetDraft: '작성 내용 지우기', cResetDraft: '작성 중인 내용을 모두 지울까요?', tDraftRestored: '작성 중이던 내용을 불러왔어요.', draftSaving: '저장 중…', draftSaved: '계정에 자동 저장됨', draftFailed: '자동 저장 실패 — 연결을 확인해 주세요', cancelEdit: '수정 취소', submitEdit: '수정 후 다시 제출', submit: '경비 리포트 제출', totalKrw: '합계 (KRW)',
+        addRow: '＋ 항목 추가', scanMany: '📷 영수증 여러 장으로 항목 만들기', scanManyTitle: '영수증 사진·PDF를 여러 장 고르면 영수증마다 항목이 하나씩 생기고, 날짜·최종 금액·품목이 자동으로 채워져요. 한 장에 영수증 여러 장을 함께 찍어도 돼요.', scanUploading: '영수증 올리는 중…', scanReading: '영수증 읽는 중…', scanProgress: (a, b) => `영수증 읽는 중 (${a}/${b})`, scanCheck: '영수증에서 읽어 채웠어요. 날짜·금액·품목이 맞는지 확인해 주세요.', scanOk: '확인', scanFail: '영수증을 읽지 못했어요. 직접 입력해 주세요.', scanNothing: '영수증에서 읽을 수 있는 내용이 없었어요. 직접 입력해 주세요.', scanNeedCheck: '영수증에서 자동으로 채운 항목을 확인해 주세요. (각 항목의 “확인”)', scanStillReading: '영수증을 아직 읽고 있어요. 잠시 뒤에 제출해 주세요.', scanDone: n => `영수증 ${n}장을 항목으로 만들었어요. 내용을 확인해 주세요.`, scanTag: '확인 필요', scanDismiss: '닫기', scanRowLimit: n => `항목은 최대 ${n}줄이라 나머지 영수증은 넣지 못했어요. 리포트를 하나 더 만들어 주세요.`, resetDraft: '작성 내용 지우기', cResetDraft: '작성 중인 내용을 모두 지울까요?', tDraftRestored: '작성 중이던 내용을 불러왔어요.', draftSaving: '저장 중…', draftSaved: '계정에 자동 저장됨', draftFailed: '자동 저장 실패 — 연결을 확인해 주세요', cancelEdit: '수정 취소', submitEdit: '수정 후 다시 제출', submit: '경비 리포트 제출', totalKrw: '합계 (KRW)',
         rateSaved: '저장된 환율', rateLoading: '환율 조회 중…', rateLatest: '최신 환율',
         rateAsOf: d => d + ' 기준', rateBiz: d => d + ' 기준(영업일)', rateFail: '자동 조회 실패 — 직접 입력', rateManual: '직접 입력', rateAria: '환율',
         noteRejected: '반려 사유',
@@ -151,7 +151,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
         lblProject: 'Expense Report Title<span class="ko">filled in from today\'s date</span>', projPh: 'e.g. October evangelism',
         tipInfo: 'More info', tipDesc: 'Name of the person this expense report is for. Normally this is the person filling out this report.',
         tipTitle: 'This is what you would like to name this particular expense report. For example, if you are turning in gas receipts for October evangelism ministry, you can call it "October evangelism".',
-        addRow: '+ Add item', scanMany: '📷 Add items from receipts', scanManyTitle: 'Pick several receipt photos or PDFs: each becomes an item, with the date, final amount and item filled in.', scanUploading: 'Uploading receipt…', scanReading: 'Reading the receipt…', scanProgress: (a, b) => `Reading receipts (${a}/${b})`, scanCheck: 'Filled in from the receipt. Please check the date, amount and item.', scanOk: 'Confirm', scanFail: 'Could not read the receipt. Please enter it yourself.', scanNothing: 'Nothing readable on the receipt. Please enter it yourself.', scanNeedCheck: 'Please confirm the items filled in from receipts (press “Confirm” on each).', scanStillReading: 'Still reading receipts. Please submit in a moment.', scanDone: n => `Added ${n} item${n > 1 ? 's' : ''} from receipts. Please check them.`, scanTag: 'Check', resetDraft: 'Clear draft', cResetDraft: 'Clear everything you have entered?', tDraftRestored: 'Restored your unsent draft.', draftSaving: 'Saving…', draftSaved: 'Auto-saved to your account', draftFailed: 'Auto-save failed — check your connection', cancelEdit: 'Cancel edit', submitEdit: 'Save & resubmit', submit: 'Submit expense report', totalKrw: 'Total (KRW)',
+        addRow: '+ Add item', scanMany: '📷 Add items from receipts', scanManyTitle: 'Pick several receipt photos or PDFs: each receipt becomes an item, with the date, final amount and item filled in. One photo can show several receipts.', scanUploading: 'Uploading receipt…', scanReading: 'Reading the receipt…', scanProgress: (a, b) => `Reading receipts (${a}/${b})`, scanCheck: 'Filled in from the receipt. Please check the date, amount and item.', scanOk: 'Confirm', scanFail: 'Could not read the receipt. Please enter it yourself.', scanNothing: 'Nothing readable on the receipt. Please enter it yourself.', scanNeedCheck: 'Please confirm the items filled in from receipts (press “Confirm” on each).', scanStillReading: 'Still reading receipts. Please submit in a moment.', scanDone: n => `Added ${n} item${n > 1 ? 's' : ''} from receipts. Please check them.`, scanTag: 'Needs check', scanDismiss: 'Dismiss', scanRowLimit: n => `A report holds up to ${n} items, so the remaining receipts were not added. Please start another report.`, resetDraft: 'Clear draft', cResetDraft: 'Clear everything you have entered?', tDraftRestored: 'Restored your unsent draft.', draftSaving: 'Saving…', draftSaved: 'Auto-saved to your account', draftFailed: 'Auto-save failed — check your connection', cancelEdit: 'Cancel edit', submitEdit: 'Save & resubmit', submit: 'Submit expense report', totalKrw: 'Total (KRW)',
         rateSaved: 'Saved rate', rateLoading: 'Fetching rate…', rateLatest: 'Latest rate',
         rateAsOf: d => 'as of ' + d, rateBiz: d => 'as of ' + d + ' (prev. business day)', rateFail: 'Auto lookup failed — enter manually', rateManual: 'Entered manually', rateAria: 'Exchange rate',
         noteRejected: 'Reason for rejection',
@@ -312,9 +312,15 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
       try { await fetch('/api/expense/draft', { method: 'DELETE', headers: hdr() }); } catch {}
       draftStatus = { state: '', at: 0 };
     }
+    /* 여러 장 올리다 닫혀서 영수증도 내용도 없이 남은 빈 항목은 뺀다(하나는 남긴다) */
+    function dropBatchLeftovers(rows) {
+      const kept = rows.filter(r => !r.dropMe);
+      kept.forEach(r => { delete r.dropMe; });
+      return kept.length ? kept : [blankRow()];
+    }
     function normalizeDraft(f) {
       if (!f || !Array.isArray(f.rows) || !f.rows.length) return null;
-      return { ...f, editingId: null, rows: f.rows.map(r => { const o = { ...blankRow(), ...r, receipts: Array.isArray(r.receipts) ? r.receipts : [] }; o.source = legacySource(o); if (!APPROVAL_ACCOUNTS.includes(o.account)) o.account = ''; delete o.otherSel; if (o.scan && o.scan.state !== 'check') o.scan = null; return o;   /* 올리던 · 읽던 중에 닫힌 인식 상태는 버린다(확인 필요는 남긴다) */ }) };
+      return { ...f, editingId: null, rows: dropBatchLeftovers(f.rows.map(r => { const o = { ...blankRow(), ...r, receipts: Array.isArray(r.receipts) ? r.receipts : [] }; o.source = legacySource(o); if (!APPROVAL_ACCOUNTS.includes(o.account)) o.account = ''; delete o.otherSel; if (o.scan && o.scan.state !== 'check') { if (o.scan.batch && !(o.receipts || []).length && !o.item && !o.amount) o.dropMe = true; o.scan = null; } return o;   /* 올리던 · 읽던 중에 닫힌 인식 상태는 버린다(확인 필요는 남긴다) */ })) };
     }
     function readLocalDraft() {
       try {
@@ -416,7 +422,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
       const s = r.scan; if (!s) return '';
       if (s.state === 'uploading' || s.state === 'reading') return `<div class="ex-scanline is-busy" role="status"><span class="ex-scanspin" aria-hidden="true"></span>${esc(t(s.state === 'uploading' ? 'scanUploading' : 'scanReading'))}</div>`;
       if (s.state === 'check') return `<div class="ex-scanline is-check"><span class="ex-scantag">${esc(t('scanTag'))}</span><span class="ex-scantext">${esc(t('scanCheck'))}</span><button type="button" class="ex-btn sm ex-scanok" data-act="scan-ok" data-i="${i}">${esc(t('scanOk'))}</button></div>`;
-      if (s.state === 'failed') return `<div class="ex-scanline is-failed"><span class="ex-scantext">${esc(t(s.msg || 'scanFail'))}</span><button type="button" class="ex-scanx" data-act="scan-ok" data-i="${i}" aria-label="${esc(t('remove'))}">×</button></div>`;
+      if (s.state === 'failed') return `<div class="ex-scanline is-failed"><span class="ex-scantext">${esc(s.text || t(s.msg || 'scanFail'))}</span><button type="button" class="ex-scanx" data-act="scan-ok" data-i="${i}" aria-label="${esc(t('scanDismiss'))}">×</button></div>`;
       return '';
     }
 
@@ -438,7 +444,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
         <div class="ex-r2">
           <span class="ex-fld ex-fld-memo ${r.memo ? 'has-val' : ''}"><span class="ex-mlab">${t('memoLbl')}</span><input class="ex-input ex-memo-in" data-f="memo" placeholder="${t('memoPh')}" value="${esc(r.memo)}" maxlength="300" aria-label="${t('memoLbl')}"></span>
           <span class="ex-fld ex-fld-amt"><span class="ex-mlab">${t('amountPh')}</span><input class="ex-input ex-amt ${scanFilled(r, 'amount')}" data-f="amount" type="number" inputmode="decimal" min="0" step="any" placeholder="${t('amountPh')}" value="${esc(r.amount)}" aria-label="Amount"></span>
-          <span class="ex-fld ex-fld-cur"><span class="ex-mlab">${t('currency')}</span><select class="ex-select ex-cur" data-f="currency" aria-label="${t('currency')}"><option value="KRW" ${r.currency === 'KRW' ? 'selected' : ''}>₩ KRW</option>${Object.keys(FX).map(c => `<option value="${c}" ${r.currency === c ? 'selected' : ''}>${FX[c].symbol} ${c}</option>`).join('')}</select></span>
+          <span class="ex-fld ex-fld-cur"><span class="ex-mlab">${t('currency')}</span><select class="ex-select ex-cur ${scanFilled(r, 'currency')}" data-f="currency" aria-label="${t('currency')}"><option value="KRW" ${r.currency === 'KRW' ? 'selected' : ''}>₩ KRW</option>${Object.keys(FX).map(c => `<option value="${c}" ${r.currency === c ? 'selected' : ''}>${FX[c].symbol} ${c}</option>`).join('')}</select></span>
           <label class="ex-btn sm ex-attach" title="${t('attachTitle')}">📎 ${t('attach')}${r.receipts.length ? ' ' + r.receipts.length : ''}<input type="file" data-f="receipt" accept="image/*,application/pdf" multiple hidden></label>
           <button class="ex-btn sm ex-more-btn" data-act="toggle-more" data-i="${i}" aria-expanded="${r.more}">${r.more ? t('less') : '<span class="ex-more-short">+ ' + t('moreShort') + '</span><span class="ex-more-txt">' + t('moreFieldsM') + '</span>'}</button>
         </div>
@@ -477,7 +483,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
         <div class="ex-rows" id="fRows">${form.rows.map(rowHtml).join('')}</div>
         <div class="ex-addline">
           <button class="ex-btn" data-act="add-row">${t('addRow')}</button>
-          <label class="ex-btn ex-scanmany" title="${esc(t('scanManyTitle'))}">${t('scanMany')}<input type="file" id="fScanMany" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" multiple hidden></label>
+          <label class="ex-btn ex-scanmany" title="${esc(t('scanManyTitle'))}">${t('scanMany')}<input type="file" id="fScanMany" accept="image/*,application/pdf" multiple hidden></label>
           ${editing ? '' : '<span class="ex-draft-status" id="exDraftStatus" role="status"></span>'}
           ${editing ? `<button class="ex-btn ex-btn-quiet" data-act="cancel-edit">${t('cancelEdit')}</button>` : `<button class="ex-btn ex-btn-quiet" data-act="reset-draft">${t('resetDraft')}</button>`}
         </div>
@@ -1049,9 +1055,30 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
     }
 
     /* ─────────── 영수증 업로드 (이미지는 줄여서 올림) ─────────── */
-    function shrinkImage(file) {
+    /* HEIC(아이폰 사진) → JPEG: Safari 는 그대로 그릴 수 있고, 다른 브라우저는 변환 도구(heic2any)를 그때 불러와 바꾼다.
+       바꾸지 못하면 원본 그대로 올린다(첨부는 되고, 자동 인식만 안 된다) */
+    const isHeic = f => /^image\/hei[cf]$/.test(f.type) || /\.hei[cf]$/i.test(f.name || '');
+    const decodable = file => new Promise(resolve => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img.width > 0); };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(false); };
+      img.src = url;
+    });
+    async function heicToJpeg(file) {
+      const base = (file.name || 'receipt').replace(/\.\w+$/, '');
+      if (await decodable(file)) return new File([file], base + '.heic', { type: 'image/heic-decodable' });   // 아래 shrinkImage 가 그려서 JPEG 로 만든다
+      try {
+        if (!window.heic2any) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js');
+        const out = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.85 });
+        const blob = Array.isArray(out) ? out[0] : out;
+        return new File([blob], base + '.jpg', { type: 'image/jpeg' });
+      } catch (e) { return file; }
+    }
+    async function shrinkImage(original) {
+      let file = original;
+      if (isHeic(file)) file = await heicToJpeg(file);
       return new Promise(resolve => {
-        if (!file.type.startsWith('image/') || file.type === 'image/heic') return resolve(file);
+        if (!file.type.startsWith('image/') || file.type === 'image/heic' || file.type === 'image/heif') return resolve(file);
         const img = new Image();
         const url = URL.createObjectURL(file);
         img.onload = () => {
@@ -1059,9 +1086,9 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
           const c = document.createElement('canvas');
           c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          c.toBlob(b => { URL.revokeObjectURL(url); resolve(b ? new File([b], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : file); }, 'image/jpeg', 0.82);
+          c.toBlob(b => { URL.revokeObjectURL(url); resolve(b ? new File([b], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : original); }, 'image/jpeg', 0.82);
         };
-        img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(original); };
         img.src = url;
       });
     }
@@ -1075,33 +1102,74 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
       blobCache.set(out.id, { url: URL.createObjectURL(file), type: file.type, name: out.name });
       return { id: out.id, name: out.name, type: out.type };
     }
-    /** 그 항목 하나만 다시 그린다(다른 항목에 쓰던 글 · 초점은 그대로) */
+
+    /* 항목 하나만 다시 그리기 — 그 항목 안에서 글을 쓰고 있으면 초점 · 커서를 되살리고, 한글 조합 중이면 조합이 끝난 뒤에 그린다 */
+    let composing = false;
+    const pendingPaint = new Set();
+    document.addEventListener('compositionstart', () => { composing = true; });
+    document.addEventListener('compositionend', () => { composing = false; setTimeout(() => { const rows = [...pendingPaint]; pendingPaint.clear(); rows.forEach(paintRow); }, 0); });
+    const rowEl = row => { const i = form.rows.indexOf(row); return i < 0 ? null : document.querySelector(`#fRows .ex-row[data-i="${i}"]`); };
+    const focusedField = row => { const el = rowEl(row), a = document.activeElement; return el && a && el.contains(a) ? a.dataset.f || '' : ''; };
     function paintRow(row) {
       const i = form.rows.indexOf(row); if (i < 0) return;
-      const el = document.querySelector(`#fRows .ex-row[data-i="${i}"]`); if (!el) return;
+      const el = rowEl(row); if (!el) return;
+      const active = document.activeElement, inside = active && el.contains(active);
+      if (inside && composing) { pendingPaint.add(row); return; }
+      const f = inside ? active.dataset.f : '', sel = inside && 'selectionStart' in active ? [active.selectionStart, active.selectionEnd] : null;
       const box = document.createElement('div'); box.innerHTML = rowHtml(row, i).trim();
-      el.replaceWith(box.firstElementChild);
+      const fresh = box.firstElementChild;
+      el.replaceWith(fresh);
       refreshComputed();
+      if (f) { const back = fresh.querySelector(`[data-f="${f}"]`); if (back) { back.focus({ preventScroll: true }); try { if (sel) back.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
     }
     const rowIsBlank = r => !r.item && !r.amount && !r.ministryPurpose && !(r.receipts || []).length && !r.recurring && !r.scan;
-    /** 영수증을 읽어 비어 있는 칸만 채운다(날짜는 오늘 그대로일 때만) — 채우면 "확인 필요", 못 읽으면 안내만 */
-    async function scanRow(row, receipt) {
-      row.scan = { state: 'reading' }; paintRow(row);
-      let res;
-      try { res = await api('/api/expense/receipt-scan', { method: 'POST', body: JSON.stringify({ id: receipt.id }) }); }
-      catch (e) { row.scan = { state: 'failed', msg: 'scanFail' }; paintRow(row); scheduleDraft(); return false; }
-      if (!form.rows.includes(row)) return false;   // 읽는 사이 항목을 지웠으면 그만
+    /** 영수증 하나의 읽은 값으로 비어 있는 칸만 채운다(날짜는 오늘 그대로일 때만, 지금 쓰고 있는 칸은 건너뛴다) → 채운 칸 목록 */
+    function fillRow(row, res, skip = '') {
       const filled = [];
-      if (res.date && (!row.when || row.when === today())) { row.when = res.date; filled.push('when'); }
-      if (res.amount && (row.amount === '' || row.amount == null)) {
+      if (res.date && skip !== 'when' && (!row.when || row.when === today())) { row.when = res.date; filled.push('when'); }
+      if (res.amount && skip !== 'amount' && (row.amount === '' || row.amount == null)) {
         row.amount = String(res.amount); filled.push('amount');
         if (res.currency && res.currency !== row.currency) { row.currency = res.currency; row.rate = ''; row.rateNote = null; filled.push('currency'); }
       }
-      if (res.item && !row.item) { row.item = res.item; filled.push('item'); }
+      if (res.item && skip !== 'item' && !row.item) { row.item = res.item; filled.push('item'); }
       if (isFx(row.currency) && (filled.includes('currency') || filled.includes('when'))) { row.rate = ''; scheduleRate(row, true); }
+      return filled;
+    }
+    /** 영수증 읽기 — 사진 한 장에 영수증이 여러 장이면 첫 장은 이 항목에, 나머지는 바로 아래에 새 항목으로(같은 사진을 붙여서) */
+    async function scanRow(row, receipt) {
+      if (!form.rows.includes(row)) return 0;   // 올리는 사이 항목을 지웠으면 읽지 않는다(하루 한도를 아낀다)
+      row.scan = { state: 'reading' }; paintRow(row);
+      let res;
+      try {
+        const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined;   // 1분이 넘으면 그만 — 제출이 막혀 있지 않게
+        res = await api('/api/expense/receipt-scan', { method: 'POST', body: JSON.stringify({ id: receipt.id }), signal });
+      } catch (e) {
+        if (form.rows.includes(row)) { row.scan = { state: 'failed', text: e.name === 'TimeoutError' || e.name === 'AbortError' ? '' : e.message }; paintRow(row); scheduleDraft(); }
+        return 0;
+      }
+      if (!form.rows.includes(row)) return 0;
+      const list = Array.isArray(res.receipts) ? res.receipts : [];
+      if (!list.length) { row.scan = { state: 'failed', msg: 'scanNothing' }; paintRow(row); scheduleDraft(); return 0; }
+      const filled = fillRow(row, list[0], focusedField(row));
       row.scan = filled.length ? { state: 'check', filled } : { state: 'failed', msg: 'scanNothing' };
-      paintRow(row); scheduleDraft();
-      return filled.length > 0;
+      let added = 0;
+      const room = Math.max(0, MAX_ROWS - form.rows.length);
+      const extra = list.slice(1, 1 + room);
+      if (extra.length) {
+        const at = form.rows.indexOf(row) + 1;
+        const rows = extra.map(r => { const n = blankRow(row); n.receipts = [{ ...receipt }]; const f = fillRow(n, r); n.scan = f.length ? { state: 'check', filled: f } : { state: 'failed', msg: 'scanNothing' }; return n; });
+        form.rows.splice(at, 0, ...rows);
+        added = rows.length;
+        renderRowsKeepScroll();
+      } else paintRow(row);
+      if (list.length - 1 > extra.length) toast(t('scanRowLimit', MAX_ROWS), true);
+      scheduleDraft();
+      return 1 + added;
+    }
+    function renderRowsKeepScroll() {
+      const scroll = window.scrollY;
+      $('fRows').innerHTML = form.rows.map(rowHtml).join('');
+      refreshComputed(); window.scrollTo({ top: scroll });
     }
     async function uploadReceipts(i, files) {
       const row = form.rows[i];
@@ -1118,20 +1186,21 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
         } catch (e) { toast(e.message, true); }
       }
       uploadsBusy--; saveDraft();
-      const rowsEl = $('fRows'); const scroll = window.scrollY;
-      rowsEl.innerHTML = form.rows.map(rowHtml).join('');
-      refreshComputed(); window.scrollTo({ top: scroll });
+      renderRowsKeepScroll();
       toast(t('attached'));
       if (wasEmpty && first) { uploadsBusy++; try { await scanRow(row, first); } finally { uploadsBusy--; saveDraft(); } }
     }
-    /** 영수증 여러 장 → 한 장마다 항목 하나(맨 끝 빈 항목부터 쓴다), 차례로 올리고 읽는다 */
+    /** 영수증 사진 여러 장 → 사진마다 항목(한 장에 영수증이 여러 장 찍혀 있으면 그만큼 더), 맨 끝 빈 항목부터 쓰고 30줄을 넘지 않는다 */
     async function scanMany(files) {
-      const targets = [];
-      files.forEach(file => {
-        const last = form.rows[form.rows.length - 1];
-        const row = !targets.length && last && rowIsBlank(last) ? last : (form.rows.push(blankRow(last)), form.rows[form.rows.length - 1]);
-        row.scan = { state: 'uploading' };
-        targets.push({ row, file });
+      const last = form.rows[form.rows.length - 1];
+      const reuse = last && rowIsBlank(last);
+      const room = MAX_ROWS - form.rows.length + (reuse ? 1 : 0);
+      if (files.length > room) { toast(t('scanRowLimit', MAX_ROWS), true); files = files.slice(0, Math.max(0, room)); }
+      if (!files.length) return;
+      const targets = files.map((file, k) => {
+        const row = k === 0 && reuse ? last : (form.rows.push(blankRow(form.rows[form.rows.length - 1])), form.rows[form.rows.length - 1]);
+        row.scan = { state: 'uploading', batch: true };
+        return { row, file };
       });
       renderNew();
       uploadsBusy++;
@@ -1143,10 +1212,10 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
           toast(t('scanProgress', k + 1, targets.length));
           let rec;
           try { rec = await uploadOne(file); }
-          catch (e) { row.scan = { state: 'failed', msg: 'scanFail' }; paintRow(row); toast(e.message, true); continue; }
+          catch (e) { if (form.rows.includes(row)) { row.scan = { state: 'failed', text: e.message }; paintRow(row); } continue; }
+          if (!form.rows.includes(row)) continue;
           row.receipts.push(rec);
-          await scanRow(row, rec);
-          made++;
+          made += await scanRow(row, rec) || 1;
         }
       } finally { uploadsBusy--; saveDraft(); }
       if (made) toast(t('scanDone', made));

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import * as H from '../functions/lib/hubAccounts.js';
 import * as F from '../functions/api/expense/receipt.js';
 import * as S from '../functions/api/expense/receipt-scan.js';
-import { cleanScan, scanReceipt, SCAN_CURRENCIES, DEFAULT_RECEIPT_MODEL } from '../functions/lib/receiptScan.js';
+import { cleanScan, cleanScanList, scanReceipt, SCAN_CURRENCIES, DEFAULT_RECEIPT_MODEL, MAX_RECEIPTS_PER_FILE } from '../functions/lib/receiptScan.js';
 
 const NOW = Date.UTC(2026, 11, 3, 3, 0);   // 2026-12-03 12:00 KST
 
@@ -19,15 +19,19 @@ test('정리: 날짜 · 금액 · 통화 · 품목, 믿기 어려운 값은 null
   assert.equal(cleanScan({ currency: 'EUR' }).currency, null, '다룰 수 있는 통화만');
   assert.deepEqual(SCAN_CURRENCIES, ['KRW', 'USD', 'CAD', 'VND']);
   assert.equal(cleanScan({ item: '' }).item, null);
+  assert.equal(cleanScanList({ receipts: [{ amount: 0, item: '', date: '' }, { amount: 5000 }] }).length, 1, '빈 영수증은 뺀다');
+  assert.equal(cleanScanList({ receipts: Array.from({ length: 15 }, () => ({ amount: 1000 })) }).length, MAX_RECEIPTS_PER_FILE);
+  assert.deepEqual(cleanScanList(null), []);
 });
 
 test('요청: 정해진 JSON 모양 · 사진은 image, PDF 는 document · 거절이면 빈 결과', async () => {
   let sent;
   const reply = body => async (url, opts) => { sent = { url, body: JSON.parse(opts.body), headers: opts.headers }; return { ok: true, json: async () => body }; };
   const env = { ANTHROPIC_API_KEY: 'k' };
-  const ok = { stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '{"date":"2026-11-17","amount":45200,"currency":"KRW","item":"이마트 식료품"}' }] };
+  const ok = { stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '{"receipts":[{"date":"2026-11-17","amount":45200,"currency":"KRW","item":"이마트 식료품"},{"date":"2026-11-18","amount":12.5,"currency":"USD","item":"Starbucks"}]}' }] };
   const r = await scanReceipt(env, new Uint8Array([1, 2, 3]), 'image/jpeg', reply(ok), NOW);
-  assert.deepEqual(r, { date: '2026-11-17', amount: 45200, currency: 'KRW', item: '이마트 식료품' });
+  assert.deepEqual(r.receipts, [{ date: '2026-11-17', amount: 45200, currency: 'KRW', item: '이마트 식료품' }, { date: '2026-11-18', amount: 12.5, currency: 'USD', item: 'Starbucks' }], '한 사진에 여러 장이면 여러 개');
+  assert.equal(sent.body.output_config.format.schema.properties.receipts.type, 'array');
   assert.equal(sent.url, 'https://api.anthropic.com/v1/messages');
   assert.equal(sent.body.model, DEFAULT_RECEIPT_MODEL);
   assert.equal(sent.body.output_config.format.type, 'json_schema');
@@ -37,7 +41,7 @@ test('요청: 정해진 JSON 모양 · 사진은 image, PDF 는 document · 거�
   await scanReceipt(env, new Uint8Array([1]), 'application/pdf', reply(ok), NOW);
   assert.equal(sent.body.messages[0].content[0].type, 'document');
   const refused = await scanReceipt(env, new Uint8Array([1]), 'image/png', reply({ stop_reason: 'refusal', content: [] }), NOW);
-  assert.deepEqual(refused, { date: null, amount: null, currency: null, item: null });
+  assert.deepEqual(refused, { receipts: [] });
   await assert.rejects(scanReceipt(env, new Uint8Array([1]), 'image/heic', reply(ok), NOW), /직접 입력/);
 });
 
@@ -65,9 +69,9 @@ test('창구: 내가 올린 임시 영수증만 읽고, 하루 한도를 지킨�
   const cyn = ['cyn@wol.org', 'counselor'], ben = ['ben@wol.org', 'counselor'];
   const up = await t.call(F.onRequestPost, cyn, { name: 'r.jpg', type: 'image/jpeg', data: 'data:image/jpeg;base64,' + btoa('abc') });
   assert.equal(up.status, 200);
-  const fake = async () => ({ ok: true, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"date":"2026-11-17","amount":12000,"currency":"KRW","item":"GS칼텍스 주유"}' }] }) });
+  const fake = async () => ({ ok: true, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"receipts":[{"date":"2026-11-17","amount":12000,"currency":"KRW","item":"GS칼텍스 주유"}]}' }] }) });
   const r = await t.call(S.onRequestPost, cyn, { id: up.id }, fake);
-  assert.equal(r.status, 200); assert.equal(r.amount, 12000); assert.equal(r.item, 'GS칼텍스 주유');
+  assert.equal(r.status, 200); assert.equal(r.receipts[0].amount, 12000); assert.equal(r.receipts[0].item, 'GS칼텍스 주유');
   assert.equal((await t.call(S.onRequestPost, ben, { id: up.id }, fake)).status, 404, '남의 영수증은 못 읽는다');
   const heic = await t.call(F.onRequestPost, cyn, { name: 'r.heic', type: 'image/heic', data: 'data:image/heic;base64,' + btoa('abc') });
   assert.equal((await t.call(S.onRequestPost, cyn, { id: heic.id }, fake)).status, 415);
@@ -80,12 +84,16 @@ test('창구: 내가 올린 임시 영수증만 읽고, 하루 한도를 지킨�
 
 test('화면: 여러 장 → 항목 여러 개, 빈 칸만 채움, 확인 전에는 제출 안 됨', () => {
   const src = readFileSync(new URL('../src/pages/portal/expense/index.astro', import.meta.url), 'utf8');
-  assert.match(src, /id="fScanMany" accept="image\/jpeg,image\/png,image\/webp,image\/heic,application\/pdf" multiple/);
+  assert.match(src, /id="fScanMany" accept="image\/\*,application\/pdf" multiple/, '아이폰이 HEIC 를 JPEG 로 바꿔 주도록 image/*');
   assert.match(src, /async function scanMany\(files\)/);
-  assert.match(src, /if \(res\.amount && \(row\.amount === '' \|\| row\.amount == null\)\)/, '금액은 비어 있을 때만');
-  assert.match(src, /if \(res\.item && !row\.item\)/);
-  assert.match(src, /if \(res\.date && \(!row\.when \|\| row\.when === today\(\)\)\)/);
+  assert.match(src, /if \(res\.amount && skip !== 'amount' && \(row\.amount === '' \|\| row\.amount == null\)\)/, '금액은 비어 있을 때만, 쓰고 있는 칸은 건너뛴다');
+  assert.match(src, /if \(res\.item && skip !== 'item' && !row\.item\)/);
+  assert.match(src, /if \(res\.date && skip !== 'when' && \(!row\.when \|\| row\.when === today\(\)\)\)/);
+  assert.match(src, /const extra = list\.slice\(1, 1 \+ room\);/, '한 사진의 영수증 여러 장 → 아래에 새 항목, 30줄까지');
+  assert.match(src, /if \(files\.length > room\) \{ toast\(t\('scanRowLimit', MAX_ROWS\), true\);/);
+  assert.match(src, /heic2any\/0\.0\.4\/heic2any\.min\.js/, 'HEIC 는 JPEG 로 바꿔서 올린다');
+  assert.match(src, /if \(inside && composing\) \{ pendingPaint\.add\(row\); return; \}/, '한글 조합 중에는 다시 그리지 않는다');
   assert.match(src, /const unchecked = form\.rows\.findIndex\(r => r\.scan && r\.scan\.state === 'check'\);/);
   assert.match(src, /rows: form\.rows\.map\(\(\{ scan, \.\.\.r \}\) =>/, '인식 상태는 서버로 보내지 않는다');
-  assert.doesNotMatch(src.slice(src.indexOf('async function scanRow'), src.indexOf('async function uploadReceipts')), /row\.account/, '카테고리는 건드리지 않는다');
+  assert.doesNotMatch(src.slice(src.indexOf('function fillRow'), src.indexOf('async function uploadReceipts')), /\.account\s*=/, '카테고리는 건드리지 않는다');
 });
