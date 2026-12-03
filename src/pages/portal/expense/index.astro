@@ -18,7 +18,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/expense.css?v=143">
+  <link rel="stylesheet" href="/expense.css?v=145">
   <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=18">
@@ -91,7 +91,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
         lblProject: 'Expense Report Title<span class="ko">경비 리포트 제목 (날짜로 자동 입력)</span>', projPh: '예: 10월 전도 사역 (October evangelism)',
         tipInfo: '설명', tipDesc: '이 경비 리포트의 대상이 되는 사람의 이름입니다. 보통은 리포트를 작성하는 본인의 이름을 적습니다.',
         tipTitle: '이 경비 리포트에 붙일 이름입니다. 예를 들어 10월 전도 사역의 주유 영수증을 제출한다면 "October evangelism"(10월 전도 사역)처럼 이름을 붙일 수 있습니다.',
-        addRow: '＋ 항목 추가', scanMany: '영수증 여러 장으로 항목 만들기', scanManyTitle: '영수증 사진·PDF를 여러 장 고르면 영수증마다 항목이 하나씩 생기고, 날짜·최종 금액·품목이 자동으로 채워져요. 한 장에 영수증 여러 장을 함께 찍어도 돼요.', scanUploading: '영수증 올리는 중…', scanReading: '영수증 읽는 중…', scanProgress: (a, b) => `영수증 읽는 중 (${a}/${b})`, scanCheck: '영수증에서 읽어 채웠어요. 날짜·금액·품목이 맞는지 확인해 주세요.', scanOk: '확인', scanFail: '영수증을 읽지 못했어요. 직접 입력해 주세요.', scanNothing: '영수증에서 읽을 수 있는 내용이 없었어요. 직접 입력해 주세요.', scanNeedCheck: '영수증에서 자동으로 채운 항목을 확인해 주세요. (각 항목의 “확인”)', scanStillReading: '영수증을 아직 읽고 있어요. 잠시 뒤에 제출해 주세요.', scanDone: n => `영수증 ${n}장을 항목으로 만들었어요. 내용을 확인해 주세요.`, scanTag: '확인 필요', scanDismiss: '닫기', scanRowLimit: n => `항목은 최대 ${n}줄이라 나머지 영수증은 넣지 못했어요. 리포트를 하나 더 만들어 주세요.`, resetDraft: '작성 내용 지우기', cResetDraft: '작성 중인 내용을 모두 지울까요?', tDraftRestored: '작성 중이던 내용을 불러왔어요.', draftSaving: '저장 중…', draftSaved: '계정에 자동 저장됨', draftFailed: '자동 저장 실패 — 연결을 확인해 주세요', cancelEdit: '수정 취소', submitEdit: '수정 후 다시 제출', submit: '경비 리포트 제출', totalKrw: '합계 (KRW)',
+        addRow: '＋ 항목 추가', scanMany: '영수증 여러 장으로 항목 만들기', scanManyTitle: '영수증 사진·PDF를 여러 장 고르면 영수증마다 항목이 하나씩 생기고, 날짜·최종 금액·품목이 자동으로 채워져요. 한 장에 영수증 여러 장을 함께 찍어도 돼요.', scanUploading: '영수증 올리는 중…', scanReading: '영수증 읽는 중…', scanProgress: (a, b) => `영수증 읽는 중 (${a}/${b})`, scanCheck: '영수증에서 읽어 채웠어요. 날짜·금액·품목이 맞는지 확인해 주세요.', scanOk: '확인', scanFail: '영수증을 읽지 못했어요. 직접 입력해 주세요.', scanNothing: '영수증에서 읽을 수 있는 내용이 없었어요. 직접 입력해 주세요.', scanNeedCheck: '영수증에서 자동으로 채운 항목을 확인해 주세요. (각 항목의 “확인”)', scanStillReading: '영수증을 아직 읽고 있어요. 잠시 뒤에 제출해 주세요.', scanDone: n => `영수증 ${n}장을 항목으로 만들었어요. 내용을 확인해 주세요.`, scanTag: '확인 필요', dupTag: '중복 의심', dupLead: '같은 날짜·금액의 항목이 이미 있어요. 같은 영수증을 두 번 올린 건 아닌지 확인해 주세요.', dupInForm: n => `이번 리포트 ${n}번 항목`, dupPast: (d, title) => `${d}에 낸 리포트${title ? ' 「' + title + '」' : ''}`, scanDismiss: '닫기', scanRowLimit: n => `항목은 최대 ${n}줄이라 나머지 영수증은 넣지 못했어요. 리포트를 하나 더 만들어 주세요.`, resetDraft: '작성 내용 지우기', cResetDraft: '작성 중인 내용을 모두 지울까요?', tDraftRestored: '작성 중이던 내용을 불러왔어요.', draftSaving: '저장 중…', draftSaved: '계정에 자동 저장됨', draftFailed: '자동 저장 실패 — 연결을 확인해 주세요', cancelEdit: '수정 취소', submitEdit: '수정 후 다시 제출', submit: '경비 리포트 제출', totalKrw: '합계 (KRW)',
         rateSaved: '저장된 환율', rateLoading: '환율 조회 중…', rateLatest: '최신 환율',
         rateAsOf: d => d + ' 기준', rateBiz: d => d + ' 기준(영업일)', rateFail: '자동 조회 실패 — 직접 입력', rateManual: '직접 입력', rateAria: '환율',
         noteRejected: '반려 사유',
@@ -151,7 +151,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
         lblProject: 'Expense Report Title<span class="ko">filled in from today\'s date</span>', projPh: 'e.g. October evangelism',
         tipInfo: 'More info', tipDesc: 'Name of the person this expense report is for. Normally this is the person filling out this report.',
         tipTitle: 'This is what you would like to name this particular expense report. For example, if you are turning in gas receipts for October evangelism ministry, you can call it "October evangelism".',
-        addRow: '+ Add item', scanMany: 'Add items from receipts', scanManyTitle: 'Pick several receipt photos or PDFs: each receipt becomes an item, with the date, final amount and item filled in. One photo can show several receipts.', scanUploading: 'Uploading receipt…', scanReading: 'Reading the receipt…', scanProgress: (a, b) => `Reading receipts (${a}/${b})`, scanCheck: 'Filled in from the receipt. Please check the date, amount and item.', scanOk: 'Confirm', scanFail: 'Could not read the receipt. Please enter it yourself.', scanNothing: 'Nothing readable on the receipt. Please enter it yourself.', scanNeedCheck: 'Please confirm the items filled in from receipts (press “Confirm” on each).', scanStillReading: 'Still reading receipts. Please submit in a moment.', scanDone: n => `Added ${n} item${n > 1 ? 's' : ''} from receipts. Please check them.`, scanTag: 'Needs check', scanDismiss: 'Dismiss', scanRowLimit: n => `A report holds up to ${n} items, so the remaining receipts were not added. Please start another report.`, resetDraft: 'Clear draft', cResetDraft: 'Clear everything you have entered?', tDraftRestored: 'Restored your unsent draft.', draftSaving: 'Saving…', draftSaved: 'Auto-saved to your account', draftFailed: 'Auto-save failed — check your connection', cancelEdit: 'Cancel edit', submitEdit: 'Save & resubmit', submit: 'Submit expense report', totalKrw: 'Total (KRW)',
+        addRow: '+ Add item', scanMany: 'Add items from receipts', scanManyTitle: 'Pick several receipt photos or PDFs: each receipt becomes an item, with the date, final amount and item filled in. One photo can show several receipts.', scanUploading: 'Uploading receipt…', scanReading: 'Reading the receipt…', scanProgress: (a, b) => `Reading receipts (${a}/${b})`, scanCheck: 'Filled in from the receipt. Please check the date, amount and item.', scanOk: 'Confirm', scanFail: 'Could not read the receipt. Please enter it yourself.', scanNothing: 'Nothing readable on the receipt. Please enter it yourself.', scanNeedCheck: 'Please confirm the items filled in from receipts (press “Confirm” on each).', scanStillReading: 'Still reading receipts. Please submit in a moment.', scanDone: n => `Added ${n} item${n > 1 ? 's' : ''} from receipts. Please check them.`, scanTag: 'Needs check', dupTag: 'Possible duplicate', dupLead: 'An item with the same date and amount already exists. Please make sure this receipt was not added twice.', dupInForm: n => `item ${n} in this report`, dupPast: (d, title) => `your report submitted ${d}${title ? ' “' + title + '”' : ''}`, scanDismiss: 'Dismiss', scanRowLimit: n => `A report holds up to ${n} items, so the remaining receipts were not added. Please start another report.`, resetDraft: 'Clear draft', cResetDraft: 'Clear everything you have entered?', tDraftRestored: 'Restored your unsent draft.', draftSaving: 'Saving…', draftSaved: 'Auto-saved to your account', draftFailed: 'Auto-save failed — check your connection', cancelEdit: 'Cancel edit', submitEdit: 'Save & resubmit', submit: 'Submit expense report', totalKrw: 'Total (KRW)',
         rateSaved: 'Saved rate', rateLoading: 'Fetching rate…', rateLatest: 'Latest rate',
         rateAsOf: d => 'as of ' + d, rateBiz: d => 'as of ' + d + ' (prev. business day)', rateFail: 'Auto lookup failed — enter manually', rateManual: 'Entered manually', rateAria: 'Exchange rate',
         noteRejected: 'Reason for rejection',
@@ -416,12 +416,37 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
       return [...new Set([...used, ...(lang === 'en' ? SRC_EXAMPLES_EN : SRC_EXAMPLES_KO)])].map(v => `<option value="${esc(v)}">`).join('');
     }
 
+    /* ─────────── 영수증 자동 인식 — 중복 의심: 날짜 · 금액 · 통화가 같은 항목(이번 리포트의 다른 항목 · 예전에 낸 내 리포트) ─────────── */
+    let pastRows = null, pastAt = 0;
+    /** 내가 낸 리포트의 항목들(지금 고치는 리포트는 빼고) — 1분 동안은 다시 부르지 않는다 */
+    async function loadPastRows() {
+      if (pastRows && Date.now() - pastAt < 60000) return pastRows;
+      try {
+        const r = await api('/api/expense/reports?scope=mine');
+        pastRows = (r.reports || []).flatMap(rep => (rep.rows || []).map(x => ({ reportId: rep.id, when: x.when, amount: Number(x.amount) || 0, currency: x.currency || 'KRW', date: String(rep.submittedAt || '').slice(0, 10), title: rep.description || rep.project || '' })));
+        pastAt = Date.now();
+      } catch (e) { pastRows = pastRows || []; }
+      return pastRows;
+    }
+    const sameMoney = (a, b) => Number(a.amount) > 0 && Number(a.amount) === Number(b.amount) && (a.currency || 'KRW') === (b.currency || 'KRW') && !!a.when && a.when === b.when;
+    /** 이 항목과 날짜 · 금액이 같은 항목 이름들 — 이번 리포트는 지금 값으로 바로 비교하고, 예전 리포트는 읽을 때 찾아 둔 것 */
+    function duplicatesOf(r) {
+      const out = [];
+      form.rows.forEach((x, k) => { if (x !== r && sameMoney(r, x)) out.push(t('dupInForm', k + 1)); });
+      (pastRows || []).forEach(p => { if (p.reportId !== form.editingId && sameMoney(r, p)) out.push(t('dupPast', p.date, p.title)); });
+      return [...new Set(out)].slice(0, 3);
+    }
+
     /* ─────────── 영수증 자동 인식 — 채운 칸 표시 · 확인 줄 ─────────── */
     const scanFilled = (r, f) => (r.scan && r.scan.state === 'check' && (r.scan.filled || []).includes(f) ? 'ex-autofill' : '');
     function scanLineHtml(r, i) {
       const s = r.scan; if (!s) return '';
       if (s.state === 'uploading' || s.state === 'reading') return `<div class="ex-scanline is-busy" role="status"><span class="ex-scanspin" aria-hidden="true"></span>${esc(t(s.state === 'uploading' ? 'scanUploading' : 'scanReading'))}</div>`;
-      if (s.state === 'check') return `<div class="ex-scanline is-check"><span class="ex-scantag">${esc(t('scanTag'))}</span><span class="ex-scantext">${esc(t('scanCheck'))}</span><button type="button" class="ex-btn sm ex-scanok" data-act="scan-ok" data-i="${i}">${esc(t('scanOk'))}</button></div>`;
+      if (s.state === 'check') {
+        const dups = duplicatesOf(r);
+        const dupHtml = dups.length ? `<span class="ex-scandup"><span class="ex-scantag is-dup">${esc(t('dupTag'))}</span>${esc(t('dupLead'))} <b>${dups.map(esc).join(' · ')}</b></span>` : '';
+        return `<div class="ex-scanline is-check${dups.length ? ' has-dup' : ''}"><span class="ex-scantag">${esc(t('scanTag'))}</span><span class="ex-scantext">${esc(t('scanCheck'))}</span><button type="button" class="ex-btn sm ex-scanok" data-act="scan-ok" data-i="${i}">${esc(t('scanOk'))}</button>${dupHtml}</div>`;
+      }
       if (s.state === 'failed') return `<div class="ex-scanline is-failed"><span class="ex-scantext">${esc(s.text || t(s.msg || 'scanFail'))}</span><button type="button" class="ex-scanx" data-act="scan-ok" data-i="${i}" aria-label="${esc(t('scanDismiss'))}">×</button></div>`;
       return '';
     }
@@ -1158,6 +1183,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
     async function scanRow(row, receipt) {
       if (!form.rows.includes(row)) return 0;   // 올리는 사이 항목을 지웠으면 읽지 않는다(하루 한도를 아낀다)
       row.scan = { state: 'reading' }; paintRow(row);
+      const past = loadPastRows();   // 예전 리포트와 중복 확인 — 읽는 동안 함께 불러 둔다
       let res;
       try {
         const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined;   // 1분이 넘으면 그만 — 제출이 막혀 있지 않게
@@ -1166,6 +1192,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
         if (form.rows.includes(row)) { row.scan = { state: 'failed', text: e.name === 'TimeoutError' || e.name === 'AbortError' ? '' : e.message }; paintRow(row); scheduleDraft(); }
         return 0;
       }
+      await past;
       if (!form.rows.includes(row)) return 0;
       const list = Array.isArray(res.receipts) ? res.receipts : [];
       if (!list.length) { row.scan = { state: 'failed', msg: 'scanNothing' }; paintRow(row); scheduleDraft(); return 0; }
@@ -1182,6 +1209,9 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
         insertRowEls(at, rows);   // 화면의 다른 항목(쓰던 칸 포함)은 그대로 두고 새 항목만 끼워 넣는다
       }
       paintRow(row);
+      // 이미 "확인 필요"인 다른 항목도 새로 생긴 같은 날짜 · 금액 항목을 중복으로 보여 주게 다시 그린다
+      const fresh = [row, ...form.rows.slice(form.rows.indexOf(row) + 1, form.rows.indexOf(row) + 1 + added)];
+      form.rows.filter(x => !fresh.includes(x) && x.scan && x.scan.state === 'check' && fresh.some(f => sameMoney(x, f))).forEach(paintRow);
       if (list.length - 1 > extra.length) toast(t('scanRowLimit', MAX_ROWS), true);
       scheduleDraft();
       return 1 + added;

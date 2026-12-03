@@ -1507,3 +1507,9 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 :root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row > .ex-scanline.is-check { padding: 8px 10px !important; }
 :root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row > .ex-scanline.is-failed { padding: 6px 6px 6px 10px !important; }
 .ex-scanx { width: 32px; height: 32px; }
+/* 중복 의심 — 확인 상자 안 둘째 줄 */
+.ex-scandup { flex: 1 1 100%; display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; color: #7a2a18; }
+.ex-scandup b { font-weight: 700; color: #7a2a18; }
+.ex-scantag.is-dup { background: #fbd9cf; color: #7a2a18; }
+:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row > .ex-scanline.is-check.has-dup { border-color: #e9a28d; background: #fff4ef; }
+@media (max-width: 640px) { :root:root body .ex-wrap .ex-scanline.has-dup .ex-scanok { order: 3; } }   /* 휴대폰: 중복 안내를 다 읽은 뒤 맨 아래에서 확인 */
