@@ -116,3 +116,14 @@ test('미리 보기: 곡은 그 예배의 섹션 순서대로, 설교는 제목�
   assert.equal(view[1].group, '말씀');
   assert.deepEqual(view[1].blocks[0].lines, ['하나', '둘', '요 3:16 하나님이 세상을']);
 });
+
+test('받은 변경 넣기: 더 옛 판(늦게 도착한 답)으로 되돌리지 않는다', () => {
+  const docs = new Map();
+  docs.set('song:a', { kind: 'song', id: 'a', seq: 9, body: { id: 'a', title: { ko: '새 판' } }, base: {}, dirty: false });
+  M.applyRemote(docs, [{ kind: 'song', id: 'a', seq: 5, deleted: false, body: { id: 'a', title: { ko: '옛 판' } } }]);
+  assert.equal(docs.get('song:a').body.title.ko, '새 판');
+});
+
+test('지난 예배 복사: 이름 꼬리를 화면 언어로 넘길 수 있다', () => {
+  assert.equal(M.copyService(service(), '2026-12-13', ' (copy)').name, '주일 예배 (copy)');
+});

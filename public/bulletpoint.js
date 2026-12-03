@@ -16,7 +16,7 @@
     ko: {
       pageTitle: '불렛포인트', loading: '불러오는 중…', loginTitle: '포탈 로그인', loginHelp: '포탈 계정으로 로그인하면 불렛포인트의 곡과 예배 순서를 고칠 수 있어요.',
       email: '이메일', password: '비밀번호', loginBtn: '로그인하고 계속하기', loginFail: '로그인하지 못했어요. 이메일과 비밀번호를 확인해 주세요.', close: '닫기',
-      tabServices: '예배 순서', tabSongs: '곡', saved: '저장됨', saving: '저장하는 중…', saveFail: '저장하지 못했어요. 곧 다시 시도해요.', offline: '연결되지 않았어요. 곧 다시 시도해요.',
+      tabServices: '예배 순서', tabSongs: '곡', saved: '저장됨', saving: '저장하는 중…', saveFail: '저장하지 못했어요. 곧 다시 시도해요.', saveRefused: '저장할 수 없는 내용이 있어요. 화면을 새로 고친 뒤 다시 해 주세요.', offline: '연결되지 않았어요. 곧 다시 시도해요.',
       newService: '새 예배 순서', open: '열기', copy: '복사', preview: '미리 보기', noServices: '예배 순서가 없어요. "새 예배 순서"로 만들어 보세요.', items: (n) => `항목 ${n}개`,
       back: '목록으로', name: '이름', date: '날짜', up: '위로', down: '아래로', remove: '빼기', order: '섹션 순서', editSlides: '고치기',
       addSong: '곡 넣기', addSlides: '슬라이드 묶음 더하기', sermon: '설교', announce: '광고', worshipText: '찬양 모양 글', copyLink: '미리 보기 링크 복사', linkCopied: '미리 보기 링크를 복사했어요. 포털에 로그인한 사람이 볼 수 있어요.',
@@ -34,7 +34,7 @@
     en: {
       pageTitle: 'BulletPoint', loading: 'Loading…', loginTitle: 'Portal sign-in', loginHelp: 'Sign in with your portal account to edit BulletPoint songs and service orders.',
       email: 'Email', password: 'Password', loginBtn: 'Sign in and continue', loginFail: 'Could not sign in. Check your email and password.', close: 'Close',
-      tabServices: 'Service orders', tabSongs: 'Songs', saved: 'Saved', saving: 'Saving…', saveFail: 'Could not save. Trying again soon.', offline: 'Not connected. Trying again soon.',
+      tabServices: 'Service orders', tabSongs: 'Songs', saved: 'Saved', saving: 'Saving…', saveFail: 'Could not save. Trying again soon.', saveRefused: 'Some changes could not be saved. Reload the page and try again.', offline: 'Not connected. Trying again soon.',
       newService: 'New service order', open: 'Open', copy: 'Copy', preview: 'Preview', noServices: 'No service orders yet. Make one with "New service order".', items: (n) => `${n} item${n === 1 ? '' : 's'}`,
       back: 'Back to list', name: 'Name', date: 'Date', up: 'Up', down: 'Down', remove: 'Remove', order: 'Section order', editSlides: 'Edit',
       addSong: 'Add a song', addSlides: 'Add slides', sermon: 'Sermon', announce: 'Announcement', worshipText: 'Lyrics-style text', copyLink: 'Copy preview link', linkCopied: 'Preview link copied. Anyone signed in to the portal can view it.',
@@ -69,6 +69,10 @@
   const services = () => bodies('service');
   const songTitle = (s) => s.title.ko || s.title.en || t('untitled');
   const headers = () => ({ Authorization: `Bearer ${sessionStorage.getItem(tokenKey) || ''}` });
+
+  /** 글 칸을 고치는 중이면 화면을 다시 그리지 않는다(치던 글이 사라진다) */
+  const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && $('bpView').contains(a); };
+  const renderSoon = () => { if (!typing()) render(); };
 
   function setStatus(text) { $('bpStatus').textContent = text || ''; }
   function notice(text) { const n = $('bpNotice'); n.textContent = text || ''; n.hidden = !text; }
@@ -114,6 +118,7 @@
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ schema: 1, docs: dirty.map((d) => ({ kind: d.kind, id: d.id, baseSeq: d.seq, ...(d.overrode != null ? { overrode: d.overrode } : {}), updatedAt: d.body.updatedAt, deleted: false, body: d.body })) }),
       });
+      if (res.status === 400 || res.status === 403) { saving = false; setStatus(t('saveRefused')); return; }
       if (!res.ok) throw new Error('save');
       const { results } = await res.json();
       const notices = [];
@@ -136,7 +141,7 @@
           else docs.set(key, { ...d, seq: theirs.seq, body: C.touch(c.body), base: theirs.body, overrode: c.droppedTheirs ? theirs.seq : null, dirty: true });
         }
       }
-      if (notices.length) { notice(notices.join('\n')); render(); }
+      if (notices.length) { notice(notices.join('\n')); renderSoon(); }
       saving = false;
       if ([...docs.values()].some((d) => d.dirty)) save(); else setStatus(t('saved'));
     } catch (e) {
@@ -308,9 +313,12 @@
   }
 
   async function restoreVersion(hid) {
-    const res = await api(`/api/bulletpoint/history?hid=${encodeURIComponent(hid)}`);
-    if (!res.ok) return;
-    const v = await res.json();
+    let v;
+    try {
+      const res = await api(`/api/bulletpoint/history?hid=${encodeURIComponent(hid)}`);
+      if (!res.ok) throw new Error('history');
+      v = await res.json();
+    } catch { $('bpModalBody').innerHTML = `<p class="bp-empty">${esc(t('offline'))}</p>`; return; }
     if (v.kind !== 'song' && v.kind !== 'service') return;
     edit(v.kind, C.touch(v.body));
     $('bpModal').hidden = true;
@@ -335,7 +343,7 @@
     const svc = getService(view.serviceId);
     if (act === 'open-service') Object.assign(view, { serviceId: id, openItem: null, picking: false, q: '' });
     else if (act === 'new-service') { const s = C.newService(); s.name = lang === 'en' ? 'New service' : '새 예배'; edit('service', s); view.serviceId = s.id; }
-    else if (act === 'copy-service') { const s = M.copyService(getService(id), C.todayIso()); edit('service', s); view.serviceId = s.id; }
+    else if (act === 'copy-service') { const s = M.copyService(getService(id), C.todayIso(), lang === 'en' ? ' (copy)' : ' (복사)'); edit('service', s); view.serviceId = s.id; }
     else if (act === 'preview-service') { location.href = `/portal/bulletpoint?view=${encodeURIComponent(id)}`; return; }
     else if (act === 'back') Object.assign(view, { serviceId: null, songId: null, openItem: null, picking: false, q: '' });
     else if (act === 'copy-link') {
@@ -370,11 +378,14 @@
       const i = Number(b.dataset.i);
       const ref = document.querySelector(`[data-f="verse-ref"][data-i="${i}"]`).value.trim();
       if (!ref) return;
+      const at = `${view.serviceId}:${view.openItem}`;
       setStatus(t('verseLoading'));
       try {
         const res = await api(`/api/bulletpoint/verse?ref=${encodeURIComponent(ref)}`);
         const data = await res.json();
         if (!res.ok) { notice(data.error || t('offline')); setStatus(''); return; }
+        // 찾는 사이 다른 항목을 열었으면 넣지 않는다
+        if (at !== `${view.serviceId}:${view.openItem}`) return;
         patchSlide(i, { verse: { ref: data.ref, text: { ko: data.ko || '', en: data.en || '' } } });
       } catch { setStatus(t('offline')); return; }
     }
@@ -425,8 +436,9 @@
       await pull();
       $('loadStatus').hidden = true;
       $('bpApp').hidden = false;
-      setStatus(t('saved'));
       render();
+      // 다시 로그인한 경우: 올리지 못한 수정이 있으면 이어서 올린다
+      if ([...docs.values()].some((d) => d.dirty)) save(); else setStatus(t('saved'));
     } catch (e) {
       if (e.message !== 'unauthorized') { $('loadStatus').textContent = t('offline'); setTimeout(start, 10000); }
     }
@@ -460,8 +472,7 @@
       if (document.visibilityState !== 'visible' || $('bpApp').hidden) return;
       try {
         const n = await pull();
-        const typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
-        if (n && !typing) render();
+        if (n) renderSoon();
       } catch { /* 다음에 다시 */ }
     }, 30000);
     window.addEventListener('beforeunload', (e) => { if ([...docs.values()].some((d) => d.dirty)) { e.preventDefault(); e.returnValue = ''; } });

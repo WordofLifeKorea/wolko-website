@@ -31,7 +31,7 @@
   }
 
   /** 지난 예배를 복사해 새 예배 순서로(예배·항목·슬라이드 id를 새로) */
-  function copyService(src, date) {
+  function copyService(src, date, suffix) {
     var meta = C.newMeta();
     var items = src.items.map(function (it) {
       var m = C.newMeta();
@@ -44,7 +44,7 @@
       }
       return copy;
     });
-    return Object.assign({}, src, { id: meta.id, createdAt: meta.createdAt, updatedAt: meta.updatedAt, createdBy: null, updatedBy: null, name: src.name + ' (복사)', date: date, items: items });
+    return Object.assign({}, src, { id: meta.id, createdAt: meta.createdAt, updatedAt: meta.updatedAt, createdBy: null, updatedBy: null, name: src.name + (suffix || ' (복사)'), date: date, items: items });
   }
 
   function withItems(svc, items) { return C.touch(Object.assign({}, svc, { items: items })); }
@@ -99,7 +99,8 @@
       var k = keyOf(d.kind, d.id);
       var have = docs.get(k);
       if (have && have.dirty) return;
-      if (have && have.seq === d.seq) return;
+      // 같은 판이거나, 늦게 도착한 더 옛 판이면 그대로 둔다
+      if (have && have.seq != null && d.seq <= have.seq) return;
       docs.set(k, { kind: d.kind, id: d.id, seq: d.seq, body: d.body, base: d.body, dirty: false, updatedByName: d.updatedByName || d.updatedBy || '' });
       n++;
     });
