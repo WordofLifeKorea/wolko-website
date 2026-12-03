@@ -112,7 +112,9 @@
   /** 읽기 전용 미리 보기: 항목마다 묶음·제목·글 덩어리 */
   function previewOf(svc, songs) {
     return C.sortByGroup(svc.items).map(function (it) {
-      var group = C.GROUP_LABEL[C.effectiveGroup(it)] || '';
+      var g = C.effectiveGroup(it);
+      // 새 앱 버전의 모르는 묶음은 이름 그대로
+      var group = C.GROUP_LABEL[g] || String(g || '');
       if (it.kind === 'song') {
         var song = songs.find(function (s) { return s.id === it.songId; });
         if (!song) return { group: group, title: '(지워진 곡)', blocks: [] };

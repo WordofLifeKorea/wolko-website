@@ -64,7 +64,8 @@
   const previewId = new URLSearchParams(location.search).get('view');
 
   const GROUP_EN = { pre: 'Before service', worship: 'Worship', activity: 'Activity', word: 'Message', announce: 'Announcements', post: 'After service' };
-  const groupLabel = (g) => (lang === 'en' ? GROUP_EN[g] : C.GROUP_LABEL[g]) || '';
+  // 모르는 묶음(새 앱 버전)은 이름 그대로 보여 빈 머리글이 생기지 않게
+  const groupLabel = (g) => (lang === 'en' ? GROUP_EN[g] : C.GROUP_LABEL[g]) || String(g || '');
   const bodies = (kind) => [...docs.values()].filter((d) => d.kind === kind).map((d) => d.body);
   const songs = () => bodies('song');
   const services = () => bodies('service');

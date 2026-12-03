@@ -8,6 +8,7 @@ export const DEFAULT_MODEL = 'claude-sonnet-5-5';
 export const KINDS = ['pre', 'worship', 'activity', 'word', 'announce', 'post'];
 export const MAX_PAGES = 300;
 export const MAX_CHARS = 80_000;
+const MAX_REQUEST = 160_000;
 const MAX_TITLE = 100;
 const MAX_REASON = 200;
 
@@ -50,15 +51,16 @@ export function cleanRequest(body) {
     title: str(r?.title, MAX_TITLE),
     reason: str(r?.reason, MAX_REASON),
   }));
-  return {
-    req: {
-      fileName: str(body.fileName, 200),
-      source: body.source === 'pdf' ? 'pdf' : 'pptx',
-      pages,
-      rules,
-      libraryTitles: strList(body.libraryTitles, 200, MAX_TITLE),
-    },
+  const req = {
+    fileName: str(body.fileName, 200),
+    source: body.source === 'pdf' ? 'pdf' : 'pptx',
+    pages,
+    rules,
+    libraryTitles: strList(body.libraryTitles, 200, MAX_TITLE),
   };
+  // 세지 않는 칸(레이아웃·규칙·곡 제목)까지 합친 전체 크기도 막는다
+  if (JSON.stringify(req).length > MAX_REQUEST) return { error: 'too-large' };
+  return { req };
 }
 
 /** 구조화 출력 스키마 */

@@ -162,3 +162,22 @@ test('슬라이드 글의 </file>은 감싼 칸을 닫지 못한다', async () =
     assert.equal(content.split('</file>').length, 2);
   });
 });
+
+test('JSON이 아닌 답은 422, 거절한 답은 502', async () => {
+  const env = await setup();
+  const real = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({ content: [{ type: 'text', text: '덩어리는 이렇습니다' }], stop_reason: 'end_turn' }), { status: 200 });
+    assert.equal((await call(env)).status, 422);
+    globalThis.fetch = async () => new Response(JSON.stringify({ content: [], stop_reason: 'refusal' }), { status: 200 });
+    assert.equal((await call(env)).status, 502);
+  } finally { globalThis.fetch = real; }
+});
+
+test('세지 않는 칸까지 합친 요청이 너무 크면 400', () => {
+  const body = req(300);
+  for (const p of body.pages) p.layout = 'ㄹ'.repeat(100);
+  body.rules = Array.from({ length: 300 }, (_, i) => ({ start: i, end: i, kind: 'worship', title: 'ㅁ'.repeat(100), reason: 'ㅂ'.repeat(200) }));
+  body.libraryTitles = Array.from({ length: 200 }, () => 'ㅅ'.repeat(100));
+  assert.equal(cleanRequest(body).error, 'too-large');
+});

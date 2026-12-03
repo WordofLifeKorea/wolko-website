@@ -166,3 +166,9 @@ test('포털 편집: 옛 앱이 말씀 사이에 둔 활동 항목도 묶음 순
   const moved = M.moveItem(svc, w2.id, -1);
   assert.deepEqual(plain(moved.items.map((x) => x.id)), [act.id, w2.id, w1.id]);
 });
+
+test('포털 편집: 모르는 묶음(새 앱 버전)의 항목도 미리 보기에 이름이 빈 칸으로 나오지 않는다', () => {
+  const future = { ...C.newSlidesItem('pre', 'worship'), group: 'future' };
+  const svc = service([C.newSlidesItem('word', 'sermon'), future]);
+  assert.ok(M.previewOf(svc, []).every((x) => x.group !== ''));
+});
