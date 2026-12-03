@@ -1245,7 +1245,7 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
   :root:root:root:root body .ex-wrap .ex-row .ex-r1 > .ex-purpose { grid-column: 2 / 5; grid-row: 2; }
   :root:root:root:root body .ex-wrap .ex-row .ex-r2 { grid-template-columns: 30px minmax(0, 1fr) 190px 128px auto 52px 32px; column-gap: 12px; margin-top: 10px; }
   :root:root:root:root body .ex-wrap .ex-row .ex-r2 > .ex-memo-in { grid-column: 2; }
-  :root:root:root:root body .ex-wrap .ex-row :is(.ex-receipts, .ex-rateline, .ex-more) { padding-left: 42px; }
+  :root:root:root:root body .ex-wrap .ex-row :is(.ex-receipts, .ex-rateline, .ex-more, .ex-scanline) { padding-left: 42px; }
 }
 /* 금액 · 통화 · 영수증 줄을 먼저, 메모는 그 아래 한 줄을 통째로 (좁은 노트북 화면에서도 메모 칸이 넉넉하게) */
 @media (min-width: 641px) {
@@ -1343,7 +1343,7 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
   :root:root:root:root:root:root:root body .ex-wrap .ex-row:has(> .ex-recline) :is(.ex-num, .ex-x, .ex-x-space, .ex-w-date, .ex-catsel) { grid-row: 2; }
   :root:root:root:root:root:root:root body .ex-wrap .ex-row:has(> .ex-recline) :is(.ex-item, .ex-purpose, .ex-memo-in) { grid-row: 3; }
   :root:root:root:root:root:root:root body .ex-wrap .ex-row:has(> .ex-recline) :is(.ex-amt, .ex-cur, .ex-attach, .ex-more-btn) { grid-row: 4; }
-  :root:root:root:root:root:root:root body .ex-wrap .ex-row :is(.ex-receipts, .ex-rateline, .ex-more) { padding-left: 0 !important; }
+  :root:root:root:root:root:root:root body .ex-wrap .ex-row :is(.ex-receipts, .ex-rateline, .ex-more, .ex-scanline) { padding-left: 0 !important; }
 }
 
 /* v204 — 항목 카드를 낮게: 칸 높이 44px, 안쪽 여백 · 줄 간격을 줄이고, 컴퓨터(1101px~)에서는 두 줄로
@@ -1447,7 +1447,7 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
   :root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row:has(> .ex-recline) :is(.ex-attach, .ex-amt, .ex-cur, .ex-more-btn) { grid-row: 3 !important; }
   :root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row:has(> .ex-recline) :is(.ex-purpose, .ex-memo-in) { grid-row: 4 !important; }
 }
-@media (min-width: 641px) { :root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row > :is(.ex-more, .ex-receipts, .ex-rateline) { padding-left: 0 !important; margin-left: 0 !important; } }
+@media (min-width: 641px) { :root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row > :is(.ex-more, .ex-receipts, .ex-rateline, .ex-scanline) { padding-left: 0 !important; margin-left: 0 !important; } }
 
 /* v207 — 아래 고정 합계 바를 한 줄로 얇게: 합계 + 제출만 남기고, 지우기·저장 상태는 '항목 추가' 줄로 */
 :root:root:root body .ex-wrap .ex-addline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; }
@@ -1489,3 +1489,17 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 .ex-item-split > .ex-itemrow { flex: 1 1 180px; }
 .ex-item-split > .ex-item-account { flex: 1 1 300px; max-width: 420px; }
 @container (max-width: 860px) { .ex-table--approve .ex-item-split > .ex-itemrow, .ex-table--approve .ex-item-split > .ex-item-account { flex: none; max-width: none; } }
+
+/* 영수증 자동 인식 — 읽는 중 · 확인 필요 · 못 읽음 줄과 자동으로 채운 칸 */
+:root:root body .ex-wrap .ex-scanline { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; line-height: 1.5; }
+:root:root body .ex-wrap .ex-scanline.is-busy { color: var(--mid, #587383); }
+:root:root body .ex-wrap .ex-scanline.is-check { padding: 8px 10px; border: 1px solid #f0d58a; border-radius: var(--ws-radius-sm, 8px); background: #fffaeb; color: #5c4400; }
+:root:root body .ex-wrap .ex-scanline.is-failed { padding: 6px 10px; border-radius: var(--ws-radius-sm, 8px); background: #f4f6f7; color: var(--mid, #587383); }
+.ex-scantag { flex: none; padding: 2px 8px; border-radius: var(--ws-radius-sm, 8px); background: #f6e3a6; color: #5c4400; font-size: 12px; font-weight: 800; }
+.ex-scantext { flex: 1 1 200px; min-width: 0; }
+:root:root body .ex-wrap .ex-scanline .ex-scanok { flex: none; }
+.ex-scanx { flex: none; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+.ex-scanspin { width: 14px; height: 14px; border: 2px solid #c9d8e0; border-top-color: var(--blue, #0f5e78); border-radius: 50%; animation: exspin .8s linear infinite; }
+@keyframes exspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ex-scanspin { animation: none; } }
+:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row .ex-input.ex-autofill { background: #fffaeb !important; border: 1px solid #f0d58a !important; }   /* 영수증에서 채운 칸 — 확인할 때까지 */

@@ -18,7 +18,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/expense.css?v=140">
+  <link rel="stylesheet" href="/expense.css?v=141">
   <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=18">
@@ -91,7 +91,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
         lblProject: 'Expense Report Title<span class="ko">경비 리포트 제목 (날짜로 자동 입력)</span>', projPh: '예: 10월 전도 사역 (October evangelism)',
         tipInfo: '설명', tipDesc: '이 경비 리포트의 대상이 되는 사람의 이름입니다. 보통은 리포트를 작성하는 본인의 이름을 적습니다.',
         tipTitle: '이 경비 리포트에 붙일 이름입니다. 예를 들어 10월 전도 사역의 주유 영수증을 제출한다면 "October evangelism"(10월 전도 사역)처럼 이름을 붙일 수 있습니다.',
-        addRow: '＋ 항목 추가', resetDraft: '작성 내용 지우기', cResetDraft: '작성 중인 내용을 모두 지울까요?', tDraftRestored: '작성 중이던 내용을 불러왔어요.', draftSaving: '저장 중…', draftSaved: '계정에 자동 저장됨', draftFailed: '자동 저장 실패 — 연결을 확인해 주세요', cancelEdit: '수정 취소', submitEdit: '수정 후 다시 제출', submit: '경비 리포트 제출', totalKrw: '합계 (KRW)',
+        addRow: '＋ 항목 추가', scanMany: '📷 영수증 여러 장으로 항목 만들기', scanManyTitle: '영수증 사진·PDF를 여러 장 고르면 한 장마다 항목이 하나씩 생기고, 날짜·최종 금액·품목이 자동으로 채워져요.', scanUploading: '영수증 올리는 중…', scanReading: '영수증 읽는 중…', scanProgress: (a, b) => `영수증 읽는 중 (${a}/${b})`, scanCheck: '영수증에서 읽어 채웠어요. 날짜·금액·품목이 맞는지 확인해 주세요.', scanOk: '확인', scanFail: '영수증을 읽지 못했어요. 직접 입력해 주세요.', scanNothing: '영수증에서 읽을 수 있는 내용이 없었어요. 직접 입력해 주세요.', scanNeedCheck: '영수증에서 자동으로 채운 항목을 확인해 주세요. (각 항목의 “확인”)', scanStillReading: '영수증을 아직 읽고 있어요. 잠시 뒤에 제출해 주세요.', scanDone: n => `영수증 ${n}장을 항목으로 만들었어요. 내용을 확인해 주세요.`, scanTag: '확인 필요', resetDraft: '작성 내용 지우기', cResetDraft: '작성 중인 내용을 모두 지울까요?', tDraftRestored: '작성 중이던 내용을 불러왔어요.', draftSaving: '저장 중…', draftSaved: '계정에 자동 저장됨', draftFailed: '자동 저장 실패 — 연결을 확인해 주세요', cancelEdit: '수정 취소', submitEdit: '수정 후 다시 제출', submit: '경비 리포트 제출', totalKrw: '합계 (KRW)',
         rateSaved: '저장된 환율', rateLoading: '환율 조회 중…', rateLatest: '최신 환율',
         rateAsOf: d => d + ' 기준', rateBiz: d => d + ' 기준(영업일)', rateFail: '자동 조회 실패 — 직접 입력', rateManual: '직접 입력', rateAria: '환율',
         noteRejected: '반려 사유',
@@ -151,7 +151,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
         lblProject: 'Expense Report Title<span class="ko">filled in from today\'s date</span>', projPh: 'e.g. October evangelism',
         tipInfo: 'More info', tipDesc: 'Name of the person this expense report is for. Normally this is the person filling out this report.',
         tipTitle: 'This is what you would like to name this particular expense report. For example, if you are turning in gas receipts for October evangelism ministry, you can call it "October evangelism".',
-        addRow: '+ Add item', resetDraft: 'Clear draft', cResetDraft: 'Clear everything you have entered?', tDraftRestored: 'Restored your unsent draft.', draftSaving: 'Saving…', draftSaved: 'Auto-saved to your account', draftFailed: 'Auto-save failed — check your connection', cancelEdit: 'Cancel edit', submitEdit: 'Save & resubmit', submit: 'Submit expense report', totalKrw: 'Total (KRW)',
+        addRow: '+ Add item', scanMany: '📷 Add items from receipts', scanManyTitle: 'Pick several receipt photos or PDFs: each becomes an item, with the date, final amount and item filled in.', scanUploading: 'Uploading receipt…', scanReading: 'Reading the receipt…', scanProgress: (a, b) => `Reading receipts (${a}/${b})`, scanCheck: 'Filled in from the receipt. Please check the date, amount and item.', scanOk: 'Confirm', scanFail: 'Could not read the receipt. Please enter it yourself.', scanNothing: 'Nothing readable on the receipt. Please enter it yourself.', scanNeedCheck: 'Please confirm the items filled in from receipts (press “Confirm” on each).', scanStillReading: 'Still reading receipts. Please submit in a moment.', scanDone: n => `Added ${n} item${n > 1 ? 's' : ''} from receipts. Please check them.`, scanTag: 'Check', resetDraft: 'Clear draft', cResetDraft: 'Clear everything you have entered?', tDraftRestored: 'Restored your unsent draft.', draftSaving: 'Saving…', draftSaved: 'Auto-saved to your account', draftFailed: 'Auto-save failed — check your connection', cancelEdit: 'Cancel edit', submitEdit: 'Save & resubmit', submit: 'Submit expense report', totalKrw: 'Total (KRW)',
         rateSaved: 'Saved rate', rateLoading: 'Fetching rate…', rateLatest: 'Latest rate',
         rateAsOf: d => 'as of ' + d, rateBiz: d => 'as of ' + d + ' (prev. business day)', rateFail: 'Auto lookup failed — enter manually', rateManual: 'Entered manually', rateAria: 'Exchange rate',
         noteRejected: 'Reason for rejection',
@@ -250,7 +250,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
     /* ─────────── 폼 상태 ─────────── */
     // 기준 통화는 KRW. USD 항목은 영수 날짜 기준 환율(1 USD = rate KRW)로 환산한다.
     function blankRow(prev) {
-      return { source: prev ? prev.source : DEFAULT_SOURCE, srcCustom: !!prev?.srcCustom, account: '', memo: '', currency: 'KRW', amount: '', rate: '', rateNote: null, item: '', ministryPurpose: '', when: today(), where: '', project: '', receipts: [], more: false };
+      return { source: prev ? prev.source : DEFAULT_SOURCE, srcCustom: !!prev?.srcCustom, account: '', memo: '', currency: 'KRW', amount: '', rate: '', rateNote: null, item: '', ministryPurpose: '', when: today(), where: '', project: '', receipts: [], more: false, scan: null };
     }
     // 이름이 등록되지 않아 이메일이 이름 자리에 들어온 경우는 설명 기본값에서 제외
     const myName = () => (me?.name && !String(me.name).includes('@') ? me.name : '');
@@ -314,7 +314,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
     }
     function normalizeDraft(f) {
       if (!f || !Array.isArray(f.rows) || !f.rows.length) return null;
-      return { ...f, editingId: null, rows: f.rows.map(r => { const o = { ...blankRow(), ...r, receipts: Array.isArray(r.receipts) ? r.receipts : [] }; o.source = legacySource(o); if (!APPROVAL_ACCOUNTS.includes(o.account)) o.account = ''; delete o.otherSel; return o; }) };
+      return { ...f, editingId: null, rows: f.rows.map(r => { const o = { ...blankRow(), ...r, receipts: Array.isArray(r.receipts) ? r.receipts : [] }; o.source = legacySource(o); if (!APPROVAL_ACCOUNTS.includes(o.account)) o.account = ''; delete o.otherSel; if (o.scan && o.scan.state !== 'check') o.scan = null; return o;   /* 올리던 · 읽던 중에 닫힌 인식 상태는 버린다(확인 필요는 남긴다) */ }) };
     }
     function readLocalDraft() {
       try {
@@ -410,28 +410,39 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
       return [...new Set([...used, ...(lang === 'en' ? SRC_EXAMPLES_EN : SRC_EXAMPLES_KO)])].map(v => `<option value="${esc(v)}">`).join('');
     }
 
+    /* ─────────── 영수증 자동 인식 — 채운 칸 표시 · 확인 줄 ─────────── */
+    const scanFilled = (r, f) => (r.scan && r.scan.state === 'check' && (r.scan.filled || []).includes(f) ? 'ex-autofill' : '');
+    function scanLineHtml(r, i) {
+      const s = r.scan; if (!s) return '';
+      if (s.state === 'uploading' || s.state === 'reading') return `<div class="ex-scanline is-busy" role="status"><span class="ex-scanspin" aria-hidden="true"></span>${esc(t(s.state === 'uploading' ? 'scanUploading' : 'scanReading'))}</div>`;
+      if (s.state === 'check') return `<div class="ex-scanline is-check"><span class="ex-scantag">${esc(t('scanTag'))}</span><span class="ex-scantext">${esc(t('scanCheck'))}</span><button type="button" class="ex-btn sm ex-scanok" data-act="scan-ok" data-i="${i}">${esc(t('scanOk'))}</button></div>`;
+      if (s.state === 'failed') return `<div class="ex-scanline is-failed"><span class="ex-scantext">${esc(t(s.msg || 'scanFail'))}</span><button type="button" class="ex-scanx" data-act="scan-ok" data-i="${i}" aria-label="${esc(t('remove'))}">×</button></div>`;
+      return '';
+    }
+
     function rowHtml(r, i) {
       return `
       <div class="ex-row" data-i="${i}" data-more="${r.more ? 1 : 0}">
         ${r.recurring ? `<div class="ex-recline"><span class="ex-recbadge" title="${esc(t('fxAutoTitle'))}">↻ ${esc(t('fxRecAuto'))} · ${esc(t('fxPeriod', r.recurring.period))}</span></div>` : ''}
         <div class="ex-r1">
           <span class="ex-num">${i + 1}</span>
-          <span class="ex-fld ex-fld-date"><span class="ex-mlab">${t('mlDate')}</span><input class="ex-input ex-w-date" data-f="when" data-datepick type="text" readonly inputmode="none" autocomplete="off" value="${esc(r.when)}" aria-label="When"></span>
+          <span class="ex-fld ex-fld-date"><span class="ex-mlab">${t('mlDate')}</span><input class="ex-input ex-w-date ${scanFilled(r, 'when')}" data-f="when" data-datepick type="text" readonly inputmode="none" autocomplete="off" value="${esc(r.when)}" aria-label="When"></span>
           <span class="ex-fld ex-fld-cat"><span class="ex-mlab">${t('catLbl')}</span><select class="ex-select ex-catsel ${r.account ? '' : 'is-empty'}" data-f="account" aria-label="${esc(t('catLbl'))}">
             <option value="" disabled hidden ${r.account ? '' : 'selected'}>${esc(t('catPick'))}</option>
             ${APPROVAL_ACCOUNTS.map(a => `<option value="${esc(a)}" ${r.account === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
           </select></span>
-          <span class="ex-fld ex-fld-item"><span class="ex-mlab">${t('mlItem')}</span><input class="ex-input ex-item" data-f="item" placeholder="${t('itemPh')}" value="${esc(r.item)}" maxlength="120"></span>
+          <span class="ex-fld ex-fld-item"><span class="ex-mlab">${t('mlItem')}</span><input class="ex-input ex-item ${scanFilled(r, 'item')}" data-f="item" placeholder="${t('itemPh')}" value="${esc(r.item)}" maxlength="120"></span>
           <span class="ex-fld ex-fld-purpose ${r.ministryPurpose ? 'has-val' : ''}"><span class="ex-mlab">${t('mlPurpose')}</span><input class="ex-input ex-purpose" data-f="ministryPurpose" placeholder="${t('purposePh')}" value="${esc(r.ministryPurpose)}" maxlength="500"></span>
           ${form.rows.length > 1 ? `<button class="ex-x" data-act="del-row" data-i="${i}" aria-label="${t('delRow')}">×</button>` : '<span class="ex-x-space"></span>'}
         </div>
         <div class="ex-r2">
           <span class="ex-fld ex-fld-memo ${r.memo ? 'has-val' : ''}"><span class="ex-mlab">${t('memoLbl')}</span><input class="ex-input ex-memo-in" data-f="memo" placeholder="${t('memoPh')}" value="${esc(r.memo)}" maxlength="300" aria-label="${t('memoLbl')}"></span>
-          <span class="ex-fld ex-fld-amt"><span class="ex-mlab">${t('amountPh')}</span><input class="ex-input ex-amt" data-f="amount" type="number" inputmode="decimal" min="0" step="any" placeholder="${t('amountPh')}" value="${esc(r.amount)}" aria-label="Amount"></span>
+          <span class="ex-fld ex-fld-amt"><span class="ex-mlab">${t('amountPh')}</span><input class="ex-input ex-amt ${scanFilled(r, 'amount')}" data-f="amount" type="number" inputmode="decimal" min="0" step="any" placeholder="${t('amountPh')}" value="${esc(r.amount)}" aria-label="Amount"></span>
           <span class="ex-fld ex-fld-cur"><span class="ex-mlab">${t('currency')}</span><select class="ex-select ex-cur" data-f="currency" aria-label="${t('currency')}"><option value="KRW" ${r.currency === 'KRW' ? 'selected' : ''}>₩ KRW</option>${Object.keys(FX).map(c => `<option value="${c}" ${r.currency === c ? 'selected' : ''}>${FX[c].symbol} ${c}</option>`).join('')}</select></span>
           <label class="ex-btn sm ex-attach" title="${t('attachTitle')}">📎 ${t('attach')}${r.receipts.length ? ' ' + r.receipts.length : ''}<input type="file" data-f="receipt" accept="image/*,application/pdf" multiple hidden></label>
           <button class="ex-btn sm ex-more-btn" data-act="toggle-more" data-i="${i}" aria-expanded="${r.more}">${r.more ? t('less') : '<span class="ex-more-short">+ ' + t('moreShort') + '</span><span class="ex-more-txt">' + t('moreFieldsM') + '</span>'}</button>
         </div>
+        ${scanLineHtml(r, i)}
         ${r.receipts.length ? `<div class="ex-receipts">${r.receipts.map((f, k) => `<span class="ex-chip"><span class="ex-chip-main" data-act="open-receipt" data-rid="${esc(form.editingId || '')}" data-fid="${esc(f.id)}" data-name="${esc(f.name)}" data-type="${esc(f.type)}">${thumbHtml(f)}${esc(f.name)}</span><button data-act="del-receipt" data-i="${i}" data-k="${k}" aria-label="${t('remove')}">×</button></span>`).join('')}</div>` : ''}
         <div class="ex-rateline" data-rateline ${isFx(r.currency) ? '' : 'hidden'}></div>
         <div class="ex-more" ${r.more ? '' : 'hidden'}>
@@ -466,6 +477,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
         <div class="ex-rows" id="fRows">${form.rows.map(rowHtml).join('')}</div>
         <div class="ex-addline">
           <button class="ex-btn" data-act="add-row">${t('addRow')}</button>
+          <label class="ex-btn ex-scanmany" title="${esc(t('scanManyTitle'))}">${t('scanMany')}<input type="file" id="fScanMany" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" multiple hidden></label>
           ${editing ? '' : '<span class="ex-draft-status" id="exDraftStatus" role="status"></span>'}
           ${editing ? `<button class="ex-btn ex-btn-quiet" data-act="cancel-edit">${t('cancelEdit')}</button>` : `<button class="ex-btn ex-btn-quiet" data-act="reset-draft">${t('resetDraft')}</button>`}
         </div>
@@ -1055,18 +1067,54 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
     }
     const toDataUrl = file => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); });
 
+    /** 영수증 한 장 올리기 → { id, name, type } */
+    async function uploadOne(original) {
+      const file = await shrinkImage(original);
+      const data = await toDataUrl(file);
+      const out = await api('/api/expense/receipt', { method: 'POST', body: JSON.stringify({ name: file.name, type: file.type, data }) });
+      blobCache.set(out.id, { url: URL.createObjectURL(file), type: file.type, name: out.name });
+      return { id: out.id, name: out.name, type: out.type };
+    }
+    /** 그 항목 하나만 다시 그린다(다른 항목에 쓰던 글 · 초점은 그대로) */
+    function paintRow(row) {
+      const i = form.rows.indexOf(row); if (i < 0) return;
+      const el = document.querySelector(`#fRows .ex-row[data-i="${i}"]`); if (!el) return;
+      const box = document.createElement('div'); box.innerHTML = rowHtml(row, i).trim();
+      el.replaceWith(box.firstElementChild);
+      refreshComputed();
+    }
+    const rowIsBlank = r => !r.item && !r.amount && !r.ministryPurpose && !(r.receipts || []).length && !r.recurring && !r.scan;
+    /** 영수증을 읽어 비어 있는 칸만 채운다(날짜는 오늘 그대로일 때만) — 채우면 "확인 필요", 못 읽으면 안내만 */
+    async function scanRow(row, receipt) {
+      row.scan = { state: 'reading' }; paintRow(row);
+      let res;
+      try { res = await api('/api/expense/receipt-scan', { method: 'POST', body: JSON.stringify({ id: receipt.id }) }); }
+      catch (e) { row.scan = { state: 'failed', msg: 'scanFail' }; paintRow(row); scheduleDraft(); return false; }
+      if (!form.rows.includes(row)) return false;   // 읽는 사이 항목을 지웠으면 그만
+      const filled = [];
+      if (res.date && (!row.when || row.when === today())) { row.when = res.date; filled.push('when'); }
+      if (res.amount && (row.amount === '' || row.amount == null)) {
+        row.amount = String(res.amount); filled.push('amount');
+        if (res.currency && res.currency !== row.currency) { row.currency = res.currency; row.rate = ''; row.rateNote = null; filled.push('currency'); }
+      }
+      if (res.item && !row.item) { row.item = res.item; filled.push('item'); }
+      if (isFx(row.currency) && (filled.includes('currency') || filled.includes('when'))) { row.rate = ''; scheduleRate(row, true); }
+      row.scan = filled.length ? { state: 'check', filled } : { state: 'failed', msg: 'scanNothing' };
+      paintRow(row); scheduleDraft();
+      return filled.length > 0;
+    }
     async function uploadReceipts(i, files) {
       const row = form.rows[i];
+      const wasEmpty = !row.receipts.length && !row.amount && !row.item;   // 빈 항목에 처음 붙이는 영수증이면 읽어서 채운다
+      let first = null;
       uploadsBusy++;
       for (const original of files) {
         if (row.receipts.length >= 5) { toast(t('max5'), true); break; }
         try {
           toast(t('uploading'));
-          const file = await shrinkImage(original);
-          const data = await toDataUrl(file);
-          const out = await api('/api/expense/receipt', { method: 'POST', body: JSON.stringify({ name: file.name, type: file.type, data }) });
-          row.receipts.push({ id: out.id, name: out.name, type: out.type });
-          blobCache.set(out.id, { url: URL.createObjectURL(file), type: file.type, name: out.name });
+          const rec = await uploadOne(original);
+          row.receipts.push(rec);
+          if (!first) first = rec;
         } catch (e) { toast(e.message, true); }
       }
       uploadsBusy--; saveDraft();
@@ -1074,6 +1122,34 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
       rowsEl.innerHTML = form.rows.map(rowHtml).join('');
       refreshComputed(); window.scrollTo({ top: scroll });
       toast(t('attached'));
+      if (wasEmpty && first) { uploadsBusy++; try { await scanRow(row, first); } finally { uploadsBusy--; saveDraft(); } }
+    }
+    /** 영수증 여러 장 → 한 장마다 항목 하나(맨 끝 빈 항목부터 쓴다), 차례로 올리고 읽는다 */
+    async function scanMany(files) {
+      const targets = [];
+      files.forEach(file => {
+        const last = form.rows[form.rows.length - 1];
+        const row = !targets.length && last && rowIsBlank(last) ? last : (form.rows.push(blankRow(last)), form.rows[form.rows.length - 1]);
+        row.scan = { state: 'uploading' };
+        targets.push({ row, file });
+      });
+      renderNew();
+      uploadsBusy++;
+      let made = 0;
+      try {
+        for (let k = 0; k < targets.length; k++) {
+          const { row, file } = targets[k];
+          if (!form.rows.includes(row)) continue;
+          toast(t('scanProgress', k + 1, targets.length));
+          let rec;
+          try { rec = await uploadOne(file); }
+          catch (e) { row.scan = { state: 'failed', msg: 'scanFail' }; paintRow(row); toast(e.message, true); continue; }
+          row.receipts.push(rec);
+          await scanRow(row, rec);
+          made++;
+        }
+      } finally { uploadsBusy--; saveDraft(); }
+      if (made) toast(t('scanDone', made));
     }
 
     /* ─────────── 영수증 미리보기 ─────────── */
@@ -1261,12 +1337,15 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
 
     /* ─────────── 제출 ─────────── */
     async function submitForm() {
+      if (form.rows.some(r => r.scan && (r.scan.state === 'uploading' || r.scan.state === 'reading'))) { toast(t('scanStillReading'), true); return; }
+      const unchecked = form.rows.findIndex(r => r.scan && r.scan.state === 'check');
+      if (unchecked >= 0) { toast(t('scanNeedCheck'), true); document.querySelector(`.ex-row[data-i="${unchecked}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
       if (form.rows.some(r => !APPROVAL_ACCOUNTS.includes(r.account))) { toast(t('catNeedAll'), true); return; }
       const btn = $('fSubmit'); btn.disabled = true;
       try {
         const payload = {
           id: form.editingId, description: form.description.trim(), project: form.project.trim(),
-          rows: form.rows.map(r => ({ ...r, amount: Number(r.amount), rate: Number(r.rate) || 0 })),
+          rows: form.rows.map(({ scan, ...r }) => ({ ...r, amount: Number(r.amount), rate: Number(r.rate) || 0 })),   // 인식 상태(scan)는 화면에서만
         };
         await api('/api/expense/reports', { method: form.editingId ? 'PUT' : 'POST', body: JSON.stringify(payload) });
         if (form.project.trim()) {
@@ -1455,6 +1534,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
 
       try {
         if (act === 'add-row') { form.rows.push(blankRow(form.rows[form.rows.length - 1])); renderNew(); }
+        else if (act === 'scan-ok') { const r = form.rows[i]; if (r) { r.scan = null; paintRow(r); scheduleDraft(); } }
         else if (act === 'del-row') {
           const gone = form.rows.splice(i, 1)[0];
           if (gone?.recurring) form.skippedRecurring = [...(form.skippedRecurring || []), recKey(gone)]; // 이 초안에는 다시 넣지 않고, 리포트에 담기 전까지 다음 리포트로 이월된다
@@ -1606,6 +1686,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
       if (el.dataset.recatI !== undefined) { const now = el.closest('.ex-code-flow')?.querySelector('[data-cf-now]'); if (now) now.textContent = el.value || t('catPick'); return; }
       if (el.dataset.anoteI !== undefined) { el.closest('.ex-nico')?.classList.toggle('empty', !el.value.trim()); return; }
       if (el.dataset.amemo !== undefined) { const st = catState[el.dataset.repid]; if (st) { st.memos[+el.dataset.amemo] = el.value; paintApproval(el.dataset.repid); } return; }
+      if (el.id === 'fScanMany') { const files = [...el.files]; el.value = ''; if (files.length) scanMany(files); return; }
       if (el.id === 'fDesc') form.description = el.value;
       else if (el.id === 'fProject') { form.project = el.value; form.projectAuto = false; }
       else if (el.dataset.f) {
