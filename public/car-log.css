@@ -228,7 +228,6 @@ button:disabled { opacity:.48; cursor:not-allowed; }
 .log-pay-no b { font-size:15px; font-weight:800; letter-spacing:.01em; font-variant-numeric:tabular-nums; user-select:all; }
 .log-pay-copy { height:32px; padding:0 12px; border:1px solid var(--line); border-radius: var(--ws-radius-sm, 8px); background:#fff; color:var(--blue); font:inherit; font-size:12px; font-weight:800; cursor:pointer; }
 .log-pay-holder { color:var(--muted); font-size:12.5px; }
-.log-pay-options { display:grid; gap:2px; margin:2px 0 0; padding:0; list-style:none; font-weight:700; }
 .log-line-pay { color:var(--muted); }
 .log-cost-split { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:9px; border-top:1px dashed var(--line); color:var(--ink); font-size:13px; font-weight:700; line-height:1.5; word-break:keep-all; }
 .log-cost-split strong { color:var(--blue); font-variant-numeric:tabular-nums; }
