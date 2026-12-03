@@ -53,7 +53,8 @@
   function moveItem(svc, itemId, dir) {
     var i = svc.items.findIndex(function (x) { return x.id === itemId; });
     var j = i + dir;
-    if (i < 0 || j < 0 || j >= svc.items.length || svc.items[i].group !== svc.items[j].group) return svc;
+    // 묶음은 활동(group 'word' + section 'activity')까지 앱 규칙으로 본다
+    if (i < 0 || j < 0 || j >= svc.items.length || C.effectiveGroup(svc.items[i]) !== C.effectiveGroup(svc.items[j])) return svc;
     var items = svc.items.slice();
     var t = items[i]; items[i] = items[j]; items[j] = t;
     return withItems(svc, items);
@@ -61,7 +62,7 @@
 
   function insertItem(svc, item) {
     var items = svc.items.slice();
-    items.splice(C.insertIndexForGroup(items, item.group), 0, item);
+    items.splice(C.insertIndexForGroup(items, C.effectiveGroup(item)), 0, item);
     return withItems(svc, items);
   }
   function addSong(svc, songId) { return insertItem(svc, C.newSongItem(songId)); }
@@ -110,7 +111,7 @@
   /** 읽기 전용 미리 보기: 항목마다 묶음·제목·글 덩어리 */
   function previewOf(svc, songs) {
     return svc.items.map(function (it) {
-      var group = C.GROUP_LABEL[it.group] || '';
+      var group = C.GROUP_LABEL[C.effectiveGroup(it)] || '';
       if (it.kind === 'song') {
         var song = songs.find(function (s) { return s.id === it.songId; });
         if (!song) return { group: group, title: '(지워진 곡)', blocks: [] };
