@@ -1122,6 +1122,25 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
       refreshComputed();
       if (f) { const back = fresh.querySelector(`[data-f="${f}"]`); if (back) { back.focus({ preventScroll: true }); try { if (sel) back.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
     }
+    /* form.rows 의 at 자리에 rows 를 막 끼워 넣었을 때 — 화면에서도 그 자리에 새 항목만 넣고, 뒤 항목들의 번호(data-i · 숫자)를 고친다.
+       쓰던 항목은 바꾸지 않으므로 초점 · 한글 조합이 그대로고, 입력이 엉뚱한 항목으로 가지 않는다 */
+    function insertRowEls(at, rows) {
+      const box = $('fRows'); if (!box) return;
+      const n = rows.length;
+      [...box.querySelectorAll(':scope > .ex-row')].forEach(el => {
+        const oi = +el.dataset.i; if (oi < at) return;
+        const ni = oi + n;
+        el.dataset.i = String(ni);
+        el.querySelectorAll('[data-i]').forEach(b => { b.dataset.i = String(ni); });
+        const num = el.querySelector('.ex-num'); if (num) num.textContent = String(ni + 1);
+      });
+      const before = box.querySelector(`:scope > .ex-row[data-i="${at - 1}"]`);
+      const frag = document.createElement('div');
+      frag.innerHTML = rows.map((r, k) => rowHtml(r, at + k)).join('');
+      const els = [...frag.children];
+      if (before) before.after(...els); else box.prepend(...els);
+      refreshComputed();
+    }
     const rowIsBlank = r => !r.item && !r.amount && !r.ministryPurpose && !(r.receipts || []).length && !r.recurring && !r.scan;
     /** 영수증 하나의 읽은 값으로 비어 있는 칸만 채운다(날짜는 오늘 그대로일 때만, 지금 쓰고 있는 칸은 건너뛴다) → 채운 칸 목록 */
     function fillRow(row, res, skip = '') {
@@ -1160,8 +1179,9 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
         const rows = extra.map(r => { const n = blankRow(row); n.receipts = [{ ...receipt }]; const f = fillRow(n, r); n.scan = f.length ? { state: 'check', filled: f } : { state: 'failed', msg: 'scanNothing' }; return n; });
         form.rows.splice(at, 0, ...rows);
         added = rows.length;
-        renderRowsKeepScroll();
-      } else paintRow(row);
+        insertRowEls(at, rows);   // 화면의 다른 항목(쓰던 칸 포함)은 그대로 두고 새 항목만 끼워 넣는다
+      }
+      paintRow(row);
       if (list.length - 1 > extra.length) toast(t('scanRowLimit', MAX_ROWS), true);
       scheduleDraft();
       return 1 + added;
@@ -1169,7 +1189,8 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
     /* 항목 전체 다시 그리기 — 쓰던 칸의 초점 · 커서를 되살리고, 한글 조합 중이면 조합이 끝난 뒤에 */
     let pendingFull = false;
     function renderRowsKeepScroll() {
-      const box = $('fRows'), active = document.activeElement, inside = active && box.contains(active);
+      const box = $('fRows'); if (!box) return;   // 다른 탭을 보고 있으면 그리지 않는다 — 작성 화면으로 돌아오면 상태대로 다시 그린다
+      const active = document.activeElement, inside = active && box.contains(active);
       if (inside && composing) { pendingFull = true; return; }
       const rowNode = inside ? active.closest('.ex-row') : null;
       const row = rowNode ? form.rows[+rowNode.dataset.i] : null;
@@ -1224,7 +1245,8 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
           catch (e) { if (form.rows.includes(row)) { row.scan = { state: 'failed', text: e.message }; paintRow(row); } continue; }
           if (!form.rows.includes(row)) continue;
           row.receipts.push(rec);
-          made += await scanRow(row, rec) || 1;
+          try { made += await scanRow(row, rec) || 1; }
+          catch (e) { if (form.rows.includes(row)) { row.scan = { state: 'failed', text: '' }; paintRow(row); } }   // 한 장이 잘못돼도 나머지는 계속
         }
       } finally { uploadsBusy--; saveDraft(); }
       if (cut) toast(t('scanRowLimit', MAX_ROWS), true);   // 진행 안내에 가려지지 않게 맨 끝에

@@ -93,6 +93,8 @@ test('화면: 여러 장 → 항목 여러 개, 빈 칸만 채움, 확인 전에
   assert.match(src, /if \(cut\) toast\(t\('scanRowLimit', MAX_ROWS\), true\);/, '30줄 안내는 맨 끝에');
   assert.match(src, /heic2any\/0\.0\.4\/heic2any\.min\.js/, 'HEIC 는 JPEG 로 바꿔서 올린다');
   assert.match(src, /if \(inside && composing\) \{ pendingPaint\.add\(row\); return; \}/, '한글 조합 중에는 다시 그리지 않는다');
+  assert.match(src, /insertRowEls\(at, rows\);/, '새 항목은 끼워 넣고 뒤 항목 번호만 고친다(쓰던 항목은 그대로)');
+  assert.match(src, /const box = \$\('fRows'\); if \(!box\) return;   \/\/ 다른 탭/, '다른 탭에서도 멈추지 않는다');
   assert.match(src, /const unchecked = form\.rows\.findIndex\(r => r\.scan && r\.scan\.state === 'check'\);/);
   assert.match(src, /rows: form\.rows\.map\(\(\{ scan, \.\.\.r \}\) =>/, '인식 상태는 서버로 보내지 않는다');
   assert.doesNotMatch(src.slice(src.indexOf('function fillRow'), src.indexOf('async function uploadReceipts')), /\.account\s*=/, '카테고리는 건드리지 않는다');
