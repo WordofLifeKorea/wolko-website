@@ -1499,7 +1499,7 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 .ex-scanlabel { flex: none; color: #8a5a00; font-weight: 800; }
 .ex-scantext { min-width: 0; color: var(--mid, #587383); word-break: keep-all; }
 .ex-scandup span { word-break: keep-all; overflow-wrap: anywhere; }
-.ex-scanok { flex: none; height: 30px; padding: 0 14px; border: 1px solid #d9c38a; border-radius: var(--ws-radius-sm, 8px); background: #fff; color: #6b4a00; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
+.ex-scanok { flex: none; height: 30px; padding: 0 14px; border: 1px solid #cdb26a; border-radius: var(--ws-radius-sm, 8px); background: #fff; color: #6b4a00; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
 .ex-scanok:hover { background: #fff8e6; }
 .ex-scandup { flex: 1 1 100%; display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; font-size: 12.5px; color: #8c3a22; }
 .ex-scandup b { flex: none; font-weight: 800; }
@@ -1510,6 +1510,6 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 :root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row > .ex-scanline.is-check.has-dup .ex-scandup { padding-bottom: 4px; }
 :root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row > .ex-scanline.is-failed { padding: 2px 4px 2px 12px !important; border-radius: var(--ws-radius-sm, 8px); background: #f4f6f7; }
 /* 채운 칸: 바탕은 그대로, 얇은 노란 테두리만 */
-:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row :is(.ex-input, .ex-select).ex-autofill { border: 1px solid #e3cf95 !important; }
+:root:root:root:root:root:root:root:root:root:root body .ex-wrap .ex-row :is(.ex-input, .ex-select).ex-autofill { border: 1px solid #cdb26a !important; }
 @media (max-width: 640px) { :root:root body .ex-wrap .ex-scanline.has-dup .ex-scanok { order: 3; } }
-
+.ex-scanline.is-failed .ex-scantext { flex: 1 1 0; }   /* 못 읽음: × 가 다음 줄로 밀리지 않게 */
