@@ -1,4 +1,4 @@
-/* 불렛포인트 앱 규칙 묶음 (wolko-bulletpoint 1.5.0, ad6edc2). 손으로 고치지 않는다: 앱 저장소에서 npm run build:webcore */
+/* 불렛포인트 앱 규칙 묶음 (wolko-bulletpoint 1.5.0, 0917d3a). 손으로 고치지 않는다: 앱 저장소에서 npm run build:webcore */
 var BulletPointCore = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 	// src/shared/ids.ts
