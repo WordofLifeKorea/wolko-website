@@ -158,3 +158,27 @@ export async function changesSince(db, since, limit = PAGE) {
   const { results } = await db.prepare('SELECT * FROM bp_docs WHERE seq > ?1 AND seq <= ?2 ORDER BY seq').bind(from, last).all();
   return { docs: results.map(toServerDoc), next: last, more: sizes.length > take };
 }
+
+/** 문서 id 모양 확인(웹 편집의 지난 판 창구가 쓴다) */
+export const isDocId = (v) => typeof v === 'string' && ID.test(v);
+
+const historyRow = (r) => ({
+  hid: r.hid, seq: r.seq ?? null, outcome: r.outcome, updatedAt: r.updated_at, savedAt: r.saved_at, movedAt: r.moved_at,
+  updatedBy: r.updated_by || null, updatedByName: r.updated_by_name || null, deleted: !!r.deleted,
+});
+
+/** 한 문서의 지금 판(내용 없이)과 지난 판 목록(새것부터, 내용 없이) */
+export async function historyOf(db, kind, id, limit = 50) {
+  const cur = await getRow(db, kind, id);
+  const { results } = await db.prepare(
+    'SELECT hid, seq, outcome, updated_at, saved_at, moved_at, updated_by, updated_by_name, deleted FROM bp_history WHERE kind = ?1 AND id = ?2 ORDER BY saved_at DESC, hid DESC LIMIT ?3',
+  ).bind(kind, id, limit).all();
+  const current = cur ? { seq: cur.seq, updatedAt: cur.updated_at, savedAt: cur.saved_at, updatedBy: cur.updated_by || null, updatedByName: cur.updated_by_name || null, deleted: !!cur.deleted } : null;
+  return { current, versions: results.map(historyRow) };
+}
+
+/** 지난 판 하나의 내용 */
+export async function historyBody(db, hid) {
+  const r = await db.prepare('SELECT * FROM bp_history WHERE hid = ?1').bind(hid).first();
+  return r ? { ...historyRow(r), kind: r.kind, id: r.id, body: JSON.parse(r.body) } : null;
+}
