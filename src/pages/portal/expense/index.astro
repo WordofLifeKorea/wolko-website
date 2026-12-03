@@ -1107,7 +1107,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
     let composing = false;
     const pendingPaint = new Set();
     document.addEventListener('compositionstart', () => { composing = true; });
-    document.addEventListener('compositionend', () => { composing = false; setTimeout(() => { const rows = [...pendingPaint]; pendingPaint.clear(); rows.forEach(paintRow); }, 0); });
+    document.addEventListener('compositionend', () => { composing = false; setTimeout(() => { if (pendingFull) { pendingFull = false; pendingPaint.clear(); renderRowsKeepScroll(); return; } const rows = [...pendingPaint]; pendingPaint.clear(); rows.forEach(paintRow); }, 0); });
     const rowEl = row => { const i = form.rows.indexOf(row); return i < 0 ? null : document.querySelector(`#fRows .ex-row[data-i="${i}"]`); };
     const focusedField = row => { const el = rowEl(row), a = document.activeElement; return el && a && el.contains(a) ? a.dataset.f || '' : ''; };
     function paintRow(row) {
@@ -1166,10 +1166,18 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
       scheduleDraft();
       return 1 + added;
     }
+    /* 항목 전체 다시 그리기 — 쓰던 칸의 초점 · 커서를 되살리고, 한글 조합 중이면 조합이 끝난 뒤에 */
+    let pendingFull = false;
     function renderRowsKeepScroll() {
+      const box = $('fRows'), active = document.activeElement, inside = active && box.contains(active);
+      if (inside && composing) { pendingFull = true; return; }
+      const rowNode = inside ? active.closest('.ex-row') : null;
+      const row = rowNode ? form.rows[+rowNode.dataset.i] : null;
+      const f = inside ? active.dataset.f : '', sel = inside && 'selectionStart' in active ? [active.selectionStart, active.selectionEnd] : null;
       const scroll = window.scrollY;
-      $('fRows').innerHTML = form.rows.map(rowHtml).join('');
+      box.innerHTML = form.rows.map(rowHtml).join('');
       refreshComputed(); window.scrollTo({ top: scroll });
+      if (row && f) { const back = rowEl(row)?.querySelector(`[data-f="${f}"]`); if (back) { back.focus({ preventScroll: true }); try { if (sel) back.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
     }
     async function uploadReceipts(i, files) {
       const row = form.rows[i];
@@ -1195,8 +1203,9 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
       const last = form.rows[form.rows.length - 1];
       const reuse = last && rowIsBlank(last);
       const room = MAX_ROWS - form.rows.length + (reuse ? 1 : 0);
-      if (files.length > room) { toast(t('scanRowLimit', MAX_ROWS), true); files = files.slice(0, Math.max(0, room)); }
-      if (!files.length) return;
+      const cut = files.length > room;
+      if (cut) files = files.slice(0, Math.max(0, room));
+      if (!files.length) { toast(t('scanRowLimit', MAX_ROWS), true); return; }
       const targets = files.map((file, k) => {
         const row = k === 0 && reuse ? last : (form.rows.push(blankRow(form.rows[form.rows.length - 1])), form.rows[form.rows.length - 1]);
         row.scan = { state: 'uploading', batch: true };
@@ -1218,7 +1227,8 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
           made += await scanRow(row, rec) || 1;
         }
       } finally { uploadsBusy--; saveDraft(); }
-      if (made) toast(t('scanDone', made));
+      if (cut) toast(t('scanRowLimit', MAX_ROWS), true);   // 진행 안내에 가려지지 않게 맨 끝에
+      else if (made) toast(t('scanDone', made));
     }
 
     /* ─────────── 영수증 미리보기 ─────────── */

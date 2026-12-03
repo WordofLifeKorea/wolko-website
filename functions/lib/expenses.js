@@ -184,17 +184,22 @@ export function reportEmailHtml({ heading, intro, report, url, ctaLabel }) {
  * 이미 영구 키에 있는 파일은 그대로 두고, 어디에도 없는 id는 목록에서 제거한다.
  */
 export async function finalizeReceipts(env, report) {
+  // 한 사진에 영수증이 여러 장 찍혀 여러 항목이 같은 파일을 쓰면, 이미 옮긴 파일은 다시 찾지 않는다
+  // (KV 가 방금 쓴 키를 잠시 "없음"으로 보여 줄 수 있어, 두 번째 항목의 영수증이 빠지는 것을 막는다)
+  const moved = new Set();
   for (const row of report.rows) {
     const kept = [];
     for (const f of row.receipts) {
+      if (moved.has(f.id)) { kept.push(f); continue; }
       const finalKey = `${RECEIPT_PREFIX}${report.id}:${f.id}`;
       const tmpKey = `${RECEIPT_PREFIX}tmp:${report.submitterEmail}:${f.id}`;
       const already = await fileKV(env).getWithMetadata(finalKey, 'arrayBuffer');
-      if (already.value) { kept.push(f); continue; }
+      if (already.value) { moved.add(f.id); kept.push(f); continue; }
       const tmp = await fileKV(env).getWithMetadata(tmpKey, 'arrayBuffer');
       if (!tmp.value) continue;
       await fileKV(env).put(finalKey, tmp.value, { metadata: tmp.metadata });
       await fileKV(env).delete(tmpKey);
+      moved.add(f.id);
       kept.push(f);
     }
     row.receipts = kept;

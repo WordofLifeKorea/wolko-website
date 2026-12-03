@@ -90,10 +90,29 @@ test('화면: 여러 장 → 항목 여러 개, 빈 칸만 채움, 확인 전에
   assert.match(src, /if \(res\.item && skip !== 'item' && !row\.item\)/);
   assert.match(src, /if \(res\.date && skip !== 'when' && \(!row\.when \|\| row\.when === today\(\)\)\)/);
   assert.match(src, /const extra = list\.slice\(1, 1 \+ room\);/, '한 사진의 영수증 여러 장 → 아래에 새 항목, 30줄까지');
-  assert.match(src, /if \(files\.length > room\) \{ toast\(t\('scanRowLimit', MAX_ROWS\), true\);/);
+  assert.match(src, /if \(cut\) toast\(t\('scanRowLimit', MAX_ROWS\), true\);/, '30줄 안내는 맨 끝에');
   assert.match(src, /heic2any\/0\.0\.4\/heic2any\.min\.js/, 'HEIC 는 JPEG 로 바꿔서 올린다');
   assert.match(src, /if \(inside && composing\) \{ pendingPaint\.add\(row\); return; \}/, '한글 조합 중에는 다시 그리지 않는다');
   assert.match(src, /const unchecked = form\.rows\.findIndex\(r => r\.scan && r\.scan\.state === 'check'\);/);
   assert.match(src, /rows: form\.rows\.map\(\(\{ scan, \.\.\.r \}\) =>/, '인식 상태는 서버로 보내지 않는다');
   assert.doesNotMatch(src.slice(src.indexOf('function fillRow'), src.indexOf('async function uploadReceipts')), /\.account\s*=/, '카테고리는 건드리지 않는다');
+});
+
+test('제출: 여러 항목이 같은 영수증 파일을 써도 모두 남는다(KV 가 방금 쓴 키를 못 찾아도)', async () => {
+  const { finalizeReceipts, RECEIPT_PREFIX } = await import('../functions/lib/expenses.js');
+  const store = new Map();
+  const kv = {
+    async get() { return null; },
+    // 영구 키는 쓴 뒤에도 "없음"으로 보이는 KV 를 흉내 낸다
+    async getWithMetadata(k) { const v = store.get(k); return v && !k.includes(':rep1:') ? { value: v.value, metadata: v.metadata } : { value: null, metadata: null }; },
+    async put(k, v, o) { store.set(k, { value: v, metadata: o?.metadata }); },
+    async delete(k) { store.delete(k); },
+    async list() { return { keys: [], list_complete: true }; },
+  };
+  const env = { CAMP_KV: kv };
+  store.set(`${RECEIPT_PREFIX}tmp:a@wol.org:f1`, { value: new Uint8Array([1]), metadata: { type: 'image/jpeg' } });
+  const report = { id: 'rep1', submitterEmail: 'a@wol.org', rows: [{ receipts: [{ id: 'f1' }] }, { receipts: [{ id: 'f1' }] }] };
+  await finalizeReceipts(env, report);
+  assert.deepEqual(report.rows.map(r => r.receipts.length), [1, 1]);
+  assert.ok(store.has(`${RECEIPT_PREFIX}rep1:f1`));
 });
