@@ -211,3 +211,52 @@ test('365일 지난 기록은 저장할 때 지운다', async () => {
   await pushDocs(db, A, [doc({ id: 's2' })], T0 + MIN + 366 * 24 * 60 * MIN);
   assert.equal(history(db).length, 0);
 });
+
+test('1년 넘게 그대로였던 판을 고치면 지난 판이 기록에 남는다', async () => {
+  const db = fakeD1({ seed: false });
+  const [r1] = await pushDocs(db, A, [doc()], T0);
+  const later = T0 + 400 * 24 * 60 * MIN;
+  await pushDocs(db, B, [doc({ baseSeq: r1.seq, at: later - MIN })], later);
+  const h = history(db);
+  assert.equal(h.length, 1);
+  assert.equal(h[0].seq, r1.seq);
+});
+
+test('자기 판의 seq를 읽을 때 표 전체를 훑지 않는다', async () => {
+  const seen = [];
+  const db = fakeD1({ seed: false, spy: (sql) => seen.push(sql) });
+  await pushDocs(db, A, [doc()], T0);
+  const readback = seen.filter((sql) => /write_id\s*=/.test(sql) && /^\s*SELECT/i.test(sql));
+  assert.ok(readback.length > 0);
+  for (const sql of readback) {
+    const plan = db.sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...Array(sql.match(/\?\d+/g).reduce((m, p) => Math.max(m, Number(p.slice(1))), 0)).fill('x'));
+    assert.ok(!plan.some((p) => /^SCAN bp_(docs|history)\b/.test(p.detail)), `${sql}\n${JSON.stringify(plan)}`);
+  }
+});
+
+test('저장 직후 자기 판을 찾지 못해도(같은 사람이 곧바로 다시 저장) 500이 아니라 지금 seq를 준다', async () => {
+  const db = fakeD1({ seed: false });
+  const wrapped = {
+    ...db,
+    prepare(sql) {
+      const st = db.prepare(sql);
+      if (!/write_id\s*=/.test(sql) || !/^\s*SELECT/i.test(sql)) return st;
+      const empty = { first: async () => null, all: async () => ({ results: [] }), run: st.run };
+      return { ...empty, bind: () => empty };
+    },
+  };
+  const [r] = await pushDocs(wrapped, A, [doc()], T0);
+  assert.equal(r.result, 'saved');
+  assert.equal(r.seq, current(db).seq);
+});
+
+test('changesSince: 한 쪽의 본문이 5,000,000바이트를 넘으면 거기서 끊는다', async () => {
+  const db = fakeD1({ seed: false });
+  for (let i = 0; i < 8; i++) await pushDocs(db, A, [doc({ id: `big${i}`, body: songBody(`big${i}`, T0 - MIN, { pad: 'x'.repeat(900_000) }) })], T0);
+  const p1 = await changesSince(db, 0);
+  assert.equal(p1.docs.length, 6);
+  assert.equal(p1.more, true);
+  const p2 = await changesSince(db, p1.next);
+  assert.equal(p2.docs.length, 2);
+  assert.equal(p2.more, false);
+});

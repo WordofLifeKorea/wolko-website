@@ -91,3 +91,14 @@ test('/api 앞단은 불렛포인트 창구를 막지 않는다', () => {
   assert.equal(toolOfApi('/api/bulletpoint/changes'), null);
   assert.equal(toolOfApi('/api/bulletpoint/media/abc'), null);
 });
+
+test('포털 계정 저장소가 잠깐 오류를 내면 401이 아니라 503', async () => {
+  const env = await setup();
+  const t = await token('a@wolko.org');
+  env.CAMP_KV.get = async () => { throw new Error('KV down'); };
+  const r = await push({ env, request: new Request('https://wolko.org/api/bulletpoint/push', { method: 'POST', headers: { Authorization: `Bearer ${t}` }, body: JSON.stringify(body1) }) });
+  assert.equal(r.status, 503);
+  assert.deepEqual(await r.json(), { error: 'unavailable' });
+  const c = await changes({ env, request: new Request('https://wolko.org/api/bulletpoint/changes?since=0', { headers: { Authorization: `Bearer ${t}` } }) });
+  assert.equal(c.status, 503);
+});

@@ -8,6 +8,8 @@ export const KINDS = ['song', 'service', 'media'];
 export const MAX_DOCS = 50;
 export const MAX_DOC_BYTES = 1_000_000;
 export const PAGE = 500;
+/** 변경 받기 한 쪽의 본문 바이트 상한(넘으면 거기서 끊는다). 큰 문서가 몰려도 Worker 메모리를 넘지 않게 */
+export const PAGE_BYTES = 5_000_000;
 const COALESCE_MS = 10 * 60 * 1000;
 const KEEP_MS = 365 * 24 * 60 * 60 * 1000;
 const PRUNE_BATCH = 200;
@@ -65,7 +67,7 @@ async function canCoalesce(db, cur, doc, session, now) {
   return !conflict;
 }
 
-const HISTORY_COLS = 'kind, id, seq, base_seq, overrode_seq, updated_at, saved_at, updated_by, updated_by_name, deleted, body, write_id, outcome';
+const HISTORY_COLS = 'kind, id, seq, base_seq, overrode_seq, updated_at, saved_at, updated_by, updated_by_name, deleted, body, write_id, outcome, moved_at';
 
 /** 문서 하나를 올린다. 지금 판이 바탕과 같을 때만 쓴다(읽은 뒤 다른 요청이 끼어들어도 조건부 쓰기로 막는다). */
 async function pushOne(db, session, doc, now) {
@@ -76,7 +78,7 @@ async function pushOne(db, session, doc, now) {
   const body = JSON.stringify({ ...doc.body, updatedAt, createdBy, updatedBy: session.email });
   const name = session.name || session.email;
   const conflict = async (latest) => {
-    await db.prepare(`INSERT INTO bp_history (${HISTORY_COLS}) VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, NULL, 'conflict')`)
+    await db.prepare(`INSERT INTO bp_history (${HISTORY_COLS}) VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, NULL, 'conflict', ?6)`)
       .bind(doc.kind, doc.id, doc.baseSeq, doc.overrode, updatedAt, nowIso, session.email, name, doc.deleted ? 1 : 0, body).run();
     return { kind: doc.kind, id: doc.id, result: 'conflict', doc: toServerDoc(latest) };
   };
@@ -89,8 +91,8 @@ async function pushOne(db, session, doc, now) {
     const still = 'EXISTS (SELECT 1 FROM bp_docs WHERE kind = ?1 AND id = ?2 AND seq = ?3)';
     statements = [];
     if (!(await canCoalesce(db, cur, doc, session, now))) {
-      statements.push(db.prepare(`INSERT INTO bp_history (${HISTORY_COLS}) SELECT kind, id, seq, base_seq, overrode_seq, updated_at, saved_at, updated_by, updated_by_name, deleted, body, write_id, 'replaced' FROM bp_docs WHERE kind = ?1 AND id = ?2 AND seq = ?3`)
-        .bind(doc.kind, doc.id, cur.seq));
+      statements.push(db.prepare(`INSERT INTO bp_history (${HISTORY_COLS}) SELECT kind, id, seq, base_seq, overrode_seq, updated_at, saved_at, updated_by, updated_by_name, deleted, body, write_id, 'replaced', ?4 FROM bp_docs WHERE kind = ?1 AND id = ?2 AND seq = ?3`)
+        .bind(doc.kind, doc.id, cur.seq, nowIso));
     }
     statements.push(
       db.prepare(`UPDATE bp_counter SET seq = seq + 1 WHERE id = 1 AND ${still}`).bind(doc.kind, doc.id, cur.seq),
@@ -113,24 +115,33 @@ async function pushOne(db, session, doc, now) {
     const latest = await getRow(db, doc.kind, doc.id);
     return latest ? conflict(latest) : pushOne(db, session, doc, now);
   }
-  // 쓴 판의 seq. 그사이 다른 요청이 또 저장했으면 이 판은 기록으로 옮겨져 있다
-  const mine = await db.prepare('SELECT seq FROM bp_docs WHERE write_id = ?1 UNION ALL SELECT seq FROM bp_history WHERE write_id = ?1 LIMIT 1').bind(writeId).first();
-  return { kind: doc.kind, id: doc.id, result: 'saved', seq: mine.seq };
+  // 쓴 판의 seq. 그사이 다른 요청이 또 저장했으면 이 판은 기록으로 옮겨져 있다.
+  // 같은 사람이 곧바로 다시 저장해 기록에도 없으면(합쳐짐) 지금 seq를 준다: 앱은 다음 받기에서 그 판을 받는다
+  const mine = await db.prepare('SELECT seq FROM bp_docs WHERE kind = ?1 AND id = ?2 AND write_id = ?3 UNION ALL SELECT seq FROM bp_history WHERE kind = ?1 AND id = ?2 AND write_id = ?3 LIMIT 1')
+    .bind(doc.kind, doc.id, writeId).first();
+  const seq = mine ? mine.seq : (await getRow(db, doc.kind, doc.id)).seq;
+  return { kind: doc.kind, id: doc.id, result: 'saved', seq };
 }
 
 /** 확인된 문서들을 차례로 올린다. 끝나면 365일 지난 기록을 조금 지운다. */
 export async function pushDocs(db, session, docs, now = Date.now()) {
   const out = [];
   for (const doc of docs) out.push(await pushOne(db, session, doc, now));
-  await db.prepare('DELETE FROM bp_history WHERE hid IN (SELECT hid FROM bp_history WHERE saved_at < ?1 ORDER BY saved_at LIMIT ?2)')
+  await db.prepare('DELETE FROM bp_history WHERE hid IN (SELECT hid FROM bp_history WHERE moved_at < ?1 ORDER BY moved_at LIMIT ?2)')
     .bind(new Date(now - KEEP_MS).toISOString(), PRUNE_BATCH).run();
   return out;
 }
 
-/** since 뒤에 저장된 문서를 seq 순서로 한 쪽(limit개)씩 */
+/** since 뒤에 저장된 문서를 seq 순서로 한 쪽(limit개, 본문 PAGE_BYTES까지)씩 */
 export async function changesSince(db, since, limit = PAGE) {
   const from = isSeq(since) ? since : 0;
   const { results } = await db.prepare('SELECT * FROM bp_docs WHERE seq > ?1 ORDER BY seq LIMIT ?2').bind(from, limit + 1).all();
-  const rows = results.slice(0, limit);
-  return { docs: rows.map(toServerDoc), next: rows.length ? rows.at(-1).seq : from, more: results.length > limit };
+  const rows = [];
+  let total = 0;
+  for (const row of results.slice(0, limit)) {
+    rows.push(row);
+    total += bytes(row.body);
+    if (total >= PAGE_BYTES) break;
+  }
+  return { docs: rows.map(toServerDoc), next: rows.length ? rows.at(-1).seq : from, more: results.length > rows.length };
 }

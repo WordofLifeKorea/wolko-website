@@ -41,10 +41,12 @@ CREATE TABLE IF NOT EXISTS bp_history (
   deleted INTEGER NOT NULL DEFAULT 0,
   body TEXT NOT NULL,
   write_id TEXT,
-  outcome TEXT NOT NULL CHECK (outcome IN ('replaced', 'conflict'))
+  outcome TEXT NOT NULL CHECK (outcome IN ('replaced', 'conflict')),
+  -- 기록에 들어온 때(밀려났거나 받아들여지지 않은 때). 1년 보관은 이 시각으로 센다
+  moved_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS bp_history_doc ON bp_history (kind, id, saved_at);
-CREATE INDEX IF NOT EXISTS bp_history_saved ON bp_history (saved_at);
+CREATE INDEX IF NOT EXISTS bp_history_moved ON bp_history (moved_at);
 
 CREATE TABLE IF NOT EXISTS bp_media (
   hash TEXT PRIMARY KEY,

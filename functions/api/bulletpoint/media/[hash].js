@@ -3,12 +3,13 @@
  *   → { complete: true } | { complete: false, partSize, received }
  * GET  /api/bulletpoint/media/<hash> — 받는 맥이 조각 수를 알려고 부른다 → { complete, size, partSize, ext, received } | 404
  */
-import { bpJson, bpSession, unauthorized } from '../../../lib/bulletpointAuth.js';
+import { bpJson, requireSession } from '../../../lib/bulletpointAuth.js';
 import { mediaInfo, mediaNas, startMedia, validateStart } from '../../../lib/bulletpointMedia.js';
 
 export async function onRequestPost({ request, env, params }) {
-  const session = await bpSession(request, env);
-  if (!session) return unauthorized();
+  const auth = await requireSession(request, env);
+  if (auth.response) return auth.response;
+  const { session } = auth;
   if (!mediaNas(env)) return bpJson({ error: 'media-unavailable' }, 503);
   let body = null;
   try { body = await request.json(); } catch { body = null; }
@@ -18,8 +19,8 @@ export async function onRequestPost({ request, env, params }) {
 }
 
 export async function onRequestGet({ request, env, params }) {
-  const session = await bpSession(request, env);
-  if (!session) return unauthorized();
+  const auth = await requireSession(request, env);
+  if (auth.response) return auth.response;
   const found = await mediaInfo(env.DB, String(params.hash || ''));
   return found ? bpJson(found) : bpJson({ error: 'not-found' }, 404);
 }
