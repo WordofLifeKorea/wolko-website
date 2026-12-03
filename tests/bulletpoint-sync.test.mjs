@@ -234,7 +234,7 @@ test('자기 판의 seq를 읽을 때 표 전체를 훑지 않는다', async () 
   }
 });
 
-test('저장 직후 자기 판을 찾지 못해도(같은 사람이 곧바로 다시 저장) 500이 아니라 지금 seq를 준다', async () => {
+test('저장 직후 자기 판을 찾지 못하면(같은 사람이 곧바로 다시 저장해 합쳐짐) 남의 seq가 아니라 conflict와 지금 판을 준다', async () => {
   const db = fakeD1({ seed: false });
   const wrapped = {
     ...db,
@@ -246,8 +246,20 @@ test('저장 직후 자기 판을 찾지 못해도(같은 사람이 곧바로 �
     },
   };
   const [r] = await pushDocs(wrapped, A, [doc()], T0);
-  assert.equal(r.result, 'saved');
-  assert.equal(r.seq, current(db).seq);
+  assert.equal(r.result, 'conflict');
+  assert.equal(r.doc.seq, current(db).seq);
+  assert.equal(history(db).filter((h) => h.outcome === 'conflict').length, 1);
+});
+
+test('changesSince: 본문을 다 읽기 전에 한 쪽의 끝을 정한다(본문을 읽는 쿼리에 seq 상한이 있다)', async () => {
+  const seen = [];
+  const db = fakeD1({ seed: false, spy: (sql) => seen.push(sql) });
+  await pushDocs(db, A, [doc()], T0);
+  seen.length = 0;
+  await changesSince(db, 0);
+  const full = seen.filter((sql) => /SELECT \*/.test(sql));
+  assert.equal(full.length, 1);
+  assert.match(full[0], /seq <= \?/);
 });
 
 test('changesSince: 한 쪽의 본문이 5,000,000바이트를 넘으면 거기서 끊는다', async () => {

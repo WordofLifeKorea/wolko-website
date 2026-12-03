@@ -116,11 +116,12 @@ async function pushOne(db, session, doc, now) {
     return latest ? conflict(latest) : pushOne(db, session, doc, now);
   }
   // 쓴 판의 seq. 그사이 다른 요청이 또 저장했으면 이 판은 기록으로 옮겨져 있다.
-  // 같은 사람이 곧바로 다시 저장해 기록에도 없으면(합쳐짐) 지금 seq를 준다: 앱은 다음 받기에서 그 판을 받는다
+  // 같은 사람이 곧바로 다시 저장해 이 판이 기록에도 없으면(합쳐짐) 남의 seq를 주지 않고 conflict로 알린다.
+  // 앱은 지금 판과 겹친 수정을 풀고, 이 판의 내용은 conflict 기록에 남는다
   const mine = await db.prepare('SELECT seq FROM bp_docs WHERE kind = ?1 AND id = ?2 AND write_id = ?3 UNION ALL SELECT seq FROM bp_history WHERE kind = ?1 AND id = ?2 AND write_id = ?3 LIMIT 1')
     .bind(doc.kind, doc.id, writeId).first();
-  const seq = mine ? mine.seq : (await getRow(db, doc.kind, doc.id)).seq;
-  return { kind: doc.kind, id: doc.id, result: 'saved', seq };
+  if (!mine) return conflict(await getRow(db, doc.kind, doc.id));
+  return { kind: doc.kind, id: doc.id, result: 'saved', seq: mine.seq };
 }
 
 /** 확인된 문서들을 차례로 올린다. 끝나면 365일 지난 기록을 조금 지운다. */
@@ -135,13 +136,18 @@ export async function pushDocs(db, session, docs, now = Date.now()) {
 /** since 뒤에 저장된 문서를 seq 순서로 한 쪽(limit개, 본문 PAGE_BYTES까지)씩 */
 export async function changesSince(db, since, limit = PAGE) {
   const from = isSeq(since) ? since : 0;
-  const { results } = await db.prepare('SELECT * FROM bp_docs WHERE seq > ?1 ORDER BY seq LIMIT ?2').bind(from, limit + 1).all();
-  const rows = [];
+  // 먼저 크기만 읽어 쪽의 끝을 정하고, 그만큼만 본문을 읽는다(본문을 한꺼번에 읽으면 D1 결과 한도를 넘을 수 있다)
+  const { results: sizes } = await db.prepare('SELECT seq, length(CAST(body AS BLOB)) AS n FROM bp_docs WHERE seq > ?1 ORDER BY seq LIMIT ?2')
+    .bind(from, limit + 1).all();
+  let take = 0;
   let total = 0;
-  for (const row of results.slice(0, limit)) {
-    rows.push(row);
-    total += bytes(row.body);
+  for (const r of sizes.slice(0, limit)) {
+    take++;
+    total += r.n;
     if (total >= PAGE_BYTES) break;
   }
-  return { docs: rows.map(toServerDoc), next: rows.length ? rows.at(-1).seq : from, more: results.length > rows.length };
+  if (!take) return { docs: [], next: from, more: false };
+  const last = sizes[take - 1].seq;
+  const { results } = await db.prepare('SELECT * FROM bp_docs WHERE seq > ?1 AND seq <= ?2 ORDER BY seq').bind(from, last).all();
+  return { docs: results.map(toServerDoc), next: last, more: sizes.length > take };
 }
