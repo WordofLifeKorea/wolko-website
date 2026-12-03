@@ -41,7 +41,7 @@
   </style>
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
   <script src="/wolko-customize.js?v=5" defer></script>
-  <script src="/wolko-rail.js?v=57" defer></script>
+  <script src="/wolko-rail.js?v=58" defer></script>
   <script src="/portal-teams.js?v=3" defer></script>
   <link rel="manifest" href="/portal-manifest.json">
   <meta name="theme-color" content="#004f68">
@@ -287,6 +287,7 @@
 
   <script is:inline>
     const ICONS = {
+      book: '<path d="M12 6.5C10 5 7 4.5 3.5 5v13.5C7 18 10 18.5 12 20c2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z"/><path d="M12 6.5V20"/>',
       heart: '<path d="M12 21s-7-4.2-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.8-7 10-7 10Z"/>',
       stats: '<path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/><circle cx="19" cy="6.5" r="2" fill="currentColor" stroke="none"/>',
       clipboard: '<path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><path d="m9 13.5 2 2 4-4.5"/>',
@@ -322,6 +323,9 @@
       { group: 'wolko', href: '/portal/prayers', color: '#d6567a', icon: 'heart',
         title_ko: '기도제목 나누기', title_en: 'Prayer Requests',
         desc_ko: '기도제목 나눔 · 지난 기도제목 모아 보기', desc_en: 'Share prayer requests · browse past ones' },
+      { group: 'wolko', href: '/portal/devotion', color: '#b5651d', icon: 'book',
+        title_ko: '디보션 · 모임 기록', title_en: 'Devotions & Notes',
+        desc_ko: '스태프 모임 디보션 · 광고 · 기도제목 기록', desc_en: 'Staff meeting devotions, announcements & prayer notes' },
       { group: 'wolko', href: '/portal/bulletpoint', color: '#3aa09e', icon: 'clipboard',
         title_ko: '불렛포인트', title_en: 'BulletPoint',
         desc_ko: '예배 화면 앱의 곡 · 예배 순서 고치기', desc_en: 'Edit songs and service orders for the worship slides app' },

@@ -1,0 +1,104 @@
+---
+// 디보션 · 모임 기록: 스태프 모임의 디보션과 광고 · 기도제목을 날짜별로 모아 본다. 녹음을 정리한 기록과 스태프가 올린 기록이 함께 보이고,
+// 포탈 계정이 있으면 누구나 기록을 올리고 자기가 올린 것만 고친다. (API: /api/portal/devotions)
+---
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <script is:inline src="/wolko-lang-sync.js?v=3"></script>
+  <script is:inline src="/wolko-busy.js?v=3"></script>
+  <script is:inline src="/wolko-scroll-lock.js?v=1"></script>
+  <script is:inline src="/wolko-back-close.js?v=3"></script>
+  <title>디보션 · 모임 기록 — WOLKO</title>
+  <link rel="icon" type="image/png" href="/images/WOLKO Circle.png">
+  <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
+  <link rel="stylesheet" href="/car-log.css?v=21">
+  <link rel="stylesheet" href="/devotion-page.css?v=4">
+  <link rel="stylesheet" href="/wolko-rail.css?v=24">
+  <link rel="stylesheet" href="/wolko-header.css?v=18">
+  <link rel="stylesheet" href="/wolko-ui.css?v=6">
+  <link rel="stylesheet" href="/wolko-layout.css?v=17">
+  <link rel="stylesheet" href="/wolko-site.css?v=13">
+  <link rel="stylesheet" href="/wolko-customize.css?v=4">
+  <script src="/wolko-customize.js?v=5" defer></script>
+  <script src="/wolko-rail.js?v=58" defer></script>
+  <script src="/devotion-page.js?v=2" defer></script>
+  <meta name="theme-color" content="#004f68">
+  <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
+</head>
+<body>
+  <header class="car-header">
+    <a class="car-header-logo" href="/portal" title="WOLKO 포탈로 돌아가기">
+      <img src="/images/WOLKO Circle.png" alt="WOLKO">
+      <span data-t="pageTitle">디보션 · 모임 기록</span>
+    </a>
+    <div class="car-header-right">
+      <div class="wl-lang-toggle" role="group" aria-label="Language">
+        <button type="button" class="wl-lang-btn" id="langKoBtn" aria-label="한국어" title="한국어"><img src="/images/flags/kr.svg" alt=""><span>KO</span></button>
+        <button type="button" class="wl-lang-btn" id="langEnBtn" aria-label="English" title="English"><img src="/images/flags/us.svg?v=2" alt=""><span>EN</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="log-wrap dv-wrap">
+    <p class="log-loading" id="loadStatus" data-t="loading">불러오는 중…</p>
+
+    <section class="log-panel" id="loginPanel" hidden>
+      <div class="log-panel-head"><span class="log-step">01</span><h2 data-t="loginTitle">포탈 로그인</h2></div>
+      <p class="log-help" data-t="loginHelp">WOLKO 포탈 계정으로 로그인해 주세요.</p>
+      <form id="loginForm" class="log-form">
+        <label><span data-t="email">이메일</span><input id="loginEmail" type="email" autocomplete="username" required></label>
+        <label><span data-t="password">비밀번호</span><input id="loginPassword" type="password" autocomplete="current-password" required></label>
+        <button class="log-primary" type="submit" data-t="loginBtn">로그인하고 계속하기</button>
+      </form>
+      <p class="log-error" id="loginError" role="alert"></p>
+    </section>
+
+    <div id="app" hidden data-wl-cards="section">
+      <section class="log-panel" id="listWrap">
+        <div class="log-panel-head dv-head">
+          <h2 id="listTitle" data-t="listTitle">모임 기록</h2>
+          <button type="button" class="dv-new-btn wb-2" id="newBtn" aria-expanded="false" aria-controls="dvFormWrap" data-t="newBtn">기록 올리기</button>
+        </div>
+        <p class="dv-intro" data-t="intro">스태프 모임의 디보션과 광고 · 기도제목을 날짜별로 모아 봐요.</p>
+
+        <div class="dv-formwrap" id="dvFormWrap" hidden>
+          <form id="dvForm" class="dv-form" novalidate>
+            <h3 class="dv-form-title" id="formTitle" data-t="formNew">새 모임 기록</h3>
+            <div class="dv-row">
+              <label><span data-t="fDate">모임 날짜</span><input id="fDate" type="date" min="2000-01-01" required></label>
+              <label><span data-t="fSpeaker">디보션 전한 사람</span><input id="fSpeaker" type="text" maxlength="40" autocomplete="off"></label>
+            </div>
+            <label><span data-t="fTitle">디보션 제목</span><input id="fTitle" type="text" maxlength="80" autocomplete="off"></label>
+            <div class="dv-row">
+              <label><span data-t="fVerseRef">본문 말씀</span><input id="fVerseRef" type="text" maxlength="60" data-ph="verseRefPh" autocomplete="off"></label>
+              <label class="dv-grow"><span data-t="fVerseText">말씀 구절 (선택)</span><input id="fVerseText" type="text" maxlength="400" autocomplete="off"></label>
+            </div>
+            <label><span data-t="fBody">디보션 내용</span><textarea id="fBody" rows="7" maxlength="5000" data-ph="bodyPh"></textarea></label>
+            <label><span data-t="fNotes">모임 기록 (광고 · 일정 · 기도제목 · 감사 제목)</span><textarea id="fNotes" rows="7" maxlength="5000" data-ph="notesPh"></textarea></label>
+            <p class="dv-hint" data-t="hint">디보션 내용이나 모임 기록 중 하나는 적어 주세요. 줄을 바꾸면 그대로 보여요. 올린 기록은 내가 올린 것만 고치고 지울 수 있어요.</p>
+            <p class="log-error" id="formError" role="alert"></p>
+            <div class="dv-form-actions">
+              <button type="button" class="log-secondary" id="formCancel" data-t="cancel">취소</button>
+              <button type="submit" class="log-primary" id="formSave" data-t="post">올리기</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="dv-tools">
+          <input id="dvSearch" type="search" data-ph="searchPh" data-aria="searchPh" autocomplete="off" aria-label="찾기">
+          <div class="dv-filter" role="group" data-aria="filterGroup" aria-label="거르기">
+            <button type="button" data-filter="all" class="is-on" aria-pressed="true" data-t="fAll">전체</button>
+            <button type="button" data-filter="mine" aria-pressed="false" data-t="fMine">내가 올린 것</button>
+          </div>
+        </div>
+        <div id="dvList" class="dv-list"></div>
+        <p class="dv-empty" id="dvEmpty" hidden>아직 올라온 모임 기록이 없어요.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
