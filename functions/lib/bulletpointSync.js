@@ -15,6 +15,11 @@ const KEEP_MS = 365 * 24 * 60 * 60 * 1000;
 const PRUNE_BATCH = 200;
 const ID = /^[A-Za-z0-9-]{1,64}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+const MEDIA_HASH = /^[a-f0-9]{64}$/;
+const MEDIA_EXTS = ['mp4', 'm4v', 'mov', 'webm', 'png', 'jpg', 'jpeg', 'webp', 'gif'];
+/** 미디어 문서의 hash·ext·posterHash는 맥에서 파일 이름이 된다. 폴더 밖으로 나가는 이름을 막는다(앱도 따로 확인한다) */
+const safeMedia = (b) => MEDIA_HASH.test(b.hash ?? '') && MEDIA_EXTS.includes(b.ext) && (b.kind === 'video' || b.kind === 'image')
+  && (b.posterHash == null || MEDIA_HASH.test(b.posterHash));
 
 const bad = (error) => ({ ok: false, error });
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -34,6 +39,7 @@ export function validatePush(input) {
   for (const d of body.docs) {
     if (!isObject(d) || !KINDS.includes(d.kind) || typeof d.id !== 'string' || !ID.test(d.id)) return bad('bad-request');
     if (!isObject(d.body) || d.body.id !== d.id) return bad('bad-request');
+    if (d.kind === 'media' && !safeMedia(d.body)) return bad('bad-request');
     if (typeof d.updatedAt !== 'string' || !ISO.test(d.updatedAt) || Number.isNaN(Date.parse(d.updatedAt))) return bad('bad-request');
     if (d.baseSeq != null && !isSeq(d.baseSeq)) return bad('bad-request');
     if (d.overrode != null && !isSeq(d.overrode)) return bad('bad-request');

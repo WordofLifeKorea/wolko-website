@@ -272,3 +272,12 @@ test('changesSince: 한 쪽의 본문이 5,000,000바이트를 넘으면 거기�
   assert.equal(p2.docs.length, 2);
   assert.equal(p2.more, false);
 });
+
+test('validatePush: 미디어 문서는 hash·ext·posterHash가 파일 이름으로 안전해야 한다', () => {
+  const media = (o) => doc({ kind: 'media', id: 'm1', body: { id: 'm1', hash: 'a'.repeat(64), ext: 'mp4', kind: 'video', posterHash: null, updatedAt: iso(T0), ...o } });
+  assert.equal(validatePush({ docs: [media({})] }).ok, true);
+  assert.equal(validatePush({ docs: [media({ posterHash: 'b'.repeat(64) })] }).ok, true);
+  for (const bad of [{ ext: 'png/../../x.plist' }, { hash: '../x' }, { ext: 'exe' }, { posterHash: '../p' }, { kind: 'audio' }]) {
+    assert.deepEqual(validatePush({ docs: [media(bad)] }), { ok: false, error: 'bad-request' }, JSON.stringify(bad));
+  }
+});
