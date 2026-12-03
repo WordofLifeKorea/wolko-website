@@ -1,4 +1,4 @@
-/* 불렛포인트 앱 규칙 묶음 (wolko-bulletpoint 1.3.0, 0ab6ad9). 손으로 고치지 않는다: 앱 저장소에서 npm run build:webcore */
+/* 불렛포인트 앱 규칙 묶음 (wolko-bulletpoint 1.5.0, 0917d3a). 손으로 고치지 않는다: 앱 저장소에서 npm run build:webcore */
 var BulletPointCore = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 	// src/shared/ids.ts
@@ -28,6 +28,79 @@ var BulletPointCore = (function(exports) {
 			...x,
 			updatedAt: nowIso()
 		};
+	}
+	// src/shared/types.ts
+	var ITEM_GROUPS = [
+		"pre",
+		"worship",
+		"word",
+		"announce",
+		"post"
+	];
+	var DISPLAY_GROUPS = [
+		"pre",
+		"worship",
+		"activity",
+		"word",
+		"announce",
+		"post"
+	];
+	// src/shared/order.ts
+	var GROUP_LABEL = {
+		pre: "예배 전",
+		worship: "찬양",
+		activity: "활동",
+		word: "말씀",
+		announce: "광고",
+		post: "예배 후"
+	};
+	/** 화면에 보일 묶음. 활동 표시는 말씀 묶음에 있을 때만 뜻이 있다(옛 앱이 다른 묶음으로 옮겼으면 그 묶음) */
+	function effectiveGroup(item) {
+		return item.group === "word" && item.section === "activity" ? "activity" : item.group;
+	}
+	/** 묶음을 바꾼 항목. 활동은 group 'word' + section으로 적고, 그 밖에서는 section을 뺀다 */
+	function withGroup(item, g) {
+		if (g === "activity") return {
+			...item,
+			group: "word",
+			section: "activity"
+		};
+		const { section: _section, ...rest } = item;
+		return {
+			...rest,
+			group: g
+		};
+	}
+	var rank = (g) => DISPLAY_GROUPS.indexOf(g);
+	/** 항목은 늘 묶음 순서(예배 전 → 예배 후)대로 놓는다. 같은 묶음 안의 순서는 유지한다. */
+	function sortByGroup(items) {
+		return items.map((it, i) => ({
+			it,
+			i
+		})).sort((a, b) => rank(effectiveGroup(a.it)) - rank(effectiveGroup(b.it)) || a.i - b.i).map((x) => x.it);
+	}
+	/** 새 항목을 넣을 자리: 그 묶음의 맨 뒤 */
+	function insertIndexForGroup(items, group) {
+		let idx = 0;
+		items.forEach((it, i) => {
+			if (rank(effectiveGroup(it)) <= rank(group)) idx = i + 1;
+		});
+		return idx;
+	}
+	/** from 자리의 항목을 to 자리로 옮기고 묶음을 group으로 바꾼 뒤 묶음 순서로 정리한다. */
+	function moveWithGroup(items, from, to, group) {
+		const next = [...items];
+		const [moved] = next.splice(from, 1);
+		if (!moved) return items;
+		next.splice(Math.max(0, Math.min(to, next.length)), 0, withGroup(moved, group));
+		return sortByGroup(next);
+	}
+	/** 순서 목록에 보일 항목 이름 */
+	function itemTitle(item, songs) {
+		if (item.kind === "slides") return item.title || "슬라이드";
+		const song = songs.find((s) => s.id === item.songId);
+		if (!song) return "(지워진 곡)";
+		return song.title.ko || song.title.en || "제목 없는 곡";
 	}
 	// src/shared/slides/style.ts
 	var DEFAULT_TRANSITION = {
@@ -113,15 +186,15 @@ var BulletPointCore = (function(exports) {
 	};
 	/** 슬라이드 하나로 시작하는 자유 슬라이드 묶음 */
 	function newSlidesItem(group, mode) {
-		return {
+		return withGroup({
 			...newMeta(),
 			kind: "slides",
-			group,
+			group: "pre",
 			title: ITEM_TITLES[mode],
 			slides: [newFreeSlide(mode)],
 			background: null,
 			style: {}
-		};
+		}, group);
 	}
 	function newService() {
 		return {
@@ -376,56 +449,6 @@ var BulletPointCore = (function(exports) {
 			order: next.order.map((id) => map.get(id) ?? id)
 		};
 	}
-	// src/shared/types.ts
-	var ITEM_GROUPS = [
-		"pre",
-		"worship",
-		"word",
-		"announce",
-		"post"
-	];
-	// src/shared/order.ts
-	var GROUP_LABEL = {
-		pre: "예배 전",
-		worship: "찬양",
-		word: "말씀",
-		announce: "광고",
-		post: "예배 후"
-	};
-	var rank = (g) => ITEM_GROUPS.indexOf(g);
-	/** 항목은 늘 묶음 순서(예배 전 → 예배 후)대로 놓는다. 같은 묶음 안의 순서는 유지한다. */
-	function sortByGroup(items) {
-		return items.map((it, i) => ({
-			it,
-			i
-		})).sort((a, b) => rank(a.it.group) - rank(b.it.group) || a.i - b.i).map((x) => x.it);
-	}
-	/** 새 항목을 넣을 자리: 그 묶음의 맨 뒤 */
-	function insertIndexForGroup(items, group) {
-		let idx = 0;
-		items.forEach((it, i) => {
-			if (rank(it.group) <= rank(group)) idx = i + 1;
-		});
-		return idx;
-	}
-	/** from 자리의 항목을 to 자리로 옮기고 묶음을 group으로 바꾼 뒤 묶음 순서로 정리한다. */
-	function moveWithGroup(items, from, to, group) {
-		const next = [...items];
-		const [moved] = next.splice(from, 1);
-		if (!moved) return items;
-		next.splice(Math.max(0, Math.min(to, next.length)), 0, {
-			...moved,
-			group
-		});
-		return sortByGroup(next);
-	}
-	/** 순서 목록에 보일 항목 이름 */
-	function itemTitle(item, songs) {
-		if (item.kind === "slides") return item.title || "슬라이드";
-		const song = songs.find((s) => s.id === item.songId);
-		if (!song) return "(지워진 곡)";
-		return song.title.ko || song.title.en || "제목 없는 곡";
-	}
 	// src/shared/songSearch.ts
 	var CHOSEONG = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
 	var DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -632,10 +655,12 @@ var BulletPointCore = (function(exports) {
 			droppedLocal
 		};
 	}
+	exports.DISPLAY_GROUPS = DISPLAY_GROUPS;
 	exports.GROUP_LABEL = GROUP_LABEL;
 	exports.ITEM_GROUPS = ITEM_GROUPS;
 	exports.choseongOf = choseongOf;
 	exports.duplicateGroups = duplicateGroups;
+	exports.effectiveGroup = effectiveGroup;
 	exports.insertIndexForGroup = insertIndexForGroup;
 	exports.isChoseongQuery = isChoseongQuery;
 	exports.itemTitle = itemTitle;
@@ -667,5 +692,6 @@ var BulletPointCore = (function(exports) {
 	exports.toSongSections = toSongSections;
 	exports.todayIso = todayIso;
 	exports.touch = touch;
+	exports.withGroup = withGroup;
 	return exports;
 })({});

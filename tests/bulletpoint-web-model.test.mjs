@@ -127,3 +127,48 @@ test('받은 변경 넣기: 더 옛 판(늦게 도착한 답)으로 되돌리지
 test('지난 예배 복사: 이름 꼬리를 화면 언어로 넘길 수 있다', () => {
   assert.equal(M.copyService(service(), '2026-12-13', ' (copy)').name, '주일 예배 (copy)');
 });
+
+test('포털 편집: 활동 묶음은 찬양과 말씀 사이', () => {
+  assert.deepEqual(plain(C.DISPLAY_GROUPS), ['pre', 'worship', 'activity', 'word', 'announce', 'post']);
+  let svc = service([C.newSongItem('song-1'), C.newSlidesItem('word', 'sermon')]);
+  svc = M.addSlides(svc, 'activity', 'worship');
+  // 옛 앱과 같은 모양: group 'word' + section 'activity'
+  assert.equal(svc.items[1].group, 'word');
+  assert.equal(svc.items[1].section, 'activity');
+  assert.equal(C.effectiveGroup(svc.items[1]), 'activity');
+  assert.deepEqual(plain(M.previewOf(svc, []).map((x) => x.group)), ['찬양', '활동', '말씀']);
+});
+
+test('포털 편집: 활동 항목은 말씀 항목과 자리를 바꾸지 않는다', () => {
+  const act = C.newSlidesItem('activity', 'worship');
+  const word = C.newSlidesItem('word', 'sermon');
+  const svc = service([act, word]);
+  assert.equal(M.moveItem(svc, act.id, 1), svc);
+  assert.equal(M.moveItem(svc, word.id, -1), svc);
+});
+
+test('포털 편집: 슬라이드 글을 고쳐도 영상 칸이 남는다', () => {
+  const item = C.newSlidesItem('announce', 'announce');
+  const slide = { ...item.slides[0], mediaId: 'poster', video: { mediaId: 'vid' } };
+  const svc = service([{ ...item, slides: [slide] }]);
+  const next = M.updateItem(svc, item.id, { slides: [C.touch({ ...slide, text: '고친 글' })] });
+  assert.deepEqual(plain(next.items[0].slides[0].video), { mediaId: 'vid' });
+});
+
+test('포털 편집: 옛 앱이 말씀 사이에 둔 활동 항목도 묶음 순서로 보이고 옮겨진다', () => {
+  const w1 = C.newSlidesItem('word', 'sermon');
+  const act = C.newSlidesItem('activity', 'worship');
+  const w2 = C.newSlidesItem('word', 'sermon');
+  const svc = service([w1, act, w2]);
+  assert.deepEqual(plain(M.previewOf(svc, []).map((x) => x.group)), ['활동', '말씀', '말씀']);
+  const added = M.addSlides(svc, 'activity', 'worship');
+  assert.deepEqual(plain(added.items.map((x) => C.effectiveGroup(x))), ['activity', 'activity', 'word', 'word']);
+  const moved = M.moveItem(svc, w2.id, -1);
+  assert.deepEqual(plain(moved.items.map((x) => x.id)), [act.id, w2.id, w1.id]);
+});
+
+test('포털 편집: 모르는 묶음(새 앱 버전)의 항목도 미리 보기에 이름이 빈 칸으로 나오지 않는다', () => {
+  const future = { ...C.newSlidesItem('pre', 'worship'), group: 'future' };
+  const svc = service([C.newSlidesItem('word', 'sermon'), future]);
+  assert.ok(M.previewOf(svc, []).every((x) => x.group !== ''));
+});

@@ -19,7 +19,7 @@
       tabServices: '예배 순서', tabSongs: '곡', saved: '저장됨', saving: '저장하는 중…', saveFail: '저장하지 못했어요. 곧 다시 시도해요.', saveRefused: '저장하지 못한 문서가 있어요. 내용을 조금 고치면 다시 올려요. (너무 긴 문서는 저장되지 않아요.)', changedUnder: '다른 사람이 방금 이 문서를 고쳐서 화면을 새로 불러왔어요. 한 번 더 고쳐 주세요.', changedUnderKept: '다른 사람이 방금 이 문서를 고쳐서 화면을 새로 불러왔어요. 방금 쓰신 글은 아래에 남겨 두었으니, 필요한 부분을 복사해 다시 넣어 주세요.', keptLabel: '방금 쓰신 글', offline: '연결되지 않았어요. 곧 다시 시도해요.',
       newService: '새 예배 순서', open: '열기', copy: '복사', preview: '미리 보기', noServices: '예배 순서가 없어요. "새 예배 순서"로 만들어 보세요.', items: (n) => `항목 ${n}개`,
       back: '목록으로', name: '이름', date: '날짜', up: '위로', down: '아래로', remove: '빼기', order: '섹션 순서', editSlides: '고치기',
-      addSong: '곡 넣기', addSlides: '슬라이드 묶음 더하기', sermon: '설교', announce: '광고', worshipText: '찬양 모양 글', copyLink: '미리 보기 링크 복사', linkCopied: '미리 보기 링크를 복사했어요. 포털에 로그인한 사람이 볼 수 있어요.',
+      addSong: '곡 넣기', addSlides: '슬라이드 묶음 더하기', sermon: '설교', announce: '광고', worshipText: '찬양 모양 글', activity: '활동', copyLink: '미리 보기 링크 복사', linkCopied: '미리 보기 링크를 복사했어요. 포털에 로그인한 사람이 볼 수 있어요.',
       history: '지난 판 보기', orderHelp: '이 예배에서만 쓰는 순서예요. 섹션을 눌러 더하고, 화살표로 옮겨요.', orderDefault: '곡 기본 순서로', left: '앞으로', right: '뒤로',
       itemTitle: '묶음 이름', slideTitle: '제목', points: '요점 (한 줄에 하나)', verseRef: '성경 구절 (예: 요 3:16)', verseAdd: '구절 넣기', verseRemove: '구절 빼기', verseLoading: '구절을 찾는 중…',
       text: '글', linesKo: '한국어 줄', linesEn: '영어 줄', addSlide: '슬라이드 더하기', removeSlide: '이 슬라이드 빼기',
@@ -37,7 +37,7 @@
       tabServices: 'Service orders', tabSongs: 'Songs', saved: 'Saved', saving: 'Saving…', saveFail: 'Could not save. Trying again soon.', saveRefused: 'One document could not be saved. Edit it and it will be sent again. (Very long documents cannot be saved.)', changedUnder: 'Someone else just changed this document, so the screen was reloaded. Please make your change again.', changedUnderKept: 'Someone else just changed this document, so the screen was reloaded. What you typed is kept below; copy what you need back in.', keptLabel: 'What you typed', offline: 'Not connected. Trying again soon.',
       newService: 'New service order', open: 'Open', copy: 'Copy', preview: 'Preview', noServices: 'No service orders yet. Make one with "New service order".', items: (n) => `${n} item${n === 1 ? '' : 's'}`,
       back: 'Back to list', name: 'Name', date: 'Date', up: 'Up', down: 'Down', remove: 'Remove', order: 'Section order', editSlides: 'Edit',
-      addSong: 'Add a song', addSlides: 'Add slides', sermon: 'Sermon', announce: 'Announcement', worshipText: 'Lyrics-style text', copyLink: 'Copy preview link', linkCopied: 'Preview link copied. Anyone signed in to the portal can view it.',
+      addSong: 'Add a song', addSlides: 'Add slides', sermon: 'Sermon', announce: 'Announcement', worshipText: 'Lyrics-style text', activity: 'Activity', copyLink: 'Copy preview link', linkCopied: 'Preview link copied. Anyone signed in to the portal can view it.',
       history: 'Earlier versions', orderHelp: 'This order is used only in this service. Tap a section to add it; use the arrows to move.', orderDefault: 'Use the song default', left: 'Earlier', right: 'Later',
       itemTitle: 'Group name', slideTitle: 'Title', points: 'Points (one per line)', verseRef: 'Bible verse (e.g. John 3:16)', verseAdd: 'Insert verse', verseRemove: 'Remove verse', verseLoading: 'Looking up the verse…',
       text: 'Text', linesKo: 'Korean lines', linesEn: 'English lines', addSlide: 'Add a slide', removeSlide: 'Remove this slide',
@@ -63,8 +63,9 @@
   const view = { tab: 'services', serviceId: null, songId: null, openItem: null, openMode: null, showHidden: false, q: '', picking: false, newSong: false };
   const previewId = new URLSearchParams(location.search).get('view');
 
-  const GROUP_EN = { pre: 'Before service', worship: 'Worship', word: 'Message', announce: 'Announcements', post: 'After service' };
-  const groupLabel = (g) => (lang === 'en' ? GROUP_EN[g] : C.GROUP_LABEL[g]) || '';
+  const GROUP_EN = { pre: 'Before service', worship: 'Worship', activity: 'Activity', word: 'Message', announce: 'Announcements', post: 'After service' };
+  // 모르는 묶음(새 앱 버전)은 이름 그대로 보여 빈 머리글이 생기지 않게
+  const groupLabel = (g) => (lang === 'en' ? GROUP_EN[g] : C.GROUP_LABEL[g]) || String(g || '');
   const bodies = (kind) => [...docs.values()].filter((d) => d.kind === kind).map((d) => d.body);
   const songs = () => bodies('song');
   const services = () => bodies('service');
@@ -261,11 +262,15 @@
         <label class="bp-field"><span>${esc(t('name'))}</span><input data-f="svc-name" value="${esc(svc.name)}"></label>
         <label class="bp-field"><span>${esc(t('date'))}</span><input type="date" data-f="svc-date" value="${esc(svc.date)}"></label></div>`;
     let group = null;
-    svc.items.forEach((it, i) => {
-      if (it.group !== group) { group = it.group; html += `<p class="bp-group">${esc(groupLabel(group))}</p>`; }
+    // 옛 앱이 어긋나게 저장한 순서도 묶음 순서대로 보인다(↑↓는 이 순서로 옮긴다)
+    const items = C.sortByGroup(svc.items);
+    items.forEach((it, i) => {
+      // 활동은 group 'word' + section 'activity'로 저장된다. 묶음은 앱 규칙(effectiveGroup)으로 본다
+      const g = C.effectiveGroup(it);
+      if (g !== group) { group = g; html += `<p class="bp-group">${esc(groupLabel(group))}</p>`; }
       const title = C.itemTitle(it, songs());
-      const canUp = i > 0 && svc.items[i - 1].group === it.group;
-      const canDown = i < svc.items.length - 1 && svc.items[i + 1].group === it.group;
+      const canUp = i > 0 && C.effectiveGroup(items[i - 1]) === g;
+      const canDown = i < items.length - 1 && C.effectiveGroup(items[i + 1]) === g;
       const open = view.openItem === it.id;
       html += `<div class="bp-row"><div class="bp-row-main"><strong>${esc(title)}</strong></div><div class="bp-actions">
         ${btn('item-move', '↑', `data-id="${esc(it.id)}" data-d="-1" aria-label="${esc(title)} ${esc(t('up'))}" ${canUp ? '' : 'disabled'}`)}
@@ -275,7 +280,7 @@
       if (open) html += it.kind === 'song' ? orderEditor(svc, it) : slidesEditor(it);
     });
     html += view.picking ? songPicker() : `<div class="bp-actions" style="margin-top:14px">${btn('add-song', `+ ${t('addSong')}`, '', 'primary')}
-      ${btn('add-slides', `+ ${t('sermon')}`, 'data-group="word" data-mode="sermon"')}${btn('add-slides', `+ ${t('announce')}`, 'data-group="announce" data-mode="announce"')}${btn('add-slides', `+ ${t('worshipText')}`, 'data-group="worship" data-mode="worship"')}</div>`;
+      ${btn('add-slides', `+ ${t('sermon')}`, 'data-group="word" data-mode="sermon"')}${btn('add-slides', `+ ${t('announce')}`, 'data-group="announce" data-mode="announce"')}${btn('add-slides', `+ ${t('worshipText')}`, 'data-group="worship" data-mode="worship"')}${btn('add-slides', `+ ${t('activity')}`, 'data-group="activity" data-mode="worship"')}</div>`;
     return html + '</div>';
   }
 
