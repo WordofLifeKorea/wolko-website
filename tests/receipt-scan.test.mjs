@@ -140,3 +140,13 @@ test('중복 의심: 날짜 · 금액 · 통화가 같은 항목(이번 리포�
   assert.match(dupBlock, /document\.addEventListener\('change'/);
   assert.match(src, /function paintRow\(row\) \{\n      if \(pressing\) \{ afterPress\.add\(row\); return; \}/, '누르고 있는 동안은 다시 그리지 않는다(확인 클릭이 사라지지 않게)');
 });
+
+test('중복 안내 문구: 와 · 과를 앞말에 맞춘다', () => {
+  const src = readFileSync(new URL('../src/pages/portal/expense/index.astro', import.meta.url), 'utf8');
+  const fn = src.slice(src.indexOf('function josaWaGwa'), src.indexOf('const today = () =>'));
+  const josaWaGwa = new Function(fn + '; return josaWaGwa;')();
+  assert.equal(josaWaGwa('3번 항목'), '과');
+  assert.equal(josaWaGwa('3번 항목 외 1건'), '과');
+  assert.equal(josaWaGwa('2026년 11월 20일 리포트'), '와');
+  assert.equal(josaWaGwa('2026년 11월 20일 리포트(반려)'), '와');
+});
