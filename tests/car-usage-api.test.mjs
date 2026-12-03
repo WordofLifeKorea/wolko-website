@@ -422,3 +422,14 @@ test('지난 기록 고치기: 본인 · 마스터만, 바뀐 항목과 누가 �
   assert.match(js, /if \(me && \(entry\.userEmail === me\.email \|\| me\.role === 'master'\)\) detail\.append\(editRecordBlock\(entry\)\);/);
   assert.match(js, /if \(Array\.isArray\(entry\.editLog\) && entry\.editLog\.length\) detail\.append\(editLogBlock\(entry\)\);/);
 });
+
+test('개인용 비용 내는 방법: 계좌번호 · 예금주 · 두 가지 방법, 개인용일 때만', async () => {
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync(new URL('../src/pages/portal/car-log/index.astro', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../public/car-log.js', import.meta.url), 'utf8');
+  assert.match(page, /<b id="payAccountNo">301-0278-8185-71<\/b>/);
+  assert.match(page, /\(사\)한국생명의말씀협회/);
+  assert.match(js, /payOpt1: 'Option 1: 위 계좌로 이체', payOpt2: 'Option 2: Pay to Jenny'/);
+  assert.match(js, /const PAY_ACCOUNT = '301-0278-8185-71';/);
+  assert.match(js, /\$\('payBox'\)\.hidden = !personal;/);
+});
