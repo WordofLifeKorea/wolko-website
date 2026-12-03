@@ -396,7 +396,7 @@ test('지난 기록 고치기: 본인 · 마스터만, 바뀐 항목과 누가 �
   assert.equal(e1.editLog.length, 1);
   assert.equal(e1.editLog[0].by, 'driver@wol.org'); assert.equal(e1.editLog[0].name, '운전자');
   assert.ok(Date.parse(e1.editLog[0].at));
-  assert.deepEqual(e1.editLog[0].changes.map(c => c.field).sort(), ['purpose', 'tripDate', 'tripKm']);
+  assert.deepEqual(e1.editLog[0].changes.map(c => c.field).filter(f => f !== 'cost').sort(), ['purpose', 'tripDate', 'tripKm'], '금액이 바뀌면 cost 도 함께 남는다');
   assert.deepEqual(e1.editLog[0].changes.find(c => c.field === 'tripKm'), { field: 'tripKm', from: 30, to: 35 });
 
   // 마스터가 개인용으로 바꾸면 사역용 항목(목적 · 계좌)은 지워지고 기록에 남는다
@@ -432,4 +432,35 @@ test('개인용 비용 내는 방법: 계좌번호 · 예금주 · 두 가지 �
   assert.match(js, /payOpt1: 'Option 1: 위 계좌로 이체', payOpt2: 'Option 2: Pay to Jenny'/);
   assert.match(js, /const PAY_ACCOUNT = '301-0278-8185-71';/);
   assert.match(js, /\$\('payBox'\)\.hidden = !personal;/);
+});
+
+test('지난 기록 고치기(검토 반영): 예전 기록 · 기준값 유지 · 목적 필요 · 관리 창 단추', async () => {
+  const env = memoryEnv();
+  await env.CAMP_KV.put('hub:account:driver@wol.org', JSON.stringify({ email: 'driver@wol.org', name: '운전자', status: 'approved' }));
+  const mine = await createHubSessionToken(env.ADMIN_PASSWORD, 'driver@wol.org', 'counselor');
+  const patch = body => patchUsage({ env, request: new Request('https://example.com/api/car/usage', { method: 'PATCH', headers: { Authorization: `Bearer ${mine}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
+  // 운행 거리 · 운행 날짜가 없던 예전 기록 — 목적만 고쳐도 된다(거리 빈칸 · 기본 날짜는 바꾼 것으로 보지 않는다)
+  const old = { id: 'old1', vehicleId: 'silver-van', vehicleName: '실버', useType: 'ministry', purpose: '장보기', chargeAccount: 'wolko', photoTakenAt: '2026-10-05T01:00:00Z', recordedAt: '2026-10-05T01:00:00Z', userEmail: 'driver@wol.org', userName: '운전자' };
+  await env.CAMP_KV.put('car:usage:entry:old1', JSON.stringify(old));
+  {
+    const r = await patch({ id: 'old1', edit: { purpose: '교회 방문', tripKm: '', tripDate: '2026-10-05' } });
+    assert.equal(r.status, 200);
+    const e = (await r.json()).entry;
+    assert.deepEqual(e.editLog[0].changes.map(c => c.field), ['purpose']);
+    assert.equal(e.tripDate, undefined); assert.equal(e.tripKm, undefined);
+    assert.equal((await patch({ id: 'old1', edit: { purpose: '' } })).status, 400, '사역용 목적은 지울 수 없다');
+  }
+  // 날짜가 그대로면 저장해 둔 기준값(기름값 · 환율)으로 다시 계산한다
+  const stored = { id: 'r1', vehicleId: 'silver-van', vehicleName: '실버', useType: 'personal', tripKm: 10, tripDate: '2026-11-01', cost: { dieselKrw: 1500, usdKrw: 1300, maintenancePerKm: 35, kmPerLiter: 11, splitCount: 1 }, photoTakenAt: '2026-11-01T01:00:00Z', recordedAt: '2026-11-01T01:00:00Z', userEmail: 'driver@wol.org', userName: '운전자' };
+  await env.CAMP_KV.put('car:usage:entry:r1', JSON.stringify(stored));
+  {
+    const e = (await (await patch({ id: 'r1', edit: { tripKm: '20' } })).json()).entry;
+    assert.equal(e.cost.dieselKrw, 1500); assert.equal(e.cost.usdKrw, 1300);
+    assert.ok(e.editLog[0].changes.some(c => c.field === 'cost'));
+    const e2 = (await (await patch({ id: 'r1', edit: { splitNote: '홍길동' } })).json()).entry;
+    assert.ok(!e2.editLog[1].changes.some(c => c.field === 'tripKm'));
+  }
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../public/car-log.css', import.meta.url), 'utf8');
+  assert.equal((css.match(/\.log-edit-actions \{/g) || []).length, 1, '관리 창(선택한 기록 수정)의 단추 줄 규칙은 하나만');
 });

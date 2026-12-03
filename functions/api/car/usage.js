@@ -53,7 +53,8 @@ const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 async function editEntry(env, entry, raw, session) {
   const labels = selectableVehicles();
   const next = { ...entry };
-  if (raw.tripDate !== undefined) {
+  // 운행 날짜가 없던 예전 기록: 화면이 채워 보낸 기본값(기록 날짜)과 같으면 바꾼 것으로 보지 않는다
+  if (raw.tripDate !== undefined && !(entry.tripDate == null && String(raw.tripDate) === tripDateOf(entry))) {
     const d = String(raw.tripDate || '');
     const tomorrow = todayKst(Date.now() + 86400_000);
     if (!DATE_ONLY.test(d) || d < '2020-01-01' || d > tomorrow || !Number.isFinite(Date.parse(d))) return { error: '운행 날짜를 확인해 주세요.' };
@@ -68,7 +69,8 @@ async function editEntry(env, entry, raw, session) {
     if (!['ministry', 'personal'].includes(raw.useType)) return { error: '사역용 또는 개인용을 선택해 주세요.' };
     next.useType = raw.useType;
   }
-  if (raw.tripKm !== undefined) {
+  // 운행 거리가 없던 예전 기록(앞뒤 계기판으로 계산)은 빈칸이면 그대로 둔다
+  if (raw.tripKm !== undefined && !(entry.tripKm == null && String(raw.tripKm).trim() === '')) {
     const trip = Math.round(Number(raw.tripKm) * 10) / 10;
     if (String(raw.tripKm).trim() === '' || !Number.isFinite(trip) || trip < 0 || trip > 5000) return { error: '총 운행 거리(km)를 0 이상의 숫자로 입력해 주세요.' };
     next.tripKm = trip;
@@ -80,7 +82,11 @@ async function editEntry(env, entry, raw, session) {
   }
   // 사역용: 목적 메모 · 비용 계좌(꼭) / 개인용: 나눠 낼 사람 · 인원 — 반대쪽 항목은 지운다
   if (next.useType === 'ministry') {
-    if (raw.purpose !== undefined) { const purpose = String(raw.purpose || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (purpose) next.purpose = purpose; else delete next.purpose; }
+    if (raw.purpose !== undefined) {
+      const purpose = String(raw.purpose || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      if (!purpose) return { error: '사역용 운행 목적을 간단히 적어 주세요.' };   // 새로 적을 때처럼 — 지우거나 사역용으로 바꿀 때 목적이 필요
+      next.purpose = purpose;
+    } else if (entry.useType !== 'ministry' && !next.purpose) return { error: '사역용 운행 목적을 간단히 적어 주세요.' };
     if (raw.chargeAccount !== undefined) next.chargeAccount = String(raw.chargeAccount || '');
     if (!isChargeAccount(next.chargeAccount)) return { error: '비용 처리 계좌를 골라 주세요.' };
     delete next.splitNote; delete next.splitCount;
@@ -91,10 +97,18 @@ async function editEntry(env, entry, raw, session) {
   }
   const changes = diffEntry(entry, next, EDIT_FIELDS);
   if (!changes.length) return { error: '바뀐 내용이 없어요.' };
-  if (next.tripKm != null) {
-    const rates = await costRates(env, tripDateOf(next)).catch(() => null);
-    if (rates) next.cost = personalCost(rates, next.vehicleId, next.tripKm, next.useType === 'personal' ? next.splitCount || 1 : 1, next.tollKrw);
-    else if (next.cost) next.cost = recalcCost(next);
+  // 비용: 금액에 영향을 주는 항목이 바뀔 때만 다시 계산한다. 운행 날짜가 그대로면 저장해 둔 기준값(기름값 · 환율)을 그대로 쓴다 —
+  // 이미 정산한 달의 금액이 오늘 기준값으로 슬그머니 바뀌지 않게. 날짜가 바뀌었거나 비용이 없던 기록만 그 날짜 기준값을 새로 받는다.
+  const costFields = ['tripDate', 'vehicleId', 'useType', 'splitCount', 'tripKm', 'tollKrw'];
+  if (next.tripKm != null && changes.some(c => costFields.includes(c.field))) {
+    const people = next.useType === 'personal' ? next.splitCount || 1 : 1;
+    const dateChanged = changes.some(c => c.field === 'tripDate');
+    const stored = next.cost ? { ...next.cost, kmPerLiter: undefined } : null;
+    const rates = dateChanged || !stored ? await costRates(env, tripDateOf(next)).catch(() => null) : null;
+    const base = rates || stored;
+    if (base) next.cost = personalCost(base, next.vehicleId, next.tripKm, people, next.tollKrw);
+    const before = entry.cost?.totalKrw ?? null, after = next.cost?.totalKrw ?? null;
+    if (before !== after) changes.push({ field: 'cost', from: before, to: after });   // 금액이 바뀌면 그것도 수정 기록에
   }
   return { entry: logEdit(next, session, changes) };
 }
@@ -164,8 +178,7 @@ export async function onRequestPatch({ env, request }) {
         const rates = await costRates(env, entry.tripDate).catch(() => null);
         if (rates) entry.cost = personalCost(rates, entry.vehicleId, entry.tripKm, entry.useType === 'personal' ? entry.splitCount || 1 : 1, entry.tollKrw);
       }
-      logEdit(entry, session, diffEntry(before, entry, ['vehicleId', 'useType', 'chargeAccount', 'splitNote', 'splitCount']));
-      entry.editedBy = session.email; entry.editedAt = entry.editedAt || new Date().toISOString();
+      logEdit(entry, session, diffEntry(before, entry, ['vehicleId', 'useType', 'chargeAccount', 'splitNote', 'splitCount']));   // 바뀐 게 있을 때만 누가 · 언제를 남긴다
       await fileKV(env).put(`${ENTRY_PREFIX}${id}`, JSON.stringify(entry));
       updated.push(entry);
     }
