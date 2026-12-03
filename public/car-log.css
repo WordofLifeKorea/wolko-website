@@ -220,6 +220,15 @@ button:disabled { opacity:.48; cursor:not-allowed; }
 /* 총 운행 거리 아래 안내 줄: 글이 없을 때는 자리도 차지하지 않게 */
 .log-form > .log-time:empty { display:none; }
 .log-cost-basis { font-size:11.5px; }
+/* 개인용 비용 내는 방법 — 비용 칸 안, 점선 아래 */
+.log-pay { display:grid; gap:6px; padding-top:10px; border-top:1px dashed var(--line); color:var(--ink); font-size:13px; line-height:1.5; }
+.log-pay[hidden] { display:none; }
+.log-pay-title { font-size:13px; font-weight:800; }
+.log-pay-account { display:flex; align-items:center; justify-content:space-between; gap:8px 12px; flex-wrap:wrap; }
+.log-pay-no b { font-size:15px; font-weight:800; letter-spacing:.01em; font-variant-numeric:tabular-nums; user-select:all; }
+.log-pay-copy { height:32px; padding:0 12px; border:1px solid var(--line); border-radius: var(--ws-radius-sm, 8px); background:#fff; color:var(--blue); font:inherit; font-size:12px; font-weight:800; cursor:pointer; }
+.log-pay-holder { color:var(--muted); font-size:12.5px; }
+.log-line-pay { color:var(--muted); }
 .log-cost-split { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:9px; border-top:1px dashed var(--line); color:var(--ink); font-size:13px; font-weight:700; line-height:1.5; word-break:keep-all; }
 .log-cost-split strong { color:var(--blue); font-variant-numeric:tabular-nums; }
 .log-cost-step { display:inline-flex; flex:none; gap:6px; }
@@ -251,3 +260,31 @@ button:disabled { opacity:.48; cursor:not-allowed; }
 .log-photo-remove { position: absolute; top: 24px; right: 8px; box-sizing: border-box; width: 28px !important; min-width: 28px !important; height: 28px !important; min-height: 28px !important; max-height: 28px !important; padding: 0 !important; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(9, 28, 36, .72); color: #fff; font-size: 17px; line-height: 1; cursor: pointer; }
 .log-photo-remove:hover { background: rgba(9, 28, 36, .92); }
 .log-photo-remove:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* 지난 기록 고치기 · 수정 기록 */
+.log-edit { flex:1 1 100%; }
+.log-edit.is-editing { display:grid; gap:10px; padding:14px; border:1px solid var(--line); border-radius: var(--ws-radius-sm, 8px); background:#f7fafb; }
+.log-edit-title { margin:0; color:var(--ink); font-size:14px; font-weight:800; }
+.log-edit-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:10px 12px; }
+.log-edit-field { display:grid; gap:4px; min-width:0; }
+.log-edit-field[hidden] { display:none; }
+.log-edit-field > span { color:var(--muted); font-size:12px; font-weight:700; }
+.log-edit-field input, .log-edit-field select { box-sizing:border-box; width:100%; min-width:0; height:40px; padding:0 10px; border:1px solid #bfd5de; border-radius: var(--ws-radius-sm, 8px); background:#fff; color:var(--ink); font:inherit; font-size:14px; }
+.log-edit-field input:focus, .log-edit-field select:focus { border-color:var(--teal); outline:none; box-shadow:0 0 0 3px #e5f4f3; }
+.log-edit-note { margin:0; color:var(--muted); font-size:12px; }
+.log-edit-error { margin:0; color:#b3261e; font-size:12.5px; font-weight:700; }
+.log-edit-error:empty { display:none; }
+.log-edit-buttons { display:flex; gap:8px; flex-wrap:wrap; }
+.log-edit-save, .log-edit-cancel { height:40px; padding:0 18px; border-radius: var(--ws-radius-sm, 8px); font:inherit; font-size:14px; font-weight:800; cursor:pointer; }
+.log-edit-save { border:0; background:var(--blue); color:#fff; }
+.log-edit-save:disabled { opacity:.6; cursor:default; }
+.log-edit-cancel { border:1px solid var(--line); background:#fff; color:var(--ink); }
+.log-editlog { flex:1 1 100%; padding-top:10px; border-top:1px dashed var(--line); }
+.log-editlog-title { margin:0 0 6px; color:var(--muted); font-size:12px; font-weight:800; }
+.log-editlog ol { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+.log-editlog li { display:grid; gap:2px; font-size:12.5px; line-height:1.5; }
+.log-editlog-who { color:var(--muted); font-size:11.5px; }
+.log-editlog-what { color:var(--ink); overflow-wrap:anywhere; }
+.log-editlog-what b { margin-right:2px; font-weight:700; color:var(--muted); }
+.log-editlog-val { white-space:nowrap; }
+.log-editlog-val.is-text { white-space:normal; }   /* 메모처럼 긴 글은 줄을 바꾼다 */

@@ -372,3 +372,95 @@ test('하이패스 사용 금액: 저장할 때 적거나 나중에 기록에서
   assert.equal(cleared.tollKrw, undefined, '0 으로 고치면 지운다');
   assert.equal(cleared.tripKm, 12.5, '거리는 그대로');
 });
+
+test('지난 기록 고치기: 본인 · 마스터만, 바뀐 항목과 누가 · 언제를 수정 기록에 남긴다', async () => {
+  const env = memoryEnv();
+  for (const [email, name] of [['driver@wol.org', '운전자'], ['other@wol.org', '다른사람'], ['admin@wolko.org', '관리자']]) {
+    await env.CAMP_KV.put(`hub:account:${email}`, JSON.stringify({ email, name, status: 'approved' }));
+  }
+  const mine = await createHubSessionToken(env.ADMIN_PASSWORD, 'driver@wol.org', 'counselor');
+  const other = await createHubSessionToken(env.ADMIN_PASSWORD, 'other@wol.org', 'counselor');
+  const master = await createHubSessionToken(env.ADMIN_PASSWORD, 'admin@wolko.org', 'master');
+  const saved = (await (await saveUsage({ env, request: postRequest(mine, { purpose: '장보기', tripKm: '30' }) })).json()).entry;
+  const patch = (token, body) => patchUsage({ env, request: new Request('https://example.com/api/car/usage', { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
+
+  assert.equal((await patch(other, { id: saved.id, edit: { tripKm: 35 } })).status, 403, '남의 기록은 못 고친다');
+  assert.equal((await patch(mine, { id: saved.id, edit: { tripKm: 30 } })).status, 400, '바뀐 것이 없으면 거절');
+  assert.equal((await patch(mine, { id: saved.id, edit: { tripDate: '2019-12-31' } })).status, 400);
+  assert.equal((await patch(mine, { id: saved.id, edit: { vehicleId: 'kim-car' } })).status, 400);
+
+  const r1 = await patch(mine, { id: saved.id, edit: { tripDate: '2026-11-20', tripKm: '35', purpose: '교회 방문', chargeAccount: 'wolko' } });
+  assert.equal(r1.status, 200);
+  const e1 = (await r1.json()).entry;
+  assert.equal(e1.tripDate, '2026-11-20'); assert.equal(e1.tripKm, 35); assert.equal(e1.purpose, '교회 방문');
+  assert.equal(e1.editLog.length, 1);
+  assert.equal(e1.editLog[0].by, 'driver@wol.org'); assert.equal(e1.editLog[0].name, '운전자');
+  assert.ok(Date.parse(e1.editLog[0].at));
+  assert.deepEqual(e1.editLog[0].changes.map(c => c.field).filter(f => f !== 'cost').sort(), ['purpose', 'tripDate', 'tripKm'], '금액이 바뀌면 cost 도 함께 남는다');
+  assert.deepEqual(e1.editLog[0].changes.find(c => c.field === 'tripKm'), { field: 'tripKm', from: 30, to: 35 });
+
+  // 마스터가 개인용으로 바꾸면 사역용 항목(목적 · 계좌)은 지워지고 기록에 남는다
+  const e2 = (await (await patch(master, { id: saved.id, edit: { useType: 'personal', splitNote: '홍길동', splitCount: 2 } })).json()).entry;
+  assert.equal(e2.useType, 'personal'); assert.equal(e2.purpose, undefined); assert.equal(e2.chargeAccount, undefined); assert.equal(e2.splitCount, 2);
+  assert.equal(e2.editLog.length, 2);
+  assert.equal(e2.editLog[1].by, 'admin@wolko.org');
+  assert.ok(e2.editLog[1].changes.some(c => c.field === 'chargeAccount' && c.from === 'wolko' && c.to === null));
+
+  // 사역용으로 되돌릴 때 계좌가 없으면 거절
+  assert.equal((await patch(mine, { id: saved.id, edit: { useType: 'ministry' } })).status, 400);
+
+  // 하이패스 · 마일리지 수정도 기록에 남는다(처음 적는 마일리지는 남기지 않는다)
+  await patch(mine, { id: saved.id, tollKrw: 3000 });
+  await patch(mine, { id: saved.id, mileageAfter: 1000 });
+  const e3 = (await (await patch(mine, { id: saved.id, mileageAfter: 1010 })).json()).entry;
+  assert.deepEqual(e3.editLog.slice(-2).map(x => x.changes[0].field), ['tollKrw', 'mileageAfter']);
+  assert.deepEqual(e3.editLog.at(-1).changes[0], { field: 'mileageAfter', from: 1000, to: 1010 });
+
+  // 화면: 본인 · 마스터에게 수정 단추, 수정 기록은 누구에게나
+  const { readFileSync } = await import('node:fs');
+  const js = readFileSync(new URL('../public/car-log.js', import.meta.url), 'utf8');
+  assert.match(js, /if \(me && \(entry\.userEmail === me\.email \|\| me\.role === 'master'\)\) detail\.append\(editRecordBlock\(entry\)\);/);
+  assert.match(js, /if \(Array\.isArray\(entry\.editLog\) && entry\.editLog\.length\) detail\.append\(editLogBlock\(entry\)\);/);
+});
+
+test('개인용 비용 내는 방법: 계좌번호 · 예금주, 개인용일 때만', async () => {
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync(new URL('../src/pages/portal/car-log/index.astro', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../public/car-log.js', import.meta.url), 'utf8');
+  assert.match(page, /<b id="payAccountNo">301-0278-8185-71<\/b>/);
+  assert.match(page, /\(사\)한국생명의말씀협회/);
+  assert.doesNotMatch(js + page, /Option 1|Pay to Jenny/, '옵션 안내는 뺐다');
+  assert.match(js, /const PAY_ACCOUNT = '301-0278-8185-71';/);
+  assert.match(js, /\$\('payBox'\)\.hidden = !personal;/);
+});
+
+test('지난 기록 고치기(검토 반영): 예전 기록 · 기준값 유지 · 목적 필요 · 관리 창 단추', async () => {
+  const env = memoryEnv();
+  await env.CAMP_KV.put('hub:account:driver@wol.org', JSON.stringify({ email: 'driver@wol.org', name: '운전자', status: 'approved' }));
+  const mine = await createHubSessionToken(env.ADMIN_PASSWORD, 'driver@wol.org', 'counselor');
+  const patch = body => patchUsage({ env, request: new Request('https://example.com/api/car/usage', { method: 'PATCH', headers: { Authorization: `Bearer ${mine}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
+  // 운행 거리 · 운행 날짜가 없던 예전 기록 — 목적만 고쳐도 된다(거리 빈칸 · 기본 날짜는 바꾼 것으로 보지 않는다)
+  const old = { id: 'old1', vehicleId: 'silver-van', vehicleName: '실버', useType: 'ministry', purpose: '장보기', chargeAccount: 'wolko', photoTakenAt: '2026-10-05T01:00:00Z', recordedAt: '2026-10-05T01:00:00Z', userEmail: 'driver@wol.org', userName: '운전자' };
+  await env.CAMP_KV.put('car:usage:entry:old1', JSON.stringify(old));
+  {
+    const r = await patch({ id: 'old1', edit: { purpose: '교회 방문', tripKm: '', tripDate: '2026-10-05' } });
+    assert.equal(r.status, 200);
+    const e = (await r.json()).entry;
+    assert.deepEqual(e.editLog[0].changes.map(c => c.field), ['purpose']);
+    assert.equal(e.tripDate, undefined); assert.equal(e.tripKm, undefined);
+    assert.equal((await patch({ id: 'old1', edit: { purpose: '' } })).status, 400, '사역용 목적은 지울 수 없다');
+  }
+  // 날짜가 그대로면 저장해 둔 기준값(기름값 · 환율)으로 다시 계산한다
+  const stored = { id: 'r1', vehicleId: 'silver-van', vehicleName: '실버', useType: 'personal', tripKm: 10, tripDate: '2026-11-01', cost: { dieselKrw: 1500, usdKrw: 1300, maintenancePerKm: 35, kmPerLiter: 11, splitCount: 1 }, photoTakenAt: '2026-11-01T01:00:00Z', recordedAt: '2026-11-01T01:00:00Z', userEmail: 'driver@wol.org', userName: '운전자' };
+  await env.CAMP_KV.put('car:usage:entry:r1', JSON.stringify(stored));
+  {
+    const e = (await (await patch({ id: 'r1', edit: { tripKm: '20' } })).json()).entry;
+    assert.equal(e.cost.dieselKrw, 1500); assert.equal(e.cost.usdKrw, 1300);
+    assert.ok(e.editLog[0].changes.some(c => c.field === 'cost'));
+    const e2 = (await (await patch({ id: 'r1', edit: { splitNote: '홍길동' } })).json()).entry;
+    assert.ok(!e2.editLog[1].changes.some(c => c.field === 'tripKm'));
+  }
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../public/car-log.css', import.meta.url), 'utf8');
+  assert.equal((css.match(/\.log-edit-actions \{/g) || []).length, 1, '관리 창(선택한 기록 수정)의 단추 줄 규칙은 하나만');
+});

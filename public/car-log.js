@@ -39,7 +39,7 @@
       costBasis: c => `기준: 전국 평균 경유 ₩${c.diesel}/L (${c.dieselDate}${c.fallback ? ' 기본값' : c.near ? ' — 그날 값이 없어 가장 가까운 날 값' : ''})${c.fx ? `\n환율 $1 = ₩${c.fx} (${c.fxDate})` : ''}\n금액은 10원 단위를 버려요.`,
       costLine: c => `${c.ministry ? '사역' : '개인'} 사용 비용 ₩${c.krw}${c.usd ? ` · ${c.usd}` : ''}${c.day ? ` (${c.day} 기준)` : ''}`, costLineSplit: c => `${c.n}명 나눠 1인당 ₩${c.krw}${c.usd ? ` · ${c.usd}` : ''}`, splitWith: '함께',
       tollLabel: '하이패스 사용 금액 (원, 선택)', tollPh: '예: 3400', tollHelp: '하이패스로 낸 통행료를 적으면 운행 비용에 더해져요. 모르면 비워 두고 나중에 기록에서 적어도 돼요.', tollNeeded: '하이패스 금액은 0 이상의 숫자(원)로 적어 주세요.',
-      tollCalc: c => `하이패스 ₩${c}`, tollRow: '하이패스', tollEdit: '수정', tollAdd: '하이패스 금액 적기', tollSave: '저장', tollInputPh: '하이패스 금액 (원)',
+      tollCalc: c => `하이패스 ₩${c}`, tollRow: '하이패스', tollEdit: '수정', tollAdd: '하이패스 금액 적기', tollSave: '저장', tollInputPh: '하이패스 금액 (원)', payTitle: '비용 내는 방법', payBank: '농협(NH)', payHolder: '예금주', payCopy: '계좌번호 복사', payCopied: '계좌번호를 복사했어요.', payLine: '비용 내는 계좌: 농협(NH) 301-0278-8185-71 (예금주 (사)한국생명의말씀협회)', editRecord: '기록 수정', editRecordTitle: '이 기록 고치기', editRecordNote: '고치면 누가 언제 무엇을 고쳤는지 아래 수정 기록에 남아요.', editRecordSave: '저장', editRecordCancel: '취소', editRecordSaved: '기록을 고쳤어요.', editLogTitle: '수정 기록', editNone: '없음', fVehicle: '차량', fUse: '사용 목적', fPurpose: '운행 목적', fCharge: '처리 계좌', fSplitNote: '나눠 낼 사람', fSplitCount: '나눌 인원(본인 포함)', fTripKm: '총 운행 거리 (km)', fToll: '하이패스 (원)', fMileage: '사용 후 마일리지', fTripDate: '운행 날짜', fCost: '운행 비용', editNoChange: '바뀐 내용이 없어요.', peopleN: n => `${n}명`,
     },
     en: {
       pageTitle: 'Vehicle Schedule', docTitle: 'Vehicle Usage Log — WOLKO', menuLabel: 'Vehicle menu',
@@ -76,7 +76,7 @@
       costBasis: c => `Based on the national average diesel price ₩${c.diesel}/L (${c.dieselDate}${c.fallback ? ', default' : c.near ? ' — nearest day with data' : ''})${c.fx ? `\nExchange rate $1 = ₩${c.fx} (${c.fxDate})` : ''}\nAmounts are rounded down to the nearest ₩100.`,
       costLine: c => `${c.ministry ? 'Ministry' : 'Personal'} use cost ₩${c.krw}${c.usd ? ` · ${c.usd}` : ''}${c.day ? ` (as of ${c.day})` : ''}`, costLineSplit: c => `Split ${c.n} ways: ₩${c.krw}${c.usd ? ` · ${c.usd}` : ''} each`, splitWith: 'With',
       tollLabel: 'Hi-pass toll amount (KRW, optional)', tollPh: 'e.g. 3400', tollHelp: 'Tolls paid with the Hi-pass card are added to the trip cost. Leave it blank if unsure and add it later from the log.', tollNeeded: 'Enter the Hi-pass amount as a number (KRW) of 0 or more.',
-      tollCalc: c => `Hi-pass toll ₩${c}`, tollRow: 'Hi-pass', tollEdit: 'Edit', tollAdd: 'Add Hi-pass amount', tollSave: 'Save', tollInputPh: 'Hi-pass amount (KRW)',
+      tollCalc: c => `Hi-pass toll ₩${c}`, tollRow: 'Hi-pass', tollEdit: 'Edit', tollAdd: 'Add Hi-pass amount', tollSave: 'Save', tollInputPh: 'Hi-pass amount (KRW)', payTitle: 'How to pay', payBank: 'NongHyup (NH)', payHolder: 'Account holder', payCopy: 'Copy account number', payCopied: 'Account number copied.', payLine: 'Pay to: NongHyup (NH) 301-0278-8185-71 (account holder: (사)한국생명의말씀협회)', editRecord: 'Edit record', editRecordTitle: 'Edit this record', editRecordNote: 'Your changes are logged below with your name and the time.', editRecordSave: 'Save', editRecordCancel: 'Cancel', editRecordSaved: 'Record updated.', editLogTitle: 'Edit history', editNone: 'none', fVehicle: 'Vehicle', fUse: 'Use', fPurpose: 'Trip purpose', fCharge: 'Charged to', fSplitNote: 'Sharing the cost with', fSplitCount: 'People sharing (incl. you)', fTripKm: 'Total distance (km)', fToll: 'Hi-pass (KRW)', fMileage: 'Mileage after use', fTripDate: 'Date of the trip', fCost: 'Trip cost', editNoChange: 'Nothing has changed.', peopleN: n => `${n} people`,
     },
   };
   let lang = (() => { try { return localStorage.getItem('wolkoCarLang') === 'en' ? 'en' : 'ko'; } catch { return 'ko'; } })();
@@ -280,6 +280,7 @@
     const use = document.querySelector('input[name="useType"]:checked')?.value || '';
     const personal = use === 'personal';
     $('costBox').hidden = !use;
+    $('payBox').hidden = !personal;   // 내는 방법은 개인용일 때만(사역용은 처리 계좌로 정산)
     if (!use) return;
     $('costTitle').textContent = personal ? t('costTitle') : t('costTitleMinistry');
     const set = (total, usd, calc) => { $('costTotal').textContent = total; $('costTotalUsd').textContent = usd; $('costCalc').textContent = calc; };
@@ -322,6 +323,7 @@
       const how = document.createElement('span'); how.textContent = t('autoKmLine', { from: n(entry.autoKm.from), to: n(entry.autoKm.to), shared: entry.autoKm.shared }); box.append(how);
     }
     if (entry.splitNote) { const who = document.createElement('span'); who.textContent = `${t('splitWith')}: ${entry.splitNote}`; box.append(who); }
+    if (entry.useType === 'personal') { const pay = document.createElement('span'); pay.className = 'log-line-pay'; pay.textContent = t('payLine'); box.append(pay); }
     return box;
   }
 
@@ -496,7 +498,15 @@
               detail.append(charge);
             }
             if (entry.cost || (entry.autoKm && entry.autoKm.pending)) detail.append(costLine(entry));
+            if (entry.tripDate && entry.tripDate !== kstDay(Date.parse(entry.photoTakenAt))) {
+              const td = document.createElement('span');
+              td.className = 'log-line-purpose';
+              td.textContent = `${t('fTripDate')}: ${entry.tripDate}`;
+              detail.append(td);
+            }
             detail.append(info, ...photoButtons, tollBlock(entry), mileageBlock(entry));
+            if (me && (entry.userEmail === me.email || me.role === 'master')) detail.append(editRecordBlock(entry));
+            if (Array.isArray(entry.editLog) && entry.editLog.length) detail.append(editLogBlock(entry));
             row.append(detail);
           }
           body.append(row);
@@ -505,6 +515,142 @@
       }
       list.append(card);
     });
+  }
+
+  /* 개인용 비용 계좌번호 복사 */
+  const PAY_ACCOUNT = '301-0278-8185-71';
+  $('payCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(PAY_ACCOUNT); $('payCopy').textContent = t('payCopied'); }
+    catch (e) { const r = document.createRange(); r.selectNodeContents($('payAccountNo')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+    setTimeout(() => { $('payCopy').textContent = t('payCopy'); }, 2000);
+  });
+
+  /* ── 지난 기록 고치기(본인 · 마스터) — 고치면 서버가 누가 · 언제 · 무엇을 바꿨는지 수정 기록(editLog)에 남긴다 ── */
+  let editingRecord = null;   // 지금 수정 칸이 열린 기록 id — 목록을 다시 그려도 열린 채로
+  let editDraft = {};         // 그 칸에 쓰던 값(목록을 다시 그려도 남게) — 다른 기록을 열면 비운다
+  const vehicleLabel = id => { const o = [...$('vehicleSelect').options].find(x => x.value === id); return o ? o.text : id; };
+  function fieldValue(field, v) {
+    if (v === null || v === undefined || v === '') return t('editNone');
+    if (field === 'vehicleId') return vehicleLabel(v);
+    if (field === 'useType') return v === 'ministry' ? t('useMinistry') : t('usePersonal');
+    if (field === 'chargeAccount') return chargeName(v);
+    if (field === 'tripKm' || field === 'mileageAfter') return `${Number(v).toLocaleString(lang === 'en' ? 'en-US' : 'ko-KR', { maximumFractionDigits: 1 })} km`;
+    if (field === 'tollKrw' || field === 'cost') return `₩${won(v)}`;
+    if (field === 'splitCount') return t('peopleN', v);
+    return String(v);
+  }
+  const FIELD_LABEL = { tripDate: 'fTripDate', vehicleId: 'fVehicle', useType: 'fUse', purpose: 'fPurpose', chargeAccount: 'fCharge', splitNote: 'fSplitNote', splitCount: 'fSplitCount', tripKm: 'fTripKm', tollKrw: 'fToll', mileageAfter: 'fMileage', cost: 'fCost' };
+  function editLogBlock(entry) {
+    const box = document.createElement('div');
+    box.className = 'log-editlog';
+    const title = document.createElement('p');
+    title.className = 'log-editlog-title'; title.textContent = t('editLogTitle');
+    const list = document.createElement('ol');
+    entry.editLog.slice().reverse().forEach(item => {   // 최근 수정이 위
+      const li = document.createElement('li');
+      const head = document.createElement('span');
+      head.className = 'log-editlog-who';
+      head.textContent = `${formatTime(item.at)} · ${shownName(item.name || item.by)}`;
+      li.append(head);
+      (item.changes || []).forEach(c => {   // 바뀐 항목마다 한 줄: "총 운행 거리  30 km → 35 km"
+        const what = document.createElement('span');
+        what.className = 'log-editlog-what';
+        const name = document.createElement('b');
+        name.textContent = t(FIELD_LABEL[c.field] || c.field).replace(/\s*\(.*\)$/, '');
+        const from = document.createElement('span'), to = document.createElement('span');
+        from.className = to.className = 'log-editlog-val' + (c.field === 'purpose' || c.field === 'splitNote' ? ' is-text' : '');
+        from.textContent = fieldValue(c.field, c.from); to.textContent = fieldValue(c.field, c.to);
+        what.append(name, ' ', from, ' → ', to);
+        li.append(what);
+      });
+      list.append(li);
+    });
+    box.append(title, list);
+    return box;
+  }
+  function editRecordBlock(entry) {
+    const box = document.createElement('div');
+    box.className = 'log-edit';
+    if (editingRecord !== entry.id) {
+      const open = document.createElement('button');
+      open.type = 'button'; open.className = 'log-photo-btn'; open.textContent = t('editRecord');
+      open.addEventListener('click', () => { editingRecord = entry.id; editDraft = {}; renderEntries(); });
+      box.append(open);
+      return box;
+    }
+    const field = (labelKey, control) => { const l = document.createElement('label'); l.className = 'log-edit-field'; const s2 = document.createElement('span'); s2.textContent = t(labelKey); l.append(s2, control); return l; };
+    const input = (type, value, attrs = {}) => { const i = document.createElement('input'); i.type = type; i.value = value ?? ''; Object.assign(i, attrs); return i; };
+    const select = (options, value) => { const sl = document.createElement('select'); options.forEach(([v, text]) => sl.add(new Option(text, v))); sl.value = value ?? ''; return sl; };
+    const title = document.createElement('p');
+    title.className = 'log-edit-title'; title.textContent = t('editRecordTitle');
+    // 처음 값(이 기록 그대로) — 저장할 때 이것과 다른 칸만 보낸다
+    const orig = { tripDate: entry.tripDate || kstDay(Date.parse(entry.photoTakenAt || entry.recordedAt) || Date.now()), vehicleId: entry.vehicleId, useType: entry.useType,
+      purpose: entry.purpose || '', chargeAccount: entry.chargeAccount || '', splitNote: entry.splitNote || '', splitCount: String(entry.splitCount || 1),
+      tripKm: entry.tripKm == null ? '' : String(entry.tripKm), tollKrw: entry.tollKrw ? String(entry.tollKrw) : '' };
+    const val = k => (k in editDraft ? editDraft[k] : orig[k]);
+    const date = input('date', val('tripDate'), { max: kstDay(Date.now() + 86400000), min: '2020-01-01' });
+    const vehicles = [...$('vehicleSelect').options].filter(o => o.value).map(o => [o.value, o.text]);
+    if (!vehicles.some(v => v[0] === entry.vehicleId)) vehicles.push([entry.vehicleId, entry.vehicleName || entry.vehicleId]);
+    const vehicle = select(vehicles, val('vehicleId'));
+    const use = select([['ministry', t('useMinistry')], ['personal', t('usePersonal')]], val('useType'));
+    const purpose = input('text', val('purpose'), { maxLength: 60 });
+    const charge = select([['', '—'], ...chargeAccounts.map(a => [a.id, chargeName(a.id)])], val('chargeAccount'));
+    const splitNote = input('text', val('splitNote'), { maxLength: 120 });
+    const splitCount = input('number', val('splitCount'), { min: 1, max: 30, step: 1, inputMode: 'numeric' });
+    const tripKm = input('number', val('tripKm'), { min: 0, max: 5000, step: 0.1, inputMode: 'decimal' });
+    const toll = input('number', val('tollKrw'), { min: 0, step: 1, inputMode: 'numeric' });
+    const controls = { tripDate: date, vehicleId: vehicle, useType: use, purpose, chargeAccount: charge, splitNote, splitCount, tripKm, tollKrw: toll };
+    Object.entries(controls).forEach(([k, el]) => { const keep = () => { editDraft[k] = el.value; }; el.addEventListener('input', keep); el.addEventListener('change', keep); });
+    const ministryFields = [field('fPurpose', purpose), field('fCharge', charge)];
+    const personalFields = [field('fSplitNote', splitNote), field('fSplitCount', splitCount)];
+    const syncUse = () => { const m = use.value === 'ministry'; ministryFields.forEach(f => { f.hidden = !m; }); personalFields.forEach(f => { f.hidden = m; }); };
+    use.addEventListener('change', syncUse);
+    splitNote.addEventListener('input', () => { splitCount.value = String(Math.min(30, guessOthers(splitNote.value) + 1)); editDraft.splitCount = splitCount.value; });
+    const grid = document.createElement('div');
+    grid.className = 'log-edit-grid';
+    grid.append(field('fTripDate', date), field('fVehicle', vehicle), field('fUse', use), ...ministryFields, ...personalFields, field('fTripKm', tripKm), field('fToll', toll));
+    syncUse();
+    const note = document.createElement('p');
+    note.className = 'log-edit-note'; note.textContent = t('editRecordNote');
+    const err = document.createElement('p');
+    err.className = 'log-edit-error'; err.setAttribute('role', 'alert');
+    const actions = document.createElement('div');
+    actions.className = 'log-edit-buttons';
+    const save = document.createElement('button');
+    save.type = 'button'; save.className = 'log-edit-save'; save.textContent = t('editRecordSave');
+    const cancel = document.createElement('button');
+    cancel.type = 'button'; cancel.className = 'log-edit-cancel'; cancel.textContent = t('editRecordCancel');
+    cancel.addEventListener('click', () => { editingRecord = null; editDraft = {}; renderEntries(); });
+    save.addEventListener('click', async () => {
+      // 바뀐 칸만 보낸다 — 손대지 않은 칸(운행 거리가 없던 예전 기록 등)은 그대로. 사역용 ↔ 개인용을 바꾸면 그쪽 칸을 함께 보낸다
+      const ministry = use.value === 'ministry', useChanged = use.value !== orig.useType;
+      const edit = {};
+      Object.entries(controls).forEach(([k, el]) => {
+        if (k === 'useType') return;
+        const forUse = ['purpose', 'chargeAccount'].includes(k) ? ministry : ['splitNote', 'splitCount'].includes(k) ? !ministry : true;
+        if (!forUse) return;
+        if (el.value.trim() !== String(orig[k]).trim() || (useChanged && ['purpose', 'chargeAccount', 'splitNote', 'splitCount'].includes(k))) edit[k] = el.value;
+      });
+      if (useChanged) edit.useType = use.value;
+      if (!Object.keys(edit).length) { err.textContent = t('editNoChange'); return; }
+      err.textContent = '';
+      save.disabled = true;
+      try {
+        const response = await fetch('/api/car/usage', { method: 'PATCH', headers: { ...headers(), 'Content-Type': 'application/json' }, body: JSON.stringify({ id: entry.id, edit }) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || t('saveFail'));
+        Object.keys(entry).forEach(k => { delete entry[k]; });   // 지워진 항목(계좌 · 메모 등)이 남지 않게 통째로 바꾼다
+        Object.assign(entry, data.entry);
+        editingRecord = null; editDraft = {};
+        openVehicles.add(entry.vehicleId); openEntries.add(entry.id);   // 다른 차량으로 옮겼어도 그 기록이 펼쳐진 채로 보이게
+        $('photoTime').textContent = t('editRecordSaved');
+        refreshEntries();   // 바뀐 비용 · 빠진 거리 계산을 서버에서 다시 받아 그린다
+      } catch (error) { err.textContent = error.message; save.disabled = false; }
+    });
+    actions.append(save, cancel);
+    box.classList.add('is-editing');
+    box.append(title, grid, note, err, actions);
+    return box;
   }
 
   // 하이패스 사용 금액: 값이 있으면 보여주고, 본인 기록(또는 마스터)이면 나중에 적거나 고칠 수 있다 — 고치면 운행 비용이 다시 계산된다
