@@ -16,7 +16,7 @@
     ko: {
       pageTitle: '불렛포인트', loading: '불러오는 중…', loginTitle: '포탈 로그인', loginHelp: '포탈 계정으로 로그인하면 불렛포인트의 곡과 예배 순서를 고칠 수 있어요.',
       email: '이메일', password: '비밀번호', loginBtn: '로그인하고 계속하기', loginFail: '로그인하지 못했어요. 이메일과 비밀번호를 확인해 주세요.', close: '닫기',
-      tabServices: '예배 순서', tabSongs: '곡', saved: '저장됨', saving: '저장하는 중…', saveFail: '저장하지 못했어요. 곧 다시 시도해요.', saveRefused: '저장할 수 없는 내용이 있어요. 화면을 새로 고친 뒤 다시 해 주세요.', offline: '연결되지 않았어요. 곧 다시 시도해요.',
+      tabServices: '예배 순서', tabSongs: '곡', saved: '저장됨', saving: '저장하는 중…', saveFail: '저장하지 못했어요. 곧 다시 시도해요.', saveRefused: '저장하지 못한 문서가 있어요. 내용을 조금 고치면 다시 올려요. (너무 긴 문서는 저장되지 않아요.)', changedUnder: '다른 사람이 방금 이 문서를 고쳐서 화면을 새로 불러왔어요. 한 번 더 고쳐 주세요.', offline: '연결되지 않았어요. 곧 다시 시도해요.',
       newService: '새 예배 순서', open: '열기', copy: '복사', preview: '미리 보기', noServices: '예배 순서가 없어요. "새 예배 순서"로 만들어 보세요.', items: (n) => `항목 ${n}개`,
       back: '목록으로', name: '이름', date: '날짜', up: '위로', down: '아래로', remove: '빼기', order: '섹션 순서', editSlides: '고치기',
       addSong: '곡 넣기', addSlides: '슬라이드 묶음 더하기', sermon: '설교', announce: '광고', worshipText: '찬양 모양 글', copyLink: '미리 보기 링크 복사', linkCopied: '미리 보기 링크를 복사했어요. 포털에 로그인한 사람이 볼 수 있어요.',
@@ -34,7 +34,7 @@
     en: {
       pageTitle: 'BulletPoint', loading: 'Loading…', loginTitle: 'Portal sign-in', loginHelp: 'Sign in with your portal account to edit BulletPoint songs and service orders.',
       email: 'Email', password: 'Password', loginBtn: 'Sign in and continue', loginFail: 'Could not sign in. Check your email and password.', close: 'Close',
-      tabServices: 'Service orders', tabSongs: 'Songs', saved: 'Saved', saving: 'Saving…', saveFail: 'Could not save. Trying again soon.', saveRefused: 'Some changes could not be saved. Reload the page and try again.', offline: 'Not connected. Trying again soon.',
+      tabServices: 'Service orders', tabSongs: 'Songs', saved: 'Saved', saving: 'Saving…', saveFail: 'Could not save. Trying again soon.', saveRefused: 'One document could not be saved. Edit it and it will be sent again. (Very long documents cannot be saved.)', changedUnder: 'Someone else just changed this document, so the screen was reloaded. Please make your change again.', offline: 'Not connected. Trying again soon.',
       newService: 'New service order', open: 'Open', copy: 'Copy', preview: 'Preview', noServices: 'No service orders yet. Make one with "New service order".', items: (n) => `${n} item${n === 1 ? '' : 's'}`,
       back: 'Back to list', name: 'Name', date: 'Date', up: 'Up', down: 'Down', remove: 'Remove', order: 'Section order', editSlides: 'Edit',
       addSong: 'Add a song', addSlides: 'Add slides', sermon: 'Sermon', announce: 'Announcement', worshipText: 'Lyrics-style text', copyLink: 'Copy preview link', linkCopied: 'Preview link copied. Anyone signed in to the portal can view it.',
@@ -58,6 +58,7 @@
   let cursor = 0;
   let saveTimer = null;
   let saving = false;
+  let solo = false;
   let loadGen = 0;
   const view = { tab: 'services', serviceId: null, songId: null, openItem: null, openMode: null, showHidden: false, q: '', picking: false, newSong: false };
   const previewId = new URLSearchParams(location.search).get('view');
@@ -72,7 +73,19 @@
 
   /** 글 칸을 고치는 중이면 화면을 다시 그리지 않는다(치던 글이 사라진다) */
   const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && $('bpView').contains(a); };
-  const renderSoon = () => { if (!typing()) render(); };
+  let renderPending = false;
+  /** 다른 사람의 수정이 들어왔을 때: 치는 중이면 미뤘다가 글 칸에서 나올 때 다시 그린다 */
+  const renderSoon = () => { if (typing()) renderPending = true; else render(); };
+  /** 화면에 그려 둔 판(열어 둔 예배 순서·곡의 updatedAt). 그 뒤 문서가 바뀌었으면 화면의 칸은 낡은 것이다 */
+  const stamp = { service: null, song: null };
+  const stampNow = () => { const a = getService(view.serviceId); const b = getSong(view.songId); stamp.service = a ? a.updatedAt : null; stamp.song = b ? b.updatedAt : null; };
+  function stale() {
+    const a = getService(view.serviceId); const b = getSong(view.songId);
+    if ((a ? a.updatedAt : null) === stamp.service && (b ? b.updatedAt : null) === stamp.song) return false;
+    notice(t('changedUnder'));
+    render();
+    return true;
+  }
 
   function setStatus(text) { $('bpStatus').textContent = text || ''; }
   function notice(text) { const n = $('bpNotice'); n.textContent = text || ''; n.hidden = !text; }
@@ -102,6 +115,8 @@
     const key = M.keyOf(kind, body.id);
     const have = docs.get(key);
     docs.set(key, have ? { ...have, body, dirty: true } : { kind, id: body.id, seq: null, body, base: null, dirty: true });
+    if (kind === 'service' && body.id === view.serviceId) stamp.service = body.updatedAt;
+    if (kind === 'song' && body.id === view.songId) stamp.song = body.updatedAt;
     setStatus(t('saving'));
     clearTimeout(saveTimer);
     saveTimer = setTimeout(save, 1500);
@@ -109,8 +124,10 @@
 
   async function save() {
     if (saving) { clearTimeout(saveTimer); saveTimer = setTimeout(save, 500); return; }
-    const dirty = [...docs.values()].filter((d) => d.dirty).slice(0, 20);
-    if (!dirty.length) { setStatus(t('saved')); return; }
+    // 서버가 거절한 판(refused)은 고쳐질 때까지 다시 보내지 않는다. 묶음이 거절되면 하나씩 보내 어느 문서인지 가린다
+    const pending = [...docs.values()].filter((d) => d.dirty && d.refused !== d.body);
+    const dirty = pending.slice(0, solo ? 1 : 20);
+    if (!dirty.length) { setStatus([...docs.values()].some((d) => d.dirty) ? t('saveRefused') : t('saved')); return; }
     saving = true;
     const sent = dirty.map((d) => ({ key: M.keyOf(d.kind, d.id), body: d.body }));
     try {
@@ -118,7 +135,14 @@
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ schema: 1, docs: dirty.map((d) => ({ kind: d.kind, id: d.id, baseSeq: d.seq, ...(d.overrode != null ? { overrode: d.overrode } : {}), updatedAt: d.body.updatedAt, deleted: false, body: d.body })) }),
       });
-      if (res.status === 400 || res.status === 403) { saving = false; setStatus(t('saveRefused')); return; }
+      if (res.status === 403) { saving = false; setStatus(t('saveRefused')); return; }
+      if (res.status === 400) {
+        saving = false;
+        if (dirty.length > 1) solo = true;
+        else { const d = dirty[0]; const k = M.keyOf(d.kind, d.id); const cur = docs.get(k); if (cur) docs.set(k, { ...cur, refused: d.body }); }
+        save();
+        return;
+      }
       if (!res.ok) throw new Error('save');
       const { results } = await res.json();
       const notices = [];
@@ -143,7 +167,8 @@
       }
       if (notices.length) { notice(notices.join('\n')); renderSoon(); }
       saving = false;
-      if ([...docs.values()].some((d) => d.dirty)) save(); else setStatus(t('saved'));
+      if ([...docs.values()].some((d) => d.dirty && d.refused !== d.body)) save();
+      else { solo = false; setStatus([...docs.values()].some((d) => d.dirty) ? t('saveRefused') : t('saved')); }
     } catch (e) {
       saving = false;
       if (e.message === 'unauthorized') return;
@@ -295,6 +320,8 @@
     const svc = view.serviceId && getService(view.serviceId);
     const song = view.songId && getSong(view.songId);
     $('bpView').innerHTML = view.tab === 'services' ? (svc ? renderService(svc) : renderServices()) : (song ? renderSong(song) : renderSongs());
+    renderPending = false;
+    stampNow();
   }
 
   // ── 지난 판 ──
@@ -340,6 +367,8 @@
     if (!b) return;
     const act = b.dataset.act;
     const id = b.dataset.id;
+    // 열어 둔 문서가 그사이 바뀌었으면(다른 사람의 수정) 낡은 화면의 단추로 고치지 않는다
+    if (/^(item-|order-|slide-|verse-|pick-song|add-slides)/.test(act) && stale()) return;
     const svc = getService(view.serviceId);
     if (act === 'open-service') Object.assign(view, { serviceId: id, openItem: null, picking: false, q: '' });
     else if (act === 'new-service') { const s = C.newService(); s.name = lang === 'en' ? 'New service' : '새 예배'; edit('service', s); view.serviceId = s.id; }
@@ -385,7 +414,7 @@
         const data = await res.json();
         if (!res.ok) { notice(data.error || t('offline')); setStatus(''); return; }
         // 찾는 사이 다른 항목을 열었으면 넣지 않는다
-        if (at !== `${view.serviceId}:${view.openItem}`) return;
+        if (at !== `${view.serviceId}:${view.openItem}` || stale()) return;
         patchSlide(i, { verse: { ref: data.ref, text: { ko: data.ko || '', en: data.en || '' } } });
       } catch { setStatus(t('offline')); return; }
     }
@@ -402,6 +431,8 @@
   function onChange(e) {
     const f = e.target.dataset && e.target.dataset.f;
     if (!f) return;
+    // 열어 둔 문서가 그사이 바뀌었으면 낡은 칸의 글로 덮지 않는다(다른 사람의 수정을 지우게 된다)
+    if (stale()) return;
     const v = e.target.value;
     const i = Number(e.target.dataset.i);
     const svc = getService(view.serviceId);
@@ -451,6 +482,8 @@
     $('bpModalBody').addEventListener('click', onClick);
     $('bpView').addEventListener('change', onChange);
     $('bpView').addEventListener('input', onInput);
+    // 글 칸에서 나올 때 미뤄 둔 다시 그리기를 한다. 단추를 누르러 나온 경우는 그 누르기가 처리한다
+    $('bpView').addEventListener('focusout', (e) => { if (renderPending && !(e.relatedTarget && $('bpView').contains(e.relatedTarget))) setTimeout(() => { if (renderPending && !typing()) render(); }, 0); });
     $('bpModalClose').addEventListener('click', () => { $('bpModal').hidden = true; });
     $('bpTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; Object.assign(view, { tab: b.dataset.tab, serviceId: null, songId: null, openItem: null, picking: false, newSong: false, q: '' }); render(); });
     $('langKoBtn').addEventListener('click', () => setLang('ko'));
