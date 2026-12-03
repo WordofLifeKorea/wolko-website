@@ -18,8 +18,9 @@ const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 const MEDIA_HASH = /^[a-f0-9]{64}$/;
 const MEDIA_EXTS = ['mp4', 'm4v', 'mov', 'webm', 'png', 'jpg', 'jpeg', 'webp', 'gif'];
 /** 미디어 문서의 hash·ext·posterHash는 맥에서 파일 이름이 된다. 폴더 밖으로 나가는 이름을 막는다(앱도 따로 확인한다) */
-const safeMedia = (b) => MEDIA_HASH.test(b.hash ?? '') && MEDIA_EXTS.includes(b.ext) && (b.kind === 'video' || b.kind === 'image')
-  && (b.posterHash == null || MEDIA_HASH.test(b.posterHash));
+const isHash = (v) => typeof v === 'string' && MEDIA_HASH.test(v);
+const safeMedia = (b) => isHash(b.hash) && MEDIA_EXTS.includes(b.ext) && (b.kind === 'video' || b.kind === 'image')
+  && (b.posterHash == null || isHash(b.posterHash));
 
 const bad = (error) => ({ ok: false, error });
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);

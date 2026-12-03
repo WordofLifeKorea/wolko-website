@@ -277,7 +277,7 @@ test('validatePush: 미디어 문서는 hash·ext·posterHash가 파일 이름�
   const media = (o) => doc({ kind: 'media', id: 'm1', body: { id: 'm1', hash: 'a'.repeat(64), ext: 'mp4', kind: 'video', posterHash: null, updatedAt: iso(T0), ...o } });
   assert.equal(validatePush({ docs: [media({})] }).ok, true);
   assert.equal(validatePush({ docs: [media({ posterHash: 'b'.repeat(64) })] }).ok, true);
-  for (const bad of [{ ext: 'png/../../x.plist' }, { hash: '../x' }, { ext: 'exe' }, { posterHash: '../p' }, { kind: 'audio' }]) {
+  for (const bad of [{ ext: 'png/../../x.plist' }, { hash: '../x' }, { ext: 'exe' }, { posterHash: '../p' }, { kind: 'audio' }, { hash: ['a'.repeat(64)] }, { posterHash: ['b'.repeat(64)] }]) {
     assert.deepEqual(validatePush({ docs: [media(bad)] }), { ok: false, error: 'bad-request' }, JSON.stringify(bad));
   }
 });
