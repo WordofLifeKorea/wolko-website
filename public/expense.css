@@ -1498,7 +1498,8 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 @media (prefers-reduced-motion: reduce) { .ex-scanspin { animation: none; } }
 .ex-scanmain { flex: 1 1 200px; min-width: 0; display: flex; align-items: baseline; gap: 2px 6px; flex-wrap: wrap; word-break: keep-all; }
 .ex-scantext { min-width: 0; }
-.ex-scandup { color: #a1452b; font-weight: 700; cursor: help; }
+.ex-scandup { padding: 0; border: 0; background: none; color: #a1452b; font: inherit; font-weight: 700; text-align: left; text-decoration: underline; text-decoration-color: #e2b4a6; text-underline-offset: 3px; cursor: pointer; }
+.ex-scandup-all { flex: 1 1 100%; color: #8c3a22; overflow-wrap: anywhere; word-break: keep-all; }
 .ex-scanok { flex: none; height: 28px; padding: 0 12px; border: 1px solid var(--border, #d6dee2); border-radius: var(--ws-radius-sm, 8px); background: #fff; color: var(--blue, #0f5e78); font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
 .ex-scanok:hover { background: #f1f6f8; }
 .ex-scanline.is-failed .ex-scantext { flex: 1 1 0; }

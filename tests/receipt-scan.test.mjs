@@ -127,7 +127,7 @@ test('중복 의심: 날짜 · 금액 · 통화가 같은 항목(이번 리포�
   const rows = [{ when: '2026-11-17', amount: '45200', currency: 'KRW' }, { when: '2026-11-17', amount: '45200', currency: 'KRW' }, { when: '2026-11-17', amount: '45200', currency: 'USD' }, { when: '2026-11-18', amount: '45200', currency: 'KRW' }];
   const past = [{ reportId: 'old', when: '2026-11-17', amount: 45200, currency: 'KRW', date: '2026-11-20', title: '11월 전도' }, { reportId: 'editing', when: '2026-11-17', amount: 45200, currency: 'KRW', date: '2026-11-21', title: '지금 고치는 것' }];
   const { duplicatesOf, sameMoney } = make({ rows, editingId: 'editing' }, past, t);
-  assert.deepEqual(duplicatesOf(rows[0]), ['이번 리포트 2번 항목', '2026-11-20에 낸 리포트「11월 전도」'], '통화 · 날짜가 다르면 아니고, 지금 고치는 리포트는 뺀다');
+  assert.deepEqual(duplicatesOf(rows[0]), ['2026-11-20에 낸 리포트「11월 전도」', '이번 리포트 2번 항목'], '이미 낸 리포트가 먼저, 통화 · 날짜가 다르면 아니고, 지금 고치는 리포트는 뺀다');
   assert.deepEqual(duplicatesOf(rows[3]), []);
   assert.equal(sameMoney({ when: '2026-11-17', amount: '' }, { when: '2026-11-17', amount: '' }), false, '금액이 없으면 중복이 아니다');
   assert.match(src, /const dups = duplicatesOf\(r\);/);

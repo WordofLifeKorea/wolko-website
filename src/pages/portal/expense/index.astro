@@ -18,7 +18,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/expense.css?v=150">
+  <link rel="stylesheet" href="/expense.css?v=151">
   <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=18">
@@ -439,8 +439,9 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
     /** 이 항목과 날짜 · 금액이 같은 항목 이름들 — 이번 리포트는 지금 값으로 바로 비교하고, 예전 리포트는 읽을 때 찾아 둔 것 */
     function duplicatesOf(r, full) {
       const out = [];
-      form.rows.forEach((x, k) => { if (x !== r && sameMoney(r, x)) out.push(t('dupInForm', k + 1)); });
+      // 이미 낸 리포트와 같은 것(이중 청구)이 더 중요하니 먼저
       (pastRows || []).forEach(p => { if (p.reportId !== form.editingId && sameMoney(r, p)) out.push(t(full ? 'dupPastFull' : 'dupPast', p.date, p.title, p.rejected)); });
+      form.rows.forEach((x, k) => { if (x !== r && sameMoney(r, x)) out.push(t('dupInForm', k + 1)); });
       return [...new Set(out)];
     }
 
@@ -466,8 +467,11 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
       if (s.state === 'check') {
         const dups = duplicatesOf(r);
         // 작은 글씨 한 줄 + 확인 — 중복이면 같은 줄에 짧게(첫 곳 + 외 n건, 전체는 말풍선)
-        const dupHtml = dups.length ? `<span class="ex-scandup" title="${esc(t('dupLead') + ': ' + duplicatesOf(r, true).join(', '))}">· ${esc(t('dupShort', dups[0], dups.length - 1))}</span>` : '';
-        return `<div class="ex-scanline is-check${dups.length ? ' has-dup' : ''}"><span class="ex-scanmain"><span class="ex-scantext">${esc(t('scanCheck'))}</span>${dupHtml}</span><button type="button" class="ex-scanok" data-act="scan-ok" data-i="${i}">${esc(t('scanOk'))}</button></div>`;
+        // 짧은 문구를 누르면(휴대폰 포함) 바로 아래에 전체 목록 — 화면 읽기 프로그램에는 전체 목록을 이름으로
+        const full = dups.length ? t('dupLead') + ': ' + duplicatesOf(r, true).join(', ') : '';
+        const dupHtml = dups.length ? `<button type="button" class="ex-scandup" data-act="scan-dup" data-i="${i}" aria-expanded="${s.open ? 'true' : 'false'}" aria-label="${esc(full)}">${esc(t('dupShort', dups[0], dups.length - 1))}</button>` : '';
+        const allHtml = dups.length && s.open ? `<span class="ex-scandup-all">${esc(full)}</span>` : '';
+        return `<div class="ex-scanline is-check${dups.length ? ' has-dup' : ''}"><span class="ex-scanmain"><span class="ex-scantext">${esc(t('scanCheck'))}</span>${dupHtml}</span><button type="button" class="ex-scanok" data-act="scan-ok" data-i="${i}">${esc(t('scanOk'))}</button>${allHtml}</div>`;
       }
       if (s.state === 'failed') return `<div class="ex-scanline is-failed"><span class="ex-scantext">${esc(s.text || t(s.msg || 'scanFail'))}</span><button type="button" class="ex-scanx" data-act="scan-ok" data-i="${i}" aria-label="${esc(t('scanDismiss'))}">×</button></div>`;
       return '';
@@ -1697,6 +1701,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
 
       try {
         if (act === 'add-row') { form.rows.push(blankRow(form.rows[form.rows.length - 1])); renderNew(); }
+        else if (act === 'scan-dup') { const r = form.rows[i]; if (r && r.scan) { r.scan.open = !r.scan.open; paintRow(r); } }
         else if (act === 'scan-ok') { const r = form.rows[i]; if (r) { r.scan = null; paintRow(r); scheduleDraft(); } }
         else if (act === 'del-row') {
           const gone = form.rows.splice(i, 1)[0];
