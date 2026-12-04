@@ -34,7 +34,7 @@
       hint: 'Fill in the devotion or the announcements (or both). "## Title" is a subheading, "- " a list item, "- [ ] " a to-do. Add (?) after a name you are not sure of. Put the Korean version under 한국어.',
       formLang: 'Language', formLangKo: '한국어', formLangEn: 'English', enMissing: 'No English version yet; showing Korean.', koMissing: 'No Korean version yet; showing English.',
       post: 'Post', save: 'Save', posting: 'Saving…', cancel: 'Cancel', edit: 'Edit', del: 'Delete', delConfirm: 'Delete these meeting notes?',
-      searchPh: 'Search by date, name, scripture or text', filterGroup: 'Filter', fAll: 'All', tabDev: 'Devotions', tabNotes: 'Announcements · prayer', discard: 'What you typed will be lost. Close the form?',
+      searchPh: 'Search by date, name, scripture or text', filterGroup: 'Filter', fAll: 'All', tabDev: 'Devotions', tabNotes: 'Announcements · Prayer', discard: 'What you typed will be lost. Close the form?',
       empty: 'No meeting notes yet.', noMatch: 'No meeting notes match.', needBody: 'Please fill in the devotion or the meeting notes.',
       sessionEnd: 'Your session ended. Please sign in again.', failed: 'Could not load.',
       devotion: 'Devotion', meeting: 'Announcements · Prayer', edited: 'edited',
@@ -144,7 +144,7 @@
   /** 올린 기록의 디보션 부분 */
   function postDevotion(p) {
     var speaker = P(p, 'speaker'), title = P(p, 'title');
-    return noteHtml(missingNote(p, DEV_KEYS))
+    return noteHtml(missingNote(p, ['body']) || missingNote(p, DEV_KEYS))   // 제목만 영어로 쓰고 내용은 한국어인 경우도 안내
       + (title || speaker ? '<p class="dv-ptitle dv-ptitle-lead">' + esc(title) + (speaker ? '<span class="dv-speaker-inline">' + esc(speaker) + '</span>' : '') + '</p>' : '')
       + verseHtml(P(p, 'verseRef'), P(p, 'verseText')) + rich(P(p, 'body'));
   }
