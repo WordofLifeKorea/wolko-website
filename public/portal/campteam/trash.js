@@ -13,7 +13,7 @@
     $('trList').innerHTML = r.items.length ? r.items.map(function (x) { return '<div class="row"><div>' + esc(x.label) + '<small>' + esc(x.sub || '') + ' · ' + esc(CT.t('deletedAt')) + ' ' + esc((x.deletedAt || '').slice(0, 16).replace('T', ' ')) + (x.deletedBy ? ' · ' + esc(CT.t('by')) + ' ' + esc(x.deletedBy) : '') + '</small></div><button class="btn sm pri" data-id="' + esc(x.id) + '">' + esc(CT.t('restore')) + '</button></div>'; }).join('') : '<div class="empty">' + esc(CT.t('trEmpty')) + '</div>';
   }
   CT.boot(async function () {
-    try { await loadCounts(); if (kind) await loadList(); } catch (e) { $('main').insertAdjacentHTML('afterbegin', '<div class="err">' + esc(e.status === 403 ? CT.t('loadFail') + ' (403)' : e.message) + '</div>'); return; }
+    try { await loadCounts(); if (kind) await loadList(); } catch (e) { if (e.status === 403) { CT.denied(); return; } $('main').insertAdjacentHTML('afterbegin', '<div class="err">' + esc(e.message) + '</div>'); return; }
     CT.applyI18n();
     $('trTabs').onclick = async function (e) { var b = e.target.closest('[data-k]'); if (!b) return; kind = b.dataset.k; await loadCounts(); await loadList(); };
     $('trList').onclick = async function (e) { var b = e.target.closest('[data-id]'); if (!b || !confirm(CT.t('confirmRestore'))) return; try { await CT.api('/api/campteam/trash', { method: 'POST', body: { kind: kind, id: b.dataset.id } }); await loadCounts(); await loadList(); } catch (err) { alert(err.message); } };

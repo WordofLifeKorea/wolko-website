@@ -307,7 +307,7 @@
   try { var cc = JSON.parse(sessionStorage.getItem('ct-c-tasks') || 'null'); if (cc && cc.k === CT.token().slice(-10) && cc.types && cc.tasks) { S.types = cc.types; fillFilters(); S.tasks = cc.tasks; S.perms = cc.tasks.perms; renderTasks(); $('tlist').classList.add('is-stale'); } } catch (e) { /* 무시 */ }
   CT.boot(async function () {
     loadPeople(); loadOwners();
-    try { S.types = (await CT.api('/api/campteam/camps')).types; fillFilters(); await loadTasks(); } catch (e) { $('main').insertAdjacentHTML('afterbegin', '<div class="err">' + esc(e.message) + '</div>'); return; }
+    try { S.types = (await CT.api('/api/campteam/camps')).types; fillFilters(); await loadTasks(); } catch (e) { if (e.status === 403) { CT.denied(e.message); return; } $('main').insertAdjacentHTML('afterbegin', '<div class="err">' + esc(e.message) + '</div>'); return; }
     CT.applyI18n(); fillFilters();
     var up = new URLSearchParams(location.search); if (up.get('open')) { openById(up.get('open')); } if (up.get('campId') || up.get('flag')) { if (up.get('campId')) $('tcamp').value = up.get('campId'); S.flag = up.get('flag') || ''; await loadTasks(); }
     var timer; $('tq').oninput = function () { clearTimeout(timer); timer = setTimeout(function () { S.page = 1; S.keep.clear(); loadTasks(); }, 250); };

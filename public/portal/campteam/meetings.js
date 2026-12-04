@@ -291,7 +291,7 @@
     refresh();
   }
   CT.boot(async function () {
-    try { S.types = (await CT.api('/api/campteam/camps')).types; fillSelects(); await loadMeetings(); } catch (e) { $('main').insertAdjacentHTML('afterbegin', '<div class="err">' + esc(e.message) + '</div>'); return; }
+    try { S.types = (await CT.api('/api/campteam/camps')).types; fillSelects(); await loadMeetings(); } catch (e) { if (e.status === 403) { CT.denied(e.message); return; } $('main').insertAdjacentHTML('afterbegin', '<div class="err">' + esc(e.message) + '</div>'); return; }
     CT.applyI18n(); fillSelects(); renderMeetings();
     var up = new URLSearchParams(location.search), open = up.get('open'); if (up.get('campId')) { $('mcamp').value = up.get('campId'); await loadMeetings(); } if (open) showDetail(open);
     var timer; $('mq').oninput = function () { clearTimeout(timer); timer = setTimeout(loadMeetings, 250); }; ['mcamp', 'mstatus', 'mfrom'].forEach(function (id) { $(id).onchange = loadMeetings; }); $('mgroup').onchange = renderMeetings;

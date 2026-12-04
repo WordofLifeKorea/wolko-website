@@ -62,7 +62,7 @@
   var addInfo = null;
 
   CT.boot(async function (me) {
-    if (!me.perms.manageMembers) { $('main').innerHTML = '<div class="err">' + esc(CT.t('loadFail')) + ' (403)</div>'; return; }
+    if (!me.perms.manageMembers) { CT.denied(); return; }
     try { await load(); } catch (e) { $('main').insertAdjacentHTML('afterbegin', '<div class="err">' + esc(e.message) + '</div>'); return; }
     CT.applyI18n(); addPerm(); $('roleSel').onchange = addPerm;
     $('rows').addEventListener('click', async function (e) {

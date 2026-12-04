@@ -105,6 +105,12 @@
     return '<a href="/portal/campteam/camps/">' + CT.esc(CT.t('ctAll')) + '</a>' + t.map(function (x) { return '<a href="' + x[1] + '"' + (x[0] === on ? ' class="on" aria-current="page"' : '') + '>' + CT.esc(CT.t(x[2])) + '</a>'; }).join('');
   };
 
+  /** 화면 전체를 볼 권한이 없을 때: 사용법·탭·버튼은 치우고 안내 한 줄과 홈 가기만 남긴다 */
+  CT.addDict({ ko: { noPerm: '이 화면을 볼 권한이 없어요. 필요하면 관리자에게 요청해 주세요.', noPermHome: '홈으로' }, en: { noPerm: 'You do not have access to this page. Ask an admin if you need it.', noPermHome: 'Go home' } });
+  CT.denied = function (msg) {
+    document.getElementById('main').innerHTML = '<div class="card" style="max-width:560px;margin:40px auto;text-align:center;padding:28px"><p style="margin:0 0 16px;font-size:15px">' + CT.esc(msg || CT.t('noPerm')) + '</p><a class="btn pri" href="/portal/campteam/">' + CT.esc(CT.t('noPermHome')) + '</a></div>';
+  };
+
   CT.roleLabel = function (r) { return CT.t('role' + (r || 'viewer')); };
   CT.fmtDate = function (d) { return d ? d.slice(5).replace('-', '/') : ''; };
   CT.won = function (n) { return '₩' + Number(n || 0).toLocaleString('ko-KR'); };

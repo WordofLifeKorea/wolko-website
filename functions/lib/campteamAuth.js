@@ -72,7 +72,9 @@ const levelOf = (perms, area) => (perms && perms.areas && perms.areas[area]) || 
 export const canView = (perms, area) => RANK[levelOf(perms, area)] >= 1;
 export const canWrite = (perms, area) => levelOf(perms, area) === 'edit';
 /** 이 항목을 못 보면 돌려줄 403 응답(볼 수 있으면 null) */
-export const denyView = (perms, area, what = '이 내용') => (canView(perms, area) ? null : json({ error: `${what}을(를) 볼 권한이 없어요. 관리자에게 요청해 주세요.`, code: 'forbidden' }, 403));
+/** 받침에 맞는 목적격 조사(을/를). 한글로 끝나지 않으면(영문·숫자) 「을(를)」 */
+export const eulReul = (w) => { const c = String(w).trim().slice(-1).charCodeAt(0) - 0xac00; return c >= 0 && c <= 11171 ? (c % 28 ? '을' : '를') : '을(를)'; };
+export const denyView = (perms, area, what = '이 내용') => (canView(perms, area) ? null : json({ error: `${what}${eulReul(what)} 볼 권한이 없어요. 관리자에게 요청해 주세요.`, code: 'forbidden' }, 403));
 
 /** 파일을 만들고 고칠 수 있는지: 금액 자료(restricted)는 금액 권한, 그 밖에는 일반 작성 권한 */
 export const canWriteFile = (perms, restricted) => restricted ? perms.moneyWrite : canWrite(perms, 'files');
