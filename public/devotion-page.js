@@ -10,7 +10,7 @@
       docTitle: '디보션 · 모임 기록 — WOLKO', pageTitle: '디보션 · 모임 기록', loading: '불러오는 중…',
       intro: '스태프 모임의 디보션과 광고 · 기도제목을 날짜별로 모아 봐요.',
       loginTitle: '포탈 로그인', loginHelp: 'WOLKO 포탈 계정으로 로그인해 주세요.', email: '이메일', password: '비밀번호', loginBtn: '로그인하고 계속하기', loginFail: '로그인하지 못했어요.',
-      listTitle: function (n) { return '모임 기록 (' + n + ')'; }, newBtn: '기록 올리기', formNew: '새 모임 기록', formEdit: '모임 기록 고치기',
+      listTitle: function (n) { return '모임 기록 (' + n + ')'; }, listTitleBare: '모임 기록', newBtn: '기록 올리기', formNew: '새 모임 기록', formEdit: '모임 기록 고치기',
       fDate: '모임 날짜', fSpeaker: '디보션 전한 사람', fTitle: '디보션 제목', fVerseRef: '본문 말씀', fVerseText: '말씀 구절 (선택)', fBody: '디보션 내용', fNotes: '모임 기록 (광고 · 일정 · 기도제목 · 감사 제목)',
       verseRefPh: '예: 시편 144:3', bodyPh: '디보션에서 나눈 말씀과 요점을 적어 주세요.', notesPh: '광고, 일정, 기도제목, 감사 제목을 적어 주세요.',
       hint: '디보션 내용이나 모임 기록 중 하나는 적어 주세요. 줄을 바꾸면 그대로 보여요. 올린 기록은 내가 올린 것만 고치고 지울 수 있어요.',
@@ -26,7 +26,7 @@
       docTitle: 'Devotions & Notes — WOLKO', pageTitle: 'Devotions & Notes', loading: 'Loading…',
       intro: 'Devotions, announcements and prayer requests from staff meetings, by date.',
       loginTitle: 'Portal sign-in', loginHelp: 'Please sign in with your WOLKO portal account.', email: 'Email', password: 'Password', loginBtn: 'Sign in and continue', loginFail: 'Could not sign in.',
-      listTitle: function (n) { return 'Meeting notes (' + n + ')'; }, newBtn: 'Add notes', formNew: 'New meeting notes', formEdit: 'Edit meeting notes',
+      listTitle: function (n) { return 'Meeting notes (' + n + ')'; }, listTitleBare: 'Meeting notes', newBtn: 'Add notes', formNew: 'New meeting notes', formEdit: 'Edit meeting notes',
       fDate: 'Meeting date', fSpeaker: 'Devotion by', fTitle: 'Devotion title', fVerseRef: 'Scripture', fVerseText: 'Verse text (optional)', fBody: 'Devotion', fNotes: 'Meeting notes (announcements, dates, prayer, praise)',
       verseRefPh: 'e.g. Psalm 144:3', bodyPh: 'What was shared in the devotion, and its main points.', notesPh: 'Announcements, dates, prayer requests and praises.',
       hint: 'Fill in the devotion or the meeting notes (or both). Line breaks are kept. You can only edit or delete notes you posted.',
@@ -64,7 +64,7 @@
     return t('date', y, m, d, I18N[lang].weekday[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]);
   }
 
-  var data = { devotions: [], total: 0 }, filter = 'all', query = '', openIds = null, editingId = null;
+  var data = { devotions: [], total: 0 }, filter = 'all', query = '', openIds = null, editingId = null, loadError = '';
 
   /** 찾기용 글 — 정리본은 두 언어를 모두 넣어, 어느 언어로 찾아도 걸리게 */
   function haystack(x) {
@@ -119,7 +119,7 @@
 
   function render() {
     applyText();
-    $('listTitle').textContent = t('listTitle', data.total);
+    $('listTitle').textContent = loadError ? t('listTitleBare') : t('listTitle', data.total);
     document.querySelectorAll('.dv-filter button').forEach(function (b) { var on = b.dataset.filter === filter; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     var q = query.trim().toLowerCase();
     var list = data.devotions.filter(function (x) { return (filter !== 'mine' || x.mine) && (!q || haystack(x).indexOf(q) >= 0); });
@@ -133,7 +133,7 @@
         + '</summary><div class="dv-body">' + (x.kind === 'record' ? recordBody(x) : postBody(x)) + '</div></details>';
     }).join('');
     $('dvEmpty').hidden = list.length > 0;
-    $('dvEmpty').textContent = data.devotions.length ? t('noMatch') : t('empty');
+    $('dvEmpty').textContent = loadError || (data.devotions.length ? t('noMatch') : t('empty'));
   }
 
   async function api(method, url, body) {
@@ -143,10 +143,11 @@
     if (!res.ok) throw new Error(out.error || t('failed'));
     return out;
   }
-  function take(out) { data = { devotions: out.devotions || [], total: out.total || 0 }; }
+  function take(out) { data = { devotions: out.devotions || [], total: out.total || 0 }; loadError = ''; }
   async function load() {
     try { take(await api('GET', API)); show('app'); render(); }
-    catch (e) { if ($('loginPanel').hidden) { show('app'); $('dvList').innerHTML = ''; $('dvEmpty').hidden = false; $('dvEmpty').textContent = e.message; } }
+    // 못 불러오면 개수 없는 제목과 오류 문구를 그대로 둔다(언어를 바꿔도 "(0)" 이나 "기록 없음" 으로 덮지 않는다)
+    catch (e) { if ($('loginPanel').hidden) { loadError = e.message; show('app'); render(); } }
   }
 
   /* 올리기 · 고치기 양식 */

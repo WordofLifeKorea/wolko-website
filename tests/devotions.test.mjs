@@ -122,4 +122,6 @@ test('디보션 페이지: 메뉴 · 포탈 홈 · 접근 목록에 같은 주�
   const page = readFileSync(new URL('../src/pages/portal/devotion/index.astro', import.meta.url), 'utf8');
   assert.match(page, /devotion-page\.js\?v=\d+/); assert.match(page, /devotion-page\.css\?v=\d+/);
   assert.doesNotMatch(page, /fonts\.googleapis\.com/, '글꼴은 wolko-site.css 의 Pretendard · G마켓 산스만 쓴다');
+  // 개수가 들어가는 제목(listTitle 은 함수)에 data-t 를 붙이면 applyText 가 개수 없이 그려 "모임 기록 (undefined)" 가 된다
+  assert.doesNotMatch(page, /id="listTitle"[^>]*data-t=/, '목록 제목은 render() 만 그린다');
 });
