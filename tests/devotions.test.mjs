@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import * as api from '../functions/api/portal/devotions.js';
-import { parseDevotionInput, devotionBoard, DEVOTIONS_KEY, DAILY_LIMIT, LIMITS } from '../functions/lib/devotions.js';
+import { parseDevotionInput, devotionBoard, retryPendingDevotions, DEVOTIONS_KEY, DAILY_LIMIT, LIMITS } from '../functions/lib/devotions.js';
 import { DEVOTION_ARCHIVE } from '../functions/lib/devotionArchive.js';
 import { createHubSessionToken } from '../functions/lib/hubAccounts.js';
 
@@ -12,11 +12,11 @@ function setup() {
   const CAMP_KV = { async get(k, t) { const v = store.get(k); return v == null ? null : (t === 'json' ? JSON.parse(v) : v); }, async put(k, v) { store.set(k, v); }, async delete(k) { store.delete(k); } };
   const env = { CAMP_KV, ADMIN_PASSWORD: 'secret' };
   const acc = (email, role = 'counselor', name = '') => store.set(`hub:account:${email}`, JSON.stringify({ email, name: name || email, role, status: 'approved' }));
-  const call = async (method, who, { query = '', body } = {}) => {
+  const call = async (method, who, { query = '', body, waitUntil } = {}) => {
     const headers = { 'Content-Type': 'application/json' };
     if (who) headers.Authorization = 'Bearer ' + await createHubSessionToken('secret', who[0], who[1]);
     const request = new Request(`https://t.co/api/portal/devotions${query}`, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
-    const res = await { GET: api.onRequestGet, POST: api.onRequestPost, DELETE: api.onRequestDelete }[method]({ env, request });
+    const res = await { GET: api.onRequestGet, POST: api.onRequestPost, DELETE: api.onRequestDelete }[method]({ env, request, ...(waitUntil ? { waitUntil } : {}) });
     return { status: res.status, ...(await res.json()) };
   };
   return { store, env, acc, call };
@@ -157,4 +157,123 @@ test('정리본은 말하듯이가 아니라 정보로 정리한다(해요체로
     const texts = [r.intro, r.closing, ...r.points.map(p => p.text)].map(v => v.ko);
     for (const tx of texts) assert.doesNotMatch(tx, /(어요|에요|예요|해요)[.\s]*$/m, `해요체 문장: ${tx.slice(0, 30)}`);
   }
+});
+
+// ── 모임 기록 → 첫 화면 공지 · 기도제목 반영 (functions/lib/meetingSync.js) ──
+const MEET = { date: '2026-12-02', notes: '## 광고\n- 수련회 신청\n## 일정\n- 12/9(화) 운영위원회\n## 기도제목\n- 제주 캠프\n- 건강' };
+const notices = t => JSON.parse(t.store.get('portal:notices') || '[]');
+const prayers = t => JSON.parse(t.store.get('portal:prayers') || '[]');
+function meetSetup() {
+  const t = setup(); t.acc(anna[0], 'counselor', 'Anna Lee'); t.acc(admin[0], 'admin', 'Admin');
+  t.store.set('portal:notices', JSON.stringify([{ id: 'pinA', title: '고정', body: 'x', pinned: true, campus: 'wolko', weekStart: '2026-11-23' }, { id: 'B', body: 'y', campus: 'wolko', weekStart: '2026-11-30' }]));
+  return t;
+}
+
+test('공지 권한 있는 사람의 최근 모임 기록은 고정 안 된 공지를 교체하고 고정 공지는 남긴다', async () => {
+  const t = meetSetup();
+  const r = await t.call('POST', admin, { body: MEET });
+  assert.equal(r.status, 201);
+  assert.deepEqual(r.sync, { notices: 2, prayers: 'added' });
+  const n = notices(t);
+  assert.deepEqual(n.map(x => x.id === 'pinA' ? 'pinA' : x.title), ['광고', '일정', 'pinA']);
+  assert.equal(n[0].by, '스태프 모임');
+  const p = prayers(t);
+  assert.equal(p.length, 1);
+  assert.equal(p[0].name, '스태프 모임');
+  assert.equal(p[0].owner, undefined);
+  assert.equal(p[0].title, '12월 2일 스태프 모임 기도제목');
+});
+
+test('일반 스태프 기록은 공지를 건드리지 않고 기도제목만 더한다', async () => {
+  const t = meetSetup();
+  const r = await t.call('POST', anna, { body: MEET });
+  assert.deepEqual(r.sync, { notices: 0, prayers: 'added' });
+  assert.deepEqual(notices(t).map(x => x.id), ['pinA', 'B']);
+  assert.equal(prayers(t).length, 1);
+});
+
+test('지난 날짜 기록은 공지를 바꾸지 않는다', async () => {
+  const t = meetSetup();
+  await t.call('POST', admin, { body: MEET });
+  const r = await t.call('POST', admin, { body: { ...MEET, date: '2026-11-25', notes: '## 광고\n- 옛 광고\n## 기도\n- 옛 기도' } });
+  assert.equal(r.sync.notices, 0);
+  assert.deepEqual(notices(t).map(x => x.title || x.id), ['광고', '일정', '고정']);
+  assert.equal(prayers(t).length, 2, '지난 모임 기도제목도 남긴다');
+});
+
+test('고쳐도 기도제목은 하나 · 두 번째 고침은 공지판을 다시 비우지 않는다', async () => {
+  const t = meetSetup();
+  const { id } = await t.call('POST', admin, { body: MEET });
+  const ps = prayers(t); ps[0].prayedBy = ['x']; t.store.set('portal:prayers', JSON.stringify(ps));
+  t.store.set('portal:notices', JSON.stringify([{ id: 'C', body: '따로 올린 공지', campus: 'wolko', weekStart: '2026-11-30' }, ...notices(t)]));
+  const r = await t.call('POST', admin, { body: { action: 'edit', id, ...MEET, notes: MEET.notes.replace('수련회 신청', '수련회 마감') } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.sync, { notices: 2, prayers: 'updated' });
+  const n = notices(t);
+  assert.ok(n.some(x => x.id === 'C'), '따로 올린 공지는 남는다');
+  assert.equal(n.filter(x => x.source?.devotionId === id).length, 2);
+  assert.equal(n.find(x => x.title === '광고').body, '- 수련회 마감');
+  const p = prayers(t);
+  assert.equal(p.length, 1);
+  assert.deepEqual(p[0].prayedBy, ['x']);
+});
+
+test('제주 기록은 평택 공지를 건드리지 않는다', async () => {
+  const t = meetSetup();
+  t.store.set('hub:account:' + admin[0], JSON.stringify({ email: admin[0], name: 'Admin', role: 'admin', status: 'approved', campus: 'jeju' }));   // 관리자 권한은 이메일 목록으로 정해진다 — 소속만 제주로
+  t.store.set('portal:notices', JSON.stringify([...notices(t), { id: 'J', body: 'z', campus: 'jeju', weekStart: '2026-11-30' }, { id: 'ALL', body: 'a', campus: 'all', weekStart: '2026-11-30' }]));
+  const r = await t.call('POST', admin, { body: MEET });
+  assert.equal(r.sync.notices, 2);
+  const n = notices(t);
+  assert.deepEqual(n.filter(x => !x.source).map(x => x.id), ['pinA', 'B']);
+  assert.ok(n.filter(x => x.source).every(x => x.campus === 'jeju'));
+});
+
+test('지우면 그 기록에서 나온 공지 · 기도제목만 지운다', async () => {
+  const t = meetSetup();
+  const { id } = await t.call('POST', admin, { body: MEET });
+  await t.call('POST', anna, { body: { ...MEET, notes: '## 기도\n- 안나 기도' } });
+  const r = await t.call('DELETE', admin, { query: '?id=' + id });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.sync, { notices: 2, prayers: 'removed' });
+  assert.deepEqual(notices(t).map(x => x.id), ['pinA']);
+  assert.equal(prayers(t).length, 1);
+});
+
+test('반영 실패해도 저장은 성공', async () => {
+  const t = meetSetup();
+  const put = t.env.CAMP_KV.put;
+  t.env.CAMP_KV.put = async (k, v) => { if (k === 'portal:notices') throw new Error('kv down'); return put(k, v); };
+  const r = await t.call('POST', admin, { body: MEET });
+  assert.equal(r.status, 201);
+  assert.ok(r.sync.error);
+  assert.equal(posts(r).length, 1);
+});
+
+test('번역 키가 없으면 다른 쪽은 비고 trPending, GET 이 waitUntil 로 다시 시도한다', async () => {
+  const t = meetSetup();
+  await t.call('POST', admin, { body: MEET });
+  const saved = JSON.parse(t.store.get(DEVOTIONS_KEY))[0];
+  assert.deepEqual(saved.trPending, { en: ['notes'], ko: [] });
+  assert.equal(saved.en, undefined);
+  const bg = [];
+  const r = await t.call('GET', anna, { waitUntil: p => bg.push(p) });
+  assert.equal(posts(r)[0].trPending, true);
+  assert.equal(bg.length, 1);
+  await Promise.allSettled(bg);
+  // 키와 가짜 번역기로 다시 시도 → 영어판이 채워지고 기도제목 · 공지에 번역이 붙는다
+  t.env.ANTHROPIC_API_KEY = 'k';
+  const sse = text => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'content_block_delta', delta: { type: 'text_delta', text } })}\n\n`)); c.close(); } }), { status: 200 });
+  const fetchImpl = async () => sse(JSON.stringify({ notes: '## Announcements\n- Retreat\n## Schedule\n- 12/9 board\n## Prayer\n- Jeju camp\n- Health' }));
+  assert.equal(await retryPendingDevotions(t.env, { fetchImpl }), 0, '방금 실패한 기록은 10분 동안 다시 시도하지 않는다');
+  assert.equal(await retryPendingDevotions(t.env, { fetchImpl, now: Date.now() + 601000 }), 1);
+  const after = JSON.parse(t.store.get(DEVOTIONS_KEY))[0];
+  assert.equal(after.trPending, undefined);
+  assert.match(after.en.notes, /Announcements/);
+  assert.deepEqual(after.auto, { en: ['notes'], ko: [] });
+  assert.equal(prayers(t)[0].tr.text, '- Jeju camp\n- Health');
+  assert.equal(notices(t).find(x => x.title === '광고').tr.title, 'Announcements', '이미 반영된 기록이라 자기 공지에 번역을 붙인다');
+  assert.deepEqual(notices(t).map(x => x.id === 'pinA' ? 'pinA' : x.title), ['광고', '일정', 'pinA']);
+  const v = posts(await t.call('GET', anna))[0];
+  assert.deepEqual(v.auto, { en: ['notes'], ko: [] });
 });

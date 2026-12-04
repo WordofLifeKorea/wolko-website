@@ -2,10 +2,15 @@
  * 디보션 · 스태프 모임 기록 — 포탈에 로그인한 스태프는 누구나 모임 기록(디보션 + 광고 · 기도제목, 한국어 · 영어)을 올리고, 자기가 올린 것만 고치고 지운다.
  * 화면에는 올린 사람을 보여 주지 않는다(녹음을 정리해 올리는 사람이 한 명이라). 이름은 고치기 권한 확인용 표식(owner)과 함께 저장만 한다.
  * 녹음을 받아 정리한 기록(devotionArchive.js)은 코드에 들어 있어 화면에서 고칠 수 없고, 스태프가 올린 글과 날짜순으로 함께 보인다.
+ * 저장할 때 한/영 한쪽만 고친 칸은 다른 쪽을 자동 번역하고(devotionTranslate.js), 광고 · 기도제목을 첫 화면 공지 · 기도제목에 반영한다(meetingSync.js).
  * KV: portal:devotions (배열, 최대 200개 — 넘으면 가장 오래된 것부터 정리). 목록을 한 번에 읽고 쓰므로 글 길이와 개수를 작게 둔다(가득 차도 약 2MB). 올린 사람은 서버 비밀값으로 만든 표식(owner)으로만 저장한다.
  */
 import { anonHex } from './gospelStats.js';
 import { DEVOTION_ARCHIVE } from './devotionArchive.js';
+import { applyAutoTranslation } from './devotionTranslate.js';
+import { syncMeeting, unsyncMeeting } from './meetingSync.js';
+import { canPostNotices } from './portalDashboard.js';
+import { campusOf } from './campus.js';
 
 export const DEVOTIONS_KEY = 'portal:devotions';
 export const MAX_DEVOTIONS = 200;
@@ -52,7 +57,7 @@ export function viewPost(d, owner) {
   const mine = !!owner && d.owner === owner;
   return {
     kind: 'post', id: d.id, date: d.date, title: d.title || '', speaker: d.speaker || '', verseRef: d.verseRef || '', verseText: d.verseText || '',
-    body: d.body || '', notes: d.notes || '', en: d.en || null, createdAt: d.createdAt, editedAt: d.editedAt || '', mine, canEdit: mine, canDelete: mine,
+    body: d.body || '', notes: d.notes || '', en: d.en || null, auto: d.auto || null, trPending: !!d.trPending, createdAt: d.createdAt, editedAt: d.editedAt || '', mine, canEdit: mine, canDelete: mine,
   };
 }
 const viewRecord = r => ({ kind: 'record', ...r, mine: false, canEdit: false, canDelete: false });
@@ -67,21 +72,39 @@ export async function devotionBoard(env, session, { archive = DEVOTION_ARCHIVE }
   return { devotions: all, total: all.length };
 }
 
-export async function addDevotion(env, session, body, now = Date.now()) {
+export async function addDevotion(env, session, body, now = Date.now(), { fetchImpl } = {}) {
   const parsed = parseDevotionInput(body, kstDay(now));
   if (parsed.error) return { error: parsed.error, status: 400 };
   const owner = await devotionOwner(env, session.email);
   const list = await readDevotions(env);
   const todays = list.filter(d => d.owner === owner && kstDay(Date.parse(d.createdAt)) === kstDay(now)).length;
   if (todays >= DAILY_LIMIT) return { error: `모임 기록은 하루에 ${DAILY_LIMIT}개까지 올릴 수 있어요.`, status: 429 };
-  const { en, ...ko } = parsed.value;
-  const item = { id: crypto.randomUUID(), ...ko, ...(en ? { en } : {}), name: nameOf(session), owner, createdAt: new Date(now).toISOString() };
-  await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify([item, ...list].slice(0, MAX_DEVOTIONS)));
-  return { item };
+  const { en, ...ko } = await applyAutoTranslation(env, null, parsed.value, { fetchImpl, limits: LIMITS });
+  const item = { id: crypto.randomUUID(), ...ko, ...(en ? { en } : {}), campus: await campusOf(env, session), name: nameOf(session), owner, createdAt: new Date(now).toISOString() };
+  const next = [item, ...list].slice(0, MAX_DEVOTIONS);
+  await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(next));
+  return { item, sync: await syncAfterSave(env, session, item, next, now) };
+}
+
+/** 저장한 기록을 첫 화면에 반영 — 공지판을 처음 비웠으면 그 사실(boardReplaced)을 기록에 남겨 다시 저장한다 */
+async function syncAfterSave(env, session, item, list, now) {
+  const { boardReplaced, ...sync } = await syncMeeting(env, { item, list, canReplace: canPostNotices(session), byEmail: session?.email || '', now });
+  if (boardReplaced) {
+    item.boardReplaced = true;
+    try { await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(list)); } catch (error) { console.error('devotion save failed:', error.message); }
+  }
+  return sync;
+}
+
+/** 번역 결과로 기록을 바꾼다 — 결과에 없는 en · auto · trPending 은 지운다 */
+function assignTranslated(item, value) {
+  Object.assign(item, value);
+  for (const k of ['en', 'auto', 'trPending']) if (value[k] == null) delete item[k];
+  delete item.trTry;
 }
 
 /** 올린 사람 본인만 고친다 */
-export async function editDevotion(env, session, id, body, now = Date.now()) {
+export async function editDevotion(env, session, id, body, now = Date.now(), { fetchImpl } = {}) {
   const parsed = parseDevotionInput(body, kstDay(now));
   if (parsed.error) return { error: parsed.error, status: 400 };
   const owner = await devotionOwner(env, session.email);
@@ -89,10 +112,11 @@ export async function editDevotion(env, session, id, body, now = Date.now()) {
   const item = list.find(d => d.id === id);
   if (!item) return { error: '모임 기록을 찾을 수 없어요.', status: 404 };
   if (item.owner !== owner) return { error: '내가 올린 기록만 고칠 수 있어요.', status: 403 };
-  Object.assign(item, parsed.value, { name: nameOf(session), editedAt: kstDay(now) });
-  if (!item.en) delete item.en;
+  assignTranslated(item, await applyAutoTranslation(env, item, parsed.value, { fetchImpl, limits: LIMITS }));
+  Object.assign(item, { name: nameOf(session), editedAt: kstDay(now) });
+  if (!item.campus) item.campus = await campusOf(env, session);   // 기능이 들어가기 전에 올린 기록
   await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(list));
-  return { ok: true };
+  return { ok: true, sync: await syncAfterSave(env, session, item, list, now) };
 }
 
 /** 올린 사람 본인만 지운다 */
@@ -103,5 +127,24 @@ export async function removeDevotion(env, session, id) {
   if (!item) return { error: '모임 기록을 찾을 수 없어요.', status: 404 };
   if (item.owner !== owner) return { error: '내가 올린 기록만 지울 수 있어요.', status: 403 };
   await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(list.filter(d => d.id !== id)));
-  return { ok: true };
+  return { ok: true, sync: await unsyncMeeting(env, id) };
+}
+
+/** 번역하지 못한 칸(trPending)을 뒤에서 다시 번역한다 — 모임 기록 페이지를 열 때 waitUntil 로 돈다. 실패하면 10분 뒤에 다시.
+ *  채운 기록은 첫 화면도 다시 맞춘다. 올린 사람 세션이 없으므로 공지판을 새로 비우지는 않는다(이미 반영된 기록의 공지만 다시 맞춘다). */
+export async function retryPendingDevotions(env, { now = Date.now(), fetchImpl, limit = 2 } = {}) {
+  const list = await readDevotions(env);
+  const todo = list.filter(d => d.trPending && !(d.trTry && now - d.trTry < 600000)).slice(0, limit);
+  if (!todo.length) return 0;
+  const filled = [];
+  for (const d of todo) {
+    const out = await applyAutoTranslation(env, d, d, { fetchImpl, limits: LIMITS });
+    const before = JSON.stringify(d.trPending);
+    assignTranslated(d, out);
+    if (!d.trPending || JSON.stringify(d.trPending) !== before) filled.push(d);
+    if (d.trPending) d.trTry = now;
+  }
+  await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(list));
+  for (const d of filled) await syncMeeting(env, { item: d, list, canReplace: false, now });
+  return filled.length;
 }
