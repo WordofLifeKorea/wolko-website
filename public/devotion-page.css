@@ -120,3 +120,29 @@ html body .dv-wrap :is(.dv-title, .dv-num, .dv-ptitle, .dv-closing, .dv-form-tit
 .dv-fieldset[hidden] { display: none; }
 .dv-fieldset label small { color: #7d8b92; font-size: 12px; font-weight: 600; }
 
+/* ── 광고 · 기도제목 칸 (소제목마다 한 칸, 넓으면 두 칸씩) ──
+   왼쪽 색 줄 · 앞 점 없이 바탕색으로만 나눈다(AGENTS.md). 칸 제목은 G마켓 산스 굵게. */
+@font-face { font-family: "GmarketSans"; font-weight: 700; font-style: normal; font-display: swap; src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff") format("woff"); }
+.dv-secs { container-type: inline-size; margin: 0 0 4px; }
+.dv-secs-grid { display: grid; gap: 12px; align-items: start; }
+@container (min-width: 640px) { .dv-secs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dv-sec { min-width: 0; padding: 15px 16px; border-radius: var(--ws-radius-sm, 8px); background: #f6f3ef; }
+.dv-sec.is-prayer { background: #fdf0f3; }
+.dv-sec-h { margin: 0 0 10px; color: #8a4a12; font: 700 15.5px/1.35 'GmarketSans', var(--dv-sans); letter-spacing: -.01em; }
+.dv-sec.is-prayer .dv-sec-h { color: #b23a5e; }
+.dv-sec > :last-child { margin-bottom: 0; }
+.dv-sec .dv-ul { padding-left: 18px; }
+.dv-sec .dv-p { margin: 0 0 10px; }
+/* 기도제목: 목록 앞 점 대신 항목 사이 얇은 구분선, 줄 간격 넓게 */
+.dv-sec.is-prayer .dv-ul { padding-left: 0; list-style: none; line-height: 1.75; }
+.dv-sec.is-prayer .dv-ul li { padding: 7px 0; }
+.dv-sec.is-prayer .dv-ul li:first-child { padding-top: 0; }
+.dv-sec.is-prayer .dv-ul li:last-child { padding-bottom: 0; }
+.dv-sec.is-prayer .dv-ul li + li { margin-top: 0; border-top: 1px solid rgba(178, 58, 94, .16); }
+.dv-when { color: #102936; font-weight: 800; }
+/* 자동 번역 표시 · 다른 언어로만 적힌 기록 상자 */
+.dv-auto { margin: 0 0 10px; color: #5f7681; font-size: 11.5px; line-height: 1.4; }
+.dv-other-lang { padding: 14px 16px; border: 1px solid #e6dccf; border-radius: var(--ws-radius-sm, 8px); background: #fff; }
+.dv-other-head { margin: 0 0 12px; color: #5f7681; font: 700 12.5px/1.5 var(--dv-sans); }
+.dv-trhint { margin: 10px 0 0; }
+.dv-sync-note { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--ws-radius-sm, 8px); background: #fff4e5; color: #7a4210; font-size: 13px; line-height: 1.5; }

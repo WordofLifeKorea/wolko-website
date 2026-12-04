@@ -145,7 +145,7 @@ test('화면: 날짜별 한 칸(연도 · 월), 거르기는 전체 · 디보션
   assert.match(js, /function groupsOf\(list\)/); assert.match(js, /dv-year-title/); assert.match(js, /dv-month-title/);
   assert.match(page, /id="formEn"/); assert.match(page, /id="eNotes"/);
   // 정리한 글 그리기: 소제목 · 목록 · 할 일
-  const rich = new Function('esc', 'linkify', js.slice(js.indexOf('  function rich(text)'), js.indexOf('  /** 올린 기록의 칸')) + '; return rich;')(s => String(s).replace(/</g, '&lt;'), s => s);
+  const rich = new Function('esc', 'linkify', js.slice(js.indexOf('  /** 줄 맨 앞이 날짜 꼴'), js.indexOf('  /* 광고 · 기도제목 칸 끝 */')) + '; return rich;')(s => String(s).replace(/</g, '&lt;'), s => s);
   const out = rich('## 할 일\n- [ ] 포스터 — 지은(?)\n- [x] 예약\n## 일정\n- 12/9 회의\n그 밖의 문장');
   assert.match(out, /<h5 class="dv-sub">할 일<\/h5><ul class="dv-todo">/);
   assert.match(out, /<li class="is-done">/);

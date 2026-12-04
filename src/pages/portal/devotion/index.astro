@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" href="/images/WOLKO Circle.png">
   <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
   <link rel="stylesheet" href="/car-log.css?v=21">
-  <link rel="stylesheet" href="/devotion-page.css?v=6">
+  <link rel="stylesheet" href="/devotion-page.css?v=7">
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=18">
   <link rel="stylesheet" href="/wolko-ui.css?v=6">
@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
   <script src="/wolko-customize.js?v=5" defer></script>
   <script src="/wolko-rail.js?v=59" defer></script>
-  <script src="/devotion-page.js?v=6" defer></script>
+  <script src="/devotion-page.js?v=7" defer></script>
   <meta name="theme-color" content="#004f68">
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
 </head>
@@ -64,6 +64,7 @@
           <button type="button" class="dv-new-btn wb-2" id="newBtn" aria-expanded="false" aria-controls="dvFormWrap" data-t="newBtn">기록 올리기</button>
         </div>
         <p class="dv-intro" data-t="intro">스태프 모임의 디보션과 광고 · 기도제목을 날짜별로 모아 봐요.</p>
+        <p class="dv-sync-note" id="syncNote" role="status" hidden></p>
 
         <div class="dv-formwrap" id="dvFormWrap" hidden>
           <form id="dvForm" class="dv-form" novalidate>
@@ -74,6 +75,7 @@
               <button type="button" data-flang="ko" class="is-on" aria-pressed="true" data-t="formLangKo">한국어</button>
               <button type="button" data-flang="en" aria-pressed="false" data-t="formLangEn">English</button>
             </div>
+            <p class="dv-hint dv-trhint" data-t="trHint">한쪽 언어만 고치면 다른 언어는 저장할 때 자동으로 다시 번역돼요.</p>
             <div class="dv-fieldset" id="formKo">
               <div class="dv-row">
                 <label><span data-t="fSpeaker">디보션 전한 사람</span><input id="fSpeaker" type="text" maxlength="40" autocomplete="off"></label>
