@@ -111,7 +111,7 @@
   }
   /** 광고 · 기도제목 — 소제목마다 칸(기도제목 칸은 분홍). 기도 소제목 규칙은 서버(functions/lib/meetingNotes.js)와 같다.
    *  translateHeads: 다른 언어 상자에서 잘 알려진 소제목(광고 · 일정 · 할 일 · 기도제목 · 감사제목)을 화면 언어로 바꿔 보여 준다 */
-  var PRAYER_HEADING = /기도|감사\s*(?:제목|나눔)|^감사$|pray|thank(?:s\b|ful|sgiving(?:\s*(?:items?|topics?|points?|notes?|list))?\s*$)|gratitude|grateful/i;
+  var PRAYER_HEADING = /기도|감사\s*(?:제목|나눔|한\s*일|할\s*일|거리|내용)|^감사\s*[:：]?$|pray|thank(?:s\b|ful|sgiving(?:\s*(?:items?|topics?|points?|notes?|list|sharing|subjects?))?\s*[:：]?\s*$)|gratitude|grateful/i;
   var HEAD_MAP = { '광고': 'Announcements', '일정': 'Schedule', '할 일': 'To-do', '기도제목': 'Prayer', '기도': 'Prayer', '감사제목': 'Thanksgiving', '감사': 'Thanksgiving' };
   function headIn(h) {
     if (lang === 'en') return HEAD_MAP[h] || h;

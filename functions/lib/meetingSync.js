@@ -3,12 +3,14 @@
  *  - 공지: 광고 구역의 소제목 하나 = 공지 하나. 공지 권한이 있는 사람이 올리거나 고친 기록이 같은 소속에서 광고 구역 있는
  *    가장 최근 모임(같은 날 포함)일 때, 그 소속 + 전체(all) 공지 가운데 고정되지 않은 것을 지우고 새 공지로 바꾼다.
  *    공지판 비우기는 그 기록이 처음 반영될 때 한 번(boardReplaced). 그 뒤 고치기 · 뒤에서 도는 재번역은 그 기록에서 나온 공지만 다시 맞춘다.
- *  - 기도제목: 모임 하나에 하나(기도 구역 항목을 「- 항목」 줄로). 누가 올렸든, 지난 모임이든 더한다. 고치면 제목 · 내용 · 번역만 바꾸고
+ *  - 기도제목: 모임 하나에 하나(기도 · 감사제목 구역 항목을 「- 항목」 줄로, 감사제목이 섞이면 구역마다 소제목 줄). 누가 올렸든, 지난 모임이든 더한다. 고치면 제목 · 내용 · 번역만 바꾸고
  *    「함께 기도해요」(prayedBy)와 올린 시각은 그대로. 올린 사람 표식(owner)이 없어 첫 화면에서는 고치거나 지울 수 없다.
  *  - 공지 · 기도제목은 각각 KV 한 번에 쓴다(반쯤 지워진 상태가 남지 않게). 실패해도 던지지 않고 error 를 돌려준다(모임 기록 저장은 그대로).
  *  - 영어판(사람이 쓴 것이든 모임 기록 쪽에서 번역된 것이든)은 같은 순번의 소제목 · 항목을 tr 로 넣고 human 표식을 단다(첫 화면에 「자동 번역」 표시 없음).
+ *    구역이 공지인지 기도제목인지는 원문 소제목으로 정하고, 구역 수가 같으면 번역판도 순서대로 원문을 따른다.
+ *  - 반영 기능 전에 올린 기록, 규칙이 바뀌기 전에 반영한 기록은 포탈 첫 화면을 열 때 한 번 다시 반영한다(SYNC_VERSION, devotions.js 의 backfillMeetingSync).
  */
-import { hasNoticeZone, noticesFromNotes, prayerTextFromNotes, meetingPrayerTitle } from './meetingNotes.js';
+import { hasNoticeZone, noticesFromNotes, prayerTextFromNotes, meetingPrayerTitle, splitSections, sectionKinds, prayerHeads, PRAYER_HEADING } from './meetingNotes.js';
 import { NOTICES_KEY, MAX_NOTICES, noticeAudience } from './portalDashboard.js';
 import { PRAYERS_KEY, MAX_PRAYERS, MEETING_NAME_EN, readPrayers } from './prayers.js';
 import { currentWeekStart, todayKst } from './carDrive.js';
@@ -39,7 +41,7 @@ export function isLatestMeeting(list, item) {
 /** 이 기록에서 나올 공지들 */
 export function buildMeetingNotices(item, { now = Date.now(), byEmail = '' } = {}) {
   const base = meetingBase(item), other = base.lang === 'ko' ? 'en' : 'ko';
-  const trs = base.otherNotes ? noticesFromNotes(base.otherNotes, other) : [];
+  const trs = base.otherNotes ? noticesFromNotes(base.otherNotes, other, sectionKinds(base.notes, base.lang)) : [];
   const weekStart = currentWeekStart(todayKst(now)), createdAt = new Date(now).toISOString();
   return noticesFromNotes(base.notes, base.lang).map((n, i) => ({
     id: crypto.randomUUID(), title: n.title, body: n.body, weekStart, dueDate: '', pinned: false, campus: normalizeCampus(item.campus),
@@ -63,10 +65,10 @@ export function nextNotices(notices, item, { replaceBoard, fresh }) {
 /** 새 기도제목 목록과 한 일 */
 export function nextPrayers(prayers, item, { now = Date.now() } = {}) {
   const base = meetingBase(item), other = base.lang === 'ko' ? 'en' : 'ko';
-  const text = prayerTextFromNotes(base.notes);
+  const text = prayerTextFromNotes(base.notes, { lang: base.lang });
   const i = prayers.findIndex(p => fromItem(p, item.id));
   if (!text) return i < 0 ? { list: prayers, action: 'none' } : { list: prayers.filter((_, j) => j !== i), action: 'removed' };
-  const trText = base.otherNotes ? prayerTextFromNotes(base.otherNotes) : '';
+  const trText = base.otherNotes ? prayerTextFromNotes(base.otherNotes, { lang: other, kinds: sectionKinds(base.notes, base.lang), heads: prayerHeads(base.notes, base.lang) }) : '';
   const fields = { title: meetingPrayerTitle(item.date, base.lang), text };
   const tr = trText ? { lang: other, title: meetingPrayerTitle(item.date, other), text: trText, human: true } : null;
   if (i >= 0) {
@@ -79,36 +81,49 @@ export function nextPrayers(prayers, item, { now = Date.now() } = {}) {
   return { list: [p, ...prayers].slice(0, MAX_PRAYERS), action: 'added' };
 }
 
-const BACKFILL_DAYS = 7;   // 소급 반영으로 공지를 올리거나 다시 맞추는 건 1주일 안의 모임만(지난 공지가 이번 주 공지로 올라오지 않게)
+const BACKFILL_DAYS = 7;   // 소급 반영으로 공지를 올리는 건 1주일 안의 모임만
 const daysAgo = (date, now) => (Date.parse(todayKst(now) + 'T00:00:00Z') - Date.parse(String(date) + 'T00:00:00Z')) / 86400000;
 
-/** 반영 규칙 버전 — 규칙이 바뀌면 올려서 저장된 기록을 새 규칙으로 한 번 다시 반영한다(기록의 synced 가 이보다 작으면 대상).
- *  1: 처음 소급 반영(synced: true), 2: 감사제목을 기도제목 쪽으로(2026-12-04) */
+/** 반영 기능(2026-12-04 정오 KST)이 들어간 때 — 그 전에 올린 기록은 첫 화면을 열 때 한 번 소급 반영한다(devotions.js 의 backfillMeetingSync) */
+export const SYNC_SINCE = '2026-12-04T03:00:00Z';
+/** 반영 규칙 버전 — 규칙을 바꾸면 이 숫자를 올린다. 저장된 기록 가운데 바뀐 규칙에 걸리는 것만 첫 화면을 열 때 한 번 다시 반영한다.
+ *  1: 처음 규칙(기능 뒤에 올린 기록, 처음 소급 반영한 기록 synced: true), 2: 감사제목을 기도제목 쪽으로(2026-12-04) */
 export const SYNC_VERSION = 2;
-const syncedVersion = d => (d?.synced === true ? 1 : Number(d?.synced) || 0);
+const OLD_PRAYER_HEADING = /기도|pray/i;   // 규칙 1의 기도 소제목
+const syncedVersion = d => (d?.synced === true ? 1 : Number(d?.synced) || (String(d?.createdAt || '') >= SYNC_SINCE ? 1 : 0));
+/** 규칙 2에서 구역 종류가 바뀌는 소제목이 있는가(감사제목 등) */
+const headingsChanged = d => [d?.notes, d?.en?.notes].some(n => splitSections(n).some(s => OLD_PRAYER_HEADING.test(s.heading) !== PRAYER_HEADING.test(s.heading)));
 
-/** 다시 반영할 기록인가 — 지금 규칙으로 반영했다는 표시(synced)가 없는 기록 */
-export const needsBackfill = d => syncedVersion(d) < SYNC_VERSION;
+/** 다시 반영할 기록인가 — 한 번도 반영하지 않은 옛 기록, 또는 예전 규칙으로 반영했는데 바뀐 규칙에 걸리는 기록 */
+export const needsBackfill = d => { const v = syncedVersion(d); return v === 0 || (v < SYNC_VERSION && headingsChanged(d)); };
 
 /** 기록 하나를 공지 · 기도제목 목록에 반영한 결과(KV 는 건드리지 않는다) → { notices, prayers, noticesChanged, out }
- *  backfill: 소급 반영 — 공지 권한(canReplace)이 있는 사람이 올린 1주일 안의 가장 최근 모임이면 공지를 올리되 공지판은 비우지 않고,
- *  기도제목의 올린 시각은 기록을 올린 시각으로 둔다(지난 모임 기도제목이 첫 화면을 채우지 않게). */
+ *  backfill: 소급 반영 · 규칙이 바뀐 뒤 다시 반영
+ *   - 아직 공지판에 반영하지 않은 기록: 공지 권한(canReplace)이 있는 사람이 올린 1주일 안의 가장 최근 모임이면 공지를 올리되 공지판은 비우지 않는다.
+ *     공지 · 기도제목의 올린 시각(공지는 적용 주도)은 기록을 올린 시각으로 둔다(지난 모임이 「이번 주」로 첫 화면을 채우지 않게).
+ *   - 이미 반영한 기록(boardReplaced): 새로 만들지 않고, 지금 규칙으로는 공지가 아닌 소제목(예: 감사제목)에서 나온 공지만 뺀다
+ *     (사람이 지운 공지를 되살리거나 남은 공지의 순서 · 번역을 바꾸지 않게). 고정 · 손으로 고친 공지는 그대로 둔다. */
 export function applyMeeting({ notices, prayers }, { item, list, canReplace = false, byEmail = '', now = Date.now(), backfill = false }) {
   const out = { notices: 0, prayers: 'none' };
   let noticesChanged = false;
-  const recent = daysAgo(item.date, now) < BACKFILL_DAYS;   // 소급 반영은 지난 공지를 이번 주 공지로 되살리지 않게 1주일 안의 모임만
-  const backfillNotices = backfill && recent && canReplace && !item.boardReplaced;
-  if (isLatestMeeting(list, item) && (backfill ? recent && (backfillNotices || item.boardReplaced) : canReplace || item.boardReplaced)) {
-    const replaceBoard = !backfill && canReplace && !item.boardReplaced;
-    const kept = notices.filter(n => fromItem(n, item.id) && touched(n));   // 고정 · 손으로 고친 것과 같은 소제목은 새로 만들지 않는다
-    const fresh = buildMeetingNotices(item, { now, byEmail }).filter(f => !kept.some(k => (k.source.heading ?? k.title) === f.source.heading));
-    notices = nextNotices(notices, item, { replaceBoard, fresh });
-    noticesChanged = true;
-    out.notices = fresh.length;
-    if (replaceBoard || backfillNotices) out.boardReplaced = true;   // 소급 반영도 표시 — 뒤에 고쳐도 자기 공지만 다시 맞춘다
+  const posted = backfill ? Date.parse(item.createdAt) : NaN, at = Number.isFinite(posted) ? posted : now;
+  if (backfill && item.boardReplaced) {
+    const base = meetingBase(item), heads = noticesFromNotes(base.notes, base.lang).map(n => n.title);
+    const kept = notices.filter(n => !fromItem(n, item.id) || touched(n) || heads.includes(n.source?.heading ?? n.title));
+    if (kept.length !== notices.length) { notices = kept; noticesChanged = true; }
+  } else {
+    const backfillNotices = backfill && canReplace && daysAgo(item.date, now) < BACKFILL_DAYS;
+    if (isLatestMeeting(list, item) && (backfill ? backfillNotices : canReplace || item.boardReplaced)) {
+      const replaceBoard = !backfill && canReplace && !item.boardReplaced;
+      const kept = notices.filter(n => fromItem(n, item.id) && touched(n));   // 고정 · 손으로 고친 것과 같은 소제목은 새로 만들지 않는다
+      const fresh = buildMeetingNotices(item, { now: at, byEmail }).filter(f => !kept.some(k => (k.source.heading ?? k.title) === f.source.heading));
+      notices = nextNotices(notices, item, { replaceBoard, fresh });
+      noticesChanged = true;
+      out.notices = fresh.length;
+      if (replaceBoard || backfillNotices) out.boardReplaced = true;   // 소급 반영도 표시 — 뒤에 고쳐도 자기 공지만 다시 맞춘다
+    }
   }
-  const posted = backfill ? Date.parse(item.createdAt) : NaN;
-  const next = nextPrayers(prayers, item, { now: Number.isFinite(posted) ? posted : now });
+  const next = nextPrayers(prayers, item, { now: at });
   out.prayers = next.action;
   return { notices, prayers: next.list, noticesChanged, out };
 }
