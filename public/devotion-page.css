@@ -118,9 +118,8 @@ html body .dv-wrap :is(.dv-title, .dv-num, .dv-ptitle, .dv-closing, .dv-form-tit
 .dv-box { width: 16px; height: 16px; margin-top: 4px; border: 1.5px solid #b89a7a; border-radius: 4px; color: #fff; font-size: 11px; line-height: 13px; text-align: center; }
 .dv-todo li.is-done .dv-box { background: #8a6a4a; border-color: #8a6a4a; }
 .dv-todo li.is-done > span:last-child { color: #7d8b92; text-decoration: line-through; }
-/* 양식: 날짜 · 언어 고르기 */
+/* 양식: 날짜 */
 .dv-date-field { max-width: 240px; }
-.dv-formlang { margin-top: 2px; }
 .dv-fieldset { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .dv-fieldset[hidden] { display: none; }
 .dv-fieldset label small { color: #7d8b92; font-size: 12px; font-weight: 600; }

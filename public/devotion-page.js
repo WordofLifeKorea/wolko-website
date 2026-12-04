@@ -14,8 +14,8 @@
       listTitle: function (n) { return '모임 기록 (' + n + ')'; }, listTitleBare: '모임 기록', newBtn: '기록 올리기', formNew: '새 모임 기록', formEdit: '모임 기록 고치기',
       fDate: '모임 날짜', fSpeaker: '디보션 전한 사람', fTitle: '디보션 제목', fVerseRef: '본문 말씀', fVerseText: '말씀 구절 (선택)', fBody: '디보션 내용', fNotes: '광고 · 일정 · 할 일 · 기도제목',
       verseRefPh: '예: 시편 144:3', bodyPh: '- 요점을 줄마다 "- " 로 시작해 적으면 목록으로 보여요.', notesPh: '## 일정\n- 12/9(화) 캠프 회의\n## 할 일\n- [ ] 포스터 인쇄 — 담당: 지은(?)\n## 기도제목\n- …',
-      hint: '디보션 내용이나 광고 · 기도제목 중 하나는 적어 주세요. "## 제목" 은 소제목, "- " 는 목록, "- [ ] " 는 할 일로 보여요. 확실하지 않은 이름 옆에는 (?) 를 붙여 주세요. 영어판은 위의 English 에 적어요.',
-      formLang: '언어', formLangKo: '한국어', formLangEn: 'English', otherOnly: '영어로만 적힌 기록이에요.', trPendingNote: '번역 중이에요 — 잠시 뒤 다시 열어 보세요.', autoTr: '자동 번역',
+      hint: '디보션 내용이나 광고 · 기도제목 중 하나는 적어 주세요. "## 제목" 은 소제목, "- " 는 목록, "- [ ] " 는 할 일로 보여요. 확실하지 않은 이름 옆에는 (?) 를 붙여 주세요. 영어판은 맨 위를 EN 으로 바꾸고 적어요.',
+      otherOnly: '영어로만 적힌 기록이에요.', trPendingNote: '번역 중이에요 — 잠시 뒤 다시 열어 보세요.', autoTr: '자동 번역',
       trHint: '한쪽 언어만 고치면 다른 언어는 저장할 때 자동으로 다시 번역돼요.', syncFailSave: '저장했어요. 다만 포탈 첫 화면 반영은 실패했어요.', syncFailDel: '지웠어요. 다만 포탈 첫 화면 반영은 실패했어요.',
       post: '올리기', save: '저장', posting: '저장하는 중…', cancel: '취소', edit: '수정', del: '삭제', delConfirm: '이 모임 기록을 지울까요?',
       searchPh: '날짜 · 이름 · 말씀 · 내용으로 찾기', filterGroup: '거르기', fAll: '전체', tabDev: '디보션', tabNotes: '광고 · 기도제목', discard: '적던 내용이 지워져요. 닫을까요?',
@@ -32,8 +32,8 @@
       listTitle: function (n) { return 'Meeting notes (' + n + ')'; }, listTitleBare: 'Meeting notes', newBtn: 'Add notes', formNew: 'New meeting notes', formEdit: 'Edit meeting notes',
       fDate: 'Meeting date', fSpeaker: 'Devotion by', fTitle: 'Devotion title', fVerseRef: 'Scripture', fVerseText: 'Verse text (optional)', fBody: 'Devotion', fNotes: 'Announcements · schedule · to-dos · prayer',
       verseRefPh: 'e.g. Psalm 144:3', bodyPh: '- Start each point with "- " to show it as a list.', notesPh: '## Schedule\n- Tue 12/9 camp meeting\n## To-do\n- [ ] Print posters — Jieun(?)\n## Prayer\n- …',
-      hint: 'Fill in the devotion or the announcements (or both). "## Title" is a subheading, "- " a list item, "- [ ] " a to-do. Add (?) after a name you are not sure of. Put the Korean version under 한국어.',
-      formLang: 'Language', formLangKo: '한국어', formLangEn: 'English', otherOnly: 'This record is only in Korean.', trPendingNote: 'Translation in progress — check back shortly.', autoTr: 'Auto-translated',
+      hint: 'Fill in the devotion or the announcements (or both). "## Title" is a subheading, "- " a list item, "- [ ] " a to-do. Add (?) after a name you are not sure of. To write the Korean version, switch the top toggle to KO.',
+      otherOnly: 'This record is only in Korean.', trPendingNote: 'Translation in progress — check back shortly.', autoTr: 'Auto-translated',
       trHint: 'If you edit only one language, the other is re-translated automatically when you save.', syncFailSave: 'Saved, but updating the portal home failed.', syncFailDel: 'Deleted, but updating the portal home failed.',
       post: 'Post', save: 'Save', posting: 'Saving…', cancel: 'Cancel', edit: 'Edit', del: 'Delete', delConfirm: 'Delete these meeting notes?',
       searchPh: 'Search by date, name, scripture or text', filterGroup: 'Filter', fAll: 'All', tabDev: 'Devotions', tabNotes: 'Announcements · Prayer', discard: 'What you typed will be lost. Close the form?',
@@ -144,7 +144,7 @@
     return t('date', y, m, d, I18N[lang].weekday[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]);
   }
 
-  var data = { devotions: [], total: 0 }, filter = 'all', query = '', openIds = null, editingId = null, loadError = '', formLang = 'ko';
+  var data = { devotions: [], total: 0 }, filter = 'all', query = '', openIds = null, editingId = null, loadError = '';
 
   /** 찾기용 글 — 정리본은 두 언어를 모두 넣어, 어느 언어로 찾아도 걸리게 */
   function haystack(x) {
@@ -207,8 +207,7 @@
     $('formTitle').textContent = editingId ? t('formEdit') : t('formNew');
     $('formSave').textContent = editingId ? t('save') : t('post');
     $('langKoBtn').classList.toggle('is-active', lang === 'ko'); $('langEnBtn').classList.toggle('is-active', lang === 'en');
-    $('formKo').hidden = formLang !== 'ko'; $('formEn').hidden = formLang !== 'en';
-    document.querySelectorAll('.dv-formlang button').forEach(function (b) { var on = b.dataset.flang === formLang; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    $('formKo').hidden = lang !== 'ko'; $('formEn').hidden = lang !== 'en';   // 양식은 맨 위 KO · EN 을 따른다
   }
 
   /** 모임 날짜별로 묶기 — { date, records, posts } 를 최신 날짜부터 */
@@ -300,7 +299,6 @@
   var EN_FIELDS = { eSpeaker: 'speaker', eTitle: 'title', eVerseRef: 'verseRef', eVerseText: 'verseText', eBody: 'body', eNotes: 'notes' };   // 영어판(en)
   function openForm(item) {
     editingId = item ? item.id : null;
-    formLang = lang;   // 지금 화면 언어 쪽부터
     Object.keys(FIELDS).forEach(function (id) { $(id).value = item ? (item[FIELDS[id]] || '') : ''; });
     Object.keys(EN_FIELDS).forEach(function (id) { $(id).value = item && item.en ? (item.en[EN_FIELDS[id]] || '') : ''; });
     if (!item) $('fDate').value = todayKst();
@@ -310,7 +308,7 @@
     formStart = formValue();
     applyText();
     $('dvFormWrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    (formLang === 'en' ? (item ? $('eBody') : $('eSpeaker')) : (item ? $('fBody') : $('fSpeaker'))).focus({ preventScroll: true });
+    (lang === 'en' ? (item ? $('eBody') : $('eSpeaker')) : (item ? $('fBody') : $('fSpeaker'))).focus({ preventScroll: true });
   }
   var formStart = '';
   function formValue() { return Object.keys(FIELDS).concat(Object.keys(EN_FIELDS)).map(function (id) { return $(id).value; }).join('\u0001'); }
@@ -350,10 +348,8 @@
   // 펼침 상태 기억 — 찾는 중에 저절로 펼친 것은 기억하지 않는다
   document.addEventListener('toggle', function (e) { var d = e.target; if (d && d.classList && d.classList.contains('dv-item') && openIds && !query.trim()) { if (d.open) openIds[d.dataset.date] = 1; else delete openIds[d.dataset.date]; } }, true);
   document.addEventListener('click', async function (e) {
-    var f = e.target.closest && e.target.closest('.dv-filter button[data-filter]');   // 양식의 언어 탭(.dv-formlang)도 같은 모양이라 data-filter 로 가른다
+    var f = e.target.closest && e.target.closest('.dv-filter button[data-filter]');
     if (f) { filter = f.dataset.filter; render(); return; }
-    var fl = e.target.closest && e.target.closest('.dv-formlang button');
-    if (fl) { formLang = fl.dataset.flang; applyText(); return; }
     var edit = e.target.closest && e.target.closest('.dv-edit');
     if (edit) { var item = data.devotions.filter(function (x) { return x.id === edit.dataset.edit; })[0]; if (item && okToClose()) openForm(item); return; }
     var del = e.target.closest && e.target.closest('.dv-del');

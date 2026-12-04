@@ -149,6 +149,9 @@ test('화면: 날짜별 한 칸(연도 · 월), 거르기는 전체 · 디보션
   assert.doesNotMatch(js, /postedBy/, '올린 사람은 보여 주지 않는다');
   assert.match(js, /function groupsOf\(list\)/); assert.match(js, /dv-year-title/); assert.match(js, /dv-month-title/);
   assert.match(page, /id="formEn"/); assert.match(page, /id="eNotes"/);
+  // 언어는 포탈 맨 위 KO · EN 하나로 — 양식 안에 따로 언어 탭을 두지 않고, 양식 칸은 화면 언어를 따른다
+  assert.doesNotMatch(page, /data-flang=/); assert.doesNotMatch(js, /formLang/);
+  assert.match(js, /\$\('formEn'\)\.hidden = lang !== 'en'/);
   // 정리한 글 그리기: 소제목 · 목록 · 할 일
   const rich = new Function('esc', 'linkify', js.slice(js.indexOf('  /** 줄 맨 앞이 날짜 꼴'), js.indexOf('  /* 광고 · 기도제목 칸 끝 */')) + '; return rich;')(s => String(s).replace(/</g, '&lt;'), s => s);
   const out = rich('## 할 일\n- [ ] 포스터 — 지은(?)\n- [x] 예약\n## 일정\n- 12/9 회의\n그 밖의 문장');

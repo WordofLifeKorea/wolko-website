@@ -16,7 +16,7 @@
   <link rel="icon" type="image/png" href="/images/WOLKO Circle.png">
   <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
   <link rel="stylesheet" href="/car-log.css?v=21">
-  <link rel="stylesheet" href="/devotion-page.css?v=9">
+  <link rel="stylesheet" href="/devotion-page.css?v=10">
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=18">
   <link rel="stylesheet" href="/wolko-ui.css?v=6">
@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
   <script src="/wolko-customize.js?v=5" defer></script>
   <script src="/wolko-rail.js?v=59" defer></script>
-  <script src="/devotion-page.js?v=9" defer></script>
+  <script src="/devotion-page.js?v=10" defer></script>
   <meta name="theme-color" content="#004f68">
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
 </head>
@@ -70,11 +70,7 @@
           <form id="dvForm" class="dv-form" novalidate>
             <h3 class="dv-form-title" id="formTitle" data-t="formNew">새 모임 기록</h3>
             <label class="dv-date-field"><span data-t="fDate">모임 날짜</span><input id="fDate" type="date" min="2000-01-01" required></label>
-            <!-- 한국어 · 영어판을 따로 적는다 — 화면 언어(KO · EN)에 맞춰 보인다 -->
-            <div class="dv-formlang dv-filter" role="group" data-aria="formLang" aria-label="언어">
-              <button type="button" data-flang="ko" class="is-on" aria-pressed="true" data-t="formLangKo">한국어</button>
-              <button type="button" data-flang="en" aria-pressed="false" data-t="formLangEn">English</button>
-            </div>
+            <!-- 한국어 · 영어판을 따로 적는다 — 포탈 맨 위 KO · EN 에 맞춰 그 언어 칸만 보인다(양식 안에 따로 언어 탭을 두지 않는다) -->
             <p class="dv-hint dv-trhint" data-t="trHint">한쪽 언어만 고치면 다른 언어는 저장할 때 자동으로 다시 번역돼요.</p>
             <div class="dv-fieldset" id="formKo">
               <div class="dv-row">
