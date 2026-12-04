@@ -57,7 +57,7 @@
   }
   /** 줄 맨 앞이 날짜 꼴(12/9, 12/9(화), 12월 9일)이면 그 부분만 굵게 — 광고 · 일정 칸에서만 */
   var DATE_LEAD = /^(\d{1,2}\/\d{1,2}(\([^)]{1,3}\))?|\d{1,2}월\s?\d{1,2}일(\([^)]{1,3}\))?)/;
-  function dateLead(s) { var m = DATE_LEAD.exec(s); return m ? '<b class="dv-when">' + esc(m[0]) + '</b>' + glue(linkify(esc(s.slice(m[0].length)))) : glue(linkify(esc(s))); }   // 굵은 날짜(12/9(화))는 한 덩어리라 그대로
+  function dateLead(s) { var m = DATE_LEAD.exec(s); var rest = m && s.slice(m[0].length); return m ? '<b class="dv-when">' + esc(m[0]) + '</b>' + (/^\S/.test(rest) ? WJ : '') + glue(linkify(esc(rest))) : glue(linkify(esc(s))); }   // 「12/9(화)에」 의 「에」도 날짜와 붙여 둔다   // 굵은 날짜(12/9(화))는 한 덩어리라 그대로
   /** 괄호가 앞뒤 글자와 떨어져 줄이 바뀌지 않게 — "(" 바로 뒤 · ")" 바로 앞, 글자에 붙은 괄호의 바깥쪽에 줄 바꿈 금지 문자(U+2060)를 넣는다.
       예: "금(12/3–12/4)에" 가 "…12/4)" ⏎ "에" 로, "파티 (저녁:" 이 "파티 (" ⏎ "저녁:" 으로 갈리지 않는다. 태그와 링크 글자는 건드리지 않는다 */
   var WJ = '\u2060';
@@ -66,8 +66,8 @@
     return html.split(/(<[^>]+>)/).map(function (part) {
       if (part.charAt(0) === '<') { if (/^<a[\s>]/i.test(part)) inA = true; else if (/^<\/a>/i.test(part)) inA = false; return part; }
       if (inA) return part;
-      return part.replace(/([^\s])([(\uFF08\[])/g, '$1' + WJ + '$2').replace(/([(\uFF08\[])(?=\S)/g, '$1' + WJ)
-        .replace(/([^\s])([)\uFF09\]])/g, '$1' + WJ + '$2').replace(/([)\uFF09\]])(?=[^\s])/g, '$1' + WJ);
+      return part.replace(/([^\s])([(\[（「『【〈《“‘])/g, '$1' + WJ + '$2').replace(/([(\[（「『【〈《“‘])(?=\S)/g, '$1' + WJ)
+        .replace(/([^\s])([)\]）」』】〉》”’])/g, '$1' + WJ + '$2').replace(/([)\]）」』】〉》”’])(?=[^\s])/g, '$1' + WJ);
     }).join('');
   }
   /** 정리한 글 — "## 소제목", "- 목록"(· ● 도), "- [ ] 할 일"(완료는 "- [x] "), 그 밖의 줄은 문단(빈 줄로 나눔)
@@ -359,6 +359,13 @@
 
   // 펼침 상태 기억 — 찾는 중에 저절로 펼친 것은 기억하지 않는다
   document.addEventListener('toggle', function (e) { var d = e.target; if (d && d.classList && d.classList.contains('dv-item') && openIds && !query.trim()) { if (d.open) openIds[d.dataset.date] = 1; else delete openIds[d.dataset.date]; } }, true);
+  // 화면 글을 복사하면 괄호 옆의 보이지 않는 줄 바꿈 금지 문자(U+2060)는 빼고 담는다 — 그대로 붙여 넣어도 깨끗하게
+  document.addEventListener('copy', function (e) {
+    var sel = window.getSelection && window.getSelection(); if (!sel || sel.isCollapsed || !e.clipboardData) return;
+    var list = $('dvList'); if (!list || !list.contains(sel.anchorNode)) return;
+    var text = sel.toString(); if (text.indexOf(WJ) < 0) return;
+    e.clipboardData.setData('text/plain', text.split(WJ).join('')); e.preventDefault();
+  });
   document.addEventListener('click', async function (e) {
     var f = e.target.closest && e.target.closest('.dv-filter button[data-filter]');
     if (f) { filter = f.dataset.filter; render(); return; }

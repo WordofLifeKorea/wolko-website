@@ -362,3 +362,10 @@ test('검토: 뒤에서 다시 번역하는 사이 날짜만 고친 것을 되�
   assert.equal(d.date, '2026-12-01');
   assert.equal(d.en.notes, '## Announcements\n- a');
 });
+
+test('화면에서 복사해 온 줄 바꿈 금지 문자(U+2060)는 저장하지 않는다', () => {
+  const today = '2026-12-04';
+  const r = parseDevotionInput({ date: today, title: '제목⁠(1)', notes: '- 금⁠(⁠12/3⁠)⁠에' }, today);
+  assert.equal(r.value.title, '제목(1)');
+  assert.equal(r.value.notes, '- 금(12/3)에');
+});
