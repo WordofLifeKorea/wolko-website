@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/hub.css?v=94">
+  <link rel="stylesheet" href="/hub.css?v=95">
   <link rel="stylesheet" href="/hub-sky.css?v=14">
   <script src="/hub-sky.js?v=6" defer></script>
   <link rel="stylesheet" href="/wolko-datepicker.css?v=5">
@@ -685,83 +685,172 @@
     const FLAMES = x => '<g class="hk-flame"><path d="M' + x + ' 84q-3-5 1-9q0 4 3 5q1-4 4-6q-1 5 2 10z" fill="#ff8a2a"/><path d="M' + (x + 14) + ' 84q-3-6 1-11q0 5 3 6q1-5 4-7q-1 6 2 12z" fill="#ff8a2a"/><path d="M' + (x + 28) + ' 84q-3-5 1-9q0 4 3 5q1-4 4-6q-1 5 2 10z" fill="#ff8a2a"/></g>'
       + '<g class="hk-flame" style="animation-delay:-.17s"><path d="M' + (x + 3) + ' 84q-1-3 1-5q1 2 2 5zM' + (x + 17) + ' 84q-1-4 1-6q1 3 2 6zM' + (x + 31) + ' 84q-1-3 1-5q1 2 2 5z" fill="#ffd45a"/></g>';
     // 카드가 넓으면(태블릿) 그림을 위아래로 자르지 않고 높이에 맞춰 가운데 두고, 양옆으로 이어지는 벽 · 조리대를 보여 준다 — 그 벽의 선반 · 병 · 걸린 조리 도구
-    const KITCHEN_SIDES = '<g fill="none" stroke="#c9a77a" stroke-width="3" stroke-linecap="round"><path d="M-96 46H-22M332 46H406"/></g>'
-      + '<rect x="-88" y="30" width="12" height="16" rx="3" fill="#e8b25e"/><rect x="-70" y="24" width="14" height="22" rx="3" fill="#7fae86"/><rect x="-50" y="33" width="10" height="13" rx="3" fill="#d97a4a"/>'
-      + '<rect x="340" y="28" width="16" height="18" rx="3" fill="#8fb4c9"/><rect x="362" y="33" width="10" height="13" rx="3" fill="#e8b25e"/><rect x="378" y="26" width="13" height="20" rx="3" fill="#d97a4a"/>'
-      + '<path d="M-84 58H-26M334 58H392" stroke="#8a6b48" stroke-width="2" stroke-linecap="round"/>'
-      + '<g stroke="#5b6670" stroke-width="2" stroke-linecap="round" fill="none"><path d="M-72 58V72M-56 58V74M-40 58V70M348 58V73M364 58V71M380 58V74"/></g>'
-      + '<g fill="#5b6670"><ellipse cx="-72" cy="74" rx="3" ry="2.4"/><rect x="-59" y="73" width="6" height="5" rx="1"/><path d="M-43 70h6l-1 6h-4z"/><ellipse cx="348" cy="75" rx="3" ry="2.4"/><path d="M361 71h6l-1 6h-4z"/><rect x="377" y="73" width="6" height="5" rx="1"/></g>';
+    const KITCHEN_SIDES = '<path d="M-102 30H-26M326 30H402" stroke="#b98a55" stroke-width="3" stroke-linecap="round"/><path d="M-92 31.5v5l4-5M-36 31.5v5l-4-5M336 31.5v5l4-5M392 31.5v5l-4-5" stroke="#a37a49" stroke-width="1.4" fill="none"/>'
+      + '<rect x="-96" y="16" width="12" height="14" rx="2.5" fill="#f6ecda"/><rect x="-94.5" y="22.3" width="9" height="7.28" rx="1.5" fill="#7fae86"/><rect x="-95" y="13.5" width="10" height="3" rx="1" fill="#3f6fb0"/><rect x="-80" y="13" width="13" height="17" rx="2.5" fill="#f6ecda"/><rect x="-78.5" y="20.65" width="10" height="8.84" rx="1.5" fill="#e8b25e"/><rect x="-79" y="10.5" width="11" height="3" rx="1" fill="#d9774a"/><rect x="-63" y="19" width="10" height="11" rx="2.5" fill="#f6ecda"/><rect x="-61.5" y="23.95" width="7" height="5.72" rx="1.5" fill="#c8553c"/><rect x="-62" y="16.5" width="8" height="3" rx="1" fill="#4c9658"/>'
+      + '<rect x="332" y="15" width="13" height="15" rx="2.5" fill="#f6ecda"/><rect x="333.5" y="21.75" width="10" height="7.8" rx="1.5" fill="#f1dca0"/><rect x="333" y="12.5" width="11" height="3" rx="1" fill="#d9774a"/><rect x="349" y="19" width="10" height="11" rx="2.5" fill="#f6ecda"/><rect x="350.5" y="23.95" width="7" height="5.72" rx="1.5" fill="#8fb4c9"/><rect x="350" y="16.5" width="8" height="3" rx="1" fill="#3f6fb0"/>'
+      + '<rect x="366" y="20" width="14" height="10" rx="2" fill="#d9774a"/><path d="M370 20q-4-6 0-9q3 4 0 9zM374 20q1-7 6-8q0 5-6 8zM377 20q4-4 8-3q-3 4-8 3z" fill="#5aa064"/>'
+      + '<path d="M-98 44H-42M332 44H396" stroke="#8a6b48" stroke-width="1.6" stroke-linecap="round"/>'
+      + '<g stroke="#6b7781" stroke-width="1.6" fill="none"><path d="M-88 44v12M-74 44v10M-60 44v5M342 44v10M356 44v12M370 44v5M384 44v10"/></g>'
+      + '<g fill="#6b7781"><path d="M-91.5 56a3.5 3 0 0 0 7 0z"/><rect x="-76.5" y="54" width="5" height="7" rx="1"/><rect x="339.5" y="54" width="5" height="7" rx="1"/><path d="M352.5 56a3.5 3 0 0 0 7 0z"/><rect x="381.5" y="54" width="5" height="7" rx="1"/></g>'
+      + '<circle cx="-60" cy="55" r="5.5" fill="#3a3f47"/><circle cx="370" cy="55" r="5.5" fill="#3a3f47"/>';
+    /* 키친(2026-12 A안): 타일 벽 · 커튼 달린 창(구름 · 새 · 언덕 · 나무) · 선반의 병과 화분 · 걸린 조리 도구 · 시계 · 펜던트 램프 · 웍 · 도마 · 냄비 · 수납장.
+       실내 소품은 고정 색이고 밤에는 맨 위 어둡게 하기(--kc-dim)로 같이 어두워진다. 창밖은 시간대 변수 색을 따른다. 조리대 · 수납장은 넓은 카드에서도 이어지게 x -400~700 */
+    const KC_SEAMS = Array.from({ length: 18 }, (_, i) => -360 + i * 60);
     const KITCHEN_DECO = '<span class="hub-scene hk-scene" aria-hidden="true"><svg viewBox="0 0 300 112" preserveAspectRatio="xMidYMax meet">'
       + '<defs><linearGradient id="hkWin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--kc-sky-a)"/><stop offset="1" style="stop-color:var(--kc-sky-b)"/></linearGradient>'
       + '<radialGradient id="hkLamp" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd58a" stop-opacity=".85"/><stop offset="1" stop-color="#ffd58a" stop-opacity="0"/></radialGradient>'
-      + '<clipPath id="hkClip"><rect x="104" y="10" width="92" height="58" rx="6"/></clipPath></defs>'
+      + '<pattern id="hkTile" width="10" height="8" patternUnits="userSpaceOnUse"><path d="M0 .4H10M.4 0V8" stroke="#b8915e" stroke-opacity=".35" stroke-width=".8" fill="none"/></pattern>'
+      + '<linearGradient id="hkPot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f7ab62"/><stop offset=".55" stop-color="#e8862f"/><stop offset="1" stop-color="#c4641b"/></linearGradient>'
+      + '<linearGradient id="hkWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2b57a"/><stop offset="1" stop-color="#c99558"/></linearGradient>'
+      + '<linearGradient id="hkWok" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a515b"/><stop offset="1" stop-color="#23272d"/></linearGradient>'
+      + '<clipPath id="hkClip"><rect x="104" y="10" width="92" height="44" rx="4"/></clipPath></defs>'
       + '<rect x="-400" y="-120" width="1100" height="232" style="fill:var(--kc-wall)"/>'
-      + KITCHEN_SIDES + ''
-      + '<g clip-path="url(#hkClip)"><rect x="104" y="10" width="92" height="58" fill="url(#hkWin)"/>'
-      + '<g class="kc-sun" style="transform:translate(var(--kc-ksun-x),var(--kc-ksun-y))"><circle r="15" style="fill:var(--kc-sun-color)" opacity=".25" class="hk-glow"/><circle r="8" style="fill:var(--kc-sun-color)"/></g>'
-      + '<g class="kc-night"><circle cx="176" cy="26" r="7" fill="#f4f1de"/><circle cx="179" cy="23" r="6" style="fill:var(--kc-sky-a)"/><circle cx="122" cy="22" r="1.2" fill="#fff" class="hk-tw"/><circle cx="148" cy="16" r="1" fill="#fff" class="hk-tw t2"/><circle cx="138" cy="36" r="1.1" fill="#fff" class="hk-tw t3"/></g>'
-      + '<path d="M104 62Q130 50 150 58T196 54V68H104Z" style="fill:var(--kc-hill)"/>'
+      + '<rect x="-400" y="58" width="1100" height="30" fill="#c9a06a" opacity=".1"/><rect x="-400" y="58" width="1100" height="30" fill="url(#hkTile)"/>'
+      + KITCHEN_SIDES
+      // 창밖: 해(시각에 따라 자리) · 구름 · 새(낮에만) · 달과 별(밤) · 언덕 · 나무 · 비 · 눈
+      + '<g clip-path="url(#hkClip)"><rect x="104" y="10" width="92" height="44" fill="url(#hkWin)"/>'
+      + '<g class="kc-sun" style="transform:translate(var(--kc-ksun-x),var(--kc-ksun-y))"><circle r="13" style="fill:var(--kc-sun-color)" opacity=".3" class="hk-glow"/><circle r="6.5" style="fill:var(--kc-sun-color)"/></g>'
+      + '<g class="kc-day"><g class="hk-cloudk"><g fill="#fff" opacity=".95"><ellipse cx="160" cy="21" rx="9" ry="3.4"/><ellipse cx="164" cy="18.6" rx="5" ry="3.4"/><ellipse cx="192" cy="29" rx="7" ry="2.5"/></g></g>'
+      + '<g transform="translate(196 17)"><g class="hk-bird"><path class="hk-flap" d="M0 0q2-2 4 0q2-2 4 0" stroke="#2f4a63" stroke-width=".9" fill="none"/></g></g></g>'
+      + '<g class="kc-night"><circle cx="176" cy="24" r="6" fill="#f4f1de"/><circle cx="178.6" cy="21.4" r="5.2" style="fill:var(--kc-sky-a)"/><circle cx="120" cy="20" r="1.2" fill="#fff" class="hk-tw"/><circle cx="146" cy="15" r="1" fill="#fff" class="hk-tw t2"/><circle cx="136" cy="32" r="1.1" fill="#fff" class="hk-tw t3"/></g>'
+      + '<path d="M104 44Q126 33 148 40T196 35V54H104Z" style="fill:var(--kc-hill)" opacity=".55"/><path d="M104 50Q134 41 162 48T196 45V54H104Z" style="fill:var(--kc-hill)"/>'
+      + '<rect x="181" y="39" width="2" height="9" fill="#7a5a3a"/><circle cx="182" cy="36.5" r="5.5" style="fill:var(--kc-tree)"/><circle cx="180" cy="35" r="2.2" fill="#fff" opacity=".2"/>'
       + '<g class="kc-rain" stroke="#e6eef5" stroke-width="1.2" stroke-linecap="round" opacity=".8"><path class="hk-rain" d="M118 10l-3 9"/><path class="hk-rain r2" d="M140 4l-3 9"/><path class="hk-rain r3" d="M162 8l-3 9"/><path class="hk-rain" d="M184 2l-3 9"/><path class="hk-rain r2" d="M128-6l-3 9"/><path class="hk-rain r3" d="M172-10l-3 9"/></g>'
       + '<g class="kc-snow" fill="#fff"><circle class="hk-snow" cx="116" cy="6" r="1.8"/><circle class="hk-snow f2" cx="138" cy="0" r="1.4"/><circle class="hk-snow f3" cx="160" cy="4" r="2"/><circle class="hk-snow" cx="182" cy="-4" r="1.5"/><circle class="hk-snow f2" cx="128" cy="-10" r="1.6"/></g></g>'
-      + '<rect x="102" y="8" width="96" height="62" rx="7" fill="none" stroke="#c9a77a" stroke-width="3"/><path d="M150 9V69M103 39H197" stroke="#c9a77a" stroke-width="2"/>'
+      + '<path d="M110 50L122 15M116 50L127 21" stroke="#fff" stroke-opacity=".25" stroke-width="2"/>'
+      + '<rect x="102" y="8" width="96" height="48" rx="5" fill="none" stroke="#c9a77a" stroke-width="3"/><path d="M150 9V55M103 31H197" stroke="#c9a77a" stroke-width="1.6"/>'
       + '<path class="kc-snow" d="M102 9q8-4 16 0q10-4 20 0q12-4 22 0q10-4 20 0q9-4 18 0" fill="#fff" stroke="#e3eaf0" stroke-width=".8"/>'
-      + '<g class="hk-lamp"><path d="M246 -120V20" stroke="#5b4a3a" stroke-width="1.5"/><circle cx="246" cy="36" r="13" fill="url(#hkLamp)" style="opacity:var(--kc-lamp)" class="hk-glow"/><path d="M234 30Q246 16 258 30Z" fill="#2f5d6e"/><circle cx="246" cy="31" r="3" style="fill:var(--kc-bulb)"/></g>'
-      + '<rect x="-400" y="92" width="1100" height="20" fill="#efd3a4"/><rect x="-400" y="90" width="1100" height="3" fill="#d9b57a"/>'
-      + '<rect x="28" y="84" width="64" height="7" rx="2" fill="#44515a"/>' + FLAMES(44)
-      + '<g class="hk-pan"><path d="M6 70.5L36 72L36 75L6 74Q3 72.2 6 70.5Z" fill="#5b4a3a"/><path d="M34 70H88Q86 78 78 79.5H44Q36 78 34 70Z" fill="#3a3f47" stroke="#22262c" stroke-width="1.2"/><path d="M36 70.2H86" stroke="#8a929c" stroke-width="1.6" stroke-linecap="round"/></g>'
+      + '<rect x="96" y="55" width="108" height="4" rx="1.5" fill="#b98a55"/>'
+      + '<path d="M167 47h10l-1.5 8h-7z" fill="#d9774a"/><path d="M172 47q-6-6-4-12q4 4 4 12zM172 47q5-7 9-8q-2 6-9 8zM172 47q-.5-8 2-11.5q1 6-2 11.5z" fill="#5aa064"/>'
+      // 커튼
+      + '<path d="M90 4H210" stroke="#8a6b48" stroke-width="2" stroke-linecap="round"/>'
+      + '<path d="M94 4H113Q108 22 112 38Q105 47 97 54Q95 30 94 4Z" fill="#e8806a"/><path d="M100 6Q99 30 101 50M106 6Q105 24 107 40" stroke="#d2664f" stroke-width=".9" fill="none"/>'
+      + '<path d="M206 4H187Q192 22 188 38Q195 47 203 54Q205 30 206 4Z" fill="#e8806a"/><path d="M200 6Q201 30 199 50M194 6Q195 24 193 40" stroke="#d2664f" stroke-width=".9" fill="none"/>'
+      // 왼쪽 선반: 병 셋 · 화분과 늘어진 덩굴 · 걸린 조리 도구
+      + '<path d="M8 30H84" stroke="#b98a55" stroke-width="3" stroke-linecap="round"/><path d="M18 31.5v5l4-5M72 31.5v5l-4-5" stroke="#a37a49" stroke-width="1.4" fill="none"/>'
+      + '<rect x="12" y="16" width="12" height="14" rx="2.5" fill="#f6ecda"/><rect x="13.5" y="22" width="9" height="7.5" rx="1.5" fill="#e8b25e"/><rect x="13" y="13.5" width="10" height="3" rx="1" fill="#d9774a"/>'
+      + '<rect x="28" y="12" width="13" height="18" rx="2.5" fill="#f6ecda"/><rect x="29.5" y="19" width="10" height="10.5" rx="1.5" fill="#c8553c"/><rect x="29" y="9.5" width="11" height="3" rx="1" fill="#4c9658"/>'
+      + '<rect x="45" y="19" width="10" height="11" rx="2.5" fill="#f6ecda"/><rect x="46.5" y="23" width="7" height="6.5" rx="1.2" fill="#f1dca0"/><rect x="46" y="16.5" width="8" height="3" rx="1" fill="#3f6fb0"/>'
+      + '<rect x="62" y="20" width="14" height="10" rx="2" fill="#8fb4c9"/><path d="M66 20q-4-6 0-9q3 4 0 9zM70 20q1-7 6-8q0 5-6 8zM73 20q4-4 8-3q-3 4-8 3z" fill="#5aa064"/>'
+      + '<g class="hk-hang" style="animation-duration:3s"><path d="M64 29q-3 8 0 14q3 6 0 12" stroke="#4f9a5a" stroke-width="1" fill="none"/><ellipse cx="62.4" cy="36" rx="2.2" ry="1.2" fill="#5aa064"/><ellipse cx="65.6" cy="45" rx="2.2" ry="1.2" fill="#5aa064"/><ellipse cx="62.6" cy="53" rx="2.2" ry="1.2" fill="#5aa064"/></g>'
+      + '<path d="M10 44H56" stroke="#8a6b48" stroke-width="1.6" stroke-linecap="round"/>'
+      + '<g class="hk-hang" style="animation-duration:3.4s"><path d="M18 44v12" stroke="#6b7781" stroke-width="1.6"/><path d="M14.5 56a3.5 3 0 0 0 7 0z" fill="#6b7781"/></g>'
+      + '<g class="hk-hang" style="animation-duration:3.9s"><path d="M30 44v10" stroke="#6b7781" stroke-width="1.6"/><rect x="27.5" y="54" width="5" height="7" rx="1" fill="#6b7781"/></g>'
+      + '<g class="hk-hang" style="animation-duration:3.1s"><path d="M42 44v6M42 50q-3 5 0 10q3-5 0-10zM42 50q-1.4 5 0 10q1.4-5 0-10" stroke="#6b7781" stroke-width="1" fill="none"/></g>'
+      + '<g class="hk-hang" style="animation-duration:4.2s"><path d="M52 44v5" stroke="#3a3f47" stroke-width="1.4"/><circle cx="52" cy="55" r="5.5" fill="#3a3f47"/><circle cx="50.5" cy="53.5" r="1.6" fill="#5b636d"/></g>'
+      // 오른쪽 위: 시계(분침이 돈다) · 펜던트 램프
+      + '<circle cx="282" cy="20" r="8.5" fill="#fff" stroke="#c9a77a" stroke-width="2"/><path d="M282 13.6v1.6M282 24.8v1.6M275.6 20h1.6M286.8 20h1.6" stroke="#8a6b48" stroke-width=".9"/>'
+      + '<path d="M282 20l3-2.4" stroke="#3a3f47" stroke-width="1.3" stroke-linecap="round"/><path class="hk-minute" d="M282 20V14.6" stroke="#3a3f47" stroke-width="1" stroke-linecap="round"/><circle cx="282" cy="20" r="1" fill="#d94a3a"/>'
+      + '<g class="hk-lamp"><path d="M256 -120V15" stroke="#5b4a3a" stroke-width="1.2"/><path d="M248 27L236 88H276L264 27Z" fill="#ffe7aa" style="opacity:calc(var(--kc-lamp) * .4)"/>'
+      + '<circle cx="256" cy="29" r="13" fill="url(#hkLamp)" style="opacity:var(--kc-lamp)" class="hk-glow"/><path d="M245 27Q256 12 267 27Z" fill="#2f5d6e"/><path d="M246 26.6H266" stroke="#24485a" stroke-width="1.2"/><circle cx="256" cy="27.6" r="2.8" style="fill:var(--kc-bulb)"/></g>'
+      // 조리대 · 수납장
+      + '<rect x="-400" y="88" width="1100" height="5" fill="#f0d3a2"/><path d="M-400 88.6H700" stroke="#fbe7c4" stroke-width="1"/>'
+      + '<rect x="-400" y="93" width="1100" height="19" fill="url(#hkWood)"/><rect x="-400" y="93" width="1100" height="2" fill="#000" opacity=".08"/>'
+      + '<path d="' + KC_SEAMS.map(x => 'M' + x + ' 95V112').join('') + '" stroke="#b8854c" stroke-width="1"/>'
+      + '<g fill="#8a6b48">' + KC_SEAMS.filter(x => (x - 60) % 120 === 0).map(x => '<rect x="' + (x - 8) + '" y="99" width="6" height="1.8" rx=".9"/><rect x="' + (x + 6) + '" y="99" width="6" height="1.8" rx=".9"/>').join('') + '</g>'
+      // 왼쪽 화구와 웍(야채가 튄다)
+      + '<rect x="16" y="84" width="76" height="5" rx="2" fill="#3a434c"/><rect x="16" y="84" width="76" height="1.3" rx=".6" fill="#5b6670"/>' + FLAMES(32)
+      + '<g class="hk-pan"><path d="M6 70.5L36 72L36 75L6 74Q3 72.2 6 70.5Z" fill="#6b5340"/><path d="M34 70H88Q86 78 78 79.5H44Q36 78 34 70Z" fill="url(#hkWok)" stroke="#22262c" stroke-width="1.2"/><path d="M36 70.2H86" stroke="#9aa3ad" stroke-width="1.6" stroke-linecap="round"/><path d="M45 76.6Q61 79 77 76.6" stroke="#6b737c" stroke-width=".8" fill="none"/></g>'
       + '<g class="hk-pan">' + VEG + '</g>'
       + '<g class="hk-sizzle" fill="#fff4d6"><circle cx="40" cy="64" r="1"/><circle cx="84" cy="62" r=".9"/><circle cx="62" cy="58" r=".8"/></g>'
-      + '<rect x="170" y="84" width="72" height="7" rx="2" fill="#44515a"/>' + FLAMES(188)
-      + '<g transform="translate(0 -8)"><path d="M180 62h52v18a6 6 0 0 1-6 6h-40a6 6 0 0 1-6-6z" fill="#e8913a" stroke="#b5651c" stroke-width="1.6"/><path d="M176 66h4M232 66h4" stroke="#b5651c" stroke-width="3" stroke-linecap="round"/>'
-      + '<g class="hk-lid"><path d="M178 62q28-12 56 0z" fill="#f3a75a" stroke="#b5651c" stroke-width="1.6"/><circle cx="206" cy="54" r="2.4" fill="#b5651c"/></g>'
-      + ['196 46', '206 44', '216 46'].map((xy, i) => '<path class="hk-steam s' + (i + 1) + '" d="M' + xy + 'q-4-6 0-12q4-6 0-12" style="stroke:var(--kc-steam)" stroke-width="2.4" fill="none" stroke-linecap="round"/>').join('') + '</g>'
-      + '<rect x="-400" y="-120" width="1100" height="232" fill="#1a2440" style="opacity:var(--kc-dim)"/><circle cx="246" cy="60" r="70" fill="url(#hkLamp)" style="opacity:var(--kc-lamp-wash)"/>'
+      // 가운데: 도마(당근 · 칼) · 과일 그릇
+      + '<ellipse cx="135" cy="88.4" rx="25" ry="1.6" fill="#000" opacity=".1"/><rect x="112" y="83" width="46" height="5" rx="2.5" fill="#e2b679"/><circle cx="154" cy="85.5" r="1.2" fill="#c4945a"/>'
+      + '<path d="M117 82.6l13-3.4l1 3.4z" fill="#f08a2c"/><path d="M116 81l-3-3M116.5 81.2l-1-4" stroke="#5aa064" stroke-width="1.2" stroke-linecap="round"/>'
+      + '<ellipse cx="134" cy="82" rx="2.2" ry="1.2" fill="#f5a04a"/><ellipse cx="139" cy="82" rx="2.2" ry="1.2" fill="#f5a04a"/>'
+      + '<path d="M140 81h13l-2 2.2h-11z" fill="#d3dbe1"/><rect x="152" y="80.8" width="7" height="2.4" rx="1" fill="#5b4a3a"/>'
+      + '<circle cx="166" cy="78" r="3" fill="#d94a3a"/><circle cx="171.5" cy="77" r="3.2" fill="#f2c14e"/><circle cx="176" cy="79" r="2.6" fill="#7cc576"/><path d="M161 79h20q-2 7-10 7t-10-7z" fill="#8fb4c9"/>'
+      // 오른쪽 화구와 냄비(뚜껑이 들썩이고 김이 오른다)
+      + '<rect x="186" y="84" width="76" height="5" rx="2" fill="#3a434c"/><rect x="186" y="84" width="76" height="1.3" rx=".6" fill="#5b6670"/>' + FLAMES(202)
+      + '<path d="M196 60h52v18a6 6 0 0 1-6 6h-40a6 6 0 0 1-6-6z" fill="url(#hkPot)" stroke="#b5651c" stroke-width="1.4"/><path d="M191.5 64h4.5M248 64h4.5" stroke="#b5651c" stroke-width="3" stroke-linecap="round"/>'
+      + '<path d="M202 64v13" stroke="#ffd7ad" stroke-width="2" stroke-linecap="round" opacity=".75"/><path d="M197 69H247" stroke="#c96f22" stroke-width="1" opacity=".6"/>'
+      + '<g class="hk-lid"><path d="M194 60q28-12 56 0z" fill="#f3a75a" stroke="#b5651c" stroke-width="1.4"/><circle cx="222" cy="51.5" r="2.4" fill="#8a4a14"/></g>'
+      + ['212 46', '222 44', '232 46'].map((xy, i) => '<path class="hk-steam s' + (i + 1) + '" d="M' + xy + 'q-4-6 0-12q4-6 0-12" style="stroke:var(--kc-steam)" stroke-width="2.4" fill="none" stroke-linecap="round"/>').join('')
+      // 조리 도구 통
+      + '<path d="M272 72l-4-14M277 72l1-16M282 72l5-12" stroke="#b98a55" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="267.6" cy="57" rx="2" ry="3" fill="#b98a55"/><rect x="276" y="53" width="4" height="5" rx="1" fill="#6b7781"/>'
+      + '<rect x="266" y="70" width="18" height="18" rx="3" fill="#6f9fbf"/><path d="M266 75H284" stroke="#5a88a8" stroke-width="1"/>'
+      + '<rect x="-400" y="-120" width="1100" height="232" fill="#1a2440" style="opacity:var(--kc-dim)"/><circle cx="256" cy="60" r="70" fill="url(#hkLamp)" style="opacity:var(--kc-lamp-wash)"/>'
       + '</svg></span>';
-    const LAMPS = [-250, -90, 70, 230, 390, 550, 710, 870].map(x => '<path d="M' + x + ' 92V66h8" stroke="#3a4656" stroke-width="2" fill="none"/><circle cx="' + (x + 8) + '" cy="68" r="16" fill="url(#hcLight)" class="hk-glow"/><circle cx="' + (x + 8) + '" cy="68" r="2.4" fill="#fff4c8"/>').join('');
-    const WHEEL = x => '<g transform="translate(' + x + ' 34)"><g class="hk-spin"><circle r="6" fill="#3d3550" stroke="#2a2438" stroke-width="1.6"/><circle r="2.2" fill="#dcd6ee"/><path d="M0-4v8M-4 0h8" stroke="#dcd6ee" stroke-width="1.2"/></g></g>';
-    /* 도시: 먼 빌딩 줄과 가까운 빌딩 줄(창문은 밤에 불이 켜진다). 320px 무늬를 두 번 이어 붙여 끊김 없이 흘러간다 */
-    // 끊김 없이 흐르게: 무늬(320px)를 세 번 이어 붙이고, 같은 무늬가 정확히 320px마다 되풀이되게(창 불빛 · 가로등도) 한다.
-    // 빌딩과 창문은 사각형 수백 개 대신 path 하나로 그려 움직일 때 가볍게.
+    /* 차량(2026-12 A안): 먼 산 · 교회와 물탱크가 있는 도시 · 가로수와 가로등이 세 겹으로 다른 속도로 흐르고, 인도 · 짙은 도로 위를 밴이 달린다.
+       끊김 없이 흐르게 무늬(320px)를 네 번 이어 붙이고, 같은 무늬가 정확히 320px마다 되풀이되게 한다. 빌딩 · 창은 path 몇 개로 그려 움직일 때 가볍게. */
     const OFFS = [-320, 0, 320, 640];
-    const CITY = (list, base) => OFFS.map(off => { let x = off; return list.map(([w, h]) => { const d = 'M' + x + ' ' + (base - h) + 'h' + (w - 2) + 'v' + (h + 4) + 'h-' + (w - 2) + 'z'; x += w; return d; }).join(''); }).join('');
-    const FAR_B = [[26, 30], [18, 22], [32, 40], [22, 26], [28, 34], [20, 18], [34, 44], [24, 28], [30, 36], [22, 24], [26, 32], [38, 42]];
-    const NEAR_B = [[34, 26], [26, 18], [40, 32], [30, 22], [36, 28], [28, 16], [44, 30], [32, 20], [50, 24]];
-    const CITY_FAR = '<path d="' + CITY(FAR_B, 92) + '"/>';
-    const CITY_NEAR = '<path d="' + CITY(NEAR_B, 96) + '"/>';
-    const CITY_WIN = '<path d="' + OFFS.map(off => { let x = 0, out = ''; NEAR_B.forEach(([w, h], i) => { for (let wy = 96 - h + 5; wy < 90; wy += 7) for (let wx = x + 5; wx < x + w - 7; wx += 8) if ((wx * 7 + wy * 3 + i) % 5) out += 'M' + (wx + off) + ' ' + wy + 'h3.5v3.5h-3.5z'; x += w; }); return out; }).join('') + '"/>';
+    const MOUNT = OFFS.map(o => 'M' + o + ' 74L' + (o + 40) + ' 54L' + (o + 72) + ' 64L' + (o + 112) + ' 46L' + (o + 152) + ' 66L' + (o + 192) + ' 52L' + (o + 232) + ' 62L' + (o + 272) + ' 48L' + (o + 320) + ' 74V96H' + o + 'Z').join('');
+    // [폭, 높이, 지붕 장식] — church: 첨탑과 십자가, tank: 물탱크, ant: 안테나(빨간 불)
+    const BLD = [[24, 26, ''], [18, 18, ''], [30, 34, 'tank'], [22, 22, ''], [20, 40, 'church'], [26, 24, ''], [32, 30, 'ant'], [20, 20, ''], [28, 36, ''], [22, 18, ''], [26, 28, 'tank'], [52, 22, '']];
+    const CITY = (() => {
+      let a = '', b = '', w = '', roof = '', red = '';
+      OFFS.forEach(off => { let x = off;
+        BLD.forEach(([bw, h, t], i) => { const top = 90 - h;
+          if (t === 'church') {
+            roof += 'M' + (x + 4) + ' ' + top + 'l5-9l5 9zM' + (x + 8.4) + ' ' + (top - 15) + 'h1.2v6h-1.2zM' + (x + 7) + ' ' + (top - 13.4) + 'h4v1.2h-4z';
+            b += 'M' + (x + 4) + ' ' + top + 'h10v' + (h + 4) + 'h-10z'; a += 'M' + (x + 14) + ' ' + (top + 12) + 'h' + (bw - 16) + 'v' + (h - 8) + 'h-' + (bw - 16) + 'z'; w += 'M' + (x + 7.5) + ' ' + (top + 5) + 'h3v5h-3z';
+            x += bw; return; }
+          const d = 'M' + x + ' ' + top + 'h' + (bw - 2) + 'v' + (h + 4) + 'h-' + (bw - 2) + 'z';
+          if (i % 2) b += d; else a += d;
+          if (t === 'tank') roof += 'M' + (x + 5.5) + ' ' + (top - 4) + 'h1v4h-1zM' + (x + 11.5) + ' ' + (top - 4) + 'h1v4h-1zM' + (x + 4.5) + ' ' + (top - 10) + 'h9v6h-9z';
+          if (t === 'ant') { roof += 'M' + (x + bw / 2 - .5) + ' ' + (top - 10) + 'h1v10h-1z'; red += '<circle cx="' + (x + bw / 2) + '" cy="' + (top - 10) + '" r="1.2" fill="#e2463b"/>'; }
+          for (let wy = top + 5; wy < 86; wy += 6) for (let wx = x + 4; wx < x + bw - 6; wx += 6) if ((wx * 3 + wy * 7 + i) % 4) w += 'M' + wx + ' ' + wy + 'h2.6v3h-2.6z';
+          x += bw; }); });
+      return '<path d="' + a + '" style="fill:var(--kc-hill-far)"/><path d="' + b + roof + '" style="fill:var(--kc-hill-near)"/><path d="' + w + '" style="fill:var(--kc-win)"/>' + red;
+    })();
+    // 가로수(줄기 · 잎 · 빛 받는 자리)와 가로등(밤에 불이 켜진다)
+    const STREET = (() => {
+      let trunk = '', leaf = '', shine = '', post = '', glow = '';
+      OFFS.forEach(o => {
+        [[12, 6], [52, 7.5], [110, 6.5], [150, 8], [214, 6], [262, 7.5], [300, 6]].forEach(([x, r]) => {
+          trunk += 'M' + (o + x - 1) + ' ' + (86 - r) + 'h2v' + (r + 4) + 'h-2z';
+          leaf += '<circle cx="' + (o + x) + '" cy="' + (84 - r) + '" r="' + r + '"/>';
+          shine += '<circle cx="' + (o + x - r / 3) + '" cy="' + (83 - r * 1.3) + '" r="' + (r / 2.4) + '"/>'; });
+        [84, 238].forEach(x => { post += 'M' + (o + x) + ' 90V64h6M' + (o + x + 4) + ' 64h6'; glow += '<circle cx="' + (o + x + 7) + '" cy="66" r="13" fill="url(#hcLight)" class="hk-glow"/><circle cx="' + (o + x + 7) + '" cy="65.4" r="1.8" fill="#fff4c8"/>'; });
+      });
+      return '<path d="' + trunk + '" style="fill:var(--kc-trunk)"/><g style="fill:var(--kc-tree)">' + leaf + '</g><g fill="#fff" opacity=".18">' + shine + '</g>'
+        + '<path d="' + post + '" stroke="#4a5666" stroke-width="1.6" fill="none"/><g class="kc-lamps">' + glow + '</g>';
+    })();
+    const WHEEL = x => '<path d="M' + (x - 7.5) + ' 34a7.5 7.5 0 0 1 15 0z" fill="#3a434c"/><g transform="translate(' + x + ' 34)"><g class="hk-spin"><circle r="6" fill="#2b2f36"/><circle r="3.4" fill="#d5dbe1"/><path d="M0-3.4v6.8M-3.4 0h6.8" stroke="#8a96a0" stroke-width="1"/><circle r="1.1" fill="#8a96a0"/></g></g>';
     const CAR_DECO = '<span class="hub-scene hk-scene" aria-hidden="true"><svg viewBox="0 0 300 112" preserveAspectRatio="xMidYMax meet">'
       + '<defs><linearGradient id="hcSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--kc-sky-a)"/><stop offset="1" style="stop-color:var(--kc-sky-b)"/></linearGradient>'
       + '<linearGradient id="hcBeam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff3c4" stop-opacity=".9"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></linearGradient>'
       + '<radialGradient id="hcLight" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe29a" stop-opacity=".9"/><stop offset="1" stop-color="#ffe29a" stop-opacity="0"/></radialGradient></defs>'
       + '<rect x="-400" y="-120" width="1100" height="232" fill="url(#hcSky)"/>'
-      + '<g class="kc-sun" style="transform:translate(var(--kc-csun-x),var(--kc-csun-y))"><circle r="22" style="fill:var(--kc-sun-color)" opacity=".22" class="hk-glow"/><circle r="10" style="fill:var(--kc-sun-color)"/></g>'
       + '<g class="kc-night"><circle cx="232" cy="24" r="9" fill="#f4f1de"/><circle cx="236" cy="20" r="8" style="fill:var(--kc-sky-a)"/><circle cx="40" cy="18" r="1.2" fill="#fff" class="hk-tw"/><circle cx="96" cy="10" r="1" fill="#fff" class="hk-tw t2"/><circle cx="150" cy="26" r="1.2" fill="#fff" class="hk-tw t3"/><circle cx="190" cy="12" r="1" fill="#fff" class="hk-tw"/><circle cx="276" cy="40" r="1.1" fill="#fff" class="hk-tw t2"/></g>'
-      + '<g class="hk-far" style="fill:var(--kc-hill-far)">' + CITY_FAR + '</g>'
-      + '<g class="hk-near"><g style="fill:var(--kc-hill-near)">' + CITY_NEAR + '</g><g style="fill:var(--kc-win)">' + CITY_WIN + '</g>'
-      + '<g class="kc-lamps">' + LAMPS + '</g></g>'
-      + '<rect x="-400" y="94" width="1100" height="18" style="fill:var(--kc-road)"/><g class="hk-dash"><path d="M-400 103H1000" style="stroke:var(--kc-road-line)" stroke-width="2" stroke-dasharray="14 14"/></g>'
-      + '<path class="kc-snow" d="M-400 94H700" stroke="#fff" stroke-width="3"/>'
-      + '<path class="kc-beam hk-beam" d="M180 72L264 62L264 98Z" fill="url(#hcBeam)"/>'
-      /* 차: 카니발 같은 미니밴 — 길고 높은 몸체, 옆 미닫이문, 창 세 칸(상표는 넣지 않는다) */
-      + '<g transform="translate(108 52)"><g class="hk-bob">'
-      + '<path d="M4 31V9Q4 4 9 4H50Q54 4 56 7L62 15L68 17Q72 18 72 22V31Q72 34 69 34H7Q4 34 4 31Z" style="fill:var(--car-body);stroke:var(--car-line)" stroke-width="2"/>'
-      + '<g style="fill:var(--kc-glass);stroke:var(--car-line)" stroke-width="1.4"><rect x="8" y="8" width="12" height="8" rx="1.5"/><rect x="23" y="8" width="14" height="8" rx="1.5"/><rect x="40" y="8" width="13" height="8" rx="1.5"/><path d="M55.5 8.5L60.5 16H55.5Z"/></g>'
-      + '<path d="M38 18V31M21 18V31" style="stroke:var(--car-line)" stroke-width="1" opacity=".5"/><path d="M22 18.5H37" style="stroke:var(--car-line)" stroke-width="1.2" opacity=".55"/><path d="M6 23H70" style="stroke:var(--car-line)" stroke-width="1" opacity=".3"/>'
-      + '<rect x="33" y="21" width="3" height="1.4" rx=".7" style="fill:var(--car-line)" opacity=".6"/>'
-      + '<rect x="66" y="19" width="5" height="3.4" rx="1.6" style="fill:var(--kc-headlight)" stroke="#d6a516" stroke-width="1.2"/><rect x="3.5" y="17" width="2.4" height="5" rx="1" fill="#e2463b"/>'
+      + '<g class="kc-day"><g class="hk-clouds"><g fill="#fff" opacity=".92">' + OFFS.map(o => '<ellipse cx="' + (o + 60) + '" cy="22" rx="14" ry="5"/><ellipse cx="' + (o + 68) + '" cy="18" rx="8" ry="5.5"/><ellipse cx="' + (o + 170) + '" cy="34" rx="11" ry="4"/><ellipse cx="' + (o + 176) + '" cy="31" rx="6" ry="4"/><ellipse cx="' + (o + 280) + '" cy="14" rx="9" ry="3.2"/>').join('') + '</g></g>'
+      + '<g transform="translate(150 28)"><g class="hk-bird" style="animation-duration:16s"><path class="hk-flap" d="M0 0q2-2 4 0q2-2 4 0" stroke="#2f4a63" stroke-width=".9" fill="none"/></g></g>'
+      + '<g transform="translate(170 22)"><g class="hk-bird" style="animation-duration:16s;animation-delay:-.4s"><path class="hk-flap" d="M0 0q1.6-1.6 3.2 0q1.6-1.6 3.2 0" stroke="#2f4a63" stroke-width=".8" fill="none"/></g></g></g>'
+      + '<g class="hk-mount"><path d="' + MOUNT + '" style="fill:var(--kc-mount)"/></g>'
+      // 해는 산 앞 · 도시 뒤 — 아침 · 해 질 녘에 낮게 떠도 산에 가리지 않고 빌딩 사이로 걸쳐 보인다
+      + '<g class="kc-sun" style="transform:translate(var(--kc-csun-x),var(--kc-csun-y))"><circle r="17" style="fill:var(--kc-sun-color)" opacity=".25" class="hk-glow"/><circle r="9" style="fill:var(--kc-sun-color)"/></g>'
+      + '<g class="hk-far">' + CITY + '</g>'
+      + '<g class="hk-near">' + STREET + '</g>'
+      + '<rect x="-400" y="88" width="1100" height="6" style="fill:var(--kc-walk)"/><rect x="-400" y="93" width="1100" height="1.8" fill="#000" opacity=".12"/>'
+      + '<rect x="-400" y="94.8" width="1100" height="17.2" style="fill:var(--kc-road)"/><rect x="-400" y="94.8" width="1100" height="1.2" fill="#000" opacity=".12"/>'
+      + '<g class="hk-dash"><path d="M-400 104H1000" style="stroke:var(--kc-road-line)" stroke-width="1.6" stroke-dasharray="14 14"/></g>'
+      + '<path class="kc-snow" d="M-400 88.5H700" stroke="#fff" stroke-width="3"/>'
+      + '<path class="kc-beam hk-beam" d="M180 78.5L266 68L266 104Z" fill="url(#hcBeam)"/>'
+      + '<g stroke="#fff" stroke-width="1.2" stroke-linecap="round"><path class="hk-wind" d="M96 72h-10"/><path class="hk-wind w2" d="M98 80h-14"/><path class="hk-wind w3" d="M96 88h-9"/></g>'
+      /* 차: 카니발 같은 미니밴 — 길고 높은 몸체, 옆 미닫이문, 창 세 칸, 지붕 짐칸(상표는 넣지 않는다). 몸체 색은 날마다 바뀐다(--car-body) */
+      + '<g transform="translate(108 58)"><ellipse cx="38" cy="40" rx="36" ry="2.4" fill="#000" opacity=".22"/><g class="hk-bob">'
+      + '<path d="M14 4V1.6M46 4V1.6M11 1.6H49" stroke="#5b6670" stroke-width="1.3"/>'
+      + '<rect x="14" y="-5" width="12" height="6.6" rx="1.3" fill="#e8913a"/><rect x="27" y="-3.4" width="9" height="5" rx="1.3" fill="#4c9658"/><rect x="37" y="-6.4" width="8" height="8" rx="1.3" fill="#3f6fb0"/><path d="M20 -5v6.6M41 -6.4v8" stroke="#000" stroke-opacity=".2" stroke-width="1"/>'
+      + '<path d="M4 31V9Q4 4 9 4H50Q54 4 56 7L62 15L68 17Q72 18 72 22V31Q72 34 69 34H7Q4 34 4 31Z" style="fill:var(--car-body);stroke:var(--car-line)" stroke-width="1.4"/>'
+      + '<path d="M5 9Q5 5 9 5H50Q53.5 5 55 7.5L57 10.5H5Z" fill="#fff" opacity=".22"/>'
+      + '<path d="M4.7 28H71.3V31Q71.3 33.3 69 33.3H7Q4.7 33.3 4.7 31Z" fill="#000" opacity=".1"/><path d="M4.8 23.6H71.2V26.6H4.8Z" fill="#2f6fb3"/>'
+      + '<g style="fill:var(--kc-glass);stroke:var(--car-line)" stroke-width="1.2"><rect x="8" y="8" width="12" height="9" rx="1.6"/><rect x="23" y="8" width="14" height="9" rx="1.6"/><rect x="40" y="8" width="13" height="9" rx="1.6"/><path d="M55.5 8.5L61 17H55.5Z"/></g>'
+      + '<path d="M10 16L14 9M25 16L29.5 9M42 16L46 9" stroke="#fff" stroke-opacity=".5" stroke-width="1.4"/>'
+      + '<path d="M38 18V30M21.5 18V30" style="stroke:var(--car-line)" stroke-width="1" opacity=".5"/><rect x="33" y="20.4" width="3.4" height="1.4" rx=".7" style="fill:var(--car-line)" opacity=".7"/>'
+      + '<path d="M60 14.5h3.4v3.2h-3.4z" style="fill:var(--car-line)"/><rect x="67" y="19" width="5" height="3.4" rx="1.4" style="fill:var(--kc-headlight)" stroke="#d6a516" stroke-width="1"/><rect x="3.4" y="17" width="2.4" height="5" rx="1" fill="#e2463b"/>'
+      + '<rect x="63" y="29.6" width="10" height="3" rx="1.2" fill="#8a96a0"/>'
       + '<path class="kc-snow" d="M9 4.5q21-4 41 0l-1 1.5h-39z" fill="#fff" stroke="#e3eaf0" stroke-width=".8"/>' + WHEEL(17) + WHEEL(58) + '</g></g>'
       + '<g class="kc-rain" stroke="#dfe8f0" stroke-width="1.2" stroke-linecap="round" opacity=".85">' + [[20, 0], [60, -8], [100, 4], [140, -4], [180, 2], [220, -10], [260, 0], [290, -6]].map((p, i) => '<path class="hk-rain r' + (i % 3 + 1) + '" d="M' + p[0] + ' ' + p[1] + 'l-4 10"/>').join('') + '</g>'
       + '<g class="kc-snow" fill="#fff">' + [[24, 0, 2], [70, -6, 1.6], [118, 2, 2.2], [166, -10, 1.7], [214, -2, 2], [262, -8, 1.6]].map((p, i) => '<circle class="hk-snow f' + (i % 3 + 1) + '" cx="' + p[0] + '" cy="' + p[1] + '" r="' + p[2] + '"/>').join('') + '</g>'
       + '</svg></span>';
     /* 하늘 배너와 같은 해 시각 · 날씨로 카드 장면의 색과 보이는 것을 정한다. 차 색은 날마다 무채색 여섯 가지 중 하나 */
-    const KC_BASE = { sun: 1, night: 0, lamps: 0, beam: 0, '--kc-lamp': 0, '--kc-lamp-wash': 0, '--kc-dim': 0, '--kc-bulb': '#f3e6c8', '--kc-steam': '#ffffff', '--kc-headlight': '#ffe27a', '--kc-glass': '#e4f4ff', '--kc-road': '#e3e8ec', '--kc-road-line': '#ffffff', '--kc-tree': '#6aa56a' };
+    const KC_BASE = { sun: 1, night: 0, lamps: 0, beam: 0, '--kc-lamp': .4, '--kc-lamp-wash': 0, '--kc-dim': 0, '--kc-bulb': '#fff1c4', '--kc-steam': '#ffffff', '--kc-headlight': '#ffe27a', '--kc-glass': '#6f9cc6', '--kc-road': '#5f6873', '--kc-road-line': '#f2f2f2', '--kc-tree': '#56985c', '--kc-trunk': '#7a5a3a', '--kc-mount': '#bcd2e6', '--kc-walk': '#e3e7eb' };
     const KC_STATES = {
-      am: { '--kc-sky-a': '#3f73c4', '--kc-sky-b': '#f6b48a', '--kc-sun-color': '#ffd08a', '--kc-ksun-x': '122px', '--kc-ksun-y': '56px', '--kc-csun-x': '40px', '--kc-csun-y': '70px', '--kc-wall': '#fcf2e3', '--kc-hill': '#7fae86', '--kc-hill-far': '#c9c3cf', '--kc-hill-near': '#9aa3b4', '--kc-win': '#e9e2d6' },
+      am: { '--kc-sky-a': '#3f73c4', '--kc-sky-b': '#f6b48a', '--kc-sun-color': '#ffd08a', '--kc-ksun-x': '122px', '--kc-ksun-y': '46px', '--kc-csun-x': '40px', '--kc-csun-y': '62px', '--kc-wall': '#fcf2e3', '--kc-hill': '#7fae86', '--kc-hill-far': '#c9c3cf', '--kc-hill-near': '#9aa3b4', '--kc-win': '#e9e2d6', '--kc-mount': '#d6c6d4', '--kc-walk': '#ece4dc', '--kc-road': '#646b78' },
       day: { '--kc-sky-a': '#1f7fe2', '--kc-sky-b': '#74c6f8', '--kc-sun-color': '#fff3b0', '--kc-ksun-x': '150px', '--kc-ksun-y': '24px', '--kc-csun-x': '150px', '--kc-csun-y': '22px', '--kc-wall': '#fbf3e6', '--kc-hill': '#6fae6f', '--kc-hill-far': '#b9cad8', '--kc-hill-near': '#8fa6b8', '--kc-win': '#d7e6f0' },
-      dusk: { '--kc-sky-a': '#3d4a92', '--kc-sky-b': '#ff8e5a', '--kc-sun-color': '#ff9a4a', '--kc-ksun-x': '180px', '--kc-ksun-y': '62px', '--kc-csun-x': '262px', '--kc-csun-y': '74px', '--kc-wall': '#f6dfc8', '--kc-hill': '#6a5a7e', '--kc-hill-far': '#7e6a8e', '--kc-hill-near': '#5a4f72', '--kc-win': '#ffd39a', '--kc-tree': '#4b4466', '--kc-lamp': .55, '--kc-lamp-wash': .2, '--kc-bulb': '#ffe7a8', '--kc-headlight': '#fff1b0', beam: 1, '--kc-glass': '#ffd9c2' },
-      night: { sun: 0, night: 1, lamps: 1, beam: 1, '--kc-sky-a': '#0e1c3e', '--kc-sky-b': '#2a3f78', '--kc-wall': '#efdcc0', '--kc-hill': '#1d2b4a', '--kc-hill-far': '#22304f', '--kc-hill-near': '#18233c', '--kc-win': '#ffd98a', '--kc-tree': '#121c33', '--kc-lamp': 1, '--kc-lamp-wash': .45, '--kc-dim': .28, '--kc-bulb': '#fff1c4', '--kc-headlight': '#fff6c8', '--kc-glass': '#3a4a78', '--kc-road': '#3a4252', '--kc-road-line': '#c9d2dc', '--kc-steam': '#f5ead8' },
-      rain: { sun: 0, beam: 1, '--kc-sky-a': '#5b6b7a', '--kc-sky-b': '#9aa8b4', '--kc-wall': '#efe9e1', '--kc-hill': '#6c8478', '--kc-hill-far': '#98a5b0', '--kc-hill-near': '#7a8894', '--kc-win': '#c3cdd5', '--kc-tree': '#56705f', '--kc-lamp': .6, '--kc-lamp-wash': .15, '--kc-bulb': '#ffe7a8', '--kc-headlight': '#fff1b0', '--kc-glass': '#c9d6e0', '--kc-road': '#9aa4ad', '--kc-road-line': '#e7edf2' },
-      snow: { sun: 0, '--kc-sky-a': '#8fa3b8', '--kc-sky-b': '#dfe7ee', '--kc-wall': '#f4efe8', '--kc-hill': '#e9eff4', '--kc-hill-far': '#c6d1db', '--kc-hill-near': '#a9b7c4', '--kc-win': '#d9e2ea', '--kc-tree': '#7f9a8c', '--kc-lamp': .45, '--kc-lamp-wash': .1, '--kc-bulb': '#ffe7a8', '--kc-glass': '#e6eef5', '--kc-road': '#cfd8df', '--kc-road-line': '#ffffff' },
+      dusk: { '--kc-sky-a': '#3d4a92', '--kc-sky-b': '#ff8e5a', '--kc-sun-color': '#ff9a4a', '--kc-ksun-x': '130px', '--kc-ksun-y': '40px', '--kc-csun-x': '262px', '--kc-csun-y': '64px', '--kc-wall': '#f6dfc8', '--kc-hill': '#6a5a7e', '--kc-hill-far': '#7e6a8e', '--kc-hill-near': '#5a4f72', '--kc-win': '#ffd39a', '--kc-tree': '#4b4466', '--kc-lamp': .55, '--kc-lamp-wash': .2, '--kc-bulb': '#ffe7a8', '--kc-headlight': '#fff1b0', beam: 1, '--kc-glass': '#8f7fa6', '--kc-mount': '#8a6f96', '--kc-trunk': '#4b3a4a', '--kc-walk': '#a99aa6', '--kc-road': '#4f4c62' },
+      night: { sun: 0, night: 1, lamps: 1, beam: 1, '--kc-sky-a': '#0e1c3e', '--kc-sky-b': '#2a3f78', '--kc-wall': '#efdcc0', '--kc-hill': '#1d2b4a', '--kc-hill-far': '#22304f', '--kc-hill-near': '#18233c', '--kc-win': '#ffd98a', '--kc-tree': '#121c33', '--kc-lamp': 1, '--kc-lamp-wash': .45, '--kc-dim': .28, '--kc-bulb': '#fff1c4', '--kc-headlight': '#fff6c8', '--kc-glass': '#3a4a78', '--kc-road': '#232a38', '--kc-road-line': '#c9d2dc', '--kc-steam': '#f5ead8', '--kc-mount': '#1b2848', '--kc-trunk': '#141c30', '--kc-walk': '#2c3445' },
+      rain: { sun: 0, beam: 1, '--kc-sky-a': '#5b6b7a', '--kc-sky-b': '#9aa8b4', '--kc-wall': '#efe9e1', '--kc-hill': '#6c8478', '--kc-hill-far': '#98a5b0', '--kc-hill-near': '#7a8894', '--kc-win': '#c3cdd5', '--kc-tree': '#56705f', '--kc-lamp': .6, '--kc-lamp-wash': .15, '--kc-bulb': '#ffe7a8', '--kc-headlight': '#fff1b0', '--kc-glass': '#8aa2b8', '--kc-road': '#4d5660', '--kc-road-line': '#e7edf2', '--kc-mount': '#a3afba', '--kc-walk': '#b9c2ca' },
+      snow: { sun: 0, '--kc-sky-a': '#8fa3b8', '--kc-sky-b': '#dfe7ee', '--kc-wall': '#f4efe8', '--kc-hill': '#e9eff4', '--kc-hill-far': '#c6d1db', '--kc-hill-near': '#a9b7c4', '--kc-win': '#d9e2ea', '--kc-tree': '#7f9a8c', '--kc-lamp': .45, '--kc-lamp-wash': .1, '--kc-bulb': '#ffe7a8', '--kc-glass': '#9fb4c6', '--kc-road': '#9aa5b0', '--kc-road-line': '#ffffff', '--kc-mount': '#dfe7ee', '--kc-walk': '#f2f5f8' },
     };
     const KC_CAR = [['#f4f6f8', '#7d8a94'], ['#c9d0d6', '#6a757f'], ['#8f979e', '#4b535a'], ['#5a6168', '#2c3237'], ['#2b2f34', '#121417'], ['#ece9e2', '#8a8478']];
     function cardSceneState(ms) {
