@@ -1,7 +1,7 @@
 /**
  * 경비 리포트 — 영수증(사진 · PDF)에서 날짜 · 최종 금액 · 통화 · 구매 품목 읽기 (Claude 이미지/문서 인식).
  * 결과는 "제안값"이다: 화면은 비어 있는 칸만 채우고, 자동으로 채운 항목은 사람이 "확인"을 눌러야 제출할 수 있다.
- * 카테고리(출금 계좌)는 고르지 않는다.
+ * 카테고리(출금 계좌)는 고르지 않는다. 사진 한 장에 영수증이 여러 장이면 장마다 사진 속 자리(box)도 알려 준다 — 화면이 그 자리대로 잘라 각 항목에 붙인다.
  *
  * 환경변수: RECEIPT_SCAN_API_KEY(전용 키, 선택) → 없으면 ANTHROPIC_API_KEY · RECEIPT_SCAN_MODEL(선택)
  *           AI_GATEWAY_URL · CF_AIG_TOKEN · ANTHROPIC_WORKSPACE_ID — 다른 AI 기능과 같은 경로(anthropicRoute)
@@ -27,6 +27,7 @@ For each receipt report four fields:
 - amount: the FINAL total actually paid (합계 / 결제금액 / 받을금액 / Total / Amount paid), including tax and after discounts. If several items are listed, give only this final total, never a single line item. Use 0 if no total is readable.
 - currency: one of ${SCAN_CURRENCIES.join(', ')} (₩ or 원 = KRW, $ in the US = USD, C$ or CAD = CAD, ₫ or đ = VND). Use "" if unclear.
 - item: a short description of what was bought, max 40 characters, in the receipt's own language: the store name plus the kind of purchase (e.g. "이마트 식료품", "GS칼텍스 주유", "Costco groceries"). For several items, describe the purchase as a whole; do not list them.
+- box: for a photo, where this whole receipt is in the image, as left, top, right and bottom edges in thousandths of the image width and height (0 = left or top edge, 1000 = right or bottom edge), covering the entire paper of that receipt and nothing of the other receipts. For a PDF, use 0 for all four.
 If a field is unclear or not on the receipt, use the empty value above instead of guessing.`;
 
 const RECEIPT_SCHEMA = {
@@ -36,8 +37,14 @@ const RECEIPT_SCHEMA = {
     amount: { type: 'number' },
     currency: { type: 'string', enum: ['', ...SCAN_CURRENCIES] },
     item: { type: 'string' },
+    box: {
+      type: 'object',
+      properties: { left: { type: 'number' }, top: { type: 'number' }, right: { type: 'number' }, bottom: { type: 'number' } },
+      required: ['left', 'top', 'right', 'bottom'],
+      additionalProperties: false,
+    },
   },
-  required: ['date', 'amount', 'currency', 'item'],
+  required: ['date', 'amount', 'currency', 'item', 'box'],
   additionalProperties: false,
 };
 const SCHEMA = {
@@ -50,6 +57,17 @@ const SCHEMA = {
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const kstDay = (ms = Date.now()) => new Date(ms + 9 * 3600000).toISOString().slice(0, 10);
 
+/** 사진 속 영수증 자리 { left, top, right, bottom }(0~1000) → [왼, 위, 오른, 아래] 또는 null(없거나 너무 작거나 말이 안 되면 — 그때는 자르지 않는다) */
+export function cleanBox(b) {
+  if (!b || typeof b !== 'object') return null;
+  const v = [b.left, b.top, b.right, b.bottom].map(Number);
+  if (!v.every(Number.isFinite)) return null;
+  const [l, t, r, btm] = v.map(n => Math.round(Math.min(1000, Math.max(0, n))));
+  if (r - l < 40 || btm - t < 40) return null;   // 가로 · 세로 4% 미만은 잘못 짚은 것
+  if (r - l >= 995 && btm - t >= 995) return null;   // 사진 전체 = 자를 것이 없다
+  return [l, t, r, btm];
+}
+
 /** 모델 답을 정리한다 — 믿을 수 없는 값은 null(그 칸은 채우지 않는다) */
 export function cleanScan(raw, now = Date.now()) {
   const d = String(raw?.date || '').trim();
@@ -58,7 +76,7 @@ export function cleanScan(raw, now = Date.now()) {
   const amount = Number.isFinite(n) && n > 0 && n <= MAX_SCAN_AMOUNT ? Math.round(n * 100) / 100 : null;
   const currency = SCAN_CURRENCIES.includes(raw?.currency) ? raw.currency : null;
   const item = String(raw?.item || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || null;
-  return { date, amount, currency, item };
+  return { date, amount, currency, item, box: cleanBox(raw?.box) };
 }
 
 function base64(bytes) {

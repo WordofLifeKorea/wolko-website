@@ -1505,3 +1505,11 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 .ex-scanline.is-failed .ex-scantext { flex: 1 1 0; }
 .ex-scanx { flex: none; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: inherit; font-size: 17px; line-height: 1; cursor: pointer; }
 
+
+/* 영수증으로 항목 만들기 — 색으로 강조한 단추 + 바로 옆(좁으면 아래) 설명. 연한 바탕 칸 하나로 묶는다(왼쪽 띠 없음) */
+:root:root:root body .ex-wrap .ex-addline .ex-scanpanel { flex: 1 1 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; margin: 4px 0 2px; padding: 14px 16px; border-radius: 12px; background: var(--ex-soft, #eef5f8); }
+:root:root:root:root body .ex-wrap .ex-addline .ex-scanpanel .ex-scanmany { flex: none; min-height: 42px; padding: 0 18px; border: 1.5px solid var(--ex-deep, #004f68) !important; border-radius: var(--ws-radius-sm, 8px) !important; background: var(--ex-deep, #004f68) !important; color: #fff !important; font-size: 14.5px !important; font-weight: 700 !important; box-shadow: none !important; }
+:root:root:root:root body .ex-wrap .ex-addline .ex-scanpanel .ex-scanmany:hover { background: #003d51 !important; border-color: #003d51 !important; }
+:root:root:root:root body .ex-wrap .ex-addline .ex-scanpanel .ex-scanmany:focus-visible { outline: 3px solid rgba(0,79,104,.35); outline-offset: 2px; }
+:root:root:root body .ex-wrap .ex-scanhelp { flex: 1 1 260px; min-width: 0; margin: 0; font-size: 13.5px; line-height: 1.55; color: #36525e; word-break: keep-all; overflow-wrap: anywhere; }
+@media (max-width: 640px) { :root:root:root:root body .ex-wrap .ex-addline .ex-scanpanel .ex-scanmany { width: 100%; } }
