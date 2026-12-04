@@ -142,7 +142,7 @@
 
   /* ───── 업무·회의·일정 ───── */
   n('w_task', ['업무 추가하기', 'Add a task'], ['업무 메뉴에서 「+ 업무 추가」를 누르고 이름·담당자·마감일·캠프를 정해요. 비워 둘 수 있는 칸이 많아요.', 'In Tasks click "+ Task" and set name, owner, due date and camp. Many fields can stay blank.'], { guide: 'addTask' });
-  n('w_meeting', ['회의 기록 만들기', 'Create a meeting record'], ['회의록·결정 메뉴에서 「+ 회의 만들기」를 누르세요. 저장한 뒤 회의를 열어 안건·결정·할 일을 적거나 회의 글을 붙여 AI 초안을 만들 수 있어요.', 'In Meetings click "+ New meeting". After saving, open it to add agenda, decisions and tasks, or paste a transcript for an AI draft.'], { guide: 'addMeeting', next: ['ai_minutes'] });
+  n('w_meeting', ['회의 기록 만들기', 'Create a meeting record'], ['회의록·결정 메뉴에서 「+ 회의록」을 누르고 「직접 쓰기」·「붙여넣기」·「AI 초안」 중 하나를 고르세요. 저장한 뒤 회의를 열어 안건·결정·할 일을 적거나 회의 글을 붙여 AI 초안을 만들 수 있어요.', 'In Meetings click "+ Minutes" and choose Write, Paste or AI draft. After saving, open it to add agenda, decisions and tasks, or paste a transcript for an AI draft.'], { guide: 'addMeeting', next: ['ai_minutes'] });
   n('w_event', ['달력에 일정 넣기', 'Add a calendar event'], ['달력에서 「+ 일정 추가」를 누르세요. 종류를 「부재」로 하면 그날 홈에 「오늘 부재」로 표시돼요.', 'In Calendar click "+ Event". The type "Out of office" shows the person as out on the Home page.'], { guide: 'addEvent' });
   n('w_alerts', ['알림 확인하기', 'Check alerts'], ['오른쪽 위 종 모양(또는 「알림공지」)에서 마감·회의·공지 알림을 한곳에서 볼 수 있어요. 알림 시점과 이메일(매주 화요일·마감 알림 끄기)은 「알림공지」 오른쪽 위 「설정」에서 바꿔요. 이메일을 꺼도 목록은 그대로예요.', 'The bell (or "Alerts") shows deadlines, meetings and notices in one place. Change alert timing and switch e-mails off under Alerts → Settings (top right); the list stays as it is.'], { guide: 'openAlerts' });
   n('w_ooo', ['「오늘 부재」는 어떻게 나와요?', 'How does "out today" work?'],

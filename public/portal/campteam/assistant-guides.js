@@ -25,7 +25,8 @@
         { sel: SUBMIT, text: { ko: '「저장」을 눌러요. 끝!', en: 'Click "Save". Done!' } }
       ] },
       addMeeting: { title: { ko: '회의 기록 만들기', en: 'Create a meeting record' }, steps: [
-        { path: P.meetings, sel: '#addMeeting', text: { ko: '「+ 회의 만들기」를 눌러요.', en: 'Click "+ New meeting".' } },
+        { path: P.meetings, sel: '#addMeeting', text: { ko: '「+ 회의록」을 눌러요.', en: 'Click "+ Minutes".' } },
+        { sel: '[data-start="Write"]', text: { ko: '「직접 쓰기」를 골라요. (Word 회의록이 있으면 「붙여넣기」, 녹음 전사가 있으면 「AI 초안」)', en: 'Choose "Write". (Use "Paste" for Word minutes, or "AI draft" for a transcript.)' } },
         { sel: FIRST, text: { ko: '회의 제목과 날짜를 적어요. 저장한 뒤 회의를 열면 안건·결정·할 일을 적거나, 회의 글을 붙여 넣어 AI 회의록 초안을 만들 수 있어요.', en: 'Enter a title and date. After saving, open the meeting to add agenda, decisions and tasks, or paste a transcript to get an AI draft of the minutes.' } },
         { sel: SUBMIT, text: { ko: '「저장」을 눌러요. 끝!', en: 'Click "Save". Done!' } }
       ] },

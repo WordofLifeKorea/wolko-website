@@ -1,6 +1,6 @@
 (function () {
   CT.addDict({
-    ko: { mtTitle: '회의록 · 결정', mtSub: '회의 기록을 안건별로 남기고, 무엇이 언제 어떻게 결정되고 바뀌었는지 한눈에 봐요', addMeeting: '+ 회의 만들기', impMin: '회의록 붙여넣어 가져오기', viewOnly: '조회만 가능한 계정이에요. 작성·수정은 캠프팀 팀원이 할 수 있어요.',
+    ko: { mtTitle: '회의록 · 결정', mtSub: '회의 기록을 안건별로 남기고, 무엇이 언제 어떻게 결정되고 바뀌었는지 한눈에 봐요', addMeeting: '+ 회의록', impMin: '회의록 붙여넣어 가져오기', startTitle: '회의록 시작하기', startWrite: '직접 쓰기', startWriteD: '빈 회의를 만들고 안건·결정을 하나씩 적어요', startPaste: '붙여넣기', startPasteD: 'Word로 쓴 회의록을 복사해 붙여넣으면 안건별로 나눠 저장해요', startAi: 'AI 초안', startAiD: '회의 정보를 먼저 적고, 녹음 전사 텍스트를 넣으면 AI가 초안을 만들어요', viewOnly: '조회만 가능한 계정이에요. 작성·수정은 캠프팀 팀원이 할 수 있어요.',
       tabList: '회의 목록', tabTopic: '주제별', tabDec: '결정 이력', tabNext: '다음 회의 안건', mtSearch: '회의·안건·결정 내용 검색', decSearch: '결정 내용 검색',
       allCamps: '모든 캠프', noCamp: '캠프 없음', groupDate: '날짜별', groupCamp: '캠프별', allStatus: '모든 상태', draft: '초안', final: '확정', from: '이 날짜부터',
       sections: '구역', decisions: '결정', tasks: '업무', files: '파일', noMeetings: '조건에 맞는 회의가 없어요.', topicsTitle: '주제(태그)별 보기', topicsHelp: '회의 구역과 결정에 붙인 주제(예: Camp Crew, 후속 양육, 예산, 인력)를 눌러서 관련 회의를 모아 봐요.', noTags: '아직 붙인 주제가 없어요. 구역이나 결정을 만들 때 주제를 적어 보세요.', topicFilter: '주제', clear: '지우기',
@@ -14,7 +14,7 @@
       newMeeting: '회의 만들기', editMeeting: '회의 정보 수정', newSection: '구역 추가', editSection: '구역 수정', newDec: '결정 기록', newTask: '이 안건에서 업무 만들기', newNext: '다음 회의 안건 추가', attachFile: '자료실 파일 연결', pasteText: '전사 텍스트 붙여넣기',
       decWithdraw: '철회', decDelete: '삭제', decWithdrawQ: '이 결정을 철회할까요? 결정 이력에는 「철회」로 남고, 홈 「새 결정」에서는 빠져요.', decDeleteQ: '이 결정을 휴지통으로 보낼까요? 잘못 만든 결정(시험 등)일 때 쓰세요. 휴지통에서 되살릴 수 있어요.', impTitle: '회의록 가져오기', impHelp: 'Word 회의록을 복사해서 붙여넣으세요. 한국어와 영어를 둘 다 넣으면 같은 번호의 구역끼리 짝지어 한 회의로 저장돼요. 결정은 자동으로 만들지 않고, 회의 화면에서 직접 기록해요. 맨 위 쪽에 「일시:」 줄(예: 일시: 2026년 12월 8일 오후 2시)이 꼭 있어야 해요. 영어 회의록은 「Date and time:」 줄이에요.', impKo: '한국어 회의록', impEn: 'English minutes', preview: '미리보기', impDone: '가져왔어요', dupMeeting: '같은 날짜·제목의 회의가 이미 있어요. 그래도 새로 만들까요?', existingTasks: '이미 만든 업무', aiSlot: 'AI 회의록 초안',
       aiTitle: 'AI 회의록 초안', aiNew: '+ 전사 텍스트로 AI 초안 만들기', aiOff: 'AI 기능이 아직 켜지지 않았어요. 관리자가 Claude API 키를 서버 설정에 넣으면 켜져요. (키가 없어도 회의록 직접 작성은 모두 쓸 수 있어요)', aiHelp: '전사는 다른 프로그램으로 하고, 그 텍스트를 붙여넣으면 AI가 회의록 초안을 만들어요. 초안은 바로 반영되지 않고, 아래에서 골라서 적용해야 해요. 담당자와 기한은 AI가 정하지 않고 비워 둬요.', aiSrcPaste: '붙여넣기', aiSrcSaved: '이 회의에 저장된 전사 텍스트', aiLang: '전사 언어', aiHints: '참고할 말 (선택: 안건 이름, 용어 등)', aiGo: '초안 만들기', aiBusy: 'AI가 쓰는 중… (1~2분 걸릴 수 있어요)', aiDone: '초안이 만들어졌어요. 맞는 것만 골라 적용하세요.', aiEvidence: '근거', aiUncertain: '확실하지 않았던 부분', aiApply: '선택한 항목 적용', aiReject: '이 초안 버리기', aiApplied: '적용했어요', aiOwnerNote: '담당자는 "제안"으로만 들어가요', aiSecs: '구역(안건별 논의)', aiDecs: '결정', aiTasks: '업무', aiNext: '다음 회의 안건', aiSummary: '요약', aiPast: '이전 초안', aiOpen: '열기', aiDraftSt: '검토 대기', aiApplSt: '적용됨', aiRejSt: '버림', aiMention: '전사문에서 들은 이름', aiDue: '말한 기한(메모로만)' },
-    en: { mtTitle: 'Meetings · Decisions', mtSub: 'Record meetings by agenda item and see what was decided, when, and how it changed', addMeeting: '+ New meeting', impMin: 'Import minutes by pasting', viewOnly: 'View-only account. Camp team members can edit.',
+    en: { mtTitle: 'Meetings · Decisions', mtSub: 'Record meetings by agenda item and see what was decided, when, and how it changed', addMeeting: '+ Minutes', impMin: 'Import minutes by pasting', startTitle: 'Start minutes', startWrite: 'Write', startWriteD: 'Create an empty meeting and add items and decisions one by one', startPaste: 'Paste', startPasteD: 'Paste minutes written in Word and they are split by agenda item', startAi: 'AI draft', startAiD: 'Fill in the meeting details first, then paste a transcript and AI drafts the minutes', viewOnly: 'View-only account. Camp team members can edit.',
       tabList: 'Meetings', tabTopic: 'By topic', tabDec: 'Decision history', tabNext: 'Next meeting agenda', mtSearch: 'Search meetings, items, decisions', decSearch: 'Search decisions',
       allCamps: 'All camps', noCamp: 'No camp', groupDate: 'By date', groupCamp: 'By camp', allStatus: 'All statuses', draft: 'Draft', final: 'Final', from: 'From date',
       sections: 'sections', decisions: 'decisions', tasks: 'tasks', files: 'files', noMeetings: 'No meetings match.', topicsTitle: 'Browse by topic (tag)', topicsHelp: 'Click a topic (e.g. Camp Crew, follow-up, budget, staffing) used on sections and decisions to gather related meetings.', noTags: 'No topics yet. Add topics when you create a section or decision.', topicFilter: 'Topic', clear: 'Clear',
@@ -59,7 +59,7 @@
     var r = await CT.api('/api/campteam/meetings?' + q.toString()); S.meetings = r.items; S.perms = r.perms; renderMeetings();
   }
   function renderMeetings() {
-    $('addMeeting').hidden = $('impMin').hidden = $('addDec').hidden = $('addNext').hidden = !canWrite(); $('viewOnly').hidden = canWrite();
+    $('addMeeting').hidden = $('addDec').hidden = $('addNext').hidden = !canWrite(); $('viewOnly').hidden = canWrite();
     $('tagFilter').innerHTML = S.tag ? '<span class="tagchip">' + esc(CT.t('topicFilter')) + ': #' + esc(S.tag) + '</span> <button class="btn sm" id="clearTag">' + esc(CT.t('clear')) + '</button>' : '';
     var by = $('mgroup').value === 'camp', groups = {}, order = [];
     S.meetings.forEach(function (m) { var k = by ? (campName(m) || CT.t('noCamp')) : m.meetDate.slice(0, 7); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(m); });
@@ -194,7 +194,15 @@
   }
 
   /* ---------- 폼들 ---------- */
-  function meetingForm(m) {
+  /* 「+ 회의록」 하나로 시작: 직접 쓰기 / 붙여넣기 / AI 초안 중 고르기 */
+  function startForm() {
+    var opt = function (k) { return '<button type="button" class="btn" data-start="' + k + '" style="display:block;width:100%;text-align:left;height:auto;padding:10px 12px;margin-bottom:8px;white-space:normal"><b>' + esc(CT.t('start' + k)) + '</b><span class="meta" style="display:block;margin-top:2px">' + esc(CT.t('start' + k + 'D')) + '</span></button>'; };
+    CT.ask(CT.t('startTitle'), opt('Write') + opt('Paste') + opt('Ai'), function () {}, { noSave: true });
+    [].forEach.call(document.querySelectorAll('#dlgFields [data-start]'), function (b) {
+      b.onclick = function () { var k = b.dataset.start; if (k === 'Paste') importForm(); else meetingForm(null, k === 'Ai'); };
+    });
+  }
+  function meetingForm(m, thenAi) {
     var h = '<label>' + esc(CT.t('fTitle')) + '<input name="title" maxlength="160" value="' + esc(m ? m.title : '') + '"></label><label>' + esc(CT.t('fTitleEn')) + '<input name="titleEn" maxlength="160" value="' + esc(m ? m.titleEn : '') + '"></label>' +
       '<div class="two"><label>' + esc(CT.t('fDate')) + '<input type="date" name="meetDate" required value="' + esc(m ? m.meetDate : '') + '"></label><label>' + esc(CT.t('fTime')) + '<input type="time" name="meetTime" value="' + esc(m ? m.meetTime : '') + '"></label></div>' +
       '<label>' + esc(CT.t('fCamp')) + '<select name="campId">' + campOpts(m && m.campId, CT.t('noCamp')) + '</select></label><label>' + esc(CT.t('fAttendees')) + '<input name="attendees" maxlength="300" value="' + esc(m ? m.attendees : '') + '"></label>' +
@@ -204,7 +212,7 @@
     CT.ask(CT.t(m ? 'editMeeting' : 'newMeeting'), h, async function (fd) {
       fd.campId = fd.campId || null;
       if (m) { await CT.api('/api/campteam/meetings?id=' + encodeURIComponent(m.id), { method: 'PATCH', body: fd }); await refresh(); showDetail(m.id); }
-      else { var r = await CT.api('/api/campteam/meetings', { method: 'POST', body: fd }); await refresh(); showDetail(r.id); }
+      else { var r = await CT.api('/api/campteam/meetings', { method: 'POST', body: fd }); await refresh(); if (thenAi) { $('dlg').close(); await showDetail(r.id); aiForm(r.id, []); return false; } showDetail(r.id); }
     });
   }
   function sectionForm(meetingId, s, nextOnly) {
@@ -289,7 +297,7 @@
     var timer; $('mq').oninput = function () { clearTimeout(timer); timer = setTimeout(loadMeetings, 250); }; ['mcamp', 'mstatus', 'mfrom'].forEach(function (id) { $(id).onchange = loadMeetings; }); $('mgroup').onchange = renderMeetings;
     ['dcamp', 'dmode', 'dkind'].forEach(function (id) { $(id).onchange = loadDecisions; }); var t2; $('dq').oninput = function () { clearTimeout(t2); t2 = setTimeout(loadDecisions, 250); }; $('ncamp').onchange = loadNext;
     $('tabs').onclick = function (e) { var b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };
-    $('addMeeting').onclick = function () { meetingForm(); }; $('impMin').onclick = importForm; $('addDec').onclick = function () { decisionForm({}); }; $('addNext').onclick = function () { sectionForm(null, null, true); };
+    $('addMeeting').onclick = startForm; $('addDec').onclick = function () { decisionForm({}); }; $('addNext').onclick = function () { sectionForm(null, null, true); };
     document.addEventListener('click', function (e) {
       var tg = e.target.closest('[data-tag]'); if (tg && !e.target.closest('#detailBody')) { S.tag = tg.dataset.tag; showTab(S.tab === 'topic' ? 'list' : S.tab); return; }
       if (e.target.id === 'clearTag') { S.tag = ''; refresh(); }

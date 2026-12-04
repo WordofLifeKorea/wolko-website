@@ -35,8 +35,8 @@
 
   /* ───────── 회의록 · 결정 ───────── */
   c('meetings', 'list', '회의 목록', 'Meetings',
-    ['「+ 회의 만들기」로 회의를 만들고 제목·날짜·캠프·참석자를 적어요.', '회의를 열어 「+ 구역 추가」로 안건별 이야기를 적어요.', '구역에서 「결정 기록」「업무 만들기」「다음 회의 안건으로」를 눌러 바로 이어요.', 'Word 회의록은 「회의록 붙여넣어 가져오기」로, 전사 글은 AI 초안으로 정리해요. 적용은 사람이 골라요.'],
-    ['Press “+ New meeting” and add title, date, camp and attendees.', 'Open the meeting and use “+ Add section” to write each agenda item.', 'On a section, press “Record decision”, “Create task” or “Next-meeting item” to carry it on.', 'Paste Word minutes with “Import minutes by pasting”, or let AI draft from a transcript. A person chooses what to apply.'],
+    ['「+ 회의록」을 누르고 「직접 쓰기」를 골라 제목·날짜·캠프·참석자를 적어요.', '회의를 열어 「+ 구역 추가」로 안건별 이야기를 적어요.', '구역에서 「결정 기록」「업무 만들기」「다음 회의 안건으로」를 눌러 바로 이어요.', 'Word 회의록은 「+ 회의록」 → 「붙여넣기」로, 전사 글은 「AI 초안」으로 정리해요. 적용은 사람이 골라요.'],
+    ['Press “+ Minutes”, choose “Write”, and add title, date, camp and attendees.', 'Open the meeting and use “+ Add section” to write each agenda item.', 'On a section, press “Record decision”, “Create task” or “Next-meeting item” to carry it on.', 'Paste Word minutes with “+ Minutes” → “Paste”, or choose “AI draft” for a transcript. A person chooses what to apply.'],
     ['6월 팀 회의', '6월 3일 · 겨울 연합 캠프 · 구역 2개 · 결정 1개 · 업무 1개'],
     ['June team meeting', 'June 3 · Winter Joint Camp · 2 sections · 1 decision · 1 task']);
   c('meetings', 'topic', '주제별', 'By topic',
