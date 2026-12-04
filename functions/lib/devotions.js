@@ -101,7 +101,7 @@ export async function addDevotion(env, session, body, now = Date.now(), { fetchI
 }
 
 /** 저장할 기록을 첫 화면에 반영하고, 공지판을 처음 비웠으면 그 사실(boardReplaced)을, 기능 전에 올린 기록이면 반영했다는 표시(synced)를
- *  기록에 붙인다 — 그다음 모임 기록 목록을 한 번만 쓴다(같은 키는 1초에 한 번만 쓸 수 있어 반영 뒤 다시 쓰면 실패한다) */
+ *  기록에 붙인다 — 부르는 쪽이 그다음 모임 기록 목록을 한 번에 쓴다(같은 키는 1초에 한 번만 쓸 수 있어 반영 뒤 다시 쓰면 실패한다) */
 async function syncBeforeSave(env, session, item, list, now) {
   const { boardReplaced, ...sync } = await syncMeeting(env, { item, list, canReplace: canPostNotices(session), byEmail: session?.email || '', now });
   if (boardReplaced) item.boardReplaced = true;
@@ -140,9 +140,10 @@ export async function backfillMeetingSync(env, { now = Date.now(), limit = 20 } 
     if (!byEmail.has(email)) byEmail.set(email, await campusOf(env, { email }));
     campuses.set(d.id, byEmail.get(email));
   }
-  const view = list.map(d => (campuses.has(d.id) ? { ...d, campus: campuses.get(d.id) } : d));   // 「가장 최근 모임」 판단도 찾은 소속으로
+  // 「가장 최근 모임」 판단도 찾은 소속으로 — 소속을 모르는 옛 기록은 판단에서 뺀다(제주 기록이 평택 최근 모임을 가로채지 않게)
+  const view = list.filter(d => d.campus || campuses.has(d.id)).map(d => (campuses.has(d.id) ? { ...d, campus: campuses.get(d.id) } : d));
   const jobs = todo.map(d => {
-    const item = view.find(v => v.id === d.id), email = posterOf(d);
+    const item = view.find(v => v.id === d.id) || d, email = posterOf(d);
     const known = !!(d.campus || campuses.has(d.id));
     return { item, byEmail: email, canReplace: known && !!email && canPostNotices({ email, role: effectiveRole(email) }) };
   });
@@ -217,6 +218,6 @@ export async function retryPendingDevotions(env, { now = Date.now(), fetchImpl, 
     if (cur.trPending) cur.trTry = now;
   }
   await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(list));
-  for (const d of filled) await syncMeeting(env, { item: d, list, canReplace: false, now });
+  if (filled.length) await syncMeetings(env, filled.map(item => ({ item, canReplace: false })), { list, now });   // 공지 · 기도제목은 각각 한 번에 쓴다(같은 키는 1초에 한 번)
   return filled.length;
 }

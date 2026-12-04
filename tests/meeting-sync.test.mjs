@@ -270,3 +270,11 @@ test('올리기 · 고치기: 반영 표시까지 붙여 모임 기록 목록을
   assert.equal(u.read('portal:notices'), null, '공지 권한이 없으면 고쳐도 공지는 그대로');
   assert.ok(item.id);
 });
+
+test('소급 반영: 소속을 모르는 옛 기록(올린 사람을 못 찾음)은 평택 「가장 최근 모임」 판단에서 빠진다', async () => {
+  const unknown = rec({ id: 'u', date: '2026-12-03', createdAt: '2026-12-03T02:00:00Z', owner: 'gone' }); delete unknown.campus;
+  const t = strictKv({ 'portal:devotions': [unknown, await oldRec({ id: 'w' })] }, ACCOUNTS);
+  assert.equal(await backfillMeetingSync(t.env, { now: NOW }), 2);
+  assert.ok(t.read('portal:notices').length && t.read('portal:notices').every(n => n.source.devotionId === 'w'));
+  assert.equal(t.read('portal:prayers').length, 2);
+});
