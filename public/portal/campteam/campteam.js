@@ -95,6 +95,16 @@
     if (!$('dlg').open) $('dlg').showModal();
   };
 
+  /** 캠프 하나 안의 탭: ← 캠프 목록 | 개요 | 캠프 준비 | 업무 | 예산(금액 권한) — 캠프 공간·캠프 준비 화면 위에 같은 모양으로 */
+  CT.addDict({ ko: { ctAll: '← 캠프 목록', ctOverview: '개요', ctPrep: '캠프 준비', ctTasks: '업무', ctBudget: '예산' }, en: { ctAll: '← All camps', ctOverview: 'Overview', ctPrep: 'Camp prep', ctTasks: 'Tasks', ctBudget: 'Budget' } });
+  CT.campTabs = function (campId, on) {
+    var e = encodeURIComponent(campId), p = (CT.me && CT.me.perms) || {}, t = [['space', '/portal/campteam/space/?id=' + e, 'ctOverview']];
+    if (CT.can('camps', 'view')) t.push(['prep', '/portal/campteam/prep/?campId=' + e, 'ctPrep']);
+    if (CT.can('tasks', 'view')) t.push(['tasks', '/portal/campteam/tasks/?campId=' + e, 'ctTasks']);
+    if (p.moneyRead) t.push(['budget', '/portal/campteam/budget/?campId=' + e, 'ctBudget']);
+    return '<a href="/portal/campteam/camps/">' + CT.esc(CT.t('ctAll')) + '</a>' + t.map(function (x) { return '<a href="' + x[1] + '"' + (x[0] === on ? ' class="on" aria-current="page"' : '') + '>' + CT.esc(CT.t(x[2])) + '</a>'; }).join('');
+  };
+
   CT.roleLabel = function (r) { return CT.t('role' + (r || 'viewer')); };
   CT.fmtDate = function (d) { return d ? d.slice(5).replace('-', '/') : ''; };
   CT.won = function (n) { return '₩' + Number(n || 0).toLocaleString('ko-KR'); };

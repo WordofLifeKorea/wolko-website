@@ -19,8 +19,8 @@
   n('camp', ['캠프(행사)·TV 화면이 궁금해요', 'Camps and the TV screen'],
     ['캠프 준비에 필요한 기능이에요.', 'These help you prepare camps.'], { next: ['c_create', 'c_space', 'c_tv', 'c_prep', 'c_series', 'c_phonecal', 'c_formhand', 'c_wizard', 'c_close', 'c_survey', 'c_assign', 'c_forms'] });
   n('c_prep', ['진행표·준비물·연락처', 'Timeline, supplies, contacts'],
-    ['왼쪽 메뉴 「캠프」를 누르고 위쪽 「캠프 준비」 탭(또는 캠프별 공간 맨 위의 「📋 캠프 준비」)을 열어요. 진행표 탭은 날짜별 시간표(엑셀에서 붙여넣기 가능, 지금 진행 중인 줄이 초록으로 표시), 준비물 탭은 필요/구입함/준비 끝 상태와 지난 캠프에서 복사, 연락처 탭은 교회·학교·업체·강사 연락처예요. 연락처는 캠프팀 명단에 있는 사람만 봐요.',
-     'Click "Camps" in the left menu and open the "Camp Prep" tab at the top (or "📋 Camp prep" at the top of a camp space). Timeline: a schedule by day (paste from Excel; the running row turns green). Supplies: Needed/Bought/Ready with copy from a past camp. Contacts: churches, schools, vendors, speakers, visible only to camp team members.']);
+    ['왼쪽 메뉴 「캠프」에서 캠프를 열고 위쪽 「캠프 준비」 탭을 눌러요. 진행표 탭은 날짜별 시간표(엑셀에서 붙여넣기 가능, 지금 진행 중인 줄이 초록으로 표시), 준비물 탭은 필요/구입함/준비 끝 상태와 지난 캠프에서 복사, 연락처 탭은 교회·학교·업체·강사 연락처예요. 연락처는 캠프팀 명단에 있는 사람만 봐요.',
+     'Open a camp from "Camps" in the left menu and click the "Camp prep" tab at the top. Timeline: a schedule by day (paste from Excel; the running row turns green). Supplies: Needed/Bought/Ready with copy from a past camp. Contacts: churches, schools, vendors, speakers, visible only to camp team members.']);
   n('c_series', ['반복되는 캠프 (교회·교회학교)', 'Recurring camps'],
     ['캠프 준비 화면의 「반복 캠프」 탭에서 시리즈를 만들고 열리는 달(예: 3·7·12월)을 골라 두세요. 새 회차는 연도와 달을 골라 「새 회차 만들기」로 직접 만들어요. 자동으로 만들지 않아요.',
      'In the "Recurring camps" tab of Camp prep, create a series and pick the months it runs (e.g. 3, 7, 12). Create each round yourself by choosing year and month. Nothing is created automatically.']);

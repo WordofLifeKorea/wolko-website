@@ -251,8 +251,8 @@
     ['2027 겨울 연합 캠프', '준비 중 · 2027-01-20 ~ 2027-01-23 · 업무 3 / 10 완료 (예시)'],
     ['2027 Winter Joint Camp', 'Planning · 2027-01-20 – 2027-01-23 · 3 / 10 tasks done (example)']);
   c('space', 'main', '캠프별 공간', 'Camp spaces',
-    ['맨 위 숫자(진행 중 업무·마감 지남·담당자 미정·완료율)로 준비 상태를 봐요.', '카드(업무·일정·회의·결정·다음 안건·자료·예산)의 「전체 보기」를 누르면 그 화면으로 가요.', '위 버튼으로 「📋 캠프 준비」나 「진행 중 업무」로 바로 가요. 월코 포털 캠프와 연결하면 「신청 현황 · 예산」도 보여요.', '「화면 편집」에서 카드를 위아래로 옮기거나 숨겨요. 내 화면만 바뀌어요.'],
-    ['The numbers on top (open tasks, overdue, no owner, completion) show how preparation is going.', 'Press “View all” on a card (tasks, events, meetings, decisions, next agenda, files, budget) to go to that page.', 'The buttons above jump to “📋 Camp prep” or open tasks. If linked to a WOLKO portal camp, “Registrations · Budget” also appears.', 'Use “Edit view” to move cards up/down or hide them. Only your screen changes.'],
+    ['맨 위 숫자(진행 중 업무·마감 지남·담당자 미정·완료율)로 준비 상태를 봐요.', '카드(업무·일정·회의·결정·다음 안건·자료·예산)의 「전체 보기」를 누르면 그 화면으로 가요.', '맨 위 탭(개요 · 캠프 준비 · 업무 · 예산)으로 이 캠프의 다른 화면으로 가요. 월코 포털 캠프와 연결하면 「신청 현황 · 예산」도 보여요.', '「화면 편집」에서 카드를 위아래로 옮기거나 숨겨요. 내 화면만 바뀌어요.'],
+    ['The numbers on top (open tasks, overdue, no owner, completion) show how preparation is going.', 'Press “View all” on a card (tasks, events, meetings, decisions, next agenda, files, budget) to go to that page.', 'The tabs at the top (Overview · Camp prep · Tasks · Budget) open this camp’s other pages. If linked to a WOLKO portal camp, “Registrations · Budget” also appears.', 'Use “Edit view” to move cards up/down or hide them. Only your screen changes.'],
     ['진행 중 업무 4 · 마감 지남 1 · 담당자 미정 2', '완료율 60% · 예시 숫자예요'],
     ['Open tasks 4 · Overdue 1 · No owner 2', 'Completion 60% · example numbers'],
     '캠프 한 곳의 공간 사용법', 'One camp’s space: how to use');

@@ -47,14 +47,13 @@ const nav = [
 const isOn = (n) => (n.on || [n.key]).includes(active);
 // 「더 보기」 묶음(가끔 쓰는 화면): 지금 그 화면에 있으면 펼친 채로 연다
 const moreOpen = ['tv', 'budget', 'trash', 'settings'].includes(active);
-// 본문 위 탭: 묶인 메뉴 안의 화면끼리 오간다 (캠프 탭은 캠프 목록·캠프 준비 화면에서만, 캠프 하나의 공간 화면에는 없음)
-const path = Astro.url.pathname;
+// 본문 위 탭: 묶인 메뉴 안의 화면끼리 오간다. 캠프 준비는 캠프 하나 안의 탭(캠프 공간 화면 위 「캠프 준비」)으로 들어간다.
 const SUB = {
   files: [['files', '/portal/campteam/files/', 'navFiles'], ['library', '/portal/campteam/library/', 'navLibrary'], ['resources', '/portal/campteam/resources/', 'navResources']],
   camps: [['camps', '/portal/campteam/camps/', 'navCamps'], ['prep', '/portal/campteam/prep/', 'navPrep']],
 };
 const subTabs = (active === 'files' || active === 'library') ? SUB.files
-  : (active === 'prep' || (active === 'camps' && /\/camps\/?$/.test(path))) ? SUB.camps : null;
+  : active === 'prep' ? SUB.camps : null; // 캠프 준비 화면은 캠프를 고르면 prep.js 가 「개요·캠프 준비·업무·예산」 캠프 탭으로 바꾼다
 // 위쪽 머리글에 보일 화면 이름(번역 키). 메뉴에 없는 화면은 제목을 그대로 쓴다
 const TITLE_KEY = { home: 'navHome', camps: 'navCamps', prep: 'navPrep', tasks: 'navTasks', calendar: 'navCalendar', meetings: 'navMeetings', files: 'navFiles', library: 'navLibrary', resources: 'navResources', tv: 'navTv', alerts: 'navAlerts', budget: 'navBudget', trash: 'navTrash', settings: 'navSettings' };
 const titleKey = TITLE_KEY[active] || '';
@@ -153,15 +152,15 @@ const titleKey = TITLE_KEY[active] || '';
     <p class="meta" id="gnote" style="color:var(--accent);margin:10px 0 0"></p>
   </div>
 </div>
-<script is:inline src="/portal/campteam/campteam.js?v=25"></script>
+<script is:inline src="/portal/campteam/campteam.js?v=26"></script>
 <script is:inline src="/portal/campteam/shell.js?v=2"></script>
-<script is:inline src="/portal/campteam/howto-data.js?v=2"></script>
+<script is:inline src="/portal/campteam/howto-data.js?v=3"></script>
 <script is:inline src="/portal/campteam/howto.js?v=3"></script>
 <script is:inline src="/portal/campteam/suggest.js?v=1"></script>
 <script is:inline src="/portal/campteam/help.js?v=5"></script>
 <script is:inline src="/portal/campteam/alerts.js?v=8"></script>
 <script is:inline src="/portal/campteam/assistant-guides.js?v=2"></script>
-<script is:inline src="/portal/campteam/assistant-faq.js?v=13"></script>
+<script is:inline src="/portal/campteam/assistant-faq.js?v=14"></script>
 <script is:inline src="/portal/campteam/assistant.js?v=10"></script>
 <slot name="scripts" />
 </body>
