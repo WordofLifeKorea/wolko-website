@@ -39,7 +39,7 @@ test('홈 배치 검사: 기본 배치는 통과하고 서로 겹치지 않으�
   bad((l) => { l.items[1].h = 1; }, /작습/);
   bad((l) => { l.items[1].w = 2.5; }, /위치·크기/);
   bad((l) => { l.items[1].w = '6'; }, /위치·크기/);
-  bad((l) => { l.items[2].x = 3; }, /겹/);                // deadlines 가 camps 와 겹침
+  bad((l) => { l.items[2].x = 3; }, /겹/);                // deadlines 가 attention 과 겹침 (숨긴 카드도 자리는 겹치면 안 됨)
   bad((l) => { l.items[1].uid = l.items[2].uid; }, /두 번/);
   bad((l) => { l.items[1].uid = '<b>'; }, /번호/);
   bad((l) => { l.items.push({ ...l.items[1], uid: 'zz', y: 60 }); }, /너무 많이/); // camps 는 한 개만

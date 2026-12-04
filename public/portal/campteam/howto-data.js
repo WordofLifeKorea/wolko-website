@@ -280,8 +280,8 @@
 
   /* ───────── 홈 ───────── */
   c('home', 'main', '팀 홈', 'Team Home',
-    ['맨 위 「오늘 내가 할 일」 상자에서 오늘 마감과 곧 올 일정을 봐요.', '「내가 없는 동안」 상자는 마지막으로 본 뒤 새로 생기거나 바뀐 것을 알려 줘요. 다 봤으면 「확인했어요」.', '아래 카드(진행 중 업무·가까운 업무 마감·다음 회의 안건·최근 파일 등)를 눌러 그 화면으로 가요.', '「홈 꾸미기」에서 카드를 숨기거나 순서를 바꿔요. 나에게만 적용돼요.'],
-    ['The “What I do today” box at the top shows today’s deadlines and what is coming soon.', 'The “While you were away” box lists what is new or changed since your last visit. Press “Got it” when seen.', 'Click the cards below (open tasks, upcoming deadlines, next agenda, recent files…) to go to that page.', 'Use “Customize home” to hide cards or change their order. It applies only to you.'],
+    ['맨 위 「오늘 내가 할 일」 상자에서 오늘 마감과 곧 올 일정을 봐요.', '「내가 없는 동안」 상자는 마지막으로 본 뒤 새로 생기거나 바뀐 것을 알려 줘요. 다 봤으면 「확인했어요」.', '처음 홈에는 「진행 중 캠프」와 「공지」 카드만 있어요. 카드를 눌러 그 화면으로 가요.', '마감·다음 회의 안건·최근 파일·예산 같은 카드는 「홈 꾸미기」에서 켜요. 숨기거나 순서를 바꾸는 것도 거기서 해요. 나에게만 적용돼요.'],
+    ['The “What I do today” box at the top shows today’s deadlines and what is coming soon.', 'The “While you were away” box lists what is new or changed since your last visit. Press “Got it” when seen.', 'A new home shows only the “Camps in progress” and “Notices” cards. Click a card to go to that page.', 'Turn on more cards (deadlines, next agenda, recent files, budget…) in “Customize home”, where you can also hide or reorder them. It applies only to you.'],
     ['진행 중 업무 12 · 마감 지남 2 · 담당자 미정 3', '전체 완료율 45% · 예시 숫자예요'],
     ['Open tasks 12 · Overdue 2 · No owner 3', 'Completion 45% · example numbers'],
     '홈 화면 사용법', 'Home: how to use');
