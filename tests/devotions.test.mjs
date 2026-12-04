@@ -34,6 +34,11 @@ test('모임 기록 입력: 날짜 확인, 앞날 막기, 디보션이나 모임
   assert.equal(parseDevotionInput({ date: today, notes: '광고만' }, today).value.notes, '광고만');
   const long = parseDevotionInput({ date: today, title: 'x'.repeat(200), body: 'a'.repeat(9000), verseText: 'v\n\n\n\nw' }, today).value;
   assert.equal(long.title.length, LIMITS.title); assert.equal(long.body.length, LIMITS.body); assert.equal(long.verseText, 'v\n\nw');
+  // 붙여 넣은 목록의 하위 줄 들여쓰기는 남고, 줄 안 빈칸 · 줄 끝 빈칸 · 빈칸만 있는 줄은 정리된다
+  const notes = parseDevotionInput({ date: today, notes: '\n\n■ 할 일  \r\n- 보고서   올리기\n  Submit report\n\t· 탭 하위 줄\n      A    deep line\n   \n\n\n\n■ 일정\n' }, today).value.notes;
+  assert.equal(notes, '■ 할 일\n- 보고서 올리기\n  Submit report\n  · 탭 하위 줄\n      A deep line\n\n■ 일정');
+  assert.equal(parseDevotionInput({ date: today, notes: ' '.repeat(40) + 'x' }, today).value.notes, ' '.repeat(16) + 'x', '들여쓰기는 16칸까지');
+  assert.equal(parseDevotionInput({ date: today, notes: '- a\n  - b  c' }, today).value.notes, '- a\n  - b c', '웹에서 복사한 줄바꿈 없는 빈칸도 들여쓰기로');
 });
 
 test('정리본: 두 언어가 다 있고, 칸 이름이 화면이 아는 것뿐', () => {
@@ -150,6 +155,11 @@ test('화면: 날짜별 한 칸(연도 · 월), 거르기는 전체 · 디보션
   assert.match(out, /<h5 class="dv-sub">할 일<\/h5><ul class="dv-todo">/);
   assert.match(out, /<li class="is-done">/);
   assert.match(out, /<ul class="dv-ul"><li>12\/9 회의<\/li><\/ul><p class="dv-p">그 밖의 문장<\/p>/);
+  // 들여쓰기: 들여 쓴 목록은 안쪽 항목, 항목 아래 들여 쓴 줄은 그 항목에 붙고, 문단의 들여 쓴 줄은 안쪽으로
+  const nested = rich('- 카드 보내기\n  Send cards\n  · 미국은 목요일\n    U.S. on Thu\n\n첫 줄\n둘째 줄\n  들여 쓴 줄\n끝 줄');
+  assert.equal(nested, '<ul class="dv-ul"><li>카드 보내기<span class="dv-line">Send cards</span></li><li class="dv-ind1">미국은 목요일<span class="dv-line">U.S. on Thu</span></li></ul>'
+    + '<p class="dv-p">첫 줄<br>둘째 줄<span class="dv-line dv-ind1">들여 쓴 줄</span>끝 줄</p>');
+  assert.match(rich('- [ ] 할 일\n  설명'), /<span>할 일<span class="dv-line">설명<\/span><\/span>/, '할 일 아래 들여 쓴 줄');
 });
 
 test('정리본은 말하듯이가 아니라 정보로 정리한다(해요체로 끝나지 않는다)', () => {

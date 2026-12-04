@@ -1,6 +1,9 @@
 /* 디보션 · 모임 기록 페이지 — 모임마다 한 칸, 누르면 디보션과 모임 기록이 열린다
    글꼴은 사이트 공용 값만 쓴다: 본문 Pretendard(--ws-sans), 제목 · 번호 · 마무리 말 G마켓 산스(--ws-serif). 둘 다 wolko-site.css 가 불러온다.
    단추 크기는 공용 3단계(wolko-buttons.css)를 따른다: 올리기 · 취소 1단계, 기록 올리기 · 수정 · 삭제 2단계, 거르기 칩 3단계 */
+/* 페이지 폭 — 읽는 페이지라 공용 폭(1280px)보다 좁게 가운데 둔다. 공용 규격(wolko-layout.css)이 !important 로 max-width 를 정하므로
+   max-width 대신 그 값이 쓰는 토큰만 이 페이지에서 바꾼다. 920px 이면 펼친 본문 폭이 한 줄 읽기 좋은 약 770px 이 된다(예전 760px 묶음과 거의 같다) */
+.dv-wrap { --wl-page-max: 920px; }
 .dv-wrap { --dv-sans: var(--ws-sans, sans-serif); --dv-serif: var(--ws-serif, var(--ws-sans, sans-serif)); --dv-accent: #b5651d; --dv-accent-dark: #9a5418; }
 .dv-head { display: flex; align-items: center; gap: 12px; }
 .dv-head h2 { flex: 1; min-width: 0; }
@@ -44,15 +47,20 @@
 .dv-speaker { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dv-tag { flex: 0 0 auto; padding: 3px 8px; border: 1px solid #e2cdb6; border-radius: var(--ws-radius-sm, 8px); color: #8a5a2b; font: 700 11.5px/1.3 var(--dv-sans); }
 
-/* 펼친 내용 — 넓은 화면에서도 한 줄이 너무 길어지지 않게 글 폭을 묶는다 */
+/* 펼친 내용 */
 .dv-body { padding: 4px 22px 22px; }
-.dv-body > .dv-part, .dv-body > .dv-note { max-width: 760px; }
+/* 페이지 폭(920px)이 글 폭을 정하므로 본문은 카드 폭을 그대로 채운다 — 예전처럼 760px 로 따로 묶으면 넓은 화면에서 왼쪽으로 쏠려 보였다 */
 .dv-part + .dv-part { margin-top: 22px; padding-top: 20px; border-top: 1px solid #efe4d8; }
 .dv-label { margin: 0 0 12px; color: var(--dv-accent-dark); font: 700 12.5px/1 var(--dv-sans); letter-spacing: .06em; text-transform: uppercase; }
 .dv-verse { margin: 0 0 16px; padding: 16px 18px; border-radius: var(--ws-radius-sm, 8px); background: #f7efe5; }
 .dv-verse blockquote { margin: 0; color: #102936; font: 700 17px/1.65 var(--dv-sans); word-break: keep-all; overflow-wrap: anywhere; }
 .dv-verse figcaption { margin-top: 8px; color: #6b4a2a; font: 700 13px/1.3 var(--dv-sans); }
 .dv-p { margin: 0 0 12px; color: #1d3742; font-size: 15px; line-height: 1.8; word-break: keep-all; overflow-wrap: anywhere; }
+/* 문단 안 한 줄 — 붙여 넣은 목록의 하위 줄은 단계만큼 안으로 들인다(긴 줄이 넘어가도 같은 자리에서 이어진다) */
+.dv-line { --dv-ind: 0em; display: block; padding-left: var(--dv-ind); }
+.dv-ind1 { --dv-ind: 1.1em; } .dv-ind2 { --dv-ind: 2.2em; } .dv-ind3 { --dv-ind: 3.3em; } .dv-ind4 { --dv-ind: 4.4em; }
+/* 들여 쓴 목록 항목은 단계만큼 안쪽에 (글머리표도 같이 들어간다) */
+.dv-ul > li, .dv-todo > li { margin-left: var(--dv-ind, 0em); }
 .dv-p a { color: var(--dv-accent-dark); text-decoration: underline; text-underline-offset: 2px; }
 .dv-points { display: grid; gap: 14px; margin: 16px 0; padding: 0; list-style: none; }
 .dv-points > li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; }
