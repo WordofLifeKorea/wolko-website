@@ -1242,3 +1242,9 @@ dialog.fm-dlg[open]{display:flex;flex-direction:column}dialog.fm-dlg::backdrop{b
 #shDlg input[type=date],#shDlg input[name=label]{font-size:16px;min-height:44px}
 @media (max-width:900px){.hn-card{padding:12px}.nowhint{padding:12px}}
 /* ==== /batch-D now-share ==== */
+
+/* 캠프 카드의 「⋯」 접힘 메뉴 (수정·삭제) */
+.ct-more{position:relative;display:inline-block}
+.ct-more>summary{list-style:none;cursor:pointer;min-width:32px;justify-content:center}
+.ct-more>summary::-webkit-details-marker{display:none}
+.ct-more-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:20;display:flex;gap:6px;padding:6px;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 18px rgba(20,40,60,.12);white-space:nowrap}
