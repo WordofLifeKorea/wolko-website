@@ -175,3 +175,11 @@ test('실제 회의록 샘플(로컬 전용 파일이 있을 때만): 9개 구�
   assert.equal(m.sections.find(s => s.isNext).nextItems.length, 11);
   assert.deepEqual(m.sections.map(s => s.kind).slice(0, 3), ['summary', 'context', 'discussion']);
 });
+
+test('다음 회의 구역이 줄글이면 줄마다 다음 회의 안건이 된다', () => {
+  const t = '회의\n일시: 2026년 12월 8일 오후 2시\n\n1. 장소\n가평으로\n2. 다음 회의\n- 강사 일정 확정\n- 차량 배정\n';
+  const r = mergeMinutes(parseMinutesText(t), null);
+  const next = r.sections.find(s => s.isNext);
+  assert.deepEqual(next.nextItems.map(x => x.topicKo), ['강사 일정 확정', '차량 배정']);
+  assert.equal(next.bodyKo, '');
+});
