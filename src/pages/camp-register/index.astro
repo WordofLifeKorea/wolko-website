@@ -487,6 +487,11 @@ body.lang-en .crp-countdown-notice {
 .staff-crew-facts > div { display: grid; grid-template-columns: 88px 1fr; gap: 12px; padding: 11px 0; border-top: 1px solid var(--c-line); }
 .staff-crew-facts dt { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--c-label, #5a7380); padding-top: 2px; }
 .staff-crew-facts dd { margin: 0; font-size: 14px; line-height: 1.65; color: var(--c-ink); word-break: keep-all; }
+/* 혜택 칸: 굵은 제목 · "-" 목록 · 작은 안내 */
+.crew-benefit-title { display: block; margin-bottom: 4px; font-weight: 700; color: var(--c-navy); }
+.crew-benefit-item { display: block; position: relative; padding-left: 12px; }
+.crew-benefit-item::before { content: '-'; position: absolute; left: 0; }
+.crew-benefit-note { display: block; margin-top: 6px; font-size: 12px; color: var(--c-label, #5a7380); }
 @media (max-width: 560px) {
   .staff-crew-intro { padding: 16px 16px; }
   .staff-crew-facts > div { grid-template-columns: 1fr; gap: 2px; }
@@ -2960,7 +2965,7 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
             </div>
             <div>
               <dt><span class="wl-ko">혜택</span><span class="wl-en">Benefit</span></dt>
-              <dd><span class="wl-ko">제주 월비 1년 과정(미국 학점 인정 성경대학) 학비&nbsp;장학금<br>한 시즌에 캠프 트레이닝 필참 후 캠프 2개 이상 섬기면 USD&nbsp;500<br>2년 안에 두 시즌 이상 위 조건을 채우면 USD&nbsp;1,000&nbsp;(최대)<br>자세한 사항은 문의해 주세요.</span><span class="wl-en">WOLBI Jeju tuition scholarship (one-year Bible college program with U.S. college credit)<br>USD&nbsp;500 for attending the required camp training and serving at 2 or more camps in one season<br>USD&nbsp;1,000 (maximum) for meeting this in two or more seasons within two years<br>Please contact us for details.</span></dd>
+              <dd><span class="wl-ko"><span class="crew-benefit-title">제주 월비 1년 과정(미국 학점 인정 성경대학) 학비&nbsp;장학금</span><span class="crew-benefit-item">한 시즌에 캠프 트레이닝 필참 후 캠프 2개 이상 섬기면 USD&nbsp;500</span><span class="crew-benefit-item">2년 안에 두 시즌 이상 위 조건을 채우면 USD&nbsp;1,000&nbsp;(최대)</span><span class="crew-benefit-note">자세한 사항은 문의해 주세요.</span></span><span class="wl-en"><span class="crew-benefit-title">WOLBI Jeju tuition scholarship (one-year Bible college program with U.S. college credit)</span><span class="crew-benefit-item">USD&nbsp;500 for attending the required camp training and serving at 2 or more camps in one season</span><span class="crew-benefit-item">USD&nbsp;1,000 (maximum) for meeting this in two or more seasons within two years</span><span class="crew-benefit-note">Please contact us for details.</span></span></dd>
             </div>
             <div>
               <dt><span class="wl-ko">안내</span><span class="wl-en">Note</span></dt>
