@@ -45,3 +45,9 @@ test('들여 쓴 줄(항목 아래 번역 줄 등)은 위 항목에 붙는다 �
   assert.equal(prayerTextFromNotes(notes), '- 건강\n  Health\n  - 하위 항목');
   assert.equal(splitSections('  ## 일정\n- a')[0].heading, '일정', '들여 쓴 소제목도 소제목');
 });
+
+test('붙여 넣은 「■ 」 줄과 # · ### 소제목도 화면과 똑같이 구역으로 나눈다', () => {
+  const s = splitSections('■ 일정\n- 12/9 회의\n### 기도제목\n- 건강\n# 할 일\n- 포스터');
+  assert.deepEqual(s.map(x => [x.heading, x.kind]), [['일정', 'notice'], ['기도제목', 'prayer'], ['할 일', 'notice']]);
+  assert.deepEqual(splitSections('##일정\n- a').map(x => x.heading), ['광고'], '빈칸 없는 「##일정」은 화면처럼 소제목이 아니다');
+});

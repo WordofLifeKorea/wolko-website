@@ -1506,10 +1506,17 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 .ex-scanx { flex: none; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: inherit; font-size: 17px; line-height: 1; cursor: pointer; }
 
 
-/* 영수증으로 항목 만들기 — 색으로 강조한 단추 + 바로 옆(좁으면 아래) 설명. 연한 바탕 칸 하나로 묶는다(왼쪽 띠 없음) */
-:root:root:root body .ex-wrap .ex-addline .ex-scanpanel { flex: 1 1 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; margin: 4px 0 2px; padding: 14px 16px; border-radius: 12px; background: var(--ex-soft, #eef5f8); }
-:root:root:root:root body .ex-wrap .ex-addline .ex-scanpanel .ex-scanmany { flex: none; min-height: 42px; padding: 0 18px; border: 1.5px solid var(--ex-deep, #004f68) !important; border-radius: var(--ws-radius-sm, 8px) !important; background: var(--ex-deep, #004f68) !important; color: #fff !important; font-size: 14.5px !important; font-weight: 700 !important; box-shadow: none !important; }
-:root:root:root:root body .ex-wrap .ex-addline .ex-scanpanel .ex-scanmany:hover { background: #003d51 !important; border-color: #003d51 !important; }
-:root:root:root:root body .ex-wrap .ex-addline .ex-scanpanel .ex-scanmany:focus-visible { outline: 3px solid rgba(0,79,104,.35); outline-offset: 2px; }
-:root:root:root body .ex-wrap .ex-scanhelp { flex: 1 1 260px; min-width: 0; margin: 0; font-size: 13.5px; line-height: 1.55; color: #36525e; word-break: keep-all; overflow-wrap: anywhere; }
-@media (max-width: 640px) { :root:root:root:root body .ex-wrap .ex-addline .ex-scanpanel .ex-scanmany { width: 100%; } }
+/* 항목 추가 단추 두 개를 한 줄로 — 앞(왼쪽)은 영수증으로 자동 추가(색으로 강조), 뒤(오른쪽)는 직접 추가. 높이 · 둥글기 · 글자는 같게. 설명은 아래 한 줄 */
+:root:root:root body .ex-wrap .ex-addline .ex-scanpanel { flex: 1 1 100%; display: flex; flex-direction: column; gap: 8px; margin: 2px 0 0; }
+:root:root:root body .ex-wrap .ex-addbtns { display: flex; flex-wrap: wrap; gap: 8px; }   /* 한 줄에 안 들어가면(아주 좁은 폰) 직접 추가가 아래로 내려간다 — 글자는 줄바꿈하지 않는다 */
+:root:root:root:root body .ex-wrap .ex-addbtns .ex-scanmany { flex: 1.4 1 auto; }
+:root:root:root:root body .ex-wrap .ex-addbtns .ex-addmanual { flex: 1 1 auto; }
+:root:root:root:root body .ex-wrap .ex-addbtns .ex-btn { width: auto; min-width: 0; min-height: 44px !important; height: auto !important; margin: 0; padding: 6px 12px !important; white-space: nowrap; border-radius: var(--ws-radius-sm, 8px) !important; font-size: 14.5px !important; font-weight: 700 !important; line-height: 20px !important; text-align: center; word-break: keep-all; box-shadow: none !important; }
+:root:root:root:root:root body .ex-wrap .ex-addbtns .ex-scanmany { border: 1.5px solid var(--ex-deep, #004f68) !important; background: var(--ex-deep, #004f68) !important; color: #fff !important; }
+:root:root:root:root:root body .ex-wrap .ex-addbtns .ex-scanmany:hover { background: #003d51 !important; border-color: #003d51 !important; }
+:root:root:root:root body .ex-wrap .ex-addbtns .ex-addmanual { border: 1.5px dashed #b9cfd8 !important; background: #fff !important; color: var(--ex-deep, #004f68) !important; }
+:root:root:root:root body .ex-wrap .ex-addbtns .ex-addmanual:hover { border-color: var(--ex-deep, #004f68) !important; background: #f2f9fb !important; }
+:root:root:root:root body .ex-wrap .ex-addbtns .ex-btn:focus-visible { outline: 3px solid rgba(0,79,104,.35); outline-offset: 2px; }
+:root:root:root body .ex-wrap .ex-scanhelp { margin: 0; font-size: 13px; line-height: 1.55; color: #4a6470; word-break: keep-all; overflow-wrap: anywhere; }
+:root:root:root:root body .ex-wrap .ex-addbtns .ex-btn:active { transform: translateY(1px); }   /* 두 단추 모두 누르면 살짝 내려간다 */
+:root:root:root body .ex-wrap .ex-addline .ex-btn-quiet[data-act="cancel-edit"] { margin-left: auto; }   /* 수정 중에도 「수정 취소」는 오른쪽(새 리포트의 「작성 내용 지우기」와 같은 자리) */

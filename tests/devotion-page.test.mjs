@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PRAYER_HEADING } from '../functions/lib/meetingNotes.js';
+import { PRAYER_HEADING, SUB_RE } from '../functions/lib/meetingNotes.js';
 
 const JS = readFileSync(new URL('../public/devotion-page.js', import.meta.url), 'utf8');
 const CSS = readFileSync(new URL('../public/devotion-page.css', import.meta.url), 'utf8');
@@ -37,6 +37,7 @@ test('다른 언어 상자에서는 잘 알려진 소제목을 화면 언어로'
 
 test('기도 소제목 규칙이 서버(meetingNotes.js)와 같다', () => {
   assert.ok(JS.includes('/' + PRAYER_HEADING.source + '/' + PRAYER_HEADING.flags), PRAYER_HEADING.toString());
+  assert.ok(JS.includes('var SUB_RE = /' + SUB_RE.source + '/;'), '화면과 서버의 소제목 규칙이 같다');
 });
 
 test('한/영: 다른 언어 상자 · 자동 번역 표시 · 번역 중 · 첫 화면 반영 실패 안내 · 양식 안내', () => {
@@ -48,8 +49,8 @@ test('한/영: 다른 언어 상자 · 자동 번역 표시 · 번역 중 · 첫
 });
 
 test('불러오는 버전 · 디자인 규칙 · 칸 제목 글꼴', () => {
-  assert.match(PAGE, /devotion-page\.css\?v=8/);
-  assert.match(PAGE, /devotion-page\.js\?v=8/);
+  assert.match(PAGE, /devotion-page\.css\?v=9/);
+  assert.match(PAGE, /devotion-page\.js\?v=9/);
   assert.doesNotMatch(CSS, /border-left\s*:/);
   assert.doesNotMatch(CSS, /inset/);
   assert.match(CSS, /@container/);

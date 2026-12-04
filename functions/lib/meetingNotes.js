@@ -1,11 +1,13 @@
 /**
  * 모임 기록의 광고 · 기도제목 칸(notes) 나누기 — 첫 화면 공지 · 기도제목 반영(meetingSync.js)이 쓴다.
- * notes 형식: `## 소제목`, `- 항목`, `- [ ] 할 일`, `- [x] 한 일` (public/devotion-page.js 의 rich() 와 같다).
+ * notes 형식: `## 소제목`(또는 `■ 소제목`), `- 항목`, `- [ ] 할 일`, `- [x] 한 일` (public/devotion-page.js 의 rich() 와 같다).
  *  - 소제목에 「기도」나 pray(대소문자 무관)가 들어가면 기도제목 구역, 나머지는 광고 구역(광고 · 일정 · 할 일 · 그 밖).
  *  - 소제목 없이 시작하는 줄은 「광고」(영어판은 Announcements) 구역.
  * public/devotion-page.js 도 같은 PRAYER_HEADING 규칙을 쓴다(tests/devotion-page.test.mjs 가 둘이 같은지 본다).
  */
 export const PRAYER_HEADING = /기도|pray/i;
+/** 소제목 줄 — 「## 일정」, 「# 일정」, 「### 일정」, 붙여 넣은 「■ 일정」 (public/devotion-page.js 의 SUB_RE 와 같다) */
+export const SUB_RE = /^\s*(?:#{1,3}|■)\s+(.+)$/;
 const NOTICE_TITLE_MAX = 60, NOTICE_BODY_MAX = 600, PRAYER_TEXT_MAX = 600;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -16,7 +18,7 @@ export function splitSections(notes, lang = 'ko') {
   const push = () => { if (cur.lines.length) out.push({ ...cur, kind: PRAYER_HEADING.test(cur.heading) ? 'prayer' : 'notice' }); };
   for (const raw of String(notes ?? '').replace(/\r\n?/g, '\n').split('\n')) {
     const line = raw.replace(/\s+$/, '');   // 줄 앞 들여쓰기(항목 아래 번역 줄 · 하위 항목)는 남긴다
-    const h = line.trim().match(/^##\s*(.*)$/);
+    const h = SUB_RE.exec(line);
     if (h) { push(); cur = { heading: h[1].trim(), lines: [] }; continue; }
     if (line.trim()) cur.lines.push(line);
   }

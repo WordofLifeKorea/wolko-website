@@ -95,7 +95,7 @@
 }
 
 /* wolko-site.css 가 모든 글자를 !important 로 Pretendard 로 덮으므로, 제목 글꼴(G마켓 산스)을 쓸 곳만 같은 방식으로 되돌린다 */
-html body .dv-wrap :is(.dv-title, .dv-num, .dv-ptitle, .dv-closing, .dv-form-title) { font-family: var(--dv-serif) !important; }
+html body .dv-wrap :is(.dv-title, .dv-num, .dv-ptitle, .dv-closing, .dv-form-title, .dv-sub) { font-family: var(--dv-serif) !important; }
 
 /* 연도 → 월 → 날짜 칸 */
 .dv-year + .dv-year { margin-top: 26px; }
@@ -108,7 +108,7 @@ html body .dv-wrap :is(.dv-title, .dv-num, .dv-ptitle, .dv-closing, .dv-form-tit
 .dv-ptitle-lead { margin: 0 0 12px; }
 .dv-speaker-inline { margin-left: 10px; color: #5f7681; font: 600 13px/1.4 var(--dv-sans); }
 /* 정리한 글: 소제목 · 목록 · 할 일 */
-.dv-sub { margin: 18px 0 8px; color: #102936; font: 800 14.5px/1.4 var(--dv-sans); }
+.dv-sub { margin: 18px 0 8px; color: #102936; font: 700 15.5px/1.4 var(--dv-serif); letter-spacing: -.01em; }
 .dv-sub:first-child { margin-top: 0; }
 .dv-ul { margin: 0 0 12px; padding-left: 20px; color: #1d3742; font-size: 15px; line-height: 1.75; }
 .dv-ul li + li { margin-top: 2px; }

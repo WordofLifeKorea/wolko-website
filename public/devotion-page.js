@@ -60,6 +60,7 @@
   function dateLead(s) { var m = DATE_LEAD.exec(s); return m ? '<b class="dv-when">' + esc(m[0]) + '</b>' + linkify(esc(s.slice(m[0].length))) : linkify(esc(s)); }
   /** 정리한 글 — "## 소제목", "- 목록"(· ● 도), "- [ ] 할 일"(완료는 "- [x] "), 그 밖의 줄은 문단(빈 줄로 나눔)
       줄 앞 들여쓰기를 살린다: 들여 쓴 목록은 한 단계 안쪽 항목, 목록 아래 들여 쓴 글(번역 줄 등)은 바로 위 항목에 붙는다 */
+  var SUB_RE = /^\s*(?:#{1,3}|■)\s+(.+)$/;   // 소제목 줄: "## 일정" 이나 붙여 넣은 "■ 일정"
   function rich(text, opts) {
     var out = [], list = null, para = [], item = opts && opts.dates ? dateLead : function (s) { return linkify(esc(s)); };
     function indentOf(raw) { return Math.min(4, Math.ceil(/^ */.exec(raw)[0].length / 2)); }   // 줄 앞 빈칸 두 칸마다 한 단계(4단계까지)
@@ -78,7 +79,7 @@
     String(text || '').split('\n').forEach(function (raw) {
       var line = raw.replace(/\s+$/, ''), level = indentOf(line), m;
       if (!line.trim()) { flushPara(); flushList(); return; }
-      if ((m = /^\s*#{1,3}\s+(.+)$/.exec(line))) { flushPara(); flushList(); out.push('<h5 class="dv-sub">' + esc(m[1]) + '</h5>'); return; }
+      if ((m = SUB_RE.exec(line))) { flushPara(); flushList(); out.push('<h5 class="dv-sub">' + esc(m[1]) + '</h5>'); return; }
       if ((m = /^\s*[-*•]\s*\[( |x|X)\]\s+(.+)$/.exec(line))) {
         var done = m[1] !== ' ';
         addItem('dv-todo', level, '<span class="dv-box" aria-hidden="true">' + (done ? '✓' : '') + '</span><span>' + item(m[2]) + '</span>');
@@ -109,7 +110,7 @@
     var secs = [], cur = { head: '', lines: [] };
     function push() { if (cur.lines.some(function (l) { return l.trim(); })) secs.push(cur); }
     String(text || '').split('\n').forEach(function (raw) {
-      var m = /^\s*#{1,3}\s+(.+)$/.exec(raw);
+      var m = SUB_RE.exec(raw);
       if (m) { push(); cur = { head: m[1].trim(), lines: [] }; } else cur.lines.push(raw);
     });
     push();
@@ -228,7 +229,7 @@
       g.posts.filter(postHasNotes).forEach(function (p) {
         var mine = P(p, 'notes');   // 화면 언어판이 없으면 다른 언어판의 소제목을 화면 언어로(바꿀 수 없는 한글 소제목은 영어 화면에서 뺀다)
         (mine || O(p, 'notes')).split('\n').forEach(function (l) {
-          var m = /^\s*#{1,3}\s+(.+)$/.exec(l), h = m && (mine ? m[1].trim() : headIn(m[1].trim()));
+          var m = SUB_RE.exec(l), h = m && (mine ? m[1].trim() : headIn(m[1].trim()));
           if (h && !(lang === 'en' && /[가-힣]/.test(h)) && heads.indexOf(h) < 0) heads.push(h);
         });
       });

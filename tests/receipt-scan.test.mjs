@@ -179,6 +179,7 @@ test('화면: 영수증 단추는 색으로 강조 + 설명, 한 사진의 여�
   assert.equal(clash([0, 0, 520, 1000], [480, 0, 1000, 1000]), false, '조금 겹쳐도 괜찮다');
   assert.equal(clash([0, 0, 600, 1000], [100, 50, 650, 950]), true, '거의 같은 자리 → 잘못 짚음');
   const css = readFileSync(new URL('../public/expense.css', import.meta.url), 'utf8');
-  assert.match(css, /\.ex-scanpanel \.ex-scanmany \{[^}]*background: var\(--ex-deep/);
-  assert.doesNotMatch(css.slice(css.indexOf('/* 영수증으로 항목 만들기')), /border-left|inset \d/, '왼쪽 띠 없음');
+  assert.match(css, /\.ex-addbtns \.ex-scanmany \{[^}]*background: var\(--ex-deep/);
+  assert.match(src, /<div class="ex-addbtns">\s*<button[^>]*data-act="scan-many"[^>]*>[^<]*<\/button>\s*<button[^>]*data-act="add-row"/, '앞은 영수증(자동), 뒤는 직접 추가');
+  assert.doesNotMatch(css.slice(css.indexOf('/* 항목 추가 단추 두 개를 한 줄로')), /border-left|inset \d/, '왼쪽 띠 없음');
 });
