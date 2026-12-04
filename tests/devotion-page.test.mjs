@@ -48,8 +48,8 @@ test('한/영: 다른 언어 상자 · 자동 번역 표시 · 번역 중 · 첫
 });
 
 test('불러오는 버전 · 디자인 규칙 · 칸 제목 글꼴', () => {
-  assert.match(PAGE, /devotion-page\.css\?v=7/);
-  assert.match(PAGE, /devotion-page\.js\?v=7/);
+  assert.match(PAGE, /devotion-page\.css\?v=8/);
+  assert.match(PAGE, /devotion-page\.js\?v=8/);
   assert.doesNotMatch(CSS, /border-left\s*:/);
   assert.doesNotMatch(CSS, /inset/);
   assert.match(CSS, /@container/);

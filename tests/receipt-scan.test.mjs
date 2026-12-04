@@ -5,12 +5,12 @@ import { readFileSync } from 'node:fs';
 import * as H from '../functions/lib/hubAccounts.js';
 import * as F from '../functions/api/expense/receipt.js';
 import * as S from '../functions/api/expense/receipt-scan.js';
-import { cleanScan, cleanScanList, scanReceipt, SCAN_CURRENCIES, DEFAULT_RECEIPT_MODEL, MAX_RECEIPTS_PER_FILE } from '../functions/lib/receiptScan.js';
+import { cleanScan, cleanBox, cleanScanList, scanReceipt, SCAN_CURRENCIES, DEFAULT_RECEIPT_MODEL, MAX_RECEIPTS_PER_FILE } from '../functions/lib/receiptScan.js';
 
 const NOW = Date.UTC(2026, 11, 3, 3, 0);   // 2026-12-03 12:00 KST
 
 test('정리: 날짜 · 금액 · 통화 · 품목, 믿기 어려운 값은 null', () => {
-  assert.deepEqual(cleanScan({ date: '2026-11-17', amount: 45200, currency: 'KRW', item: '이마트 식료품' }, NOW), { date: '2026-11-17', amount: 45200, currency: 'KRW', item: '이마트 식료품' });
+  assert.deepEqual(cleanScan({ date: '2026-11-17', amount: 45200, currency: 'KRW', item: '이마트 식료품' }, NOW), { date: '2026-11-17', amount: 45200, currency: 'KRW', item: '이마트 식료품', box: null });
   assert.equal(cleanScan({ date: '2026-12-25' }, NOW).date, null, '미래 날짜는 버린다');
   assert.equal(cleanScan({ date: '2026/11/17' }, NOW).date, null);
   assert.equal(cleanScan({ amount: 0 }).amount, null);
@@ -28,9 +28,10 @@ test('요청: 정해진 JSON 모양 · 사진은 image, PDF 는 document · 거�
   let sent;
   const reply = body => async (url, opts) => { sent = { url, body: JSON.parse(opts.body), headers: opts.headers }; return { ok: true, json: async () => body }; };
   const env = { ANTHROPIC_API_KEY: 'k' };
-  const ok = { stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '{"receipts":[{"date":"2026-11-17","amount":45200,"currency":"KRW","item":"이마트 식료품"},{"date":"2026-11-18","amount":12.5,"currency":"USD","item":"Starbucks"}]}' }] };
+  const ok = { stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '{"receipts":[{"date":"2026-11-17","amount":45200,"currency":"KRW","item":"이마트 식료품","box":{"left":20,"top":30,"right":480,"bottom":970}},{"date":"2026-11-18","amount":12.5,"currency":"USD","item":"Starbucks","box":{"left":0,"top":0,"right":0,"bottom":0}}]}' }] };
   const r = await scanReceipt(env, new Uint8Array([1, 2, 3]), 'image/jpeg', reply(ok), NOW);
-  assert.deepEqual(r.receipts, [{ date: '2026-11-17', amount: 45200, currency: 'KRW', item: '이마트 식료품' }, { date: '2026-11-18', amount: 12.5, currency: 'USD', item: 'Starbucks' }], '한 사진에 여러 장이면 여러 개');
+  assert.deepEqual(r.receipts, [{ date: '2026-11-17', amount: 45200, currency: 'KRW', item: '이마트 식료품', box: [20, 30, 480, 970] }, { date: '2026-11-18', amount: 12.5, currency: 'USD', item: 'Starbucks', box: null }], '한 사진에 여러 장이면 여러 개 — 사진 속 자리(box)도 함께');
+  assert.deepEqual(sent.body.output_config.format.schema.properties.receipts.items.required, ['date', 'amount', 'currency', 'item', 'box']);
   assert.equal(sent.body.output_config.format.schema.properties.receipts.type, 'array');
   assert.equal(sent.url, 'https://api.anthropic.com/v1/messages');
   assert.equal(sent.body.model, DEFAULT_RECEIPT_MODEL);
@@ -42,6 +43,7 @@ test('요청: 정해진 JSON 모양 · 사진은 image, PDF 는 document · 거�
   assert.equal(sent.body.messages[0].content[0].type, 'document');
   const refused = await scanReceipt(env, new Uint8Array([1]), 'image/png', reply({ stop_reason: 'refusal', content: [] }), NOW);
   assert.deepEqual(refused, { receipts: [] });
+  assert.equal(r.found, 2);
   await assert.rejects(scanReceipt(env, new Uint8Array([1]), 'image/heic', reply(ok), NOW), /직접 입력/);
 });
 
@@ -149,4 +151,34 @@ test('중복 안내 문구: 와 · 과를 앞말에 맞춘다', () => {
   assert.equal(josaWaGwa('3번 항목 외 1건'), '과');
   assert.equal(josaWaGwa('2026년 11월 20일 리포트'), '와');
   assert.equal(josaWaGwa('2026년 11월 20일 리포트(반려)'), '와');
+});
+
+test('영수증 자리(box): 0~1000 안으로, 너무 작거나 사진 전체면 자르지 않는다(null)', () => {
+  assert.deepEqual(cleanBox({ left: 10.4, top: -3, right: 520, bottom: 1003 }), [10, 0, 520, 1000]);
+  assert.equal(cleanBox({ left: 10, top: 0, right: 1400, bottom: 900 }), null, '픽셀로 답하면 자르지 않는다');
+  assert.equal(cleanBox({ left: 0, top: 0, right: 0, bottom: 0 }), null, 'PDF 는 0');
+  assert.equal(cleanBox({ left: 100, top: 100, right: 120, bottom: 900 }), null, '너무 좁다');
+  assert.equal(cleanBox({ left: 600, top: 0, right: 100, bottom: 900 }), null, '뒤집힌 상자');
+  assert.equal(cleanBox({ left: 0, top: 0, right: 1000, bottom: 1000 }), null, '사진 전체');
+  assert.equal(cleanBox({ left: 'a', top: 0, right: 500, bottom: 500 }), null);
+  assert.equal(cleanBox(null), null);
+});
+
+test('화면: 영수증 단추는 색으로 강조 + 설명, 한 사진의 여러 영수증은 잘라서 항목마다 붙인다', () => {
+  const src = readFileSync(new URL('../src/pages/portal/expense/index.astro', import.meta.url), 'utf8');
+  assert.match(src, /<button type="button" class="ex-btn ex-scanmany" data-act="scan-many" aria-describedby="exScanHelp">/, '키보드로도 누를 수 있는 단추');
+  assert.match(src, /<p class="ex-scanhelp" id="exScanHelp">\$\{t\('scanManyHelp'\)\}<\/p>/);
+  assert.match(src, /if \(act === 'scan-many'\) \{ \$\('fScanMany'\)\?\.click\(\); \}/);
+  assert.match(src, /if \(fresh\.length > 1 && complete\) await attachCrops\(receipt, fresh, list\.slice\(0, fresh\.length\)\.map\(r => r\.box\)\);/, '읽은 순서대로 항목 ↔ 조각');
+  assert.match(src, /if \(cropsBusy\) \{ toast\(t\('scanStillCropping'\), true\); return; \}/, '잘라 올리는 동안은 제출하지 않는다');
+  assert.match(src, /const complete = !\(res\.found > list\.length\) && fresh\.length === list\.length;/, '빠진 영수증이 있으면 자르지 않는다');
+  assert.match(src, /if \(boxes\.length < 2 \|\| boxes\.some\(b => !Array\.isArray\(b\)\)\) return null;/, '자리를 모르는 영수증이 있으면 자르지 않는다');
+  // 겹침 판단
+  const clash = new Function('return ' + src.match(/const boxesClash = (\(a, b\) => \{[^\n]+\});/)[1])();
+  assert.equal(clash([0, 0, 500, 1000], [500, 0, 1000, 1000]), false, '나란히 놓인 두 장');
+  assert.equal(clash([0, 0, 520, 1000], [480, 0, 1000, 1000]), false, '조금 겹쳐도 괜찮다');
+  assert.equal(clash([0, 0, 600, 1000], [100, 50, 650, 950]), true, '거의 같은 자리 → 잘못 짚음');
+  const css = readFileSync(new URL('../public/expense.css', import.meta.url), 'utf8');
+  assert.match(css, /\.ex-scanpanel \.ex-scanmany \{[^}]*background: var\(--ex-deep/);
+  assert.doesNotMatch(css.slice(css.indexOf('/* 영수증으로 항목 만들기')), /border-left|inset \d/, '왼쪽 띠 없음');
 });

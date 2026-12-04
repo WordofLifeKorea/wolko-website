@@ -1174,8 +1174,8 @@ body.hub-modal-open { overflow: hidden; }
 :root:root .hub-dcard.hub-dcard-kitchen, :root:root .hub-dcard.hub-dcard-car { padding-bottom: 120px !important; }
 .hk-scene { height: 112px; }
 .hk-scene svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.hub-dash :is(.kc-sun, .kc-night, .kc-lamps, .kc-beam, .kc-rain, .kc-snow) { display: none; }
-.hub-dash[data-kc-sun="1"] .kc-sun, .hub-dash[data-kc-night="1"] .kc-night, .hub-dash[data-kc-lamps="1"] .kc-lamps,
+.hub-dash :is(.kc-sun, .kc-day, .kc-night, .kc-lamps, .kc-beam, .kc-rain, .kc-snow) { display: none; }
+.hub-dash[data-kc-sun="1"] .kc-sun, .hub-dash[data-kc-sun="1"] .kc-day, .hub-dash[data-kc-night="1"] .kc-night, .hub-dash[data-kc-lamps="1"] .kc-lamps,
 .hub-dash[data-kc-beam="1"] .kc-beam, .hub-dash[data-kc-rain="1"] .kc-rain, .hub-dash[data-kc-snow="1"] .kc-snow { display: inline; }
 .hk-scene :is(rect, path, circle, g) { transition: fill 2s ease, opacity 2s ease, stop-color 2s ease; }
 .hk-spin { transform-box: fill-box; transform-origin: 50% 50%; animation: hk-spin .7s linear infinite; }
@@ -1184,7 +1184,13 @@ body.hub-modal-open { overflow: hidden; }
 .hk-steam { opacity: 0; animation: hk-steam 2.4s ease-out infinite; }
 .hk-steam.s2 { animation-delay: .8s; } .hk-steam.s3 { animation-delay: 1.6s; }
 .hk-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: hk-flame .35s ease-in-out infinite alternate; }
-.hk-far { animation: hk-scroll 18s linear infinite; } .hk-near { animation: hk-scroll 7s linear infinite; }
+.hk-mount { animation: hk-scroll 70s linear infinite; } .hk-far { animation: hk-scroll 22s linear infinite; } .hk-near { animation: hk-scroll 8s linear infinite; }
+/* 2026-12 A안: 흘러가는 구름 · 나는 새 · 흔들리는 조리 도구 · 시계 분침 · 밴 뒤 바람 줄 */
+.hk-clouds { animation: hk-scroll 90s linear infinite; } .hk-cloudk { animation: hk-cloudk 26s linear infinite; }
+.hk-bird { animation: hk-bird 12s linear infinite; } .hk-flap { transform-box: fill-box; transform-origin: 50% 50%; animation: hk-flap .35s ease-in-out infinite alternate; }
+.hk-hang { transform-box: fill-box; transform-origin: 50% 0; animation: hk-swing 3.6s ease-in-out infinite; }
+.hk-minute { transform-box: view-box; transform-origin: 282px 20px; animation: hk-spin 60s linear infinite; }
+.hk-wind { opacity: 0; animation: hk-wind .9s linear infinite; } .hk-wind.w2 { animation-delay: .3s; } .hk-wind.w3 { animation-delay: .6s; }
 .hk-dash { animation: hk-dash .5s linear infinite; }
 .hk-rain { animation: hk-rain .55s linear infinite; } .hk-rain.r2 { animation-delay: -.2s; } .hk-rain.r3 { animation-delay: -.38s; }
 .hk-snow { animation: hk-snow 3.6s linear infinite; } .hk-snow.f2 { animation-delay: -1.2s; } .hk-snow.f3 { animation-delay: -2.4s; }
@@ -1203,6 +1209,10 @@ body.hub-modal-open { overflow: hidden; }
 @keyframes hk-flame { from { transform: scaleY(.8); } to { transform: scaleY(1.15); } }
 @keyframes hk-scroll { to { transform: translateX(-320px); } }
 @keyframes hk-dash { to { transform: translateX(-28px); } }
+@keyframes hk-cloudk { from { transform: translateX(44px); } to { transform: translateX(-100px); } }
+@keyframes hk-bird { 0% { opacity: 0; transform: translate(0, 0); } 10%, 90% { opacity: 1; } 50% { transform: translate(-60px, -4px); } 100% { opacity: 0; transform: translate(-120px, 2px); } }
+@keyframes hk-flap { from { transform: scaleY(1); } to { transform: scaleY(-.6); } }
+@keyframes hk-wind { 0% { opacity: 0; transform: translateX(6px); } 30% { opacity: .8; } 100% { opacity: 0; transform: translateX(-14px); } }
 @keyframes hk-rain { from { transform: translate(0, -30px); } to { transform: translate(-8px, 100px); } }
 @keyframes hk-snow { from { transform: translate(0, -20px); } 50% { transform: translate(5px, 40px); } to { transform: translate(-3px, 100px); } }
 @keyframes hk-tw { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
@@ -1233,7 +1243,7 @@ body.hub-modal-open { overflow: hidden; }
   .hub-sidebar-brand { box-sizing: border-box; height: 60px; margin: 0 -14px 8px !important; padding: 0 20px !important; align-items: center; border-bottom: 1px solid rgba(255, 255, 255, .1) !important; }
 }
 /* 흐르는 도시 · 길: 부드럽게(소수 단위 이동) — 정수 픽셀 단위로 끊기지 않게 */
-.hk-far, .hk-near, .hk-dash, .hk-pan, .hk-toss, .hk-bob { will-change: transform; }
+.hk-mount, .hk-far, .hk-near, .hk-clouds, .hk-dash, .hk-pan, .hk-toss, .hk-bob { will-change: transform; }
 .hk-scene svg { shape-rendering: geometricPrecision; }
 
 /* 태블릿처럼 카드가 넓으면 그림 칸도 폭에 맞춰 키운다(최대 150px). 그림은 높이에 맞춰 가운데 두고 양옆은 이어지는 벽 · 하늘 · 길로 채운다

@@ -55,34 +55,43 @@
       return '<a href="' + (/^www\./i.test(url) ? 'https://' + url : url) + '" target="_blank" rel="noopener noreferrer">' + url + '</a>' + tail;
     });
   }
-  /** 글을 문단으로 — 빈 줄로 문단을 나누고, 문단 안 줄바꿈은 그대로 */
-  function paras(text, cls) {
-    return String(text || '').split(/\n{2,}/).filter(function (p) { return p.trim(); }).map(function (p) { return '<p class="' + cls + '">' + linkify(esc(p)).replace(/\n/g, '<br>') + '</p>'; }).join('');
-  }
-  /** 정리한 글 — "## 소제목", "- 목록", "- [ ] 할 일"(완료는 "- [x] "), 그 밖의 줄은 문단(빈 줄로 나눔) */
   /** 줄 맨 앞이 날짜 꼴(12/9, 12/9(화), 12월 9일)이면 그 부분만 굵게 — 광고 · 일정 칸에서만 */
   var DATE_LEAD = /^(\d{1,2}\/\d{1,2}(\([^)]{1,3}\))?|\d{1,2}월\s?\d{1,2}일(\([^)]{1,3}\))?)/;
   function dateLead(s) { var m = DATE_LEAD.exec(s); return m ? '<b class="dv-when">' + esc(m[0]) + '</b>' + linkify(esc(s.slice(m[0].length))) : linkify(esc(s)); }
+  /** 정리한 글 — "## 소제목", "- 목록"(· ● 도), "- [ ] 할 일"(완료는 "- [x] "), 그 밖의 줄은 문단(빈 줄로 나눔)
+      줄 앞 들여쓰기를 살린다: 들여 쓴 목록은 한 단계 안쪽 항목, 목록 아래 들여 쓴 글(번역 줄 등)은 바로 위 항목에 붙는다 */
   function rich(text, opts) {
     var out = [], list = null, para = [], item = opts && opts.dates ? dateLead : function (s) { return linkify(esc(s)); };
-    function flushPara() { if (para.length) { out.push('<p class="dv-p">' + para.map(function (l) { return linkify(esc(l)); }).join('<br>') + '</p>'); para = []; } }
-    function flushList() { if (list) { out.push('<ul class="' + list.cls + '">' + list.items.join('') + '</ul>'); list = null; } }
+    function indentOf(raw) { return Math.min(4, Math.ceil(/^ */.exec(raw)[0].length / 2)); }   // 줄 앞 빈칸 두 칸마다 한 단계(4단계까지)
+    function indCls(level) { return level ? ' dv-ind' + level : ''; }
+    // 문단: 들여 쓰지 않은 줄끼리는 <br> 로, 들여 쓴 줄은 한 줄짜리 칸(앞뒤에 <br> 을 붙이면 빈 줄이 생긴다)
+    function flushPara() {
+      if (!para.length) return;
+      out.push('<p class="dv-p">' + para.map(function (l, i) { return l.level ? '<span class="dv-line' + indCls(l.level) + '">' + l.html + '</span>' : l.html + (para[i + 1] && !para[i + 1].level ? '<br>' : ''); }).join('') + '</p>');
+      para = [];
+    }
+    function flushList() { if (list) { out.push('<ul class="' + list.cls + '">' + list.items.map(function (it) { return '<li' + (it.cls ? ' class="' + it.cls + '"' : '') + '>' + it.html + '</li>'; }).join('') + '</ul>'); list = null; } }
+    function addItem(cls, level, html) {
+      flushPara(); if (!list || list.cls !== cls) { flushList(); list = { cls: cls, items: [] }; }
+      list.items.push({ cls: indCls(level).trim(), html: html });
+    }
     String(text || '').split('\n').forEach(function (raw) {
-      var line = raw.replace(/\s+$/, ''), m;
+      var line = raw.replace(/\s+$/, ''), level = indentOf(line), m;
       if (!line.trim()) { flushPara(); flushList(); return; }
       if ((m = /^\s*#{1,3}\s+(.+)$/.exec(line))) { flushPara(); flushList(); out.push('<h5 class="dv-sub">' + esc(m[1]) + '</h5>'); return; }
       if ((m = /^\s*[-*•]\s*\[( |x|X)\]\s+(.+)$/.exec(line))) {
-        flushPara(); if (!list || list.cls !== 'dv-todo') { flushList(); list = { cls: 'dv-todo', items: [] }; }
         var done = m[1] !== ' ';
-        list.items.push('<li class="' + (done ? 'is-done' : '') + '"><span class="dv-box" aria-hidden="true">' + (done ? '✓' : '') + '</span><span>' + item(m[2]) + '</span></li>');
+        addItem('dv-todo', level, '<span class="dv-box" aria-hidden="true">' + (done ? '✓' : '') + '</span><span>' + item(m[2]) + '</span>');
+        if (done) list.items[list.items.length - 1].cls = (list.items[list.items.length - 1].cls + ' is-done').trim();
         return;
       }
-      if ((m = /^\s*[-*•]\s+(.+)$/.exec(line))) {
-        flushPara(); if (!list || list.cls !== 'dv-ul') { flushList(); list = { cls: 'dv-ul', items: [] }; }
-        list.items.push('<li>' + item(m[1]) + '</li>');
+      if ((m = /^\s*[-*•·●○◦▪‣⁃–]\s+(.+)$/.exec(line))) { addItem('dv-ul', level, item(m[1])); return; }
+      if (list && level) {   // 목록 항목 아래 들여 쓴 줄 → 그 항목 안의 다음 줄
+        var last = list.items[list.items.length - 1], html = '<span class="dv-line">' + linkify(esc(line.trim())) + '</span>';
+        if (list.cls === 'dv-todo') last.html = last.html.replace(/<\/span>$/, html + '</span>'); else last.html += html;
         return;
       }
-      flushList(); para.push(line.trim());
+      flushList(); para.push({ level: level, html: linkify(esc(line.trim())) });
     });
     flushPara(); flushList();
     return out.join('');
@@ -318,8 +327,10 @@
   $('dvForm').addEventListener('submit', async function (event) {
     event.preventDefault(); $('formError').textContent = '';
     var body = { en: {} };
-    Object.keys(FIELDS).forEach(function (id) { body[FIELDS[id]] = $(id).value.trim(); });
-    Object.keys(EN_FIELDS).forEach(function (id) { body.en[EN_FIELDS[id]] = $(id).value.trim(); });
+    // 첫 줄 들여쓰기는 남기고 앞뒤 빈 줄과 끝 빈칸만 지운다
+    var tidy = function (v) { return v.replace(/^\s*\n/, '').replace(/\s+$/, ''); };
+    Object.keys(FIELDS).forEach(function (id) { body[FIELDS[id]] = tidy($(id).value); });
+    Object.keys(EN_FIELDS).forEach(function (id) { body.en[EN_FIELDS[id]] = tidy($(id).value); });
     if (!body.body && !body.notes && !body.en.body && !body.en.notes) { $('formError').textContent = t('needBody'); return; }
     if (editingId) { body.action = 'edit'; body.id = editingId; }
     var btn = $('formSave'); btn.disabled = true; btn.textContent = t('posting');

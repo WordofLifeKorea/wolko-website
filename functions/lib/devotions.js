@@ -19,7 +19,13 @@ export const MIN_DATE = '2000-01-01';   // 0202-12-02 같은 잘못 친 날짜�
 export const LIMITS = { title: 80, speaker: 40, verseRef: 60, verseText: 400, body: 5000, notes: 5000 };
 
 const clean = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
-const cleanBlock = (v, max) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+// 줄 앞 들여쓰기(목록의 하위 줄)는 남기고, 줄 안의 겹친 빈칸과 줄 끝 빈칸만 줄인다
+// 탭 · 전각 빈칸은 빈칸 둘, 웹에서 복사한 줄바꿈 없는 빈칸(\u00a0)은 빈칸 하나, 들여쓰기는 16칸까지
+const cleanLine = line => {
+  const lead = /^[ \t\u00a0\u3000]*/.exec(line)[0], rest = line.slice(lead.length).replace(/[ \t\u00a0\u3000]+/g, ' ').trim();
+  return rest ? lead.replace(/[\t\u3000]/g, '  ').replace(/\u00a0/g, ' ').slice(0, 16) + rest : '';
+};
+const cleanBlock = (v, max) => String(v ?? '').replace(/\r\n?/g, '\n').split('\n').map(cleanLine).join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '').slice(0, max);
 const kstDay = ms => new Date(ms + 9 * 3600000).toISOString().slice(0, 10);
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
 export const devotionOwner = (env, email) => anonHex(env, 'devotion-owner', String(email || '').trim().toLowerCase(), 16);
