@@ -33,7 +33,9 @@ export function sanitizeDraft(form) {
   });
   // 작성 중 지운 고정 지출 회차('템플릿id:YYYY-MM') — 이 초안에는 다시 자동으로 넣지 않는다(리포트에 담기 전까지 다음 리포트로 이월된다)
   const skippedRecurring = (Array.isArray(form.skippedRecurring) ? form.skippedRecurring : []).slice(0, 200).map(k => clip(k, 80)).filter(Boolean);
-  return { editingId: null, description: clip(form.description, 500), project: clip(form.project, 200), rows, skippedRecurring };
+  const out = { editingId: null, description: clip(form.description, 500), project: clip(form.project, 200), rows, skippedRecurring };
+  if (typeof form.projectAuto === 'boolean') out.projectAuto = form.projectAuto;   // 제목을 직접 고쳤는지 — 다른 기기에서 날짜 제목으로 되돌리지 않게
+  return out;
 }
 
 /** base(화면이 아는 초안 시각) 뒤에 다른 기기가 저장했거나 제출 · 지웠으면 409 응답을, 아니면 null 을 돌려준다. */

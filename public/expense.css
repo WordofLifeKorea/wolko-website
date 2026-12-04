@@ -1531,5 +1531,7 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 @media (max-width: 600px) {
   :root:root:root body .ex-wrap .ex-addline .ex-draft-status:not(:empty) { flex: 1 1 100%; margin: 0; text-align: right; justify-content: flex-end; }
   :root:root:root body .ex-wrap .ex-addline .ex-draft-save { margin-left: auto; }
+  .ex-draft-status.is-conflict .ex-draft-msg { flex: 1 1 100%; }   /* 안내는 한 줄, 두 고르기는 함께 다음 줄 */
 }
+.ex-draft-picks { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 14px; }
 .ex-draft-pick { padding: 0; border: 0; background: none; color: var(--ex-deep, #004f68); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

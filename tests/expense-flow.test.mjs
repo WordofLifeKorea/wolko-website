@@ -1026,6 +1026,9 @@ test('경비 리포트 임시저장: 같은 기기 저장끼리는 충돌 아님
   assert.equal(bg.status, 409); assert.equal(bg.gone, true); assert.equal(bg.draft, null);
   assert.ok((await dc('PUT', { form: form('B2'), base: cur, client: 'deviceb1', force: true })).ok);
   assert.equal((await dc('GET')).draft.form.description, 'B2');
+  // 제목을 직접 고쳤는지(projectAuto)도 저장해 다른 기기에서 날짜 제목으로 되돌리지 않는다
+  assert.equal(D.sanitizeDraft({ ...form('t'), projectAuto: false }).projectAuto, false);
+  assert.equal('projectAuto' in D.sanitizeDraft({ ...form('t'), projectAuto: 'x' }), false);
   // base 없이 지우기(예전 화면)는 그대로 지운다 · 지운 뒤 새로 시작한(base 0) 저장은 된다
   assert.ok((await dc('DELETE')).ok);
   assert.ok((await dc('PUT', { form: form('new'), base: 0, client: 'devicea1' })).ok);
