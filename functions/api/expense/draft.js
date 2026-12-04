@@ -1,11 +1,16 @@
 /**
  * 경비 리포트 임시저장 — 브라우저(localStorage)가 아니라 로그인한 계정에 귀속된다.
- *   GET    /api/expense/draft   → { draft: { form, updatedAt } | null }
- *   PUT    /api/expense/draft   body: { form, base?, force? }  → { ok, updatedAt }   (계정마다 1개)
- *          base = 화면이 마지막으로 받은(또는 저장한) 초안의 updatedAt. 서버의 초안이 그보다 새로우면(다른 기기에서 저장)
- *          덮어쓰지 않고 409 { conflict: true, draft } — 화면이 어느 쪽을 쓸지 묻는다. force 면 그대로 덮어쓴다.
- *          base 를 보내지 않는 예전 화면은 예전처럼 마지막 저장이 이긴다.
- *   DELETE /api/expense/draft   → { ok }        (제출 완료 · "작성 내용 지우기")
+ *   GET    /api/expense/draft   → { draft: { form, updatedAt, client? } | null, deletedAt? }
+ *   PUT    /api/expense/draft   body: { form, base?, client?, force? }  → { ok, updatedAt }   (계정마다 1개)
+ *          base = 화면이 마지막으로 받은(또는 저장한) 초안의 updatedAt, client = 기기(브라우저)마다 하나인 표시.
+ *          - 서버 초안이 base 보다 새롭고 다른 기기(client)가 저장한 것이면 덮어쓰지 않고 409 { conflict: true, draft }.
+ *            같은 기기의 저장끼리는(앞선 저장이 아직 응답 전일 때 등) 충돌로 보지 않는다.
+ *          - base 뒤에 다른 기기에서 제출 · 지웠으면 409 { conflict: true, gone: true, draft: null }.
+ *          force 면 그대로 덮어쓴다. base 를 보내지 않는 예전 화면은 예전처럼 마지막 저장이 이긴다.
+ *   DELETE /api/expense/draft?base=&client=  → { ok }   (제출 완료 · 빈 화면 · "작성 내용 지우기")
+ *          base 를 주면 PUT 과 같은 규칙으로, 그 뒤에 다른 기기가 저장한 초안은 지우지 않고 409.
+ *          지울 때는 키를 없애지 않고 { deletedAt } 표시를 남겨, 다른 기기가 "제출 · 지워짐"을 알 수 있게 한다.
+ * KV 는 읽고 쓰는 사이가 원자적이지 않고 지역 간 반영이 늦을 수 있어, 충돌 확인은 최선의 노력이다(드물게 놓칠 수 있다).
  * 다른 기기·다른 브라우저에서 로그인해도 같은 초안을 이어서 쓸 수 있다. 임시 영수증 파일(receipt.js)과 같은 60일 동안 보관한다.
  */
 import { MAX_ROWS, MAX_RECEIPTS_PER_ROW, err, clip, expenseSession } from '../../lib/expenses.js';
@@ -31,11 +36,27 @@ export function sanitizeDraft(form) {
   return { editingId: null, description: clip(form.description, 500), project: clip(form.project, 200), rows, skippedRecurring };
 }
 
+/** base(화면이 아는 초안 시각) 뒤에 다른 기기가 저장했거나 제출 · 지웠으면 409 응답을, 아니면 null 을 돌려준다. */
+async function draftClash(env, email, base, client, deleting = false) {
+  const cur = await env.CAMP_KV.get(draftKey(email), 'json');
+  if (!cur) return null;
+  const mine = client && cur.client === client;
+  if (cur.form) {
+    if (Number(cur.updatedAt) > base && !mine) return Response.json({ conflict: true, draft: cur }, { status: 409, headers: JSON_HEADERS });
+    return null;
+  }
+  // 지워진 표시: 이 화면이 알던 초안(base) 뒤에 다른 기기에서 제출 · 지웠다 — 지우려던 것이면 이미 지워졌으니 괜찮다
+  if (!deleting && base > 0 && Number(cur.deletedAt) > base && !mine) return Response.json({ conflict: true, gone: true, draft: null }, { status: 409, headers: JSON_HEADERS });
+  return null;
+}
+
 export async function onRequestGet({ env, request }) {
   const session = await expenseSession(request, env);
   if (!session) return err('포탈 로그인이 필요합니다.', 401);
   const draft = await env.CAMP_KV.get(draftKey(session.email), 'json');
-  return Response.json({ draft: draft && draft.form ? draft : null }, { headers: JSON_HEADERS });
+  const out = { draft: draft && draft.form ? draft : null };
+  if (draft && !draft.form && Number(draft.deletedAt)) out.deletedAt = Number(draft.deletedAt);
+  return Response.json(out, { headers: JSON_HEADERS });
 }
 
 export async function onRequestPut({ env, request }) {
@@ -45,12 +66,13 @@ export async function onRequestPut({ env, request }) {
   try { body = await request.json(); } catch { return err('잘못된 요청입니다.'); }
   const form = sanitizeDraft(body?.form);
   if (!form) return err('저장할 내용이 없습니다.');
+  const client = clip(body?.client, 40);
   if (Number.isFinite(body?.base) && !body?.force) {
-    const cur = await env.CAMP_KV.get(draftKey(session.email), 'json');
-    if (cur && cur.form && Number(cur.updatedAt) > body.base) return Response.json({ conflict: true, draft: cur }, { status: 409, headers: JSON_HEADERS });
+    const clash = await draftClash(env, session.email, body.base, client);
+    if (clash) return clash;
   }
   const updatedAt = Date.now();
-  const text = JSON.stringify({ form, updatedAt });
+  const text = JSON.stringify(client ? { form, updatedAt, client } : { form, updatedAt });
   if (new TextEncoder().encode(text).length > MAX_DRAFT_BYTES) return err('임시저장 내용이 너무 큽니다.', 413);
   await env.CAMP_KV.put(draftKey(session.email), text, { expirationTtl: DRAFT_TTL });
   return Response.json({ ok: true, updatedAt }, { headers: JSON_HEADERS });
@@ -59,7 +81,15 @@ export async function onRequestPut({ env, request }) {
 export async function onRequestDelete({ env, request }) {
   const session = await expenseSession(request, env);
   if (!session) return err('포탈 로그인이 필요합니다.', 401);
-  await env.CAMP_KV.delete(draftKey(session.email));
+  const url = new URL(request.url);
+  const client = clip(url.searchParams.get('client'), 40);
+  const baseRaw = url.searchParams.get('base');
+  if (baseRaw !== null && baseRaw !== '' && Number.isFinite(Number(baseRaw))) {
+    const clash = await draftClash(env, session.email, Number(baseRaw), client, true);
+    if (clash) return clash;
+  }
+  const cur = await env.CAMP_KV.get(draftKey(session.email), 'json');
+  if (cur && cur.form) await env.CAMP_KV.put(draftKey(session.email), JSON.stringify({ deletedAt: Date.now(), client }), { expirationTtl: DRAFT_TTL });
   return Response.json({ ok: true }, { headers: JSON_HEADERS });
 }
 

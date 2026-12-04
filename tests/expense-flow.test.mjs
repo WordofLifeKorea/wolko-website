@@ -994,13 +994,50 @@ test('경비 리포트 임시저장: 계정에 귀속(서버) · 본인만 읽�
   assert.equal((await draftCall('GET', cyn)).draft, null);
 });
 
+test('경비 리포트 임시저장: 같은 기기 저장끼리는 충돌 아님 · 다른 기기에서 제출 · 지우면 gone · 지우기도 base 확인', async () => {
+  const { acc, call } = setup();
+  await acc('cyn@wol.org', 'Cynthia', 'counselor');
+  const tick = () => new Promise(r => setTimeout(r, 3));
+  const fn = m => (m === 'GET' ? D.onRequestGet : m === 'PUT' ? D.onRequestPut : D.onRequestDelete);
+  const dc = (m, body, q = '') => call(fn(m), m, '/api/expense/draft' + q, cyn, body);
+  const form = d => ({ description: d, project: 'P', rows: [{ memo: 'x', amount: 1, receipts: [] }] });
+  // 기기 A 가 저장(T1)한 응답을 받기 전에 다음 저장을 같은 base(0)로 보내도 자기 저장이라 409 가 아니다
+  const a1 = await dc('PUT', { form: form('A1'), base: 0, client: 'devicea1' });
+  await tick();
+  const a2 = await dc('PUT', { form: form('A2'), base: 0, client: 'devicea1' });
+  assert.ok(a2.ok, '같은 기기의 앞선 저장과는 충돌하지 않는다');
+  assert.equal((await dc('GET')).draft.client, 'devicea1');
+  // 다른 기기 B 가 옛 base 로 저장하면 409
+  await tick();
+  const b = await dc('PUT', { form: form('B'), base: a1.updatedAt, client: 'deviceb1' });
+  assert.equal(b.status, 409); assert.equal(b.draft.form.description, 'A2');
+  // B 가 옛 base 로 지우려 하면 409 — 더 새로 저장한 A 의 초안을 지우지 않는다
+  const bd = await dc('DELETE', undefined, `?base=${a1.updatedAt}&client=deviceb1`);
+  assert.equal(bd.status, 409);
+  assert.equal((await dc('GET')).draft.form.description, 'A2');
+  // A 가 제출해 지우면 '지워짐' 표시가 남고, B 가 그 뒤에 옛 base 로 저장하면 gone 409, force 면 저장된다
+  await tick();
+  const cur = (await dc('GET')).draft.updatedAt;
+  assert.ok((await dc('DELETE', undefined, `?base=${cur}&client=devicea1`)).ok);
+  const after = await dc('GET');
+  assert.equal(after.draft, null); assert.ok(after.deletedAt > cur, '지운 시각을 알려 준다');
+  await tick();
+  const bg = await dc('PUT', { form: form('B2'), base: cur, client: 'deviceb1' });
+  assert.equal(bg.status, 409); assert.equal(bg.gone, true); assert.equal(bg.draft, null);
+  assert.ok((await dc('PUT', { form: form('B2'), base: cur, client: 'deviceb1', force: true })).ok);
+  assert.equal((await dc('GET')).draft.form.description, 'B2');
+  // base 없이 지우기(예전 화면)는 그대로 지운다 · 지운 뒤 새로 시작한(base 0) 저장은 된다
+  assert.ok((await dc('DELETE')).ok);
+  assert.ok((await dc('PUT', { form: form('new'), base: 0, client: 'devicea1' })).ok);
+});
+
 test('경비 리포트 임시저장: 화면은 서버 초안과 이 브라우저 복사본 중 최신을 쓰고, 제출하면 둘 다 지운다', async () => {
   const { readFileSync } = await import('node:fs');
   const page = readFileSync(new URL('../src/pages/portal/expense/index.astro', import.meta.url), 'utf8');
   assert.match(page, /async function pickDraft\(\)/);
   assert.match(page, /const draft = await pickDraft\(\)/);
   assert.match(page, /fetch\('\/api\/expense\/draft'/);
-  assert.match(page, /if \(!form\.editingId\) await clearDraft\(\)/);
+  assert.match(page, /if \(!wasEdit\) await clearDraft\(\)/);
   assert.match(page, /id="exDraftStatus"/);
   assert.match(page, /syncDraftToServer\(true\)/, '창을 닫을 때도 서버에 올린다(keepalive)');
   assert.match(page, /data-act="save-draft"/, '임시저장 단추');

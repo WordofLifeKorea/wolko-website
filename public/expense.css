@@ -1525,5 +1525,11 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 :root:root:root body .ex-wrap .ex-addline .ex-draft-save:hover { border-color: var(--ex-deep, #004f68) !important; background: #f2f9fb !important; }
 :root:root:root body .ex-wrap .ex-addline .ex-draft-status:empty + .ex-draft-save { margin-left: auto; }
 :root:root:root body .ex-wrap .ex-addline .ex-draft-status + .ex-draft-save + .ex-btn-quiet { margin-left: 0; }
-.ex-draft-status.is-conflict { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 600; }
+.ex-draft-status.is-conflict { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 600; color: var(--ex-deep, #004f68); }
+:root:root:root body .ex-wrap .ex-addline .ex-draft-status.is-conflict { color: var(--ex-deep, #004f68); }   /* 어느 쪽을 쓸지 고르는 것이라 실패(빨강)와 다른 색 */
+/* 휴대폰: 저장 상태 글은 한 줄을 다 쓰고(오른쪽 맞춤), 두 단추는 늘 함께 다음 줄 오른쪽에 — 상태 글이 바뀌어도 단추가 자리를 옮기지 않게 */
+@media (max-width: 600px) {
+  :root:root:root body .ex-wrap .ex-addline .ex-draft-status:not(:empty) { flex: 1 1 100%; margin: 0; text-align: right; justify-content: flex-end; }
+  :root:root:root body .ex-wrap .ex-addline .ex-draft-save { margin-left: auto; }
+}
 .ex-draft-pick { padding: 0; border: 0; background: none; color: var(--ex-deep, #004f68); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
