@@ -6,7 +6,7 @@
  *  - 소제목 없이 시작하는 줄은 「광고」(영어판은 Announcements) 구역.
  * public/devotion-page.js 도 같은 PRAYER_HEADING 규칙을 쓴다(tests/devotion-page.test.mjs 가 둘이 같은지 본다).
  */
-export const PRAYER_HEADING = /기도|감사\s*(?:제목|나눔|한\s*일|할\s*일|거리|내용)|^감사\s*[:：]?$|pray|thank(?:s\b|ful|sgiving(?:\s*(?:items?|topics?|points?|notes?|list|sharing|subjects?))?\s*[:：]?\s*$)|gratitude|grateful/i;
+export const PRAYER_HEADING = /기도|감사\s*(?:제목|나눔|한\s*(?:일|것)|할\s*일|거리)|^감사(?:\s*내용|함|해요)?\s*[:：]?$|pray|thank(?:s\b|ful|sgiving(?:\s*(?:items?|topics?|points?|notes?|list|sharing|subjects?))?\s*[:：]?\s*$)|gratitude|grateful/i;
 const PLAIN_PRAYER = /기도|pray/i;   // 이 소제목만 있으면 첫 화면 기도제목에 소제목 줄을 넣지 않는다(prayerTextFromNotes)
 /** 소제목 줄 — 「## 일정」, 「# 일정」, 「### 일정」, 붙여 넣은 「■ 일정」 (public/devotion-page.js 의 SUB_RE 와 같다) */
 export const SUB_RE = /^\s*(?:#{1,3}|■)\s+(.+)$/;

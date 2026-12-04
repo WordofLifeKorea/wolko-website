@@ -53,8 +53,8 @@ test('붙여 넣은 「■ 」 줄과 # · ### 소제목도 화면과 똑같이 
 });
 
 test('감사제목은 기도제목 구역(행사 소제목은 광고), 감사제목이 섞이면 첫 화면 기도제목에 소제목 줄', () => {
-  for (const h of ['감사제목', '감사 제목', '감사나눔', '감사', '감사:', '감사한 일', '감사할 일', '감사거리', 'Thanksgiving', 'Thanksgiving:', 'Thanksgiving items', 'Thanksgiving Sharing', 'Thanks', 'Gratitude', 'Things we are grateful for', 'Prayer & Thanks']) assert.ok(PRAYER_HEADING.test(h), h);
-  for (const h of ['추수감사절 식사', 'Thanksgiving dinner', '회계 감사', '광고', 'Schedule']) assert.ok(!PRAYER_HEADING.test(h), h);
+  for (const h of ['감사제목', '감사 제목', '감사나눔', '감사', '감사:', '감사한 일', '감사한 것', '감사할 일', '감사거리', '감사함', '감사해요', '감사 내용', 'Thanksgiving', 'Thanksgiving:', 'Thanksgiving items', 'Thanksgiving Sharing', 'Thanks', 'Gratitude', 'Things we are grateful for', 'Prayer & Thanks']) assert.ok(PRAYER_HEADING.test(h), h);
+  for (const h of ['추수감사절 식사', 'Thanksgiving dinner', '회계 감사', '회계 감사 내용', '감사 내용 보고', '광고', 'Schedule']) assert.ok(!PRAYER_HEADING.test(h), h);
   assert.equal(prayerTextFromNotes('## 감사제목\n- 캠프\n## 기도제목\n- 건강'), '감사제목\n- 캠프\n기도제목\n- 건강');
   assert.equal(prayerTextFromNotes('## 감사\n- 캠프'), '감사\n- 캠프');
   assert.equal(prayerTextFromNotes('## 기도제목\n- 건강'), '- 건강', '기도 구역 하나면 소제목 줄 없이 그대로');
