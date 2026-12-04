@@ -146,6 +146,27 @@ import PageHero from '../../components/PageHero.astro';
 .wr-card-letter .wr-quote-text p + p { margin-top: 1.1em; }
 .wr-feature-pair + .wr-card-letter { margin-top: 24px; }   /* 위 두 칸 사이 간격과 맞춘다 */
 
+/* ── 긴 추천사는 간략히: 처음 몇 줄만 보이고(아래는 흐리게) 「전체 읽기」로 펼친다 — 스크립트가 길이를 재서 긴 칸에만 .is-clamped 와 단추를 붙인다 ── */
+.wr-card.is-clamped .wr-quote-text {
+  max-height: var(--wr-clamp, 15em); overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3.2em), transparent);
+          mask-image: linear-gradient(to bottom, #000 calc(100% - 3.2em), transparent);
+}
+.wr-more {
+  grid-column: 2; grid-row: 3; justify-self: start; align-self: start;
+  display: inline-flex; align-items: center; gap: 8px; margin: 14px 0 0; padding: 6px 0;
+  border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--wr-deep);
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px;
+}
+.wr-more:hover { color: var(--wr-navy); }
+.wr-more:focus-visible { outline: 2px solid var(--wr-deep); outline-offset: 4px; border-radius: 2px; }
+.wr-more svg { width: 12px; height: 12px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; transition: transform .2s; }
+.wr-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.wr-card-feature .wr-more { grid-column: 1; grid-row: auto; }
+.wr-feature-pair .wr-card-feature.has-more .wr-quote-text { margin-bottom: 0; }
+.wr-feature-pair .wr-card-feature .wr-more { align-self: flex-start; margin-bottom: 36px; }
+
 /* ── 마무리 — 남색 띠: 왼쪽 제목 · 설명, 오른쪽 교회 협력 단추 (/ministry · /churches 마무리와 같은 구조) ── */
 .wr-closing { padding: 104px 0; background: var(--wr-navy); color: #fff; }
 .wr-closing-inner {
@@ -181,6 +202,8 @@ import PageHero from '../../components/PageHero.astro';
   .wr-quote-icon { grid-column: 1; grid-row: 1; }
   .wr-quote-text { grid-column: 1; grid-row: 2; max-width: none; }
   .wr-person { grid-column: 1; grid-row: 3; margin-top: 28px; }
+  .wr-more { grid-column: 1; grid-row: 3; }
+  .wr-card.has-more:not(.wr-card-feature) .wr-person { grid-row: 4; }   /* 특별 카드는 줄 자리를 자동으로 — 서명이 단추 아래에 오게 */
   .wr-closing-inner { flex-direction: column; align-items: flex-start; gap: 32px; }
   .wr-card-feature { padding: 52px 48px 48px; }
   /* 태블릿부터는 특별 카드도 위아래로 */
@@ -207,6 +230,7 @@ import PageHero from '../../components/PageHero.astro';
   .wr-feature-pair + .wr-card-letter { margin-top: 16px; }
   .wr-feature-pair .wr-card-feature { padding: 36px 24px 32px; }
   .wr-feature-pair .wr-card-feature .wr-quote-text { font-size: 17px; line-height: 1.8; margin-bottom: 28px; }
+  .wr-feature-pair .wr-card-feature .wr-more { margin-bottom: 28px; }
   .wr-feature-pair .wr-card-feature .wr-avatar { width: 68px; height: 68px; }
   .wr-feature-pair .wr-card-feature .wr-person-name { font-size: 18px; }
   .wr-feature-kicker { margin-bottom: 20px; font-size: 12.5px; }
@@ -463,6 +487,64 @@ import PageHero from '../../components/PageHero.astro';
 </div><!-- /.wr-wrap -->
 
 <script is:inline>
+(function () {
+  // 긴 추천사는 간략히: 보이는 언어의 인용문이 CLAMP_LINES 줄보다 3줄 이상 길면, 처음 CLAMP_LINES 줄만 보이고 「전체 읽기」 단추를 붙인다.
+  // 화면 폭 · 언어가 바뀌면 다시 잰다(펼쳐 둔 칸은 그대로 둔다).
+  var CLAMP_LINES = 8, EXTRA_LINES = 3;
+  var root = document.getElementById('wr-root');
+  if (!root) return;
+  var isEn = function () { return root.classList.contains('lang-en') || document.documentElement.classList.contains('lang-en'); };
+  var chevron = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4"/></svg>';
+  var cards = [].slice.call(root.querySelectorAll('.wr-card'));
+  function visibleQuote(card) {
+    var qs = card.querySelectorAll('.wr-quote-text');
+    for (var i = 0; i < qs.length; i++) if (qs[i].getClientRects().length) return qs[i];
+    return null;
+  }
+  function label(btn) {
+    var open = btn.getAttribute('aria-expanded') === 'true';
+    btn.innerHTML = '<span>' + (open ? (isEn() ? 'Show less' : '접기') : (isEn() ? 'Read the full endorsement' : '추천사 전체 읽기')) + '</span>' + chevron;
+  }
+  function measure() {
+    cards.forEach(function (card, i) {
+      var btn = card.querySelector('.wr-more');
+      if (btn && btn.getAttribute('aria-expanded') === 'true') { label(btn); return; }   // 펼쳐 둔 칸은 그대로
+      var q = visibleQuote(card); if (!q) return;
+      var lh = parseFloat(getComputedStyle(q).lineHeight) || 30;
+      var clampPx = Math.round(lh * CLAMP_LINES);
+      card.style.setProperty('--wr-clamp', clampPx + 'px');
+      var long = q.scrollHeight > clampPx + lh * EXTRA_LINES;
+      card.classList.toggle('is-clamped', long);
+      card.classList.toggle('has-more', long);
+      if (long && !btn) {
+        btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'wr-more'; btn.setAttribute('aria-expanded', 'false');
+        var last = card.querySelectorAll('.wr-quote-text'); last = last[last.length - 1];
+        last.parentNode.insertBefore(btn, last.nextSibling);
+        btn.addEventListener('click', function () {
+          var open = btn.getAttribute('aria-expanded') !== 'true';
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+          card.classList.toggle('is-clamped', !open);
+          label(btn);
+          if (!open) {   // 접을 때 칸 머리가 화면 위로 지나가 있으면 칸이 보이는 곳으로
+            var top = card.getBoundingClientRect().top;
+            if (top < 0) window.scrollBy({ top: top - 96, behavior: 'auto' });
+          }
+        });
+      }
+      if (btn) { btn.hidden = !long; if (long) label(btn); }
+    });
+  }
+  measure();
+  var t = 0;
+  window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(measure, 150); });
+  if ('MutationObserver' in window) {
+    var mo = new MutationObserver(function () { clearTimeout(t); t = setTimeout(measure, 30); });
+    mo.observe(root, { attributes: true, attributeFilter: ['class'] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'lang'] });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);   // 글꼴이 늦게 들어오면 줄 수가 바뀐다
+})();
 (function () {
   // 추천사 움직임: 스크롤하면 한 줄씩 아래에서 떠오른다.
   // 움직임 줄이기 설정이거나 IntersectionObserver 가 없으면 아무것도 하지 않는다 — 처음부터 그대로 다 보인다.
