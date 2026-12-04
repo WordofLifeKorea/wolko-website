@@ -18,7 +18,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/expense.css?v=157">
+  <link rel="stylesheet" href="/expense.css?v=158">
   <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=18">
@@ -310,7 +310,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
     const draftShape = f => {
       const x = normalizeDraft(f); if (!x) return null;
       const y = freshTitle(x);
-      return JSON.stringify({ d: y.description || '', p: y.project || '', rows: y.rows.map(r => { const { fid, scan, rateNote, more, receipts, ...o } = r; return { ...o, receipts: (receipts || []).map(q => q && q.id) }; }) });
+      return JSON.stringify({ d: (y.description || '').trim(), p: (y.project || '').trim(), rows: y.rows.map(r => { const { fid, scan, rateNote, more, receipts, ...o } = r; return { ...o, receipts: (receipts || []).map(q => q && q.id) }; }) });
     };
     const sameDraft = (a, b) => { const x = draftShape(a); return !!x && x === draftShape(b); };
     function markSynced(base) { draftBase = base || 0; lastSynced = form ? formJson() : ''; draftConflict = null; serverHasDraft = !!base; }
