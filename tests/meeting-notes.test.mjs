@@ -38,3 +38,10 @@ test('모임 기도제목 제목', () => {
   assert.equal(meetingPrayerTitle('2026-12-02', 'ko'), '12월 2일 스태프 모임 기도제목');
   assert.equal(meetingPrayerTitle('2026-12-02', 'en'), 'Staff meeting prayer requests · Dec 2');
 });
+
+test('들여 쓴 줄(항목 아래 번역 줄 등)은 위 항목에 붙는다 — 공지는 들여쓰기 그대로, 기도제목은 같은 항목 안', () => {
+  const notes = '## 광고\n- 수련회 신청\n  Retreat sign-up\n## 기도제목\n- 건강\n  Health\n  - 하위 항목';
+  assert.equal(noticesFromNotes(notes, 'ko')[0].body, '- 수련회 신청\n  Retreat sign-up');
+  assert.equal(prayerTextFromNotes(notes), '- 건강\n  Health\n  - 하위 항목');
+  assert.equal(splitSections('  ## 일정\n- a')[0].heading, '일정', '들여 쓴 소제목도 소제목');
+});

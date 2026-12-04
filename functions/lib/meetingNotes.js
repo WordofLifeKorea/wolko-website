@@ -15,10 +15,10 @@ export function splitSections(notes, lang = 'ko') {
   let cur = { heading: lang === 'en' ? 'Announcements' : '광고', lines: [] };
   const push = () => { if (cur.lines.length) out.push({ ...cur, kind: PRAYER_HEADING.test(cur.heading) ? 'prayer' : 'notice' }); };
   for (const raw of String(notes ?? '').replace(/\r\n?/g, '\n').split('\n')) {
-    const line = raw.trim();
-    const h = line.match(/^##\s*(.*)$/);
+    const line = raw.replace(/\s+$/, '');   // 줄 앞 들여쓰기(항목 아래 번역 줄 · 하위 항목)는 남긴다
+    const h = line.trim().match(/^##\s*(.*)$/);
     if (h) { push(); cur = { heading: h[1].trim(), lines: [] }; continue; }
-    if (line) cur.lines.push(line);
+    if (line.trim()) cur.lines.push(line);
   }
   push();
   return out;
@@ -26,8 +26,8 @@ export function splitSections(notes, lang = 'ko') {
 
 export const hasNoticeZone = notes => splitSections(notes).some(s => s.kind === 'notice');
 
-/** 할 일 표시를 글로 — `- [ ] x` → `☐ x`, `- [x] x` → `☑ x`, 나머지 줄은 그대로 */
-const todoText = line => line.replace(/^-\s*\[\s\]\s*/, '☐ ').replace(/^-\s*\[[xX]\]\s*/, '☑ ');
+/** 할 일 표시를 글로 — `- [ ] x` → `☐ x`, `- [x] x` → `☑ x`, 나머지 줄은 그대로(들여쓰기 포함) */
+const todoText = line => line.replace(/^(\s*)-\s*\[\s\]\s*/, '$1☐ ').replace(/^(\s*)-\s*\[[xX]\]\s*/, '$1☑ ');
 
 /** 광고 구역 하나 = 공지 하나 { title, body } */
 export function noticesFromNotes(notes, lang = 'ko') {
@@ -37,10 +37,10 @@ export function noticesFromNotes(notes, lang = 'ko') {
   }));
 }
 
-/** 기도 구역의 모든 항목을 「- 항목」 줄로 (없으면 '') */
+/** 기도 구역의 모든 항목을 「- 항목」 줄로 (없으면 ''). 들여 쓴 줄은 바로 위 항목에 딸린 줄로 그대로 둔다 */
 export function prayerTextFromNotes(notes) {
   return splitSections(notes).filter(s => s.kind === 'prayer')
-    .flatMap(s => s.lines.map(l => '- ' + l.replace(/^-\s*(\[[ xX]\]\s*)?/, '').trim()))
+    .flatMap(s => s.lines.map(l => (/^\s/.test(l) ? l : '- ' + l.replace(/^[-*•]\s*(\[[ xX]\]\s*)?/, '').trim())))
     .join('\n').slice(0, PRAYER_TEXT_MAX);
 }
 
