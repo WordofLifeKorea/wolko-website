@@ -1205,8 +1205,8 @@ body.hub-modal-open { overflow: hidden; }
 @keyframes hk-flame { from { transform: scaleY(.8); } to { transform: scaleY(1.15); } }
 @keyframes hk-scroll { to { transform: translateX(-320px); } }
 @keyframes hk-dash { to { transform: translateX(-28px); } }
-@keyframes hk-cloudk { from { transform: translateX(24px); } to { transform: translateX(-100px); } }
-@keyframes hk-bird { 0% { transform: translate(0, 0); } 50% { transform: translate(-60px, -4px); } 100% { transform: translate(-120px, 2px); } }
+@keyframes hk-cloudk { from { transform: translateX(44px); } to { transform: translateX(-100px); } }
+@keyframes hk-bird { 0% { opacity: 0; transform: translate(0, 0); } 10%, 90% { opacity: 1; } 50% { transform: translate(-60px, -4px); } 100% { opacity: 0; transform: translate(-120px, 2px); } }
 @keyframes hk-flap { from { transform: scaleY(1); } to { transform: scaleY(-.6); } }
 @keyframes hk-wind { 0% { opacity: 0; transform: translateX(6px); } 30% { opacity: .8; } 100% { opacity: 0; transform: translateX(-14px); } }
 @keyframes hk-rain { from { transform: translate(0, -30px); } to { transform: translate(-8px, 100px); } }

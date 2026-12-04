@@ -39,3 +39,14 @@ test('구름 · 새(kc-day)는 해가 보일 때만 나온다', async () => {
   assert.match(css, /\.hub-dash :is\([^)]*\.kc-day[^)]*\) \{ display: none; \}/);
   assert.match(css, /\.hub-dash\[data-kc-sun="1"\] \.kc-day/);
 });
+
+test('차량 장면의 무늬는 정확히 320px 마다 되풀이된다(흐를 때 끊기지 않게)', async () => {
+  const { scene } = await sceneSource();
+  const arr = name => Function('return ' + scene.match(new RegExp('const ' + name + ' = (\\[[^;]*\\]);'))[1])();
+  assert.equal(arr('BLD').reduce((n, [w]) => n + w, 0), 320, '빌딩 폭의 합');
+  const mount = scene.match(/const MOUNT = OFFS\.map\(o => ([^;]*)\)\.join/)[1];
+  assert.match(mount, /\(o \+ 320\) \+ ' 74V96H' \+ o \+ 'Z'/, '산 무늬가 o+320 에서 끝나야 한다');
+  const trees = scene.match(/\[\[12, 6\][^;]*?\]\]/)[0];
+  for (const [x] of Function('return ' + trees)()) assert.ok(x <= 320, '나무 x ' + x);
+  assert.match(scene, /stroke-dasharray="14 14"/);   // hk-dash 가 28px 씩 움직인다
+});
