@@ -801,6 +801,10 @@ body.hub-modal-open { overflow: hidden; }
 .hub-dcard-notice .hub-notice-form[open] summary { background: #fff; color: #005a78; }
 .hub-dcard-notice .hub-notice-form input:focus, .hub-dcard-notice .hub-notice-form textarea:focus, .hub-dcard-notice .hub-notice-form select:focus { outline-color: rgba(255,255,255,.55); border-color: #fff; }
 .hub-dcard-notice .hub-notice-opts label { color: rgba(255,255,255,.88); }
+/* 공지 속 포탈 도구 바로가기 (「복음 통계 열기 →」) — 공지판의 색 바탕 위 반투명 흰 칸, 사방 같은 얇은 테두리 */
+.hub-notice-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.hub-notice-tool { display: inline-flex; align-items: center; min-height: 30px; padding: 5px 11px; border: 1px solid rgba(255,255,255,.42); border-radius: var(--ws-radius-sm, 8px); background: rgba(255,255,255,.16); color: #fff; font: 700 12.5px/1.2 var(--f-body); text-decoration: none; word-break: keep-all; }
+.hub-notice-tool:hover, .hub-notice-tool:focus-visible { background: rgba(255,255,255,.3); }
 .hub-dcard-notice .hub-notice-opts button { background: #fff; color: #005a78; }
 
 /* 도구 바로가기 — 제목 위계를 분명히, 카드는 대시보드와 같은 모양, 마지막 줄 빈칸은 남은 카드가 채움 */

@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/hub.css?v=94">
+  <link rel="stylesheet" href="/hub.css?v=95">
   <link rel="stylesheet" href="/hub-sky.css?v=14">
   <script src="/hub-sky.js?v=6" defer></script>
   <link rel="stylesheet" href="/wolko-datepicker.css?v=5">
@@ -369,7 +369,7 @@
         pageTitle: '이번 주 월코',
         toolsHeading: '도구 바로가기',
         dashNotices: '이번 주 공지', dashNoticeEmpty: '이번 주 공지가 아직 없어요.', noticeAdd: '공지 올리기', noticeTitlePh: '제목 (선택)', noticeBodyPh: '이번 주에 꼭 알려야 할 내용',
-        noticeEdit: '편집', noticeDone: '완료', noticeSave: '저장', noticeCancel: '취소', noticeEdited: '공지를 고쳤어요.', noticeThisWeek: '이번 주', noticeNextWeek: '다음 주', noticePin: '맨 위에 고정', noticePost: '올리기', noticeDelete: '삭제', noticeDeleteConfirm: '이 공지를 지울까요?', noticeNeedBody: '공지 내용을 입력해 주세요.', noticePosted: '공지를 올렸어요.', noticeDeleted: '공지를 지웠어요.', noticePinned: '고정', noticeDue: '마감일 (선택)', noticeDueHint: '날짜를 고르면 D-day가 표시돼요', dueToday: 'D-Day', dueUntil: function (md) { return md + '까지'; },
+        noticeOpenTool: function (name) { return name + ' 열기 →'; }, noticeEdit: '편집', noticeDone: '완료', noticeSave: '저장', noticeCancel: '취소', noticeEdited: '공지를 고쳤어요.', noticeThisWeek: '이번 주', noticeNextWeek: '다음 주', noticePin: '맨 위에 고정', noticePost: '올리기', noticeDelete: '삭제', noticeDeleteConfirm: '이 공지를 지울까요?', noticeNeedBody: '공지 내용을 입력해 주세요.', noticePosted: '공지를 올렸어요.', noticeDeleted: '공지를 지웠어요.', noticePinned: '고정', noticeDue: '마감일 (선택)', noticeDueHint: '날짜를 고르면 D-day가 표시돼요', dueToday: 'D-Day', dueUntil: function (md) { return md + '까지'; },
         dashKitchen: '오늘 키친 듀티', dashKitchenEmpty: '오늘 신청한 사람이 없어요.', mealAm: '아침', mealLunch: '점심', mealDinner: '저녁', slotPrep: '준비', slotClean: '클린업',
         dashCar: '오늘 차량 운행', dashCarEmpty: '오늘 운행 담당이 정해지지 않았어요.', carPickup: '픽업', carDropoff: '드롭오프',
         dashEvents: '다가오는 일정', dashEventsEmpty: '앞으로 2주 안에 등록된 일정이 없어요.', dashEventsOff: '캘린더가 아직 연결되지 않았어요.', allDay: '종일',
@@ -457,7 +457,7 @@
         pageTitle: 'This Week at WOLKO',
         toolsHeading: 'Tools',
         dashNotices: "This week's notices", dashNoticeEmpty: 'No notices for this week yet.', noticeAdd: 'Post a notice', noticeTitlePh: 'Title (optional)', noticeBodyPh: 'What everyone needs to know this week',
-        noticeEdit: 'Edit', noticeDone: 'Done', noticeSave: 'Save', noticeCancel: 'Cancel', noticeEdited: 'Notice updated.', noticeThisWeek: 'This week', noticeNextWeek: 'Next week', noticePin: 'Pin to top', noticePost: 'Post', noticeDelete: 'Delete', noticeDeleteConfirm: 'Delete this notice?', noticeNeedBody: 'Please enter the notice.', noticePosted: 'Notice posted.', noticeDeleted: 'Notice deleted.', noticePinned: 'Pinned', noticeDue: 'Due date (optional)', noticeDueHint: 'A D-day countdown is shown', dueToday: 'D-Day', dueUntil: function (md) { return 'by ' + md; },
+        noticeOpenTool: function (name) { return 'Open ' + name + ' →'; }, noticeEdit: 'Edit', noticeDone: 'Done', noticeSave: 'Save', noticeCancel: 'Cancel', noticeEdited: 'Notice updated.', noticeThisWeek: 'This week', noticeNextWeek: 'Next week', noticePin: 'Pin to top', noticePost: 'Post', noticeDelete: 'Delete', noticeDeleteConfirm: 'Delete this notice?', noticeNeedBody: 'Please enter the notice.', noticePosted: 'Notice posted.', noticeDeleted: 'Notice deleted.', noticePinned: 'Pinned', noticeDue: 'Due date (optional)', noticeDueHint: 'A D-day countdown is shown', dueToday: 'D-Day', dueUntil: function (md) { return 'by ' + md; },
         dashKitchen: "Today's Kitchen Duty", dashKitchenEmpty: 'Nobody has signed up for today.', mealAm: 'Breakfast', mealLunch: 'Lunch', mealDinner: 'Dinner', slotPrep: 'Prep', slotClean: 'Clean-up',
         dashCar: "Today's Vehicle Runs", dashCarEmpty: 'No driver is set for today.', carPickup: 'Pick-up', carDropoff: 'Drop-off',
         dashEvents: 'Upcoming Events', dashEventsEmpty: 'No events in the next two weeks.', dashEventsOff: 'The calendar is not connected yet.', allDay: 'All day',
@@ -626,9 +626,28 @@
     /** 공지를 지금 화면 언어로 — 원문과 번역 중 화면 언어인 쪽을 보여 준다(번역이 없으면 원문) */
     function noticeText(n) {
       const orig = langOf((n.title || '') + ' ' + n.body);
-      if (n.tr && hubLang !== orig && (n.tr.title || n.tr.text)) return { title: n.tr.title || n.title, body: n.tr.text || n.body, translated: true };
+      // 모임 기록의 영어판(사람이 썼거나 모임 기록 쪽에서 번역해 둔 것)에서 온 번역(tr.human)은 「자동 번역」 표시를 달지 않는다
+      if (n.tr && hubLang !== orig && (n.tr.title || n.tr.text)) return { title: n.tr.title || n.title, body: n.tr.text || n.body, translated: !n.tr.human };
       return { title: n.title, body: n.body, translated: false };
     }
+    /** 공지 속 포탈 도구 바로가기 — 공지에 도구 이름(왼쪽 메뉴의 한/영 이름 + 아래 다른 이름)이 나오면 「… 열기 →」 버튼을 단다.
+     *  글에 나온 순서대로, 같은 도구는 한 번, 최대 3개. 그 사람이 쓸 수 없는 도구(메뉴에 안 보이는 것)와 「내 페이지」는 달지 않는다.
+     *  한글 이름은 글 속 어디서든, 영어 이름은 낱말 단위(대소문자 그대로)로 찾는다. 새 다른 이름은 TOOL_ALIASES 에 한 줄 더한다. */
+    const TOOL_ALIASES = { '/portal/kitchen': ['키친 듀티'], '/portal/expense': ['경비'], '/portal/tasks': ['업무'] };
+    function noticeToolLinks(text) {
+      const s = String(text || ''), seen = new Map();
+      for (const tool of TOOLS) {
+        if (tool.href === '/portal/mypage' || !toolOpen(tool.href)) continue;
+        for (const name of [tool.title_ko, tool.title_en, ...(TOOL_ALIASES[tool.href] || [])]) {
+          if (!name) continue;
+          const at = /[가-힣]/.test(name) ? s.indexOf(name)
+            : s.search(new RegExp('(^|[^A-Za-z0-9])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])'));
+          if (at >= 0 && (!seen.has(tool) || at < seen.get(tool))) seen.set(tool, at);
+        }
+      }
+      return [...seen].sort((a, b) => a[1] - b[1]).slice(0, 3).map(([tool]) => ({ href: tool.href, label: hubLang === 'en' ? tool.title_en : tool.title_ko }));
+    }
+    /* 바로가기 끝 */
     const noticeEditing = new Set();   // 편집 중인 공지 — 편집을 눌러야 삭제 버튼이 보인다
     const campusLabel = c => t(c === 'jeju' ? 'campusJeju' : c === 'all' ? 'campusAll' : 'campusWolko');
     const campusSelect = (cls, id, selected) => '<select' + (id ? ' id="' + id + '"' : '') + ' class="' + cls + '" aria-label="' + esc(t('noticeTo')) + '">' + ['all', 'wolko', 'jeju'].map(c => '<option value="' + c + '"' + (c === selected ? ' selected' : '') + '>' + esc(t('noticeTo')) + ': ' + esc(campusLabel(c)) + '</option>').join('') + '</select>';
@@ -658,6 +677,7 @@
         return '<li' + (n.pinned ? ' class="is-pinned"' : '') + '>'
           + '<div class="hub-notice-top">' + (n.pinned ? '<span class="hub-pin">' + svgi('pin', 11) + esc(t('noticePinned')) + '</span>' : '') + (v.title ? '<b>' + esc(v.title) + '</b>' : '') + dueChip(n.dueDate, d.today) + '</div>'
           + '<p>' + linkify(esc(v.body)).replace(/\n/g, '<br>') + '</p>' + (v.translated ? '<small class="hub-notice-tr">' + esc(t('prayerTr')) + '</small>' : '')
+          + ((links => links.length ? '<div class="hub-notice-tools">' + links.map(l => '<a class="hub-notice-tool" href="' + esc(l.href) + '">' + esc(t('noticeOpenTool', l.label)) + '</a>').join('') + '</div>' : '')(noticeToolLinks((n.title || '') + '\n' + n.body)))
           + (n.canDelete ? '<div class="hub-notice-foot"><span class="hub-notice-aud">' + esc(campusLabel(n.campus)) + '</span><button type="button" class="hub-notice-edit" data-nedit="' + esc(n.id) + '">' + esc(t('noticeEdit')) + '</button></div>' : '')
           + '</li>';
       }).join('') + '</ul>';
@@ -875,12 +895,12 @@
         const item = p => { const v = prayerLang(p); return '<details class="hub-prayer-item" data-id="' + esc(p.id) + '"' + (prayerClosed.has(p.id) ? '' : ' open') + '>'
           + '<summary><span class="hub-prayer-title">' + esc(v.main.title) + '</span>'
           + (p.count ? '<span class="hub-prayer-count">' + p.count + '</span>' : '')
-          + '<span class="hub-prayer-when">' + esc(p.anonymous ? t('prayerAnonName') : p.name) + ' · ' + esc(relDay(Date.parse(p.createdAt), d.today)) + '</span></summary>'
+          + '<span class="hub-prayer-when">' + esc(p.anonymous ? t('prayerAnonName') : (hubLang === 'en' && p.nameEn ? p.nameEn : p.name)) + ' · ' + esc(relDay(Date.parse(p.createdAt), d.today)) + '</span></summary>'
           + '<div class="hub-prayer-body">' + (prayerEditing === p.id
             ? '<div class="hub-prayer-editform" data-id="' + esc(p.id) + '"><input class="pe-title" type="text" maxlength="60" value="' + esc(p.title) + '" placeholder="' + esc(t('prayerTitlePh')) + '"><textarea class="pe-text" rows="4" maxlength="600" placeholder="' + esc(t('prayerPh')) + '">' + esc(p.text) + '</textarea>'
               + '<div class="hub-prayer-opts"><label><input class="pe-anon" type="checkbox"' + (p.anonymous ? ' checked' : '') + '> ' + esc(t('prayerAnon')) + '</label><span class="hub-prayer-own"><button type="button" class="hub-prayer-cancel">' + esc(t('prayerCancel')) + '</button><button type="button" class="hub-prayer-save" data-save="' + esc(p.id) + '">' + esc(t('prayerSave')) + '</button></span></div></div>'
             : (v.main.text ? '<p class="hub-prayer-text">' + linkify(esc(v.main.text)).replace(/\n/g, '<br>') + '</p>' : '<p class="hub-prayer-text is-none">' + esc(t('prayerNoBody')) + '</p>')
-              + (v.translated ? '<p class="hub-prayer-trnote">' + esc(t('prayerTr')) + '</p>' : '')
+              + (v.translated && !p.trHuman ? '<p class="hub-prayer-trnote">' + esc(t('prayerTr')) + '</p>' : '')   // 모임 기록의 영어판에서 온 번역은 표시 없음
               + '<div class="hub-prayer-meta">'
               + '<button type="button" class="hub-pray-btn' + (p.prayed ? ' is-on' : '') + '" data-pray="' + esc(p.id) + '" aria-pressed="' + (p.prayed ? 'true' : 'false') + '">' + esc(t('prayerPray')) + (p.count ? ' <b>' + p.count + '</b>' : '') + '</button>'
               + (p.canEdit || p.canDelete ? '<span class="hub-prayer-own">' + (p.canEdit ? '<button type="button" class="hub-prayer-edit" data-edit="' + esc(p.id) + '">' + esc(t('prayerEdit')) + '</button>' : '') + (p.canDelete ? '<button type="button" class="hub-prayer-del" data-del="' + esc(p.id) + '">' + esc(t('prayerDelete')) + '</button>' : '') + '</span>' : '')
