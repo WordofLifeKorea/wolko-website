@@ -72,7 +72,7 @@ test('모임 기록: 로그인 필요, 올리기 · 보기 · 본인만 고치�
   const posted = await t.call('POST', anna, { body: { date: '2020-01-01', title: '새해', speaker: 'Peter', verseRef: '시 1:1', body: '복 있는 사람은', notes: '광고: 1월 캠프' } });
   assert.equal(posted.status, 201);
   const mine = posts(posted)[0];
-  assert.equal(mine.name, 'Anna Lee'); assert.equal(mine.mine, true); assert.equal(mine.canEdit, true); assert.equal(mine.notes, '광고: 1월 캠프');
+  assert.equal(mine.name, undefined, '올린 사람은 화면에 보내지 않는다'); assert.equal(mine.mine, true); assert.equal(mine.canEdit, true); assert.equal(mine.notes, '광고: 1월 캠프');
   assert.equal(JSON.parse(t.store.get(DEVOTIONS_KEY))[0].owner.length > 0, true, '올린 사람은 표식으로 저장');
   assert.ok(!('owner' in mine) && !JSON.stringify(posted).includes('anna@wol.org'), '이메일과 표식은 화면에 나가지 않는다');
 
@@ -124,4 +124,37 @@ test('디보션 페이지: 메뉴 · 포탈 홈 · 접근 목록에 같은 주�
   assert.doesNotMatch(page, /fonts\.googleapis\.com/, '글꼴은 wolko-site.css 의 Pretendard · G마켓 산스만 쓴다');
   // 개수가 들어가는 제목(listTitle 은 함수)에 data-t 를 붙이면 applyText 가 개수 없이 그려 "모임 기록 (undefined)" 가 된다
   assert.doesNotMatch(page, /id="listTitle"[^>]*data-t=/, '목록 제목은 render() 만 그린다');
+});
+
+test('영어판(en): 따로 저장되고, 영어판만 있어도 올릴 수 있다', async () => {
+  const { parseDevotionInput } = await import('../functions/lib/devotions.js');
+  const today = '2026-12-04';
+  const both = parseDevotionInput({ date: '2026-12-02', notes: '## 일정\n- 회의', en: { notes: '## Schedule\n- Meeting', title: 'T' } }, today).value;
+  assert.equal(both.notes, '## 일정\n- 회의'); assert.equal(both.en.notes, '## Schedule\n- Meeting'); assert.equal(both.en.title, 'T');
+  assert.equal(parseDevotionInput({ date: '2026-12-02', notes: 'x' }, today).value.en, null, '영어판이 비면 null');
+  assert.ok(parseDevotionInput({ date: '2026-12-02', en: { notes: 'only en' } }, today).value, '영어판만 있어도 된다');
+  assert.ok(parseDevotionInput({ date: '2026-12-02', en: { title: '제목만' } }, today).error);
+});
+
+test('화면: 날짜별 한 칸(연도 · 월), 거르기는 전체 · 디보션 · 광고 · 기도제목, 올린 사람 표시 없음', () => {
+  const js = readFileSync(new URL('../public/devotion-page.js', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../src/pages/portal/devotion/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /data-filter="devotion"/); assert.match(page, /data-filter="notes"/);
+  assert.doesNotMatch(page, /data-filter="mine"/, '「내가 올린 것」 거르기는 없앴다');
+  assert.doesNotMatch(js, /postedBy/, '올린 사람은 보여 주지 않는다');
+  assert.match(js, /function groupsOf\(list\)/); assert.match(js, /dv-year-title/); assert.match(js, /dv-month-title/);
+  assert.match(page, /id="formEn"/); assert.match(page, /id="eNotes"/);
+  // 정리한 글 그리기: 소제목 · 목록 · 할 일
+  const rich = new Function('esc', 'linkify', js.slice(js.indexOf('  function rich(text)'), js.indexOf('  /** 올린 기록의 칸')) + '; return rich;')(s => String(s).replace(/</g, '&lt;'), s => s);
+  const out = rich('## 할 일\n- [ ] 포스터 — 지은(?)\n- [x] 예약\n## 일정\n- 12/9 회의\n그 밖의 문장');
+  assert.match(out, /<h5 class="dv-sub">할 일<\/h5><ul class="dv-todo">/);
+  assert.match(out, /<li class="is-done">/);
+  assert.match(out, /<ul class="dv-ul"><li>12\/9 회의<\/li><\/ul><p class="dv-p">그 밖의 문장<\/p>/);
+});
+
+test('정리본은 말하듯이가 아니라 정보로 정리한다(해요체로 끝나지 않는다)', () => {
+  for (const r of DEVOTION_ARCHIVE) {
+    const texts = [r.intro, r.closing, ...r.points.map(p => p.text)].map(v => v.ko);
+    for (const tx of texts) assert.doesNotMatch(tx, /(어요|에요|예요|해요)[.\s]*$/m, `해요체 문장: ${tx.slice(0, 30)}`);
+  }
 });

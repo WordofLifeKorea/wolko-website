@@ -6,6 +6,8 @@
 /hub/* /portal 301
 
 # 포탈 주소 이동 (옛 주소 → /portal/…)
+/portal/prayers /portal/devotion 301
+/portal/prayers/ /portal/devotion/ 301
 /campteam /portal/campteam 301
 /campteam/ /portal/campteam/ 301
 /camp-resources /portal/camp-resources 301
