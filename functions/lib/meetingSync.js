@@ -79,13 +79,16 @@ export function nextPrayers(prayers, item, { now = Date.now() } = {}) {
   return { list: [p, ...prayers].slice(0, MAX_PRAYERS), action: 'added' };
 }
 
-/** 반영 기능(2026-12-04 정오 KST)이 들어가기 전에 올린 기록 — 첫 화면을 열 때 한 번 소급 반영한다(devotions.js 의 backfillMeetingSync) */
-export const SYNC_SINCE = '2026-12-04T03:00:00Z';
-const BACKFILL_DAYS = 7;   // 소급 반영으로 공지를 올리는 건 1주일 안의 모임만(지난 공지가 이번 주 공지로 올라오지 않게)
+const BACKFILL_DAYS = 7;   // 소급 반영으로 공지를 올리거나 다시 맞추는 건 1주일 안의 모임만(지난 공지가 이번 주 공지로 올라오지 않게)
 const daysAgo = (date, now) => (Date.parse(todayKst(now) + 'T00:00:00Z') - Date.parse(String(date) + 'T00:00:00Z')) / 86400000;
 
-/** 소급 반영 대상인가 — 기능이 들어가기 전에 올렸고 아직 반영 표시(synced)가 없는 기록 */
-export const needsBackfill = d => !d?.synced && String(d?.createdAt || '') < SYNC_SINCE;
+/** 반영 규칙 버전 — 규칙이 바뀌면 올려서 저장된 기록을 새 규칙으로 한 번 다시 반영한다(기록의 synced 가 이보다 작으면 대상).
+ *  1: 처음 소급 반영(synced: true), 2: 감사제목을 기도제목 쪽으로(2026-12-04) */
+export const SYNC_VERSION = 2;
+const syncedVersion = d => (d?.synced === true ? 1 : Number(d?.synced) || 0);
+
+/** 다시 반영할 기록인가 — 지금 규칙으로 반영했다는 표시(synced)가 없는 기록 */
+export const needsBackfill = d => syncedVersion(d) < SYNC_VERSION;
 
 /** 기록 하나를 공지 · 기도제목 목록에 반영한 결과(KV 는 건드리지 않는다) → { notices, prayers, noticesChanged, out }
  *  backfill: 소급 반영 — 공지 권한(canReplace)이 있는 사람이 올린 1주일 안의 가장 최근 모임이면 공지를 올리되 공지판은 비우지 않고,
@@ -93,8 +96,9 @@ export const needsBackfill = d => !d?.synced && String(d?.createdAt || '') < SYN
 export function applyMeeting({ notices, prayers }, { item, list, canReplace = false, byEmail = '', now = Date.now(), backfill = false }) {
   const out = { notices: 0, prayers: 'none' };
   let noticesChanged = false;
-  const backfillNotices = backfill && canReplace && !item.boardReplaced && daysAgo(item.date, now) < BACKFILL_DAYS;
-  if (isLatestMeeting(list, item) && (backfill ? backfillNotices || item.boardReplaced : canReplace || item.boardReplaced)) {
+  const recent = daysAgo(item.date, now) < BACKFILL_DAYS;   // 소급 반영은 지난 공지를 이번 주 공지로 되살리지 않게 1주일 안의 모임만
+  const backfillNotices = backfill && recent && canReplace && !item.boardReplaced;
+  if (isLatestMeeting(list, item) && (backfill ? recent && (backfillNotices || item.boardReplaced) : canReplace || item.boardReplaced)) {
     const replaceBoard = !backfill && canReplace && !item.boardReplaced;
     const kept = notices.filter(n => fromItem(n, item.id) && touched(n));   // 고정 · 손으로 고친 것과 같은 소제목은 새로 만들지 않는다
     const fresh = buildMeetingNotices(item, { now, byEmail }).filter(f => !kept.some(k => (k.source.heading ?? k.title) === f.source.heading));

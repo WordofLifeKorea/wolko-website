@@ -51,3 +51,12 @@ test('붙여 넣은 「■ 」 줄과 # · ### 소제목도 화면과 똑같이 
   assert.deepEqual(s.map(x => [x.heading, x.kind]), [['일정', 'notice'], ['기도제목', 'prayer'], ['할 일', 'notice']]);
   assert.deepEqual(splitSections('##일정\n- a').map(x => x.heading), ['광고'], '빈칸 없는 「##일정」은 화면처럼 소제목이 아니다');
 });
+
+test('감사제목은 기도제목 구역(행사 소제목은 광고), 감사제목이 섞이면 첫 화면 기도제목에 소제목 줄', () => {
+  for (const h of ['감사제목', '감사 제목', '감사나눔', '감사', 'Thanksgiving', 'Thanksgiving items', 'Thanks', 'Gratitude', 'Things we are grateful for', 'Prayer & Thanks']) assert.ok(PRAYER_HEADING.test(h), h);
+  for (const h of ['추수감사절 식사', 'Thanksgiving dinner', '회계 감사', '광고', 'Schedule']) assert.ok(!PRAYER_HEADING.test(h), h);
+  assert.equal(prayerTextFromNotes('## 감사제목\n- 캠프\n## 기도제목\n- 건강'), '감사제목\n- 캠프\n기도제목\n- 건강');
+  assert.equal(prayerTextFromNotes('## 감사\n- 캠프'), '감사\n- 캠프');
+  assert.equal(prayerTextFromNotes('## 기도제목\n- 건강'), '- 건강', '기도 구역 하나면 소제목 줄 없이 그대로');
+  assert.deepEqual(noticesFromNotes('## 광고\n- a\n## 감사제목\n- b').map(n => n.title), ['광고']);
+});
