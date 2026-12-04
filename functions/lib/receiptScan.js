@@ -27,7 +27,7 @@ For each receipt report four fields:
 - amount: the FINAL total actually paid (합계 / 결제금액 / 받을금액 / Total / Amount paid), including tax and after discounts. If several items are listed, give only this final total, never a single line item. Use 0 if no total is readable.
 - currency: one of ${SCAN_CURRENCIES.join(', ')} (₩ or 원 = KRW, $ in the US = USD, C$ or CAD = CAD, ₫ or đ = VND). Use "" if unclear.
 - item: a short description of what was bought, max 40 characters, in the receipt's own language: the store name plus the kind of purchase (e.g. "이마트 식료품", "GS칼텍스 주유", "Costco groceries"). For several items, describe the purchase as a whole; do not list them.
-- box: for a photo, where this whole receipt is in the image, as left, top, right and bottom edges in thousandths of the image width and height (0 = left or top edge, 1000 = right or bottom edge), covering the entire paper of that receipt and nothing of the other receipts. For a PDF, use 0 for all four.
+- box: for a photo, where this whole receipt is in the image, as left, top, right and bottom edges in thousandths of the image width and height (0 = left or top edge, 1000 = right or bottom edge), covering the entire paper of that receipt from its top edge to its bottom edge (never cut off the total); a loose box is better than a tight one. For a PDF, use 0 for all four.
 If a field is unclear or not on the receipt, use the empty value above instead of guessing.`;
 
 const RECEIPT_SCHEMA = {
@@ -62,6 +62,7 @@ export function cleanBox(b) {
   if (!b || typeof b !== 'object') return null;
   const v = [b.left, b.top, b.right, b.bottom].map(Number);
   if (!v.every(Number.isFinite)) return null;
+  if (v.some(n => n < -5 || n > 1005)) return null;   // 0~1000 밖이면 단위를 잘못 쓴 것(예: 픽셀) — 자르지 않는다
   const [l, t, r, btm] = v.map(n => Math.round(Math.min(1000, Math.max(0, n))));
   if (r - l < 40 || btm - t < 40) return null;   // 가로 · 세로 4% 미만은 잘못 짚은 것
   if (r - l >= 995 && btm - t >= 995) return null;   // 사진 전체 = 자를 것이 없다
@@ -123,5 +124,8 @@ export async function scanReceipt(env, bytes, type, fetchImpl = fetch, now = Dat
   const text = (out.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
   let parsed = {};
   try { parsed = JSON.parse(text); } catch { parsed = {}; }
-  return { receipts: cleanScanList(parsed, now) };
+  const receipts = cleanScanList(parsed, now);
+  // found: 모델이 찾은 영수증 수 — 읽을 수 없어 뺀 것이 있으면 화면은 사진을 자르지 않는다(뺀 영수증이 어느 항목에도 남지 않게 되므로)
+  const found = Math.min(MAX_RECEIPTS_PER_FILE, Array.isArray(parsed?.receipts) ? parsed.receipts.length : 0);
+  return { receipts, found };
 }

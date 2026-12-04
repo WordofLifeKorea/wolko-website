@@ -43,6 +43,7 @@ test('요청: 정해진 JSON 모양 · 사진은 image, PDF 는 document · 거�
   assert.equal(sent.body.messages[0].content[0].type, 'document');
   const refused = await scanReceipt(env, new Uint8Array([1]), 'image/png', reply({ stop_reason: 'refusal', content: [] }), NOW);
   assert.deepEqual(refused, { receipts: [] });
+  assert.equal(r.found, 2);
   await assert.rejects(scanReceipt(env, new Uint8Array([1]), 'image/heic', reply(ok), NOW), /직접 입력/);
 });
 
@@ -153,7 +154,8 @@ test('중복 안내 문구: 와 · 과를 앞말에 맞춘다', () => {
 });
 
 test('영수증 자리(box): 0~1000 안으로, 너무 작거나 사진 전체면 자르지 않는다(null)', () => {
-  assert.deepEqual(cleanBox({ left: 10.4, top: -5, right: 520, bottom: 1200 }), [10, 0, 520, 1000]);
+  assert.deepEqual(cleanBox({ left: 10.4, top: -3, right: 520, bottom: 1003 }), [10, 0, 520, 1000]);
+  assert.equal(cleanBox({ left: 10, top: 0, right: 1400, bottom: 900 }), null, '픽셀로 답하면 자르지 않는다');
   assert.equal(cleanBox({ left: 0, top: 0, right: 0, bottom: 0 }), null, 'PDF 는 0');
   assert.equal(cleanBox({ left: 100, top: 100, right: 120, bottom: 900 }), null, '너무 좁다');
   assert.equal(cleanBox({ left: 600, top: 0, right: 100, bottom: 900 }), null, '뒤집힌 상자');
@@ -167,8 +169,9 @@ test('화면: 영수증 단추는 색으로 강조 + 설명, 한 사진의 여�
   assert.match(src, /<button type="button" class="ex-btn ex-scanmany" data-act="scan-many" aria-describedby="exScanHelp">/, '키보드로도 누를 수 있는 단추');
   assert.match(src, /<p class="ex-scanhelp" id="exScanHelp">\$\{t\('scanManyHelp'\)\}<\/p>/);
   assert.match(src, /if \(act === 'scan-many'\) \{ \$\('fScanMany'\)\?\.click\(\); \}/);
-  assert.match(src, /if \(fresh\.length > 1\) await attachCrops\(receipt, fresh, list\.slice\(0, fresh\.length\)\.map\(r => r\.box\)\);/, '읽은 순서대로 항목 ↔ 조각');
-  assert.match(src, /if \(cropsBusy \|\| form\.rows\.some/, '잘라 올리는 동안은 제출하지 않는다');
+  assert.match(src, /if \(fresh\.length > 1 && complete\) await attachCrops\(receipt, fresh, list\.slice\(0, fresh\.length\)\.map\(r => r\.box\)\);/, '읽은 순서대로 항목 ↔ 조각');
+  assert.match(src, /if \(cropsBusy\) \{ toast\(t\('scanStillCropping'\), true\); return; \}/, '잘라 올리는 동안은 제출하지 않는다');
+  assert.match(src, /const complete = !\(res\.found > list\.length\) && fresh\.length === list\.length;/, '빠진 영수증이 있으면 자르지 않는다');
   assert.match(src, /if \(boxes\.length < 2 \|\| boxes\.some\(b => !Array\.isArray\(b\)\)\) return null;/, '자리를 모르는 영수증이 있으면 자르지 않는다');
   // 겹침 판단
   const clash = new Function('return ' + src.match(/const boxesClash = (\(a, b\) => \{[^\n]+\});/)[1])();
