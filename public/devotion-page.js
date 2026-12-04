@@ -55,6 +55,7 @@
   }
   /** 정리한 글 — "## 소제목", "- 목록"(· ● 도), "- [ ] 할 일"(완료는 "- [x] "), 그 밖의 줄은 문단(빈 줄로 나눔)
       줄 앞 들여쓰기를 살린다: 들여 쓴 목록은 한 단계 안쪽 항목, 목록 아래 들여 쓴 글(번역 줄 등)은 바로 위 항목에 붙는다 */
+  var SUB_RE = /^\s*(?:#{1,3}|■)\s+(.+)$/;   // 소제목 줄: "## 일정" 이나 붙여 넣은 "■ 일정"
   function rich(text) {
     var out = [], list = null, para = [];
     function indentOf(raw) { return Math.min(4, Math.ceil(/^ */.exec(raw)[0].length / 2)); }   // 줄 앞 빈칸 두 칸마다 한 단계(4단계까지)
@@ -73,7 +74,7 @@
     String(text || '').split('\n').forEach(function (raw) {
       var line = raw.replace(/\s+$/, ''), level = indentOf(line), m;
       if (!line.trim()) { flushPara(); flushList(); return; }
-      if ((m = /^\s*#{1,3}\s+(.+)$/.exec(line))) { flushPara(); flushList(); out.push('<h5 class="dv-sub">' + esc(m[1]) + '</h5>'); return; }
+      if ((m = SUB_RE.exec(line))) { flushPara(); flushList(); out.push('<h5 class="dv-sub">' + esc(m[1]) + '</h5>'); return; }
       if ((m = /^\s*[-*•]\s*\[( |x|X)\]\s+(.+)$/.exec(line))) {
         var done = m[1] !== ' ';
         addItem('dv-todo', level, '<span class="dv-box" aria-hidden="true">' + (done ? '✓' : '') + '</span><span>' + linkify(esc(m[2])) + '</span>');
@@ -188,7 +189,7 @@
     var speakers = showDev ? g.records.map(function (r) { return L(r.speaker); }).concat(g.posts.filter(postHasDev).map(function (p) { return P(p, 'speaker'); })).filter(Boolean) : [];
     if (!titles.length && showNotes) {
       var heads = [];
-      g.posts.filter(postHasNotes).forEach(function (p) { P(p, 'notes').split('\n').forEach(function (l) { var m = /^\s*#{1,3}\s+(.+)$/.exec(l); if (m && heads.indexOf(m[1].trim()) < 0) heads.push(m[1].trim()); }); });
+      g.posts.filter(postHasNotes).forEach(function (p) { P(p, 'notes').split('\n').forEach(function (l) { var m = SUB_RE.exec(l); if (m && heads.indexOf(m[1].trim()) < 0) heads.push(m[1].trim()); }); });
       titles = heads.slice(0, 4);
     }
     var kinds = [showDev ? t('devotion') : '', showNotes ? t('meeting') : ''].filter(Boolean).join(' / ');   // 이름 안에 「·」가 있어 「/」로 잇는다

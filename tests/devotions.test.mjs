@@ -150,7 +150,7 @@ test('화면: 날짜별 한 칸(연도 · 월), 거르기는 전체 · 디보션
   assert.match(js, /function groupsOf\(list\)/); assert.match(js, /dv-year-title/); assert.match(js, /dv-month-title/);
   assert.match(page, /id="formEn"/); assert.match(page, /id="eNotes"/);
   // 정리한 글 그리기: 소제목 · 목록 · 할 일
-  const rich = new Function('esc', 'linkify', js.slice(js.indexOf('  function rich(text)'), js.indexOf('  /** 올린 기록의 칸')) + '; return rich;')(s => String(s).replace(/</g, '&lt;'), s => s);
+  const rich = new Function('esc', 'linkify', js.slice(js.indexOf('  var SUB_RE'), js.indexOf('  /** 올린 기록의 칸')) + '; return rich;')(s => String(s).replace(/</g, '&lt;'), s => s);
   const out = rich('## 할 일\n- [ ] 포스터 — 지은(?)\n- [x] 예약\n## 일정\n- 12/9 회의\n그 밖의 문장');
   assert.match(out, /<h5 class="dv-sub">할 일<\/h5><ul class="dv-todo">/);
   assert.match(out, /<li class="is-done">/);
@@ -159,6 +159,8 @@ test('화면: 날짜별 한 칸(연도 · 월), 거르기는 전체 · 디보션
   const nested = rich('- 카드 보내기\n  Send cards\n  · 미국은 목요일\n    U.S. on Thu\n\n첫 줄\n둘째 줄\n  들여 쓴 줄\n끝 줄');
   assert.equal(nested, '<ul class="dv-ul"><li>카드 보내기<span class="dv-line">Send cards</span></li><li class="dv-ind1">미국은 목요일<span class="dv-line">U.S. on Thu</span></li></ul>'
     + '<p class="dv-p">첫 줄<br>둘째 줄<span class="dv-line dv-ind1">들여 쓴 줄</span>끝 줄</p>');
+  assert.equal(rich('■ 할 일 · To do\n- 보고서'), '<h5 class="dv-sub">할 일 · To do</h5><ul class="dv-ul"><li>보고서</li></ul>', '붙여 넣은 「■ 」 줄도 소제목');
+  assert.match(readFileSync(new URL('../public/devotion-page.css', import.meta.url), 'utf8'), /:is\([^)]*\.dv-sub\)\s*\{\s*font-family: var\(--dv-serif\) !important/, '소제목은 G마켓 산스');
   assert.match(rich('- [ ] 할 일\n  설명'), /<span>할 일<span class="dv-line">설명<\/span><\/span>/, '할 일 아래 들여 쓴 줄');
 });
 
