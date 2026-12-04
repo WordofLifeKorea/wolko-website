@@ -50,9 +50,16 @@
       return '<a href="' + (/^www\./i.test(url) ? 'https://' + url : url) + '" target="_blank" rel="noopener noreferrer">' + url + '</a>' + tail;
     });
   }
-  /** 글을 문단으로 — 빈 줄로 문단을 나누고, 문단 안 줄바꿈은 그대로 */
+  /** 글을 문단으로 — 빈 줄로 문단을 나누고, 문단 안 줄은 한 줄씩. 줄 앞 빈칸은 두 칸마다 한 단계 들여 쓴다(4단계까지) */
+  function line(raw) {
+    var lead = /^ */.exec(raw)[0].length, level = Math.min(4, Math.ceil(lead / 2)), text = raw.slice(lead);
+    if (!text) return '<span class="dv-line">\u00a0</span>';   // 예전 기록의 빈칸만 있는 줄도 빈 줄로 보인다
+    // "- " "· " "● " "1." 로 시작하는 줄은 넘어간 줄이 글머리표 뒤에 맞춰 이어진다(번호는 조금 더 넓게)
+    var hang = /^[-*•·●○◦▪▫■□‣⁃–]\s/.test(text) ? ' dv-hang' : /^\d{1,2}[.)]\s/.test(text) ? ' dv-hangn' : '';
+    return '<span class="dv-line' + (level ? ' dv-ind' + level : '') + hang + '">' + linkify(esc(text)) + '</span>';
+  }
   function paras(text, cls) {
-    return String(text || '').split(/\n{2,}/).filter(function (p) { return p.trim(); }).map(function (p) { return '<p class="' + cls + '">' + linkify(esc(p)).replace(/\n/g, '<br>') + '</p>'; }).join('');
+    return String(text || '').split(/\n{2,}/).filter(function (p) { return p.trim(); }).map(function (p) { return '<p class="' + cls + '">' + p.split('\n').map(line).join('') + '</p>'; }).join('');
   }
   /** 정리본의 { ko, en } 에서 화면 언어 쪽 */
   function L(v) { return v && typeof v === 'object' ? (v[lang] || v.ko || v.en || '') : (v || ''); }
@@ -180,7 +187,8 @@
   $('dvForm').addEventListener('submit', async function (event) {
     event.preventDefault(); $('formError').textContent = '';
     var body = {};
-    Object.keys(FIELDS).forEach(function (id) { body[FIELDS[id]] = $(id).value.trim(); });
+    // 첫 줄 들여쓰기는 남기고 앞뒤 빈 줄과 끝 빈칸만 지운다
+    Object.keys(FIELDS).forEach(function (id) { body[FIELDS[id]] = $(id).value.replace(/^\s*\n/, '').replace(/\s+$/, ''); });
     if (!body.body && !body.notes) { $('formError').textContent = t('needBody'); return; }
     if (editingId) { body.action = 'edit'; body.id = editingId; }
     var btn = $('formSave'); btn.disabled = true; btn.textContent = t('posting');

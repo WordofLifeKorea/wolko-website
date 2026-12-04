@@ -34,6 +34,11 @@ test('모임 기록 입력: 날짜 확인, 앞날 막기, 디보션이나 모임
   assert.equal(parseDevotionInput({ date: today, notes: '광고만' }, today).value.notes, '광고만');
   const long = parseDevotionInput({ date: today, title: 'x'.repeat(200), body: 'a'.repeat(9000), verseText: 'v\n\n\n\nw' }, today).value;
   assert.equal(long.title.length, LIMITS.title); assert.equal(long.body.length, LIMITS.body); assert.equal(long.verseText, 'v\n\nw');
+  // 붙여 넣은 목록의 하위 줄 들여쓰기는 남고, 줄 안 빈칸 · 줄 끝 빈칸 · 빈칸만 있는 줄은 정리된다
+  const notes = parseDevotionInput({ date: today, notes: '\n\n■ 할 일  \r\n- 보고서   올리기\n  Submit report\n\t· 탭 하위 줄\n      A    deep line\n   \n\n\n\n■ 일정\n' }, today).value.notes;
+  assert.equal(notes, '■ 할 일\n- 보고서 올리기\n  Submit report\n  · 탭 하위 줄\n      A deep line\n\n■ 일정');
+  assert.equal(parseDevotionInput({ date: today, notes: ' '.repeat(40) + 'x' }, today).value.notes, ' '.repeat(16) + 'x', '들여쓰기는 16칸까지');
+  assert.equal(parseDevotionInput({ date: today, notes: '- a\n  - b  c' }, today).value.notes, '- a\n  - b c', '웹에서 복사한 줄바꿈 없는 빈칸도 들여쓰기로');
 });
 
 test('정리본: 두 언어가 다 있고, 칸 이름이 화면이 아는 것뿐', () => {

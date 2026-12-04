@@ -53,6 +53,10 @@
 .dv-verse blockquote { margin: 0; color: #102936; font: 700 17px/1.65 var(--dv-sans); word-break: keep-all; overflow-wrap: anywhere; }
 .dv-verse figcaption { margin-top: 8px; color: #6b4a2a; font: 700 13px/1.3 var(--dv-sans); }
 .dv-p { margin: 0 0 12px; color: #1d3742; font-size: 15px; line-height: 1.8; word-break: keep-all; overflow-wrap: anywhere; }
+/* 문단 안 한 줄 — 붙여 넣은 목록의 하위 줄은 단계만큼 안으로 들인다(긴 줄이 넘어가도 같은 자리에서 이어진다) */
+.dv-line { display: block; padding-left: calc(var(--dv-ind, 0em) + var(--dv-hang, 0em)); text-indent: calc(var(--dv-hang, 0em) * -1); }
+.dv-ind1 { --dv-ind: 1.1em; } .dv-ind2 { --dv-ind: 2.2em; } .dv-ind3 { --dv-ind: 3.3em; } .dv-ind4 { --dv-ind: 4.4em; }
+.dv-hang { --dv-hang: 1em; } .dv-hangn { --dv-hang: 1.6em; }
 .dv-p a { color: var(--dv-accent-dark); text-decoration: underline; text-underline-offset: 2px; }
 .dv-points { display: grid; gap: 14px; margin: 16px 0; padding: 0; list-style: none; }
 .dv-points > li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; }
