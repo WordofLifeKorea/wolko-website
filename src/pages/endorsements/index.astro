@@ -551,7 +551,7 @@ import PageHero from '../../components/PageHero.astro';
   // 폭이 바뀔 때만(휴대폰 주소창이 줄었다 늘었다 하는 높이 변화는 무시)
   window.addEventListener('resize', function () { if (window.innerWidth === lastW) return; lastW = window.innerWidth; clearTimeout(t); t = setTimeout(measure, 150); });
   if ('MutationObserver' in window) {
-    // 언어가 바뀔 때만 — <html> 에는 스크롤할 때마다 is-scrolling 클래스가 붙었다 떨어지므로 클래스 변화마다 재지 않는다
+    // 언어가 바뀔 때만 — 문서 루트(html 요소)에는 스크롤할 때마다 is-scrolling 클래스가 붙었다 떨어지므로 클래스 변화마다 재지 않는다
     var mo = new MutationObserver(function () { var en = isEn(); if (en === lastEn) return; lastEn = en; measure(); });
     mo.observe(root, { attributes: true, attributeFilter: ['class'] });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
