@@ -161,7 +161,8 @@ export async function retryPendingDevotions(env, { now = Date.now(), fetchImpl, 
   for (const r of results) {
     const cur = list.find(d => d.id === r.id);
     if (!cur || snap(cur) !== r.snap) continue;
-    assignTranslated(cur, r.out);
+    // 번역 칸만 넣는다 — 날짜 · 이름처럼 그사이 바뀌었을 수 있는 다른 칸은 다시 읽은 값 그대로
+    assignTranslated(cur, { ...Object.fromEntries(TR_FIELDS.map(f => [f, r.out[f]])), en: r.out.en, auto: r.out.auto, trPending: r.out.trPending });
     if (!cur.trPending || JSON.stringify(cur.trPending) !== r.pending) filled.push(cur);
     if (cur.trPending) cur.trTry = now;
   }

@@ -27,7 +27,7 @@ test('원문 구역마다 공지, 같은 순번 영어판은 tr(human)', () => {
     assert.equal(x.campus, 'wolko');
     assert.equal(x.weekStart, '2026-11-30');
     assert.equal(x.byEmail, 'hkim3@wol.org');
-    assert.deepEqual(x.source, { devotionId: 'd1' });
+    assert.equal(x.source.devotionId, 'd1');
   }
 });
 
@@ -156,4 +156,13 @@ test('검토: 영어로만 쓰고 한국어가 자동 번역된 기록은 영어
   const n = buildMeetingNotices(item, { now: NOW });
   assert.equal(n[0].title, 'Announcements');
   assert.deepEqual(n[0].tr, { lang: 'ko', title: '광고', text: '- 기계 번역', human: true });
+});
+
+test('검토: 손으로 제목을 바꾼 모임 공지도 같은 소제목으로 겹쳐 만들지 않는다(source.heading)', async () => {
+  const item = rec();
+  assert.equal(buildMeetingNotices(item, { now: NOW })[1].source.heading, '일정');
+  const t = kv({ 'portal:notices': [{ id: 'r', title: '12월 일정', body: 'x', editedAt: 'y', campus: 'wolko', source: { devotionId: 'd1', heading: '일정' } }] });
+  item.boardReplaced = true;
+  await syncMeeting(t.env, { item, list: [item], canReplace: true, now: NOW });
+  assert.deepEqual(t.read('portal:notices').map(n => n.title), ['광고', '할 일', '12월 일정']);
 });

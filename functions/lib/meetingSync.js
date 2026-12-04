@@ -44,7 +44,7 @@ export function buildMeetingNotices(item, { now = Date.now(), byEmail = '' } = {
   return noticesFromNotes(base.notes, base.lang).map((n, i) => ({
     id: crypto.randomUUID(), title: n.title, body: n.body, weekStart, dueDate: '', pinned: false, campus: normalizeCampus(item.campus),
     ...(trs[i] ? { tr: { lang: other, title: trs[i].title, text: trs[i].body, human: true } } : {}),
-    createdAt, by: MEETING_NAME.ko, byEmail: String(byEmail || '').trim().toLowerCase(), source: { devotionId: item.id },
+    createdAt, by: MEETING_NAME.ko, byEmail: String(byEmail || '').trim().toLowerCase(), source: { devotionId: item.id, heading: n.title },   // heading: 손으로 제목을 바꿔도 어느 소제목에서 왔는지
   }));
 }
 
@@ -88,7 +88,7 @@ export async function syncMeeting(env, { item, list, canReplace = false, byEmail
       const stored = await env.CAMP_KV.get(NOTICES_KEY, 'json');
       const notices = Array.isArray(stored) ? stored : [];
       const kept = notices.filter(n => fromItem(n, item.id) && touched(n));   // 고정 · 손으로 고친 것과 같은 소제목은 새로 만들지 않는다
-      const fresh = buildMeetingNotices(item, { now, byEmail }).filter(f => !kept.some(k => k.title === f.title));
+      const fresh = buildMeetingNotices(item, { now, byEmail }).filter(f => !kept.some(k => (k.source.heading ?? k.title) === f.source.heading));
       await env.CAMP_KV.put(NOTICES_KEY, JSON.stringify(nextNotices(notices, item, { replaceBoard, fresh })));
       out.notices = fresh.length;
       if (replaceBoard) out.boardReplaced = true;

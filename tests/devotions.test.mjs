@@ -341,3 +341,18 @@ test('검토: 모임 공지를 고정하거나 손으로 고치면 기록을 고
   after = notices(t);
   assert.deepEqual(after.map(n => n.id).sort(), [pinnedId, 'pinA'].sort());
 });
+
+test('검토: 뒤에서 다시 번역하는 사이 날짜만 고친 것을 되돌리지 않는다(번역 칸만 넣는다)', async () => {
+  const t = meetSetup();
+  await t.call('POST', admin, { body: MEET });                        // 키가 없어 trPending
+  const id = JSON.parse(t.store.get(DEVOTIONS_KEY))[0].id;
+  t.env.ANTHROPIC_API_KEY = 'k';
+  const fetchImpl = async () => {
+    const list = JSON.parse(t.store.get(DEVOTIONS_KEY)); list[0].date = '2026-12-01'; t.store.set(DEVOTIONS_KEY, JSON.stringify(list));   // 그사이 날짜만 고침
+    return sseT(JSON.stringify({ notes: '## Announcements\n- a' }));
+  };
+  assert.equal(await retryPendingDevotions(t.env, { fetchImpl, now: Date.now() + 601000 }), 1);
+  const d = JSON.parse(t.store.get(DEVOTIONS_KEY)).find(x => x.id === id);
+  assert.equal(d.date, '2026-12-01');
+  assert.equal(d.en.notes, '## Announcements\n- a');
+});
