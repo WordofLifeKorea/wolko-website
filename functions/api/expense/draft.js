@@ -1,7 +1,10 @@
 /**
  * 경비 리포트 임시저장 — 브라우저(localStorage)가 아니라 로그인한 계정에 귀속된다.
  *   GET    /api/expense/draft   → { draft: { form, updatedAt } | null }
- *   PUT    /api/expense/draft   body: { form }  → { ok, updatedAt }   (계정마다 1개, 마지막 저장이 이긴다)
+ *   PUT    /api/expense/draft   body: { form, base?, force? }  → { ok, updatedAt }   (계정마다 1개)
+ *          base = 화면이 마지막으로 받은(또는 저장한) 초안의 updatedAt. 서버의 초안이 그보다 새로우면(다른 기기에서 저장)
+ *          덮어쓰지 않고 409 { conflict: true, draft } — 화면이 어느 쪽을 쓸지 묻는다. force 면 그대로 덮어쓴다.
+ *          base 를 보내지 않는 예전 화면은 예전처럼 마지막 저장이 이긴다.
  *   DELETE /api/expense/draft   → { ok }        (제출 완료 · "작성 내용 지우기")
  * 다른 기기·다른 브라우저에서 로그인해도 같은 초안을 이어서 쓸 수 있다. 임시 영수증 파일(receipt.js)과 같은 60일 동안 보관한다.
  */
@@ -42,6 +45,10 @@ export async function onRequestPut({ env, request }) {
   try { body = await request.json(); } catch { return err('잘못된 요청입니다.'); }
   const form = sanitizeDraft(body?.form);
   if (!form) return err('저장할 내용이 없습니다.');
+  if (Number.isFinite(body?.base) && !body?.force) {
+    const cur = await env.CAMP_KV.get(draftKey(session.email), 'json');
+    if (cur && cur.form && Number(cur.updatedAt) > body.base) return Response.json({ conflict: true, draft: cur }, { status: 409, headers: JSON_HEADERS });
+  }
   const updatedAt = Date.now();
   const text = JSON.stringify({ form, updatedAt });
   if (new TextEncoder().encode(text).length > MAX_DRAFT_BYTES) return err('임시저장 내용이 너무 큽니다.', 413);

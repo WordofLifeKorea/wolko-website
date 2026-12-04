@@ -980,6 +980,15 @@ test('경비 리포트 임시저장: 계정에 귀속(서버) · 본인만 읽�
   assert.equal(many.status, 200);
   assert.equal((await draftCall('GET', cyn)).draft.form.rows.length, 30);
   assert.equal((await draftCall('PUT', cyn, { form: { rows: [{ memo: 'x'.repeat(250000) }] } })).status, 413);
+  // 여러 기기: 화면이 받은 초안(base)보다 서버 초안이 새로우면 덮어쓰지 않고 409 + 서버 초안, force 면 덮어쓴다
+  const now = (await draftCall('GET', cyn)).draft;
+  const stale = await draftCall('PUT', cyn, { form: { ...form, description: '옛 기기' }, base: now.updatedAt - 1 });
+  assert.equal(stale.status, 409); assert.equal(stale.conflict, true); assert.equal(stale.draft.updatedAt, now.updatedAt);
+  assert.equal((await draftCall('GET', cyn)).draft.updatedAt, now.updatedAt, '옛 내용으로 덮어쓰지 않았다');
+  const fresh = await draftCall('PUT', cyn, { form: { ...form, description: '이어 쓰기' }, base: now.updatedAt });
+  assert.ok(fresh.ok, '같은 초안 위에 저장하면 된다');
+  assert.ok((await draftCall('PUT', cyn, { form: { ...form, description: '이 기기 것' }, base: 0, force: true })).ok);
+  assert.equal((await draftCall('GET', cyn)).draft.form.description, '이 기기 것');
   // 삭제(제출 완료 · 작성 내용 지우기)
   assert.equal((await draftCall('DELETE', cyn)).status, 200);
   assert.equal((await draftCall('GET', cyn)).draft, null);
@@ -994,4 +1003,8 @@ test('경비 리포트 임시저장: 화면은 서버 초안과 이 브라우저
   assert.match(page, /if \(!form\.editingId\) await clearDraft\(\)/);
   assert.match(page, /id="exDraftStatus"/);
   assert.match(page, /syncDraftToServer\(true\)/, '창을 닫을 때도 서버에 올린다(keepalive)');
+  assert.match(page, /data-act="save-draft"/, '임시저장 단추');
+  assert.match(page, /if \(!opts\.force && !draftDirty\(\)\)/, '바뀐 것이 없으면 저장하지 않는다 — 오래 열어 둔 탭이 새 내용을 덮어쓰지 않게');
+  assert.match(page, /if \(blank && !serverHasDraft\)/, '빈 화면이 다른 기기의 초안을 지우지 않는다');
+  assert.match(page, /else checkRemoteDraft\(\); \}\);/, '화면으로 돌아오면 다른 기기에서 저장한 것을 확인한다');
 });
