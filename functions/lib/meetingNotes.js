@@ -1,0 +1,51 @@
+/**
+ * 모임 기록의 광고 · 기도제목 칸(notes) 나누기 — 첫 화면 공지 · 기도제목 반영(meetingSync.js)이 쓴다.
+ * notes 형식: `## 소제목`, `- 항목`, `- [ ] 할 일`, `- [x] 한 일` (public/devotion-page.js 의 rich() 와 같다).
+ *  - 소제목에 「기도」나 pray(대소문자 무관)가 들어가면 기도제목 구역, 나머지는 광고 구역(광고 · 일정 · 할 일 · 그 밖).
+ *  - 소제목 없이 시작하는 줄은 「광고」(영어판은 Announcements) 구역.
+ * public/devotion-page.js 도 같은 PRAYER_HEADING 규칙을 쓴다(tests/devotion-page.test.mjs 가 둘이 같은지 본다).
+ */
+export const PRAYER_HEADING = /기도|pray/i;
+const NOTICE_TITLE_MAX = 60, NOTICE_BODY_MAX = 600, PRAYER_TEXT_MAX = 600;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** 구역 목록 — [{ heading, kind: 'notice'|'prayer', lines }]. 빈 줄은 버리고 줄이 없는 구역도 버린다 */
+export function splitSections(notes, lang = 'ko') {
+  const out = [];
+  let cur = { heading: lang === 'en' ? 'Announcements' : '광고', lines: [] };
+  const push = () => { if (cur.lines.length) out.push({ ...cur, kind: PRAYER_HEADING.test(cur.heading) ? 'prayer' : 'notice' }); };
+  for (const raw of String(notes ?? '').replace(/\r\n?/g, '\n').split('\n')) {
+    const line = raw.trim();
+    const h = line.match(/^##\s*(.*)$/);
+    if (h) { push(); cur = { heading: h[1].trim(), lines: [] }; continue; }
+    if (line) cur.lines.push(line);
+  }
+  push();
+  return out;
+}
+
+export const hasNoticeZone = notes => splitSections(notes).some(s => s.kind === 'notice');
+
+/** 할 일 표시를 글로 — `- [ ] x` → `☐ x`, `- [x] x` → `☑ x`, 나머지 줄은 그대로 */
+const todoText = line => line.replace(/^-\s*\[\s\]\s*/, '☐ ').replace(/^-\s*\[[xX]\]\s*/, '☑ ');
+
+/** 광고 구역 하나 = 공지 하나 { title, body } */
+export function noticesFromNotes(notes, lang = 'ko') {
+  return splitSections(notes, lang).filter(s => s.kind === 'notice').map(s => ({
+    title: s.heading.slice(0, NOTICE_TITLE_MAX),
+    body: s.lines.map(todoText).join('\n').slice(0, NOTICE_BODY_MAX),
+  }));
+}
+
+/** 기도 구역의 모든 항목을 「- 항목」 줄로 (없으면 '') */
+export function prayerTextFromNotes(notes) {
+  return splitSections(notes).filter(s => s.kind === 'prayer')
+    .flatMap(s => s.lines.map(l => '- ' + l.replace(/^-\s*(\[[ xX]\]\s*)?/, '').trim()))
+    .join('\n').slice(0, PRAYER_TEXT_MAX);
+}
+
+/** 「12월 2일 스태프 모임 기도제목」 / 「Staff meeting prayer requests · Dec 2」 */
+export function meetingPrayerTitle(date, lang = 'ko') {
+  const m = Number(String(date).slice(5, 7)), d = Number(String(date).slice(8, 10));
+  return lang === 'en' ? `Staff meeting prayer requests · ${MONTHS[m - 1] || ''} ${d}` : `${m}월 ${d}일 스태프 모임 기도제목`;
+}

@@ -1,0 +1,40 @@
+// 모임 기록 광고 · 기도제목 나누기 규칙 (functions/lib/meetingNotes.js)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { splitSections, hasNoticeZone, noticesFromNotes, prayerTextFromNotes, meetingPrayerTitle, PRAYER_HEADING } from '../functions/lib/meetingNotes.js';
+
+const NOTES = '첫 줄 광고\n## 일정\n- 12/9(화) 운영위원회\n\n## 할 일\n- [ ] 영수증 내기\n- [x] 차량 반납\n## 기도제목\n- 제주 캠프 준비\n- 건강';
+
+test('소제목마다 구역, 기도/pray 소제목은 기도 구역, 소제목 전 줄은 광고', () => {
+  const s = splitSections(NOTES);
+  assert.deepEqual(s.map(x => [x.heading, x.kind]), [['광고', 'notice'], ['일정', 'notice'], ['할 일', 'notice'], ['기도제목', 'prayer']]);
+  assert.equal(splitSections('x', 'en')[0].heading, 'Announcements');
+  assert.equal(splitSections('## Prayer Requests\n- a')[0].kind, 'prayer');
+  assert.ok(PRAYER_HEADING.test('PRAY'));
+  assert.deepEqual(splitSections('## 빈 칸\n\n## 일정\n- a').map(x => x.heading), ['일정'], '줄이 없는 구역은 버린다');
+  assert.deepEqual(splitSections(''), []);
+});
+
+test('공지: 소제목 하나 = 공지 하나, 할 일은 ☐/☑, 길이 제한', () => {
+  const n = noticesFromNotes(NOTES, 'ko');
+  assert.equal(n.length, 3);
+  assert.deepEqual(n[0], { title: '광고', body: '첫 줄 광고' });
+  assert.deepEqual(n[2], { title: '할 일', body: '☐ 영수증 내기\n☑ 차량 반납' });
+  const long = noticesFromNotes('## ' + '가'.repeat(80) + '\n' + '나'.repeat(700), 'ko')[0];
+  assert.equal(long.title.length, 60);
+  assert.equal(long.body.length, 600);
+});
+
+test('기도제목: 기도 구역 항목을 「- 항목」 줄로, 없으면 빈 글', () => {
+  assert.equal(prayerTextFromNotes(NOTES), '- 제주 캠프 준비\n- 건강');
+  assert.equal(prayerTextFromNotes('## 기도\n- [ ] 가\n나'), '- 가\n- 나');
+  assert.equal(prayerTextFromNotes('## 광고\n- x'), '');
+  assert.equal(hasNoticeZone('## 기도\n- a'), false);
+  assert.equal(hasNoticeZone(NOTES), true);
+  assert.equal(hasNoticeZone(''), false);
+});
+
+test('모임 기도제목 제목', () => {
+  assert.equal(meetingPrayerTitle('2026-12-02', 'ko'), '12월 2일 스태프 모임 기도제목');
+  assert.equal(meetingPrayerTitle('2026-12-02', 'en'), 'Staff meeting prayer requests · Dec 2');
+});
