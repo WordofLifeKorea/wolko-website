@@ -8,9 +8,10 @@
 import { anonHex } from './gospelStats.js';
 import { DEVOTION_ARCHIVE } from './devotionArchive.js';
 import { applyAutoTranslation, TR_FIELDS } from './devotionTranslate.js';
-import { syncMeeting, unsyncMeeting, needsBackfill } from './meetingSync.js';
-import { canPostNotices } from './portalDashboard.js';
+import { syncMeeting, syncMeetings, unsyncMeeting, needsBackfill } from './meetingSync.js';
+import { canPostNotices, NOTICE_POSTER_EMAILS } from './portalDashboard.js';
 import { campusOf } from './campus.js';
+import { listAccounts, effectiveRole, MASTER_EMAILS, MASTER_EQUIVALENT_EMAILS, ADMIN_EMAILS } from './hubAccounts.js';
 
 export const DEVOTIONS_KEY = 'portal:devotions';
 export const MAX_DEVOTIONS = 200;
@@ -94,39 +95,66 @@ export async function addDevotion(env, session, body, now = Date.now(), { fetchI
   const item = { id: crypto.randomUUID(), ...ko, ...(en ? { en } : {}), campus: await campusOf(env, session), name: nameOf(session), owner, createdAt: new Date(now).toISOString() };
   // 번역은 길게는 수십 초 걸린다 — 그사이 다른 사람이 올리거나 고친 것을 덮지 않게 저장 직전에 목록을 다시 읽는다
   const next = [item, ...(await readDevotions(env))].slice(0, MAX_DEVOTIONS);
+  const sync = await syncBeforeSave(env, session, item, next, now);
   await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(next));
-  return { item, sync: await syncAfterSave(env, session, item, next, now) };
+  return { item, sync };
 }
 
-/** 저장한 기록을 첫 화면에 반영 — 공지판을 처음 비웠으면 그 사실(boardReplaced)을, 기능 전에 올린 기록이면 반영했다는 표시(synced)를 기록에 남겨 다시 저장한다 */
-async function syncAfterSave(env, session, item, list, now) {
+/** 저장할 기록을 첫 화면에 반영하고, 공지판을 처음 비웠으면 그 사실(boardReplaced)을, 기능 전에 올린 기록이면 반영했다는 표시(synced)를
+ *  기록에 붙인다 — 그다음 모임 기록 목록을 한 번만 쓴다(같은 키는 1초에 한 번만 쓸 수 있어 반영 뒤 다시 쓰면 실패한다) */
+async function syncBeforeSave(env, session, item, list, now) {
   const { boardReplaced, ...sync } = await syncMeeting(env, { item, list, canReplace: canPostNotices(session), byEmail: session?.email || '', now });
-  const marks = { ...(boardReplaced ? { boardReplaced: true } : {}), ...(!sync.error && needsBackfill(item) ? { synced: true } : {}) };
-  if (Object.keys(marks).length) {
-    Object.assign(item, marks);
-    try {   // 다시 읽은 목록에서 이 기록에만 표시한다
-      const fresh = await readDevotions(env), mine = fresh.find(d => d.id === item.id);
-      if (mine) { Object.assign(mine, marks); await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(fresh)); }
-    } catch (error) { console.error('devotion save failed:', error.message); }
-  }
+  if (boardReplaced) item.boardReplaced = true;
+  if (!sync.error && needsBackfill(item)) item.synced = true;
   return sync;
 }
 
+export const BACKFILL_DONE_KEY = 'portal:meeting-backfill-done';
+
+/** 기록을 올린 사람 찾기(owner 표식 → 계정) — 소급 반영에서 공지 권한과 소속을 알려고 쓴다. 못 찾으면 그 기록은 기도제목만 반영한다 */
+async function ownersByMark(env) {
+  const emails = new Set([...MASTER_EMAILS, ...MASTER_EQUIVALENT_EMAILS, ...ADMIN_EMAILS, ...NOTICE_POSTER_EMAILS]);
+  for (const a of await listAccounts(env)) if (a?.email) emails.add(String(a.email).trim().toLowerCase());
+  const pairs = await Promise.all([...emails].map(async email => [await devotionOwner(env, email), email]));
+  return new Map(pairs);
+}
+
 /** 반영 기능이 들어가기 전에 올린 기록을 첫 화면에 한 번 소급 반영한다 — 포탈 첫 화면을 열 때 돈다.
- *  오래된 것부터 limit 개. 반영한 기록에는 synced(공지를 올렸으면 boardReplaced 도)를 남겨 다시 돌지 않는다.
- *  할 것이 없으면 KV 를 한 번 읽기만 한다. 기도제목은 기록을 올린 시각으로 들어가 1주일이 지난 모임은 첫 화면에 나오지 않는다. */
+ *  - 최근 모임부터 limit 개를 한꺼번에 반영한다(공지 · 기도제목 · 모임 기록을 각각 KV 한 번씩 쓴다).
+ *  - 공지는 평소 규칙처럼 공지 권한이 있는 사람이 올린 기록만, 1주일 안의 가장 최근 모임일 때만 올리고 공지판은 비우지 않는다.
+ *    소속이 저장되지 않은 옛 기록은 올린 사람 계정의 소속으로 본다. 올린 사람을 못 찾으면 기도제목만.
+ *  - 기도제목은 기록을 올린 시각으로 들어가 1주일이 지난 모임은 첫 화면에 나오지 않는다.
+ *  - 반영한 기록에는 synced(공지를 올렸으면 boardReplaced, 소속을 찾았으면 campus 도)를 남긴다.
+ *    남은 것이 없으면 끝났다는 표시(BACKFILL_DONE_KEY)를 남겨, 그 뒤로는 작은 키 하나만 읽는다. */
 export async function backfillMeetingSync(env, { now = Date.now(), limit = 20 } = {}) {
+  if (await env.CAMP_KV.get(BACKFILL_DONE_KEY)) return 0;
   const list = await readDevotions(env);
-  const todo = list.filter(needsBackfill).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.createdAt).localeCompare(String(b.createdAt))).slice(0, limit);
-  if (!todo.length) return 0;
-  const marks = new Map();
-  for (const d of todo) {
-    const { boardReplaced, error } = await syncMeeting(env, { item: d, list, now, backfill: true });
-    if (!error) marks.set(d.id, { synced: true, ...(boardReplaced ? { boardReplaced: true } : {}) });
+  const todo = list.filter(needsBackfill).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, limit);
+  if (!todo.length) { await env.CAMP_KV.put(BACKFILL_DONE_KEY, new Date(now).toISOString()); return 0; }
+  const owners = await ownersByMark(env);
+  const posterOf = d => owners.get(d.owner) || '';
+  const campuses = new Map(), byEmail = new Map();
+  for (const d of list) {
+    const email = !d.campus && posterOf(d);
+    if (!email) continue;
+    if (!byEmail.has(email)) byEmail.set(email, await campusOf(env, { email }));
+    campuses.set(d.id, byEmail.get(email));
   }
-  if (!marks.size) return 0;
+  const view = list.map(d => (campuses.has(d.id) ? { ...d, campus: campuses.get(d.id) } : d));   // 「가장 최근 모임」 판단도 찾은 소속으로
+  const jobs = todo.map(d => {
+    const item = view.find(v => v.id === d.id), email = posterOf(d);
+    const known = !!(d.campus || campuses.has(d.id));
+    return { item, byEmail: email, canReplace: known && !!email && canPostNotices({ email, role: effectiveRole(email) }) };
+  });
+  const result = await syncMeetings(env, jobs, { list: view, now, backfill: true });
+  if (result.error) return 0;
+  const marks = new Map(result.map(r => [r.id, { synced: true, ...(r.boardReplaced ? { boardReplaced: true } : {}) }]));
   const fresh = await readDevotions(env);   // 그사이 올리거나 고친 것을 덮지 않게 다시 읽어 표시만 더한다
-  for (const d of fresh) if (marks.has(d.id)) Object.assign(d, marks.get(d.id));
+  for (const d of fresh) {
+    if (!marks.has(d.id)) continue;
+    Object.assign(d, marks.get(d.id));
+    if (!d.campus && campuses.has(d.id)) d.campus = campuses.get(d.id);
+  }
   await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(fresh));
   return marks.size;
 }
@@ -154,8 +182,9 @@ export async function editDevotion(env, session, id, body, now = Date.now(), { f
   assignTranslated(item, translated);
   Object.assign(item, { name: nameOf(session), editedAt: kstDay(now) });
   if (!item.campus) item.campus = await campusOf(env, session);   // 기능이 들어가기 전에 올린 기록
+  const sync = await syncBeforeSave(env, session, item, list, now);
   await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(list));
-  return { ok: true, sync: await syncAfterSave(env, session, item, list, now) };
+  return { ok: true, sync };
 }
 
 /** 올린 사람 본인만 지운다 */

@@ -168,38 +168,105 @@ test('검토: 손으로 제목을 바꾼 모임 공지도 같은 소제목으로
 });
 
 // 반영 기능이 들어가기 전에 올린 기록 — 첫 화면을 열 때 한 번 소급 반영(backfillMeetingSync)
-import { backfillMeetingSync } from '../functions/lib/devotions.js';
+import { backfillMeetingSync, devotionOwner, BACKFILL_DONE_KEY, addDevotion, editDevotion } from '../functions/lib/devotions.js';
 import { isRecentPrayer } from '../functions/lib/prayers.js';
 
-test('소급 반영: 기능 전에 올린 기록은 공지(공지판은 그대로) · 기도제목이 한 번 들어가고 synced 표시, 두 번째부터는 읽기만', async () => {
-  const old = rec({ createdAt: '2026-12-02T12:00:00Z' });
-  const older = rec({ id: 'd0', date: '2026-11-25', createdAt: '2026-11-25T12:00:00Z' });
+/** 같은 키를 1초 안에 두 번 쓰면 실패하는 KV(Cloudflare KV 규칙) + 계정 목록(list) */
+function strictKv(seed = {}, accounts = []) {
+  const t = kv(seed);
+  for (const a of accounts) t.store.set(`hub:account:${a.email}`, JSON.stringify(a));
+  const put = t.env.CAMP_KV.put, written = new Set(), puts = [];
+  t.env.CAMP_KV.put = async (k, v) => { if (written.has(k)) throw new Error('KV PUT failed: 429 Too Many Requests'); written.add(k); puts.push(k); return put(k, v); };
+  t.env.CAMP_KV.list = async ({ prefix }) => ({ keys: [...t.store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true });
+  t.env.ADMIN_PASSWORD = 'test-secret';
+  t.puts = puts;
+  t.nextSecond = () => written.clear();
+  return t;
+}
+const ADMIN = 'hkim3@wol.org', STAFF = 'staff@wol.org', JEJU = 'jejustaff@wol.org';
+const ACCOUNTS = [{ email: ADMIN, campus: 'wolko' }, { email: STAFF, campus: 'wolko' }, { email: JEJU, campus: 'jeju' }];
+const owner = email => devotionOwner({ ADMIN_PASSWORD: 'test-secret' }, email);
+const oldRec = async (o, email = ADMIN) => { const r = rec({ createdAt: '2026-12-02T02:00:00Z', ...o, owner: await owner(email) }); delete r.campus; if (o.campus) r.campus = o.campus; return r; };
+
+test('소급 반영: 여러 기록을 한 번에(같은 키는 한 번씩만 쓴다), 최근 모임 공지(공지판은 그대로) · 기도제목, synced 표시, 끝나면 표시 키만 읽는다', async () => {
+  const d1 = await oldRec({ id: 'd1' });
+  const d0 = await oldRec({ id: 'd0', date: '2026-11-25', createdAt: '2026-11-25T12:00:00Z' });
+  const dm = await oldRec({ id: 'dm', date: '2026-11-18', createdAt: '2026-11-18T12:00:00Z' });
   const fresh = rec({ id: 'd2', date: '2026-12-04', campus: 'jeju', createdAt: '2026-12-04T05:00:00Z', notes: '## 기도\n- 새 기록' });
-  const t = kv({ 'portal:devotions': [fresh, old, older], 'portal:notices': [{ id: 'b', campus: 'wolko', body: 'x', weekStart: '2026-11-30' }] });
-  assert.equal(await backfillMeetingSync(t.env, { now: NOW }), 2);
+  const t = strictKv({ 'portal:devotions': [fresh, d1, d0, dm], 'portal:notices': [{ id: 'b', campus: 'wolko', body: 'x', weekStart: '2026-11-30' }] }, ACCOUNTS);
+  assert.equal(await backfillMeetingSync(t.env, { now: NOW }), 3);
+  assert.deepEqual(t.puts.sort(), ['portal:devotions', 'portal:notices', 'portal:prayers']);
   const notices = t.read('portal:notices');
   assert.deepEqual(notices.map(n => n.title || n.id), ['광고', '일정', '할 일', 'b'], '가장 최근 모임 공지만, 있던 공지는 지우지 않는다');
-  assert.ok(notices.slice(0, 3).every(n => n.source.devotionId === 'd1' && n.weekStart === '2026-11-30'));
-  const prayers = t.read('portal:prayers');
-  assert.deepEqual(prayers.map(p => p.source.devotionId).sort(), ['d0', 'd1'], '기능 뒤에 올린 기록은 건드리지 않는다');
-  assert.equal(prayers.find(p => p.source.devotionId === 'd1').createdAt, '2026-12-02T12:00:00.000Z', '올린 시각은 기록을 올린 시각');
-  assert.equal(isRecentPrayer(prayers.find(p => p.source.devotionId === 'd1'), NOW), true);
-  assert.equal(isRecentPrayer(prayers.find(p => p.source.devotionId === 'd0'), NOW), false, '1주일 지난 모임 기도제목은 첫 화면에 안 나온다');
+  assert.ok(notices.slice(0, 3).every(n => n.source.devotionId === 'd1' && n.weekStart === '2026-11-30' && n.campus === 'wolko'));
+  const prayers = t.read('portal:prayers'), p = id => prayers.find(x => x.source.devotionId === id);
+  assert.deepEqual(prayers.map(x => x.source.devotionId).sort(), ['d0', 'd1', 'dm'], '기능 뒤에 올린 기록은 건드리지 않는다');
+  assert.equal(p('d1').createdAt, '2026-12-02T02:00:00.000Z', '올린 시각은 기록을 올린 시각');
+  assert.equal(isRecentPrayer(p('d1'), NOW), true);
+  assert.equal(isRecentPrayer(p('d0'), NOW), false, '1주일 지난 모임 기도제목은 첫 화면에 안 나온다');
   const list = t.read('portal:devotions');
-  assert.deepEqual(list.map(d => [d.id, !!d.synced, !!d.boardReplaced]), [['d2', false, false], ['d1', true, true], ['d0', true, false]]);
-  const puts = [];
-  const put = t.env.CAMP_KV.put; t.env.CAMP_KV.put = async (k, v) => { puts.push(k); return put(k, v); };
+  assert.deepEqual(list.map(d => [d.id, !!d.synced, !!d.boardReplaced, d.campus]), [['d2', false, false, 'jeju'], ['d1', true, true, 'wolko'], ['d0', true, false, 'wolko'], ['dm', true, false, 'wolko']]);
+  t.nextSecond(); t.puts.length = 0;
   assert.equal(await backfillMeetingSync(t.env, { now: NOW }), 0);
-  assert.deepEqual(puts, [], '두 번째는 쓰지 않는다');
+  assert.deepEqual(t.puts, [BACKFILL_DONE_KEY]);
+  t.nextSecond(); t.puts.length = 0;
+  const get = t.env.CAMP_KV.get, reads = [];
+  t.env.CAMP_KV.get = async (k, ty) => { reads.push(k); return get(k, ty); };
+  assert.equal(await backfillMeetingSync(t.env, { now: NOW }), 0);
+  assert.deepEqual([reads, t.puts], [[BACKFILL_DONE_KEY], []], '끝난 뒤로는 작은 키 하나만 읽는다');
 });
 
-test('소급 반영: 1주일이 지난 모임은 가장 최근이어도 공지를 올리지 않는다, 반영 실패면 표시하지 않아 다음에 다시', async () => {
-  const t = kv({ 'portal:devotions': [rec({ date: '2026-11-26', createdAt: '2026-11-26T12:00:00Z' })] });
-  assert.equal(await backfillMeetingSync(t.env, { now: NOW }), 1);
+test('소급 반영: 기록이 limit 개보다 많아도 가장 최근 모임부터', async () => {
+  const recs = [];
+  for (let i = 0; i < 5; i++) recs.push(await oldRec({ id: 'x' + i, date: `2026-11-2${i}`, createdAt: `2026-11-2${i}T12:00:00Z` }));
+  recs.push(await oldRec({ id: 'last' }));
+  const t = strictKv({ 'portal:devotions': recs }, ACCOUNTS);
+  assert.equal(await backfillMeetingSync(t.env, { now: NOW, limit: 2 }), 2);
+  assert.deepEqual(t.read('portal:prayers').map(x => x.source.devotionId).sort(), ['last', 'x4']);
+  assert.ok(t.read('portal:notices').every(n => n.source.devotionId === 'last'));
+});
+
+test('소급 반영: 공지 권한이 없는 사람 · 못 찾은 사람의 기록은 기도제목만, 옛 제주 기록은 제주 소속으로, 1주일 지난 모임은 공지 없음', async () => {
+  const t = strictKv({ 'portal:devotions': [await oldRec({ id: 's' }, STAFF)] }, ACCOUNTS);
+  await backfillMeetingSync(t.env, { now: NOW });
   assert.equal(t.read('portal:notices'), null);
   assert.equal(t.read('portal:prayers').length, 1);
-  const u = kv({ 'portal:devotions': [rec({ createdAt: '2026-12-02T12:00:00Z' })] });
-  const put = u.env.CAMP_KV.put; u.env.CAMP_KV.put = async (k, v) => { if (k !== 'portal:devotions') throw new Error('kv down'); return put(k, v); };
-  assert.equal(await backfillMeetingSync(u.env, { now: NOW }), 0);
-  assert.equal(u.read('portal:devotions')[0].synced, undefined);
+  const u = strictKv({ 'portal:devotions': [rec({ id: 'n', createdAt: '2026-12-02T02:00:00Z', owner: 'unknown' })] }, ACCOUNTS);
+  await backfillMeetingSync(u.env, { now: NOW });
+  assert.equal(u.read('portal:notices'), null);
+  assert.equal(u.read('portal:prayers').length, 1);
+  // 제주 계정이 올린 옛 기록: 소속을 계정에서 찾는다(공지 권한은 없으니 기도제목만, 소속만 채운다)
+  const j = strictKv({ 'portal:devotions': [await oldRec({ id: 'j' }, JEJU), await oldRec({ id: 'w', date: '2026-12-01' })] }, ACCOUNTS);
+  await backfillMeetingSync(j.env, { now: NOW });
+  assert.deepEqual(j.read('portal:devotions').map(d => d.campus), ['jeju', 'wolko']);
+  assert.ok(j.read('portal:notices').every(n => n.source.devotionId === 'w' && n.campus === 'wolko'), '제주 기록이 평택 「가장 최근 모임」을 가로채지 않는다');
+  const o = strictKv({ 'portal:devotions': [await oldRec({ id: 'o', date: '2026-11-26', createdAt: '2026-11-26T12:00:00Z' })] }, ACCOUNTS);
+  await backfillMeetingSync(o.env, { now: NOW });
+  assert.equal(o.read('portal:notices'), null);
+  assert.equal(o.read('portal:prayers').length, 1);
+});
+
+test('소급 반영: 반영에 실패하면 표시하지 않아 다음에 다시', async () => {
+  const t = strictKv({ 'portal:devotions': [await oldRec({ id: 'd1' })] }, ACCOUNTS);
+  const put = t.env.CAMP_KV.put; t.env.CAMP_KV.put = async (k, v) => { if (k === 'portal:prayers') throw new Error('kv down'); return put(k, v); };
+  assert.equal(await backfillMeetingSync(t.env, { now: NOW }), 0);
+  assert.equal(t.read('portal:devotions')[0].synced, undefined);
+  assert.equal(t.store.get(BACKFILL_DONE_KEY), undefined);
+});
+
+test('올리기 · 고치기: 반영 표시까지 붙여 모임 기록 목록을 한 번만 쓴다(같은 키 두 번 쓰기 없음)', async () => {
+  const fetchImpl = async () => { throw new Error('offline'); };
+  const t = strictKv({}, ACCOUNTS);
+  const session = { email: ADMIN, role: 'admin', name: 'Admin' };
+  const { item, sync } = await addDevotion(t.env, session, { date: '2026-12-03', notes: '## 광고\n- 새 공지' }, NOW, { fetchImpl });
+  assert.equal(sync.error, undefined);
+  assert.equal(t.read('portal:devotions')[0].boardReplaced, true);
+  assert.equal(t.read('portal:notices').length, 1);
+  // 기능 전에 올린 기록을 고치면 synced 도 같이(한 번에) 저장된다
+  const u = strictKv({ 'portal:devotions': [await oldRec({ id: 'd1' }, STAFF)] }, ACCOUNTS);
+  const out = await editDevotion(u.env, { email: STAFF, role: 'counselor', name: 'S' }, 'd1', { date: '2026-12-02', notes: KO }, NOW, { fetchImpl });
+  assert.equal(out.ok, true);
+  assert.equal(u.read('portal:devotions')[0].synced, true);
+  assert.equal(u.read('portal:notices'), null, '공지 권한이 없으면 고쳐도 공지는 그대로');
+  assert.ok(item.id);
 });
