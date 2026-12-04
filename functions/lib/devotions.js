@@ -8,7 +8,7 @@
 import { anonHex } from './gospelStats.js';
 import { DEVOTION_ARCHIVE } from './devotionArchive.js';
 import { applyAutoTranslation, TR_FIELDS } from './devotionTranslate.js';
-import { syncMeeting, unsyncMeeting } from './meetingSync.js';
+import { syncMeeting, unsyncMeeting, needsBackfill } from './meetingSync.js';
 import { canPostNotices } from './portalDashboard.js';
 import { campusOf } from './campus.js';
 
@@ -98,17 +98,37 @@ export async function addDevotion(env, session, body, now = Date.now(), { fetchI
   return { item, sync: await syncAfterSave(env, session, item, next, now) };
 }
 
-/** 저장한 기록을 첫 화면에 반영 — 공지판을 처음 비웠으면 그 사실(boardReplaced)을 기록에 남겨 다시 저장한다 */
+/** 저장한 기록을 첫 화면에 반영 — 공지판을 처음 비웠으면 그 사실(boardReplaced)을, 기능 전에 올린 기록이면 반영했다는 표시(synced)를 기록에 남겨 다시 저장한다 */
 async function syncAfterSave(env, session, item, list, now) {
   const { boardReplaced, ...sync } = await syncMeeting(env, { item, list, canReplace: canPostNotices(session), byEmail: session?.email || '', now });
-  if (boardReplaced) {
-    item.boardReplaced = true;
+  const marks = { ...(boardReplaced ? { boardReplaced: true } : {}), ...(!sync.error && needsBackfill(item) ? { synced: true } : {}) };
+  if (Object.keys(marks).length) {
+    Object.assign(item, marks);
     try {   // 다시 읽은 목록에서 이 기록에만 표시한다
       const fresh = await readDevotions(env), mine = fresh.find(d => d.id === item.id);
-      if (mine) { mine.boardReplaced = true; await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(fresh)); }
+      if (mine) { Object.assign(mine, marks); await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(fresh)); }
     } catch (error) { console.error('devotion save failed:', error.message); }
   }
   return sync;
+}
+
+/** 반영 기능이 들어가기 전에 올린 기록을 첫 화면에 한 번 소급 반영한다 — 포탈 첫 화면을 열 때 돈다.
+ *  오래된 것부터 limit 개. 반영한 기록에는 synced(공지를 올렸으면 boardReplaced 도)를 남겨 다시 돌지 않는다.
+ *  할 것이 없으면 KV 를 한 번 읽기만 한다. 기도제목은 기록을 올린 시각으로 들어가 1주일이 지난 모임은 첫 화면에 나오지 않는다. */
+export async function backfillMeetingSync(env, { now = Date.now(), limit = 20 } = {}) {
+  const list = await readDevotions(env);
+  const todo = list.filter(needsBackfill).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.createdAt).localeCompare(String(b.createdAt))).slice(0, limit);
+  if (!todo.length) return 0;
+  const marks = new Map();
+  for (const d of todo) {
+    const { boardReplaced, error } = await syncMeeting(env, { item: d, list, now, backfill: true });
+    if (!error) marks.set(d.id, { synced: true, ...(boardReplaced ? { boardReplaced: true } : {}) });
+  }
+  if (!marks.size) return 0;
+  const fresh = await readDevotions(env);   // 그사이 올리거나 고친 것을 덮지 않게 다시 읽어 표시만 더한다
+  for (const d of fresh) if (marks.has(d.id)) Object.assign(d, marks.get(d.id));
+  await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(fresh));
+  return marks.size;
 }
 
 /** 번역 결과로 기록을 바꾼다 — 결과에 없는 en · auto · trPending 은 지운다 */

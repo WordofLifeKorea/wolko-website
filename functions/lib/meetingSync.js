@@ -79,21 +79,33 @@ export function nextPrayers(prayers, item, { now = Date.now() } = {}) {
   return { list: [p, ...prayers].slice(0, MAX_PRAYERS), action: 'added' };
 }
 
-/** 저장한 기록을 첫 화면에 반영 → { notices: 새 공지 수, prayers: 'added'|'updated'|'removed'|'none', boardReplaced?, error? } */
-export async function syncMeeting(env, { item, list, canReplace = false, byEmail = '', now = Date.now() }) {
+/** 반영 기능(2026-12-04 정오 KST)이 들어가기 전에 올린 기록 — 첫 화면을 열 때 한 번 소급 반영한다(backfillMeetingSync) */
+export const SYNC_SINCE = '2026-12-04T03:00:00Z';
+const BACKFILL_DAYS = 7;   // 소급 반영으로 공지를 올리는 건 1주일 안의 모임만(지난 공지가 이번 주 공지로 올라오지 않게)
+const daysAgo = (date, now) => (Date.parse(todayKst(now) + 'T00:00:00Z') - Date.parse(String(date) + 'T00:00:00Z')) / 86400000;
+
+/** 소급 반영 대상인가 — 기능이 들어가기 전에 올렸고 아직 반영 표시(synced)가 없는 기록 */
+export const needsBackfill = d => !d?.synced && String(d?.createdAt || '') < SYNC_SINCE;
+
+/** 저장한 기록을 첫 화면에 반영 → { notices: 새 공지 수, prayers: 'added'|'updated'|'removed'|'none', boardReplaced?, error? }
+ *  backfill: 기능이 들어가기 전에 올린 기록의 소급 반영 — 권한 확인 없이 공지를 올리되(1주일 안의 가장 최근 모임만) 공지판은 비우지 않고,
+ *  기도제목은 기록을 올린 시각을 올린 시각으로 둔다(지난 모임 기도제목이 「이번 주」로 첫 화면을 채우지 않게). */
+export async function syncMeeting(env, { item, list, canReplace = false, byEmail = '', now = Date.now(), backfill = false }) {
   try {
     const out = { notices: 0, prayers: 'none' };
-    if (isLatestMeeting(list, item) && (canReplace || item.boardReplaced)) {
-      const replaceBoard = canReplace && !item.boardReplaced;
+    const backfillNotices = backfill && !item.boardReplaced && daysAgo(item.date, now) < BACKFILL_DAYS;
+    if (isLatestMeeting(list, item) && (canReplace || item.boardReplaced || backfillNotices)) {
+      const replaceBoard = canReplace && !item.boardReplaced && !backfill;
       const stored = await env.CAMP_KV.get(NOTICES_KEY, 'json');
       const notices = Array.isArray(stored) ? stored : [];
       const kept = notices.filter(n => fromItem(n, item.id) && touched(n));   // 고정 · 손으로 고친 것과 같은 소제목은 새로 만들지 않는다
       const fresh = buildMeetingNotices(item, { now, byEmail }).filter(f => !kept.some(k => (k.source.heading ?? k.title) === f.source.heading));
       await env.CAMP_KV.put(NOTICES_KEY, JSON.stringify(nextNotices(notices, item, { replaceBoard, fresh })));
       out.notices = fresh.length;
-      if (replaceBoard) out.boardReplaced = true;
+      if (replaceBoard || backfillNotices) out.boardReplaced = true;   // 소급 반영도 표시 — 뒤에 고쳐도 자기 공지만 다시 맞춘다
     }
-    const { list: prayers, action } = nextPrayers(await readPrayers(env), item, { now });
+    const posted = backfill ? Date.parse(item.createdAt) : NaN;
+    const { list: prayers, action } = nextPrayers(await readPrayers(env), item, { now: Number.isFinite(posted) ? posted : now });
     if (action !== 'none') await env.CAMP_KV.put(PRAYERS_KEY, JSON.stringify(prayers));
     out.prayers = action;
     return out;
