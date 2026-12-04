@@ -91,3 +91,32 @@
 
 /* wolko-site.css 가 모든 글자를 !important 로 Pretendard 로 덮으므로, 제목 글꼴(G마켓 산스)을 쓸 곳만 같은 방식으로 되돌린다 */
 html body .dv-wrap :is(.dv-title, .dv-num, .dv-ptitle, .dv-closing, .dv-form-title) { font-family: var(--dv-serif) !important; }
+
+/* 연도 → 월 → 날짜 칸 */
+.dv-year + .dv-year { margin-top: 26px; }
+.dv-year-title { margin: 0 0 4px; color: #102936; font: 800 20px/1.3 var(--dv-sans); letter-spacing: -.02em; }
+.dv-year-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.dv-month-title { margin: 12px 0 2px; color: var(--dv-accent-dark); font: 700 13px/1.3 var(--dv-sans); letter-spacing: .02em; }
+.dv-date { font-size: 14px; }
+.dv-kinds { flex: 0 0 auto; color: #7d6a58; font-size: 12.5px; }
+.dv-sep { margin: 22px 0; border: 0; border-top: 1px dashed #e6d6c5; }
+.dv-ptitle-lead { margin: 0 0 12px; }
+.dv-speaker-inline { margin-left: 10px; color: #5f7681; font: 600 13px/1.4 var(--dv-sans); }
+/* 정리한 글: 소제목 · 목록 · 할 일 */
+.dv-sub { margin: 18px 0 8px; color: #102936; font: 800 14.5px/1.4 var(--dv-sans); }
+.dv-sub:first-child { margin-top: 0; }
+.dv-ul { margin: 0 0 12px; padding-left: 20px; color: #1d3742; font-size: 15px; line-height: 1.75; }
+.dv-ul li + li { margin-top: 2px; }
+.dv-ul, .dv-todo { word-break: keep-all; overflow-wrap: anywhere; }
+.dv-todo { display: grid; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; color: #1d3742; font-size: 15px; line-height: 1.6; }
+.dv-todo li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; align-items: start; }
+.dv-box { width: 16px; height: 16px; margin-top: 4px; border: 1.5px solid #b89a7a; border-radius: 4px; color: #fff; font-size: 11px; line-height: 13px; text-align: center; }
+.dv-todo li.is-done .dv-box { background: #8a6a4a; border-color: #8a6a4a; }
+.dv-todo li.is-done > span:last-child { color: #7d8b92; text-decoration: line-through; }
+/* 양식: 날짜 · 언어 고르기 */
+.dv-date-field { max-width: 240px; }
+.dv-formlang { margin-top: 2px; }
+.dv-fieldset { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.dv-fieldset[hidden] { display: none; }
+.dv-fieldset label small { color: #7d8b92; font-size: 12px; font-weight: 600; }
+

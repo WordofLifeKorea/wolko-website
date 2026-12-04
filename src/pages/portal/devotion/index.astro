@@ -1,6 +1,6 @@
 ---
-// 디보션 · 모임 기록: 스태프 모임의 디보션과 광고 · 기도제목을 날짜별로 모아 본다. 녹음을 정리한 기록과 스태프가 올린 기록이 함께 보이고,
-// 포탈 계정이 있으면 누구나 기록을 올리고 자기가 올린 것만 고친다. (API: /api/portal/devotions)
+// 디보션 · 모임 기록: 스태프 모임의 디보션과 광고 · 기도제목을 연도 · 월 · 날짜별로 모아 본다(한국어 · 영어). 녹음을 정리한 기록과 올린 기록이 함께 보이고,
+// 포탈 계정이 있으면 누구나 기록을 올리고 자기가 올린 것만 고친다. 올린 사람은 보여 주지 않는다. (API: /api/portal/devotions)
 ---
 <!DOCTYPE html>
 <html lang="ko">
@@ -24,8 +24,8 @@
   <link rel="stylesheet" href="/wolko-site.css?v=13">
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
   <script src="/wolko-customize.js?v=5" defer></script>
-  <script src="/wolko-rail.js?v=58" defer></script>
-  <script src="/devotion-page.js?v=3" defer></script>
+  <script src="/wolko-rail.js?v=59" defer></script>
+  <script src="/devotion-page.js?v=6" defer></script>
   <meta name="theme-color" content="#004f68">
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
 </head>
@@ -68,18 +68,37 @@
         <div class="dv-formwrap" id="dvFormWrap" hidden>
           <form id="dvForm" class="dv-form" novalidate>
             <h3 class="dv-form-title" id="formTitle" data-t="formNew">새 모임 기록</h3>
-            <div class="dv-row">
-              <label><span data-t="fDate">모임 날짜</span><input id="fDate" type="date" min="2000-01-01" required></label>
-              <label><span data-t="fSpeaker">디보션 전한 사람</span><input id="fSpeaker" type="text" maxlength="40" autocomplete="off"></label>
+            <label class="dv-date-field"><span data-t="fDate">모임 날짜</span><input id="fDate" type="date" min="2000-01-01" required></label>
+            <!-- 한국어 · 영어판을 따로 적는다 — 화면 언어(KO · EN)에 맞춰 보인다 -->
+            <div class="dv-formlang dv-filter" role="group" data-aria="formLang" aria-label="언어">
+              <button type="button" data-flang="ko" class="is-on" aria-pressed="true" data-t="formLangKo">한국어</button>
+              <button type="button" data-flang="en" aria-pressed="false" data-t="formLangEn">English</button>
             </div>
-            <label><span data-t="fTitle">디보션 제목</span><input id="fTitle" type="text" maxlength="80" autocomplete="off"></label>
-            <div class="dv-row">
-              <label><span data-t="fVerseRef">본문 말씀</span><input id="fVerseRef" type="text" maxlength="60" data-ph="verseRefPh" autocomplete="off"></label>
-              <label class="dv-grow"><span data-t="fVerseText">말씀 구절 (선택)</span><input id="fVerseText" type="text" maxlength="400" autocomplete="off"></label>
+            <div class="dv-fieldset" id="formKo">
+              <div class="dv-row">
+                <label><span data-t="fSpeaker">디보션 전한 사람</span><input id="fSpeaker" type="text" maxlength="40" autocomplete="off"></label>
+                <label><span data-t="fTitle">디보션 제목</span><input id="fTitle" type="text" maxlength="80" autocomplete="off"></label>
+              </div>
+              <div class="dv-row">
+                <label><span data-t="fVerseRef">본문 말씀</span><input id="fVerseRef" type="text" maxlength="60" data-ph="verseRefPh" autocomplete="off"></label>
+                <label class="dv-grow"><span data-t="fVerseText">말씀 구절 (선택)</span><input id="fVerseText" type="text" maxlength="400" autocomplete="off"></label>
+              </div>
+              <label><span data-t="fBody">디보션 내용</span><textarea id="fBody" rows="7" maxlength="5000" data-ph="bodyPh"></textarea></label>
+              <label><span data-t="fNotes">광고 · 일정 · 할 일 · 기도제목</span><textarea id="fNotes" rows="8" maxlength="5000" data-ph="notesPh"></textarea></label>
             </div>
-            <label><span data-t="fBody">디보션 내용</span><textarea id="fBody" rows="7" maxlength="5000" data-ph="bodyPh"></textarea></label>
-            <label><span data-t="fNotes">모임 기록 (광고 · 일정 · 기도제목 · 감사 제목)</span><textarea id="fNotes" rows="7" maxlength="5000" data-ph="notesPh"></textarea></label>
-            <p class="dv-hint" data-t="hint">디보션 내용이나 모임 기록 중 하나는 적어 주세요. 줄을 바꾸면 그대로 보여요. 올린 기록은 내가 올린 것만 고치고 지울 수 있어요.</p>
+            <div class="dv-fieldset" id="formEn" hidden lang="en">
+              <div class="dv-row">
+                <label><span data-t="fSpeaker">디보션 전한 사람</span> <small>(English)</small><input id="eSpeaker" type="text" maxlength="40" autocomplete="off"></label>
+                <label><span data-t="fTitle">디보션 제목</span> <small>(English)</small><input id="eTitle" type="text" maxlength="80" autocomplete="off"></label>
+              </div>
+              <div class="dv-row">
+                <label><span data-t="fVerseRef">본문 말씀</span> <small>(English)</small><input id="eVerseRef" type="text" maxlength="60" autocomplete="off"></label>
+                <label class="dv-grow"><span data-t="fVerseText">말씀 구절 (선택)</span> <small>(English)</small><input id="eVerseText" type="text" maxlength="400" autocomplete="off"></label>
+              </div>
+              <label><span data-t="fBody">디보션 내용</span> <small>(English)</small><textarea id="eBody" rows="7" maxlength="5000" data-ph="bodyPh"></textarea></label>
+              <label><span data-t="fNotes">광고 · 일정 · 할 일 · 기도제목</span> <small>(English)</small><textarea id="eNotes" rows="8" maxlength="5000" data-ph="notesPh"></textarea></label>
+            </div>
+            <p class="dv-hint" data-t="hint">디보션 내용이나 광고 · 기도제목 중 하나는 적어 주세요.</p>
             <p class="log-error" id="formError" role="alert"></p>
             <div class="dv-form-actions">
               <button type="button" class="log-secondary" id="formCancel" data-t="cancel">취소</button>
@@ -92,7 +111,8 @@
           <input id="dvSearch" type="search" data-ph="searchPh" data-aria="searchPh" autocomplete="off" aria-label="찾기">
           <div class="dv-filter" role="group" data-aria="filterGroup" aria-label="거르기">
             <button type="button" data-filter="all" class="is-on" aria-pressed="true" data-t="fAll">전체</button>
-            <button type="button" data-filter="mine" aria-pressed="false" data-t="fMine">내가 올린 것</button>
+            <button type="button" data-filter="devotion" aria-pressed="false" data-t="tabDev">디보션</button>
+            <button type="button" data-filter="notes" aria-pressed="false" data-t="tabNotes">광고 · 기도제목</button>
           </div>
         </div>
         <div id="dvList" class="dv-list"></div>

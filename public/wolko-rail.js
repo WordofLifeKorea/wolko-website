@@ -69,8 +69,7 @@
       icon: '<path d="M4 19V5M4 19h16"/><path d="m7 15 4-4 3 2 5-6"/><circle cx="7" cy="15" r="1" fill="currentColor" stroke="none"/><circle cx="11" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="14" cy="13" r="1" fill="currentColor" stroke="none"/><circle cx="19" cy="7" r="1" fill="currentColor" stroke="none"/>' },
     { group: 'wolko', href: '/portal/gospel-stats', color: '#e0566c', label: '복음 통계', label_en: 'Gospel Stats',
       icon: '<path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/><circle cx="19" cy="6.5" r="2" fill="currentColor" stroke="none"/>' },
-    { group: 'wolko', href: '/portal/prayers', color: '#d6567a', label: '기도제목 나누기', label_en: 'Prayer Requests',
-      icon: '<path d="M12 21s-7-4.2-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.8-7 10-7 10Z"/>' },
+    // 「기도제목 나누기」 페이지는 뺐다(2026-12) — 모임의 기도제목은 「디보션 · 모임 기록」에, 주소는 그쪽으로 넘긴다(_redirects)
     { group: 'wolko', href: '/portal/devotion', color: '#b5651d', label: '디보션 · 모임 기록', label_en: 'Devotions & Notes',
       icon: '<path d="M12 6.5C10 5 7 4.5 3.5 5v13.5C7 18 10 18.5 12 20c2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z"/><path d="M12 6.5V20"/>' },
     { group: 'wolko', href: '/portal/bulletpoint', color: '#3aa09e', label: '불렛포인트', label_en: 'BulletPoint',
