@@ -34,6 +34,11 @@
   // 페이지가 열리자마자 필요한 데이터를 동시에 요청한다 (로그인 확인과 순서대로 기다리지 않는다)
   CT.pre('/api/campteam/camps'); CT.pre('/api/campteam/tasks?sort=due&flag=open'); CT.pre('/api/campteam/people'); CT.pre('/api/campteam/owners');
   var $ = function (id) { return document.getElementById(id); }, esc = CT.esc;
+  /** AI 초안 업무 메모의 머리말(말한 기한·근거)을 화면 언어로 — 예전에 영어로 저장된 것도 */
+  function memoText(n) {
+    var en = CT.lang() === 'en';
+    return String(n).replace(en ? /말한 기한: /g : /Due mentioned: /g, en ? 'Due mentioned: ' : '말한 기한: ').replace(en ? /(^|· )근거: /g : /(^|· )Evidence: /g, en ? '$1Evidence: ' : '$1근거: ');
+  }
   var STATUS = [['Not Started', 'stNot'], ['In Progress', 'stIn'], ['Waiting for Confirmation', 'stWait'], ['Delayed', 'stDelayed'], ['Completed', 'stDone'], ['Not Applicable', 'stNA']];
   var PRI = [['High', 'priHigh'], ['Medium', 'priMedium'], ['Low', 'priLow']];
   var PAGE = 15, S = { keep: new Map(), page: 1, tasks: null, types: [], flag: 'open', tab: 'list', month: null, calView: 'grid', cal: null, tpls: [], perms: null };
@@ -126,7 +131,7 @@
       var dueHtml = t.dueDate ? '<span class="tag due-tag ' + (late ? 't-late' : daysFrom(today, t.dueDate) <= 3 ? 't-soon' : 't-none') + '">' + esc(dueText(t)) + (late ? ' · ' + esc(CT.t('overdue')) : '') + '</span>' : '<span class="tag t-none">' + esc(CT.t('noDue')) + '</span>';
       var done = t.status === 'Completed', stamp = stampText(t);
       var chk = '<label class="chk-hit" title="' + esc(CT.t('chkTip')) + '"><input type="checkbox" class="tchk" data-chk="' + esc(t.id) + '"' + (done ? ' checked' : '') + (canWrite() ? '' : ' disabled') + ' aria-label="' + esc(CT.t('chkTip')) + '"></label>';
-      var memo = t.notes ? String(t.notes).split(/\r?\n/).filter(function (x) { return x.trim(); })[0] || '' : '';
+      var memo = t.notes ? memoText(t.notes).split(/\r?\n/).filter(function (x) { return x.trim(); })[0] || '' : '';
       // 칸을 고정해서 담당자·기한·중요도·캠프가 모든 카드에서 같은 자리에 오게 한다 (칸 사이는 빈 공간만, 선 없음)
       return '<div class="task ' + (done ? 'done' : '') + (t.inactive ? ' inactive' : '') + '" data-tid="' + esc(t.id) + '">' +
         '<div class="c-title">' + chk + '<div class="c-tbody"><div class="tt">' + (t.inactive ? '<span class="chip gray">' + esc(CT.t('inactiveTag')) + '</span> ' : '') + (t.isTest ? '<span class="chip test">' + esc(CT.t('test')) + '</span> ' : '') + esc(CT.tt(t)) + '</div>' + (memo ? '<div class="tmemo" title="' + esc(CT.t('dMemoTip')) + '">' + esc(memo) + '</div>' : '') + (stamp ? '<div class="tstamp">' + esc(stamp) + '</div>' : '') + '</div></div>' +
@@ -187,7 +192,7 @@
       row('dOwner', t.ownerName ? esc(t.ownerName) : '<span class="tag t-late">' + esc(CT.t('noOwner')) + '</span>') + row('dDue', t.dueDate ? esc(t.dueDate) : esc(CT.t('noDue'))) +
       row('dStatus', esc(stLabel(t.status))) + row('dPri', '<span class="tag p-' + t.priority + '">' + esc(priLabel(t.priority)) + '</span>') + row('dCamp', esc(campLabel(t) || '—')) + (t.section ? row('dSection', esc(t.section)) : '') +
       row('dState', esc(t.inactive ? CT.t('inactiveTag') : CT.t('dActive'))) + (t.updatedAt ? row('dUpdated', esc(String(t.updatedAt).slice(0, 16).replace('T', ' '))) : '') + '</div>' +
-      '<div class="dk" style="margin-top:12px">' + esc(CT.t('dMemo')) + '</div><div class="dmemo">' + (t.notes ? esc(t.notes) : '<span class="hint">' + esc(CT.t('dNoMemo')) + '</span>') + '</div>';
+      '<div class="dk" style="margin-top:12px">' + esc(CT.t('dMemo')) + '</div><div class="dmemo">' + (t.notes ? esc(memoText(t.notes)) : '<span class="hint">' + esc(CT.t('dNoMemo')) + '</span>') + '</div>';
     $('tdActions').innerHTML = (canWrite() ? '<button type="button" class="btn pri" id="tdEdit">' + esc(CT.t('edit')) + '</button>' : '') + '<button type="button" class="btn" id="tdClose">' + esc(CT.t('dClose')) + '</button>';
     $('tdClose').onclick = function () { d.close(); };
     if ($('tdEdit')) $('tdEdit').onclick = function () { d.close(); taskForm(t); };
