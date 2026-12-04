@@ -1248,3 +1248,16 @@ dialog.fm-dlg[open]{display:flex;flex-direction:column}dialog.fm-dlg::backdrop{b
 .ct-more>summary{list-style:none;cursor:pointer;min-width:32px;justify-content:center}
 .ct-more>summary::-webkit-details-marker{display:none}
 .ct-more-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:20;display:flex;gap:6px;padding:6px;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 18px rgba(20,40,60,.12);white-space:nowrap}
+
+/* 왼쪽 메뉴 「더 보기」 묶음 (TV·재정·휴지통·관리) */
+.nav-more{margin-top:10px}
+.nav-more>summary{list-style:none;display:flex;align-items:center;gap:11px;padding:8px 11px 8px 13px;border-radius:var(--ws-radius-sm,8px);color:rgba(255,255,255,.6);cursor:pointer;font:600 13px var(--f-body)}
+.nav-more>summary::-webkit-details-marker{display:none}
+.nav-more>summary:hover{background:rgba(255,255,255,.1);color:#fff}
+.nav-more>summary .ic{font-size:16px;line-height:1}
+.nav-more[open]>summary{color:#fff}
+/* 묶인 메뉴 안의 화면끼리 오가는 탭 (자료: 파일·보관함·캠프팀 자료 / 캠프: 캠프 목록·캠프 준비) */
+.ct-subtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.ct-subtabs a{display:inline-flex;align-items:center;height:34px;padding:0 14px;border:1px solid var(--border);border-radius:999px;background:#fff;color:inherit;text-decoration:none;font-weight:600;font-size:13px}
+.ct-subtabs a:hover{background:#f4f9fc}
+.ct-subtabs a.on{background:#0f3a4f;border-color:#0f3a4f;color:#fff}

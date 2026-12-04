@@ -35,18 +35,26 @@ const ART = {
   trash: '<path d="M8 10h16l-1.300 16.500a3 3 0 0 1-3 2.700h-7.400a3 3 0 0 1-3-2.700z" fill="#8fa5b3"/><rect x="5" y="6.500" width="22" height="3.500" rx="1.750" fill="#6c8494"/><rect x="12.500" y="3" width="7" height="4.500" rx="2" fill="#6c8494"/><rect x="12" y="13" width="2" height="11" rx="1" fill="#e4ecf1"/><rect x="18" y="13" width="2" height="11" rx="1" fill="#e4ecf1"/>',
   settings: '<rect x="3" y="4" width="26" height="24" rx="5" fill="#fff"/><rect x="7" y="9" width="18" height="2.600" rx="1.300" fill="#ecc9f4"/><circle cx="12" cy="10.300" r="3.300" fill="#d155e6"/><rect x="7" y="15" width="18" height="2.600" rx="1.300" fill="#ecc9f4"/><circle cx="21" cy="16.300" r="3.300" fill="#a936c4"/><rect x="7" y="21" width="18" height="2.600" rx="1.300" fill="#ecc9f4"/><circle cx="14" cy="22.300" r="3.300" fill="#d155e6"/>',
 };
+// 왼쪽 메뉴는 매일 쓰는 것만: 비슷한 화면은 한 메뉴로 묶고(on 으로 같이 켜짐), 묶인 화면은 본문 위 탭(subTabs)으로 오간다.
 const nav = [
   { key: 'home', href: '/portal/campteam/', t: 'navHome', tip: 'tipHome', c: '#3b8ff0' },
-  { key: 'camps', href: '/portal/campteam/camps/', t: 'navCamps', tip: 'tipCamps', c: '#9bbf1f' },
-  { key: 'prep', href: '/portal/campteam/prep/', t: 'navPrep', tip: 'tipPrep', c: '#e8743b' },
+  { key: 'camps', href: '/portal/campteam/camps/', t: 'navCampsG', tip: 'tipCamps', c: '#9bbf1f', on: ['camps', 'prep'] },
   { key: 'tasks', href: '/portal/campteam/tasks/', t: 'navTasks', tip: 'tipTasks', c: '#22b573' },
   { key: 'calendar', href: '/portal/campteam/calendar/', t: 'navCalendar', tip: 'tipCalendar', c: '#3bb3a6' },
   { key: 'meetings', href: '/portal/campteam/meetings/', t: 'navMeetings', tip: 'tipMeetings', c: '#8b6cf0' },
-  { key: 'files', href: '/portal/campteam/files/', t: 'navFiles', tip: 'tipFiles', c: '#f0a020' },
-  { key: 'library', href: '/portal/campteam/library/', t: 'navLibrary', tip: 'tipLibrary', c: '#7a5af0' },
-  { key: 'resources', href: '/portal/campteam/resources/', t: 'navResources', tip: 'tipResources', c: '#ec5fa0' },
-  { key: 'tv', href: '/portal/campteam/tv/', t: 'navTv', tip: 'tipTv', c: '#14b8c4' },
+  { key: 'files', href: '/portal/campteam/files/', t: 'navFilesG', tip: 'tipFiles', c: '#f0a020', on: ['files', 'library'] },
 ];
+const isOn = (n) => (n.on || [n.key]).includes(active);
+// 「더 보기」 묶음(가끔 쓰는 화면): 지금 그 화면에 있으면 펼친 채로 연다
+const moreOpen = ['tv', 'budget', 'trash', 'settings'].includes(active);
+// 본문 위 탭: 묶인 메뉴 안의 화면끼리 오간다 (캠프 탭은 캠프 목록·캠프 준비 화면에서만, 캠프 하나의 공간 화면에는 없음)
+const path = Astro.url.pathname;
+const SUB = {
+  files: [['files', '/portal/campteam/files/', 'navFiles'], ['library', '/portal/campteam/library/', 'navLibrary'], ['resources', '/portal/campteam/resources/', 'navResources']],
+  camps: [['camps', '/portal/campteam/camps/', 'navCamps'], ['prep', '/portal/campteam/prep/', 'navPrep']],
+};
+const subTabs = (active === 'files' || active === 'library') ? SUB.files
+  : (active === 'prep' || (active === 'camps' && /\/camps\/?$/.test(path))) ? SUB.camps : null;
 // 위쪽 머리글에 보일 화면 이름(번역 키). 메뉴에 없는 화면은 제목을 그대로 쓴다
 const TITLE_KEY = { home: 'navHome', camps: 'navCamps', prep: 'navPrep', tasks: 'navTasks', calendar: 'navCalendar', meetings: 'navMeetings', files: 'navFiles', library: 'navLibrary', resources: 'navResources', tv: 'navTv', alerts: 'navAlerts', budget: 'navBudget', trash: 'navTrash', settings: 'navSettings' };
 const titleKey = TITLE_KEY[active] || '';
@@ -74,7 +82,7 @@ const titleKey = TITLE_KEY[active] || '';
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/portal/campteam/campteam.css?v=88">
+  <link rel="stylesheet" href="/portal/campteam/campteam.css?v=89">
   <link rel="stylesheet" href="/portal/campteam/assistant.css?v=7">
   <link rel="stylesheet" href="/wolko-site.css?v=13">
   <slot name="head" />
@@ -99,13 +107,16 @@ const titleKey = TITLE_KEY[active] || '';
     <form class="gsearch" action="/portal/campteam/search/" method="get" role="search"><input type="search" name="q" minlength="2" maxlength="80" data-t-ph="searchAll" aria-label="search"></form>
     <nav class="nav">
       <h6 data-t="navGroupTeam"></h6>
-      {nav.map(n => <a href={n.href} class={active === n.key ? 'on' : ''} data-tip={n.tip} style={`--c:${n.c}`}><span class="ic"><svg class="art" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true" set:html={ART[n.key]} /></span><span data-t={n.t}></span></a>)}
+      {nav.map(n => <a href={n.href} class={isOn(n) ? 'on' : ''} data-tip={n.tip} style={`--c:${n.c}`}><span class="ic"><svg class="art" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true" set:html={ART[n.key]} /></span><span data-t={n.t}></span></a>)}
       <a id="alertsNav" data-tip="tipAlerts" href="/portal/campteam/alerts/" class={active === 'alerts' ? 'on' : ''} style="--c:#e5534b" hidden><span class="ic"><svg class="art" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true" set:html={ART.alerts} /></span><span data-t="navAlerts"></span><b class="navbadge" id="navBadge" hidden></b></a>
+      <details class="nav-more" open={moreOpen}><summary><span class="ic" aria-hidden="true">⋯</span><span data-t="navMore"></span></summary>
+      <a href="/portal/campteam/tv/" class={active === 'tv' ? 'on' : ''} data-tip="tipTv" style="--c:#14b8c4"><span class="ic"><svg class="art" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true" set:html={ART.tv} /></span><span data-t="navTv"></span></a>
       <h6 id="moneyHead" hidden data-t="navFinance"></h6>
       <a id="moneyNav" data-tip="tipBudget" href="/portal/campteam/finance/" class={active === 'budget' ? 'on' : ''} style="--c:#d4a373" hidden><span class="ic"><svg class="art" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true" set:html={ART.budget} /></span><span data-t="navBudget"></span></a>
       <a id="trashNav" data-tip="tipTrash" href="/portal/campteam/trash/" class={active === 'trash' ? 'on' : ''} style="--c:#9fb4c0" hidden><span class="ic"><svg class="art" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true" set:html={ART.trash} /></span><span data-t="navTrash"></span></a>
       <h6 id="adminHead" hidden data-t="navAdmin"></h6>
       <a id="settingsNav" data-tip="tipSettings" href="/portal/campteam/settings/" class={active === 'settings' ? 'on' : ''} style="--c:#d155e6" hidden><span class="ic"><svg class="art" width="22" height="22" viewBox="0 0 32 32" aria-hidden="true" set:html={ART.settings} /></span><span data-t="navSettings"></span></a>
+      </details>
     </nav>
     <div class="side-foot">
       <div class="lang"><button id="langKo" type="button" aria-label="한국어" title="한국어"><img src="/images/flags/kr.svg" alt="" width="16" height="12"><span>KO</span></button><button id="langEn" type="button" aria-label="English" title="English"><img src="/images/flags/us.svg?v=2" alt="" width="16" height="12"><span>EN</span></button></div>
@@ -130,7 +141,7 @@ const titleKey = TITLE_KEY[active] || '';
         <button type="button" class="ct-logout" id="ctLogout" data-t="logout"></button>
       </div>
     </header>
-    <main id="main"><slot /></main>
+    <main id="main">{subTabs && <nav class="ct-subtabs" aria-label="sub">{subTabs.map(([k, h, t]) => <a href={h} class={active === k ? 'on' : ''} data-t={t}></a>)}</nav>}<slot /></main>
   </div>
 </div>
 <div class="gate" id="gate" hidden>
@@ -142,15 +153,15 @@ const titleKey = TITLE_KEY[active] || '';
     <p class="meta" id="gnote" style="color:var(--accent);margin:10px 0 0"></p>
   </div>
 </div>
-<script is:inline src="/portal/campteam/campteam.js?v=23"></script>
+<script is:inline src="/portal/campteam/campteam.js?v=25"></script>
 <script is:inline src="/portal/campteam/shell.js?v=2"></script>
-<script is:inline src="/portal/campteam/howto-data.js?v=1"></script>
+<script is:inline src="/portal/campteam/howto-data.js?v=2"></script>
 <script is:inline src="/portal/campteam/howto.js?v=3"></script>
 <script is:inline src="/portal/campteam/suggest.js?v=1"></script>
 <script is:inline src="/portal/campteam/help.js?v=5"></script>
 <script is:inline src="/portal/campteam/alerts.js?v=8"></script>
-<script is:inline src="/portal/campteam/assistant-guides.js?v=1"></script>
-<script is:inline src="/portal/campteam/assistant-faq.js?v=12"></script>
+<script is:inline src="/portal/campteam/assistant-guides.js?v=2"></script>
+<script is:inline src="/portal/campteam/assistant-faq.js?v=13"></script>
 <script is:inline src="/portal/campteam/assistant.js?v=10"></script>
 <slot name="scripts" />
 </body>
