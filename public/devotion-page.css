@@ -2,7 +2,7 @@
    글꼴은 사이트 공용 값만 쓴다: 본문 Pretendard(--ws-sans), 제목 · 번호 · 마무리 말 G마켓 산스(--ws-serif). 둘 다 wolko-site.css 가 불러온다.
    단추 크기는 공용 3단계(wolko-buttons.css)를 따른다: 올리기 · 취소 1단계, 기록 올리기 · 수정 · 삭제 2단계, 거르기 칩 3단계 */
 /* 페이지 폭 — 읽는 페이지라 공용 폭(1280px)보다 좁게 가운데 둔다. 공용 규격(wolko-layout.css)이 !important 로 max-width 를 정하므로
-   max-width 대신 그 값이 쓰는 토큰만 이 페이지에서 바꾼다. 920px 이면 펼친 본문 폭이 한 줄 읽기 좋은 약 760px 이 된다 */
+   max-width 대신 그 값이 쓰는 토큰만 이 페이지에서 바꾼다. 920px 이면 펼친 본문 폭이 한 줄 읽기 좋은 약 770px 이 된다(예전 760px 묶음과 거의 같다) */
 .dv-wrap { --wl-page-max: 920px; }
 .dv-wrap { --dv-sans: var(--ws-sans, sans-serif); --dv-serif: var(--ws-serif, var(--ws-sans, sans-serif)); --dv-accent: #b5651d; --dv-accent-dark: #9a5418; }
 .dv-head { display: flex; align-items: center; gap: 12px; }
