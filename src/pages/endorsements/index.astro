@@ -159,6 +159,7 @@ import PageHero from '../../components/PageHero.astro';
   font: inherit; font-size: 15px; font-weight: 700; line-height: 1.4; color: var(--wr-deep);
   text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px;
 }
+.wr-more[hidden] { display: none; }   /* display 를 정해 둬서 hidden 속성만으로는 숨지 않는다 */
 .wr-more:hover { color: var(--wr-navy); }
 .wr-more:focus-visible { outline: 2px solid var(--wr-deep); outline-offset: 4px; border-radius: 2px; }
 .wr-more svg { width: 12px; height: 12px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; transition: transform .2s; }
@@ -166,6 +167,11 @@ import PageHero from '../../components/PageHero.astro';
 .wr-card-feature .wr-more { grid-column: 1; grid-row: auto; }
 .wr-feature-pair .wr-card-feature.has-more .wr-quote-text { margin-bottom: 0; }
 .wr-feature-pair .wr-card-feature .wr-more { align-self: flex-start; margin-bottom: 36px; }
+
+@media print {
+  .wr-card.is-clamped .wr-quote-text { max-height: none; -webkit-mask-image: none; mask-image: none; }
+  .wr-more { display: none; }
+}
 
 /* ── 마무리 — 남색 띠: 왼쪽 제목 · 설명, 오른쪽 교회 협력 단추 (/ministry · /churches 마무리와 같은 구조) ── */
 .wr-closing { padding: 104px 0; background: var(--wr-navy); color: #fff; }
@@ -503,23 +509,28 @@ import PageHero from '../../components/PageHero.astro';
   }
   function label(btn) {
     var open = btn.getAttribute('aria-expanded') === 'true';
-    btn.innerHTML = '<span>' + (open ? (isEn() ? 'Show less' : '접기') : (isEn() ? 'Read the full endorsement' : '추천사 전체 읽기')) + '</span>' + chevron;
+    var text = open ? (isEn() ? 'Show less' : '접기') : (isEn() ? 'Read the full endorsement' : '추천사 전체 읽기');
+    if (btn.textContent !== text) btn.innerHTML = '<span>' + text + '</span>' + chevron;   // 바뀔 때만 다시 쓴다(화면 읽기 프로그램이 되풀이해 읽지 않게)
   }
   function measure() {
     cards.forEach(function (card, i) {
       var btn = card.querySelector('.wr-more');
-      if (btn && btn.getAttribute('aria-expanded') === 'true') { label(btn); return; }   // 펼쳐 둔 칸은 그대로
       var q = visibleQuote(card); if (!q) return;
       var lh = parseFloat(getComputedStyle(q).lineHeight) || 30;
       var clampPx = Math.round(lh * CLAMP_LINES);
-      card.style.setProperty('--wr-clamp', clampPx + 'px');
       var long = q.scrollHeight > clampPx + lh * EXTRA_LINES;
-      card.classList.toggle('is-clamped', long);
+      var open = !!btn && btn.getAttribute('aria-expanded') === 'true';
+      if (!long && btn) btn.setAttribute('aria-expanded', 'false');   // 짧아졌으면 펼침 상태도 푼다
+      card.style.setProperty('--wr-clamp', clampPx + 'px');
+      card.classList.toggle('is-clamped', long && !open);   // 펼쳐 둔 긴 칸은 그대로
       card.classList.toggle('has-more', long);
       if (long && !btn) {
         btn = document.createElement('button');
         btn.type = 'button'; btn.className = 'wr-more'; btn.setAttribute('aria-expanded', 'false');
-        var last = card.querySelectorAll('.wr-quote-text'); last = last[last.length - 1];
+        var qs = card.querySelectorAll('.wr-quote-text'), ids = [];
+        for (var k = 0; k < qs.length; k++) { if (!qs[k].id) qs[k].id = 'wr-q' + i + '-' + k; ids.push(qs[k].id); }
+        btn.setAttribute('aria-controls', ids.join(' '));
+        var last = qs[qs.length - 1];
         last.parentNode.insertBefore(btn, last.nextSibling);
         btn.addEventListener('click', function () {
           var open = btn.getAttribute('aria-expanded') !== 'true';
@@ -528,7 +539,7 @@ import PageHero from '../../components/PageHero.astro';
           label(btn);
           if (!open) {   // 접을 때 칸 머리가 화면 위로 지나가 있으면 칸이 보이는 곳으로
             var top = card.getBoundingClientRect().top;
-            if (top < 0) window.scrollBy({ top: top - 96, behavior: 'auto' });
+            if (top < 0) window.scrollBy({ top: top - 96 });   // 고정 메뉴(62px) 아래로 — html 의 scroll-behavior 를 따라 부드럽게
           }
         });
       }
@@ -536,12 +547,14 @@ import PageHero from '../../components/PageHero.astro';
     });
   }
   measure();
-  var t = 0;
-  window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(measure, 150); });
+  var t = 0, lastW = window.innerWidth, lastEn = isEn();
+  // 폭이 바뀔 때만(휴대폰 주소창이 줄었다 늘었다 하는 높이 변화는 무시)
+  window.addEventListener('resize', function () { if (window.innerWidth === lastW) return; lastW = window.innerWidth; clearTimeout(t); t = setTimeout(measure, 150); });
   if ('MutationObserver' in window) {
-    var mo = new MutationObserver(function () { clearTimeout(t); t = setTimeout(measure, 30); });
+    // 언어가 바뀔 때만 — <html> 에는 스크롤할 때마다 is-scrolling 클래스가 붙었다 떨어지므로 클래스 변화마다 재지 않는다
+    var mo = new MutationObserver(function () { var en = isEn(); if (en === lastEn) return; lastEn = en; measure(); });
     mo.observe(root, { attributes: true, attributeFilter: ['class'] });
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'lang'] });
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);   // 글꼴이 늦게 들어오면 줄 수가 바뀐다
 })();
