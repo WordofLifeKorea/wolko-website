@@ -1,0 +1,117 @@
+/**
+ * 모임 기록 → 포탈 첫 화면 공지 · 기도제목 반영 (devotions.js 의 올리기 · 고치기 · 지우기 뒤에 부른다)
+ *  - 공지: 광고 구역의 소제목 하나 = 공지 하나. 공지 권한이 있는 사람이 올리거나 고친 기록이 같은 소속에서 광고 구역 있는
+ *    가장 최근 모임(같은 날 포함)일 때, 그 소속 + 전체(all) 공지 가운데 고정되지 않은 것을 지우고 새 공지로 바꾼다.
+ *    공지판 비우기는 그 기록이 처음 반영될 때 한 번(boardReplaced). 그 뒤 고치기 · 뒤에서 도는 재번역은 그 기록에서 나온 공지만 다시 맞춘다.
+ *  - 기도제목: 모임 하나에 하나(기도 구역 항목을 「- 항목」 줄로). 누가 올렸든, 지난 모임이든 더한다. 고치면 제목 · 내용 · 번역만 바꾸고
+ *    「함께 기도해요」(prayedBy)와 올린 시각은 그대로. 올린 사람 표식(owner)이 없어 첫 화면에서는 고치거나 지울 수 없다.
+ *  - 공지 · 기도제목은 각각 KV 한 번에 쓴다(반쯤 지워진 상태가 남지 않게). 실패해도 던지지 않고 error 를 돌려준다(모임 기록 저장은 그대로).
+ *  - 영어판(사람이 쓴 것이든 모임 기록 쪽에서 번역된 것이든)은 같은 순번의 소제목 · 항목을 tr 로 넣고 human 표식을 단다(첫 화면에 「자동 번역」 표시 없음).
+ */
+import { hasNoticeZone, noticesFromNotes, prayerTextFromNotes, meetingPrayerTitle } from './meetingNotes.js';
+import { NOTICES_KEY, MAX_NOTICES, noticeAudience } from './portalDashboard.js';
+import { PRAYERS_KEY, MAX_PRAYERS, MEETING_NAME_EN, readPrayers } from './prayers.js';
+import { currentWeekStart, todayKst } from './carDrive.js';
+import { normalizeCampus } from './campus.js';
+
+export const MEETING_NAME = { ko: '스태프 모임', en: MEETING_NAME_EN };
+const SYNC_ERROR = '첫 화면 반영에 실패했어요.';
+const fromItem = (x, id) => x?.source?.devotionId === id;
+
+/** 원문 언어 — 한국어 광고 · 기도제목 칸에 글이 있으면 한국어, 아니면 영어 */
+export function meetingBase(item) {
+  const ko = String(item?.notes || '').trim(), en = String(item?.en?.notes || '').trim();
+  return ko ? { lang: 'ko', notes: ko, otherNotes: en } : { lang: 'en', notes: en, otherNotes: '' };
+}
+
+/** 같은 소속 · 광고 구역 있는 스태프 기록 가운데 가장 최근 모임인가(같은 날이면 최근으로 본다) */
+export function isLatestMeeting(list, item) {
+  if (!hasNoticeZone(meetingBase(item).notes)) return false;
+  const campus = normalizeCampus(item.campus);
+  const latest = list.filter(d => normalizeCampus(d.campus) === campus && hasNoticeZone(meetingBase(d).notes))
+    .reduce((m, d) => (String(d.date) > m ? String(d.date) : m), '');
+  return latest <= String(item.date);
+}
+
+/** 이 기록에서 나올 공지들 */
+export function buildMeetingNotices(item, { now = Date.now(), byEmail = '' } = {}) {
+  const base = meetingBase(item), other = base.lang === 'ko' ? 'en' : 'ko';
+  const trs = base.otherNotes ? noticesFromNotes(base.otherNotes, other) : [];
+  const weekStart = currentWeekStart(todayKst(now)), createdAt = new Date(now).toISOString();
+  return noticesFromNotes(base.notes, base.lang).map((n, i) => ({
+    id: crypto.randomUUID(), title: n.title, body: n.body, weekStart, dueDate: '', pinned: false, campus: normalizeCampus(item.campus),
+    ...(trs[i] ? { tr: { lang: other, title: trs[i].title, text: trs[i].body, human: true } } : {}),
+    createdAt, by: MEETING_NAME.ko, byEmail: String(byEmail || '').trim().toLowerCase(), source: { devotionId: item.id },
+  }));
+}
+
+/** 새 공지 목록 — replaceBoard 면 그 소속 + all 의 고정 안 된 공지도 뺀다. 이 기록에서 나온 옛 공지는 언제나 뺀다 */
+export function nextNotices(notices, item, { replaceBoard, fresh }) {
+  const campus = normalizeCampus(item.campus);
+  const keep = notices.filter(n => {
+    if (fromItem(n, item.id)) return false;
+    if (!replaceBoard || n.pinned) return true;
+    const a = noticeAudience(n);
+    return a !== 'all' && a !== campus;
+  });
+  return [...fresh, ...keep].slice(0, MAX_NOTICES);
+}
+
+/** 새 기도제목 목록과 한 일 */
+export function nextPrayers(prayers, item, { now = Date.now() } = {}) {
+  const base = meetingBase(item), other = base.lang === 'ko' ? 'en' : 'ko';
+  const text = prayerTextFromNotes(base.notes);
+  const i = prayers.findIndex(p => fromItem(p, item.id));
+  if (!text) return i < 0 ? { list: prayers, action: 'none' } : { list: prayers.filter((_, j) => j !== i), action: 'removed' };
+  const trText = base.otherNotes ? prayerTextFromNotes(base.otherNotes) : '';
+  const fields = { title: meetingPrayerTitle(item.date, base.lang), text };
+  const tr = trText ? { lang: other, title: meetingPrayerTitle(item.date, other), text: trText, human: true } : null;
+  if (i >= 0) {
+    const p = { ...prayers[i], ...fields };
+    if (tr) p.tr = tr; else delete p.tr;
+    delete p.trTry;
+    return { list: prayers.map((x, j) => (j === i ? p : x)), action: 'updated' };
+  }
+  const p = { id: crypto.randomUUID(), ...fields, ...(tr ? { tr } : {}), name: MEETING_NAME.ko, createdAt: new Date(now).toISOString(), prayedBy: [], source: { devotionId: item.id } };
+  return { list: [p, ...prayers].slice(0, MAX_PRAYERS), action: 'added' };
+}
+
+/** 저장한 기록을 첫 화면에 반영 → { notices: 새 공지 수, prayers: 'added'|'updated'|'removed'|'none', boardReplaced?, error? } */
+export async function syncMeeting(env, { item, list, canReplace = false, byEmail = '', now = Date.now() }) {
+  try {
+    const out = { notices: 0, prayers: 'none' };
+    if (isLatestMeeting(list, item) && (canReplace || item.boardReplaced)) {
+      const replaceBoard = canReplace && !item.boardReplaced;
+      const stored = await env.CAMP_KV.get(NOTICES_KEY, 'json');
+      const fresh = buildMeetingNotices(item, { now, byEmail });
+      await env.CAMP_KV.put(NOTICES_KEY, JSON.stringify(nextNotices(Array.isArray(stored) ? stored : [], item, { replaceBoard, fresh })));
+      out.notices = fresh.length;
+      if (replaceBoard) out.boardReplaced = true;
+    }
+    const { list: prayers, action } = nextPrayers(await readPrayers(env), item, { now });
+    if (action !== 'none') await env.CAMP_KV.put(PRAYERS_KEY, JSON.stringify(prayers));
+    out.prayers = action;
+    return out;
+  } catch (error) {
+    console.error('meeting sync failed:', error.message);
+    return { notices: 0, prayers: 'none', error: SYNC_ERROR };
+  }
+}
+
+/** 지운 기록에서 나온 공지 · 기도제목만 지운다(교체로 지웠던 공지는 되살리지 않는다) */
+export async function unsyncMeeting(env, devotionId) {
+  try {
+    const out = { notices: 0, prayers: 'none' };
+    const stored = await env.CAMP_KV.get(NOTICES_KEY, 'json');
+    const notices = Array.isArray(stored) ? stored : [];
+    const keptNotices = notices.filter(n => !fromItem(n, devotionId));
+    if (keptNotices.length !== notices.length) { await env.CAMP_KV.put(NOTICES_KEY, JSON.stringify(keptNotices)); out.notices = notices.length - keptNotices.length; }
+    const prayers = await readPrayers(env);
+    const keptPrayers = prayers.filter(p => !fromItem(p, devotionId));
+    if (keptPrayers.length !== prayers.length) { await env.CAMP_KV.put(PRAYERS_KEY, JSON.stringify(keptPrayers)); out.prayers = 'removed'; }
+    return out;
+  } catch (error) {
+    console.error('meeting unsync failed:', error.message);
+    return { notices: 0, prayers: 'none', error: SYNC_ERROR };
+  }
+}

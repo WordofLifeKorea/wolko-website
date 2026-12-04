@@ -16,6 +16,8 @@ const MAX_PRAYED_BY = 300;
 
 const clean = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 const cleanBlock = (v, max) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
+/** 모임 기록에서 자동으로 올라간 기도제목(source 가 있는 것)의 영어 화면 이름 — 저장 이름은 「스태프 모임」(meetingSync.js) */
+export const MEETING_NAME_EN = 'Staff meeting';
 export const prayerOwner = (env, email) => anonHex(env, 'prayer-owner', String(email || '').trim().toLowerCase(), 16);
 
 /** 저장된 목록 — 배열이 아니면 빈 목록 (지난 기도제목도 지우지 않고 모두 남긴다) */
@@ -31,6 +33,7 @@ const titleOf = p => p.title || clean(String(p.text).split('\n')[0], 40) + (clea
 export function viewPrayers(list, owner, canModerate, limit = Infinity) {
   return list.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, limit).map(p => ({
     id: p.id, title: titleOf(p), text: p.text || '', trLang: p.tr?.lang || '', trTitle: p.tr?.title || '', trText: p.tr?.text || '', name: p.name || '', anonymous: !p.name, createdAt: p.createdAt,
+    nameEn: p.source ? MEETING_NAME_EN : '', trHuman: !!p.tr?.human,   // 모임 기록의 영어판에서 온 번역은 「자동 번역」 표시를 달지 않는다
     count: (p.prayedBy || []).length, prayed: !!owner && (p.prayedBy || []).includes(owner),
     mine: !!owner && p.owner === owner, canEdit: !!owner && p.owner === owner, canDelete: !!owner && p.owner === owner,   // 수정·삭제는 올린 본인만 (관리자도 남의 것은 못 건드린다)
   }));
