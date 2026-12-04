@@ -17,10 +17,13 @@ import { normalizeCampus } from './campus.js';
 export const MEETING_NAME = { ko: '스태프 모임', en: MEETING_NAME_EN };
 const SYNC_ERROR = '첫 화면 반영에 실패했어요.';
 const fromItem = (x, id) => x?.source?.devotionId === id;
+/** 사람이 고정하거나 손으로 고친 공지 — 모임 기록을 고치거나 지워도 그대로 둔다 */
+const touched = n => !!(n?.pinned || n?.editedAt);
 
 /** 원문 언어 — 한국어 광고 · 기도제목 칸에 글이 있으면 한국어, 아니면 영어 */
 export function meetingBase(item) {
   const ko = String(item?.notes || '').trim(), en = String(item?.en?.notes || '').trim();
+  if (en && item?.auto?.ko?.includes('notes')) return { lang: 'en', notes: en, otherNotes: ko };   // 영어로 쓰고 한국어를 자동 번역한 기록
   return ko ? { lang: 'ko', notes: ko, otherNotes: en } : { lang: 'en', notes: en, otherNotes: '' };
 }
 
@@ -49,7 +52,7 @@ export function buildMeetingNotices(item, { now = Date.now(), byEmail = '' } = {
 export function nextNotices(notices, item, { replaceBoard, fresh }) {
   const campus = normalizeCampus(item.campus);
   const keep = notices.filter(n => {
-    if (fromItem(n, item.id)) return false;
+    if (fromItem(n, item.id)) return touched(n);
     if (!replaceBoard || n.pinned) return true;
     const a = noticeAudience(n);
     return a !== 'all' && a !== campus;
@@ -83,8 +86,10 @@ export async function syncMeeting(env, { item, list, canReplace = false, byEmail
     if (isLatestMeeting(list, item) && (canReplace || item.boardReplaced)) {
       const replaceBoard = canReplace && !item.boardReplaced;
       const stored = await env.CAMP_KV.get(NOTICES_KEY, 'json');
-      const fresh = buildMeetingNotices(item, { now, byEmail });
-      await env.CAMP_KV.put(NOTICES_KEY, JSON.stringify(nextNotices(Array.isArray(stored) ? stored : [], item, { replaceBoard, fresh })));
+      const notices = Array.isArray(stored) ? stored : [];
+      const kept = notices.filter(n => fromItem(n, item.id) && touched(n));   // 고정 · 손으로 고친 것과 같은 소제목은 새로 만들지 않는다
+      const fresh = buildMeetingNotices(item, { now, byEmail }).filter(f => !kept.some(k => k.title === f.title));
+      await env.CAMP_KV.put(NOTICES_KEY, JSON.stringify(nextNotices(notices, item, { replaceBoard, fresh })));
       out.notices = fresh.length;
       if (replaceBoard) out.boardReplaced = true;
     }
@@ -104,7 +109,7 @@ export async function unsyncMeeting(env, devotionId) {
     const out = { notices: 0, prayers: 'none' };
     const stored = await env.CAMP_KV.get(NOTICES_KEY, 'json');
     const notices = Array.isArray(stored) ? stored : [];
-    const keptNotices = notices.filter(n => !fromItem(n, devotionId));
+    const keptNotices = notices.filter(n => !fromItem(n, devotionId) || touched(n));
     if (keptNotices.length !== notices.length) { await env.CAMP_KV.put(NOTICES_KEY, JSON.stringify(keptNotices)); out.notices = notices.length - keptNotices.length; }
     const prayers = await readPrayers(env);
     const keptPrayers = prayers.filter(p => !fromItem(p, devotionId));

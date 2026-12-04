@@ -7,7 +7,7 @@
  */
 import { anonHex } from './gospelStats.js';
 import { DEVOTION_ARCHIVE } from './devotionArchive.js';
-import { applyAutoTranslation } from './devotionTranslate.js';
+import { applyAutoTranslation, TR_FIELDS } from './devotionTranslate.js';
 import { syncMeeting, unsyncMeeting } from './meetingSync.js';
 import { canPostNotices } from './portalDashboard.js';
 import { campusOf } from './campus.js';
@@ -36,6 +36,10 @@ export async function readDevotions(env) {
   const list = await env.CAMP_KV.get(DEVOTIONS_KEY, 'json');
   return (Array.isArray(list) ? list : []).filter(d => d && d.id && d.date);
 }
+
+/** 칸 하나를 사람이 쓴 글과 똑같이 정리 — 자동 번역 결과도 이것으로 정리해 저장한다 */
+const normalizeField = (f, v) => (['title', 'speaker', 'verseRef'].includes(f) ? clean(v, LIMITS[f]) : cleanBlock(v, LIMITS[f]));
+const TR_OPTS = { normalize: normalizeField };
 
 const TEXT_FIELDS = src => ({
   title: clean(src?.title, LIMITS.title),
@@ -82,12 +86,13 @@ export async function addDevotion(env, session, body, now = Date.now(), { fetchI
   const parsed = parseDevotionInput(body, kstDay(now));
   if (parsed.error) return { error: parsed.error, status: 400 };
   const owner = await devotionOwner(env, session.email);
-  const list = await readDevotions(env);
-  const todays = list.filter(d => d.owner === owner && kstDay(Date.parse(d.createdAt)) === kstDay(now)).length;
+  const before = await readDevotions(env);
+  const todays = before.filter(d => d.owner === owner && kstDay(Date.parse(d.createdAt)) === kstDay(now)).length;
   if (todays >= DAILY_LIMIT) return { error: `모임 기록은 하루에 ${DAILY_LIMIT}개까지 올릴 수 있어요.`, status: 429 };
-  const { en, ...ko } = await applyAutoTranslation(env, null, parsed.value, { fetchImpl, limits: LIMITS });
+  const { en, ...ko } = await applyAutoTranslation(env, null, parsed.value, { fetchImpl, ...TR_OPTS });
   const item = { id: crypto.randomUUID(), ...ko, ...(en ? { en } : {}), campus: await campusOf(env, session), name: nameOf(session), owner, createdAt: new Date(now).toISOString() };
-  const next = [item, ...list].slice(0, MAX_DEVOTIONS);
+  // 번역은 길게는 수십 초 걸린다 — 그사이 다른 사람이 올리거나 고친 것을 덮지 않게 저장 직전에 목록을 다시 읽는다
+  const next = [item, ...(await readDevotions(env))].slice(0, MAX_DEVOTIONS);
   await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(next));
   return { item, sync: await syncAfterSave(env, session, item, next, now) };
 }
@@ -97,7 +102,10 @@ async function syncAfterSave(env, session, item, list, now) {
   const { boardReplaced, ...sync } = await syncMeeting(env, { item, list, canReplace: canPostNotices(session), byEmail: session?.email || '', now });
   if (boardReplaced) {
     item.boardReplaced = true;
-    try { await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(list)); } catch (error) { console.error('devotion save failed:', error.message); }
+    try {   // 다시 읽은 목록에서 이 기록에만 표시한다
+      const fresh = await readDevotions(env), mine = fresh.find(d => d.id === item.id);
+      if (mine) { mine.boardReplaced = true; await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(fresh)); }
+    } catch (error) { console.error('devotion save failed:', error.message); }
   }
   return sync;
 }
@@ -114,11 +122,15 @@ export async function editDevotion(env, session, id, body, now = Date.now(), { f
   const parsed = parseDevotionInput(body, kstDay(now));
   if (parsed.error) return { error: parsed.error, status: 400 };
   const owner = await devotionOwner(env, session.email);
+  const prev = (await readDevotions(env)).find(d => d.id === id);
+  if (!prev) return { error: '모임 기록을 찾을 수 없어요.', status: 404 };
+  if (prev.owner !== owner) return { error: '내가 올린 기록만 고칠 수 있어요.', status: 403 };
+  const translated = await applyAutoTranslation(env, prev, parsed.value, { fetchImpl, ...TR_OPTS });
+  // 번역하는 사이 바뀐 다른 기록을 덮지 않게 저장 직전에 다시 읽어 이 기록만 바꾼다
   const list = await readDevotions(env);
   const item = list.find(d => d.id === id);
   if (!item) return { error: '모임 기록을 찾을 수 없어요.', status: 404 };
-  if (item.owner !== owner) return { error: '내가 올린 기록만 고칠 수 있어요.', status: 403 };
-  assignTranslated(item, await applyAutoTranslation(env, item, parsed.value, { fetchImpl, limits: LIMITS }));
+  assignTranslated(item, translated);
   Object.assign(item, { name: nameOf(session), editedAt: kstDay(now) });
   if (!item.campus) item.campus = await campusOf(env, session);   // 기능이 들어가기 전에 올린 기록
   await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(list));
@@ -139,16 +151,19 @@ export async function removeDevotion(env, session, id) {
 /** 번역하지 못한 칸(trPending)을 뒤에서 다시 번역한다 — 모임 기록 페이지를 열 때 waitUntil 로 돈다. 실패하면 10분 뒤에 다시.
  *  채운 기록은 첫 화면도 다시 맞춘다. 올린 사람 세션이 없으므로 공지판을 새로 비우지는 않는다(이미 반영된 기록의 공지만 다시 맞춘다). */
 export async function retryPendingDevotions(env, { now = Date.now(), fetchImpl, limit = 2 } = {}) {
-  const list = await readDevotions(env);
-  const todo = list.filter(d => d.trPending && !(d.trTry && now - d.trTry < 600000)).slice(0, limit);
+  const todo = (await readDevotions(env)).filter(d => d.trPending && !(d.trTry && now - d.trTry < 600000)).slice(0, limit);
   if (!todo.length) return 0;
-  const filled = [];
-  for (const d of todo) {
-    const out = await applyAutoTranslation(env, d, d, { fetchImpl, limits: LIMITS });
-    const before = JSON.stringify(d.trPending);
-    assignTranslated(d, out);
-    if (!d.trPending || JSON.stringify(d.trPending) !== before) filled.push(d);
-    if (d.trPending) d.trTry = now;
+  const snap = d => JSON.stringify([d.editedAt, ...TR_FIELDS.map(f => d[f]), d.en || null]);
+  const results = [];
+  for (const d of todo) results.push({ id: d.id, snap: snap(d), pending: JSON.stringify(d.trPending), out: await applyAutoTranslation(env, d, d, { fetchImpl, ...TR_OPTS }) });
+  // 번역하는 사이 바뀐 것을 덮지 않게 다시 읽어, 그동안 고쳐지지 않은 기록에만 넣는다
+  const list = await readDevotions(env), filled = [];
+  for (const r of results) {
+    const cur = list.find(d => d.id === r.id);
+    if (!cur || snap(cur) !== r.snap) continue;
+    assignTranslated(cur, r.out);
+    if (!cur.trPending || JSON.stringify(cur.trPending) !== r.pending) filled.push(cur);
+    if (cur.trPending) cur.trTry = now;
   }
   await env.CAMP_KV.put(DEVOTIONS_KEY, JSON.stringify(list));
   for (const d of filled) await syncMeeting(env, { item: d, list, canReplace: false, now });

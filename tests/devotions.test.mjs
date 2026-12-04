@@ -287,3 +287,57 @@ test('번역 키가 없으면 다른 쪽은 비고 trPending, GET 이 waitUntil 
   const v = posts(await t.call('GET', anna))[0];
   assert.deepEqual(v.auto, { en: ['notes'], ko: [] });
 });
+
+// ── 검토 반영 ──
+const sseT = text => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'content_block_delta', delta: { type: 'text_delta', text } })}\n\n`)); c.close(); } }), { status: 200 });
+
+test('검토: 자동 번역 뒤 아무것도 안 고치고 저장하면 Claude 를 부르지 않고 한국어를 그대로 둔다(번역도 입력과 같은 정리)', async () => {
+  const t = meetSetup();
+  t.env.ANTHROPIC_API_KEY = 'k';
+  const calls = [];
+  const fetchImpl = async (u, o) => { const req = JSON.parse(JSON.parse(o.body).messages[0].content); calls.push(req.to); return sseT(JSON.stringify(req.to === 'en' ? { notes: '## Schedule\n- Board meeting.  Bring receipts.  \n\n\n\n- Next' } : { notes: '역번역' })); };
+  const { addDevotion, editDevotion } = await import('../functions/lib/devotions.js');
+  const session = { email: admin[0], role: 'admin', name: 'Admin' };
+  await addDevotion(t.env, session, { date: '2026-12-03', notes: '## 일정\n- 운영위원회. 영수증 지참\n- 다음' }, Date.now(), { fetchImpl });
+  const saved = JSON.parse(t.store.get(DEVOTIONS_KEY))[0];
+  assert.equal(saved.en.notes, '## Schedule\n- Board meeting. Bring receipts.\n\n- Next', '저장된 번역도 입력과 같은 정리');
+  assert.deepEqual(calls, ['en']);
+  const same = { date: saved.date, title: '', speaker: '', verseRef: '', verseText: '', body: '', notes: saved.notes, en: saved.en };
+  await editDevotion(t.env, session, saved.id, same, Date.now(), { fetchImpl });
+  const after = JSON.parse(t.store.get(DEVOTIONS_KEY))[0];
+  assert.equal(after.notes, '## 일정\n- 운영위원회. 영수증 지참\n- 다음');
+  assert.deepEqual(calls, ['en'], '다시 번역하지 않는다');
+});
+
+test('검토: 번역을 기다리는 사이 다른 사람이 올린 기록이 없어지지 않는다', async () => {
+  const t = meetSetup();
+  t.env.ANTHROPIC_API_KEY = 'k';
+  const { addDevotion, editDevotion } = await import('../functions/lib/devotions.js');
+  const session = { email: admin[0], role: 'admin', name: 'Admin' };
+  const other = (id) => { const list = JSON.parse(t.store.get(DEVOTIONS_KEY) || '[]'); list.unshift({ id, date: '2026-12-01', notes: 'x', owner: 'o', createdAt: new Date().toISOString() }); t.store.set(DEVOTIONS_KEY, JSON.stringify(list)); };
+  let n = 0;
+  const fetchImpl = async (u, o) => { other('other' + (++n)); const req = JSON.parse(JSON.parse(o.body).messages[0].content); return sseT(JSON.stringify(Object.fromEntries(Object.keys(req.fields).map(k => [k, 'EN ' + k])))); };
+  const { item } = await addDevotion(t.env, session, { date: '2026-12-03', notes: '광고' }, Date.now(), { fetchImpl });
+  let ids = JSON.parse(t.store.get(DEVOTIONS_KEY)).map(d => d.id);
+  assert.ok(ids.includes('other1') && ids.includes(item.id), '올리기 중 끼어든 기록');
+  await editDevotion(t.env, session, item.id, { date: '2026-12-03', notes: '광고 2', en: { notes: 'EN notes' } }, Date.now(), { fetchImpl });
+  ids = JSON.parse(t.store.get(DEVOTIONS_KEY)).map(d => d.id);
+  assert.ok(ids.includes('other2'), '고치기 중 끼어든 기록');
+  assert.equal(JSON.parse(t.store.get(DEVOTIONS_KEY)).find(d => d.id === item.id).notes, '광고 2');
+});
+
+test('검토: 모임 공지를 고정하거나 손으로 고치면 기록을 고치거나 지워도 남는다', async () => {
+  const t = meetSetup();
+  const { id } = await t.call('POST', admin, { body: MEET });
+  const ns = notices(t).map(n => (n.title === '일정' ? { ...n, pinned: true, editedAt: '2026-12-04T00:00:00Z' } : n));
+  t.store.set('portal:notices', JSON.stringify(ns));
+  const pinnedId = ns.find(n => n.title === '일정').id;
+  await t.call('POST', admin, { body: { action: 'edit', id, ...MEET, notes: MEET.notes.replace('수련회 신청', '수련회 마감') } });
+  let after = notices(t);
+  assert.equal(after.filter(n => n.title === '일정').length, 1, '고정한 공지와 겹치는 새 공지를 만들지 않는다');
+  assert.equal(after.find(n => n.title === '일정').id, pinnedId);
+  assert.equal(after.find(n => n.title === '광고').body, '- 수련회 마감');
+  await t.call('DELETE', admin, { query: '?id=' + id });
+  after = notices(t);
+  assert.deepEqual(after.map(n => n.id).sort(), [pinnedId, 'pinA'].sort());
+});

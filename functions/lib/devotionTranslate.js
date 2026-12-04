@@ -80,8 +80,10 @@ export async function translateFields(env, fields, to, { fetchImpl, timeoutMs = 
   } finally { clearTimeout(timer); }
 }
 
-/** 저장 직전 값에 다른 언어를 채운 새 값 — en(모두 비면 null) · auto · trPending 을 정리해 돌려준다. limits: 칸별 최대 길이 */
-export async function applyAutoTranslation(env, prev, value, { fetchImpl, limits = {} } = {}) {
+/** 저장 직전 값에 다른 언어를 채운 새 값 — en(모두 비면 null) · auto · trPending 을 정리해 돌려준다.
+ *  normalize(칸, 글): 사람이 쓴 글과 똑같이 정리한다(devotions.js 의 clean · cleanBlock). 번역을 입력과 같은 모양으로 저장해야
+ *  아무것도 안 고치고 다시 저장했을 때 「영어만 바뀌었다」로 잘못 보고 원문을 역번역으로 덮지 않는다. limits: normalize 가 없을 때 칸별 최대 길이 */
+export async function applyAutoTranslation(env, prev, value, { fetchImpl, limits = {}, normalize } = {}) {
   const plan = planTranslation(prev, value);
   const out = { ...value };
   const en = {};
@@ -103,7 +105,7 @@ export async function applyAutoTranslation(env, prev, value, { fetchImpl, limits
     const got = await translateFields(env, Object.fromEntries(list.map(f => [f, from[f]])), to, { fetchImpl });
     for (const f of list) {
       drop(to, f);
-      if (got) { side[to][f] = limits[f] ? got[f].slice(0, limits[f]) : got[f]; auto[to].push(f); }
+      if (got) { side[to][f] = normalize ? normalize(f, got[f]) : limits[f] ? got[f].slice(0, limits[f]) : got[f]; auto[to].push(f); }
       else { side[to][f] = ''; failed[to].push(f); }      // 옛 번역은 남기지 않는다
     }
   }

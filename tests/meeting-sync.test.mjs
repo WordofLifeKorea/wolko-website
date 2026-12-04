@@ -149,3 +149,11 @@ test('unsyncMeeting: 같은 출처 공지 · 기도제목만 지운다', async (
   assert.deepEqual(t.read('portal:prayers').map(n => n.id), ['q']);
   assert.deepEqual(await unsyncMeeting(t.env, 'none'), { notices: 0, prayers: 'none' });
 });
+
+test('검토: 영어로만 쓰고 한국어가 자동 번역된 기록은 영어가 원문', () => {
+  const item = rec({ notes: '## 광고\n- 기계 번역', en: { notes: '## Announcements\n- written' }, auto: { en: [], ko: ['notes'] } });
+  assert.equal(meetingBase(item).lang, 'en');
+  const n = buildMeetingNotices(item, { now: NOW });
+  assert.equal(n[0].title, 'Announcements');
+  assert.deepEqual(n[0].tr, { lang: 'ko', title: '광고', text: '- 기계 번역', human: true });
+});
