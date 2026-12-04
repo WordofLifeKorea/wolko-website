@@ -30,8 +30,8 @@ export const DEVOTION_ARCHIVE = [
     },
     // 말하듯이 옮겨 적지 않고, 무엇을 나눴는지 정보로 정리한다(줄마다 "- " 로 시작하면 목록으로 보인다). 확실하지 않은 이름 옆에는 (?)
     intro: {
-      ko: '- 계기: 환규 형제가 만든 영상을 보다가 떠올린 말씀\n- 30년 동안의 복음 사역도, 월코 합류도 계획한 일이 아님 — 돌아보면 하나님이 미리 준비하신 길(엡 2:8–10)\n- 물음: "사무엘이 무엇이기에, 월코 팀이 무엇이기에 주께서 우리를 생각하시나이까?"\n- 하나님이 하신 일 다섯 가지를 나눔',
-      en: '- Prompt: a verse that came to mind while watching the video Hwankyu made\n- Neither 30 years of gospel ministry nor joining WOLKO was planned; looking back, it was a path God prepared (Eph 2:8–10)\n- Question: "What is Samuel, what is the WOLKO team, that You think of us?"\n- Five things God has done',
+      ko: '- 계기: 한 형제가 만든 영상을 보다가 떠올린 말씀\n- 30년 동안의 복음 사역도, 월코 합류도 계획한 일이 아님 — 돌아보면 하나님이 미리 준비하신 길(엡 2:8–10)\n- 물음: "사무엘이 무엇이기에, 월코 팀이 무엇이기에 주께서 우리를 생각하시나이까?"\n- 하나님이 하신 일 다섯 가지를 나눔',
+      en: '- Prompt: a verse that came to mind while watching a video a brother made\n- Neither 30 years of gospel ministry nor joining WOLKO was planned; looking back, it was a path God prepared (Eph 2:8–10)\n- Question: "What is Samuel, what is the WOLKO team, that You think of us?"\n- Five things God has done',
     },
     points: [
       {

@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
   <script src="/wolko-customize.js?v=5" defer></script>
   <script src="/wolko-rail.js?v=59" defer></script>
-  <script src="/devotion-page.js?v=4" defer></script>
+  <script src="/devotion-page.js?v=5" defer></script>
   <meta name="theme-color" content="#004f68">
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
 </head>
@@ -95,8 +95,8 @@
                 <label><span data-t="fVerseRef">본문 말씀</span> <small>(English)</small><input id="eVerseRef" type="text" maxlength="60" autocomplete="off"></label>
                 <label class="dv-grow"><span data-t="fVerseText">말씀 구절 (선택)</span> <small>(English)</small><input id="eVerseText" type="text" maxlength="400" autocomplete="off"></label>
               </div>
-              <label><span data-t="fBody">디보션 내용</span> <small>(English)</small><textarea id="eBody" rows="7" maxlength="5000"></textarea></label>
-              <label><span data-t="fNotes">광고 · 일정 · 할 일 · 기도제목</span> <small>(English)</small><textarea id="eNotes" rows="8" maxlength="5000"></textarea></label>
+              <label><span data-t="fBody">디보션 내용</span> <small>(English)</small><textarea id="eBody" rows="7" maxlength="5000" data-ph="bodyPh"></textarea></label>
+              <label><span data-t="fNotes">광고 · 일정 · 할 일 · 기도제목</span> <small>(English)</small><textarea id="eNotes" rows="8" maxlength="5000" data-ph="notesPh"></textarea></label>
             </div>
             <p class="dv-hint" data-t="hint">디보션 내용이나 광고 · 기도제목 중 하나는 적어 주세요.</p>
             <p class="log-error" id="formError" role="alert"></p>

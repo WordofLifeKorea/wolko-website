@@ -15,7 +15,7 @@
       fDate: '모임 날짜', fSpeaker: '디보션 전한 사람', fTitle: '디보션 제목', fVerseRef: '본문 말씀', fVerseText: '말씀 구절 (선택)', fBody: '디보션 내용', fNotes: '광고 · 일정 · 할 일 · 기도제목',
       verseRefPh: '예: 시편 144:3', bodyPh: '- 요점을 줄마다 "- " 로 시작해 적으면 목록으로 보여요.', notesPh: '## 일정\n- 12/9(화) 캠프 회의\n## 할 일\n- [ ] 포스터 인쇄 — 담당: 지은(?)\n## 기도제목\n- …',
       hint: '디보션 내용이나 광고 · 기도제목 중 하나는 적어 주세요. "## 제목" 은 소제목, "- " 는 목록, "- [ ] " 는 할 일로 보여요. 확실하지 않은 이름 옆에는 (?) 를 붙여 주세요. 영어판은 위의 English 에 적어요.',
-      formLang: '언어', formLangKo: '한국어', formLangEn: 'English', enMissing: '영어판이 아직 없어 한국어로 보여요.',
+      formLang: '언어', formLangKo: '한국어', formLangEn: 'English', enMissing: '영어판이 아직 없어 한국어로 보여요.', koMissing: '한국어판이 아직 없어 영어로 보여요.',
       post: '올리기', save: '저장', posting: '저장하는 중…', cancel: '취소', edit: '수정', del: '삭제', delConfirm: '이 모임 기록을 지울까요?',
       searchPh: '날짜 · 이름 · 말씀 · 내용으로 찾기', filterGroup: '거르기', fAll: '전체', tabDev: '디보션', tabNotes: '광고 · 기도제목', discard: '적던 내용이 지워져요. 닫을까요?',
       empty: '아직 올라온 모임 기록이 없어요.', noMatch: '조건에 맞는 모임 기록이 없어요.', needBody: '디보션 내용이나 모임 기록을 적어 주세요.',
@@ -32,12 +32,12 @@
       fDate: 'Meeting date', fSpeaker: 'Devotion by', fTitle: 'Devotion title', fVerseRef: 'Scripture', fVerseText: 'Verse text (optional)', fBody: 'Devotion', fNotes: 'Announcements · schedule · to-dos · prayer',
       verseRefPh: 'e.g. Psalm 144:3', bodyPh: '- Start each point with "- " to show it as a list.', notesPh: '## Schedule\n- Tue 12/9 camp meeting\n## To-do\n- [ ] Print posters — Jieun(?)\n## Prayer\n- …',
       hint: 'Fill in the devotion or the announcements (or both). "## Title" is a subheading, "- " a list item, "- [ ] " a to-do. Add (?) after a name you are not sure of. Put the Korean version under 한국어.',
-      formLang: 'Language', formLangKo: '한국어', formLangEn: 'English', enMissing: 'No English version yet; showing Korean.',
+      formLang: 'Language', formLangKo: '한국어', formLangEn: 'English', enMissing: 'No English version yet; showing Korean.', koMissing: 'No Korean version yet; showing English.',
       post: 'Post', save: 'Save', posting: 'Saving…', cancel: 'Cancel', edit: 'Edit', del: 'Delete', delConfirm: 'Delete these meeting notes?',
       searchPh: 'Search by date, name, scripture or text', filterGroup: 'Filter', fAll: 'All', tabDev: 'Devotions', tabNotes: 'Announcements · prayer', discard: 'What you typed will be lost. Close the form?',
       empty: 'No meeting notes yet.', noMatch: 'No meeting notes match.', needBody: 'Please fill in the devotion or the meeting notes.',
       sessionEnd: 'Your session ended. Please sign in again.', failed: 'Could not load.',
-      devotion: 'Devotion', meeting: 'Announcements · prayer', edited: 'edited',
+      devotion: 'Devotion', meeting: 'Announcements · Prayer', edited: 'edited',
       weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], date: function (y, m, d, w) { return w + ', ' + new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); },
       year: function (y) { return String(y); }, month: function (y, m) { return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }); },
     },
@@ -83,9 +83,13 @@
     return out.join('');
   }
   /** 올린 기록의 칸 — 화면이 영어면 영어판(en), 없으면 한국어 */
-  function P(p, key) { return lang === 'en' && p.en && p.en[key] ? p.en[key] : (p[key] || ''); }
-  /** 영어 화면인데 이 칸에 영어판이 없는지 */
-  function missingEn(p, keys) { return lang === 'en' && keys.some(function (k) { return p[k] && !(p.en && p.en[k]); }); }
+  function P(p, key) { var en = p.en && p.en[key]; return (lang === 'en' ? en || p[key] : p[key] || en) || ''; }   // 한쪽 언어로만 쓴 기록도 비어 보이지 않게 다른 쪽으로
+  /** 화면 언어로 쓴 판이 없어 다른 언어로 보이는지 → 안내 문구 키 */
+  function missingNote(p, keys) {
+    var has = function (k) { return lang === 'en' ? p.en && p.en[k] : p[k]; }, other = function (k) { return lang === 'en' ? p[k] : p.en && p.en[k]; };
+    return keys.some(other) && !keys.some(has) ? (lang === 'en' ? 'enMissing' : 'koMissing') : '';
+  }
+  function noteHtml(key) { return key ? '<p class="dv-note">' + esc(t(key)) + '</p>' : ''; }
 
   /** 정리본의 { ko, en } 에서 화면 언어 쪽 */
   function L(v) { return v && typeof v === 'object' ? (v[lang] || v.ko || v.en || '') : (v || ''); }
@@ -128,7 +132,7 @@
     if (r.note) h += '<p class="dv-note">' + esc(L(r.note)) + '</p>';
     return h;
   }
-  var DEV_KEYS = ['title', 'speaker', 'verseRef', 'verseText', 'body'];
+  var DEV_KEYS = ['title', 'verseText', 'body'];   // 말씀 장절 · 전한 사람은 두 언어가 같아서 영어 칸을 비워 두는 일이 많다
   function postHasDev(p) { return !!(P(p, 'body') || P(p, 'verseRef') || P(p, 'verseText')); }
   function postHasNotes(p) { return !!P(p, 'notes'); }
   function ownButtons(p) {
@@ -140,12 +144,12 @@
   /** 올린 기록의 디보션 부분 */
   function postDevotion(p) {
     var speaker = P(p, 'speaker'), title = P(p, 'title');
-    return (missingEn(p, DEV_KEYS) ? '<p class="dv-note">' + esc(t('enMissing')) + '</p>' : '')
+    return noteHtml(missingNote(p, DEV_KEYS))
       + (title || speaker ? '<p class="dv-ptitle dv-ptitle-lead">' + esc(title) + (speaker ? '<span class="dv-speaker-inline">' + esc(speaker) + '</span>' : '') + '</p>' : '')
       + verseHtml(P(p, 'verseRef'), P(p, 'verseText')) + rich(P(p, 'body'));
   }
   /** 올린 기록의 광고 · 기도제목 부분 */
-  function postNotes(p) { return (missingEn(p, ['notes']) ? '<p class="dv-note">' + esc(t('enMissing')) + '</p>' : '') + rich(P(p, 'notes')); }
+  function postNotes(p) { return noteHtml(missingNote(p, ['notes'])) + rich(P(p, 'notes')); }
 
   function applyText() {
     document.documentElement.lang = lang;
@@ -178,12 +182,12 @@
       g.posts.filter(postHasNotes).forEach(function (p) { P(p, 'notes').split('\n').forEach(function (l) { var m = /^\s*#{1,3}\s+(.+)$/.exec(l); if (m && heads.indexOf(m[1].trim()) < 0) heads.push(m[1].trim()); }); });
       titles = heads.slice(0, 4);
     }
-    var kinds = [showDev ? t('devotion') : '', showNotes ? t('meeting') : ''].filter(Boolean).join(' · ');
+    var kinds = [showDev ? t('devotion') : '', showNotes ? t('meeting') : ''].filter(Boolean).join(' / ');   // 이름 안에 「·」가 있어 「/」로 잇는다
     var body = '';
     if (showDev) {
       body += '<div class="dv-part"><h4 class="dv-label">' + esc(t('devotion')) + '</h4>'
         + g.records.map(recordBody).join('<hr class="dv-sep">')
-        + g.posts.filter(postHasDev).map(function (p) { return (g.records.length ? '<hr class="dv-sep">' : '') + postDevotion(p) + (showNotes && postHasNotes(p) ? '' : ownButtons(p)); }).join('')
+        + g.posts.filter(postHasDev).map(function (p, k) { return (g.records.length || k ? '<hr class="dv-sep">' : '') + postDevotion(p) + (showNotes && postHasNotes(p) ? '' : ownButtons(p)); }).join('')
         + '</div>';
     }
     if (showNotes) {
@@ -202,7 +206,7 @@
   function render() {
     applyText();
     $('listTitle').textContent = loadError ? t('listTitleBare') : t('listTitle', groupsOf(data.devotions).length);
-    document.querySelectorAll('.dv-filter button').forEach(function (b) { var on = b.dataset.filter === filter; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    document.querySelectorAll('.dv-filter button[data-filter]').forEach(function (b) { var on = b.dataset.filter === filter; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     var q = query.trim().toLowerCase();
     var groups = groupsOf(data.devotions.filter(function (x) { return !q || haystack(x).indexOf(q) >= 0; }))
       .filter(function (g) { return filter === 'devotion' ? groupHasDev(g) : filter === 'notes' ? groupHasNotes(g) : true; });
@@ -288,7 +292,7 @@
   // 펼침 상태 기억 — 찾는 중에 저절로 펼친 것은 기억하지 않는다
   document.addEventListener('toggle', function (e) { var d = e.target; if (d && d.classList && d.classList.contains('dv-item') && openIds && !query.trim()) { if (d.open) openIds[d.dataset.date] = 1; else delete openIds[d.dataset.date]; } }, true);
   document.addEventListener('click', async function (e) {
-    var f = e.target.closest && e.target.closest('.dv-filter button');
+    var f = e.target.closest && e.target.closest('.dv-filter button[data-filter]');   // 양식의 언어 탭(.dv-formlang)도 같은 모양이라 data-filter 로 가른다
     if (f) { filter = f.dataset.filter; render(); return; }
     var fl = e.target.closest && e.target.closest('.dv-formlang button');
     if (fl) { formLang = fl.dataset.flang; applyText(); return; }
