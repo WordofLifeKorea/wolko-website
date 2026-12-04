@@ -150,3 +150,9 @@ html body .dv-wrap :is(.dv-title, .dv-num, .dv-ptitle, .dv-closing, .dv-form-tit
 .dv-other-head { margin: 0 0 12px; color: #5f7681; font: 700 12.5px/1.5 var(--dv-sans); }
 .dv-trhint { margin: 10px 0 0; }
 .dv-sync-note { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--ws-radius-sm, 8px); background: #fff4e5; color: #7a4210; font-size: 13px; line-height: 1.5; }
+
+/* 줄 바꿈: 한글은 띄어쓰기에서만 나누고(keep-all), 마지막 줄에 한두 글자만 남지 않게 줄 길이를 고르게(text-wrap: pretty).
+   너무 긴 낱말(링크 등)만 칸 안에서 끊는다. 괄호가 갈리지 않게 하는 것은 devotion-page.js 의 glue() */
+.dv-wrap .dv-body { word-break: keep-all; overflow-wrap: break-word; line-break: strict; text-wrap: pretty; }
+.dv-wrap .dv-body a { overflow-wrap: anywhere; }
+.dv-wrap .dv-when { white-space: nowrap; }   /* 굵은 날짜 「12/9(화)」 는 한 줄에 */

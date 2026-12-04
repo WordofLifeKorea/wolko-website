@@ -47,7 +47,8 @@ test('정리본: 두 언어가 다 있고, 칸 이름이 화면이 아는 것뿐
   for (const r of DEVOTION_ARCHIVE) {
     assert.match(r.id, /^meeting-\d{4}-\d{2}-\d{2}$/); assert.ok(!ids.has(r.id), `겹친 id ${r.id}`); ids.add(r.id);
     assert.equal(r.id, 'meeting-' + r.date);
-    ['speaker', 'title', 'intro', 'closing', 'note'].forEach(k => both(r[k], `${r.id}.${k}`));
+    ['speaker', 'title', 'closing', 'note'].forEach(k => both(r[k], `${r.id}.${k}`));
+    if (r.intro) both(r.intro, `${r.id}.intro`);   // 도입 요약은 선택
     both(r.verse.ref, `${r.id}.verse.ref`); both(r.verse.text, `${r.id}.verse.text`);
     r.points.forEach((p, i) => { both(p.title, `${r.id}.points[${i}].title`); both(p.refs, `${r.id}.points[${i}].refs`); both(p.text, `${r.id}.points[${i}].text`); });
     assert.deepEqual(Object.keys(r).filter(k => !['id', 'date', 'speaker', 'title', 'verse', 'intro', 'points', 'closing', 'note'].includes(k)), [], `${r.id} 에 디보션 말고 다른 칸이 있다`);
@@ -169,7 +170,7 @@ test('화면: 날짜별 한 칸(연도 · 월), 거르기는 전체 · 디보션
 
 test('정리본은 말하듯이가 아니라 정보로 정리한다(해요체로 끝나지 않는다)', () => {
   for (const r of DEVOTION_ARCHIVE) {
-    const texts = [r.intro, r.closing, ...r.points.map(p => p.text)].map(v => v.ko);
+    const texts = [r.intro, r.closing, ...r.points.map(p => p.text)].filter(Boolean).map(v => v.ko);
     for (const tx of texts) assert.doesNotMatch(tx, /(어요|에요|예요|해요)[.\s]*$/m, `해요체 문장: ${tx.slice(0, 30)}`);
   }
 });

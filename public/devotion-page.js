@@ -57,12 +57,24 @@
   }
   /** 줄 맨 앞이 날짜 꼴(12/9, 12/9(화), 12월 9일)이면 그 부분만 굵게 — 광고 · 일정 칸에서만 */
   var DATE_LEAD = /^(\d{1,2}\/\d{1,2}(\([^)]{1,3}\))?|\d{1,2}월\s?\d{1,2}일(\([^)]{1,3}\))?)/;
-  function dateLead(s) { var m = DATE_LEAD.exec(s); return m ? '<b class="dv-when">' + esc(m[0]) + '</b>' + linkify(esc(s.slice(m[0].length))) : linkify(esc(s)); }
+  function dateLead(s) { var m = DATE_LEAD.exec(s); return m ? '<b class="dv-when">' + esc(m[0]) + '</b>' + glue(linkify(esc(s.slice(m[0].length)))) : glue(linkify(esc(s))); }   // 굵은 날짜(12/9(화))는 한 덩어리라 그대로
+  /** 괄호가 앞뒤 글자와 떨어져 줄이 바뀌지 않게 — "(" 바로 뒤 · ")" 바로 앞, 글자에 붙은 괄호의 바깥쪽에 줄 바꿈 금지 문자(U+2060)를 넣는다.
+      예: "금(12/3–12/4)에" 가 "…12/4)" ⏎ "에" 로, "파티 (저녁:" 이 "파티 (" ⏎ "저녁:" 으로 갈리지 않는다. 태그와 링크 글자는 건드리지 않는다 */
+  var WJ = '\u2060';
+  function glue(html) {
+    var inA = false;
+    return html.split(/(<[^>]+>)/).map(function (part) {
+      if (part.charAt(0) === '<') { if (/^<a[\s>]/i.test(part)) inA = true; else if (/^<\/a>/i.test(part)) inA = false; return part; }
+      if (inA) return part;
+      return part.replace(/([^\s])([(\uFF08\[])/g, '$1' + WJ + '$2').replace(/([(\uFF08\[])(?=\S)/g, '$1' + WJ)
+        .replace(/([^\s])([)\uFF09\]])/g, '$1' + WJ + '$2').replace(/([)\uFF09\]])(?=[^\s])/g, '$1' + WJ);
+    }).join('');
+  }
   /** 정리한 글 — "## 소제목", "- 목록"(· ● 도), "- [ ] 할 일"(완료는 "- [x] "), 그 밖의 줄은 문단(빈 줄로 나눔)
       줄 앞 들여쓰기를 살린다: 들여 쓴 목록은 한 단계 안쪽 항목, 목록 아래 들여 쓴 글(번역 줄 등)은 바로 위 항목에 붙는다 */
   var SUB_RE = /^\s*(?:#{1,3}|■)\s+(.+)$/;   // 소제목 줄: "## 일정" 이나 붙여 넣은 "■ 일정"
   function rich(text, opts) {
-    var out = [], list = null, para = [], item = opts && opts.dates ? dateLead : function (s) { return linkify(esc(s)); };
+    var out = [], list = null, para = [], item = opts && opts.dates ? dateLead : function (s) { return glue(linkify(esc(s))); };
     function indentOf(raw) { return Math.min(4, Math.ceil(/^ */.exec(raw)[0].length / 2)); }   // 줄 앞 빈칸 두 칸마다 한 단계(4단계까지)
     function indCls(level) { return level ? ' dv-ind' + level : ''; }
     // 문단: 들여 쓰지 않은 줄끼리는 <br> 로, 들여 쓴 줄은 한 줄짜리 칸(앞뒤에 <br> 을 붙이면 빈 줄이 생긴다)
@@ -88,11 +100,11 @@
       }
       if ((m = /^\s*[-*•·●○◦▪‣⁃–]\s+(.+)$/.exec(line))) { addItem('dv-ul', level, item(m[1])); return; }
       if (list && level) {   // 목록 항목 아래 들여 쓴 줄 → 그 항목 안의 다음 줄
-        var last = list.items[list.items.length - 1], html = '<span class="dv-line">' + linkify(esc(line.trim())) + '</span>';
+        var last = list.items[list.items.length - 1], html = '<span class="dv-line">' + glue(linkify(esc(line.trim()))) + '</span>';
         if (list.cls === 'dv-todo') last.html = last.html.replace(/<\/span>$/, html + '</span>'); else last.html += html;
         return;
       }
-      flushList(); para.push({ level: level, html: linkify(esc(line.trim())) });
+      flushList(); para.push({ level: level, html: glue(linkify(esc(line.trim()))) });
     });
     flushPara(); flushList();
     return out.join('');

@@ -49,11 +49,21 @@ test('한/영: 다른 언어 상자 · 자동 번역 표시 · 번역 중 · 첫
 });
 
 test('불러오는 버전 · 디자인 규칙 · 칸 제목 글꼴', () => {
-  assert.match(PAGE, /devotion-page\.css\?v=10/);
-  assert.match(PAGE, /devotion-page\.js\?v=10/);
+  assert.match(PAGE, /devotion-page\.css\?v=11/);
+  assert.match(PAGE, /devotion-page\.js\?v=11/);
   assert.doesNotMatch(CSS, /border-left\s*:/);
   assert.doesNotMatch(CSS, /inset/);
   assert.match(CSS, /@container/);
   assert.match(CSS, /GmarketSansBold\.woff/);
   assert.match(CSS, /\.dv-sec-h\s*\{[^}]*GmarketSans/);
+});
+
+test('줄 바꿈: 괄호는 앞뒤 글자와 붙여 두고(U+2060), 한글은 띄어쓰기에서만 · 짧은 마지막 줄 피하기', () => {
+  const js = readFileSync(new URL('../public/devotion-page.js', import.meta.url), 'utf8');
+  const glue = new Function(js.slice(js.indexOf("  var WJ = '"), js.indexOf('  /** 정리한 글 — ')) + '; return glue;')();
+  const W = '⁠';
+  assert.equal(glue('금(12/3–12/4)에'), `금${W}(${W}12/3–12/4${W})${W}에`, '닫는 괄호 뒤 「에」가 혼자 내려가지 않는다');
+  assert.equal(glue('파티 (저녁: 준비)'), `파티 (${W}저녁: 준비${W})`, '여는 괄호 뒤에서 갈리지 않는다(앞 띄어쓰기에서는 나눌 수 있다)');
+  assert.equal(glue('<a href="https://x.org/a(b)">https://x.org/a(b)</a> (c)'), `<a href="https://x.org/a(b)">https://x.org/a(b)</a> (${W}c${W})`, '태그 · 링크 글자는 그대로');
+  assert.match(CSS, /\.dv-wrap \.dv-body \{[^}]*word-break: keep-all;[^}]*text-wrap: pretty;/);
 });
