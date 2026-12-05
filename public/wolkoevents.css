@@ -3,7 +3,7 @@
 .events-eyebrow { margin: 0 0 10px; color: #a5482d; font-size: 11px; font-weight: 700; letter-spacing: .16em; }
 .events-heading h1 { margin: 0; color: #39271f; font-size: clamp(26px, 4vw, 34px); letter-spacing: -.04em; }
 .events-description { margin: 10px 0 0; color: #76685f; font-size: 14px; line-height: 1.7; word-break: keep-all; }
-.events-invitation { display: inline-flex; align-items: center; gap: 12px; flex-shrink: 0; color: #8d432d; font-size: 13px; font-weight: 600; text-decoration: none; }
+.events-invitation { display: inline-flex; align-items: center; gap: 12px; flex-shrink: 0; color: #8d432d; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .events-wrap .table-section { border: 1px solid #e7e1db; border-radius: var(--ws-radius-sm, 8px); overflow: hidden; box-shadow: none; }
 .events-wrap .events-toolbar { display: flex; flex-wrap: wrap; gap: 20px; padding: 22px 24px; border-bottom: 1px solid #ede8e3; }
 .events-list-title { margin: 0; color: #39271f; font-size: 17px; font-weight: 600; }

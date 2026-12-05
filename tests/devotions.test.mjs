@@ -369,3 +369,14 @@ test('화면에서 복사해 온 줄 바꿈 금지 문자(U+2060)는 저장하�
   assert.equal(r.value.title, '제목(1)');
   assert.equal(r.value.notes, '- 금(12/3)에');
 });
+
+test('뒤에서 다시 번역: 두 기록을 채워도 기도제목은 한 번에 쓴다(같은 키 1초에 한 번)', async () => {
+  const store = new Map(), written = [];
+  const env = { ADMIN_PASSWORD: 'x', CAMP_KV: { async get(k, t) { const v = store.get(k); return v == null ? null : (t === 'json' ? JSON.parse(v) : v); }, async put(k, v) { if (written.includes(k)) throw new Error('429'); written.push(k); store.set(k, v); } } };
+  const mk = id => ({ id, date: '2026-12-03', notes: '## 기도제목\n- ' + id, campus: 'wolko', createdAt: '2026-12-04T05:00:00Z', trPending: ['notes'] });
+  store.set(DEVOTIONS_KEY, JSON.stringify([mk('a'), mk('b')]));
+  const fetchImpl = async () => new Response(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ notes: '## Prayer\n- x' }) }] }), { status: 200 });
+  await retryPendingDevotions(env, { now: Date.parse('2026-12-04T06:00:00Z'), fetchImpl });
+  const prayers = JSON.parse(store.get('portal:prayers') || '[]');
+  assert.deepEqual(prayers.map(p => p.source.devotionId).sort(), ['a', 'b']);
+});

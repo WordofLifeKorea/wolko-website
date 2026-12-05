@@ -125,3 +125,66 @@ test('일정 읽기 실패는 캐시하지 않는다 — 다음 요청에서 다
   await campCapacityFor({ ASSETS: assets }, req, UNITY);
   assert.equal(assets.calls.length, 1, '성공한 목록은 캐시해서 다시 읽지 않는다');
 });
+
+test('명단 추후 제출 단체도 정원과 예비가 모두 차면 마감으로 거절된다 (연합캠프 · 제주 영어캠프)', async () => {
+  const full = await register({ registrationType: 'group', groupCount: 30, participants: [] }, { seed: { [`camp:${UNITY}:submissions`]: '80' } });
+  assert.equal(full.response.status, 409, JSON.stringify(full.body));
+  assert.match(full.body.error, /마감/);
+  assert.equal(full.regs.length, 0);
+  const jeju = '2027-jeju-english';
+  const jejuFull = await register({ campId: jeju, registrationType: 'group', groupCount: 5, participants: [], participantDetailsDeferred: true }, { seed: { [`camp:${jeju}:submissions`]: '70' } });
+  assert.equal(jejuFull.response.status, 409, JSON.stringify(jejuFull.body));
+  assert.equal(jejuFull.regs.length, 0);
+  // 예비 자리가 하나라도 남아 있으면 지금처럼 받는다(명단이 오기 전이라 0명으로 센다)
+  const open = await register({ registrationType: 'group', groupCount: 30, participants: [] }, { seed: { [`camp:${UNITY}:submissions`]: '79' } });
+  assert.equal(open.response.status, 200, JSON.stringify(open.body));
+  assert.equal(open.regs.length, 1);
+  assert.equal(open.store.get(`camp:${UNITY}:submissions`), '79');
+  // 정원은 넘었지만 예비 자리가 남은 구간(70 ~ 79)은 예비로 받는다
+  const wait = await register({ registrationType: 'group', groupCount: 30, participants: [] }, { seed: { [`camp:${UNITY}:submissions`]: '75' } });
+  assert.equal(wait.response.status, 200, JSON.stringify(wait.body));
+  assert.equal(wait.body.isWaitlist, true);
+  assert.equal(wait.store.get(`camp:${UNITY}:submissions`), '75');
+});
+
+test('신청 유형은 individual · group 만 받는다 — 다른 값으로 성별 정원 검사를 건너뛸 수 없다', async () => {
+  const campId = '2027-wolko-winter';
+  const seed = { [`camp:${campId}:submissions:male`]: '30', [`camp:${campId}:submissions`]: '30' };
+  for (const registrationType of ['x', 'staff', ['group'], '']) {
+    const { response, body, regs } = await register({ campId, registrationType, gender: undefined }, { seed });
+    assert.equal(response.status, 400, `${JSON.stringify(registrationType)} → ${JSON.stringify(body)}`);
+    assert.equal(regs.length, 0);
+  }
+  // 유형을 아예 보내지 않으면 개인 신청으로 받는다
+  const plain = await register({ registrationType: undefined });
+  assert.equal(plain.response.status, 200, JSON.stringify(plain.body));
+  assert.equal(plain.regs[0].registrationType, 'individual');
+});
+
+test('예비 번호는 겹치지 않는다 — 0명으로 세는 명단 추후 제출 단체가 연달아 와도 다음 번호를 받는다', async () => {
+  const seed = { [`camp:${UNITY}:submissions`]: '75' };
+  const group = { registrationType: 'group', groupCount: 30, participants: [] };
+  const first = await register(group, { seed });
+  assert.equal(first.body.waitlistNumber, 6, JSON.stringify(first.body));
+  const seed2 = Object.fromEntries(first.store);
+  const second = await register({ ...group, name: '두 번째 단체', phone: '01099998888' }, { seed: seed2 });
+  assert.equal(second.body.waitlistNumber, 7, JSON.stringify(second.body));
+  const third = await register({ name: '개인 캠퍼', phone: '01077776666' }, { seed: Object.fromEntries(second.store) });
+  assert.equal(third.body.waitlistNumber, 8, JSON.stringify(third.body));
+  assert.equal(third.regs.filter(r => r.waitlistNumber === 8).length, 1);
+  // 인원으로 세면 7번(76명째)이지만 8번까지 이미 줬으므로 9번
+  const fourth = await register({ name: '개인 둘', phone: '01055554444' }, { seed: Object.fromEntries(third.store) });
+  assert.equal(fourth.body.waitlistNumber, 9);
+});
+
+test('성별 정원 캠프는 예비 번호를 남녀 따로 준다 — 남학생 예비가 여학생 번호를 밀지 않는다', async () => {
+  const campId = '2027-wolko-winter';
+  const seed = { [`camp:${campId}:submissions`]: '50', [`camp:${campId}:submissions:male`]: '25', [`camp:${campId}:submissions:female`]: '25' };
+  const base = { campId, birthDate: '2013-05-05' };
+  const boy = await register({ ...base, gender: 'male' }, { seed });
+  assert.equal(boy.response.status, 200, JSON.stringify(boy.body));
+  assert.equal(boy.body.waitlistNumber, 1);
+  const girl = await register({ ...base, gender: 'female', name: '여학생', phone: '01033332222' }, { seed: Object.fromEntries(boy.store) });
+  assert.equal(girl.response.status, 200, JSON.stringify(girl.body));
+  assert.equal(girl.body.waitlistNumber, 1);
+});

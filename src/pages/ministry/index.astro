@@ -6,7 +6,7 @@ import PageHero from '../../components/PageHero.astro';
 const ministries = [
   {
     id: 'camp-ministry', num: '01', href: '/camp', label: 'CAMP MINISTRY',
-    img: '/images/heroes/camphero.jpg', pos: '50% 50%',
+    img: '/images/heroes/ministry-camp-worship-2025.jpg', pos: '45% 62%',
     ko: '캠프 사역', en: 'Camp Ministry',
     leadKo: '한 번의 캠프가 평생을 바꾸는 경험이 됩니다.', leadEn: 'One camp can become a life-changing experience.',
     descKo: '말씀을 통해 삶의 방향을 다시 세우고, 훈련된 리더와 공동체 안에서 자신을 돌아보며 복음 안에서 새로운 비전과 기쁨을 경험하도록 돕습니다. 단순한 행사로 끝나지 않고, 복음 전도와 제자훈련을 통해 삶의 변화를 목표로 합니다.',
@@ -97,7 +97,7 @@ const ministries = [
           <span class="wl-en">From life-changing camps to everyday discipleship and in-depth Bible training, WOLKO connects the next generation with the Gospel.</span>
         </p>
         <div class="ph-actions">
-          <a class="ph-cta" href="#ministry-overview"><span class="wl-ko">사역 한눈에 보기</span><span class="wl-en">Explore the Ministries</span><svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M8 2v11M4 9l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></a>
+          <a class="ph-cta" href="#ministry-overview"><span class="wl-ko">사역 한눈에 보기</span><span class="wl-en">Explore the Ministries</span></a>
         </div>
       </Fragment>
     </PageHero>
@@ -156,7 +156,6 @@ const ministries = [
             </dl>
             <a class="mh-chapter-link" href={m.href}>
               <span class="wl-ko">{m.linkKo}</span><span class="wl-en">{m.linkEn}</span>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
             </a>
           </div>
         </div>
@@ -172,7 +171,6 @@ const ministries = [
         <div class="mh-closing-actions">
           <a class="mh-btn mh-btn-primary" href="/contact">
             <span class="wl-ko">문의하기</span><span class="wl-en">Contact Us</span>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
           </a>
           <a class="mh-btn mh-btn-secondary" href="/about">
             <span class="wl-ko">월코 소개</span><span class="wl-en">About WOLKO</span>
@@ -183,6 +181,9 @@ const ministries = [
   </div>
 
   <script is:inline>
+    // 아이폰 사파리는 터치 이벤트를 듣는 곳이 있어야 :active(누르는 순간 모양)를 보여 준다 — 빈 리스너 하나로 켠다.
+    document.addEventListener('touchstart', function () {}, { passive: true });
+
     // 사역 페이지 움직임: 스크롤하면 사진은 살짝 당겨지며 자리 잡고, 글은 아래에서 차례로 떠오른다.
     // 움직임 줄이기 설정이거나 IntersectionObserver 가 없으면 아무것도 하지 않는다 — 처음부터 그대로 다 보인다.
     (function () {
@@ -232,11 +233,28 @@ const ministries = [
     .mh-intro-inner { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 80px; align-items: end; }
     .mh-intro h2, .mh-closing h2 { margin-top: 20px; font-family: var(--ff-serif); font-size: clamp(32px, 3.4vw, 46px); font-weight: 700; line-height: 1.22; letter-spacing: -.03em; color: var(--mh-navy); }
     .mh-intro-copy { color: #3e535d; font-size: 18px; line-height: 1.85; }
-    .mh-jump { margin-top: 36px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 2px solid var(--mh-navy); }
-    .mh-jump a { padding: 16px 12px 4px 0; display: flex; flex-direction: column; gap: 6px; color: var(--mh-ink); text-decoration: none; }
-    .mh-jump-num { font-family: var(--ff-serif); font-size: 13px; color: var(--mh-deep); }
-    .mh-jump-name { font-size: 16px; font-weight: 700; transition: color .2s; }
-    .mh-jump a:hover .mh-jump-name { color: var(--mh-deep); text-decoration: underline; text-underline-offset: 4px; }
+    /* 바로가기 네 칸 — 화살표 없이도 누를 수 있는 것으로 보이게 칸마다 고른 테두리 상자(AGENTS.md: 1px · 8px 모서리 · 올리면 바탕).
+       두 겹 그림자와 위아래 명암으로 카드가 바닥에서 살짝 떠 보이게 하고, 올리면 3px 떠오르며 그림자가 깊어지고, 누르는 순간 살짝 눌린다. */
+    .mh-jump { margin-top: 36px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .mh-jump a {
+      position: relative; padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 8px;
+      border: 1px solid #d3dde2; border-radius: var(--ws-radius-sm, 8px);
+      background: linear-gradient(180deg, #fff 0%, #f7fafb 100%);   /* 위는 밝고 아래로 아주 옅게 — 빛을 받은 면처럼 */
+      box-shadow: 0 1px 2px rgba(11, 36, 48, .06), 0 6px 16px -8px rgba(11, 36, 48, .18), inset 0 1px 0 #fff;
+      color: var(--mh-ink); text-decoration: none;
+      transition: background-color .25s, border-color .25s, box-shadow .25s, transform .25s cubic-bezier(.2, .7, .2, 1);
+    }
+    .mh-jump-num { font-family: var(--ff-serif); font-size: 13px; font-weight: 700; letter-spacing: .04em; color: var(--mh-muted); font-variant-numeric: tabular-nums; transition: color .25s; }
+    .mh-jump-name { font-size: 16px; font-weight: 700; letter-spacing: -.01em; line-height: 1.35; transition: color .25s; }
+    @media (hover: hover) {   /* 휴대폰은 누른 뒤에도 :hover 가 남으므로 마우스 기기에서만 */
+      .mh-jump a:hover {
+        border-color: var(--mh-deep); background: linear-gradient(180deg, #fff 0%, var(--mh-soft) 100%);
+        box-shadow: 0 2px 4px rgba(11, 36, 48, .06), 0 16px 32px -14px rgba(0, 79, 104, .45), inset 0 1px 0 #fff; transform: translateY(-3px);
+      }
+      .mh-jump a:hover .mh-jump-num, .mh-jump a:hover .mh-jump-name { color: var(--mh-deep); }
+    }
+    .mh-jump a:active { transform: translateY(0) scale(.98); background: var(--mh-fill); border-color: var(--mh-deep); box-shadow: 0 1px 2px rgba(11, 36, 48, .08), inset 0 1px 3px rgba(11, 36, 48, .08); transition-duration: .08s; }
+    .mh-jump a:focus-visible { outline: 2px solid var(--mh-deep); outline-offset: 2px; }
 
     /* 사역 한 꼭지 — 큰 사진 + 글, 꼭지마다 좌우가 바뀐다 */
     .mh-chapter { padding: 72px 0; scroll-margin-top: 40px; }
@@ -273,7 +291,7 @@ const ministries = [
     .mh-closing .mh-eyebrow { color: rgba(255,255,255,.78); }
     .mh-closing h2 { color: #fff; font-size: clamp(28px, 3vw, 40px); line-height: 1.25; }
     .mh-closing-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-    .mh-btn { height: 52px; padding: 0 24px; display: inline-flex; align-items: center; justify-content: space-between; gap: 12px; border-radius: 2px; font-size: 15px; font-weight: 700; text-decoration: none; transition: background-color .2s, gap .25s; }
+    .mh-btn { height: 52px; padding: 0 24px; display: inline-flex; align-items: center; justify-content: center; gap: 12px; border-radius: 2px; font-size: 15px; font-weight: 700; text-decoration: none; transition: background-color .2s, gap .25s; }
     .mh-btn-primary { background: #fff; color: var(--mh-deep); }
     .mh-btn-primary:hover { background: #e8f1f4; color: var(--mh-deep); gap: 16px; }
     .mh-btn-secondary { border: 1px solid rgba(255,255,255,.55); color: #fff; }
@@ -288,6 +306,11 @@ const ministries = [
     .mh-chapter-media.mh-rv.is-in img { transform: none; }
     .mh-chapter-media.mh-rv.is-in:hover img { transform: scale(1.03); }
 
+    /* 네 칸이 한 줄인데 화면이 좁은 구간(981~1100px): 영어 'Discipleship' 같은 긴 낱말이 칸 여백을 넘지 않게 */
+    @media (min-width: 981px) and (max-width: 1100px) {
+      .mh-jump a { padding-inline: 12px; }
+      .mh-jump-name { font-size: 15px; }
+    }
     @media (max-width: 980px) {
       .mh-intro-inner { grid-template-columns: 1fr; gap: 28px; align-items: start; }
       .mh-chapter-inner, .mh-chapter--flip .mh-chapter-inner { flex-direction: column; gap: 32px; }
@@ -299,8 +322,8 @@ const ministries = [
       .mh-shell { width: calc(100% - 40px); }
       .mh-intro { padding: 72px 0 56px; }
       .mh-intro-copy { font-size: 15.5px; }
-      .mh-jump { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .mh-jump a { padding-bottom: 12px; border-bottom: 1px solid var(--mh-line); }
+      .mh-jump { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .mh-jump a { padding: 16px 16px 14px; gap: 6px; }
       .mh-jump-name { font-size: 15px; }
       .mh-chapter { padding: 52px 0; }
       .mh-chapter-inner, .mh-chapter--flip .mh-chapter-inner { gap: 24px; }
@@ -308,7 +331,7 @@ const ministries = [
       .mh-chapter-lead { font-size: 17px; }
       .mh-chapter-desc { font-size: 15px; }
       .mh-facts { grid-template-columns: 1fr; gap: 14px; }
-      .mh-chapter-link { align-self: stretch; justify-content: space-between; }
+      .mh-chapter-link { align-self: stretch; justify-content: center; }
       .mh-closing { padding: 64px 0; }
       .mh-closing-actions { width: 100%; flex-direction: column; }
       .mh-btn { width: 100%; }
@@ -317,7 +340,8 @@ const ministries = [
       .mh-chapter-media:hover img { transform: none; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .mh-chapter-media img, .mh-chapter-link, .mh-btn { transition: none; }
+      .mh-chapter-media img, .mh-chapter-link, .mh-btn, .mh-jump a, .mh-jump-num, .mh-jump-name { transition: none; }
+      .mh-jump a:hover, .mh-jump a:active { transform: none; }
     }
   </style>
 </BaseLayout>

@@ -168,15 +168,13 @@ const missionWorks = [
   .mission-statement { max-width:900px; margin:20px 0 0; font-family:var(--ff-serif); font-size:clamp(24px, 2.6vw, 36px); font-weight:700; line-height:1.45; letter-spacing:-0.025em; color:#fff; word-break:keep-all; }
   .vm-mission-lead { margin:48px 0 0; font-size:15px; font-weight:600; color:rgba(255,255,255,0.62); }
   .vm-works { list-style:none; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:0 28px; margin:16px 0 0; padding:0; }
-  .vm-work { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"photo photo" "num arrow" "name name" "role role"; gap:10px 12px; height:100%; padding:0 0 26px; color:#fff; text-decoration:none; transition:border-color .2s; }
+  .vm-work { display:grid; grid-template-columns:minmax(0,1fr); grid-template-areas:"photo" "num" "name" "role"; gap:10px 12px; height:100%; padding:0 0 26px; color:#fff; text-decoration:none; transition:border-color .2s; }
   .vm-work-photo { grid-area:photo; display:block; aspect-ratio:4 / 3; overflow:hidden; margin-bottom:10px; background:#0b2430; border-bottom:2px solid rgba(243,220,166,0.55); transition:border-color .2s; }
   .vm-work-photo img { display:block; width:100%; height:100%; object-fit:cover; transition:transform .6s cubic-bezier(.2,.7,.2,1); }
   .vm-work:hover .vm-work-photo { border-bottom-color:#f3dca6; }
   .vm-work:hover .vm-work-photo img { transform:scale(1.04); }
   .vm-work:focus-visible { outline:2px solid var(--blue-light); outline-offset:4px; }
   .vm-work-num { grid-area:num; font-size:13px; font-weight:700; letter-spacing:.08em; color:#f3dca6; }
-  .vm-work-arrow { grid-area:arrow; width:16px; height:16px; color:rgba(255,255,255,0.55); transition:transform .2s, color .2s; }
-  .vm-work:hover .vm-work-arrow { transform:translateX(4px); color:#f3dca6; }
   .vm-work-name { grid-area:name; font-family:var(--ff-serif); font-size:22px; font-weight:700; letter-spacing:-0.02em; }
   .vm-work-role { grid-area:role; font-size:15px; line-height:1.6; color:rgba(255,255,255,0.72); word-break:keep-all; }
 
@@ -248,7 +246,7 @@ const missionWorks = [
     .mission-statement { font-size:21px; margin-top:14px; }
     .vm-mission-lead { margin-top:32px; font-size:14px; }
     .vm-works { grid-template-columns:1fr; }
-    .vm-work { grid-template-columns:104px minmax(0,1fr) auto; grid-template-areas:"photo num arrow" "photo name name" "photo role role"; gap:4px 16px; align-items:start; padding:16px 0; border-top:1px solid rgba(255,255,255,0.14); }
+    .vm-work { grid-template-columns:104px minmax(0,1fr); grid-template-areas:"photo num" "photo name" "photo role"; gap:4px 16px; align-items:start; padding:16px 0; border-top:1px solid rgba(255,255,255,0.14); }
     .vm-work-photo { width:104px; aspect-ratio:1; margin:0; border-bottom-width:0; }
     .vm-work-name { font-size:19px; }
     .vm-work-role { font-size:14px; }
@@ -289,7 +287,6 @@ const missionWorks = [
     <div class="ph-actions">
       <a href="/ministry" class="ph-cta">
         <span class="wl-ko">사역 살펴보기</span><span class="wl-en">Explore Our Ministry</span>
-        <svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M2 8h11M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg>
       </a>
     </div>
   </Fragment>
@@ -468,7 +465,6 @@ const missionWorks = [
             <span class="vm-work-num">{String(i + 1).padStart(2, '0')}</span>
             <span class="vm-work-name"><span class="wl-ko">{w.ko}</span><span class="wl-en">{w.en}</span></span>
             <span class="vm-work-role"><span class="wl-ko">{w.roleKo}</span><span class="wl-en">{w.roleEn}</span></span>
-            <svg class="vm-work-arrow" aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M2 8h11M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg>
           </a>
         </li>
       ))}

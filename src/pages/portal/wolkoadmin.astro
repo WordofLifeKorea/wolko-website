@@ -146,9 +146,6 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
             <span data-t="rosterPrint">명단 인쇄</span>
           </button>
           <button class="btn-csv" onclick="downloadCsv('camp')">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <path d="M7 1v8M4 6l3 3 3-3M2 11h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
             <span data-t="csvDownload">CSV 다운로드</span>
           </button>
           <button class="btn-print" onclick="openTrashModal()">
@@ -252,9 +249,6 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
             <span data-t="editMode">수정 모드</span>
           </button>
           <button class="btn-csv" onclick="downloadCsv('staff')" style="background:rgba(13,148,136,0.08);color:#0d9488;border-color:rgba(13,148,136,0.2);">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <path d="M7 1v8M4 6l3 3 3-3M2 11h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
             <span data-t="csvDownload">CSV 다운로드</span>
           </button>
         </div>

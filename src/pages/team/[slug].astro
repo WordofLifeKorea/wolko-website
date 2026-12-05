@@ -137,9 +137,9 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
 .mp-back { margin-bottom: 40px; }
 .mp-back a {
   display: inline-flex; align-items: center; gap: 10px;
-  font-size: 13px; font-weight: 600; color: var(--c-muted); text-decoration: none; transition: color .2s, gap .25s;
+  font-size: 13px; font-weight: 600; color: var(--c-muted); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; transition: color .2s;
 }
-.mp-back a:hover { color: var(--c-deep); gap: 14px; }
+.mp-back a:hover { color: var(--c-deep); }
 /* 보이는 글줄은 그대로, 눌리는 자리만 위아래로 넓혀 높이 44px (아래 사진 칸까지 40px · 폰 24px 여백 안) */
 .mp-back a { position: relative; }
 .mp-back a::after { content: ''; position: absolute; left: 0; right: 0; top: min(0px, calc(50% - 22px)); bottom: min(0px, calc(50% - 22px)); }
@@ -389,10 +389,8 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
 }
 .tn-eyebrow { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #004f68; }
 .tn-eyebrow::before { content: ''; width: 18px; height: 1px; background: currentColor; }
-.tn-all { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #4a5d66; text-decoration: none; white-space: nowrap; }
+.tn-all { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #4a5d66; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; white-space: nowrap; }
 .tn-all:hover { color: #004f68; }
-.tn-all svg { width: 12px; height: 12px; transition: transform .2s; }
-.tn-all:hover svg { transform: translateX(2px); }
 /* 보이는 글자는 그대로, 눌리는 자리만 위아래와 왼쪽(제목 쪽 빈칸)으로 넓혀 44×44 이상 — 오른쪽은 폰 닫기 단추라 넓히지 않는다.
    목록 맨 위에 붙는 거점 이름(z-index 1)이 아래 1~2px 를 덮지 않게 z-index 2 */
 .tn-all { position: relative; }
@@ -463,9 +461,6 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
       <!-- Back bar -->
       <div class="mp-back">
         <a href="/people">
-          <svg width="16" height="16" fill="none" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M14 8H3M7 4L3 8l4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/>
-          </svg>
           <span class="wl-ko">섬기는이 전체 보기</span>
           <span class="wl-en">Back to Our Team</span>
         </a>
@@ -526,11 +521,9 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
           <div class="mp-cta-row">
             <a href={d.support_url || d.support_url_en || '/give'} class="mp-btn mp-btn-primary wl-ko" target={(d.support_url || d.support_url_en) ? '_blank' : '_self'} rel="noopener noreferrer">
               후원하기
-              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg>
             </a>
             <a href={d.support_url_en || d.support_url || '/give'} class="mp-btn mp-btn-primary wl-en" target={(d.support_url_en || d.support_url) ? '_blank' : '_self'} rel="noopener noreferrer">
               Support
-              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg>
             </a>
             {d.report_url && (
               d.report_url.endsWith('.pdf') ? (
@@ -845,7 +838,7 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
   </button>
   <div class="tn-head">
     <p class="tn-eyebrow"><span class="wl-ko">섬기는이</span><span class="wl-en">Our Team</span></p>
-    <a class="tn-all" href="/people"><span class="wl-ko">전체 {teamCount}명</span><span class="wl-en">All {teamCount}</span><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 6h7.5M6.5 3l3 3-3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    <a class="tn-all" href="/people"><span class="wl-ko">전체 {teamCount}명</span><span class="wl-en">All {teamCount}</span></a>
   </div>
   <div class="tn-scroll" id="tnScroll">
     <TeamNavList campuses={navCampuses} current={person.slug} roleKo={roleOf} />

@@ -1719,7 +1719,7 @@ const naverClientId = import.meta.env.PUBLIC_NAVER_CLIENT_ID ?? '';
             </div>
             <button class="detail-panel-close" id="detailPanelClose" type="button" aria-label="${isKo ? '목록으로 돌아가기' : 'Back to list'}">
               <span class="detail-panel-close-desktop" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></span>
-              <span class="detail-panel-close-mobile" aria-hidden="true">← ${isKo ? '목록' : 'List'}</span>
+              <span class="detail-panel-close-mobile" aria-hidden="true">${isKo ? '목록' : 'List'}</span>
             </button>
             ${crsLangToggleMarkup('detailLangToggle', 'detail-lang-toggle')}
           </div>
@@ -2596,7 +2596,7 @@ const naverClientId = import.meta.env.PUBLIC_NAVER_CLIENT_ID ?? '';
       <div class="detail-info" data-block="info" data-title="${isKo ? '교회 정보' : 'Church info'}">
         <div class="detail-info-row"><strong>${t('detail_pastor')}</strong> ${esc(trText(church, 'pastorName') || t('not_entered'))}${church.pastorPhone ? ` &nbsp;${esc(church.pastorPhone)}` : ''}</div>
         ${church.location ? `<div class="detail-info-row"><strong>${t('detail_location')}</strong> ${esc(trText(church, 'location'))}</div>` : ''}
-        ${cleanWebsite(church.website) ? `<div class="detail-info-row"><strong>${t('website_label')}</strong> <a class="detail-website" href="${esc(cleanWebsite(church.website))}" target="_blank" rel="noopener noreferrer">${esc(websiteLabel(cleanWebsite(church.website)))} ↗</a></div>` : ''}
+        ${cleanWebsite(church.website) ? `<div class="detail-info-row"><strong>${t('website_label')}</strong> <a class="detail-website" href="${esc(cleanWebsite(church.website))}" target="_blank" rel="noopener noreferrer">${esc(websiteLabel(cleanWebsite(church.website)))}</a></div>` : ''}
         ${church.notes ? `<div class="detail-info-row"><strong>${t('detail_notes')}</strong> ${esc(trText(church, 'notes'))}</div>` : ''}
         <div class="detail-info-row" style="margin-top:.3rem">
           <strong>${t('detail_progress')}</strong>

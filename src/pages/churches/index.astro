@@ -79,7 +79,7 @@ const steps = [
           <span class="wl-en">WOLKO doesn't replace the local church — we serve alongside it. Here is how your church can partner with WOLKO.</span>
         </p>
         <div class="ph-actions">
-          <a class="ph-cta" href="#ch-offers"><span class="wl-ko">협력 방법 보기</span><span class="wl-en">See How to Partner</span><svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M8 2v11M4 9l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></a>
+          <a class="ph-cta" href="#ch-offers"><span class="wl-ko">협력 방법 보기</span><span class="wl-en">See How to Partner</span></a>
           <a class="ph-cta ph-cta--ghost" href="/contact"><span class="wl-ko">협력 문의</span><span class="wl-en">Contact Us</span></a>
         </div>
       </Fragment>
@@ -106,7 +106,6 @@ const steps = [
               <p><span class="wl-ko">{o.dKo}</span><span class="wl-en">{o.dEn}</span></p>
               <a class="ch-link" href={o.href}>
                 <span><span class="wl-ko">{o.linkKo}</span><span class="wl-en">{o.linkEn}</span></span>
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
               </a>
             </li>
           ))}
@@ -164,7 +163,6 @@ const steps = [
         <div class="ch-actions">
           <a class="ch-btn ch-btn--light" href="/contact?type=ministry#contact-form">
             <span><span class="wl-ko">문의하기</span><span class="wl-en">Contact Us</span></span>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
           </a>
           <a class="ch-btn ch-btn--ghost" href="/ministry"><span class="wl-ko">월코 사역 보기</span><span class="wl-en">Our Ministries</span></a>
         </div>
@@ -227,7 +225,9 @@ const steps = [
     .ch-card h3 { margin-top: 12px; font-family: var(--ff-serif); font-size: 22px; font-weight: 700; line-height: 1.3; letter-spacing: -.02em; color: var(--ch-navy); }
     .ch-card p { margin-top: 12px; flex: 1; font-size: 15px; line-height: 1.8; color: var(--ch-text); }
     .ch-link { margin-top: 18px; display: inline-flex; align-items: center; gap: 8px; width: fit-content; color: var(--ch-deep); font-size: 14px; font-weight: 700; text-decoration: none; }
-    .ch-link:hover span { text-decoration: underline; text-underline-offset: 4px; }
+    /* 화살표 없이도 링크로 보이게 밑줄을 늘 긋고, 올리면 굵게 */
+    .ch-link span { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+    .ch-link:hover span { text-decoration-thickness: 2px; }
     /* 보이는 글줄은 그대로, 눌리는 자리만 위아래로 넓혀 높이 44px (위는 설명 글 여백 18px, 아래는 칸 사이 48px 안) */
     .ch-link { position: relative; }
     .ch-link::after { content: ''; position: absolute; left: 0; right: 0; top: min(0px, calc(50% - 22px)); bottom: min(0px, calc(50% - 22px)); }

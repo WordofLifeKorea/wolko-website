@@ -148,7 +148,7 @@
     var from = (S.page - 1) * PAGE + 1, to = Math.min(total, S.page * PAGE), nums = [];
     for (var i = 1; i <= pages; i++) if (i === 1 || i === pages || Math.abs(i - S.page) <= 2) nums.push(i);
     var out = [], prev = 0; nums.forEach(function (n) { if (prev && n - prev > 1) out.push('<span class="pg-gap">…</span>'); out.push('<button type="button" class="pg' + (n === S.page ? ' on' : '') + '" data-pg="' + n + '"' + (n === S.page ? ' aria-current="page"' : '') + '>' + n + '</button>'); prev = n; });
-    var html = '<span class="pg-info">' + from + CT.t('pgTo') + to + ' / ' + total + '</span><button type="button" class="pg" data-pg="' + (S.page - 1) + '"' + (S.page === 1 ? ' disabled' : '') + '>‹ ' + esc(CT.t('pgPrev')) + '</button>' + out.join('') + '<button type="button" class="pg" data-pg="' + (S.page + 1) + '"' + (S.page === pages ? ' disabled' : '') + '>' + esc(CT.t('pgNext')) + ' ›</button>';
+    var html = '<span class="pg-info">' + from + CT.t('pgTo') + to + ' / ' + total + '</span><button type="button" class="pg" data-pg="' + (S.page - 1) + '"' + (S.page === 1 ? ' disabled' : '') + '>' + esc(CT.t('pgPrev')) + '</button>' + out.join('') + '<button type="button" class="pg" data-pg="' + (S.page + 1) + '"' + (S.page === pages ? ' disabled' : '') + '>' + esc(CT.t('pgNext')) + '</button>';
     els.forEach(function (el) { el.innerHTML = html; });
   }
   // 담당자 입력칸 제안: 팀 명단의 사람(이름 · 업무에 적는 이름). 고르면 이름이 채워지고, 저장할 때 서버가 이메일을 연결한다. 직접 써도 이름·별칭이 맞으면 같은 사람으로 인식한다.

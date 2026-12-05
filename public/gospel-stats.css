@@ -377,7 +377,6 @@
 .gs-bar .gs-month { order: 2; padding: 0; border: 0; background: transparent; }
 .gs-bar .gs-actions { order: 3; margin-left: auto; align-items: center; }
 .gs-mricbtn { display: inline-flex; align-items: center; gap: 6px; }
-.gs-mricbtn i { font-style: normal; font-weight: 800; opacity: .75; }
 
 .gs-tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin: 0 0 18px; border-radius: var(--ws-radius-sm, 8px); background: #e7f0f3; }
 .gs-tab { height: 36px !important; min-height: 36px !important; max-height: 36px !important; padding: 0 18px !important; border: 0 !important; background: transparent !important; color: #587383; box-shadow: none; transition: background .2s, color .2s, box-shadow .2s; }

@@ -5,6 +5,7 @@
 - Use subtle background fills, uniform outlines, author dots, and clear typography for emphasis instead.
 - Render quoted source text in readable, high-contrast upright type, not muted italics.
 - Adjacent status and page badges should share height, padding, radius, and typography, including when one is a button.
+- Do not put arrows (→ ← ↗ ↓ ⇄ ◀ ▶, arrow SVGs) or generic default icons in buttons and links (the user asked for this on 2026-12-05). The words carry the action. If a link no longer looks clickable without the arrow, give it a uniform outline box (1px border, `var(--ws-radius-sm, 8px)`, a hover fill) instead. Menu and disclosure expand/collapse indicators, icon-only reorder buttons that have an aria-label, and arrows that show data or a flow (A → B, before → after, diagrams) are fine.
 
 # Workflow
 
