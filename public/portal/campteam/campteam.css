@@ -380,7 +380,7 @@ html.al-open{overflow:hidden}
 .lywrap{position:relative;border:2px dashed var(--blue-lt,#9cc4ee);border-radius: var(--ws-radius-sm, 8px);padding:4px;background:rgba(59,143,240,.04)}.lywrap.full{grid-column:1/-1}.lywrap.off{opacity:.5}.lywrap>.card{margin:0}.lyc{display:flex;gap:6px;justify-content:flex-end;padding:4px 6px 6px}.lyc button{border:1px solid var(--border);background:#fff;border-radius: var(--ws-radius-sm, 8px);padding:5px 10px;font:600 12px var(--f-body);cursor:pointer;color:var(--text)}.lyc button:disabled{opacity:.35;cursor:default}
 /* 설정: 항목별 권한 표 */
 .pmtable{width:100%;border-collapse:collapse;margin-top:6px}.pmtable th{font:700 12px var(--f-body);color:var(--mid);padding:8px;text-align:center;border-bottom:2px solid var(--border)}.pmtable th:first-child{text-align:left}.pmtable td{padding:9px 8px;border-bottom:1px solid var(--border);text-align:center;vertical-align:middle}.pmtable td:first-child{text-align:left}.pmtable td small{display:block;color:var(--mid);font-size:11.5px;line-height:1.5;margin-top:2px}.pmtable td.def{background:#f3f8fb}.pmtable td.off{color:var(--border)}.pmtable em{display:block;font-style:normal;font-size:10px;color:var(--mid)}.pmtable input[type=radio]{width:18px;height:18px;accent-color:var(--blue)}.pmtable label{display:grid;place-items:center;cursor:pointer}
-.h1row{display:flex;align-items:center;gap:2px;flex-wrap:wrap}.h1row h1{margin:0}
+.h1row{display:flex;align-items:center;gap:2px;flex-wrap:nowrap}.h1row h1{margin:0;min-width:0} /* 「?」는 제목 옆에 붙어 있고 아랫줄로 떨어지지 않는다 */
 .tdr .btn,.ali .btn{white-space:nowrap;flex:none}
 
 /* 알림공지 입력 양식: 체크 칸은 작게 */
@@ -1293,3 +1293,14 @@ dialog.fm-dlg[open]{display:flex;flex-direction:column}dialog.fm-dlg::backdrop{b
 .tfind>.btn{flex:none;height:36px;white-space:nowrap}
 .filters.t.tflt-box{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:12px}
 @media(max-width:900px){.filters.t.tflt-box{grid-template-columns:1fr 1fr}}
+
+/* ==== 결정 이력: 필터 한 줄 · 카드 버튼 한 줄 (2026-12-06 Aiden) ==== */
+.dec-bar{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.dec-bar input,.dec-bar select{height:36px;border:1px solid var(--border);border-radius: var(--ws-radius-sm, 8px);padding:0 10px;font:500 13px var(--f-body);color:var(--text);background:#fff;min-width:0}
+.dec-bar input{flex:2 1 180px}.dec-bar select{flex:1 1 120px}
+.dec-bar .qh{margin-left:0}                       /* 칸을 차지하지 않는 작은 동그라미 */
+.dec-bar #addDec{flex:none;margin-left:auto;white-space:nowrap}
+@media(max-width:900px){.dec-bar{flex-wrap:wrap}.dec-bar input{flex-basis:100%}.dec-bar #addDec{margin-left:0}}
+.dec-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.btn.sm.del{color:var(--accent);border-color:#e7a8ad}
+.btn.sm.del:hover,.btn.sm.del:focus-visible{background:var(--accent);border-color:var(--accent);color:#fff}

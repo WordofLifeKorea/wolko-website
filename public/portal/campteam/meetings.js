@@ -79,8 +79,9 @@
     var t = lt(d.textKo, d.textEn);
     return '<div class="node ' + (cur ? 'cur' : '') + '"><span class="kindchip kc-' + esc(d.kind) + '">' + esc(decLabel(d.kind)) + '</span> <span class="chip ' + (d.state === 'active' ? 'ok' : 'gray') + '">' + esc(CT.t(d.state === 'active' ? 'current' : d.state)) + '</span>' + (d.isTest ? ' <span class="chip test">' + esc(CT.t('test')) + '</span>' : '') +
       '<div style="margin:6px 0">' + esc(t.text) + fb(t) + '</div><div class="meta">' + esc(d.decidedDate || '') + (d.meetingTitle ? ' · <a href="#" data-open="' + esc(d.meetingId) + '">' + esc(CT.lang() === 'en' && d.meetingTitleEn ? d.meetingTitleEn : d.meetingTitle) + '</a>' : '') + (campName(d) ? ' · ' + esc(campName(d)) : '') + '</div>' + tagChips(d.tags) +
-      (canWrite() && d.state === 'active' && ['direction', 'final', 'changed'].indexOf(d.kind) >= 0 ? '<div style="margin-top:6px"><button class="btn sm" data-change="' + esc(d.id) + '">' + esc(CT.t('changeIt')) + '</button></div>' : '') +
-      (canWrite() && d.state === 'active' ? '<div class="decmore" style="margin-top:6px;display:flex;gap:6px"><button class="btn sm" data-dwd="' + esc(d.id) + '">' + esc(CT.t('decWithdraw')) + '</button><button class="btn sm" data-ddel="' + esc(d.id) + '">' + esc(CT.t('decDelete')) + '</button></div>' : '') + '</div>';
+      (canWrite() && d.state === 'active' ? '<div class="dec-acts">' + // 바꾸기 · 철회 · 삭제를 한 줄에 (삭제만 빨강, 철회·삭제는 확인 창을 한 번 더)
+        (['direction', 'final', 'changed'].indexOf(d.kind) >= 0 ? '<button class="btn sm" data-change="' + esc(d.id) + '">' + esc(CT.t('changeIt')) + '</button>' : '') +
+        '<button class="btn sm" data-dwd="' + esc(d.id) + '">' + esc(CT.t('decWithdraw')) + '</button><button class="btn sm del" data-ddel="' + esc(d.id) + '">' + esc(CT.t('decDelete')) + '</button></div>' : '') + '</div>';
   }
   async function loadDecisions() {
     var q = new URLSearchParams(), mode = $('dmode').value; if ($('dcamp').value) q.set('campId', $('dcamp').value); if ($('dkind').value) q.set('kind', $('dkind').value); if ($('dq').value.trim()) q.set('q', $('dq').value.trim()); if (S.tag) q.set('tag', S.tag);
@@ -241,7 +242,7 @@
       await refresh(); if (meetingId) showDetail(meetingId);
     });
   }
-  function decBtns(x) { return canWrite() && (!x.state || x.state === 'active') ? '<div style="margin-top:4px;display:flex;gap:6px"><button type="button" class="btn sm" data-dwd="' + esc(x.id) + '">' + esc(CT.t('decWithdraw')) + '</button><button type="button" class="btn sm" data-ddel="' + esc(x.id) + '">' + esc(CT.t('decDelete')) + '</button></div>' : ''; }
+  function decBtns(x) { return canWrite() && (!x.state || x.state === 'active') ? '<div class="dec-acts"><button type="button" class="btn sm" data-dwd="' + esc(x.id) + '">' + esc(CT.t('decWithdraw')) + '</button><button type="button" class="btn sm del" data-ddel="' + esc(x.id) + '">' + esc(CT.t('decDelete')) + '</button></div>' : ''; }
   async function decAct(id, withdraw) {
     if (!confirm(CT.t(withdraw ? 'decWithdrawQ' : 'decDeleteQ'))) return;
     try {
