@@ -662,10 +662,15 @@ export async function onRequestPost(context) {
     const isWaitlist = genderCap
       ? ((spotsMForCapacity > 0 && curSubsMale >= genderCap.male) || (spotsFForCapacity > 0 && curSubsFemale >= genderCap.female))
       : currentSubs >= campCapacity;
+    // 예비 번호: 인원으로 센 자리 순번. 단, 이미 준 번호는 다시 주지 않는다 — 명단 추후 제출 단체는 0명으로 세서
+    // 인원 순번이 그대로라 다음 신청자가 같은 번호를 받았다. 마지막으로 준 번호를 캠프(성별 정원 캠프는 성별)마다 남겨 둔다.
+    const waitlistLastKey = !isWaitlist ? null
+      : `camp:${campId}:waitlist:last` + (genderCap ? (spotsMForCapacity > 0 ? ':male' : ':female') : '');
+    const lastWaitlistNumber = waitlistLastKey ? (parseInt(await env.CAMP_KV.get(waitlistLastKey) || '0', 10) || 0) : 0;
     const waitlistNumber = !isWaitlist ? null
-      : genderCap
+      : Math.max(lastWaitlistNumber + 1, genderCap
         ? (spotsMForCapacity > 0 ? curSubsMale - genderCap.male + 1 : curSubsFemale - genderCap.female + 1)
-        : (currentSubs - campCapacity + 1);
+        : (currentSubs - campCapacity + 1));
 
     const windowState = registrationState(campId);
     if (windowState.state !== 'none' && windowState.state !== 'open') {
@@ -787,6 +792,7 @@ export async function onRequestPost(context) {
       env.CAMP_KV.put(subKey, String(currentSubs + spotsForCapacity)),
       spotsMForCapacity > 0 ? env.CAMP_KV.put(subKeyM, String(curSubsM + spotsMForCapacity)) : Promise.resolve(),
       spotsFForCapacity > 0 ? env.CAMP_KV.put(subKeyF, String(curSubsF + spotsFForCapacity)) : Promise.resolve(),
+      waitlistLastKey ? env.CAMP_KV.put(waitlistLastKey, String(waitlistNumber)) : Promise.resolve(),
     ]);
 
     // KV 저장 완료 후 이메일·시트·SMS는 백그라운드에서 실행 (응답 속도에 영향 없음)

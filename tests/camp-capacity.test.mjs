@@ -160,3 +160,19 @@ test('신청 유형은 individual · group 만 받는다 — 다른 값으로 �
   assert.equal(plain.response.status, 200, JSON.stringify(plain.body));
   assert.equal(plain.regs[0].registrationType, 'individual');
 });
+
+test('예비 번호는 겹치지 않는다 — 0명으로 세는 명단 추후 제출 단체가 연달아 와도 다음 번호를 받는다', async () => {
+  const seed = { [`camp:${UNITY}:submissions`]: '75' };
+  const group = { registrationType: 'group', groupCount: 30, participants: [] };
+  const first = await register(group, { seed });
+  assert.equal(first.body.waitlistNumber, 6, JSON.stringify(first.body));
+  const seed2 = Object.fromEntries(first.store);
+  const second = await register({ ...group, name: '두 번째 단체', phone: '01099998888' }, { seed: seed2 });
+  assert.equal(second.body.waitlistNumber, 7, JSON.stringify(second.body));
+  const third = await register({ name: '개인 캠퍼', phone: '01077776666' }, { seed: Object.fromEntries(second.store) });
+  assert.equal(third.body.waitlistNumber, 8, JSON.stringify(third.body));
+  assert.equal(third.regs.filter(r => r.waitlistNumber === 8).length, 1);
+  // 인원으로 세면 7번(76명째)이지만 8번까지 이미 줬으므로 9번
+  const fourth = await register({ name: '개인 둘', phone: '01055554444' }, { seed: Object.fromEntries(third.store) });
+  assert.equal(fourth.body.waitlistNumber, 9);
+});
