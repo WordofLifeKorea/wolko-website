@@ -199,8 +199,10 @@
     if (k === 'camp') S.campId = t.value; else { if (k === 'year') { PK.year = t.value; PK.type = ''; } else PK.type = t.value; var l = pickList(); if (l.length && !l.some(function (x) { return x.id === S.campId; })) S.campId = l[0].id; }
     show();
   }
+  /* 위쪽 탭: 고른 캠프 안의 「개요 · 캠프 준비 · 업무 · 예산」 (캠프를 바꾸면 같이 바뀐다) */
+  function campTabsNow() { var el = document.querySelector('#main > .ct-subtabs'); if (el && S.campId && CT.campTabs) el.innerHTML = CT.campTabs(S.campId, 'prep'); }
   async function show() {
-    head(); var needCamp = needsCamp();
+    head(); campTabsNow(); var needCamp = needsCamp();
     if (needCamp && !S.campId) { $('pView').innerHTML = '<div class="empty">' + esc(CT.t('pNoCamp')) + '</div>'; return; }
     try { if (S.tab === 'timeline') await loadTimeline(); else if (S.tab === 'supplies') await loadSupplies(); else if (S.tab === 'contacts') await loadContacts(); else if (EXT[S.tab]) await EXT[S.tab].load(); else await loadSeries(); }
     catch (e) { $('pView').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }

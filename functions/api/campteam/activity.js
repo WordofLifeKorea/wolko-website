@@ -1,4 +1,5 @@
 import { campSession, json, needLogin, needPerm, noDb, canView } from '../../lib/campteamAuth.js';
+import { hiddenDraftTaskIds } from '../../lib/campteamDb.js';
 
 /**
  * 팀 활동 피드: 캠프팀 팀원(관리자·재정 담당·팀원)이 서로 "방금 올린 파일 확인해줘" 같은 소통을 할 수 있게
@@ -23,7 +24,8 @@ export async function onRequestGet({ env, request }) {
   if (!s) return needLogin();
   if (!isTeamMember(s)) return needPerm('캠프팀 팀원만 볼 수 있습니다.');
   const raw = (await env.DB.prepare(`SELECT at, actor, action, entity, entityId, detail FROM audit_log ORDER BY at DESC LIMIT 120`).all()).results;
-  const rows = raw.filter((r) => (FEED.has(r.entity) && canView(s.perms, AREA[r.entity])) || (MONEY.has(r.entity) && s.perms.moneyRead)).slice(0, 40);
+  const hd = raw.some((r) => r.entity === 'task') ? await hiddenDraftTaskIds(env) : new Set(); // 초안 회의 업무는 활동 기록에도 안 보인다
+  const rows = raw.filter((r) => !(r.entity === 'task' && hd.has(r.entityId))).filter((r) => (FEED.has(r.entity) && canView(s.perms, AREA[r.entity])) || (MONEY.has(r.entity) && s.perms.moneyRead)).slice(0, 40);
   const titles = {};
   for (const [entity, [table, c1, c2]] of Object.entries(TITLE)) {
     const ids = [...new Set(rows.filter((r) => r.entity === entity).map((r) => r.entityId))].slice(0, 40);

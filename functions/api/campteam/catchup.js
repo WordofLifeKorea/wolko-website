@@ -1,5 +1,5 @@
 import { campSession, json, needLogin, needPerm, noDb, canView } from '../../lib/campteamAuth.js';
-import { nowIso } from '../../lib/campteamDb.js';
+import { nowIso, hiddenDraftTaskIds } from '../../lib/campteamDb.js';
 import { isTeamMember, FEED, AREA, TITLE } from './activity.js';
 
 /**
@@ -16,6 +16,7 @@ const NEW = new Set(['create', 'upload', 'supersede']);
 async function digest(env, s, since) {
   let rows = (await env.DB.prepare(`SELECT at, actor, action, entity, entityId FROM audit_log WHERE at > ?1 AND LOWER(actor) <> ?2 ORDER BY at DESC LIMIT 400`).bind(since, s.email.toLowerCase()).all()).results
     .filter((r) => FEED.has(r.entity) && canView(s.perms, AREA[r.entity]) && r.action !== 'delete');
+  if (rows.some((r) => r.entity === 'task')) { const hd = await hiddenDraftTaskIds(env); if (hd.size) rows = rows.filter((r) => !(r.entity === 'task' && hd.has(r.entityId))); } // 초안 회의 업무는 세지도 보이지도 않는다
   if (!s.perms.moneyRead) { // 금액 파일은 있는지도 알려 주지 않는다 (세지도, 제목을 보이지도 않는다)
     const ids = [...new Set(rows.filter((r) => r.entity === 'file').map((r) => r.entityId))].slice(0, 200);
     if (ids.length) {

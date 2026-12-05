@@ -12,7 +12,7 @@
  *   - 새 결정(최근 7일)
  * 같은 업무라도 단계(3일 전 → 1일 전 → 당일 → 지남)가 바뀌거나 날짜가 바뀌면 새 알림으로 다시 올라온다. 이전 단계에서 껐어도 다시 알려 주기 위해서다. (알림 번호 끝에 날짜가 붙는다)
  */
-import { addDays } from './campteamDb.js';
+import { notDraftTask, addDays } from './campteamDb.js';
 import { canView } from './campteamAuth.js';
 import { loadOwnerKeys, isMine } from './campteamOwners.js';
 
@@ -123,7 +123,7 @@ export async function buildAlerts(env, email, { today, settings, perms, prefs: g
   const none = Promise.resolve({ results: [] }), tv = allow(perms, 'tasks'), mv = allow(perms, 'meetings'), keys = await loadOwnerKeys(env, me);
   const [tasks, meetings, events, decisions, states] = await Promise.all([
     !tv ? none : db.prepare(`SELECT k.id, k.title, k.dueDate, k.status, k.priority, k.ownerName, k.ownerEmail, k.createdBy, c.nameKo AS campKo, c.nameEn AS campEn FROM tasks k LEFT JOIN camps c ON c.id = k.campId
-      WHERE k.deletedAt IS NULL AND k.inactive = 0 AND k.status NOT IN ('Completed','Not Applicable') AND (k.ownerEmail <> '' OR k.ownerName <> '') AND k.dueDate IS NOT NULL ORDER BY k.dueDate LIMIT 3000`).all(),
+      WHERE k.deletedAt IS NULL AND ${notDraftTask('k')} AND k.inactive = 0 AND k.status NOT IN ('Completed','Not Applicable') AND (k.ownerEmail <> '' OR k.ownerName <> '') AND k.dueDate IS NOT NULL ORDER BY k.dueDate LIMIT 3000`).all(),
     !mv ? none : db.prepare(`SELECT id, meetDate, meetTime, title FROM meetings WHERE deletedAt IS NULL AND meetDate >= ?1 AND meetDate <= ?2 ORDER BY meetDate, meetTime LIMIT 20`).bind(today, addDays(today, Math.max(maxEvent, 2))).all(),
     !tv ? none : db.prepare(`SELECT id, title, startDate, endDate, startTime FROM events WHERE deletedAt IS NULL AND COALESCE(endDate, startDate) >= ?1 AND startDate <= ?2 ORDER BY startDate LIMIT 20`).bind(today, addDays(today, Math.max(maxEvent, 2))).all(),
     !mv ? none : db.prepare(`SELECT d.id, d.textKo, d.textEn, d.kind, d.decidedDate, d.createdAt, d.meetingId FROM decisions d WHERE d.deletedAt IS NULL AND d.state = 'active' AND d.kind IN ('direction','final','changed')
@@ -217,7 +217,7 @@ export async function buildWeek(env, email, today, perms) {
   const db = env.DB, me = String(email).toLowerCase(), start = mondayOf(today), end = addDays(start, 6);
   const [tasks, meetings, events] = await Promise.all([
     !tv ? none : db.prepare(`SELECT k.id, k.title, k.dueDate, k.priority, k.ownerName, k.ownerEmail, c.nameKo AS campKo, c.nameEn AS campEn FROM tasks k LEFT JOIN camps c ON c.id = k.campId
-      WHERE k.deletedAt IS NULL AND k.inactive = 0 AND k.status NOT IN ('Completed','Not Applicable') AND (k.ownerEmail <> '' OR k.ownerName <> '') AND k.dueDate IS NOT NULL AND k.dueDate <= ?1 ORDER BY k.dueDate LIMIT 3000`).bind(end).all(),
+      WHERE k.deletedAt IS NULL AND ${notDraftTask('k')} AND k.inactive = 0 AND k.status NOT IN ('Completed','Not Applicable') AND (k.ownerEmail <> '' OR k.ownerName <> '') AND k.dueDate IS NOT NULL AND k.dueDate <= ?1 ORDER BY k.dueDate LIMIT 3000`).bind(end).all(),
     !mv ? none : db.prepare(`SELECT id, meetDate, meetTime, title FROM meetings WHERE deletedAt IS NULL AND meetDate >= ?1 AND meetDate <= ?2 ORDER BY meetDate, meetTime LIMIT 30`).bind(today > start ? today : start, end).all(),
     !tv ? none : db.prepare(`SELECT id, title, startDate, endDate, startTime FROM events WHERE deletedAt IS NULL AND COALESCE(endDate, startDate) >= ?1 AND startDate <= ?2 ORDER BY startDate LIMIT 30`).bind(today > start ? today : start, end).all(),
   ]);

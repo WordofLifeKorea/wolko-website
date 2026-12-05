@@ -293,7 +293,7 @@
   window.FIN = { S: S, api: api, KRW: KRW, esc: esc, render: render, loadTab: loadTab, loadPeriods: loadPeriods, canEdit: canEdit, cur: cur, today: today };
   CT.boot(async function (me) {
     S.perms = me.perms; if (wantTab && tabs().indexOf(wantTab) >= 0) S.tab = wantTab;
-    if (!me.perms.ledgerRead) { $('fnLocked').hidden = false; return; }
+    if (!me.perms.ledgerRead) { CT.moneyDenied(); return; }
     $('fnMain').hidden = false; wire();
     if (me.perms.ledgerWrite) { try { var a = await api('ledger-expense', { method: 'POST', body: { action: 'autoSync' } }); S.syncInfo = a; } catch (e) { /* 연동이 없거나 실패해도 장부는 그대로 연다 */ } }
     try { await loadPeriods(); await loadTab(); } catch (e) { $('fnBody').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; return; }

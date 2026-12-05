@@ -144,9 +144,10 @@ test('회의에 파일 연결(중복 업로드 없이)과 전사 텍스트 붙�
   assert.equal((await call(MLinks, 'onRequestPost', env, U.mem, { body: { meetingId: 'm1', fileId: 'f1', role: 'photo' } })).status, 201, '두 번 연결해도 한 줄');
   assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) n, MAX(role) r FROM meeting_files').get().n, 1);
   assert.equal((await call(MLinks, 'onRequestPost', env, U.mem, { body: { meetingId: 'm1', fileId: 'nope' } })).status, 400);
-  assert.equal((await call(MLinks, 'onRequestPost', env, U.mem, { body: { meetingId: 'm1', fileId: 'f4' } })).status, 201, '금액 자료를 볼 수 있는 팀원은 연결 가능');
+  assert.equal((await call(MLinks, 'onRequestPost', env, U.mem, { body: { meetingId: 'm1', fileId: 'f4' } })).status, 400, '금액 자료를 못 보는 팀원은 연결 불가');
+  assert.equal((await call(MLinks, 'onRequestPost', env, U.fin, { body: { meetingId: 'm1', fileId: 'f4' } })).status, 201, '금액 권한자는 연결 가능');
   const view = await J(await call(Meeting, 'onRequestGet', env, U.view, { qs: '?id=m1' })); assert.deepEqual(view.files.map(f => f.id), ['f1'], '조회만 계정에는 금액 자료가 보이지 않는다');
-  assert.equal((await J(await call(Meeting, 'onRequestGet', env, U.mem, { qs: '?id=m1' }))).files.length, 2);
+  assert.equal((await J(await call(Meeting, 'onRequestGet', env, U.fin, { qs: '?id=m1' }))).files.length, 2); assert.equal((await J(await call(Meeting, 'onRequestGet', env, U.mem, { qs: '?id=m1' }))).files.length, 1);
   assert.equal((await call(MLinks, 'onRequestPost', env, U.view, { body: { meetingId: 'm1', fileId: 'f4' } })).status, 403);
   assert.equal((await call(MLinks, 'onRequestDelete', env, U.mem, { method: 'DELETE', qs: '?meetingId=m1&fileId=f1' })).status, 200);
   const t = await call(MTexts, 'onRequestPost', env, U.mem, { body: { meetingId: 'm1', kind: 'transcript', lang: 'ko', body: '00:00 안녕하세요 ... (가상 전사)' } }); assert.equal(t.status, 201);
@@ -174,4 +175,48 @@ test('실제 회의록 샘플(로컬 전용 파일이 있을 때만): 9개 구�
   assert.ok(m.sections.every(s => s.titleKo && s.titleEn), '모든 구역이 한·영 제목을 가진다');
   assert.equal(m.sections.find(s => s.isNext).nextItems.length, 11);
   assert.deepEqual(m.sections.map(s => s.kind).slice(0, 3), ['summary', 'context', 'discussion']);
+});
+
+test('다음 회의 구역이 줄글이면 줄마다 다음 회의 안건이 된다', () => {
+  const t = '회의\n일시: 2026년 12월 8일 오후 2시\n\n1. 장소\n가평으로\n2. 다음 회의\n- 강사 일정 확정\n- 차량 배정\n';
+  const r = mergeMinutes(parseMinutesText(t), null);
+  const next = r.sections.find(s => s.isNext);
+  assert.deepEqual(next.nextItems.map(x => x.topicKo), ['강사 일정 확정', '차량 배정']);
+  assert.equal(next.bodyKo, '');
+});
+
+test('초안 회의에서 나온 업무는 팀 업무 목록·홈·달력에 안 나오고, 확정하면 나오며, 다시 초안으로 돌리면 다시 숨는다 (A5)', async () => {
+  const Tasks = await import('../functions/api/campteam/tasks.js'), Home = await import('../functions/api/campteam/home.js'), Cal = await import('../functions/api/campteam/calendar.js');
+  const env = mk(), due = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
+  const made = await J(await call(MTask, 'onRequestPost', env, U.mem, { body: { meetingId: 'm1', title: '초안 회의 업무 A5', ownerName: 'Leader B', dueDate: due } }));
+  const setStatus = (st) => env.DB.sqlite.prepare('UPDATE meetings SET status = ? WHERE id = ?').run(st, 'm1');
+  const inList = async () => (await J(await call(Tasks, 'onRequestGet', env, U.mem))).items.some((t) => t.id === made.id);
+  const inHome = async () => JSON.stringify(await J(await call(Home, 'onRequestGet', env, U.mem))).includes('초안 회의 업무 A5');
+  const inCal = async () => JSON.stringify(await J(await call(Cal, 'onRequestGet', env, U.mem, { qs: `?from=${due.slice(0, 8)}01&to=${due}` }))).includes('초안 회의 업무 A5');
+  setStatus('draft');
+  assert.equal(await inList(), false, '초안: 업무 목록에 없음'); assert.equal(await inHome(), false, '초안: 홈에 없음'); assert.equal(await inCal(), false, '초안: 달력에 없음');
+  assert.equal((await J(await call(Tasks, 'onRequestGet', env, U.mem, { qs: '?id=' + made.id }))).items.length, 1, '주소로 하나를 직접 열면 보인다');
+  assert.ok((await J(await call(Meeting, 'onRequestGet', env, U.mem, { qs: '?id=m1' }))).tasks.some((t) => t.id === made.id), '회의록 안 업무 칸에는 보인다');
+  setStatus('final');
+  assert.equal(await inList(), true, '확정: 업무 목록에 나옴'); assert.equal(await inHome(), true); assert.equal(await inCal(), true);
+  setStatus('draft');
+  assert.equal(await inList(), false, '다시 초안: 다시 숨음 (업무는 지워지지 않음)');
+  assert.equal(env.DB.sqlite.prepare('SELECT deletedAt FROM tasks WHERE id = ?').get(made.id).deletedAt, null);
+  const Camps = await import('../functions/api/campteam/camps.js'), campId = env.DB.sqlite.prepare('SELECT campId FROM tasks WHERE id = ?').get(made.id).campId;
+  assert.ok(campId, '시험 회의는 캠프에 연결돼 있다'); { const total = async () => (await J(await call(Camps, 'onRequestGet', env, U.mem))).types.flatMap((t) => t.camps).find((c) => c.id === campId).taskTotal; const hidden = await total(); setStatus('final'); assert.equal(await total(), hidden + 1, '캠프 목록 진행률도 초안 업무는 빼고 센다'); setStatus('draft'); }
+  env.DB.sqlite.prepare('UPDATE meetings SET deletedAt = ? WHERE id = ?').run(new Date().toISOString(), 'm1');
+  assert.equal(await inList(), true, '초안 회의를 지우면 업무는 영영 숨지 않고 다시 보인다');
+});
+
+test('규칙 전(2026-12-06 0시 KST 전)에 만든 업무는 회의가 초안이어도 그대로 보이고, 새 초안 업무는 활동 기록·자리 비운 사이에도 안 보인다', async () => {
+  const Tasks = await import('../functions/api/campteam/tasks.js'), Act = await import('../functions/api/campteam/activity.js');
+  const env = mk();
+  const old = await J(await call(MTask, 'onRequestPost', env, U.mem, { body: { meetingId: 'm1', title: '예전 가져온 회의 업무' } }));
+  const neu = await J(await call(MTask, 'onRequestPost', env, U.mem, { body: { meetingId: 'm1', title: '새 초안 회의 업무' } }));
+  env.DB.sqlite.prepare('UPDATE tasks SET createdAt = ? WHERE id = ?').run('2026-11-20T01:00:00.000Z', old.id);
+  env.DB.sqlite.prepare('UPDATE meetings SET status = ? WHERE id = ?').run('draft', 'm1');
+  const ids = (await J(await call(Tasks, 'onRequestGet', env, U.mem))).items.map((t) => t.id);
+  assert.ok(ids.includes(old.id), '예전 업무는 보인다'); assert.ok(!ids.includes(neu.id), '새 초안 업무는 숨는다');
+  const feed = JSON.stringify(await J(await call(Act, 'onRequestGet', env, U.dir)));
+  assert.ok(!feed.includes('새 초안 회의 업무'), '활동 기록에 새 초안 업무 이름이 없다');
 });

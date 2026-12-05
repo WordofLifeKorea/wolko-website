@@ -37,7 +37,8 @@ test('경비 연동 권한: 월코 재정·일반 팀원·명단 밖은 설정·
   const { env } = mk();
   for (const who of [U.tre, U.mem, U.view]) { assert.equal((await post(env, RULES, who)).status, 403, who); assert.equal((await post(env, { action: 'sync' }, who)).status, 403, who); }
   assert.equal((await call(Exp, 'onRequestGet', env, U.view)).status, 403); assert.equal((await call(Exp, 'onRequestGet', env, null)).status, 401);
-  for (const who of [U.tre, U.mem, U.fin, U.dir]) assert.equal((await call(Exp, 'onRequestGet', env, who)).status, 200, who);
+  assert.equal((await call(Exp, 'onRequestGet', env, U.mem)).status, 403, '일반 팀원은 못 본다');
+  for (const who of [U.tre, U.fin, U.dir]) assert.equal((await call(Exp, 'onRequestGet', env, who)).status, 200, who);
   for (const who of [U.fin, U.dir, U.admin]) assert.equal((await post(env, RULES, who)).status, 200, who);
   assert.equal((await post(env, { action: 'zzz' })).status, 404 === 404 ? 404 : 400, '모르는 줄 처리');
 });

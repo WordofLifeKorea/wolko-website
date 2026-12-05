@@ -218,7 +218,7 @@ test('CSS: 단어 단위 줄바꿈 공용 규칙, 담당자 칸 넓힘, 흑백 �
   assert.ok(blk.length > 500, '표시된 블록 안에 있다');
   assert.match(blk, /\.wrap-word,\.task \.c-camp[^{]*\{word-break:keep-all;overflow-wrap:break-word\}/, '캠프 이름은 단어 단위로 줄바꿈 (anywhere 아님)');
   assert.match(blk, /\.task-head,\.task\{grid-template-columns:minmax\(0,1fr\) 210px /, '담당자 칸이 150px 보다 넓다');
-  assert.match(blk, /\.task\.done,\.ck-row\.done\{filter:grayscale\(1\)/, '확인한 업무는 흑백');
+  assert.match(blk, /\.task\.done>\*:not\(\.actions\),\.ck-row\.done\{filter:grayscale\(1\)/, '확인한 업무는 흑백');
   assert.match(blk, /\.chk-hit\{[^}]*width:40px;height:40px/, '체크박스 누르는 칸 40px');
   assert.match(blk, /@media\(max-width:900px\)\{\s*\.dop-back\{[^}]*\}\s*\.dop\{left:0 !important/, '폰에서는 아래 시트');
   assert.match(blk, /\.own-nm\{word-break:keep-all;overflow-wrap:break-word\}/, '담당자 이름은 단어 중간에서 끊지 않는다');

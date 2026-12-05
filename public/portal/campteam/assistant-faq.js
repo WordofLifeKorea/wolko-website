@@ -19,8 +19,8 @@
   n('camp', ['캠프(행사)·TV 화면이 궁금해요', 'Camps and the TV screen'],
     ['캠프 준비에 필요한 기능이에요.', 'These help you prepare camps.'], { next: ['c_create', 'c_space', 'c_tv', 'c_prep', 'c_series', 'c_phonecal', 'c_formhand', 'c_wizard', 'c_close', 'c_survey', 'c_assign', 'c_forms'] });
   n('c_prep', ['진행표·준비물·연락처', 'Timeline, supplies, contacts'],
-    ['왼쪽 메뉴의 「캠프 준비」(또는 캠프별 공간 맨 위의 「📋 캠프 준비」)를 열어요. 진행표 탭은 날짜별 시간표(엑셀에서 붙여넣기 가능, 지금 진행 중인 줄이 초록으로 표시), 준비물 탭은 필요/구입함/준비 끝 상태와 지난 캠프에서 복사, 연락처 탭은 교회·학교·업체·강사 연락처예요. 연락처는 캠프팀 명단에 있는 사람만 봐요.',
-     'Open "Camp Prep" in the left menu (or "📋 Camp prep" at the top of a camp space). Timeline: a schedule by day (paste from Excel; the running row turns green). Supplies: Needed/Bought/Ready with copy from a past camp. Contacts: churches, schools, vendors, speakers, visible only to camp team members.']);
+    ['왼쪽 메뉴 「캠프」에서 캠프를 열고 위쪽 「캠프 준비」 탭을 눌러요. 진행표 탭은 날짜별 시간표(엑셀에서 붙여넣기 가능, 지금 진행 중인 줄이 초록으로 표시), 준비물 탭은 필요/구입함/준비 끝 상태와 지난 캠프에서 복사, 연락처 탭은 교회·학교·업체·강사 연락처예요. 연락처는 캠프팀 명단에 있는 사람만 봐요.',
+     'Open a camp from "Camps" in the left menu and click the "Camp prep" tab at the top. Timeline: a schedule by day (paste from Excel; the running row turns green). Supplies: Needed/Bought/Ready with copy from a past camp. Contacts: churches, schools, vendors, speakers, visible only to camp team members.']);
   n('c_series', ['반복되는 캠프 (교회·교회학교)', 'Recurring camps'],
     ['캠프 준비 화면의 「반복 캠프」 탭에서 시리즈를 만들고 열리는 달(예: 3·7·12월)을 골라 두세요. 새 회차는 연도와 달을 골라 「새 회차 만들기」로 직접 만들어요. 자동으로 만들지 않아요.',
      'In the "Recurring camps" tab of Camp prep, create a series and pick the months it runs (e.g. 3, 7, 12). Create each round yourself by choosing year and month. Nothing is created automatically.']);
@@ -91,8 +91,8 @@
     ['자료실 「폴더별 보기」에서 「＋ 새 폴더」로 빈 폴더를 만들 수 있고, 폴더 안에도 폴더를 5단계까지 만들 수 있어요. 파일이나 폴더를 옮기려면 컴퓨터에서는 끌어다 놓고(폴더 카드 가운데에 놓으면 그 안으로, 위·아래 가장자리에 놓으면 순서 바꾸기), 폰에서는 「폴더로 이동」과 「위로/아래로」 버튼을 쓰세요. 폴더를 삭제하면 「안의 파일과 폴더를 한 단계 위로 옮기고 이 폴더만 지우기」와 「안의 파일과 폴더까지 모두 삭제」 중에서 고를 수 있고, 두 가지 모두 휴지통에서 복구할 수 있어요.',
      'In Files › "By folder", "＋ New folder" makes an empty folder, and folders can nest up to 5 levels. To move a file or folder, drag and drop on a computer (drop on the middle of a folder card to move inside it, on the top/bottom edge to reorder); on a phone use the "Move to folder" and "Up/Down" buttons. Deleting a folder lets you choose between moving what is inside up one level and deleting only the folder, or deleting everything inside. Both can be restored from the Trash.'], { guide: 'addFile' });
   n('find_library', ['설교·찬양·게임·장소 찾기 (보관함)', 'Sermons, worship, games, venues (Library)'],
-    ['왼쪽 메뉴의 「보관함」을 열면 설교·메시지 / 찬양 콘티 / 게임·활동 / 장소·시설 탭이 있어요. 검색창에 제목·성경 본문·설교자·태그를 쓰면 찾아져요. 「자료실에서 가져오기」로 AI 정리함으로 태그를 단 자료를 옮겨 올 수 있어요. 노래 가사는 글로 저장하지 않고 자료실 파일로 연결해요.',
-     'Open "Library" in the left menu: tabs for Sermons, Worship sets, Games & activities and Venues. Search by title, scripture, speaker or tag. "Import from Files" brings in files Lumi has tagged. Lyrics are not stored as text; link lyric files from Files instead.']);
+    ['왼쪽 메뉴 「자료」에서 위쪽 「보관함」 탭을 열면 설교·메시지 / 찬양 콘티 / 게임·활동 / 장소·시설 탭이 있어요. 검색창에 제목·성경 본문·설교자·태그를 쓰면 찾아져요. 「자료실에서 가져오기」로 AI 정리함으로 태그를 단 자료를 옮겨 올 수 있어요. 노래 가사는 글로 저장하지 않고 자료실 파일로 연결해요.',
+     'Open "Files" in the left menu, then the "Library" tab at the top. It has tabs for Sermons, Worship sets, Games & activities and Venues. Search by title, scripture, speaker or tag. "Import from Files" brings in files Lumi has tagged. Lyrics are not stored as text; link lyric files from Files instead.']);
   n('ai_daily', ['오늘 요약', 'Daily summary'],
     ['홈의 「오늘 내가 할 일」 카드 위에 AI 가 하루 요약을 짧게 알려 줘요.', 'On the Home "today" card the AI shows a short daily summary.']);
   n('ai_undo', ['AI 로 올린 걸 되돌리기', 'Undoing an upload'],
@@ -142,7 +142,7 @@
 
   /* ───── 업무·회의·일정 ───── */
   n('w_task', ['업무 추가하기', 'Add a task'], ['업무 메뉴에서 「+ 업무 추가」를 누르고 이름·담당자·마감일·캠프를 정해요. 비워 둘 수 있는 칸이 많아요.', 'In Tasks click "+ Task" and set name, owner, due date and camp. Many fields can stay blank.'], { guide: 'addTask' });
-  n('w_meeting', ['회의 기록 만들기', 'Create a meeting record'], ['회의록·결정 메뉴에서 「+ 회의 만들기」를 누르세요. 저장한 뒤 회의를 열어 안건·결정·할 일을 적거나 회의 글을 붙여 AI 초안을 만들 수 있어요.', 'In Meetings click "+ New meeting". After saving, open it to add agenda, decisions and tasks, or paste a transcript for an AI draft.'], { guide: 'addMeeting', next: ['ai_minutes'] });
+  n('w_meeting', ['회의 기록 만들기', 'Create a meeting record'], ['회의록·결정 메뉴에서 「+ 회의록」을 누르고 「직접 쓰기」·「붙여넣기」·「AI 초안」 중 하나를 고르세요. 저장한 뒤 회의를 열어 안건·결정·할 일을 적거나 회의 글을 붙여 AI 초안을 만들 수 있어요.', 'In Meetings click "+ Minutes" and choose Write, Paste or AI draft. After saving, open it to add agenda, decisions and tasks, or paste a transcript for an AI draft.'], { guide: 'addMeeting', next: ['ai_minutes'] });
   n('w_event', ['달력에 일정 넣기', 'Add a calendar event'], ['달력에서 「+ 일정 추가」를 누르세요. 종류를 「부재」로 하면 그날 홈에 「오늘 부재」로 표시돼요.', 'In Calendar click "+ Event". The type "Out of office" shows the person as out on the Home page.'], { guide: 'addEvent' });
   n('w_alerts', ['알림 확인하기', 'Check alerts'], ['오른쪽 위 종 모양(또는 「알림공지」)에서 마감·회의·공지 알림을 한곳에서 볼 수 있어요. 알림 시점과 이메일(매주 화요일·마감 알림 끄기)은 「알림공지」 오른쪽 위 「설정」에서 바꿔요. 이메일을 꺼도 목록은 그대로예요.', 'The bell (or "Alerts") shows deadlines, meetings and notices in one place. Change alert timing and switch e-mails off under Alerts → Settings (top right); the list stays as it is.'], { guide: 'openAlerts' });
   n('w_ooo', ['「오늘 부재」는 어떻게 나와요?', 'How does "out today" work?'],
@@ -155,12 +155,12 @@
   /* ───── 캠프·TV ───── */
   n('c_create', ['캠프(행사) 만들기', 'Create a camp'], ['캠프별 공간 메뉴에서 「+ 행사」를 누르세요. 유형·연도·계절을 고르면 「✨ 이름 추천」으로 이름을 제안받을 수 있어요.', 'In Camps click "+ Event". After choosing type, year and season, "✨ Suggest name" proposes names.'], { guide: 'addCamp', next: ['ai_campname'] });
   n('c_space', ['캠프별 공간이 뭐예요?', 'What is a camp space?'], ['캠프 하나의 일정·업무·회의·결정·파일·예산을 한 화면에 모아 보는 곳이에요.', 'One screen with a camp\'s schedule, tasks, meetings, decisions, files and budget.']);
-  n('c_tv', ['TV 대시보드는 어떻게 꾸며요?', 'How do I set up the TV dashboard?'], ['TV 대시보드 메뉴에서 위젯을 추가하고 옮겨서 사무실 TV 화면을 꾸며요. 주소는 같은 화면 위쪽에 있고, 「TV에 저장」을 눌러야 TV 에 반영돼요.', 'In the TV dashboard menu add and arrange widgets. The TV address is at the top; press "Save to TV" to publish.']);
+  n('c_tv', ['TV 대시보드는 어떻게 꾸며요?', 'How do I set up the TV dashboard?'], ['「팀 공지」 메뉴의 「TV 화면 꾸미기」 탭(관리자)에서 위젯을 추가하고 옮겨서 사무실 TV 화면을 꾸며요. 주소는 같은 화면 위쪽에 있고, 「TV에 저장」을 눌러야 TV 에 반영돼요.', 'In the Team notices menu, “Design the TV screen” tab (admins), add and arrange widgets. The TV address is at the top; press "Save to TV" to publish.']);
 
   /* ───── 화면·언어·권한 ───── */
   n('t_lang', ['한국어/영어 바꾸기', 'Switch language'], ['KO/EN 버튼을 누르면 화면 전체가 바로 바뀌어요.', 'The KO/EN buttons switch the whole screen right away.'], { guide: 'switchLang' });
   n('t_phone', ['폰에서 메뉴가 안 보여요', 'I cannot see the menu on my phone'], ['폰에서는 왼쪽 위의 ≡ 버튼을 누르면 메뉴가 열려요.', 'On a phone, tap the ≡ button at the top to open the menu.']);
-  n('t_trash', ['지운 걸 되살리고 싶어요', 'I want to restore something I deleted'], ['왼쪽 메뉴의 「휴지통」에서 지운 자료·업무를 다시 살릴 수 있어요.', 'Use "Trash" in the left menu to restore deleted files and tasks.']);
+  n('t_trash', ['지운 걸 되살리고 싶어요', 'I want to restore something I deleted'], ['왼쪽 메뉴 「더 보기」 → 「휴지통」에서 지운 자료·업무를 다시 살릴 수 있어요.', 'Use "More" → "Trash" in the left menu to restore deleted files and tasks.']);
   n('t_perm', ['버튼이 안 보여요', 'A button is missing'], ['조회 전용 계정이거나 그 영역의 쓰기 권한이 없으면 「추가」 같은 버튼이 안 보여요. 관리자에게 권한을 요청해 주세요.', 'View-only accounts, or accounts without write permission for that area, do not see buttons like "Add". Ask an admin for access.']);
   n('t_off', ['「AI 가 아직 안 켜졌어요」라고 나와요', 'It says the AI is not turned on'], ['서버에 AI 키가 아직 없을 때 나오는 안내예요. 관리자에게 알려 주세요. AI 없이도 고정 질문과 화면 안내는 그대로 쓸 수 있어요.', 'That message appears when the server has no AI key yet. Please tell an admin. The fixed questions and on-screen guides still work without AI.']);
 
