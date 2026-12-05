@@ -11,6 +11,8 @@
 //   align="center" : 가운데 정렬 (짧은 제목, 한 문장으로 말하는 페이지)
 //   shade="left"   : 왼쪽부터 어둡게, 글은 세로 가운데 왼쪽 (오른쪽에 사진의 주인공이 있을 때)
 //   mark="CAMP"    : 오른쪽 위에 테두리만 있는 큰 영문 낱말 (사역 이름이 분명한 페이지). 휴대폰에서는 감춘다.
+// video={{ webm, mp4 }} : 사진 위에 소리 없는 영상을 되풀이해 깐다(photo 에서만). 홈 첫 화면 영상과 같은 규칙 —
+//   641px 이상 · 움직임 줄이기 아님 · 데이터 절약 아님일 때만 받고, 그 밖에는 사진만. 오른쪽 아래 멈춤/재생 단추(WCAG 2.2.2).
 interface Props {
   variant?: 'photo' | 'band' | 'plain';
   image?: string;
@@ -20,8 +22,9 @@ interface Props {
   align?: 'left' | 'center';
   shade?: 'bottom' | 'left';
   mark?: string;
+  video?: { webm: string; mp4: string };
 }
-const { variant = 'photo', image, pos = '50% 40%', mpos, id, align = 'left', shade = 'bottom', mark } = Astro.props;
+const { variant = 'photo', image, pos = '50% 40%', mpos, id, align = 'left', shade = 'bottom', mark, video } = Astro.props;
 const cls = ['ph', `ph--${variant}`, align === 'center' && 'ph--center', shade === 'left' && 'ph--shade-left'].filter(Boolean).join(' ');
 const style = image ? `--ph-img:url("${image}");--ph-pos:${pos};--ph-mpos:${mpos || pos}` : undefined;
 const hasBar = Astro.slots.has('bar');
@@ -29,6 +32,22 @@ const hasBar = Astro.slots.has('bar');
 {image && <link rel="preload" as="image" href={image} fetchpriority="high" />}
 <section class={cls} id={id} style={style} data-img={image}>
   {mark && <span class="ph-mark" aria-hidden="true">{mark}</span>}
+  {video && (
+    <video class="ph-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"
+      data-webm={video.webm} data-mp4={video.mp4}></video>
+  )}
+  {video && (
+    <button type="button" class="ph-vtoggle">
+      <span class="ph-vtg ph-vtg--pause">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.5 3.5v9M10.5 3.5v9"/></svg>
+        <span class="sr-only"><span class="wl-ko">영상 멈추기</span><span class="wl-en">Pause video</span></span>
+      </span>
+      <span class="ph-vtg ph-vtg--play">
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.5 3.8v8.4L12.5 8z"/></svg>
+        <span class="sr-only"><span class="wl-ko">영상 재생하기</span><span class="wl-en">Play video</span></span>
+      </span>
+    </button>
+  )}
   <div class="ph-inner">
     <slot name="before" />
     <div class="ph-eyebrow"><slot name="eyebrow" /></div>
@@ -176,6 +195,21 @@ const hasBar = Astro.slots.has('bar');
     .ph--shade-left .ph-inner > * { max-width: none; }
   }
 
+  /* 배경 영상 — 사진(::before)과 어둡게 덮는 층(::after) 사이. 돌기 시작하면 서서히 드러난다 */
+  .ph-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--ph-pos, 50% 40%); opacity: 0; transition: opacity .8s ease; pointer-events: none; }
+  .ph-video.is-playing { opacity: 1; }
+  /* 멈춤 / 재생 단추 — 홈 첫 화면 단추와 같은 흰 2px 선 그림. 영상을 쓰는 화면에서만(.ph-has-video) 보인다 */
+  .ph-vtoggle { display: none; position: absolute; z-index: 2; right: max(16px, calc((100% - 1248px) / 2 + 12px)); bottom: 16px; width: 44px; height: 44px; min-width: 0 !important; min-height: 0 !important; padding: 0; border: 0; border-radius: 0; background: none; color: rgba(255,255,255,.85); cursor: pointer; align-items: center; justify-content: center; transition: color .2s; }
+  .ph.ph-has-video .ph-vtoggle { display: inline-flex; }
+  .ph-vtoggle:hover { color: #fff; }
+  .ph-vtoggle:focus-visible { outline: 2px solid #fff; outline-offset: -8px; }
+  .ph-vtg { display: flex; }
+  .ph-vtg svg { width: 16px; height: 16px; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .ph-vtg--play, .ph.is-vpaused .ph-vtg--pause { display: none; }
+  .ph.is-vpaused .ph-vtg--play { display: flex; }
+  /* 움직임 줄이기를 보는 중에 켜거나, 창을 휴대폰 폭으로 줄이면 영상과 단추를 모두 감춘다(.ph-has-video 보다 세게) */
+  @media (prefers-reduced-motion: reduce), (max-width: 640px) { .ph .ph-video, .ph.ph-has-video .ph-vtoggle { display: none; } }
+
   /* 움직임 — 자바스크립트가 html 에 .wl-motion 을 붙일 때만 (움직임 줄이기 설정이면 처음부터 다 보인다).
      사진을 다 받은 뒤(.is-ready) 사진 → 작은 표시 → 제목 → 설명 줄 순서로 시작한다. 글이 먼저 다 나온 뒤 사진이 툭 바뀌는 일이 없게. */
   @keyframes phZoom { from { opacity: 0; transform: scale(1.08); } 20% { opacity: 1; } to { opacity: 1; transform: none; } }
@@ -235,5 +269,43 @@ const hasBar = Astro.slots.has('bar');
       entries.forEach(function (en) { if (en.isIntersecting) { cio.unobserve(en.target); whenReady(en.target, function () { count(en.target); }); } });
     }, { threshold: 0.6 });
     counters.forEach(function (el) { cio.observe(el); });
+  })();
+
+  // 배경 영상: 641px 이상 · 움직임 줄이기 아님 · 데이터 절약 아님일 때만 받아서 튼다. 배너가 화면 밖이거나 탭이 숨으면 쉬고,
+  // 멈춤 단추로 멈추면 다시 누를 때까지 그대로. 보는 중에 움직임 줄이기를 켜거나 창을 640px 아래로 줄이면 멈춘다(그림은 CSS 가 감춤).
+  (function () {
+    [].forEach.call(document.querySelectorAll('.ph'), function (h) {
+      var v = h.querySelector('.ph-video'), btn = h.querySelector('.ph-vtoggle');
+      if (!v || !btn || h.dataset.vInit) return;
+      h.dataset.vInit = '1';
+      var mq = window.matchMedia ? function (q) { return window.matchMedia(q); } : null;
+      var rm = mq && mq('(prefers-reduced-motion: reduce)'), wide = mq && mq('(min-width: 641px)');
+      if (!mq || !wide.matches || (rm && rm.matches) || (navigator.connection || {}).saveData) return;
+      var userPaused = false, offscreen = false;
+      [['webm', 'video/webm'], ['mp4', 'video/mp4']].forEach(function (t) {
+        var s = document.createElement('source');
+        s.src = v.getAttribute('data-' + t[0]); s.type = t[1];
+        v.appendChild(s);
+      });
+      v.addEventListener('playing', function () { v.classList.add('is-playing'); h.classList.add('ph-has-video'); });
+      v.load();
+      function sync() {
+        if (userPaused || offscreen || document.hidden || (rm && rm.matches) || !wide.matches) { v.pause(); return; }
+        var p = v.play();
+        if (p && p.catch) p.catch(function () { if (!v.currentTime) v.classList.remove('is-playing'); });
+      }
+      btn.addEventListener('click', function () {
+        userPaused = !userPaused;
+        h.classList.toggle('is-vpaused', userPaused);
+        sync();
+      });
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (es) { offscreen = !es[es.length - 1].isIntersecting; sync(); }).observe(h);
+      }
+      document.addEventListener('visibilitychange', sync);
+      if (rm && rm.addEventListener) rm.addEventListener('change', sync);
+      if (wide.addEventListener) wide.addEventListener('change', sync);   // 창을 휴대폰 폭으로 줄이면 멈추고(CSS 가 감춤), 다시 넓히면 이어서
+      sync();
+    });
   })();
 </script>
