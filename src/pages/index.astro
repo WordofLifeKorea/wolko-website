@@ -27,9 +27,9 @@ const campPlace = (d) => {
 const campusDayEntry = campSchedules.find((c) => String(c.id).startsWith('2026-jeju-campus-day'));
 const campusDay = campusDayEntry && campusDayEntry.data.status === 'open' ? campusDayEntry.data : null;
 
-// 맨 위 배너 — 사역 현장 영상(약 15초, 소리 없음 — 예배 · 학교 사역 · 기도 · 캠프 · 소그룹 · 제주 월비 · 교회 사역 장면)만 단추 없이 계속 되풀이한다(2026-12-05 요청).
+// 맨 위 배너 — 사역 현장 영상(약 15초, 소리 없음 — 제주 월비 예배로 시작 → 교회 사역 · 예배 · 학교 사역 · 기도 · 캠프 · 소그룹 장면)만 단추 없이 계속 되풀이한다(2026-12-05 요청).
 // 641px 이상 · 움직임 줄이기 아님 · 데이터 절약 아님일 때만 영상을 받고, 그 밖에는 영상 첫 장면(poster)이 사진처럼 보인다.
-const HERO_VIDEO = { poster: '/videos/home-hero-poster.jpg', webm: '/videos/home-hero.webm', mp4: '/videos/home-hero.mp4' };
+const HERO_VIDEO = { poster: '/videos/home-hero-poster.jpg?v=2', webm: '/videos/home-hero.webm?v=2', mp4: '/videos/home-hero.mp4?v=2' };
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 // 월코 비전 다섯 가지 — 펼치기 없이 다섯 칸에 글을 모두 보여 준다
