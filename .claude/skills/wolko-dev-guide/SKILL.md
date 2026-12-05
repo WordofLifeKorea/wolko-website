@@ -61,7 +61,13 @@ Read the repo's `AGENTS.md` first. Its design and workflow rules are binding. Th
 
 ## Previewing pages without a build
 
-Use Playwright: `require('playwright')`; `chromium.launch()` needs no options in the sandbox. Two scripts are in `scripts/`:
+Use Playwright: `require('playwright')`; `chromium.launch()` needs no options.
+
+**No browser yet?** Run `bash .claude/skills/wolko-dev-guide/scripts/setup-browser.sh`, then `source ~/.wolko-browser/env.sh` before running `node`.
+- The script needs no sudo. It installs Playwright and headless Chromium into `~/.wolko-browser`. If system libraries are missing, it downloads the `.deb` files with user-local apt lists and unpacks them there. It takes about a minute on the first run and returns at once after that.
+- In remote (cloud) sessions the project `SessionStart` hook in `.claude/settings.json` runs it in the background and adds `NODE_PATH`/`LD_LIBRARY_PATH` to the session. Check `~/.wolko-browser.log` for "브라우저 준비됨" before taking screenshots. The hook does nothing in local sessions, because it only runs when `CLAUDE_CODE_REMOTE=true`.
+
+Two scripts are in `scripts/`:
 
 - **`scripts/portal-harness.js`** renders a local `.astro` portal page. It strips the frontmatter, serves `public/` files, mocks `/api/*` from a JSON file and fakes a portal login.
   ```bash

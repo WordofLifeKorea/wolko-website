@@ -1,5 +1,19 @@
 {
   "permissions": {
     "allow": []
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/skills/wolko-dev-guide/scripts/setup-browser.sh\" --hook",
+            "timeout": 30,
+            "statusMessage": "원격 세션: 화면 확인용 브라우저 준비"
+          }
+        ]
+      }
+    ]
   }
 }
