@@ -248,7 +248,7 @@ const involve = [
           <span class="wl-en">WOLKO missionaries are committed to Gospel proclamation and discipleship across Korea and beyond. Through personal missionary support, you directly invest in a specific missionary's life and ministry.</span>
         </p>
         <p class="gv-note">
-          <span class="wl-ko">후원을 시작하시면 담당 선교사가 감사 인사와 함께 정기적으로 사역 소식을 전해 드립니다.</span>
+          <span class="wl-ko">후원을 시작하시면 해당 선교사가 감사 인사와 함께 정기적으로 사역 소식을 전해 드립니다.</span>
           <span class="wl-en">When you begin supporting a missionary, they will personally reach out and share regular updates from the field.</span>
         </p>
         <figure class="gv-mission-photo"><img src="/images/heroes/give-mission-group.jpg" alt="월코 사역자들과 캠프에 함께한 학생들이 W 모양 손짓으로 찍은 단체 사진" data-wl-alt-ko="월코 사역자들과 캠프에 함께한 학생들이 W 모양 손짓으로 찍은 단체 사진" data-wl-alt-en="WOLKO missionaries and campers posing together with W hand signs" loading="lazy"></figure>
@@ -581,7 +581,7 @@ const involve = [
 
 /* 버튼 — 각진 모서리, 화살표 */
 .gv-btn {
-  height: 52px; padding: 0 22px; display: inline-flex; align-items: center; justify-content: space-between; gap: 14px;
+  height: 52px; padding: 0 22px; display: inline-flex; align-items: center; justify-content: center; gap: 14px;   /* 화살표를 뺀 뒤로 글자만 남아 가운데 정렬 */
   border-radius: 2px; font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap;
   transition: background-color .2s, border-color .2s, color .2s, gap .25s;
 }
@@ -605,16 +605,29 @@ const involve = [
 .gv-jump { border-bottom: 1px solid var(--gv-line); background: #fff; }
 .gv-jump-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--gv-line); }
 .gv-jump-item { background: #fff; }
+/* 글자는 칸 가운데. 화살표는 쓰지 않는다(사이트 전체에서 뺐음) — 대신 올려 두면
+   옅은 바탕이 깔리고 아래 선이 가운데서 양옆으로 자라며, 글자가 살짝 떠오른다. */
 .gv-jump-item a {
-  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  min-height: 76px; height: 100%; padding: 0 28px; box-sizing: border-box;
-  color: var(--gv-navy); font-size: 16px; font-weight: 700; letter-spacing: -.01em; line-height: 1.35; text-decoration: none;
-  transition: background-color .2s, color .2s;
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 12px;
+  min-height: 76px; height: 100%; padding: 0 20px; box-sizing: border-box;
+  color: var(--gv-navy); font-size: 16px; font-weight: 700; letter-spacing: -.01em; line-height: 1.35; text-align: center; text-decoration: none;
+  transition: background-color .25s, color .25s;
 }
-.gv-jump-item:first-child a { padding-left: 0; }
-.gv-jump-item a:hover { color: var(--gv-deep); }
-.gv-jump-item a:hover > span { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+.gv-jump-item a::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  background: var(--gv-deep); transform: scaleX(0); transform-origin: center;
+  transition: transform .35s cubic-bezier(.2, .7, .2, 1);
+}
+.gv-jump-item a > span { display: inline-block; transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
+.gv-jump-item a:hover { color: var(--gv-deep); background: var(--gv-soft); }
+.gv-jump-item a:hover::after { transform: scaleX(1); }
+.gv-jump-item a:hover > span { transform: translateY(-2px); }
 .gv-jump-item a:focus-visible { outline: 2px solid var(--gv-deep); outline-offset: -2px; }
+/* 처음 열릴 때 세 칸이 차례로 살짝 올라오며 나타난다 */
+@keyframes gv-jump-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.gv-jump-item { animation: gv-jump-in .55s cubic-bezier(.2, .7, .2, 1) both; }
+.gv-jump-item:nth-child(2) { animation-delay: .08s; }
+.gv-jump-item:nth-child(3) { animation-delay: .16s; }
 
 /* ── 1. 사역 후원 — 왼쪽 소개, 오른쪽 한 카드(단추), 아래 넓은 사진 ── */
 .gv-ministry { padding: 96px 0 112px; scroll-margin-top: 40px; }
@@ -799,7 +812,7 @@ const involve = [
 @media (max-width: 740px) {
   .gv-shell { width: calc(100% - 40px); }
   .gv-jump-list { width: 100%; }
-  .gv-jump-item a, .gv-jump-item:first-child a {
+  .gv-jump-item a {
     flex-direction: column; justify-content: center; gap: 6px; min-height: 72px; padding: 10px 8px;
     font-size: 14px; text-align: center;
   }
@@ -852,6 +865,8 @@ const involve = [
   .gv-acct-meta { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gv-btn, .gv-give-row, .gv-give-row-title, .gv-toast, .gv-jump-item a, .gv-pick-give, .give .gv-pick-chev { transition: none; }
+  .gv-btn, .gv-give-row, .gv-give-row-title, .gv-toast, .gv-jump-item a, .gv-jump-item a::after, .gv-jump-item a > span, .gv-pick-give, .give .gv-pick-chev { transition: none; }
+  .gv-jump-item { animation: none; }
+  .gv-jump-item a:hover > span { transform: none; }
 }
 </style>
