@@ -34,10 +34,10 @@
 <body>
 <div class="wrap">
   <div class="bar">
-    <a class="back" href="/portal/campteam/"><span aria-hidden="true">←</span><span id="tBack">캠프 & 아웃리치 팀으로 돌아가기</span></a>
+    <a class="back" href="/portal/campteam/"><span id="tBack">캠프 & 아웃리치 팀으로 돌아가기</span></a>
     <span class="ttl">📚 <span id="tTitle">캠프 자료실</span></span>
     <span class="sp"></span>
-    <a class="alt" href="/portal/camp-resources/" target="_blank" rel="noopener" id="tOpen">새 창으로 열기 ↗</a>
+    <a class="alt" href="/portal/camp-resources/" target="_blank" rel="noopener" id="tOpen">새 창으로 열기</a>
   </div>
   <iframe id="fr" src="/portal/camp-resources/" title="캠프 자료실" allow="fullscreen; clipboard-write"></iframe>
 </div>
@@ -48,7 +48,7 @@
       document.documentElement.lang = 'en';
       document.getElementById('tBack').textContent = 'Back to Camp & Outreach Team';
       document.getElementById('tTitle').textContent = 'Camp Resources';
-      document.getElementById('tOpen').textContent = 'Open in new window ↗';
+      document.getElementById('tOpen').textContent = 'Open in new window';
       document.title = 'Camp Resources — Camp & Outreach Team';
     }
     // 포털 왼쪽 메뉴(iframe 안, 같은 사이트)의 로고 아래에 돌아가기 버튼을 끼워 넣는다. 실패하면 위쪽 막대가 그대로 남는다
@@ -63,7 +63,7 @@
         st.textContent = '.ct-back-rail{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 14px;padding:10px 12px;border-radius:10px;border:1.5px solid rgba(255,255,255,.55);background:rgba(255,255,255,.1);color:#fff;font:800 13px/1.3 "Noto Sans KR",sans-serif;text-decoration:none;text-align:center;text-wrap:balance}.ct-back-rail:hover{background:rgba(255,255,255,.2);border-color:#fff}';
         doc.head.appendChild(st);
         var a = doc.createElement('a'); a.className = 'ct-back-rail'; a.href = '/portal/campteam/'; a.target = '_top';
-        a.innerHTML = '<span aria-hidden="true">←</span><span></span>'; a.lastChild.textContent = label(doc);
+        a.innerHTML = '<span></span>'; a.lastChild.textContent = label(doc);
         logo.parentNode.insertBefore(a, logo.nextSibling);
         new MutationObserver(function () { a.lastChild.textContent = label(doc); }).observe(doc.documentElement, { attributes: true, attributeFilter: ['lang'] });
         wrap.classList.add('rail');

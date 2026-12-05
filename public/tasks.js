@@ -440,7 +440,7 @@
         L('<button class="btn" type="button" id="pSib">같은 줄</button>', '<button class="btn" type="button" id="pSib">Add sibling</button>') +
         '<button class="btn star-btn" type="button" id="pStar" aria-pressed="' + !!n.star + '">' + (n.star ? L('★ 중요', '★ Important') : L('☆ 중요', '☆ Important')) + '</button>' +
       '</div>' +
-      (mode === 'outline' ? L('<div class="row-btns" aria-label="개요에서 위치 바꾸기"><button class="btn" type="button" data-ol="out">← 내어쓰기</button><button class="btn" type="button" data-ol="in">들여쓰기 →</button><button class="btn" type="button" data-ol="up" aria-label="위로">↑</button><button class="btn" type="button" data-ol="down" aria-label="아래로">↓</button></div>', '<div class="row-btns" aria-label="Move in the outline"><button class="btn" type="button" data-ol="out">← Outdent</button><button class="btn" type="button" data-ol="in">Indent →</button><button class="btn" type="button" data-ol="up" aria-label="Move up">↑</button><button class="btn" type="button" data-ol="down" aria-label="Move down">↓</button></div>') : '') +
+      (mode === 'outline' ? L('<div class="row-btns" aria-label="개요에서 위치 바꾸기"><button class="btn" type="button" data-ol="out">내어쓰기</button><button class="btn" type="button" data-ol="in">들여쓰기</button><button class="btn" type="button" data-ol="up" aria-label="위로">↑</button><button class="btn" type="button" data-ol="down" aria-label="아래로">↓</button></div>', '<div class="row-btns" aria-label="Move in the outline"><button class="btn" type="button" data-ol="out">Outdent</button><button class="btn" type="button" data-ol="in">Indent</button><button class="btn" type="button" data-ol="up" aria-label="Move up">↑</button><button class="btn" type="button" data-ol="down" aria-label="Move down">↓</button></div>') : '') +
       '<div class="more-fields">' +
         L('<div class="field"><span class="lbl" id="lblKind">종류</span><div class="seg" role="group" aria-labelledby="lblKind" id="fKind">', '<div class="field"><span class="lbl" id="lblKind">Type</span><div class="seg" role="group" aria-labelledby="lblKind" id="fKind">') +
           KINDS.map(([k, l]) => '<button type="button" data-v="' + k + '" aria-pressed="' + (n.kind === k) + '">' + l + '</button>').join('') + '</div></div>' +
@@ -1720,7 +1720,7 @@
       menu.innerHTML = L('<h4>어떤 틀로 시작할까요?</h4><div class="tpl-grid">', '<h4>Start from a template</h4><div class="tpl-grid">') +
         Object.entries(TEMPLATES).map(([k, t]) => '<button type="button" data-tpl="' + k + '"><b>' + t.name + '</b><span>' + t.desc + '</span></button>').join('') +
         L('<button type="button" data-tpl="example"><b>캠프 준비 예시</b><span>진행 중인 모습을 담은 예시</span></button></div>', '<button type="button" data-tpl="example"><b>Camp prep sample</b><span>A sample with work in progress</span></button></div>') +
-        L('<div class="menu-actions"><button type="button" data-act="back">← 프로젝트 목록</button></div>', '<div class="menu-actions"><button type="button" data-act="back">← Projects</button></div>');
+        L('<div class="menu-actions"><button type="button" data-act="back">프로젝트 목록</button></div>', '<div class="menu-actions"><button type="button" data-act="back">Projects</button></div>');
       return;
     }
     const list = sortedBoards();

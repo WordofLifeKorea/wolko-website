@@ -4,7 +4,7 @@
   var P = window.CTPrep; if (!P) return;
   CT.addDict({
     ko: { fLabel: '신청서', fIntro: '다음 캠프의 카드와 신청서, 스태프·크루 지원서를 여기서 만들어요. 지난 캠프 내용을 불러와서 바뀐 것만 고치면 돼요. 작성 → 검토 → 최종 확인을 거치면 환규 선교사님께 인계되고, 환규 선교사님이 확인한 뒤 CMS 에 넣어 배포해요. 홈페이지에는 이 화면이 직접 쓰지 않아요.',
-      fNew: '+ 새 신청서', fRoles: '역할 정하기', fNone: '아직 만든 신청서가 없어요.', fBack: '← 목록', fKindCamper: '캠프 카드·신청서', fKindStaff: '스태프·크루 지원서',
+      fNew: '+ 새 신청서', fRoles: '역할 정하기', fNone: '아직 만든 신청서가 없어요.', fBack: '목록', fKindCamper: '캠프 카드·신청서', fKindStaff: '스태프·크루 지원서',
       fStDraft: '작성 중', fStReview: '검토 중', fStFinal: '최종 확인', fStHanded: '환규님 확인 대기', fStConfirmed: '환규님 확인 완료', fLive: '홈페이지 반영 완료', fStep1: '작성', fStep2: '검토', fStep3: '최종 확인', fStep4: '환규님 확인', fStep5: '완료',
       roleEditor: '작성', roleReviewer: '검토', roleApprover: '최종 확인', roleDeployer: '배포 담당', fNoRole: '(정해지지 않음)', fRolesHint: '작성은 내용을 쓰는 사람, 검토는 모두 승인해야 넘어가는 사람, 최종 확인은 디자인과 코드 요청을 마무리해서 인계하는 사람, 배포 담당은 인계를 받아 CMS 입력과 배포를 하는 사람이에요(월코 포털 종 알림이 이 사람에게만 가요).',
       fKindL: '종류', fTypeL: '캠프 유형', fBaseL: '불러올 지난 캠프', fBaseAuto: '같은 유형의 가장 최근 캠프(자동)', fFromL: '신청서 질문은 이 신청서에서 복사', fFromAuto: '가장 최근 같은 종류의 신청서(자동)',
@@ -22,7 +22,7 @@
       fHandTitle: '환규 선교사님께 인계된 내용', fHandHow: 'CMS(wolko.org/admin)에서 「캠프 일정 → 새 캠프 일정」을 열고 아래 순서대로 같은 칸에 붙여 넣으면 돼요. 파일 형식 전체를 한 번에 쓰고 싶으면 「파일 내용 복사」를 쓰세요.', fCopy: '복사', fCopied: '복사했어요', fCopyAll: '파일 내용 복사', fCmsOpen: 'CMS 새 캠프 화면 열기', fConfirmBtn: '확인했어요', fDReturn: '되돌리기', fConfirmAsk: '확인했다고 표시할까요? 캠프팀 모두에게 완료 알림이 가요.', fCodeReqs: '코드 변경 요청', fPr: '변경 요청(PR) 보기', fPrLabel: '변경 요청(PR) 링크', fNoteLabel: '설명', fReady: '코드 준비됨', fDrop: '하지 않기', fPending: '아직 처리 안 됨', fCodeNote: '코드는 병합·배포하지 않고 환규 선교사님이 판단해요.', fFileName: '파일 이름', fQuestions: '신청서 질문', fStateL: '상태',
       fDlgDraft: '새 신청서 작성 중', fDlgReview: '신청서 검토', fDlgFinal: '신청서 최종 확인', fDlgHanded: '환규님 인계 확인', fDlgDone: '신청서', fCloseAsk: '저장하지 않은 내용이 있어요.', fCloseSave: '저장하고 닫기', fCloseDiscard: '저장 안 하고 닫기', fCloseStay: '계속 쓰기', fAuto: '자동 저장됨', fMineN: function (n) { return '내 차례인 신청서가 ' + n + '개 있어요'; } },
     en: { fLabel: 'Forms', fIntro: 'Create the next camp card, application form and staff/crew form here. Load the last camp and change only what is different. After Write → Review → Final check it is handed to HwanKyu, who confirms, enters it in the CMS and deploys. This screen never writes to the homepage.',
-      fNew: '+ New form', fRoles: 'Set roles', fNone: 'No forms yet.', fBack: '← List', fKindCamper: 'Camp card & application', fKindStaff: 'Staff / crew form',
+      fNew: '+ New form', fRoles: 'Set roles', fNone: 'No forms yet.', fBack: 'List', fKindCamper: 'Camp card & application', fKindStaff: 'Staff / crew form',
       fStDraft: 'Draft', fStReview: 'In review', fStFinal: 'Final check', fStHanded: 'Waiting for HwanKyu', fStConfirmed: 'Confirmed by HwanKyu', fLive: 'Live on homepage', fStep1: 'Write', fStep2: 'Review', fStep3: 'Final check', fStep4: 'HwanKyu', fStep5: 'Done',
       roleEditor: 'Writer', roleReviewer: 'Reviewer', roleApprover: 'Final check', roleDeployer: 'Deployer', fNoRole: '(not set)', fRolesHint: 'The writer fills in the form, reviewers must all approve, the final checker finishes the design and code requests and hands over, and the deployer receives it, enters it in the CMS and deploys (only this person gets the WOLKO portal bell alert).',
       fKindL: 'Kind', fTypeL: 'Camp type', fBaseL: 'Past camp to load', fBaseAuto: 'Most recent camp of the same type (automatic)', fFromL: 'Copy form questions from', fFromAuto: 'Most recent form of the same kind (automatic)',
