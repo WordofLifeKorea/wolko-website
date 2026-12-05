@@ -128,7 +128,7 @@
       var late = t.dueDate && t.dueDate < today && t.status !== 'Completed' && t.status !== 'Not Applicable';
       // 담당자: 없으면 한 줄로 「담당 미정 · 제안 Aiden [확정]」 (이름은 단어 중간에서 끊지 않는다)
       var ownerHtml = t.ownerName ? '<span class="ml">' + esc(CT.t('owner')) + ': </span>' + esc(t.ownerName) : '<span class="own-line"><span class="tag t-late">' + esc(CT.t('ownUnset')) + '</span>' + (t.ownerSuggestion ? '<span class="own-dot">·</span><span class="sugg">' + esc(CT.t('suggested')) + ' <b class="own-nm">' + esc(t.ownerSuggestion) + '</b>' + (canWrite() ? '<button data-confirm="' + esc(t.id) + '">' + esc(CT.t('confirm')) + '</button>' : '') + '</span>' : CT.help('ownerSuggest')) + '</span>';
-      var dueHtml = t.dueDate ? '<span class="tag due-tag ' + (late ? 't-late' : daysFrom(today, t.dueDate) <= 3 ? 't-soon' : 't-none') + '">' + esc(dueText(t)) + (late ? ' · ' + esc(CT.t('overdue')) : '') + '</span>' : '<span class="tag t-none">' + esc(CT.t('noDue')) + '</span>';
+      var dueHtml = t.dueDate ? '<span class="tag due-tag ' + (late ? 't-late' : daysFrom(today, t.dueDate) <= 3 ? 't-soon' : 't-none') + '">' + esc(late ? DO.mdText(t.dueDate) : dueText(t)) + (late ? ' · ' + esc(CT.t('overdue')) : '') + '</span>' : '<span class="tag t-none">' + esc(CT.t('noDue')) + '</span>';
       var done = t.status === 'Completed', stamp = stampText(t);
       var chk = '<label class="chk-hit" title="' + esc(CT.t('chkTip')) + '"><input type="checkbox" class="tchk" data-chk="' + esc(t.id) + '"' + (done ? ' checked' : '') + (canWrite() ? '' : ' disabled') + ' aria-label="' + esc(CT.t('chkTip')) + '"></label>';
       var memo = t.notes ? memoText(t.notes).split(/\r?\n/).filter(function (x) { return x.trim(); })[0] || '' : '';
@@ -320,7 +320,8 @@
     var up = new URLSearchParams(location.search); if (up.get('open')) { openById(up.get('open')); } if (up.get('campId') || up.get('flag')) { if (up.get('campId')) $('tcamp').value = up.get('campId'); S.flag = up.get('flag') || ''; await loadTasks(); }
     var timer; $('tq').oninput = function () { clearTimeout(timer); timer = setTimeout(function () { S.page = 1; S.keep.clear(); loadTasks(); }, 250); };
     ['tcamp', 'tstatus', 'tpri', 'towner', 'tsort'].forEach(function (id) { $(id).onchange = function () { S.page = 1; S.keep.clear(); fltCount(); loadTasks(); }; });
-    fltCount(); if ($('tcamp').value) $('tflt').open = true;
+    fltCount(); if ($('tcamp').value) $('tfltBox').hidden = false;
+    $('tfltBtn').onclick = function () { var b = $('tfltBox'); b.hidden = !b.hidden; $('tfltBtn').setAttribute('aria-expanded', String(!b.hidden)); };
     $('tabs').onclick = function (e) { var b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };
     // 「팀 점검」 화면 (tasks-check.js): 캠프 하나를 골라 업무를 구역별로 훑으며 체크
     if (window.CTCheck) window.CTCheck.mount({ types: function () { return S.types; }, canWrite: canWrite, preferCamp: function () { var v = $('tcamp').value; return v && v !== 'none' ? v : ''; }, today: function () { return S.tasks && S.tasks.today; } });
