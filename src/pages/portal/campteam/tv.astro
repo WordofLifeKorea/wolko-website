@@ -1,7 +1,7 @@
 ---
 import CampTeamLayout from '../../../layouts/CampTeamLayout.astro';
 ---
-<CampTeamLayout title="TV 대시보드" active="tv">
+<CampTeamLayout title="팀 공지" active="tv">
   <div class="top"><div><div class="h1row"><h1 data-t="tvTitle"></h1><span class="qh" data-h="pageTv"></span></div><div class="sub" data-t="tvSub"></div></div></div>
   <div class="tabs utabs" id="tvTabs" hidden><button class="tab on" type="button" data-tvt="notice" data-t="tvtNotice"></button><button class="tab" type="button" data-tvt="design" data-t="tvtDesign"></button></div>
   <div id="adminPart" hidden>
@@ -38,5 +38,5 @@ import CampTeamLayout from '../../../layouts/CampTeamLayout.astro';
   </dialog>
   <script is:inline slot="scripts" src="/portal/campteam/tv-core.js?v=5"></script>
   <script is:inline slot="scripts" src="/portal/campteam/tv-sky.js?v=3"></script>
-  <script is:inline slot="scripts" src="/portal/campteam/tv-editor.js?v=7"></script>
+  <script is:inline slot="scripts" src="/portal/campteam/tv-editor.js?v=8"></script>
 </CampTeamLayout>

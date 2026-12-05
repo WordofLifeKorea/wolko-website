@@ -171,7 +171,7 @@
     ['camp_types', '캠프 유형', 'Camp types', '「캠프별 공간」으로', 'to Camp Spaces', 'Winter Camp (유형)', 'Winter Camp (type)'],
     ['templates', '체크리스트 템플릿', 'Checklist templates', '「업무」의 체크리스트 템플릿으로', 'to Checklist templates in Tasks', '겨울 캠프 기본 체크리스트', 'Winter camp basic checklist'],
     ['template_items', '템플릿 항목', 'Template items', '원래 템플릿 안으로', 'into its template', '접수 안내 데스크 준비', 'Set up the registration desk'],
-    ['notices', '공지', 'Announcements', '「TV 대시보드」의 팀 공지로', 'to the TV announcements', '오늘 저녁 7시 모임', 'Meeting tonight at 7'],
+    ['notices', '공지', 'Announcements', '「팀 공지」로', 'to Team notices', '오늘 저녁 7시 모임', 'Meeting tonight at 7'],
     ['budget', '예산 항목', 'Budget lines', '「캠프 예산」으로', 'to Camp Budget', '버스 대절', 'Bus charter'],
     ['ledger', '장부 거래', 'Ledger entries', '「회계 장부」의 장부로', 'to the Ledger', '버스 대절 계약금', 'Bus charter deposit'],
     ['all', '전체', 'All', '원래 자리로', 'to where it was', '버스 예약하기', 'Book the bus']
@@ -273,7 +273,7 @@
     ['bus', 'Tasks 2 · Meetings 1 · Decisions 1 · Files 3 (example)']);
 
   /* ───────── TV 대시보드 ───────── */
-  c('tv', 'main', 'TV 대시보드', 'TV Dashboard',
+  c('tv', 'main', '팀 공지', 'Team notices',
     ['「TV 주소」를 복사해 TV 브라우저(예: TV Bro)에서 한 번 열고 즐겨찾기에 저장해요.', '「+ 위젯 추가」로 화면을 꾸미고, 「+ 화면 추가」로 화면을 늘려요.', '「슬라이드쇼 미리보기」로 먼저 보고, 「TV에 저장」을 눌러야 TV에 반영돼요.', '아래 「팀 공지」에서 켜 둔 공지만 TV에 나와요. 주소가 새어 나갔다면 「새 주소 만들기」를 눌러요. (주소·꾸미기는 관리자만 보여요)'],
     ['Copy the “TV link”, open it once in a TV browser (e.g. TV Bro) and bookmark it.', 'Decorate with “+ Add widget”, and add screens with “+ Add screen”.', 'Look first with “Slideshow preview”; the TV only changes after you press “Save to TV”.', 'Only active announcements under “Team announcements” appear on the TV. If the link leaks, press “New link”. (Link and editor are for admins.)'],
     ['오늘 일정 위젯', '화면 1 · 10초 · 오늘의 일정과 팀 공지가 번갈아 나와요 (예시)'],

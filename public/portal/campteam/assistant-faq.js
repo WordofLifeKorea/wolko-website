@@ -155,7 +155,7 @@
   /* ───── 캠프·TV ───── */
   n('c_create', ['캠프(행사) 만들기', 'Create a camp'], ['캠프별 공간 메뉴에서 「+ 행사」를 누르세요. 유형·연도·계절을 고르면 「✨ 이름 추천」으로 이름을 제안받을 수 있어요.', 'In Camps click "+ Event". After choosing type, year and season, "✨ Suggest name" proposes names.'], { guide: 'addCamp', next: ['ai_campname'] });
   n('c_space', ['캠프별 공간이 뭐예요?', 'What is a camp space?'], ['캠프 하나의 일정·업무·회의·결정·파일·예산을 한 화면에 모아 보는 곳이에요.', 'One screen with a camp\'s schedule, tasks, meetings, decisions, files and budget.']);
-  n('c_tv', ['TV 대시보드는 어떻게 꾸며요?', 'How do I set up the TV dashboard?'], ['TV 대시보드 메뉴에서 위젯을 추가하고 옮겨서 사무실 TV 화면을 꾸며요. 주소는 같은 화면 위쪽에 있고, 「TV에 저장」을 눌러야 TV 에 반영돼요.', 'In the TV dashboard menu add and arrange widgets. The TV address is at the top; press "Save to TV" to publish.']);
+  n('c_tv', ['TV 대시보드는 어떻게 꾸며요?', 'How do I set up the TV dashboard?'], ['「팀 공지」 메뉴의 「TV 화면 꾸미기」 탭(관리자)에서 위젯을 추가하고 옮겨서 사무실 TV 화면을 꾸며요. 주소는 같은 화면 위쪽에 있고, 「TV에 저장」을 눌러야 TV 에 반영돼요.', 'In the Team notices menu, “Design the TV screen” tab (admins), add and arrange widgets. The TV address is at the top; press "Save to TV" to publish.']);
 
   /* ───── 화면·언어·권한 ───── */
   n('t_lang', ['한국어/영어 바꾸기', 'Switch language'], ['KO/EN 버튼을 누르면 화면 전체가 바로 바뀌어요.', 'The KO/EN buttons switch the whole screen right away.'], { guide: 'switchLang' });

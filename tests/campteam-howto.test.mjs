@@ -205,7 +205,7 @@ test('howto.js: 화면마다 켜진 탭을 읽는다 — 보관함·휴지통·�
 });
 
 test('howto.js: 탭이 없는 화면은 카드 한 장(main), 잠긴 회계 화면에서는 카드를 숨긴다', () => {
-  for (const [p, t] of [['calendar', '달력 사용법'], ['settings', '설정 · 팀 명단 사용법'], ['camps', '캠프별 공간 사용법'], ['space', '캠프 한 곳의 공간 사용법'], ['translate', '번역 도우미 사용법'], ['search', '통합 검색 사용법'], ['tv', 'TV 대시보드 사용법'], ['budget', '캠프 예산 사용법']]) {
+  for (const [p, t] of [['calendar', '달력 사용법'], ['settings', '설정 · 팀 명단 사용법'], ['camps', '캠프별 공간 사용법'], ['space', '캠프 한 곳의 공간 사용법'], ['translate', '번역 도우미 사용법'], ['search', '통합 검색 사용법'], ['tv', '팀 공지 사용법'], ['budget', '캠프 예산 사용법']]) {
     const h = boot({ path: `/portal/campteam/${p}/`, tab: '' }); assert.equal(h.title(), t, p); h.click('hide'); assert.equal(h.calls.filter((c) => c.method === 'PUT').pop().body.key, `howto:${p}:main`);
   }
   assert.equal(boot({ path: '/portal/campteam/', tab: '' }).title(), '홈 화면 사용법');

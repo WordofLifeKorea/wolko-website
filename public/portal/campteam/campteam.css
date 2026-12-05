@@ -1283,3 +1283,5 @@ dialog.fm-dlg[open]{display:flex;flex-direction:column}dialog.fm-dlg::backdrop{b
 .set-grp>summary{cursor:pointer;padding:14px 16px;font:700 15px var(--f-body);color:var(--text);list-style:none}
 .set-grp>summary::-webkit-details-marker{display:none}.set-grp>summary::before{content:'▸ ';color:var(--mid)}.set-grp[open]>summary::before{content:'▾ '}
 .set-grp>section.card{margin:0 12px 12px !important}
+/* 홈 인사 카드의 오늘 할 일 상자(복음 통계·주방·차량): 본문은 단어 단위로 줄바꿈, 「보고하기」 같은 버튼 글자는 끊지 않음 */
+#hubSky .hub-today-chip{word-break:keep-all;overflow-wrap:break-word}#hubSky .hub-today-chip b{white-space:nowrap;flex:none}
