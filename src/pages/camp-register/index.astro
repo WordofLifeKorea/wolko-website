@@ -127,7 +127,6 @@ html, body { overflow-x: hidden; max-width: 100%; }
 [hidden] { display: none !important; }
 
 /* 화살표 아이콘 (사이트 공통 모양) */
-.crp-arrow { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: square; transition: transform .25s; }
 
 /* ── 스크롤하면 떠오르기 — 스크립트가 .crp-rv 를 붙일 때만 (움직임 줄이기 · IntersectionObserver 없음이면 처음부터 다 보인다) ── */
 .crp-rv { opacity: 0; transform: translateY(24px); transition: opacity 1s cubic-bezier(.2,.7,.2,1) var(--d, 0s), transform 1s cubic-bezier(.2,.7,.2,1) var(--d, 0s); }
@@ -167,7 +166,6 @@ html, body { overflow-x: hidden; max-width: 100%; }
   font-size: 14px; font-weight: 700; color: var(--c-deep) !important; white-space: nowrap;
 }
 .crp-group-cafe-link:hover { text-decoration: underline !important; text-underline-offset: 4px; }
-.crp-group-cafe-link:hover .crp-arrow { transform: translateX(3px); }
 .crp-group-cafe-link:focus-visible { outline: 2px solid var(--c-deep); outline-offset: 3px; }
 /* 글자 줄(16px)은 그대로, 눌리는 자리만 위아래로 넓혀 44px */
 .crp-group-cafe-link { position: relative; }
@@ -282,7 +280,6 @@ html, body { overflow-x: hidden; max-width: 100%; }
   margin-top: auto; cursor: pointer; text-decoration: none;
   transition: background-color .2s, border-color .2s, color .2s;
 }
-.crp-reg-btn:hover .crp-arrow { transform: translateX(3px); }
 .crp-reg-btn:focus-visible { outline: 2px solid var(--c-deep); outline-offset: 3px; }
 .crp-reg-btn-primary { background: var(--c-deep); border-color: var(--c-deep); color: #fff !important; }
 .crp-reg-btn-primary span { color: #fff !important; }
@@ -369,7 +366,6 @@ body.lang-en .crp-countdown-notice {
   white-space: nowrap; transition: background-color .2s;
 }
 .crp-btn-contact:hover { background: #e8f1f4 !important; color: var(--c-deep) !important; }
-.crp-btn-contact:hover .crp-arrow { transform: translateX(3px); }
 .crp-btn-contact:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
 /* ── STAFF CARD — 한 줄 패널. 캠프 신청 카드들과 구별되도록 옅은 청록 배경·테두리로 강조 ── */
@@ -401,7 +397,6 @@ body.lang-en .crp-countdown-notice {
   white-space: nowrap; transition: background-color .2s;
 }
 .crp-staff-open-btn:hover:not(:disabled) { background: var(--c-deep-dk); border-color: var(--c-deep-dk); }
-.crp-staff-open-btn:hover:not(:disabled) .crp-arrow { transform: translateX(3px); }
 .crp-staff-open-btn:focus-visible { outline: 2px solid var(--c-deep); outline-offset: 3px; }
 .crp-staff-open-btn:disabled { background: #eef2f4; border-color: #e1e8eb; color: var(--c-sub); cursor: default; } /* 회색 바탕 위 6.1:1 (--c-muted·--c-label 은 4.4:1이라 모자람) */
 
@@ -1603,7 +1598,7 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .crp-modal-card, .crp-modal-overlay { animation: none; }
-  .crp-cap-fill-m, .crp-cap-fill-f, .crp-cap-fill, .crp-modal-cap-fill-m, .crp-modal-cap-fill-f, .crp-arrow { transition: none; }
+  .crp-cap-fill-m, .crp-cap-fill-f, .crp-cap-fill, .crp-modal-cap-fill-m, .crp-modal-cap-fill-f { transition: none; }
 }
 </style>
 
@@ -1731,7 +1726,6 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
               <a href="https://cafe.naver.com/wolkojrcamp" target="_blank" rel="noopener" class="crp-group-cafe-link">
                 <span class="wl-ko">월코 캠프 네이버 카페</span>
                 <span class="wl-en">WOLKO Camp — Naver Cafe</span>
-                <svg class="crp-arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
               </a>
             </div>
             <div class="crp-reg-grid crp-reg-grid--inland">
@@ -1885,7 +1879,6 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
                       <a href={d.registration_url} target="_blank" rel="noopener" class="crp-reg-btn crp-reg-btn-primary">
                         <span class="wl-ko">네이버 카페에서 신청하기</span>
                         <span class="wl-en">Register</span>
-                        <svg class="crp-arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
                       </a>
                     ) : canRegister ? (
                       <>
@@ -1903,7 +1896,6 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
                       >
                         <span class="wl-ko">신청하기</span>
                         <span class="wl-en">Register Now</span>
-                        <svg class="crp-arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
                       </button>
                       {REGISTRATION_WINDOWS[s.id] && (
                         <div class="crp-window-notice" data-window-notice={s.id} hidden></div>
@@ -1913,7 +1905,6 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
                       <a href={d.registration_url} target="_blank" rel="noopener" class="crp-reg-btn crp-reg-btn-outline">
                         <span class="wl-ko">카페에서 소식 받기</span>
                         <span class="wl-en">Follow for Updates</span>
-                        <svg class="crp-arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
                       </a>
                     ) : d.status === 'upcoming' && d.open_date ? (
                       <div class="crp-countdown" data-open-date={d.open_date}>
@@ -1944,7 +1935,6 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
                         >
                           <span class="wl-ko">신청하기</span>
                           <span class="wl-en">Register Now</span>
-                          <svg class="crp-arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
                         </button>
                         <p class="crp-countdown-notice">
                           <span class="wl-ko">신청 버튼이 눌리지 않으면 서버가 잠시 늦어지는 것일 수 있어요. 5~10분 뒤에 다시 시도해 주세요.</span>
@@ -1980,7 +1970,6 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
               <button class="crp-staff-open-btn" data-region="inland">
                 <span class="wl-ko">지원하기</span>
                 <span class="wl-en">Apply</span>
-                <svg class="crp-arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
               </button>
             </div>
           </div>
@@ -1997,7 +1986,6 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
               <a href="https://cafe.naver.com/wolcamp" target="_blank" rel="noopener" class="crp-group-cafe-link">
                 <span class="wl-ko">제주 캠프 네이버 카페</span>
                 <span class="wl-en">Jeju Camp — Naver Cafe</span>
-                <svg class="crp-arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
               </a>
             </div>
             <div class="crp-reg-grid">
@@ -2083,7 +2071,6 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
                          data-has-windows={REGISTRATION_WINDOWS[s.id] ? 'true' : undefined} data-camp-id={s.id}>
                         <span class="wl-ko">신청서 작성하기</span>
                         <span class="wl-en">Register</span>
-                        <svg class="crp-arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
                       </a>
                       {REGISTRATION_WINDOWS[s.id] && (
                         <div class="crp-window-notice" data-window-notice={s.id} hidden></div>
@@ -2109,7 +2096,6 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
                             class="crp-reg-btn crp-reg-btn-primary crp-countdown-reveal-btn">
                             <span class="wl-ko">신청서 작성하기</span>
                             <span class="wl-en">Register</span>
-                            <svg class="crp-arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
                           </a>
                         )}
                       </div>
@@ -2163,7 +2149,6 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
               <button class="crp-staff-open-btn" data-region="jeju">
                 <span class="wl-ko">지원하기</span>
                 <span class="wl-en">Apply</span>
-                <svg class="crp-arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
               </button>
             </div>
             )}
@@ -2222,7 +2207,6 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
       <a href="/contact" class="crp-btn-contact">
         <span class="wl-ko">캠프 참가 문의</span>
         <span class="wl-en">Camp Inquiry</span>
-        <svg class="crp-arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
       </a>
     </div>
   </div>
@@ -2340,7 +2324,7 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
                 <div class="crp-age-warn" id="crpAgeWarn" role="alert" hidden>
                   <p id="crpAgeWarnText"></p>
                   <a class="crp-age-contact" id="crpAgeContact" href="/contact/">
-                    <span class="wl-ko">문의 남기기</span><span class="wl-en">Leave an inquiry</span><svg class="crp-arrow" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
+                    <span class="wl-ko">문의 남기기</span><span class="wl-en">Leave an inquiry</span>
                   </a>
                 </div>
               </div>
@@ -3418,7 +3402,7 @@ async function loadCrpCapacities() {
           btn.classList.remove('crp-reg-btn-primary');
           btn.classList.add('crp-reg-btn-disabled');
         } else if (subs >= cap) {
-          btn.innerHTML = '<span class="wl-ko">예비 신청하기 →</span><span class="wl-en">Join Waitlist →</span>';
+          btn.innerHTML = '<span class="wl-ko">예비 신청하기</span><span class="wl-en">Join Waitlist</span>';
           btn.style.background = '#0b2430'; // 예비 신청 — 평평한 짙은 남색 (모양만, 동작은 그대로)
           btn.style.borderColor = '#0b2430';
           btn.dataset.isWaitlist = 'true';
@@ -4128,7 +4112,7 @@ function updateGenderWaitlistNotice() {
       notice.querySelectorAll('.crp-waitlist-num').forEach(function(el) { el.textContent = taken - cap + 1; });
       notice.hidden = false;
     }
-    label.innerHTML = '<span class="wl-ko">예비 신청하기 →</span><span class="wl-en">Join Waitlist →</span>';
+    label.innerHTML = '<span class="wl-ko">예비 신청하기</span><span class="wl-en">Join Waitlist</span>';
   }
 }
 document.getElementById('crpGender').addEventListener('change', updateGenderWaitlistNotice);
@@ -4269,7 +4253,7 @@ document.querySelectorAll('.crp-open-btn').forEach(function(btn) {
             waitlistNotice.hidden = false;
           }
           submitBtn.querySelector('.crp-submit-label').innerHTML =
-            '<span class="wl-ko">예비 신청하기 →</span><span class="wl-en">Join Waitlist →</span>';
+            '<span class="wl-ko">예비 신청하기</span><span class="wl-en">Join Waitlist</span>';
         } else {
           if (waitlistNotice) waitlistNotice.hidden = true;
         }

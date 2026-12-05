@@ -526,11 +526,9 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
           <div class="mp-cta-row">
             <a href={d.support_url || d.support_url_en || '/give'} class="mp-btn mp-btn-primary wl-ko" target={(d.support_url || d.support_url_en) ? '_blank' : '_self'} rel="noopener noreferrer">
               후원하기
-              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg>
             </a>
             <a href={d.support_url_en || d.support_url || '/give'} class="mp-btn mp-btn-primary wl-en" target={(d.support_url_en || d.support_url) ? '_blank' : '_self'} rel="noopener noreferrer">
               Support
-              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg>
             </a>
             {d.report_url && (
               d.report_url.endsWith('.pdf') ? (
@@ -626,8 +624,8 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
                 {d.bio_en && paras(d.bio_en).map((t) => <p class="mp-story-body wl-en-block">{t}</p>)}
               </div>
               <button class="mp-bio-toggle" data-bio-toggle type="button">
-                <span class="wl-ko">더 보기 ↓</span>
-                <span class="wl-en">Read more ↓</span>
+                <span class="wl-ko">더 보기</span>
+                <span class="wl-en">Read more</span>
               </button>
             </>
           ) : (
@@ -658,8 +656,8 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
                 {d.bio_en_2 && paras(d.bio_en_2).map((t) => <p class="mp-story-body wl-en-block">{t}</p>)}
               </div>
               <button class="mp-bio-toggle" data-bio-toggle type="button">
-                <span class="wl-ko">더 보기 ↓</span>
-                <span class="wl-en">Read more ↓</span>
+                <span class="wl-ko">더 보기</span>
+                <span class="wl-en">Read more</span>
               </button>
             </div>
             {d.photo_url_2 && (
@@ -810,8 +808,8 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
         } else {
           wrap.style.maxHeight = limit + 'px';
           wrap.classList.add('is-clamped');
-          btn.querySelector('.wl-ko').textContent = '더 보기 ↓';
-          btn.querySelector('.wl-en').textContent = 'Read more ↓';
+          btn.querySelector('.wl-ko').textContent = '더 보기';
+          btn.querySelector('.wl-en').textContent = 'Read more';
           // 접힐 때 스토리 섹션 상단으로 부드럽게 스크롤
           block && block.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
