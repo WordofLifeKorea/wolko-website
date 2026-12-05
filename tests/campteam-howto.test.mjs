@@ -108,11 +108,11 @@ test('한국어 순서 줄의 「버튼 이름」은 캠프팀 화면 어딘가�
 test('화면 파일에 카드가 매달리는 곳(탭 줄 id·기준 글자)이 그대로 있다', () => {
   /* howto.js 가 켜진 탭을 찾는 방법과 같은 곳을 본다: [화면, 탭 줄 id, 탭에 붙는 data- 이름] */
   const spots = [['tasks', 'id="tabs"', 'data-tab'], ['meetings', 'id="tabs"', 'data-tab'], ['files', 'id="viewBar"', 'data-view'], ['library', 'id="libTabs"', 'data-k'], ['prep', 'id="pTabs"', 'ptabs-sub'],
-    ['alerts', 'id="apTabs"', 'data-ptab'], ['trash', 'id="trTabs"', 'data-k'], ['finance', 'id="fnTabs"', 'data-tab'], ['finance', 'id="fnMain"', 'fnMain'], ['budget', 'id="bdMain"', 'bdMain']];
+    ['alerts', 'id="apTabs"', 'data-ptab'], ['trash', 'id="trTabs"', 'trKind'], ['finance', 'id="fnTabs"', 'data-tab'], ['finance', 'id="fnMain"', 'fnMain'], ['budget', 'id="bdMain"', 'bdMain']];
   for (const [page, idAttr, marker] of spots) { assert.ok(read(PAGES + PAGE[page].astro + '.astro').includes(idAttr), page + ' ' + idAttr); assert.ok(srcOf(page).includes(marker), page + ' ' + marker); }
-  for (const f of ['trash', 'alerts', 'files', 'library', 'finance']) assert.match(srcOf(f), /class="tab[^"]*' \+|class="tab /, f + ' 탭 모양');
+  for (const f of ['alerts', 'files', 'library', 'finance']) assert.match(srcOf(f), /class="tab[^"]*' \+|class="tab /, f + ' 탭 모양');
   assert.match(read(PUB + 'prep.js'), /ptabs-sub/); assert.match(read(PUB + 'finance.js'), /data-tab/);
-  for (const sel of ["'#tabs .tab.on'", "'#viewBar .tab.on'", "'#libTabs .tab.on'", "'#pTabs .ptabs-sub .on'", "'#apTabs .tab.on'", "'#trTabs .tab.on'", "'#fnTabs [data-tab].on'"]) assert.ok(howtoSrc.includes(sel), sel);
+  for (const sel of ["'#tabs .tab.on'", "'#viewBar .tab.on'", "'#libTabs .tab.on'", "'#pTabs .ptabs-sub .on'", "'#apTabs .tab.on'", "'#trKind'", "'#fnTabs [data-tab].on'"]) assert.ok(howtoSrc.includes(sel), sel);
 });
 
 /* ───────── howto.js 를 가짜 화면에서 돌려 본다 ───────── */
@@ -123,7 +123,7 @@ function boot({ path = '/portal/campteam/tasks/', tab = 'list', lang = 'ko', sto
   const strip = { addEventListener() {} };
   const lookup = {
     'main .top': () => top, '#tabs': () => strip, '#viewBar': () => strip, '#libTabs': () => strip, '#pTabs': () => strip, '#apTabs': () => strip, '#trTabs': () => strip, '#fnTabs': () => strip,
-    '#tabs .tab.on': () => (state.tab ? { dataset: { tab: state.tab } } : null), '#trTabs .tab.on': () => (state.tab ? { dataset: { k: state.tab } } : null),
+    '#tabs .tab.on': () => (state.tab ? { dataset: { tab: state.tab } } : null), '#trKind': () => (state.tab ? { value: state.tab } : null),
     '#pTabs .ptabs-sub .on': () => (state.tab ? { dataset: { tab: state.tab } } : null), '#fnTabs [data-tab].on': () => (state.tab ? { dataset: { tab: state.tab } } : null),
     '#viewBar .tab.on': () => (state.tab ? { dataset: { view: state.tab } } : null), '#libTabs .tab.on': () => (state.tab ? { dataset: { k: state.tab } } : null), '#apTabs .tab.on': () => (state.tab ? { dataset: { ptab: state.tab } } : null),
     '#fnMain': () => ({ hidden: !!state.locked }), '#bdMain': () => ({ hidden: !!state.locked })

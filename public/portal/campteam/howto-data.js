@@ -173,11 +173,12 @@
     ['template_items', '템플릿 항목', 'Template items', '원래 템플릿 안으로', 'into its template', '접수 안내 데스크 준비', 'Set up the registration desk'],
     ['notices', '공지', 'Announcements', '「TV 대시보드」의 팀 공지로', 'to the TV announcements', '오늘 저녁 7시 모임', 'Meeting tonight at 7'],
     ['budget', '예산 항목', 'Budget lines', '「캠프 예산」으로', 'to Camp Budget', '버스 대절', 'Bus charter'],
-    ['ledger', '장부 거래', 'Ledger entries', '「회계 장부」의 장부로', 'to the Ledger', '버스 대절 계약금', 'Bus charter deposit']
+    ['ledger', '장부 거래', 'Ledger entries', '「회계 장부」의 장부로', 'to the Ledger', '버스 대절 계약금', 'Bus charter deposit'],
+    ['all', '전체', 'All', '원래 자리로', 'to where it was', '버스 예약하기', 'Book the bus']
   ].forEach(function (k) {
     c('trash', k[0], k[1], k[2],
-      ['위 탭에서 「' + k[1] + '」을 눌러요. 숫자는 지운 개수예요.', '줄마다 지운 날짜와 지운 사람이 보여요.', '「복구」를 누르고 확인하면 ' + k[3] + ' 돌아가요.', '영구 삭제는 없어요. 관리자는 모두가 지운 것을, 그 밖의 사람은 내가 지운 것만 봐요.'],
-      ['Press “' + k[2] + '” in the tabs above. The number is how many were deleted.', 'Each row shows when it was deleted and by whom.', 'Press “Restore” and confirm; it goes back ' + k[4] + '.', 'Nothing is permanently deleted. Admins see everything; everyone else sees only what they deleted.'],
+      ['위 「종류」 칸에서 「' + k[1] + '」을 골라요. 괄호 안 숫자는 지운 개수예요.', '줄마다 지운 날짜와 지운 사람이 보여요.', '「복구」를 누르고 확인하면 ' + k[3] + ' 돌아가요.', '영구 삭제는 없어요. 관리자는 모두가 지운 것을, 그 밖의 사람은 내가 지운 것만 봐요.'],
+      ['Pick “' + k[2] + '” in the Type box above. The number is how many were deleted.', 'Each row shows when it was deleted and by whom.', 'Press “Restore” and confirm; it goes back ' + k[4] + '.', 'Nothing is permanently deleted. Admins see everything; everyone else sees only what they deleted.'],
       [k[5], '삭제 2027-01-05 10:20 · 삭제한 사람 Mina (예시)'],
       [k[6], 'Deleted 2027-01-05 10:20 · Deleted by Mina (example)'],
       '휴지통 · ' + k[1] + ' 사용법', 'Trash · ' + k[2] + ': how to use');
