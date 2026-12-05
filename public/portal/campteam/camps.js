@@ -35,9 +35,7 @@
       '<div class="actions"><a class="btn sm" href="/portal/campteam/space/?id=' + esc(c.id) + '">' + esc(CT.t('openCamp')) + '</a>' + (canWrite ? moreMenu('<button class="btn sm" data-edit-camp="' + esc(c.id) + '">' + esc(CT.t('edit')) + '</button><button class="btn sm danger" data-del="camp:' + esc(c.id) + '">' + esc(CT.t('del')) + '</button>') : '') + '</div></div>';
   }
   /* 자주 안 쓰는 수정·삭제는 「⋯」 안으로 접는다 */
-  function moreMenu(inner) {
-    return '<details class="ct-more"><summary class="btn sm" title="' + esc(CT.t('moreAct')) + '" aria-label="' + esc(CT.t('moreAct')) + '">⋯</summary><div class="ct-more-pop">' + inner + '</div></details>';
-  }
+  function moreMenu(inner) { return CT.more(inner); }
   // 연도·시즌 표시: 캠프 이름 옆에 "2027 겨울"
   function tagHtml(c) {
     var y = yearOf(c), k = seasonKey(c.season), label = [y || '', k ? seasonLabel(k) : ''].join(' ').trim();

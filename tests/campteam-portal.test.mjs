@@ -53,7 +53,7 @@ test('연결 설정은 디렉터·캠프 재정·관리자만 (월코 재정·�
 
 test('요약: 확정만 / 예약금 수납 이상 / 신청 전부 세 가지 숫자, 대기 명단은 따로', async () => {
   const { env, kv } = mk(); await link(env);
-  const b = await J(await get(env, U.mem, '&deposit=50000')), S = b.scenarios;
+  const b = await J(await get(env, U.tre, '&deposit=50000')), S = b.scenarios;
   assert.equal(b.linked, true); assert.deepEqual(b.counts, { applications: 5, waitlist: 1, staff: 1 });
   assert.equal(S.min.heads, 1); assert.equal(S.min.income, 450000); assert.equal(S.min.received, 450000);
   assert.equal(S.expected.heads, 5); assert.equal(S.expected.income, 450000 + 500000 + 1500000);
@@ -106,9 +106,9 @@ test('계산 규칙: 상태 판정(예전 데이터 포함), 자리 수, 총 납
 
 test('포털 쪽 신청 정보가 없거나 읽을 수 없어도 화면이 깨지지 않는다 / 새 코드는 기존 저장소에 쓰지 않는다', async () => {
   const env = makeEnv(fakeD1()); await link(env);
-  const b = await J(await get(env, U.mem)); assert.equal(b.linked, true); assert.equal(b.unavailable, true, 'CAMP_KV 가 없는 환경');
+  const b = await J(await get(env, U.tre)); assert.equal(b.linked, true); assert.equal(b.unavailable, true, 'CAMP_KV 가 없는 환경');
   const broken = makeEnv(fakeD1(), { CAMP_KV: { async list() { throw new Error('KV down'); }, async get() { return null; } } }); await link(broken);
-  assert.equal((await J(await get(broken, U.mem))).unavailable, true);
+  assert.equal((await J(await get(broken, U.tre))).unavailable, true);
   const empty = makeEnv(fakeD1(), { CAMP_KV: { async list() { return { keys: [], list_complete: true }; }, async get() { return null; } } }); await link(empty);
-  const e = await J(await get(empty, U.mem)); assert.equal(e.counts.applications, 0); assert.equal(e.scenarios.max.heads, 0);
+  const e = await J(await get(empty, U.tre)); assert.equal(e.counts.applications, 0); assert.equal(e.scenarios.max.heads, 0);
 });

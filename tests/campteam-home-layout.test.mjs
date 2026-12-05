@@ -161,7 +161,8 @@ test('홈 요약: 금액 파일은 금액 권한이 없으면 최근 파일 목�
   await env.DB.prepare(`INSERT INTO files (id,title,category,restricted,createdAt,updatedAt,uploadedBy) VALUES ('fr','Secret budget sheet','budget',1,?1,?1,'x')`).bind(now).run();
   const titles = async (who) => (await J(await call(Home, 'onRequestGet', env, who))).files.map((f) => f.title);
   assert.ok(!(await titles(U.view)).includes('Secret budget sheet'), '조회만 사용자에게는 숨김');
-  assert.ok((await titles(U.mem)).includes('Secret budget sheet'), '일반 팀원은 조회 가능');
+  assert.ok(!(await titles(U.mem)).includes('Secret budget sheet'), '일반 팀원에게도 숨김 (예산은 디렉터·재정·관리자만)');
+  assert.ok((await titles(U.tre)).includes('Secret budget sheet'), '월코 재정(조회)에게는 보임');
   assert.ok((await titles(U.dir)).includes('Secret budget sheet'), '금액 권한자에게는 보임');
 });
 
@@ -176,7 +177,7 @@ test('접근 권한 표: 역할(비로그인·조회만·재정·팀원·관리�
     ['회의 목록', Meetings, 'onRequestGet', {}, [401, 403, 200, 200, 200]],
     ['공지 읽기', Notices, 'onRequestGet', {}, [401, 403, 200, 200, 200]],
     ['용어집 읽기', Glossary, 'onRequestGet', {}, [401, 403, 200, 200, 200]],
-    ['예산 읽기(금액)', Budget, 'onRequestGet', { qs: '?campId=camp-u26' }, [401, 403, 200, 200, 200]],
+    ['예산 읽기(금액)', Budget, 'onRequestGet', { qs: '?campId=camp-u26' }, [401, 403, 200, 403, 200]],
     ['업무 만들기', Tasks, 'onRequestPost', { body: {} }, [401, 403, '!403', '!403', '!403']],
     ['캠프 만들기', Camps, 'onRequestPost', { body: {} }, [401, 403, '!403', '!403', '!403']],
     ['공지 만들기', Notices, 'onRequestPost', { body: {} }, [401, 403, '!403', '!403', '!403']],

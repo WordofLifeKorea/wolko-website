@@ -31,7 +31,7 @@ const J = (r) => r.json(), T = todayKST();
 const set = (env, email, overrides) => call(MP, 'onRequestPut', env, U.admin, { body: { email, overrides } });
 
 test('역할 기본값은 그대로: 항목별 수준과 기존 권한 묶음이 같다', () => {
-  assert.deepEqual(roleAreas('member'), { tasks: 'edit', calendar: 'edit', meetings: 'edit', files: 'edit', camps: 'edit', money: 'view', ledger: 'view', personal: 'none', notices: 'edit' });
+  assert.deepEqual(roleAreas('member'), { tasks: 'edit', calendar: 'edit', meetings: 'edit', files: 'edit', camps: 'edit', money: 'none', ledger: 'none', personal: 'none', notices: 'edit' });
   assert.deepEqual(roleAreas('treasurer'), { tasks: 'view', calendar: 'view', meetings: 'view', files: 'view', camps: 'view', money: 'view', ledger: 'view', personal: 'none', notices: 'edit' });
   assert.deepEqual(roleAreas('director'), roleAreas('finance')); assert.equal(roleAreas('director').personal, 'view'); assert.deepEqual(roleAreas(null), { tasks: 'none', calendar: 'none', meetings: 'none', files: 'view', camps: 'view', money: 'none', ledger: 'none', personal: 'none', notices: 'none' }, '명단 밖: 캠프 목록과 공개 파일만');
   assert.equal(permsFor('member').write, true); assert.equal(permsFor('treasurer').write, false); assert.equal(permsFor('member').personal, false);
@@ -52,9 +52,9 @@ test('권한 설정 API: 관리자만, 형식·명단·고정 관리자 검사, 
   assert.deepEqual((await J(await call(MP, 'onRequestGet', env, U.admin))).list.filter((x) => x.email !== U.view), [], '권한 없는 사람의 시도는 아무것도 바꾸지 않았다');
   assert.equal((await set(env, 'nobody@example.com', { tasks: 'view' })).status, 404); assert.equal((await set(env, U.admin, { tasks: 'view' })).status, 400, '관리자는 바꿀 수 없다'); assert.equal((await set(env, 'aidenpark@wolko.org', { tasks: 'view' })).status, 400, '고정 관리자도');
   assert.equal((await set(env, U.mem, { bogus: 'view' })).status, 400); assert.equal((await set(env, U.mem, { personal: 'edit' })).status, 400, '개인정보에는 수정이 없다'); assert.equal((await set(env, U.mem, { tasks: 'maybe' })).status, 400); assert.equal((await call(MP, 'onRequestPut', env, U.admin, { body: { email: U.mem, overrides: 'x' } })).status, 400);
-  const ok = await J(await set(env, U.mem, { tasks: 'view', meetings: 'edit', money: 'none', personal: 'view', files: null })); assert.deepEqual(ok.overrides, { tasks: 'view', money: 'none', personal: 'view' }, '기본값(meetings edit)과 같은 칸은 저장하지 않는다');
+  const ok = await J(await set(env, U.mem, { tasks: 'view', meetings: 'edit', money: 'none', personal: 'view', files: null })); assert.deepEqual(ok.overrides, { tasks: 'view', personal: 'view' }, '기본값(meetings edit, 팀원 예산 none)과 같은 칸은 저장하지 않는다');
   const g = await J(await call(MP, 'onRequestGet', env, U.admin, { qs: '?email=' + encodeURIComponent(U.mem) })); assert.equal(g.role, 'member'); assert.equal(g.effective.tasks, 'view'); assert.equal(g.defaults.tasks, 'edit'); assert.deepEqual(g.areas, AREAS);
-  assert.deepEqual((await J(await call(MP, 'onRequestGet', env, U.admin))).list.filter((x) => x.email !== U.view), [{ email: U.mem, custom: 3 }]);
+  assert.deepEqual((await J(await call(MP, 'onRequestGet', env, U.admin))).list.filter((x) => x.email !== U.view), [{ email: U.mem, custom: 2 }]);
   assert.equal(env.DB.sqlite.prepare(`SELECT COUNT(*) AS n FROM audit_log WHERE entity = 'member_perms'`).get().n, 1, '변경은 기록에 남는다');
   assert.equal((await call(MP, 'onRequestDelete', env, U.mem, {})).status, 403); assert.equal((await call(MP, 'onRequestDelete', env, U.admin, { qs: '?email=' + encodeURIComponent(U.mem) })).status, 200);
   assert.deepEqual((await J(await call(MP, 'onRequestGet', env, U.admin))).list.filter((x) => x.email !== U.view), [], '되돌리면 기본값');
@@ -172,5 +172,5 @@ test('권한 설정 API: 사람이 없을 때도 역할 기본값 표를 받을 
   const add = await Members.onRequestPost({ env, request: await req(U.admin, { method: 'POST', body: { email: 'new-person@wolko.org', name: 'New', role: 'member' }, url: 'http://localhost:8788/api/campteam/members' }) });
   assert.ok(add.status < 300);
   const put = await J(await set(env, 'new-person@wolko.org', { tasks: 'view', calendar: 'edit', meetings: 'none', money: 'view', ledger: 'none' }));
-  assert.deepEqual(put.overrides, { tasks: 'view', calendar: 'edit', meetings: 'none', ledger: 'none' }, '기본과 같은 칸(예산 조회)은 저장 안 함 · 업무를 바꿨으므로 달력은 정한 값 그대로 저장');
+  assert.deepEqual(put.overrides, { tasks: 'view', calendar: 'edit', meetings: 'none', money: 'view', ledger: 'none' }, '기본(팀원 예산 none)과 다른 예산 조회는 저장 · 업무·예산을 바꿨으므로 달력·장부는 정한 값 그대로 저장');
 });

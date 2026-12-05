@@ -3,7 +3,7 @@
     ko: { tasksTitle: '업무', tasksSub: '캠프 준비 업무를 한곳에서 보고 관리해요 (일정은 「달력」에서 봐요)', addTask: '+ 업무 추가', addEvent: '+ 일정 추가', viewOnly: '조회만 가능한 계정이에요. 작성·수정은 캠프팀 팀원이 할 수 있어요.', searchPh: '업무 이름·담당자·메모 검색',
       hTask: '업무', dOwner: '담당자', dDue: '기한', dPri: '중요도', dCamp: '캠프', dStatus: '상태', dSection: '구분', dMemo: '메모', dMemoTip: '더블클릭하면 전체 내용을 볼 수 있어요', dOrig: '원래 제목', dState: '활성 여부', dActive: '활성', dUpdated: '마지막 수정', dNoMemo: '메모가 없어요', dClose: '닫기', dTitleH: '업무 자세히',
       pInactive: '비활성', inactiveTag: '비활성', fActive: '활성 업무 (끄면 비활성: 진행 중 업무·알림·진행률·달력에서 빠져요)', actOn: '활성화', actOff: '비활성화', impInactive: '비활성 상태로 가져오기 (팀원이 확인한 뒤 활성으로 바꿔요)',
-      tabList: '업무 목록', tabCal: '달력', tabTpl: '체크리스트 템플릿', tabImp: '시트에서 가져오기', today: '오늘', viewGrid: '달력', viewAgenda: '목록',
+      tabList: '업무 목록', tabCal: '달력', tabTpl: '체크리스트 템플릿', tabImp: '시트에서 가져오기', tabMore: '⋯ 더 보기', fltTitle: '필터', today: '오늘', viewGrid: '달력', viewAgenda: '목록',
       pOpen: '진행 중', pOverdue: '마감 지남', pNoOwner: '담당자 미정', pNoDue: '기한 미정', pAll: '전체', fAllCamps: '모든 캠프', fNoCamp: '캠프 없음', fAllStatus: '모든 상태', fAllPri: '모든 우선순위', fAllOwner: '모든 담당자', sortDue: '기한 빠른 순', sortPri: '우선순위 순', sortNew: '최신 순', sortTitle: '이름 순',
       stNot: '미시작', stIn: '진행 중', stWait: '확인 대기', stDelayed: '지연', stDone: '완료', stNA: '해당 없음', priHigh: '높음', priMedium: '보통', priLow: '낮음',
       pgPrev: '이전', pgNext: '다음', pgRange: '전체', pgUnit: '건 중', pgTo: '–',
@@ -18,7 +18,7 @@
     en: { tasksTitle: 'Tasks', tasksSub: 'See and manage camp preparation tasks in one place (events are on the Calendar page)', addTask: '+ Task', addEvent: '+ Event', viewOnly: 'View-only account. Camp team members can edit.', searchPh: 'Search task, owner, notes',
       hTask: 'Task', dOwner: 'Owner', dDue: 'Due', dPri: 'Priority', dCamp: 'Camp', dStatus: 'Status', dSection: 'Section', dMemo: 'Notes', dMemoTip: 'Double-click to see everything', dOrig: 'Original title', dState: 'Active', dActive: 'Active', dUpdated: 'Last updated', dNoMemo: 'No notes', dClose: 'Close', dTitleH: 'Task details',
       pInactive: 'Inactive', inactiveTag: 'Inactive', fActive: 'Active task (off = inactive: left out of open tasks, alerts, progress and calendar)', actOn: 'Activate', actOff: 'Deactivate', impInactive: 'Import as inactive (team members review, then activate)',
-      tabList: 'Task list', tabCal: 'Calendar', tabTpl: 'Checklist templates', tabImp: 'Import from sheet', today: 'Today', viewGrid: 'Calendar', viewAgenda: 'List',
+      tabList: 'Task list', tabCal: 'Calendar', tabTpl: 'Checklist templates', tabImp: 'Import from sheet', tabMore: '⋯ More', fltTitle: 'Filters', today: 'Today', viewGrid: 'Calendar', viewAgenda: 'List',
       pOpen: 'Open', pOverdue: 'Overdue', pNoOwner: 'No owner', pNoDue: 'No due date', pAll: 'All', fAllCamps: 'All camps', fNoCamp: 'No camp', fAllStatus: 'All statuses', fAllPri: 'All priorities', fAllOwner: 'All owners', sortDue: 'Due date', sortPri: 'Priority', sortNew: 'Newest', sortTitle: 'Name',
       stNot: 'Not Started', stIn: 'In Progress', stWait: 'Waiting for Confirmation', stDelayed: 'Delayed', stDone: 'Completed', stNA: 'Not Applicable', priHigh: 'High', priMedium: 'Medium', priLow: 'Low',
       pgPrev: 'Prev', pgNext: 'Next', pgRange: 'of', pgUnit: '', pgTo: '–',
@@ -136,12 +136,14 @@
       return '<div class="task ' + (done ? 'done' : '') + (t.inactive ? ' inactive' : '') + '" data-tid="' + esc(t.id) + '">' +
         '<div class="c-title">' + chk + '<div class="c-tbody"><div class="tt">' + (t.inactive ? '<span class="chip gray">' + esc(CT.t('inactiveTag')) + '</span> ' : '') + (t.isTest ? '<span class="chip test">' + esc(CT.t('test')) + '</span> ' : '') + esc(CT.tt(t)) + '</div>' + (memo ? '<div class="tmemo" title="' + esc(CT.t('dMemoTip')) + '">' + esc(memo) + '</div>' : '') + (stamp ? '<div class="tstamp">' + esc(stamp) + '</div>' : '') + '</div></div>' +
         '<div class="c-owner">' + ownerHtml + '</div><div class="c-due">' + dueHtml + '</div><div class="c-pri"><span class="tag p-' + t.priority + '">' + esc(priLabel(t.priority)) + '</span></div><div class="c-camp wrap-word"><span class="ml">' + esc(CT.t('fCamp')) + ': </span>' + esc(campLabel(t) || '—') + '</div>' +
-        '<div class="actions">' + (canWrite() ? '<select data-status="' + esc(t.id) + '">' + STATUS.map(function (s) { return '<option value="' + s[0] + '"' + (t.status === s[0] ? ' selected' : '') + '>' + esc(CT.t(s[1])) + '</option>'; }).join('') + '</select><div class="abtns"><button class="btn sm" data-toggle="' + esc(t.id) + '">' + esc(CT.t(t.inactive ? 'actOn' : 'actOff')) + '</button><button class="btn sm" data-edit="' + esc(t.id) + '">' + esc(CT.t('edit')) + '</button><button class="btn sm danger" data-del="' + esc(t.id) + '">' + esc(CT.t('del')) + '</button></div>' : '<span class="status">' + esc(stLabel(t.status)) + '</span>') + '</div></div>';
+        '<div class="actions' + (canWrite() ? ' trow-act' : '') + '">' + (canWrite() ? '<select data-status="' + esc(t.id) + '">' + STATUS.map(function (s) { return '<option value="' + s[0] + '"' + (t.status === s[0] ? ' selected' : '') + '>' + esc(CT.t(s[1])) + '</option>'; }).join('') + '</select>' + CT.more('<button class="btn sm" data-edit="' + esc(t.id) + '">' + esc(CT.t('edit')) + '</button><button class="btn sm" data-toggle="' + esc(t.id) + '">' + esc(CT.t(t.inactive ? 'actOn' : 'actOff')) + '</button><button class="btn sm danger" data-del="' + esc(t.id) + '">' + esc(CT.t('del')) + '</button>') : '<span class="status">' + esc(stLabel(t.status)) + '</span>') + '</div></div>';
     }).join('') : '<div class="empty">' + esc(CT.t('noTasks')) + '</div>';
     renderPager(all.length, pages);
   }
+  // 「필터」 접는 칸: 몇 개가 켜져 있는지 제목에 숫자로 (정렬은 필터가 아니라서 세지 않음)
+  function fltCount() { var n = ['tcamp', 'tstatus', 'tpri', 'towner'].filter(function (id) { return $(id) && $(id).value; }).length, el = $('tfltN'); if (el) el.textContent = n ? ' · ' + n : ''; }
   function renderPager(total, pages) {
-    var els = [$('tpager'), $('tpagerTop')].filter(Boolean); if (!els.length) return;
+    var els = [$('tpager')].filter(Boolean); // 쪽 넘김은 목록 아래 하나만 if (!els.length) return;
     if (total <= PAGE) { els.forEach(function (el) { el.innerHTML = ''; }); return; }
     var from = (S.page - 1) * PAGE + 1, to = Math.min(total, S.page * PAGE), nums = [];
     for (var i = 1; i <= pages; i++) if (i === 1 || i === pages || Math.abs(i - S.page) <= 2) nums.push(i);
@@ -300,6 +302,7 @@
   async function refresh() { S.types = (await CT.api('/api/campteam/camps')).types; fillFilters(); if (S.tab === 'tpl') await loadTpl(); await loadTasks(); }
   function showTab(t) {
     S.tab = t; document.querySelectorAll('#tabs .tab').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === t); });
+    var mb = $('tabMoreBtn'); if (mb) { var inMore = t === 'imp' || t === 'check'; mb.classList.toggle('on', inMore); mb.textContent = inMore ? '⋯ ' + CT.t(t === 'imp' ? 'tabImp' : 'tabCheck') : CT.t('tabMore'); }
     var want = { list: 'List', tpl: 'Tpl', imp: 'Imp', check: 'Check' }[t] || 'List';
     ['List', 'Tpl', 'Imp', 'Check'].forEach(function (n) { var el = $('pane' + n); if (el) el.hidden = n !== want; });
     if (t === 'tpl') loadTpl();
@@ -316,13 +319,14 @@
     CT.applyI18n(); fillFilters();
     var up = new URLSearchParams(location.search); if (up.get('open')) { openById(up.get('open')); } if (up.get('campId') || up.get('flag')) { if (up.get('campId')) $('tcamp').value = up.get('campId'); S.flag = up.get('flag') || ''; await loadTasks(); }
     var timer; $('tq').oninput = function () { clearTimeout(timer); timer = setTimeout(function () { S.page = 1; S.keep.clear(); loadTasks(); }, 250); };
-    ['tcamp', 'tstatus', 'tpri', 'towner', 'tsort'].forEach(function (id) { $(id).onchange = function () { S.page = 1; S.keep.clear(); loadTasks(); }; });
+    ['tcamp', 'tstatus', 'tpri', 'towner', 'tsort'].forEach(function (id) { $(id).onchange = function () { S.page = 1; S.keep.clear(); fltCount(); loadTasks(); }; });
+    fltCount(); if ($('tcamp').value) $('tflt').open = true;
     $('tabs').onclick = function (e) { var b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };
     // 「팀 점검」 화면 (tasks-check.js): 캠프 하나를 골라 업무를 구역별로 훑으며 체크
     if (window.CTCheck) window.CTCheck.mount({ types: function () { return S.types; }, canWrite: canWrite, preferCamp: function () { var v = $('tcamp').value; return v && v !== 'none' ? v : ''; }, today: function () { return S.tasks && S.tasks.today; } });
     if (up.get('tab') === 'check') showTab('check');
     $('pills').onclick = function (e) { var b = e.target.closest('[data-flag]'); if (b) { S.flag = b.dataset.flag; S.page = 1; S.keep.clear(); loadTasks(); } };
-    var onPg = function (e) { var b = e.target.closest('[data-pg]'); if (!b || b.disabled) return; S.page = Number(b.dataset.pg) || 1; renderTasks(); var l = $('tlist'); if (l && l.scrollIntoView) l.scrollIntoView({ block: 'start' }); }; $('tpager').onclick = onPg; if ($('tpagerTop')) $('tpagerTop').onclick = onPg;
+    var onPg = function (e) { var b = e.target.closest('[data-pg]'); if (!b || b.disabled) return; S.page = Number(b.dataset.pg) || 1; renderTasks(); var l = $('tlist'); if (l && l.scrollIntoView) l.scrollIntoView({ block: 'start' }); }; $('tpager').onclick = onPg;
     $('addTask').onclick = function () { taskForm(); }; $('addTpl').onclick = function () { tplForm(); }; $('impTpl').onclick = tplImportForm;
     var byTid = function (el) { var r = el.closest && el.closest('.task'); return r ? S.tasks.items.filter(function (x) { return x.id === r.dataset.tid; })[0] : null; };
     $('tlist').addEventListener('dblclick', function (e) { if (e.target.closest('button,select,a,input,.actions')) return; openDetail(byTid(e.target)); });

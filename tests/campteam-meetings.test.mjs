@@ -144,9 +144,10 @@ test('회의에 파일 연결(중복 업로드 없이)과 전사 텍스트 붙�
   assert.equal((await call(MLinks, 'onRequestPost', env, U.mem, { body: { meetingId: 'm1', fileId: 'f1', role: 'photo' } })).status, 201, '두 번 연결해도 한 줄');
   assert.equal(env.DB.sqlite.prepare('SELECT COUNT(*) n, MAX(role) r FROM meeting_files').get().n, 1);
   assert.equal((await call(MLinks, 'onRequestPost', env, U.mem, { body: { meetingId: 'm1', fileId: 'nope' } })).status, 400);
-  assert.equal((await call(MLinks, 'onRequestPost', env, U.mem, { body: { meetingId: 'm1', fileId: 'f4' } })).status, 201, '금액 자료를 볼 수 있는 팀원은 연결 가능');
+  assert.equal((await call(MLinks, 'onRequestPost', env, U.mem, { body: { meetingId: 'm1', fileId: 'f4' } })).status, 400, '금액 자료를 못 보는 팀원은 연결 불가');
+  assert.equal((await call(MLinks, 'onRequestPost', env, U.fin, { body: { meetingId: 'm1', fileId: 'f4' } })).status, 201, '금액 권한자는 연결 가능');
   const view = await J(await call(Meeting, 'onRequestGet', env, U.view, { qs: '?id=m1' })); assert.deepEqual(view.files.map(f => f.id), ['f1'], '조회만 계정에는 금액 자료가 보이지 않는다');
-  assert.equal((await J(await call(Meeting, 'onRequestGet', env, U.mem, { qs: '?id=m1' }))).files.length, 2);
+  assert.equal((await J(await call(Meeting, 'onRequestGet', env, U.fin, { qs: '?id=m1' }))).files.length, 2); assert.equal((await J(await call(Meeting, 'onRequestGet', env, U.mem, { qs: '?id=m1' }))).files.length, 1);
   assert.equal((await call(MLinks, 'onRequestPost', env, U.view, { body: { meetingId: 'm1', fileId: 'f4' } })).status, 403);
   assert.equal((await call(MLinks, 'onRequestDelete', env, U.mem, { method: 'DELETE', qs: '?meetingId=m1&fileId=f1' })).status, 200);
   const t = await call(MTexts, 'onRequestPost', env, U.mem, { body: { meetingId: 'm1', kind: 'transcript', lang: 'ko', body: '00:00 안녕하세요 ... (가상 전사)' } }); assert.equal(t.status, 201);

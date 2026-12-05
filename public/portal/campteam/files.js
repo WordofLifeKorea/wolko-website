@@ -182,10 +182,11 @@
     return '<div class="file-row' + (o.tree ? ' in-tree' : '') + '" data-id="' + esc(f.id) + '"' + (drag ? ' draggable="true" data-drag="file:' + esc(f.id) + '"' : '') + '>' + kindChip(f) +
       '<div class="fm"><b data-open="' + esc(f.id) + '">' + esc(f.title) + '</b>' + (f.isTest ? '<span class="chip test">' + esc(CT.t('test')) + '</span>' : '') + statusChip(f) + (f.restricted ? '<span class="chip lock">🔒 ' + esc(CT.t('locked')) + '</span>' + CT.help('restricted') : '') +
       '<small>' + meta + '</small></div>' +
-      '<div class="actions"><button class="btn sm" data-open="' + esc(f.id) + '">' + esc(CT.t('details')) + '</button>' +
-      (f.storage === 'link' ? '<a class="btn sm pri" href="' + esc(f.externalUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(CT.t('openExternal')) + '</a>' : '<button class="btn sm pri" data-dl="' + esc(f.id) + '">' + esc(CT.t('download')) + '</button>') +
+      // 줄에는 「받기(링크 열기)」 하나 + 「⋯」(자세히·폴더로 이동·위·아래). 제목을 눌러도 자세히가 열린다
+      '<div class="actions">' + (f.storage === 'link' ? '<a class="btn sm pri" href="' + esc(f.externalUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(CT.t('openExternal')) + '</a>' : '<button class="btn sm pri" data-dl="' + esc(f.id) + '">' + esc(CT.t('download')) + '</button>') +
+      CT.more('<button type="button" class="btn sm" data-open="' + esc(f.id) + '">' + esc(CT.t('details')) + '</button>' +
       (mv ? '<button type="button" class="btn sm" data-fmovefile="' + esc(f.id) + '">' + esc(CT.t('folderMove')) + '</button>' : '') +
-      (drag && o.up ? '<button type="button" class="btn sm" data-fup="file:' + esc(f.id) + '">' + esc(CT.t('moveUp')) + '</button>' : '') + (drag && o.down ? '<button type="button" class="btn sm" data-fdown="file:' + esc(f.id) + '">' + esc(CT.t('moveDown')) + '</button>' : '') + '</div></div>';
+      (drag && o.up ? '<button type="button" class="btn sm" data-fup="file:' + esc(f.id) + '">' + esc(CT.t('moveUp')) + '</button>' : '') + (drag && o.down ? '<button type="button" class="btn sm" data-fdown="file:' + esc(f.id) + '">' + esc(CT.t('moveDown')) + '</button>' : '')) + '</div></div>';
   }
   function renderList() {
     $('addFile').hidden = !canAdd(); renderFolders();

@@ -107,6 +107,34 @@
 
   /** 화면 전체를 볼 권한이 없을 때: 사용법·탭·버튼은 치우고 안내 한 줄과 홈 가기만 남긴다 */
   CT.addDict({ ko: { noPerm: '이 화면을 볼 권한이 없어요. 필요하면 관리자에게 요청해 주세요.', noPermHome: '홈으로' }, en: { noPerm: 'You do not have access to this page. Ask an admin if you need it.', noPermHome: 'Go home' } });
+  // 「⋯」 메뉴: 줄마다 있던 자주 안 쓰는 버튼(수정·삭제·옮기기 등)을 하나로 접는다. 표 안(스크롤 상자)에서도 잘리지 않게 열 때 화면 기준으로 띄운다
+  CT.addDict({ ko: { moreAct: '더 보기' }, en: { moreAct: 'More' } });
+  CT.more = function (inner) {
+    return '<details class="ct-more"><summary class="btn sm" title="' + CT.esc(CT.t('moreAct')) + '" aria-label="' + CT.esc(CT.t('moreAct')) + '">⋯</summary><div class="ct-more-pop">' + inner + '</div></details>';
+  };
+  (function () {
+    function closeAll(except) { document.querySelectorAll('details.ct-more[open]').forEach(function (d) { if (d !== except) d.open = false; }); }
+    document.addEventListener('toggle', function (e) {
+      var d = e.target; if (!d.classList || !d.classList.contains('ct-more') || !d.open) return;
+      closeAll(d);
+      var pop = d.querySelector('.ct-more-pop'), r = d.getBoundingClientRect(); pop.style.position = 'fixed'; pop.style.right = 'auto';
+      pop.style.top = (r.bottom + 4) + 'px'; pop.style.left = '0px';
+      var w = pop.offsetWidth, h = pop.offsetHeight, left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)), top = r.bottom + 4 + h > innerHeight - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4;
+      pop.style.left = left + 'px'; pop.style.top = top + 'px';
+    }, true);
+    document.addEventListener('click', function (e) {
+      var d = e.target.closest && e.target.closest('details.ct-more');
+      if (!d) { closeAll(null); return; }
+      if (e.target.closest('.ct-more-pop') && e.target.closest('button,a')) setTimeout(function () { d.open = false; }, 0); // 메뉴 안 버튼을 누르면 닫기
+    });
+    addEventListener('scroll', function () { closeAll(null); }, true);
+    addEventListener('resize', function () { closeAll(null); });
+  })();
+  // 예산·장부 권한이 없는 사람이 예산 화면에 들어오면: 경비 리포트(월코 포털) 버튼만 (2026-12-05 Aiden 결정)
+  CT.addDict({ ko: { moneyNo: '예산과 장부는 디렉터·재정 담당만 볼 수 있어요. 쓴 돈은 경비 리포트로 올려 주세요.', moneyExpense: '경비 리포트 쓰기' }, en: { moneyNo: 'Only the director and finance can see the budget and ledger. Submit what you spent with an expense report.', moneyExpense: 'Write an expense report' } });
+  CT.moneyDenied = function () {
+    document.getElementById('main').innerHTML = '<div class="card" style="max-width:560px;margin:40px auto;text-align:center;padding:28px"><p style="margin:0 0 16px;font-size:15px">' + CT.esc(CT.t('moneyNo')) + '</p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><a class="btn pri" href="/portal/expense/">' + CT.esc(CT.t('moneyExpense')) + '</a><a class="btn" href="/portal/campteam/">' + CT.esc(CT.t('noPermHome')) + '</a></div></div>';
+  };
   CT.denied = function (msg) {
     document.getElementById('main').innerHTML = '<div class="card" style="max-width:560px;margin:40px auto;text-align:center;padding:28px"><p style="margin:0 0 16px;font-size:15px">' + CT.esc(msg || CT.t('noPerm')) + '</p><a class="btn pri" href="/portal/campteam/">' + CT.esc(CT.t('noPermHome')) + '</a></div>';
   };
