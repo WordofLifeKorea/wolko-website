@@ -184,3 +184,22 @@ test('다음 회의 구역이 줄글이면 줄마다 다음 회의 안건이 된
   assert.deepEqual(next.nextItems.map(x => x.topicKo), ['강사 일정 확정', '차량 배정']);
   assert.equal(next.bodyKo, '');
 });
+
+test('초안 회의에서 나온 업무는 팀 업무 목록·홈·달력에 안 나오고, 확정하면 나오며, 다시 초안으로 돌리면 다시 숨는다 (A5)', async () => {
+  const Tasks = await import('../functions/api/campteam/tasks.js'), Home = await import('../functions/api/campteam/home.js'), Cal = await import('../functions/api/campteam/calendar.js');
+  const env = mk(), due = new Date(Date.now() + 5 * 86400e3).toISOString().slice(0, 10);
+  const made = await J(await call(MTask, 'onRequestPost', env, U.mem, { body: { meetingId: 'm1', title: '초안 회의 업무 A5', ownerName: 'Leader B', dueDate: due } }));
+  const setStatus = (st) => env.DB.sqlite.prepare('UPDATE meetings SET status = ? WHERE id = ?').run(st, 'm1');
+  const inList = async () => (await J(await call(Tasks, 'onRequestGet', env, U.mem))).items.some((t) => t.id === made.id);
+  const inHome = async () => JSON.stringify(await J(await call(Home, 'onRequestGet', env, U.mem))).includes('초안 회의 업무 A5');
+  const inCal = async () => JSON.stringify(await J(await call(Cal, 'onRequestGet', env, U.mem, { qs: `?from=${due.slice(0, 8)}01&to=${due}` }))).includes('초안 회의 업무 A5');
+  setStatus('draft');
+  assert.equal(await inList(), false, '초안: 업무 목록에 없음'); assert.equal(await inHome(), false, '초안: 홈에 없음'); assert.equal(await inCal(), false, '초안: 달력에 없음');
+  assert.equal((await J(await call(Tasks, 'onRequestGet', env, U.mem, { qs: '?id=' + made.id }))).items.length, 1, '주소로 하나를 직접 열면 보인다');
+  assert.ok((await J(await call(Meeting, 'onRequestGet', env, U.mem, { qs: '?id=m1' }))).tasks.some((t) => t.id === made.id), '회의록 안 업무 칸에는 보인다');
+  setStatus('final');
+  assert.equal(await inList(), true, '확정: 업무 목록에 나옴'); assert.equal(await inHome(), true); assert.equal(await inCal(), true);
+  setStatus('draft');
+  assert.equal(await inList(), false, '다시 초안: 다시 숨음 (업무는 지워지지 않음)');
+  assert.equal(env.DB.sqlite.prepare('SELECT deletedAt FROM tasks WHERE id = ?').get(made.id).deletedAt, null);
+});

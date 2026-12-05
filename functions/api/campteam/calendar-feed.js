@@ -1,5 +1,5 @@
 import { campSession, json, needLogin, noDb } from '../../lib/campteamAuth.js';
-import { uuid, nowIso, audit } from '../../lib/campteamDb.js';
+import { notDraftTask, uuid, nowIso, audit } from '../../lib/campteamDb.js';
 import { buildIcs } from '../../lib/campteamPrep.js';
 import { phoneGate, phoneToolsOn } from '../../lib/campteamPhone.js';
 
@@ -44,7 +44,7 @@ async function feed(env, token) {
   // 준비기간: 캠프 시작 전 스태프가 먼저 모이는 기간 — 종일 일정으로 한 건 (0039 전의 DB 에서는 q 가 빈 목록을 돌려줘서 그냥 없다)
   for (const c of await q(`SELECT id, nameKo, prepStart, prepEnd FROM camps WHERE deletedAt IS NULL AND status <> 'canceled' AND startDate IS NOT NULL AND prepStart IS NOT NULL AND prepEnd IS NOT NULL AND prepEnd >= date('now','-60 day')`)) items.push({ uid: 'prep-' + c.id, title: '🧳 ' + c.nameKo + ' 준비', start: c.prepStart, end: c.prepEnd });
   for (const t of await q(`SELECT t.id, t.dayDate, t.startTime, t.endTime, t.title, t.place, c.nameKo FROM camp_timeline t JOIN camps c ON c.id = t.campId AND c.deletedAt IS NULL WHERE t.deletedAt IS NULL AND t.dayDate >= date('now','-30 day') ORDER BY t.dayDate LIMIT 1500`)) items.push({ uid: 'tl-' + t.id, title: t.title, start: t.dayDate, end: t.dayDate, startTime: t.startTime, endTime: t.endTime, place: t.place, desc: t.nameKo });
-  for (const k of await q(`SELECT id, title, dueDate FROM tasks WHERE deletedAt IS NULL AND inactive = 0 AND LOWER(ownerEmail) = LOWER(?1) AND status NOT IN ('Completed','Not Applicable') AND dueDate >= date('now','-30 day') LIMIT 500`, row.email)) items.push({ uid: 'task-' + k.id, title: '✅ ' + k.title, start: k.dueDate, end: k.dueDate });
+  for (const k of await q(`SELECT id, title, dueDate FROM tasks WHERE deletedAt IS NULL AND ${notDraftTask('tasks')} AND inactive = 0 AND LOWER(ownerEmail) = LOWER(?1) AND status NOT IN ('Completed','Not Applicable') AND dueDate >= date('now','-30 day') LIMIT 500`, row.email)) items.push({ uid: 'task-' + k.id, title: '✅ ' + k.title, start: k.dueDate, end: k.dueDate });
   for (const m of await q(`SELECT id, title, meetDate, meetTime FROM meetings WHERE deletedAt IS NULL AND meetDate >= date('now','-30 day') LIMIT 300`)) items.push({ uid: 'mt-' + m.id, title: '🗒 ' + m.title, start: m.meetDate, end: m.meetDate, startTime: m.meetTime });
   return new Response(buildIcs(items), { status: 200, headers: { 'content-type': 'text/calendar; charset=utf-8', 'cache-control': 'private, max-age=300', 'content-disposition': 'inline; filename="wolko-campteam.ics"' } });
 }

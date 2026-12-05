@@ -1,6 +1,6 @@
 import { resolveOwnerEmail, ownerTokens, ownerPieces } from '../../lib/campteamOwners.js';
 import { campSession, json, needLogin, needPerm, badRequest, noDb, canWrite, denyView } from '../../lib/campteamAuth.js';
-import { uuid, nowIso, text, isDate, todayKST, audit, TASK_STATUSES, TASK_PRIORITIES } from '../../lib/campteamDb.js';
+import { notDraftTask, uuid, nowIso, text, isDate, todayKST, audit, TASK_STATUSES, TASK_PRIORITIES } from '../../lib/campteamDb.js';
 import { normalizeOwners } from '../../lib/campteamOwnerNames.js';
 import { translateTasks, titleCols } from '../../lib/campteamTranslate.js';
 
@@ -28,6 +28,7 @@ export async function onRequestGet({ env, request }) {
   const campId = p.get('campId');
   if (campId === 'none') where.push('k.campId IS NULL'); else if (campId) { where.push('k.campId = ?'); args.push(campId); }
   if (p.get('id')) { where.push('k.id = ?'); args.push(String(p.get('id'))); }
+  else where.push(notDraftTask('k')); // 초안 회의의 업무는 팀 업무 목록에서 뺀다(주소로 하나를 직접 열 때는 보임)
   if (TASK_STATUSES.includes(p.get('status'))) { where.push('k.status = ?'); args.push(p.get('status')); }
   if (TASK_PRIORITIES.includes(p.get('priority'))) { where.push('k.priority = ?'); args.push(p.get('priority')); }
   const owner = text(p.get('owner'), 60), ownerKey = owner.toLowerCase();
@@ -49,7 +50,7 @@ export async function onRequestGet({ env, request }) {
       SUM(CASE WHEN inactive = 0 AND status NOT IN ${CLOSED} AND TRIM(ownerName) = '' THEN 1 ELSE 0 END) AS noOwner,
       SUM(CASE WHEN inactive = 0 AND status NOT IN ${CLOSED} AND dueDate IS NULL THEN 1 ELSE 0 END) AS noDue,
       SUM(CASE WHEN inactive = 1 THEN 1 ELSE 0 END) AS inactive
-    FROM tasks WHERE deletedAt IS NULL`).bind(today).first();
+    FROM tasks WHERE deletedAt IS NULL AND ${notDraftTask('tasks')}`).bind(today).first();
   const ownersQ = env.DB.prepare(`SELECT DISTINCT ownerName FROM tasks WHERE deletedAt IS NULL AND TRIM(ownerName) <> ''`).all();
   const [rowsRes, counts, ownerRows] = await Promise.all([rowsQ, countsQ, ownersQ]);
   let rows = rowsRes.results;
