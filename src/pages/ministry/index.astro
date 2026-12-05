@@ -230,11 +230,21 @@ const ministries = [
     .mh-intro-inner { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 80px; align-items: end; }
     .mh-intro h2, .mh-closing h2 { margin-top: 20px; font-family: var(--ff-serif); font-size: clamp(32px, 3.4vw, 46px); font-weight: 700; line-height: 1.22; letter-spacing: -.03em; color: var(--mh-navy); }
     .mh-intro-copy { color: #3e535d; font-size: 18px; line-height: 1.85; }
-    .mh-jump { margin-top: 36px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 2px solid var(--mh-navy); }
-    .mh-jump a { padding: 16px 12px 4px 0; display: flex; flex-direction: column; gap: 6px; color: var(--mh-ink); text-decoration: none; }
+    /* 바로가기 네 칸 — 화살표 없이도 누를 수 있는 것으로 보이게 칸마다 고른 테두리 상자(AGENTS.md: 1px · 8px 모서리 · 올리면 바탕) */
+    .mh-jump { margin-top: 36px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .mh-jump a {
+      padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 6px;
+      border: 1px solid #b9c7ce; border-radius: var(--ws-radius-sm, 8px); background: #fff;
+      color: var(--mh-ink); text-decoration: none; transition: background-color .2s, border-color .2s;
+    }
     .mh-jump-num { font-family: var(--ff-serif); font-size: 13px; color: var(--mh-deep); }
     .mh-jump-name { font-size: 16px; font-weight: 700; transition: color .2s; }
-    .mh-jump a:hover .mh-jump-name { color: var(--mh-deep); text-decoration: underline; text-underline-offset: 4px; }
+    @media (hover: hover) {   /* 휴대폰은 누른 뒤에도 :hover 가 남으므로 마우스 기기에서만 */
+      .mh-jump a:hover { background: var(--mh-soft); border-color: var(--mh-deep); }
+      .mh-jump a:hover .mh-jump-name { color: var(--mh-deep); }
+    }
+    .mh-jump a:active { background: var(--mh-fill); border-color: var(--mh-deep); }   /* 손가락으로 누르는 순간 */
+    .mh-jump a:focus-visible { outline: 2px solid var(--mh-deep); outline-offset: 2px; }
 
     /* 사역 한 꼭지 — 큰 사진 + 글, 꼭지마다 좌우가 바뀐다 */
     .mh-chapter { padding: 72px 0; scroll-margin-top: 40px; }
@@ -297,8 +307,8 @@ const ministries = [
       .mh-shell { width: calc(100% - 40px); }
       .mh-intro { padding: 72px 0 56px; }
       .mh-intro-copy { font-size: 15.5px; }
-      .mh-jump { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .mh-jump a { padding-bottom: 12px; border-bottom: 1px solid var(--mh-line); }
+      .mh-jump { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .mh-jump a { padding: 14px 14px 12px; }
       .mh-jump-name { font-size: 15px; }
       .mh-chapter { padding: 52px 0; }
       .mh-chapter-inner, .mh-chapter--flip .mh-chapter-inner { gap: 24px; }
@@ -315,7 +325,7 @@ const ministries = [
       .mh-chapter-media:hover img { transform: none; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .mh-chapter-media img, .mh-chapter-link, .mh-btn { transition: none; }
+      .mh-chapter-media img, .mh-chapter-link, .mh-btn, .mh-jump a, .mh-jump-name { transition: none; }
     }
   </style>
 </BaseLayout>
