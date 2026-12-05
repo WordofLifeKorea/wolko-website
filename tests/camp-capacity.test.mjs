@@ -140,6 +140,11 @@ test('명단 추후 제출 단체도 정원과 예비가 모두 차면 마감으
   assert.equal(open.response.status, 200, JSON.stringify(open.body));
   assert.equal(open.regs.length, 1);
   assert.equal(open.store.get(`camp:${UNITY}:submissions`), '79');
+  // 정원은 넘었지만 예비 자리가 남은 구간(70 ~ 79)은 예비로 받는다
+  const wait = await register({ registrationType: 'group', groupCount: 30, participants: [] }, { seed: { [`camp:${UNITY}:submissions`]: '75' } });
+  assert.equal(wait.response.status, 200, JSON.stringify(wait.body));
+  assert.equal(wait.body.isWaitlist, true);
+  assert.equal(wait.store.get(`camp:${UNITY}:submissions`), '75');
 });
 
 test('신청 유형은 individual · group 만 받는다 — 다른 값으로 성별 정원 검사를 건너뛸 수 없다', async () => {
@@ -150,4 +155,8 @@ test('신청 유형은 individual · group 만 받는다 — 다른 값으로 �
     assert.equal(response.status, 400, `${JSON.stringify(registrationType)} → ${JSON.stringify(body)}`);
     assert.equal(regs.length, 0);
   }
+  // 유형을 아예 보내지 않으면 개인 신청으로 받는다
+  const plain = await register({ registrationType: undefined });
+  assert.equal(plain.response.status, 200, JSON.stringify(plain.body));
+  assert.equal(plain.regs[0].registrationType, 'individual');
 });
