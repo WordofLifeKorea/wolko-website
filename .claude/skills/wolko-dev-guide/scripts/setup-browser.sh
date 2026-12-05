@@ -13,6 +13,7 @@
 set -uo pipefail
 
 DIR="${WOLKO_BROWSER_DIR:-$HOME/.wolko-browser}"
+case "$DIR" in /*) ;; *) DIR="$PWD/$DIR" ;; esac   # 상대 경로로 줘도 아래 cd 뒤에 어긋나지 않게(폴더는 만들지 않음 — 로컬 훅은 아무것도 안 남겨야)
 LIBDIR="$DIR/libs"   # 빠진 라이브러리만 여기에 — 이미 있는 시스템 라이브러리를 가리지 않게
 export NODE_PATH="$DIR/node_modules${NODE_PATH:+:$NODE_PATH}"
 export PLAYWRIGHT_BROWSERS_PATH="$DIR/browsers"
@@ -31,9 +32,9 @@ if [ "${1:-}" = "--hook" ]; then
   fi
   # 훅이 끝난 뒤에도 살아 있게 새 세션으로 떼어 낸다
   if command -v setsid >/dev/null 2>&1; then
-    setsid nohup bash "$0" > "$HOME/.wolko-browser.log" 2>&1 < /dev/null &
+    setsid nohup bash "$0" >> "$HOME/.wolko-browser.log" 2>&1 < /dev/null &
   else
-    nohup bash "$0" > "$HOME/.wolko-browser.log" 2>&1 < /dev/null &
+    nohup bash "$0" >> "$HOME/.wolko-browser.log" 2>&1 < /dev/null &
   fi
   exit 0
 fi
