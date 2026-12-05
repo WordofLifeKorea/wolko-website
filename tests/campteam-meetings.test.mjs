@@ -207,3 +207,16 @@ test('초안 회의에서 나온 업무는 팀 업무 목록·홈·달력에 안
   env.DB.sqlite.prepare('UPDATE meetings SET deletedAt = ? WHERE id = ?').run(new Date().toISOString(), 'm1');
   assert.equal(await inList(), true, '초안 회의를 지우면 업무는 영영 숨지 않고 다시 보인다');
 });
+
+test('규칙 전(2026-12-06 0시 KST 전)에 만든 업무는 회의가 초안이어도 그대로 보이고, 새 초안 업무는 활동 기록·자리 비운 사이에도 안 보인다', async () => {
+  const Tasks = await import('../functions/api/campteam/tasks.js'), Act = await import('../functions/api/campteam/activity.js');
+  const env = mk();
+  const old = await J(await call(MTask, 'onRequestPost', env, U.mem, { body: { meetingId: 'm1', title: '예전 가져온 회의 업무' } }));
+  const neu = await J(await call(MTask, 'onRequestPost', env, U.mem, { body: { meetingId: 'm1', title: '새 초안 회의 업무' } }));
+  env.DB.sqlite.prepare('UPDATE tasks SET createdAt = ? WHERE id = ?').run('2026-11-20T01:00:00.000Z', old.id);
+  env.DB.sqlite.prepare('UPDATE meetings SET status = ? WHERE id = ?').run('draft', 'm1');
+  const ids = (await J(await call(Tasks, 'onRequestGet', env, U.mem))).items.map((t) => t.id);
+  assert.ok(ids.includes(old.id), '예전 업무는 보인다'); assert.ok(!ids.includes(neu.id), '새 초안 업무는 숨는다');
+  const feed = JSON.stringify(await J(await call(Act, 'onRequestGet', env, U.dir)));
+  assert.ok(!feed.includes('새 초안 회의 업무'), '활동 기록에 새 초안 업무 이름이 없다');
+});

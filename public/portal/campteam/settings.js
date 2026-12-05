@@ -64,6 +64,7 @@
   CT.boot(async function (me) {
     if (!me.perms.manageMembers) { CT.denied(); return; }
     try { await load(); } catch (e) { $('main').insertAdjacentHTML('afterbegin', '<div class="err">' + esc(e.message) + '</div>'); return; }
+    if (CT.me && CT.me.pendingOwners && $('sgWorkGrp')) $('sgWorkGrp').open = true; // 확인할 담당자 이름이 있으면 그 묶음을 펼쳐 둔다
     CT.applyI18n(); addPerm(); $('roleSel').onchange = addPerm;
     $('rows').addEventListener('click', async function (e) {
       var b = e.target.closest('button'); if (!b) return;

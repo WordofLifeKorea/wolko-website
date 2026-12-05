@@ -309,6 +309,11 @@
     var NAVAREA = { '/portal/campteam/tasks/': 'tasks', '/portal/campteam/calendar/': 'calendar', '/portal/campteam/meetings/': 'meetings', '/portal/campteam/files/': 'files', '/portal/campteam/resources/': 'files', '/portal/campteam/camps/': 'camps', '/portal/campteam/prep/': 'camps', '/portal/campteam/tv/': 'camps' };
     [].forEach.call(document.querySelectorAll('.nav a[href], .ct-subtabs a[href]'), function (a) { var area = NAVAREA[a.getAttribute('href')]; if (area && !CT.can(area, 'view')) a.hidden = true; if (a.getAttribute('href') === '/portal/campteam/tv/' && !(CT.me && CT.me.campRole)) a.hidden = true; });
     if (CT.me.pendingOwners) { var sn = document.getElementById('settingsNav'); if (sn && !sn.querySelector('.navbadge')) sn.insertAdjacentHTML('beforeend', ' <span class="navbadge">' + CT.me.pendingOwners + '</span>'); }
+    // 「더 보기」: 안에 보이는 메뉴가 하나도 없으면 통째로 숨기고, 접혀 있어도 확인할 담당자 이름 개수는 바깥에 보인다
+    [].forEach.call(document.querySelectorAll('details.nav-more'), function (d) {
+      d.hidden = ![].some.call(d.querySelectorAll(':scope > a'), function (a) { return !a.hidden; });
+      var sm = d.querySelector('summary'); if (CT.me.pendingOwners && sm && !sm.querySelector('.navbadge') && !d.hidden) sm.insertAdjacentHTML('beforeend', ' <span class="navbadge">' + CT.me.pendingOwners + '</span>');
+    });
     var renderWho = function () { document.getElementById('who').innerHTML = CT.esc(CT.me.email) + '<br><span class="chip">' + CT.esc(CT.roleLabel(CT.me.campRole)) + '</span>' + (CT.usingGoogle() ? ' <a href="#" id="gout">' + CT.esc(CT.t('logout')) + '</a>' : ''); var o = document.getElementById('gout'); if (o) o.onclick = function (e) { e.preventDefault(); CT.googleLogout(); }; };
     renderWho(); document.addEventListener('ct-lang', renderWho);
     watchTables();
