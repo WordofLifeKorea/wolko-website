@@ -32,7 +32,7 @@ import { personDupeKey } from '../../lib/personDupe.js';
 const TRASH_TTL_SECONDS = 30 * 24 * 60 * 60;
 const trashKey = (campId, regId) => `trash:camp:${campId}:reg:${regId}`;
 
-import { WINTER_CAMP_POLICY, winterCampQuote } from '../../lib/winterCampPolicy.js';
+import { GENDER_CAPACITY, WINTER_CAMP_POLICY, winterCampQuote } from '../../lib/winterCampPolicy.js';
 import { backfillFormTranslations, campBackfillItems } from '../../lib/formTranslate.js';
 
 function winterQuoteForRegistration(reg, values, spots) {
@@ -245,10 +245,23 @@ async function syncSubmissionCounters(env, campId, registrations) {
     return acc;
   }, { total: 0, male: 0, female: 0 });
 
+  // 마지막으로 준 예비 번호(register.js 가 같은 번호를 다시 주지 않으려고 남긴다)를 지금 남아 있는 예비가 가진 가장 큰 번호로 맞춘다 —
+  // 그 번호들은 다시 주지 않고, 취소 · 삭제 · 최종확정으로 큰 번호가 빠지면 기록도 작아진다(번호가 끝없이 커지지 않게).
+  // 남아 있는 예비 = 예비로 접수됐고 최종확정 전(public/wolko-waitlist.js 와 같은 기준). 인원 수가 아니라 번호를 쓰는 까닭: 앞 번호가 빠지면 수가 줄어 남은 번호와 겹친다
+  const activeWaitlist = registrations.filter(reg => reg && reg.registrationType !== 'staff' && reg.isWaitlist === true
+    && (reg.status || (reg.confirmed === true ? 'confirmed' : 'pending')) !== 'confirmed');
+  const topNumber = list => list.reduce((m, reg) => Math.max(m, parseInt(reg.waitlistNumber, 10) || 0), 0);
+  const waitlistLast = GENDER_CAPACITY[campId]
+    ? { [`camp:${campId}:waitlist:last:male`]: topNumber(activeWaitlist.filter(reg => reg.gender === 'male')),
+        [`camp:${campId}:waitlist:last:female`]: topNumber(activeWaitlist.filter(reg => reg.gender === 'female')) }
+    : { [`camp:${campId}:waitlist:last`]: topNumber(activeWaitlist) };
+
   await Promise.all([
     env.CAMP_KV.put(`camp:${campId}:submissions`, String(totals.total)),
     env.CAMP_KV.put(`camp:${campId}:submissions:male`, String(totals.male)),
     env.CAMP_KV.put(`camp:${campId}:submissions:female`, String(totals.female)),
+    // 목록을 열 때마다 돌므로 값이 바뀐 때만 쓴다(KV 쓰기 횟수 아끼기)
+    ...Object.entries(waitlistLast).map(async ([key, n]) => { if (await env.CAMP_KV.get(key) !== String(n)) await env.CAMP_KV.put(key, String(n)); }),
   ]);
   return totals;
 }
