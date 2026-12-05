@@ -389,10 +389,8 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
 }
 .tn-eyebrow { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #004f68; }
 .tn-eyebrow::before { content: ''; width: 18px; height: 1px; background: currentColor; }
-.tn-all { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #4a5d66; text-decoration: none; white-space: nowrap; }
+.tn-all { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #4a5d66; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; white-space: nowrap; }
 .tn-all:hover { color: #004f68; }
-.tn-all svg { width: 12px; height: 12px; transition: transform .2s; }
-.tn-all:hover svg { transform: translateX(2px); }
 /* 보이는 글자는 그대로, 눌리는 자리만 위아래와 왼쪽(제목 쪽 빈칸)으로 넓혀 44×44 이상 — 오른쪽은 폰 닫기 단추라 넓히지 않는다.
    목록 맨 위에 붙는 거점 이름(z-index 1)이 아래 1~2px 를 덮지 않게 z-index 2 */
 .tn-all { position: relative; }
