@@ -230,20 +230,27 @@ const ministries = [
     .mh-intro-inner { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 80px; align-items: end; }
     .mh-intro h2, .mh-closing h2 { margin-top: 20px; font-family: var(--ff-serif); font-size: clamp(32px, 3.4vw, 46px); font-weight: 700; line-height: 1.22; letter-spacing: -.03em; color: var(--mh-navy); }
     .mh-intro-copy { color: #3e535d; font-size: 18px; line-height: 1.85; }
-    /* 바로가기 네 칸 — 화살표 없이도 누를 수 있는 것으로 보이게 칸마다 고른 테두리 상자(AGENTS.md: 1px · 8px 모서리 · 올리면 바탕) */
-    .mh-jump { margin-top: 36px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    /* 바로가기 네 칸 — 화살표 없이도 누를 수 있는 것으로 보이게 칸마다 고른 테두리 상자(AGENTS.md: 1px · 8px 모서리 · 올리면 바탕).
+       두 겹 그림자와 위아래 명암으로 카드가 바닥에서 살짝 떠 보이게 하고, 올리면 3px 떠오르며 그림자가 깊어지고, 누르는 순간 살짝 눌린다. */
+    .mh-jump { margin-top: 36px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
     .mh-jump a {
-      padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 6px;
-      border: 1px solid #b9c7ce; border-radius: var(--ws-radius-sm, 8px); background: #fff;
-      color: var(--mh-ink); text-decoration: none; transition: background-color .2s, border-color .2s;
+      position: relative; padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 8px;
+      border: 1px solid #d3dde2; border-radius: var(--ws-radius-sm, 8px);
+      background: linear-gradient(180deg, #fff 0%, #f7fafb 100%);   /* 위는 밝고 아래로 아주 옅게 — 빛을 받은 면처럼 */
+      box-shadow: 0 1px 2px rgba(11, 36, 48, .06), 0 6px 16px -8px rgba(11, 36, 48, .18), inset 0 1px 0 #fff;
+      color: var(--mh-ink); text-decoration: none;
+      transition: background-color .25s, border-color .25s, box-shadow .25s, transform .25s cubic-bezier(.2, .7, .2, 1);
     }
-    .mh-jump-num { font-family: var(--ff-serif); font-size: 13px; color: var(--mh-deep); }
-    .mh-jump-name { font-size: 16px; font-weight: 700; transition: color .2s; }
+    .mh-jump-num { font-family: var(--ff-serif); font-size: 13px; font-weight: 700; letter-spacing: .04em; color: var(--mh-muted); font-variant-numeric: tabular-nums; transition: color .25s; }
+    .mh-jump-name { font-size: 16px; font-weight: 700; letter-spacing: -.01em; line-height: 1.35; transition: color .25s; }
     @media (hover: hover) {   /* 휴대폰은 누른 뒤에도 :hover 가 남으므로 마우스 기기에서만 */
-      .mh-jump a:hover { background: var(--mh-soft); border-color: var(--mh-deep); }
-      .mh-jump a:hover .mh-jump-name { color: var(--mh-deep); }
+      .mh-jump a:hover {
+        border-color: var(--mh-deep); background: linear-gradient(180deg, #fff 0%, var(--mh-soft) 100%);
+        box-shadow: 0 2px 4px rgba(11, 36, 48, .06), 0 16px 32px -14px rgba(0, 79, 104, .45), inset 0 1px 0 #fff; transform: translateY(-3px);
+      }
+      .mh-jump a:hover .mh-jump-num, .mh-jump a:hover .mh-jump-name { color: var(--mh-deep); }
     }
-    .mh-jump a:active { background: var(--mh-fill); border-color: var(--mh-deep); }   /* 손가락으로 누르는 순간 */
+    .mh-jump a:active { transform: translateY(0) scale(.98); background: var(--mh-fill); border-color: var(--mh-deep); box-shadow: 0 1px 2px rgba(11, 36, 48, .08), inset 0 1px 3px rgba(11, 36, 48, .08); transition-duration: .08s; }
     .mh-jump a:focus-visible { outline: 2px solid var(--mh-deep); outline-offset: 2px; }
 
     /* 사역 한 꼭지 — 큰 사진 + 글, 꼭지마다 좌우가 바뀐다 */
@@ -307,8 +314,8 @@ const ministries = [
       .mh-shell { width: calc(100% - 40px); }
       .mh-intro { padding: 72px 0 56px; }
       .mh-intro-copy { font-size: 15.5px; }
-      .mh-jump { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-      .mh-jump a { padding: 14px 14px 12px; }
+      .mh-jump { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .mh-jump a { padding: 16px 16px 14px; gap: 6px; }
       .mh-jump-name { font-size: 15px; }
       .mh-chapter { padding: 52px 0; }
       .mh-chapter-inner, .mh-chapter--flip .mh-chapter-inner { gap: 24px; }
@@ -325,7 +332,8 @@ const ministries = [
       .mh-chapter-media:hover img { transform: none; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .mh-chapter-media img, .mh-chapter-link, .mh-btn, .mh-jump a, .mh-jump-name { transition: none; }
+      .mh-chapter-media img, .mh-chapter-link, .mh-btn, .mh-jump a, .mh-jump-num, .mh-jump-name { transition: none; }
+      .mh-jump a:hover, .mh-jump a:active { transform: none; }
     }
   </style>
 </BaseLayout>
