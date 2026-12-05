@@ -494,6 +494,10 @@ export async function onRequestPost(context) {
     if (typeof campId !== 'string' || !campId || !name?.trim() || !phone?.trim()) {
       return Response.json({ error: '필수 항목을 모두 입력해주세요.' }, { status: 400, headers: CORS });
     }
+    // 신청 유형은 개인 · 단체 둘뿐이다 — 다른 값은 개인으로 저장되면서 성별 · 생년월일 · 성별 정원 검사를 건너뛰므로 받지 않는다
+    if (registrationType !== 'individual' && registrationType !== 'group') {
+      return Response.json({ error: '신청 유형(개인 · 단체)을 다시 선택해 주세요.', code: 'bad-registration-type' }, { status: 400, headers: CORS });
+    }
     // 정원은 서버가 캠프 일정(camp_schedules)에서 정한다 — 요청 본문의 capacity 는 쓰지 않는다(lib/campCapacity.js)
     const capacityLookup = await campCapacityFor(env, request, campId);
     if (!capacityLookup.ok) {
@@ -624,7 +628,9 @@ export async function onRequestPost(context) {
       }, { status: 409, headers: CORS });
     }
 
-    if (currentSubs + spotsForCapacity > campCapacity + WAITLIST_SIZE) {
+    // 명단 추후 제출 단체는 0명으로 세므로, 정원과 예비가 이미 모두 찼으면 따로 마감 처리한다(0명이라 위 셈을 늘 통과하던 문제)
+    const waitlistFull = currentSubs >= campCapacity + WAITLIST_SIZE;
+    if (currentSubs + spotsForCapacity > campCapacity + WAITLIST_SIZE || (deferParticipantDetails && waitlistFull)) {
       return Response.json({
         error: '신청이 마감되었습니다. 정원과 예비 인원이 모두 찼습니다.',
       }, { status: 409, headers: CORS });

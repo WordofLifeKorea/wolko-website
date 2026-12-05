@@ -125,3 +125,29 @@ test('일정 읽기 실패는 캐시하지 않는다 — 다음 요청에서 다
   await campCapacityFor({ ASSETS: assets }, req, UNITY);
   assert.equal(assets.calls.length, 1, '성공한 목록은 캐시해서 다시 읽지 않는다');
 });
+
+test('명단 추후 제출 단체도 정원과 예비가 모두 차면 마감으로 거절된다 (연합캠프 · 제주 영어캠프)', async () => {
+  const full = await register({ registrationType: 'group', groupCount: 30, participants: [] }, { seed: { [`camp:${UNITY}:submissions`]: '80' } });
+  assert.equal(full.response.status, 409, JSON.stringify(full.body));
+  assert.match(full.body.error, /마감/);
+  assert.equal(full.regs.length, 0);
+  const jeju = '2027-jeju-english';
+  const jejuFull = await register({ campId: jeju, registrationType: 'group', groupCount: 5, participants: [], participantDetailsDeferred: true }, { seed: { [`camp:${jeju}:submissions`]: '70' } });
+  assert.equal(jejuFull.response.status, 409, JSON.stringify(jejuFull.body));
+  assert.equal(jejuFull.regs.length, 0);
+  // 예비 자리가 하나라도 남아 있으면 지금처럼 받는다(명단이 오기 전이라 0명으로 센다)
+  const open = await register({ registrationType: 'group', groupCount: 30, participants: [] }, { seed: { [`camp:${UNITY}:submissions`]: '79' } });
+  assert.equal(open.response.status, 200, JSON.stringify(open.body));
+  assert.equal(open.regs.length, 1);
+  assert.equal(open.store.get(`camp:${UNITY}:submissions`), '79');
+});
+
+test('신청 유형은 individual · group 만 받는다 — 다른 값으로 성별 정원 검사를 건너뛸 수 없다', async () => {
+  const campId = '2027-wolko-winter';
+  const seed = { [`camp:${campId}:submissions:male`]: '30', [`camp:${campId}:submissions`]: '30' };
+  for (const registrationType of ['x', 'staff', ['group'], '']) {
+    const { response, body, regs } = await register({ campId, registrationType, gender: undefined }, { seed });
+    assert.equal(response.status, 400, `${JSON.stringify(registrationType)} → ${JSON.stringify(body)}`);
+    assert.equal(regs.length, 0);
+  }
+});
