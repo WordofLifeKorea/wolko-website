@@ -4,7 +4,7 @@
   CT.addDict({
     ko: {
       folderNew: '＋ 새 폴더', folderNewIn: '＋ 새 폴더', folderNewTitle: '새 폴더 만들기', folderNewInTitle: function (n) { return '「' + n + '」 안에 새 폴더'; }, folderRenameTitle: '폴더 이름 바꾸기', folderRenameBtn: '이름 바꾸기',
-      folderMove: '폴더로 이동', moveUp: '↑ 위로', moveDown: '↓ 아래로', folderOpenAll: '모두 펼치기', folderCloseAll: '모두 접기', folderOpen: '펼치기', folderClose: '접기',
+      folderMove: '폴더로 이동', moveUp: '위로', moveDown: '아래로', folderOpenAll: '모두 펼치기', folderCloseAll: '모두 접기', folderOpen: '펼치기', folderClose: '접기',
       ftHint: '컴퓨터에서는 끌어다 놓아서 옮기거나 순서를 바꿀 수 있어요. 폰에서는 「폴더로 이동」과 「위로/아래로」 버튼을 쓰세요.', ftRoot: '여기에 놓으면 맨 위(폴더 밖)로 옮겨져요', ftLoose: '폴더 없는 자료', ftEmptyFolder: '비어 있는 폴더예요.', ftNone: '아직 폴더가 없어요. 「＋ 새 폴더」로 만들어 보세요.',
       ftCount: function (nf, nfile) { return (nf ? '폴더 ' + nf + '개 · ' : '') + '파일 ' + nfile + '개'; }, ftSaved: '저장했어요', ftMoved: '옮겼어요', ftOrdered: '순서를 바꿨어요', ftDeleted: '삭제했어요. 휴지통에서 복구할 수 있어요.', ftMade: '폴더를 만들었어요',
       moveTitle: function (n) { return '「' + n + '」을(를) 어디로 옮길까요?'; }, moveTop: '맨 위 (폴더 밖)', moveHere: '지금 여기 있어요', moveNoSelf: '자기 안으로는 옮길 수 없어요', moveTooDeep: '폴더는 5단계까지만 돼요', moveHint: '옮길 폴더를 누르세요.',
@@ -13,7 +13,7 @@
     },
     en: {
       folderNew: '＋ New folder', folderNewIn: '＋ New folder', folderNewTitle: 'New folder', folderNewInTitle: function (n) { return 'New folder in "' + n + '"'; }, folderRenameTitle: 'Rename folder', folderRenameBtn: 'Rename',
-      folderMove: 'Move to folder', moveUp: '↑ Up', moveDown: '↓ Down', folderOpenAll: 'Expand all', folderCloseAll: 'Collapse all', folderOpen: 'Expand', folderClose: 'Collapse',
+      folderMove: 'Move to folder', moveUp: 'Move up', moveDown: 'Move down', folderOpenAll: 'Expand all', folderCloseAll: 'Collapse all', folderOpen: 'Expand', folderClose: 'Collapse',
       ftHint: 'On a computer you can drag and drop to move or reorder. On a phone, use the "Move to folder" and "Up/Down" buttons.', ftRoot: 'Drop here to move to the top level (outside folders)', ftLoose: 'Files without a folder', ftEmptyFolder: 'This folder is empty.', ftNone: 'No folders yet. Create one with "＋ New folder".',
       ftCount: function (nf, nfile) { return (nf ? nf + ' folder' + (nf > 1 ? 's' : '') + ' · ' : '') + nfile + ' file' + (nfile === 1 ? '' : 's'); }, ftSaved: 'Saved', ftMoved: 'Moved', ftOrdered: 'Order changed', ftDeleted: 'Deleted. You can restore it from the Trash.', ftMade: 'Folder created',
       moveTitle: function (n) { return 'Where do you want to move "' + n + '"?'; }, moveTop: 'Top level (outside folders)', moveHere: 'It is here now', moveNoSelf: 'Cannot move into itself', moveTooDeep: 'Folders go 5 levels deep at most', moveHint: 'Tap the destination folder.',

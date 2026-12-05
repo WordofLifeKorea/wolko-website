@@ -139,7 +139,7 @@
 /* 항목 안의 행동 버튼(보고하기 →) — 눈에 띄는 알약 버튼 */
 .hub-bell-panel a { flex-wrap: wrap; row-gap: 8px; }
 .hub-bell-panel a > span { flex: 1 1 150px; min-width: 0; }
-.hub-bell-panel a em { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px 8px 16px; border-radius: var(--ws-radius-sm, 8px); background: linear-gradient(135deg, #1596c4, #0a6a8f); color: #fff; font-style: normal; font-weight: 800; font-size: 13px; line-height: 1; box-shadow: 0 8px 16px -8px rgba(10, 106, 143, .75), inset 0 1px 0 rgba(255, 255, 255, .28); transition: transform .15s, box-shadow .15s, filter .15s; }
+.hub-bell-panel a em { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 15px; border-radius: var(--ws-radius-sm, 8px); background: linear-gradient(135deg, #1596c4, #0a6a8f); color: #fff; font-style: normal; font-weight: 800; font-size: 13px; line-height: 1; box-shadow: 0 8px 16px -8px rgba(10, 106, 143, .75), inset 0 1px 0 rgba(255, 255, 255, .28); transition: transform .15s, box-shadow .15s, filter .15s; }
 .hub-bell-panel a:hover em { transform: translateY(-1px); box-shadow: 0 12px 20px -9px rgba(10, 106, 143, .85), inset 0 1px 0 rgba(255, 255, 255, .32); filter: brightness(1.06); }
 .hub-bell-panel a.is-gospel em { background: linear-gradient(135deg, #f0577b, #c93058); box-shadow: 0 8px 16px -8px rgba(201, 48, 88, .75), inset 0 1px 0 rgba(255, 255, 255, .3); }
 .hub-bell-panel a.is-gospel:hover em { box-shadow: 0 12px 20px -9px rgba(201, 48, 88, .85), inset 0 1px 0 rgba(255, 255, 255, .34); }

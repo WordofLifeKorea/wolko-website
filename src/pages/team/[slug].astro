@@ -137,9 +137,9 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
 .mp-back { margin-bottom: 40px; }
 .mp-back a {
   display: inline-flex; align-items: center; gap: 10px;
-  font-size: 13px; font-weight: 600; color: var(--c-muted); text-decoration: none; transition: color .2s, gap .25s;
+  font-size: 13px; font-weight: 600; color: var(--c-muted); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; transition: color .2s;
 }
-.mp-back a:hover { color: var(--c-deep); gap: 14px; }
+.mp-back a:hover { color: var(--c-deep); }
 /* 보이는 글줄은 그대로, 눌리는 자리만 위아래로 넓혀 높이 44px (아래 사진 칸까지 40px · 폰 24px 여백 안) */
 .mp-back a { position: relative; }
 .mp-back a::after { content: ''; position: absolute; left: 0; right: 0; top: min(0px, calc(50% - 22px)); bottom: min(0px, calc(50% - 22px)); }
@@ -463,9 +463,6 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
       <!-- Back bar -->
       <div class="mp-back">
         <a href="/people">
-          <svg width="16" height="16" fill="none" viewBox="0 0 16 16" aria-hidden="true">
-            <path d="M14 8H3M7 4L3 8l4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/>
-          </svg>
           <span class="wl-ko">섬기는이 전체 보기</span>
           <span class="wl-en">Back to Our Team</span>
         </a>
@@ -624,8 +621,8 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
                 {d.bio_en && paras(d.bio_en).map((t) => <p class="mp-story-body wl-en-block">{t}</p>)}
               </div>
               <button class="mp-bio-toggle" data-bio-toggle type="button">
-                <span class="wl-ko">더 보기</span>
-                <span class="wl-en">Read more</span>
+                <span class="wl-ko">더 보기 ↓</span>
+                <span class="wl-en">Read more ↓</span>
               </button>
             </>
           ) : (
@@ -656,8 +653,8 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
                 {d.bio_en_2 && paras(d.bio_en_2).map((t) => <p class="mp-story-body wl-en-block">{t}</p>)}
               </div>
               <button class="mp-bio-toggle" data-bio-toggle type="button">
-                <span class="wl-ko">더 보기</span>
-                <span class="wl-en">Read more</span>
+                <span class="wl-ko">더 보기 ↓</span>
+                <span class="wl-en">Read more ↓</span>
               </button>
             </div>
             {d.photo_url_2 && (
@@ -808,8 +805,8 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
         } else {
           wrap.style.maxHeight = limit + 'px';
           wrap.classList.add('is-clamped');
-          btn.querySelector('.wl-ko').textContent = '더 보기';
-          btn.querySelector('.wl-en').textContent = 'Read more';
+          btn.querySelector('.wl-ko').textContent = '더 보기 ↓';
+          btn.querySelector('.wl-en').textContent = 'Read more ↓';
           // 접힐 때 스토리 섹션 상단으로 부드럽게 스크롤
           block && block.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
@@ -843,7 +840,7 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
   </button>
   <div class="tn-head">
     <p class="tn-eyebrow"><span class="wl-ko">섬기는이</span><span class="wl-en">Our Team</span></p>
-    <a class="tn-all" href="/people"><span class="wl-ko">전체 {teamCount}명</span><span class="wl-en">All {teamCount}</span><svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2 6h7.5M6.5 3l3 3-3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    <a class="tn-all" href="/people"><span class="wl-ko">전체 {teamCount}명</span><span class="wl-en">All {teamCount}</span></a>
   </div>
   <div class="tn-scroll" id="tnScroll">
     <TeamNavList campuses={navCampuses} current={person.slug} roleKo={roleOf} />

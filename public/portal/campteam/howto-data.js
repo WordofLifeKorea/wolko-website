@@ -57,8 +57,8 @@
 
   /* ───────── 자료실 ───────── */
   c('files', 'folders', '폴더별 보기', 'By folder',
-    ['오른쪽 위 「+ 자료 추가」나 끌어다 놓는 칸으로 파일을 올려요. 여러 파일·폴더째도 돼요.', '「＋ 새 폴더」로 폴더를 만들어요. 폴더 안에 폴더도 만들 수 있어요(5단계까지).', '컴퓨터에서는 끌어다 놓아 옮겨요. 폰에서는 「폴더로 이동」과 「↑ 위로」「↓ 아래로」를 써요.', '폴더를 지워도 휴지통에서 복구할 수 있어요. 안의 파일은 한 단계 위로 옮기거나 함께 지울 수 있어요.'],
-    ['Upload with “+ Add material” at the top right, or drop files on the drop box. Many files or whole folders work.', 'Make folders with “＋ New folder”. Folders can hold folders (up to 5 levels).', 'On a computer, drag and drop to move. On a phone, use “Move to folder” and “↑ Up” / “↓ Down”.', 'A deleted folder can be restored from the Trash. You can lift its contents one level up or delete them with it.'],
+    ['오른쪽 위 「+ 자료 추가」나 끌어다 놓는 칸으로 파일을 올려요. 여러 파일·폴더째도 돼요.', '「＋ 새 폴더」로 폴더를 만들어요. 폴더 안에 폴더도 만들 수 있어요(5단계까지).', '컴퓨터에서는 끌어다 놓아 옮겨요. 폰에서는 「폴더로 이동」과 「위로」「아래로」를 써요.', '폴더를 지워도 휴지통에서 복구할 수 있어요. 안의 파일은 한 단계 위로 옮기거나 함께 지울 수 있어요.'],
+    ['Upload with “+ Add material” at the top right, or drop files on the drop box. Many files or whole folders work.', 'Make folders with “＋ New folder”. Folders can hold folders (up to 5 levels).', 'On a computer, drag and drop to move. On a phone, use “Move to folder” and “Move up” / “Move down”.', 'A deleted folder can be restored from the Trash. You can lift its contents one level up or delete them with it.'],
     ['📁 겨울 연합 캠프', '폴더 2개 · 파일 8개 · 안에 「일정」「안내문」 폴더'],
     ['📁 Winter Joint Camp', '2 folders · 8 files · inside: “Schedule” and “Notices” folders']);
   c('files', 'all', '전체 파일 보기', 'All files',

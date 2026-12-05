@@ -658,9 +658,9 @@ const ucDateParts = (v) => String(v || '').split(' · ').map(t => t.trim()).filt
   min-height: 44px; margin-top: 8px; display: inline-flex; align-items: center; gap: 8px;
   color: var(--cp-deep); font-size: 15px; font-weight: 700; line-height: 1.4; text-decoration: none;
 }
-.wcp-wrap .uc-more svg { transition: transform .25s; }
-.wcp-wrap .uc-more:hover > span { text-decoration: underline; text-underline-offset: 4px; }
-.wcp-wrap .uc-more:hover svg { transform: translateX(3px); }
+/* 화살표 없이도 링크로 보이게 밑줄을 늘 긋고, 올리면 굵게 */
+.wcp-wrap .uc-more > span { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.wcp-wrap .uc-more:hover > span { text-decoration-thickness: 2px; }
 .wcp-wrap .uc-more:focus-visible { outline: 2px solid var(--cp-deep); outline-offset: 3px; }
 /* 신청 받는 캠프가 없을 때 — 한 문장 + 카페 · 문의 연결 */
 .uc-empty { margin-top: 56px; padding: 48px 40px; background: #fff; border: 1px solid var(--cp-line); }
@@ -906,7 +906,6 @@ const ucDateParts = (v) => String(v || '').split(' · ').map(t => t.trim()).filt
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wcp-wrap .uc-more svg,
   .wcp-wrap .prog-img,
   .wcp-wrap .prog-hint,
   .wcp-wrap .cta-card,

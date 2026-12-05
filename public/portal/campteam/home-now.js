@@ -3,8 +3,8 @@
 (function () {
   var CT = window.CT, host = document.getElementById('nowBox'); if (!CT || !host || !window.NowCore) return;
   CT.addDict({
-    ko: { hnNow: '지금', hnNext: '다음', hnMore: '자세히 ›', hnPrep: '준비는 지금부터!', hnLeft: function (n) { return n + '분 남음'; }, hnDn: function (n) { return 'D-' + n; }, hnDday: '오늘 시작', hnDayN: function (n) { return n + '일째'; }, hnFirst: '다음 준비·첫 일정', hnNextUp: '다음 일정', hnPrepP: '준비 기간' },
-    en: { hnNow: 'Now', hnNext: 'Next', hnMore: 'Details ›', hnPrep: 'Start getting ready now!', hnLeft: function (n) { return n + ' min left'; }, hnDn: function (n) { return 'D-' + n; }, hnDday: 'Starts today', hnDayN: function (n) { return 'Day ' + n; }, hnFirst: 'Next prep / first up', hnNextUp: 'Next up', hnPrepP: 'Prep period' }
+    ko: { hnNow: '지금', hnNext: '다음', hnMore: '자세히', hnPrep: '준비는 지금부터!', hnLeft: function (n) { return n + '분 남음'; }, hnDn: function (n) { return 'D-' + n; }, hnDday: '오늘 시작', hnDayN: function (n) { return n + '일째'; }, hnFirst: '다음 준비·첫 일정', hnNextUp: '다음 일정', hnPrepP: '준비 기간' },
+    en: { hnNow: 'Now', hnNext: 'Next', hnMore: 'Details', hnPrep: 'Start getting ready now!', hnLeft: function (n) { return n + ' min left'; }, hnDn: function (n) { return 'D-' + n; }, hnDday: 'Starts today', hnDayN: function (n) { return 'Day ' + n; }, hnFirst: 'Next prep / first up', hnNextUp: 'Next up', hnPrepP: 'Prep period' }
   });
   var esc = CT.esc, NC = window.NowCore, data = null, timer = 0;
   function ttl(r) { return CT.lang() === 'en' && r.titleEn ? r.titleEn : r.title; }

@@ -753,13 +753,13 @@ const involve = [
 /* 화살표 없이도 누르는 곳으로 보이게 줄마다 네모 칸(단추와 같은 테두리 · 모서리) */
 .gv-give-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .gv-give-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 24px; border: 1px solid #b9c7ce; border-radius: var(--ws-radius-sm, 8px); background: #fff; color: var(--gv-ink); text-decoration: none; transition: border-color .2s, background-color .2s; }
-.gv-give-row:hover { border-color: var(--gv-deep); }
+.gv-give-row:hover { border-color: var(--gv-deep); background: var(--gv-soft); }
 .gv-give-row:focus-visible { outline: 2px solid var(--gv-deep); outline-offset: 2px; }
 .gv-give-row-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .gv-give-row-title { font-family: var(--ff-serif); font-size: 22px; font-weight: 700; letter-spacing: -.02em; color: var(--gv-navy); transition: color .2s; }
 .gv-give-row-sub { font-size: 14.5px; line-height: 1.6; color: var(--gv-muted); }
 .gv-give-row:hover .gv-give-row-title { color: var(--gv-deep); text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
-.gv-ask { margin-top: 32px; padding: 22px 24px; background: #fff; border: 1px solid var(--gv-line); border-radius: 2px; }
+.gv-ask { margin-top: 32px; padding: 22px 24px; background: #fff; border: 1px solid var(--gv-line); border-radius: var(--ws-radius-sm, 8px); }
 .gv-ask-label { font-size: 15px; font-weight: 700; color: var(--gv-navy); }
 .gv-ask-btns { margin-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .gv-ask-btns .gv-btn { height: 48px; }
