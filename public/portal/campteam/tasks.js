@@ -331,7 +331,7 @@
     $('addTask').onclick = function () { taskForm(); }; $('addTpl').onclick = function () { tplForm(); }; $('impTpl').onclick = tplImportForm;
     var byTid = function (el) { var r = el.closest && el.closest('.task'); return r ? S.tasks.items.filter(function (x) { return x.id === r.dataset.tid; })[0] : null; };
     $('tlist').addEventListener('dblclick', function (e) { if (e.target.closest('button,select,a,input,.actions')) return; openDetail(byTid(e.target)); });
-    $('tlist').addEventListener('click', function (e) { if (window.innerWidth <= 1000 && e.target.closest('.tt')) openDetail(byTid(e.target)); }); // 폰: 제목을 한 번 탭
+    $('tlist').addEventListener('click', function (e) { if (window.innerWidth <= 1100 && e.target.closest('.tt')) openDetail(byTid(e.target)); }); // 폰: 제목을 한 번 탭
     $('tlist').addEventListener('click', async function (e) {
       var b = e.target.closest('button'); if (!b) return; var id = b.dataset.edit || b.dataset.del || b.dataset.confirm || b.dataset.toggle, t = S.tasks.items.filter(function (x) { return x.id === id; })[0];
       try {
