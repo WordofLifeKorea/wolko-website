@@ -619,15 +619,20 @@ const involve = [
   transition: transform .35s cubic-bezier(.2, .7, .2, 1);
 }
 .gv-jump-item a > span { display: inline-block; transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
-.gv-jump-item a:hover { color: var(--gv-deep); background: var(--gv-soft); }
-.gv-jump-item a:hover::after { transform: scaleX(1); }
-.gv-jump-item a:hover > span { transform: translateY(-2px); }
+/* 마우스가 있는 기기에서만 — 휴대폰은 누른 뒤에도 :hover 가 남아 칸이 강조된 채로 있다 */
+@media (hover: hover) {
+  .gv-jump-item a:hover { color: var(--gv-deep); background: var(--gv-soft); }
+  .gv-jump-item a:hover::after { transform: scaleX(1); }
+  .gv-jump-item a:hover > span { transform: translateY(-2px); }
+}
 .gv-jump-item a:focus-visible { outline: 2px solid var(--gv-deep); outline-offset: -2px; }
-/* 처음 열릴 때 세 칸이 차례로 살짝 올라오며 나타난다 */
+/* 처음 열릴 때 세 칸의 글자가 차례로 살짝 올라오며 나타난다.
+   흰 칸(li)은 그대로 두고 링크만 움직인다 — li 를 움직이면 칸 사이 선을 그리는 회색 바탕이 비친다.
+   fill 은 backwards: 끝난 뒤에는 애니메이션이 transform 을 붙잡지 않는다. */
 @keyframes gv-jump-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.gv-jump-item { animation: gv-jump-in .55s cubic-bezier(.2, .7, .2, 1) both; }
-.gv-jump-item:nth-child(2) { animation-delay: .08s; }
-.gv-jump-item:nth-child(3) { animation-delay: .16s; }
+.gv-jump-item a { animation: gv-jump-in .55s cubic-bezier(.2, .7, .2, 1) backwards; }
+.gv-jump-item:nth-child(2) a { animation-delay: .08s; }
+.gv-jump-item:nth-child(3) a { animation-delay: .16s; }
 
 /* ── 1. 사역 후원 — 왼쪽 소개, 오른쪽 한 카드(단추), 아래 넓은 사진 ── */
 .gv-ministry { padding: 96px 0 112px; scroll-margin-top: 40px; }
@@ -866,7 +871,7 @@ const involve = [
 }
 @media (prefers-reduced-motion: reduce) {
   .gv-btn, .gv-give-row, .gv-give-row-title, .gv-toast, .gv-jump-item a, .gv-jump-item a::after, .gv-jump-item a > span, .gv-pick-give, .give .gv-pick-chev { transition: none; }
-  .gv-jump-item { animation: none; }
+  .gv-jump-item a { animation: none; }
   .gv-jump-item a:hover > span { transform: none; }
 }
 </style>
