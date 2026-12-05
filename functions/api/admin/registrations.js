@@ -32,7 +32,7 @@ import { personDupeKey } from '../../lib/personDupe.js';
 const TRASH_TTL_SECONDS = 30 * 24 * 60 * 60;
 const trashKey = (campId, regId) => `trash:camp:${campId}:reg:${regId}`;
 
-import { WINTER_CAMP_POLICY, winterCampQuote } from '../../lib/winterCampPolicy.js';
+import { GENDER_CAPACITY, WINTER_CAMP_POLICY, winterCampQuote } from '../../lib/winterCampPolicy.js';
 import { backfillFormTranslations, campBackfillItems } from '../../lib/formTranslate.js';
 
 function winterQuoteForRegistration(reg, values, spots) {
@@ -245,10 +245,21 @@ async function syncSubmissionCounters(env, campId, registrations) {
     return acc;
   }, { total: 0, male: 0, female: 0 });
 
+  // 마지막으로 준 예비 번호(register.js 가 같은 번호를 다시 주지 않으려고 남긴다)를 지금 남아 있는 예비 인원으로 맞춘다 —
+  // 취소 · 삭제 · 최종확정으로 예비가 줄면 번호도 다시 작아진다. 남아 있는 예비 = 예비로 접수됐고 최종확정 전(public/wolko-waitlist.js 와 같은 기준)
+  const activeWaitlist = registrations.filter(reg => reg && reg.registrationType !== 'staff' && reg.isWaitlist === true
+    && (reg.status || (reg.confirmed === true ? 'confirmed' : 'pending')) !== 'confirmed');
+  const waitlistLast = GENDER_CAPACITY[campId]
+    ? { [`camp:${campId}:waitlist:last:male`]: activeWaitlist.filter(reg => reg.gender === 'male').length,
+        [`camp:${campId}:waitlist:last:female`]: activeWaitlist.filter(reg => reg.gender === 'female').length }
+    : { [`camp:${campId}:waitlist:last`]: activeWaitlist.length };
+
   await Promise.all([
     env.CAMP_KV.put(`camp:${campId}:submissions`, String(totals.total)),
     env.CAMP_KV.put(`camp:${campId}:submissions:male`, String(totals.male)),
     env.CAMP_KV.put(`camp:${campId}:submissions:female`, String(totals.female)),
+    // 목록을 열 때마다 돌므로 값이 바뀐 때만 쓴다(KV 쓰기 횟수 아끼기)
+    ...Object.entries(waitlistLast).map(async ([key, n]) => { if (await env.CAMP_KV.get(key) !== String(n)) await env.CAMP_KV.put(key, String(n)); }),
   ]);
   return totals;
 }

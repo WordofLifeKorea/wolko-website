@@ -176,3 +176,15 @@ test('예비 번호는 겹치지 않는다 — 0명으로 세는 명단 추후 �
   const fourth = await register({ name: '개인 둘', phone: '01055554444' }, { seed: Object.fromEntries(third.store) });
   assert.equal(fourth.body.waitlistNumber, 9);
 });
+
+test('성별 정원 캠프는 예비 번호를 남녀 따로 준다 — 남학생 예비가 여학생 번호를 밀지 않는다', async () => {
+  const campId = '2027-wolko-winter';
+  const seed = { [`camp:${campId}:submissions`]: '50', [`camp:${campId}:submissions:male`]: '25', [`camp:${campId}:submissions:female`]: '25' };
+  const base = { campId, birthDate: '2013-05-05' };
+  const boy = await register({ ...base, gender: 'male' }, { seed });
+  assert.equal(boy.response.status, 200, JSON.stringify(boy.body));
+  assert.equal(boy.body.waitlistNumber, 1);
+  const girl = await register({ ...base, gender: 'female', name: '여학생', phone: '01033332222' }, { seed: Object.fromEntries(boy.store) });
+  assert.equal(girl.response.status, 200, JSON.stringify(girl.body));
+  assert.equal(girl.body.waitlistNumber, 1);
+});
