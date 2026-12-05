@@ -7,6 +7,9 @@ const ministries = [
   {
     id: 'camp-ministry', num: '01', href: '/camp', label: 'CAMP MINISTRY',
     img: '/images/heroes/ministry-camp-worship-2025.jpg', pos: '45% 62%',
+    // 화면에 들어오면 소리 없이 한 번 재생(4.9초 — 5초 미만이라 멈춤 단추 없이 접근성 기준 충족), 끝나면 마지막 장면에 멈춘다.
+    // 2023 영어캠프 리캡의 찬양 두 장면. 움직임 줄이기 · 데이터 절약이면 위 사진만.
+    video: { webm: '/videos/ministry-camp-worship.webm', mp4: '/videos/ministry-camp-worship.mp4' },
     ko: '캠프 사역', en: 'Camp Ministry',
     leadKo: '한 번의 캠프가 평생을 바꾸는 경험이 됩니다.', leadEn: 'One camp can become a life-changing experience.',
     descKo: '말씀을 통해 삶의 방향을 다시 세우고, 훈련된 리더와 공동체 안에서 자신을 돌아보며 복음 안에서 새로운 비전과 기쁨을 경험하도록 돕습니다. 단순한 행사로 끝나지 않고, 복음 전도와 제자훈련을 통해 삶의 변화를 목표로 합니다.',
@@ -132,6 +135,10 @@ const ministries = [
           <a class="mh-chapter-media" href={m.href} tabindex="-1">
             <span class="mh-sr"><span class="wl-ko">{m.linkKo}</span><span class="wl-en">{m.linkEn}</span></span>
             <img src={m.img} alt="" loading="lazy" style={`object-position:${m.pos}`}>
+            {m.video && (
+              <video class="mh-chapter-video" muted playsinline preload="none" aria-hidden="true" tabindex="-1"
+                data-webm={m.video.webm} data-mp4={m.video.mp4} style={`object-position:${m.pos}`}></video>
+            )}
           </a>
           <div class="mh-chapter-body">
             <p class="mh-chapter-label"><span class="mh-chapter-num">{m.num}</span>{m.label}</p>
@@ -200,6 +207,57 @@ const ministries = [
       }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
       items.forEach(function (el) { io.observe(el); });
     })();
+
+    // 사역 사진 칸 영상: 화면에 들어올 때 처음 받아서 한 번 틀고, 화면 밖이거나 탭이 숨으면 멈춘다.
+    // 끝나면 마지막 장면에 서 있다가, 화면 밖으로 나갔다 다시 들어올 때만 처음부터 한 번 더(탭 전환으로는 다시 틀지 않음).
+    // 움직임 줄이기 · 데이터 절약 · IntersectionObserver 없음이면 받지 않는다(사진만 보인다). 보는 중에 움직임 줄이기를 켜면 멈춘다.
+    (function () {
+      var vids = [].slice.call(document.querySelectorAll('.mh-chapter-video'));
+      if (!vids.length || !('IntersectionObserver' in window)) return;
+      var rm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+      if (rm && rm.matches) return;
+      if ((navigator.connection || {}).saveData) return;
+      function play(v) {
+        var p = v.play();
+        if (p && p.catch) p.catch(function () { v.classList.remove('is-playing'); });
+      }
+      function sync(v) {
+        if (!v._seen || document.hidden || (rm && rm.matches)) { v.pause(); return; }
+        if (v.ended && !v._again) return;
+        v._again = false;
+        play(v);
+      }
+      vids.forEach(function (v) {
+        v.addEventListener('playing', function () { v.classList.add('is-playing'); });
+      });
+      // 받기는 화면에 닿기 조금 전에(120px), 틀기는 칸이 40% 넘게 보일 때 — 한 번만 도는 짧은 영상이라 앞부분을 놓치지 않게
+      var loader = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          var v = en.target;
+          if (!en.isIntersecting || v._loaded) return;
+          v._loaded = true;
+          loader.unobserve(v);
+          [['webm', 'video/webm'], ['mp4', 'video/mp4']].forEach(function (t) {
+            var s = document.createElement('source');
+            s.src = v.getAttribute('data-' + t[0]); s.type = t[1];
+            v.appendChild(s);
+          });
+          v.load();
+          sync(v);
+        });
+      }, { rootMargin: '120px 0px' });
+      var player = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          var v = en.target;
+          v._seen = en.isIntersecting;
+          if (!v._seen) v._again = true;
+          if (v._loaded) sync(v);
+        });
+      }, { threshold: 0.4 });
+      vids.forEach(function (v) { loader.observe(v); player.observe(v); });
+      document.addEventListener('visibilitychange', function () { vids.forEach(sync); });
+      if (rm && rm.addEventListener) rm.addEventListener('change', function () { vids.forEach(sync); });
+    })();
   </script>
 
   <style>
@@ -262,8 +320,12 @@ const ministries = [
     .mh-chapter-inner { display: flex; gap: 72px; align-items: stretch; }
     .mh-chapter--flip .mh-chapter-inner { flex-direction: row-reverse; }
     .mh-chapter-media { flex: 7 1 0; min-width: 0; min-height: 560px; display: block; overflow: hidden; background: var(--mh-navy); }
-    .mh-chapter-media img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 1.2s cubic-bezier(.2,.7,.2,1); }
-    .mh-chapter-media:hover img { transform: scale(1.03); }
+    .mh-chapter-media :is(img, .mh-chapter-video) { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 1.2s cubic-bezier(.2,.7,.2,1); }
+    .mh-chapter-media:hover :is(img, .mh-chapter-video) { transform: scale(1.03); }
+    /* 영상은 사진 위에 겹쳐 두고, 실제로 돌기 시작하면 서서히 드러낸다 — 그 전과 움직임 줄이기에서는 사진이 보인다 */
+    .mh-chapter-media { position: relative; }
+    .mh-chapter-media .mh-chapter-video { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: transform 1.2s cubic-bezier(.2,.7,.2,1), opacity .8s ease; }
+    .mh-chapter-media .mh-chapter-video.is-playing { opacity: 1; }
     .mh-chapter-body { flex: 5 1 0; min-width: 0; padding: 12px 0; display: flex; flex-direction: column; }
     .mh-chapter-label { display: flex; align-items: baseline; gap: 14px; color: var(--mh-label); font-size: 12px; font-weight: 700; letter-spacing: .12em; }
     .mh-chapter-num { font-family: var(--ff-serif); font-size: 15px; letter-spacing: 0; color: var(--mh-deep); }
@@ -302,9 +364,9 @@ const ministries = [
     .mh-rv { opacity: 0; transform: translateY(28px); transition: opacity 1.1s cubic-bezier(.2,.7,.2,1) var(--d, 0s), transform 1.1s cubic-bezier(.2,.7,.2,1) var(--d, 0s); }
     .mh-rv.is-in { opacity: 1; transform: none; }
     .mh-chapter-media.mh-rv { transform: none; }
-    .mh-chapter-media.mh-rv img { transform: scale(1.08); }
-    .mh-chapter-media.mh-rv.is-in img { transform: none; }
-    .mh-chapter-media.mh-rv.is-in:hover img { transform: scale(1.03); }
+    .mh-chapter-media.mh-rv :is(img, .mh-chapter-video) { transform: scale(1.08); }
+    .mh-chapter-media.mh-rv.is-in :is(img, .mh-chapter-video) { transform: none; }
+    .mh-chapter-media.mh-rv.is-in:hover :is(img, .mh-chapter-video) { transform: scale(1.03); }
 
     /* 네 칸이 한 줄인데 화면이 좁은 구간(981~1100px): 영어 'Discipleship' 같은 긴 낱말이 칸 여백을 넘지 않게 */
     @media (min-width: 981px) and (max-width: 1100px) {
@@ -337,11 +399,12 @@ const ministries = [
       .mh-btn { width: 100%; }
     }
     @media (hover: none) {
-      .mh-chapter-media:hover img { transform: none; }
+      .mh-chapter-media:hover :is(img, .mh-chapter-video) { transform: none; }
     }
     @media (prefers-reduced-motion: reduce) {
-      .mh-chapter-media img, .mh-chapter-link, .mh-btn, .mh-jump a, .mh-jump-num, .mh-jump-name { transition: none; }
+      .mh-chapter-media :is(img, .mh-chapter-video), .mh-chapter-link, .mh-btn, .mh-jump a, .mh-jump-num, .mh-jump-name { transition: none; }
       .mh-jump a:hover, .mh-jump a:active { transform: none; }
+      .mh-chapter-media .mh-chapter-video { display: none; }
     }
   </style>
 </BaseLayout>
