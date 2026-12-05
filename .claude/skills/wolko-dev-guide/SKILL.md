@@ -64,8 +64,8 @@ Read the repo's `AGENTS.md` first. Its design and workflow rules are binding. Th
 Use Playwright: `require('playwright')`; `chromium.launch()` needs no options.
 
 **No browser yet?** Run `bash .claude/skills/wolko-dev-guide/scripts/setup-browser.sh`, then `source ~/.wolko-browser/env.sh` before running `node`.
-- The script needs no sudo. It installs Playwright and headless Chromium into `~/.wolko-browser`. If system libraries are missing, it downloads the `.deb` files with user-local apt lists and unpacks them there. It takes about a minute on the first run and returns at once after that.
-- In remote (cloud) sessions the project `SessionStart` hook in `.claude/settings.json` runs it in the background and adds `NODE_PATH`/`LD_LIBRARY_PATH` to the session. Check `~/.wolko-browser.log` for "브라우저 준비됨" before taking screenshots. The hook does nothing in local sessions, because it only runs when `CLAUDE_CODE_REMOTE=true`.
+- The script needs no sudo. It puts Playwright, the browser (`PLAYWRIGHT_BROWSERS_PATH=~/.wolko-browser/browsers`) and any missing system libraries in `~/.wolko-browser`. For missing libraries it downloads `.deb` files with user-local apt lists and copies out only the `.so` files that are actually missing, so it never shadows the system's own libraries. It takes about a minute on the first run and returns at once after that.
+- In remote (cloud) sessions the project `SessionStart` hook in `.claude/settings.json` runs it in the background and adds `NODE_PATH`, `PLAYWRIGHT_BROWSERS_PATH` and `LD_LIBRARY_PATH` to the session (only at `startup`, not on resume/clear). Check `~/.wolko-browser.log` for "브라우저 준비됨" before taking screenshots. The hook does nothing in local sessions, because it only runs when `CLAUDE_CODE_REMOTE=true`.
 
 Two scripts are in `scripts/`:
 
