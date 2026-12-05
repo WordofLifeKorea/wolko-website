@@ -1059,7 +1059,8 @@ dialog.fm-dlg[open]{display:flex;flex-direction:column}dialog.fm-dlg::backdrop{b
 .tchk{width:22px;height:22px;margin:0;padding:0;accent-color:var(--blue);cursor:pointer}
 .tchk:disabled{cursor:default;opacity:.8}
 /* 확인한 업무: 지우지 않고 흑백으로 */
-.task.done,.ck-row.done{filter:grayscale(1);opacity:.72}
+/* filter 를 줄 전체에 주면 ⋯ 메뉴(position:fixed)가 화면 밖으로 밀려서, 메뉴 칸만 빼고 회색으로 */
+.task.done>*:not(.actions),.ck-row.done{filter:grayscale(1);opacity:.72}
 @media(max-width:1100px){
   .task{grid-template-columns:auto minmax(0,1fr) 200px;grid-template-areas:"t t a" "o o a" "d d a" "p c a"}
 }
@@ -1275,7 +1276,9 @@ dialog.fm-dlg[open]{display:flex;flex-direction:column}dialog.fm-dlg::backdrop{b
 @media(max-width:900px){.tflt .filters.t{grid-template-columns:1fr 1fr}}
 .task .actions.trow-act{flex-wrap:nowrap}
 /* 버튼이 「⋯」 하나로 줄어서 마지막 칸을 좁히고, 좁은 노트북(1024px)에서도 제목 칸이 남게 */
-@media(min-width:1101px){.task-head,.task{grid-template-columns:minmax(0,1fr) 150px 128px 66px 132px 160px}}
+@media(min-width:1101px){.task-head,.task{grid-template-columns:minmax(0,1fr) 210px 128px 66px 132px 160px}}
+/* 노트북(1101~1399px)에서는 업무 이름 칸이 너무 좁아지지 않게 담당자 칸만 조금 줄인다 */
+@media(min-width:1101px) and (max-width:1399px){.task-head,.task{grid-template-columns:minmax(0,1fr) 160px 128px 66px 132px 160px}}
 .tr-pick{display:inline-flex;align-items:center;gap:8px;font:600 13px var(--f-body);color:var(--mid)}.tr-pick select{min-width:200px}
 /* 설정(C4): 구역을 접는 칸으로 — 팀 명단만 펼친 채 시작 */
 .set-grp{margin-bottom:12px;border:1px solid var(--border);border-radius:var(--ws-radius-sm,8px);background:var(--bg)}

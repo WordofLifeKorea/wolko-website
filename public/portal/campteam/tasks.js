@@ -141,9 +141,9 @@
     renderPager(all.length, pages);
   }
   // 「필터」 접는 칸: 몇 개가 켜져 있는지 제목에 숫자로 (정렬은 필터가 아니라서 세지 않음)
-  function fltCount() { var n = ['tcamp', 'tstatus', 'tpri', 'towner'].filter(function (id) { return $(id) && $(id).value; }).length, el = $('tfltN'); if (el) el.textContent = n ? ' · ' + n : ''; }
+  function fltCount() { var n = ['tcamp', 'tstatus', 'tpri', 'towner'].filter(function (id) { return $(id) && $(id).value; }).length, el = $('tfltN'); if (el) el.textContent = n ? ' · ' + n : ''; return n; }
   function renderPager(total, pages) {
-    var els = [$('tpager')].filter(Boolean); // 쪽 넘김은 목록 아래 하나만 if (!els.length) return;
+    var els = [$('tpager')].filter(Boolean); if (!els.length) return; // 쪽 넘김은 목록 아래 하나만
     if (total <= PAGE) { els.forEach(function (el) { el.innerHTML = ''; }); return; }
     var from = (S.page - 1) * PAGE + 1, to = Math.min(total, S.page * PAGE), nums = [];
     for (var i = 1; i <= pages; i++) if (i === 1 || i === pages || Math.abs(i - S.page) <= 2) nums.push(i);
@@ -320,7 +320,7 @@
     var up = new URLSearchParams(location.search); if (up.get('open')) { openById(up.get('open')); } if (up.get('campId') || up.get('flag')) { if (up.get('campId')) $('tcamp').value = up.get('campId'); S.flag = up.get('flag') || ''; await loadTasks(); }
     var timer; $('tq').oninput = function () { clearTimeout(timer); timer = setTimeout(function () { S.page = 1; S.keep.clear(); loadTasks(); }, 250); };
     ['tcamp', 'tstatus', 'tpri', 'towner', 'tsort'].forEach(function (id) { $(id).onchange = function () { S.page = 1; S.keep.clear(); fltCount(); loadTasks(); }; });
-    fltCount(); if ($('tcamp').value) $('tfltBox').hidden = false;
+    if (fltCount()) { $('tfltBox').hidden = false; $('tfltBtn').setAttribute('aria-expanded', 'true'); }
     $('tfltBtn').onclick = function () { var b = $('tfltBox'); b.hidden = !b.hidden; $('tfltBtn').setAttribute('aria-expanded', String(!b.hidden)); };
     $('tabs').onclick = function (e) { var b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };
     // 「팀 점검」 화면 (tasks-check.js): 캠프 하나를 골라 업무를 구역별로 훑으며 체크

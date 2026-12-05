@@ -202,4 +202,8 @@ test('초안 회의에서 나온 업무는 팀 업무 목록·홈·달력에 안
   setStatus('draft');
   assert.equal(await inList(), false, '다시 초안: 다시 숨음 (업무는 지워지지 않음)');
   assert.equal(env.DB.sqlite.prepare('SELECT deletedAt FROM tasks WHERE id = ?').get(made.id).deletedAt, null);
+  const Camps = await import('../functions/api/campteam/camps.js'), campId = env.DB.sqlite.prepare('SELECT campId FROM tasks WHERE id = ?').get(made.id).campId;
+  assert.ok(campId, '시험 회의는 캠프에 연결돼 있다'); { const total = async () => (await J(await call(Camps, 'onRequestGet', env, U.mem))).types.flatMap((t) => t.camps).find((c) => c.id === campId).taskTotal; const hidden = await total(); setStatus('final'); assert.equal(await total(), hidden + 1, '캠프 목록 진행률도 초안 업무는 빼고 센다'); setStatus('draft'); }
+  env.DB.sqlite.prepare('UPDATE meetings SET deletedAt = ? WHERE id = ?').run(new Date().toISOString(), 'm1');
+  assert.equal(await inList(), true, '초안 회의를 지우면 업무는 영영 숨지 않고 다시 보인다');
 });
