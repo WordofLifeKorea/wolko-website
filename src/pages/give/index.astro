@@ -414,6 +414,20 @@ const involve = [
     </div>
   </section>
 
+  <!-- 떠 있는 바로가기 — 데스크톱에서 위쪽 바로가기 줄이 화면 밖으로 나가면 아래 가운데에 나타나 따라다닌다.
+       폰·태블릿 폭에서는 숨긴다(CSS). 스크립트가 없으면 계속 숨어 있다. 순서는 위쪽 줄과 같다(영어는 '해외에서 후원'이 먼저) -->
+  <nav class="gv-float" id="gv-float" aria-label="후원 방법 바로가기" data-wl-label-ko="후원 방법 바로가기" data-wl-label-en="Ways to give">
+    <div class="wl-ko"><div class="gv-float-row">
+      <a class="gv-float-link" href="#ministry-give">사역 후원</a>
+      <a class="gv-float-link" href="#missionary-give">선교사 후원</a>
+      <a class="gv-float-link" href="#intl-give">해외에서 후원</a>
+    </div></div>
+    <div class="wl-en"><div class="gv-float-row">
+      <a class="gv-float-link" href="#intl-give">Give from Abroad</a>
+      <a class="gv-float-link" href="#ministry-give">Ministry Fund</a>
+      <a class="gv-float-link" href="#missionary-give">Support a Missionary</a>
+    </div></div>
+  </nav>
 
 </div>
 
@@ -434,6 +448,44 @@ const involve = [
     }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
     items.forEach(function (el) { io.observe(el); });
   })();
+
+  // 떠 있는 바로가기(데스크톱): 위쪽 바로가기 줄이 화면 위로 지나가면 보이고, 맨 아래 꼬리말이 보이면 숨는다.
+  // 지금 보고 있는 갈래(사역 · 선교사 · 해외) 단추를 채워서 표시한다. 폰·태블릿 폭에서는 CSS 가 통째로 숨긴다.
+  // 꼬리말(footer)은 이 스크립트보다 뒤에 있어서, 문서를 다 읽은 뒤에 시작한다
+  function gvFloatInit() {
+    var bar = document.getElementById('gv-float');
+    var jump = document.querySelector('.give .gv-jump');
+    if (!bar || !jump || !('IntersectionObserver' in window)) return;
+    var foot = document.querySelector('footer');
+    var pastJump = false, footIn = false;
+    function sync() { bar.classList.toggle('is-on', pastJump && !footIn); }
+    new IntersectionObserver(function (es) {
+      es.forEach(function (e) { pastJump = !e.isIntersecting && e.boundingClientRect.top < 0; });
+      sync();
+    }).observe(jump);
+    if (foot) new IntersectionObserver(function (es) {
+      es.forEach(function (e) { footIn = e.isIntersecting; });
+      sync();
+    }).observe(foot);
+
+    var links = [].slice.call(bar.querySelectorAll('.gv-float-link'));
+    function mark(id) {
+      links.forEach(function (a) {
+        var on = a.getAttribute('href') === '#' + id;
+        a.classList.toggle('is-current', on);
+        if (on) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
+      });
+    }
+    // 화면 가운데 줄을 지나는 갈래를 '지금 보는 곳'으로 친다
+    var spy = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) mark(e.target.id); });
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    ['ministry-give', 'missionary-give', 'intl-give'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) spy.observe(el);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', gvFloatInit); else gvFloatInit();
 
   // 사역자 고르기: 폰에서 처음 몇 곳만 보이고 '나머지 모두 보기'로 펼친다(CSS 가 폰 폭에서만 접는다. 스크립트가 없으면 모두 보임)
   (function () {
@@ -890,5 +942,34 @@ const involve = [
   .gv-btn, .gv-give-row, .gv-give-row-title, .gv-toast, .gv-jump-item a, .gv-jump-item a::after, .gv-jump-item a > span, .gv-pick-give, .give .gv-pick-chev { transition: none; }
   .gv-jump-item a { animation: none; }
   .gv-jump-item a:hover > span { transform: none; }
+}
+
+/* ── 떠 있는 바로가기 — 데스크톱(981px 이상)에서만. 위쪽 바로가기 줄을 지나면 아래 가운데에 나타난다 ── */
+.gv-float { display: none; }
+@media (min-width: 981px) {
+  .gv-float {
+    display: block; position: fixed; left: 50%; bottom: 24px; z-index: 1050;
+    padding: 6px; border: 1px solid var(--gv-line); border-radius: 12px;
+    background: rgba(255, 255, 255, .96); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    box-shadow: 0 14px 34px -14px rgba(11, 36, 48, .38);
+    transform: translate(-50%, 16px); opacity: 0; visibility: hidden;
+    transition: opacity .25s, transform .25s, visibility 0s linear .25s;
+  }
+  .gv-float.is-on { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: opacity .25s, transform .25s, visibility 0s; }
+  .gv-float-row { display: flex; gap: 4px; }
+  .gv-float-link {
+    display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 20px;
+    border-radius: var(--ws-radius-sm, 8px); color: var(--gv-navy); font-size: 15px; font-weight: 700; line-height: 1;
+    white-space: nowrap; text-decoration: none; transition: background-color .2s, color .2s;
+  }
+  .gv-float-link:hover { background: var(--gv-soft); color: var(--gv-deep); }
+  .gv-float-link.is-current { background: var(--gv-navy); color: #fff; }
+  .gv-float-link:focus-visible { outline: 2px solid var(--gv-deep); outline-offset: 2px; }
+  /* 복사 알림이 떠 있는 바로가기와 겹치지 않게 위로 올린다 */
+  .gv-toast { bottom: 96px; }
+}
+@media (min-width: 981px) and (prefers-reduced-motion: reduce) {
+  .gv-float, .gv-float.is-on { transition: none; transform: translate(-50%, 0); }
+  .gv-float-link { transition: none; }
 }
 </style>
