@@ -67,15 +67,15 @@ test('캠프 신청 창: 낮은 화면 · 가로 폰 · 키 작은 폰에서 창
   assert.match(camp, /crp-field--full crp-field--email/);
 });
 
-test('PDF 보기 배율 아이콘: 세 개가 서로 다른 그림이고 예전의 헷갈리는 그림(문서 모양 · 모서리 괄호)을 쓰지 않는다', () => {
+test('PDF 보기 배율 아이콘: 직접 그리지 않고 Tabler Icons(MIT) 모음의 아이콘을 쓴다', () => {
   const grab = (label) => new RegExp("\\['\\[aria-label=\"" + label + "\"\\]', '([^']+)'\\]").exec(resource)[1];
-  const w = grab('너비 맞춤 / Fit width'), m = grab('중간 배율 / Balanced zoom'), p = grab('한 페이지 맞춤 / Fit page');
-  assert.equal(new Set([w, m, p]).size, 3);
-  assert.ok(m.includes('<circle'), '중간 배율은 돋보기');
-  assert.ok(w.includes('M2.5 20h19'), '너비 맞춤은 가로 화살표');
-  assert.ok(p.includes('M19 3v18'), '한 페이지 맞춤은 세로 화살표');
-  // 배율 아이콘 배열 안에서 예전 그림(문서 모양 · 모서리 괄호)이 사라졌는지
+  assert.equal(grab('너비 맞춤 / Fit width'), 'arrow-autofit-width');
+  assert.equal(grab('중간 배율 / Balanced zoom'), 'zoom-scan');
+  assert.equal(grab('한 페이지 맞춤 / Fit page'), 'arrow-autofit-height');
   const arr = resource.slice(resource.indexOf('const controlIcons = ['), resource.indexOf('controlIcons.forEach'));
-  assert.ok(!arr.includes('M7 3H3v4m14-4h4v4'), '모서리 괄호(전체 화면과 같은 모양)는 더 쓰지 않는다');
-  assert.ok(!arr.includes('M9 8h6M9 12h6M9 16h4'), '문서 줄 모양은 더 쓰지 않는다');
+  assert.ok(!arr.includes('<path') && !arr.includes('<rect'), '도구 줄 아이콘 배열에 손으로 그린 그림이 남아 있지 않다');
+  for (const name of arr.match(/'([a-z0-9-]+)'\]/g).map((m) => m.slice(1, -2))) {
+    assert.ok(new RegExp("'" + name + "': '<path").test(resource), name + ' 아이콘이 TABLER_ICONS 에 있다');
+  }
+  assert.ok(existsSync(new URL('../third_party/tabler-icons/LICENSE', import.meta.url)), 'Tabler Icons 허가서(MIT)를 함께 둔다');
 });
