@@ -421,7 +421,7 @@
       const head = document.createElement('button');
       head.type = 'button'; head.className = 'log-vehicle-head'; head.setAttribute('aria-expanded', String(open));
       const latest = mine[0];
-      head.innerHTML = '<span class="log-vehicle-name"></span><span class="log-vehicle-sub"></span><svg class="log-chev" width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      head.innerHTML = '<span class="log-vehicle-name"></span><span class="log-vehicle-sub"></span><svg class="log-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>';
       head.querySelector('.log-vehicle-name').textContent = vehicle.name;
       head.querySelector('.log-vehicle-sub').textContent = latest ? `${t('nRecords', mine.length)} · ${t('latest')} ${shortTime(latest.photoTakenAt)} · ${shownName(latest.userName)}` : t('noVehicleRecords');
       head.addEventListener('click', () => { if (openVehicles.has(vehicle.id)) openVehicles.delete(vehicle.id); else openVehicles.add(vehicle.id); renderEntries(); });
@@ -445,7 +445,7 @@
           }
           const toggle = document.createElement('button');
           toggle.type = 'button'; toggle.className = 'log-line-toggle'; toggle.setAttribute('aria-expanded', String(expanded));
-          toggle.innerHTML = '<span class="log-line-time"></span><span class="log-line-who"></span><span class="log-line-use"></span><span class="log-line-km"></span><svg class="log-chev" width="12" height="12" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+          toggle.innerHTML = '<span class="log-line-time"></span><span class="log-line-who"></span><span class="log-line-use"></span><span class="log-line-km"></span><svg class="log-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>';
           toggle.querySelector('.log-line-time').textContent = shortTime(entry.photoTakenAt);
           const who = toggle.querySelector('.log-line-who');
           const whoName = document.createElement('span');
