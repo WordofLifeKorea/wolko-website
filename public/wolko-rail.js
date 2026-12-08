@@ -72,8 +72,7 @@
     // 「기도제목 나누기」 페이지는 뺐다(2026-12) — 모임의 기도제목은 「디보션 · 모임 기록」에, 주소는 그쪽으로 넘긴다(_redirects)
     { group: 'wolko', href: '/portal/devotion', color: '#b5651d', label: '디보션 · 모임 기록', label_en: 'Devotions & Notes',
       icon: '<path d="M12 6.5C10 5 7 4.5 3.5 5v13.5C7 18 10 18.5 12 20c2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5Z"/><path d="M12 6.5V20"/>' },
-    { group: 'wolko', href: '/portal/bulletpoint', color: '#3aa09e', label: '불렛포인트', label_en: 'BulletPoint',
-      icon: '<rect x="3" y="4.500" width="18" height="12.500" rx="2"/><path d="M8 21h8M12 17v4M7.500 9h9M7.500 12.500h6"/>' },
+    // 「불렛포인트」 웹 편집은 메뉴에서 뺐다(2026-12) — 페이지(/portal/bulletpoint)와 앱 동기화 창구는 그대로
     { group: 'camp', href: '/portal/wolkoadmin', color: '#3b8ff0', label: '캠프 관리자', label_en: 'Camp Manager',
       icon: '<path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><path d="m9 13.5 2 2 4-4.5"/>' },
     { group: 'camp', href: '/portal/campstaff', color: '#ec5fa0', label: '카운슬러', label_en: 'Counselor',
