@@ -31,6 +31,8 @@ export async function onRequestPost({ env, request }) {
 
   await env.CAMP_KV.put(`hub:account-trash:${email}`, JSON.stringify({ ...account, deletedAt: new Date().toISOString(), deletedBy: normalizeEmail(session.email) }), { expirationTtl: TRASH_TTL });
   await env.CAMP_KV.delete(`hub:account:${email}`);
+  // WOLKO Today 메일 브리핑(3일 보관)도 지운다 — 같은 주소가 다시 승인돼도 앞 사람의 메일 요약이 보이지 않게
+  await env.CAMP_KV.delete(`today:briefing:${email}`);
 
   return Response.json({ ok: true, email }, { headers: CORS });
 }

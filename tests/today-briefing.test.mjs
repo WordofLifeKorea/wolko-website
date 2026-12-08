@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createHubSessionToken, putAccount } from '../functions/lib/hubAccounts.js';
 import { toolOfApi } from '../functions/lib/portalAccess.js';
 import { onRequest as briefing } from '../functions/api/today/briefing.js';
+import { onRequestPost as deleteAccount } from '../functions/api/hub/delete-account.js';
 
 const SECRET = 'today-secret';
 // 불렛포인트 테스트와 같은 메모리 KV — put 의 옵션(expirationTtl)도 기록한다
@@ -14,6 +15,7 @@ function memoryKv() {
     puts,
     async get(key, type) { const v = values.get(key); return v == null ? null : (type === 'json' ? JSON.parse(v) : v); },
     async put(key, value, options) { values.set(key, value); puts.push({ key, value, options }); },
+    async delete(key) { values.delete(key); },
   };
 }
 async function setup() {
@@ -185,4 +187,53 @@ test('포털 계정 저장소가 잠깐 오류를 내면 401이 아니라 503', 
 
 test('/api 앞단은 브리핑 창구를 막지 않는다', () => {
   assert.equal(toolOfApi('/api/today/briefing'), null);
+});
+
+test('Content-Length 없이 흘려 보내는 큰 본문은 다 읽기 전에 413', async () => {
+  const env = await setup();
+  const t = await token('a@wolko.org');
+  // 64KB 조각을 끝없이 내보내는 본문 — 다 읽으려 하면 끝나지 않는다
+  let pulled = 0;
+  const chunk = new Uint8Array(64 * 1024).fill(120);
+  const body = new ReadableStream({ pull(c) { pulled++; if (pulled > 64) { c.close(); return; } c.enqueue(chunk); } });
+  const request = new Request('https://wolko.org/api/today/briefing', { method: 'PUT', body, duplex: 'half', headers: { Authorization: `Bearer ${t}` } });
+  const r = await briefing({ env, request });
+  assert.equal(r.status, 413);
+  assert.ok(pulled <= 6, `조각을 ${pulled}개나 읽었다`);
+  assert.equal(env.CAMP_KV.puts.length, 0);
+});
+
+test('브리핑 저장소 쓰기·읽기 오류도 401이 아니라 503', async () => {
+  const env = await setup();
+  const realGet = env.CAMP_KV.get;
+  env.CAMP_KV.put = async () => { throw new Error('KV 429'); };
+  assert.equal((await call(env, { method: 'PUT', email: 'a@wolko.org' })).status, 503);
+  env.CAMP_KV.get = async (key, type) => { if (key.startsWith('today:')) throw new Error('KV down'); return realGet(key, type); };
+  assert.equal((await call(env, { email: 'a@wolko.org' })).status, 503);
+});
+
+test('로그인 표의 이메일 대소문자가 달라도 같은 자리에 저장한다', async () => {
+  const env = await setup();
+  const t = await createHubSessionToken(SECRET, 'A@Wolko.org', 'counselor');
+  const r = await briefing({ env, request: new Request('https://wolko.org/api/today/briefing', { method: 'PUT', headers: { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ briefings: sample() }) }) });
+  assert.equal(r.status, 200);
+  assert.equal(env.CAMP_KV.puts.at(-1).key, 'today:briefing:a@wolko.org');
+  assert.deepEqual((await (await call(env, { email: 'a@wolko.org' })).json()).briefings, sample());
+});
+
+test('계정 기록이 없는 마스터 계정도 쓸 수 있다', async () => {
+  const env = await setup();
+  const t = await createHubSessionToken(SECRET, 'admin@wolko.org', 'master');
+  const r = await briefing({ env, request: new Request('https://wolko.org/api/today/briefing', { headers: { Authorization: `Bearer ${t}` } }) });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { briefings: [], savedAt: null });
+});
+
+test('계정을 지우면 그 계정의 브리핑도 지운다 (같은 주소로 다시 승인돼도 남의 것이 보이지 않게)', async () => {
+  const env = await setup();
+  assert.equal((await call(env, { method: 'PUT', email: 'b@wolko.org' })).status, 200);
+  const master = await createHubSessionToken(SECRET, 'admin@wolko.org', 'master');
+  const del = await deleteAccount({ env, request: new Request('https://wolko.org/api/hub/delete-account', { method: 'POST', headers: { Authorization: `Bearer ${master}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'b@wolko.org', confirm: 'b@wolko.org' }) }) });
+  assert.equal(del.status, 200);
+  assert.equal(await env.CAMP_KV.get('today:briefing:b@wolko.org'), null);
 });

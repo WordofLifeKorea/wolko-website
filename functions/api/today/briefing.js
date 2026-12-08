@@ -39,14 +39,37 @@ export function parseBriefings(text) {
   return out;
 }
 
+/**
+ * 본문을 바이트 수를 세며 읽는다. 한도를 넘으면 그 자리에서 읽기를 멈추고 null.
+ * (Content-Length 없이 흘려 보내는 본문을 통째로 메모리에 올리지 않기 위해)
+ */
+async function readLimited(request, maxBytes) {
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) { bytes.set(c, at); at += c.byteLength; }
+  return new TextDecoder().decode(bytes);
+}
+
 async function handlePut(request, env, session) {
   // 먼저 머리글의 길이로 거르고, 실제로 읽은 본문 길이로 한 번 더 거른다 (머리글은 없거나 틀릴 수 있다)
   const declared = Number(request.headers.get('Content-Length'));
   if (Number.isFinite(declared) && declared > MAX_REQUEST_BYTES) return bpJson({ error: 'too-large' }, 413);
-  const text = await request.text();
-  if (text.length > MAX_REQUEST_BYTES || new TextEncoder().encode(text).length > MAX_REQUEST_BYTES) {
-    return bpJson({ error: 'too-large' }, 413);
-  }
+  const text = await readLimited(request, MAX_REQUEST_BYTES);
+  if (text === null) return bpJson({ error: 'too-large' }, 413);
   const briefings = parseBriefings(text);
   if (!briefings) return bpJson({ error: 'bad-request' }, 400);
   const savedAt = new Date().toISOString();
