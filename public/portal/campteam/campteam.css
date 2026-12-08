@@ -1299,6 +1299,7 @@ dialog.fm-dlg[open]{display:flex;flex-direction:column}dialog.fm-dlg::backdrop{b
 .dec-bar input,.dec-bar select{height:36px;border:1px solid var(--border);border-radius: var(--ws-radius-sm, 8px);padding:0 10px;font:500 13px var(--f-body);color:var(--text);background:#fff;min-width:0}
 .dec-bar input{flex:2 1 180px}.dec-bar select{flex:1 1 120px}
 .dec-bar .qh{margin-left:0}                       /* 칸을 차지하지 않는 작은 동그라미 */
+.dec-kq{display:flex;align-items:center;gap:6px;flex:1 1 140px;min-width:0}.dec-kq select{flex:1;min-width:0} /* 「?」는 종류 칸에 붙어 다닌다 (혼자 줄바꿈 안 됨) */
 .dec-bar #addDec{flex:none;margin-left:auto;white-space:nowrap}
 @media(max-width:900px){.dec-bar{flex-wrap:wrap}.dec-bar input{flex-basis:100%}.dec-bar #addDec{margin-left:0}}
 .dec-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
