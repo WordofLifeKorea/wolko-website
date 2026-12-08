@@ -106,13 +106,11 @@ import PageHero from '../../components/PageHero.astro';
             <li>
               <a class="jr-card-link" href="https://syme.woltaiwan.com/en/home" target="_blank" rel="noopener">
                 <span>syme.woltaiwan.com</span>
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
               </a>
             </li>
             <li>
               <a class="jr-card-link" href="mailto:symetaiwan@gmail.com">
                 <span>symetaiwan@gmail.com</span>
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
               </a>
             </li>
           </ul>
@@ -126,13 +124,11 @@ import PageHero from '../../components/PageHero.astro';
             <li>
               <a class="jr-card-link" href="https://www.wolbijeju.org" target="_blank" rel="noopener">
                 <span>wolbijeju.org</span>
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
               </a>
             </li>
             <li>
               <a class="jr-card-link" href="mailto:wolbijeju.contact@gmail.com">
                 <span>wolbijeju.contact@gmail.com</span>
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
               </a>
             </li>
           </ul>
@@ -145,13 +141,11 @@ import PageHero from '../../components/PageHero.astro';
             <li>
               <a class="jr-card-link" href="https://wordoflife.edu" target="_blank" rel="noopener">
                 <span>wordoflife.edu</span>
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
               </a>
             </li>
             <li>
               <a class="jr-card-link" href="mailto:admissions@wol.org">
                 <span>admissions@wol.org</span>
-                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
               </a>
             </li>
           </ul>
@@ -173,7 +167,6 @@ import PageHero from '../../components/PageHero.astro';
       <div class="jr-closing-actions">
         <a class="jr-btn jr-btn--primary" href="/contact?type=general#contact-form">
           <span><span class="wl-ko">Jr. SYME 문의하기</span><span class="wl-en">Ask About Jr. SYME</span></span>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
         </a>
       </div>
     </div>
@@ -258,11 +251,11 @@ import PageHero from '../../components/PageHero.astro';
 .jr-card { padding-top: 24px; border-top: 1px solid rgba(255,255,255,.4); display: flex; flex-direction: column; }
 .jr-card-region { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.6); }
 .jr-card-name { margin-top: 10px; font-family: var(--ff-serif); font-size: 24px; font-weight: 700; letter-spacing: -.02em; color: #fff; }
-.jr-card-links { margin-top: 22px; border-bottom: 1px solid rgba(255,255,255,.16); }
-.jr-card-links li { border-top: 1px solid rgba(255,255,255,.16); }
-.jr-card-link { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 0; font-size: 15px; color: rgba(255,255,255,.88); text-decoration: none; transition: color .2s, gap .25s; }
+/* 화살표 없이도 누르는 곳으로 보이게 줄마다 네모 칸 */
+.jr-card-links { margin-top: 22px; display: grid; gap: 8px; }
+.jr-card-link { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 16px; border: 1px solid rgba(255,255,255,.32); border-radius: var(--ws-radius-sm, 8px); font-size: 15px; color: rgba(255,255,255,.88); text-decoration: none; transition: color .2s, background-color .2s, border-color .2s; }
 .jr-card-link span { min-width: 0; overflow-wrap: anywhere; }
-.jr-card-link:hover { color: #fff; }
+.jr-card-link:hover { color: #fff; background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.6); }
 .jr-card-link:hover span { text-decoration: underline; text-underline-offset: 4px; }
 .jr-card-note { margin-top: 14px; font-size: 13px; color: rgba(255,255,255,.6); }
 
@@ -273,7 +266,7 @@ import PageHero from '../../components/PageHero.astro';
 .jr-closing .jr-h2 { margin-top: 0; font-size: clamp(28px, 3vw, 40px); line-height: 1.25; }
 .jr-closing-desc { margin-top: 18px; max-width: 560px; font-size: 17px; line-height: 1.85; color: var(--jc-body); }
 .jr-closing-actions { display: flex; flex-wrap: wrap; gap: 10px; flex: none; }
-.jr-btn { height: 52px; padding: 0 24px; display: inline-flex; align-items: center; justify-content: space-between; gap: 12px; border-radius: 2px; font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap; transition: background-color .2s, gap .25s; }
+.jr-btn { height: 52px; padding: 0 24px; display: inline-flex; align-items: center; justify-content: center; gap: 12px; border-radius: 2px; font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap; transition: background-color .2s, gap .25s; }
 .jr-btn--primary { background: var(--jc-deep); color: #fff; }
 .jr-btn--primary:hover { background: #00384a; color: #fff; gap: 16px; }
 .jr-btn:focus-visible { outline: 2px solid var(--jc-deep); outline-offset: 3px; }

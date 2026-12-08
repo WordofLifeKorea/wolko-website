@@ -192,7 +192,7 @@ test('소급 반영: 여러 기록을 한 번에(같은 키는 한 번씩만 쓴
   const d1 = await oldRec({ id: 'd1' });
   const d0 = await oldRec({ id: 'd0', date: '2026-11-25', createdAt: '2026-11-25T12:00:00Z' });
   const dm = await oldRec({ id: 'dm', date: '2026-11-18', createdAt: '2026-11-18T12:00:00Z' });
-  const fresh = rec({ id: 'd2', date: '2026-12-04', campus: 'jeju', createdAt: '2026-12-04T05:00:00Z', notes: '## 기도\n- 새 기록' });
+  const fresh = rec({ id: 'd2', date: '2026-12-04', campus: 'jeju', createdAt: '2026-12-04T05:00:00Z', notes: '## 기도\n- 새 기록', synced: 2 });
   const t = strictKv({ 'portal:devotions': [fresh, d1, d0, dm], 'portal:notices': [{ id: 'b', campus: 'wolko', body: 'x', weekStart: '2026-11-30' }] }, ACCOUNTS);
   assert.equal(await backfillMeetingSync(t.env, { now: NOW }), 3);
   assert.deepEqual(t.puts.sort(), ['portal:devotions', 'portal:notices', 'portal:prayers']);
@@ -200,12 +200,12 @@ test('소급 반영: 여러 기록을 한 번에(같은 키는 한 번씩만 쓴
   assert.deepEqual(notices.map(n => n.title || n.id), ['광고', '일정', '할 일', 'b'], '가장 최근 모임 공지만, 있던 공지는 지우지 않는다');
   assert.ok(notices.slice(0, 3).every(n => n.source.devotionId === 'd1' && n.weekStart === '2026-11-30' && n.campus === 'wolko'));
   const prayers = t.read('portal:prayers'), p = id => prayers.find(x => x.source.devotionId === id);
-  assert.deepEqual(prayers.map(x => x.source.devotionId).sort(), ['d0', 'd1', 'dm'], '기능 뒤에 올린 기록은 건드리지 않는다');
+  assert.deepEqual(prayers.map(x => x.source.devotionId).sort(), ['d0', 'd1', 'dm'], '지금 규칙으로 반영한 기록(synced: 2)은 건드리지 않는다');
   assert.equal(p('d1').createdAt, '2026-12-02T02:00:00.000Z', '올린 시각은 기록을 올린 시각');
   assert.equal(isRecentPrayer(p('d1'), NOW), true);
   assert.equal(isRecentPrayer(p('d0'), NOW), false, '1주일 지난 모임 기도제목은 첫 화면에 안 나온다');
   const list = t.read('portal:devotions');
-  assert.deepEqual(list.map(d => [d.id, !!d.synced, !!d.boardReplaced, d.campus]), [['d2', false, false, 'jeju'], ['d1', true, true, 'wolko'], ['d0', true, false, 'wolko'], ['dm', true, false, 'wolko']]);
+  assert.deepEqual(list.map(d => [d.id, !!d.synced, !!d.boardReplaced, d.campus]), [['d2', true, false, 'jeju'], ['d1', true, true, 'wolko'], ['d0', true, false, 'wolko'], ['dm', true, false, 'wolko']]);
   t.nextSecond(); t.puts.length = 0;
   assert.equal(await backfillMeetingSync(t.env, { now: NOW }), 0);
   assert.deepEqual(t.puts, [BACKFILL_DONE_KEY]);
@@ -266,7 +266,7 @@ test('올리기 · 고치기: 반영 표시까지 붙여 모임 기록 목록을
   const u = strictKv({ 'portal:devotions': [await oldRec({ id: 'd1' }, STAFF)] }, ACCOUNTS);
   const out = await editDevotion(u.env, { email: STAFF, role: 'counselor', name: 'S' }, 'd1', { date: '2026-12-02', notes: KO }, NOW, { fetchImpl });
   assert.equal(out.ok, true);
-  assert.equal(u.read('portal:devotions')[0].synced, true);
+  assert.equal(u.read('portal:devotions')[0].synced, 2);
   assert.equal(u.read('portal:notices'), null, '공지 권한이 없으면 고쳐도 공지는 그대로');
   assert.ok(item.id);
 });
@@ -277,4 +277,53 @@ test('소급 반영: 소속을 모르는 옛 기록(올린 사람을 못 찾음)
   assert.equal(await backfillMeetingSync(t.env, { now: NOW }), 2);
   assert.ok(t.read('portal:notices').length && t.read('portal:notices').every(n => n.source.devotionId === 'w'));
   assert.equal(t.read('portal:prayers').length, 2);
+});
+
+test('규칙 버전: 감사제목을 공지로 반영했던 기록(synced: true)은 한 번 다시 — 감사 공지는 빠지고 기도제목에 소제목 줄로, 「함께 기도해요」 · 올린 시각은 그대로', async () => {
+  const notes = '## 광고\n- 수련회\n## 감사제목\n- 캠프 무사히\n## 기도제목\n- 건강';
+  const d = { ...(await oldRec({ id: 'd1', notes })), en: { notes: '## Announcements\n- Retreat\n## Thanksgiving\n- Camp went well\n## Prayer\n- Health' }, synced: true, boardReplaced: true, campus: 'wolko' };
+  const old = [{ id: 'n1', title: '광고', body: '- 수련회', weekStart: '2026-11-30', campus: 'wolko', source: { devotionId: 'd1', heading: '광고' } },
+    { id: 'n2', title: '감사제목', body: '- 캠프 무사히', weekStart: '2026-11-30', campus: 'wolko', source: { devotionId: 'd1', heading: '감사제목' } },
+    { id: 'b', campus: 'wolko', body: 'x', weekStart: '2026-11-30' }];
+  const prayer = { id: 'p1', title: '12월 2일 스태프 모임 기도제목', text: '- 건강', name: '스태프 모임', createdAt: '2026-12-02T03:00:00.000Z', prayedBy: ['x'], source: { devotionId: 'd1' } };
+  const t = strictKv({ 'portal:devotions': [d], 'portal:notices': old, 'portal:prayers': [prayer] }, ACCOUNTS);
+  assert.equal(await backfillMeetingSync(t.env, { now: NOW }), 1);
+  assert.deepEqual(t.read('portal:notices').map(n => n.id), ['n1', 'b'], '감사 공지만 빠지고, 다른 공지는 새로 만들지 않고 그대로');
+  const [p] = t.read('portal:prayers');
+  assert.equal(p.text, '감사제목\n- 캠프 무사히\n기도제목\n- 건강');
+  assert.equal(p.tr.text, 'Thanksgiving\n- Camp went well\nPrayer\n- Health');
+  assert.deepEqual([p.id, p.prayedBy, p.createdAt], ['p1', ['x'], '2026-12-02T03:00:00.000Z']);
+  assert.equal(t.read('portal:devotions')[0].synced, 2);
+});
+
+test('규칙 버전: 1주일 지난 기록은 다시 반영해도 지난 공지를 이번 주로 되살리지 않는다', async () => {
+  const d = { ...(await oldRec({ id: 'd1', date: '2026-11-20', createdAt: '2026-11-20T03:00:00Z' })), synced: true, boardReplaced: true, campus: 'wolko' };
+  const t = strictKv({ 'portal:devotions': [d], 'portal:notices': [{ id: 'n', title: '광고', weekStart: '2026-11-16', campus: 'wolko', source: { devotionId: 'd1', heading: '광고' } }] }, ACCOUNTS);
+  await backfillMeetingSync(t.env, { now: NOW });
+  assert.deepEqual(t.read('portal:notices').map(n => n.weekStart), ['2026-11-16']);
+});
+
+test('규칙 버전: 감사제목이 없는 기록 · 기능 뒤에 올린 기록은 다시 반영하지 않는다(사람이 지운 공지를 되살리지 않게)', async () => {
+  const a = { ...(await oldRec({ id: 'a' })), synced: true, boardReplaced: true, campus: 'wolko' };
+  const b = rec({ id: 'b', createdAt: '2026-12-04T05:00:00Z', boardReplaced: true });
+  const t = strictKv({ 'portal:devotions': [b, a], 'portal:notices': [{ id: 'kept', title: '광고', campus: 'wolko', weekStart: '2026-11-30', source: { devotionId: 'b', heading: '광고' } }] }, ACCOUNTS);
+  assert.equal(await backfillMeetingSync(t.env, { now: NOW }), 0);
+  assert.deepEqual(t.puts, [BACKFILL_DONE_KEY]);
+});
+
+test('원문 구역 종류를 번역판이 따른다: 한/영 소제목 판정이 달라도 공지 번역 · 기도제목 번역이 엇갈리지 않는다', () => {
+  const item = rec({ notes: '## 광고\n- a\n## 감사한 일\n- 캠프\n## 일정\n- b\n## 기도제목\n- 건강', en: { notes: '## Announcements\n- a\n## Things we are thankful for\n- camp\n## Schedule\n- b\n## Prayer requests\n- health' } });
+  const n = buildMeetingNotices(item, { now: NOW });
+  assert.deepEqual(n.map(x => [x.title, x.tr?.title]), [['광고', 'Announcements'], ['일정', 'Schedule']]);
+  const { list: [p] } = nextPrayers([], item, { now: NOW });
+  assert.equal(p.text, '감사한 일\n- 캠프\n기도제목\n- 건강');
+  assert.equal(p.tr.text, 'Things we are thankful for\n- camp\nPrayer requests\n- health');
+  const holiday = rec({ notes: '## 추수감사절\n- 식사\n## 일정\n- b', en: { notes: '## Thanksgiving\n- dinner\n## Schedule\n- b' } });
+  assert.deepEqual(buildMeetingNotices(holiday, { now: NOW }).map(x => [x.title, x.tr?.title]), [['추수감사절', 'Thanksgiving'], ['일정', 'Schedule']]);
+});
+
+test('소급 반영: 공지는 기록을 올린 주로 들어간다(다음 주에 처음 돌아도 이번 주 공지로 올라오지 않는다)', async () => {
+  const t = strictKv({ 'portal:devotions': [await oldRec({ id: 'd1' })] }, ACCOUNTS);
+  await backfillMeetingSync(t.env, { now: Date.parse('2026-12-07T03:00:00Z') });
+  assert.ok(t.read('portal:notices').every(n => n.weekStart === '2026-11-30'));
 });

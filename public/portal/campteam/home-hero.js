@@ -51,7 +51,7 @@
     var out = [].concat(
       (me.kitchen || []).map(function (s) { return '<a class="hub-today-chip is-kitchen" href="/portal/kitchen">' + esc(CT.t('dutyKitchen')(mealWord(s), partWord(s))) + '</a>'; }),
       (me.car || []).map(function (w) { return '<a class="hub-today-chip is-car" href="/portal/car-drive">' + esc(CT.t('dutyCar')(CT.t(w === 'pickup' ? 'carPickup' : 'carDropoff'))) + '</a>'; }),
-      me.gospelPending ? ['<a class="hub-today-chip is-gospel" href="/portal/gospel-stats/?write=1&month=' + encodeURIComponent(me.gospelMonth) + '">' + esc(CT.t('dutyGospel')) + ' <b>' + esc(CT.t('dutyGospelGo')) + ' →</b></a>'] : []);
+      me.gospelPending ? ['<a class="hub-today-chip is-gospel" href="/portal/gospel-stats/?write=1&month=' + encodeURIComponent(me.gospelMonth) + '">' + esc(CT.t('dutyGospel')) + ' <b>' + esc(CT.t('dutyGospelGo')) + '</b></a>'] : []);
     return out.length ? '<div class="hub-today-bar">' + out.join('') + '</div>' : '';
   }
   // 지난번에 본 이름·날씨는 기억해 두었다가 서버 답이 오기 전에도 같은 인사말을 바로 보여 준다(이메일 앞부분을 임시로 보이지 않는다)

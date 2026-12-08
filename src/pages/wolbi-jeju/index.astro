@@ -14,7 +14,8 @@ import PageHero from '../../components/PageHero.astro';
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://cdn.jsdelivr.net/npm/pretendard@latest/dist/web/variable/pretendardvariable-dynamic-subset.css" rel="stylesheet">
 
-<PageHero mark="WOLBI" image="/images/wolbi-jeju/hero-class-2026.jpg" pos="50% 40%">
+<PageHero mark="WOLBI" image="/images/wolbi-jeju/hero-class-2026.jpg" pos="50% 40%"
+  video={{ webm: '/videos/wolbi-jeju-hero.webm?v=2', mp4: '/videos/wolbi-jeju-hero.mp4?v=2' }}>
   <Fragment slot="eyebrow"><span class="wl-ko">제주 월비</span><span class="wl-en">WOLBI Jeju</span></Fragment>
   <Fragment slot="title">
     <span class="wl-ko">성경을 삶으로 <br class="ph-br"><em>살아내는 1년</em></span>
@@ -26,7 +27,7 @@ import PageHero from '../../components/PageHero.astro';
       <span class="wl-en">11 months of college-level Bible education, discipleship training, and global experience.</span>
     </p>
     <div class="ph-actions">
-      <a href="https://www.wolbijeju.org/?lang=ko" class="ph-cta"><span class="wl-ko">더 알아보기</span><span class="wl-en">Learn More</span><svg aria-hidden="true" viewBox="0 0 16 16" fill="none"><path d="M2 8h11M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/></svg></a>
+      <a href="https://www.wolbijeju.org/?lang=ko" class="ph-cta"><span class="wl-ko">더 알아보기</span><span class="wl-en">Learn More</span></a>
       <a href="/contact?type=wolbi#contact-form" class="ph-cta ph-cta--ghost"><span class="wl-ko">입학 문의</span><span class="wl-en">Ask About Admissions</span></a>
     </div>
     <dl class="ph-stats ph-stats--text">
@@ -381,11 +382,9 @@ import PageHero from '../../components/PageHero.astro';
       <div class="wj-accred-links">
         <a href="https://www.tracs.org" class="wj-btn wj-btn--primary" target="_blank" rel="noopener">
           <span>TRACS Website</span>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
         </a>
         <a href="https://www.wolbijeju.org/academics" class="wj-btn wj-btn--outline" target="_blank" rel="noopener">
           <span><span class="wl-ko">학사 정보 보기</span><span class="wl-en">Academic Information</span></span>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
         </a>
       </div>
     </div>
@@ -464,14 +463,12 @@ import PageHero from '../../components/PageHero.astro';
             <span class="wj-closing-link-label"><span class="wl-ko">제주 월비 공식 홈페이지</span><span class="wl-en">WOLBI Jeju Official Website</span></span>
             <span class="wj-closing-link-sub"><span class="wl-ko">프로그램 전체 정보를 확인하세요</span><span class="wl-en">Explore the full program information</span></span>
           </span>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
         </a>
         <a href="mailto:wolbijeju.contact@gmail.com" class="wj-closing-link">
           <span class="wj-closing-link-text">
             <span class="wj-closing-link-label"><span class="wl-ko">이메일 문의</span><span class="wl-en">Email Us</span></span>
             <span class="wj-closing-link-sub">wolbijeju.contact@gmail.com</span>
           </span>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
         </a>
       </div>
     </div>
@@ -496,12 +493,11 @@ import PageHero from '../../components/PageHero.astro';
       </div>
       <a href="/contact?type=wolbi#contact-form" class="wj-btn wj-btn--light">
         <span><span class="wl-ko">입학 문의</span><span class="wl-en">Ask About Admissions</span></span>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg>
       </a>
     </div>
 
     <p class="wj-closing-aside">
-      <a href="/camp" class="wj-closing-aside-link"><span class="wl-ko">캠프 알아보기</span><span class="wl-en">Explore Our Camps</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
+      <a href="/camp" class="wj-closing-aside-link"><span class="wl-ko">캠프 알아보기</span><span class="wl-en">Explore Our Camps</span></a>
     </p>
   </div>
 </section>
@@ -655,7 +651,7 @@ import PageHero from '../../components/PageHero.astro';
   .wj-accred-links { margin-top: 32px; display: flex; gap: 10px; flex-wrap: wrap; }
 
   /* 버튼 — 거의 네모, 화살표 */
-  .wj-btn { height: 52px; padding: 0 24px; display: inline-flex; align-items: center; justify-content: space-between; gap: 12px; border-radius: 2px; font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap; transition: background-color .2s, border-color .2s, color .2s, gap .25s; }
+  .wj-btn { height: 52px; padding: 0 24px; display: inline-flex; align-items: center; justify-content: center; gap: 12px; border-radius: 2px; font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap; transition: background-color .2s, border-color .2s, color .2s, gap .25s; }
   .wj-btn--primary { background: var(--wj-deep); color: #fff; }
   .wj-wrap .wj-btn--primary { color: #fff; }
   .wj-btn--primary:hover { background: #00384a; gap: 16px; }
@@ -681,14 +677,14 @@ import PageHero from '../../components/PageHero.astro';
   .wj-closing .wj-h2 { color: #fff; font-size: clamp(28px, 3vw, 40px); line-height: 1.25; }
   .wj-closing-top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 80px; align-items: end; }
   .wj-closing-desc { margin-top: 22px; max-width: 520px; font-size: 16px; line-height: 1.85; color: rgba(255,255,255,.74); }
-  .wj-closing-links { border-bottom: 1px solid rgba(255,255,255,.22); }
-  .wj-closing-link { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 4px 22px 0; border-top: 1px solid rgba(255,255,255,.22); text-decoration: none; transition: padding .25s, background-color .2s; }
+  /* 화살표 없이도 누르는 곳으로 보이게 줄마다 네모 칸 */
+  .wj-closing-links { display: grid; gap: 10px; }
+  .wj-closing-link { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 18px 20px; border: 1px solid rgba(255,255,255,.32); border-radius: var(--ws-radius-sm, 8px); text-decoration: none; transition: background-color .2s, border-color .2s; }
   .wj-wrap .wj-closing-link { color: #fff; }
-  .wj-closing-link:hover { padding-left: 12px; padding-right: 12px; background: rgba(255,255,255,.06); }
+  .wj-closing-link:hover { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.6); }
   .wj-closing-link-text { min-width: 0; }
   .wj-closing-link-label { display: block; font-size: 17px; font-weight: 700; }
   .wj-closing-link-sub { display: block; margin-top: 4px; font-size: 14px; color: rgba(255,255,255,.66); overflow-wrap: anywhere; }
-  .wj-closing-link svg { width: 16px; height: 16px; }
   .wj-closing-contact { margin-top: 88px; padding-top: 36px; border-top: 1px solid rgba(255,255,255,.22); display: flex; justify-content: space-between; align-items: flex-end; gap: 40px; }
   .wj-closing-campus-label { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.6); }
   .wj-contact-list { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px 28px; font-size: 15px; line-height: 1.7; color: rgba(255,255,255,.86); }
@@ -753,8 +749,6 @@ import PageHero from '../../components/PageHero.astro';
     .wj-accred-links { flex-direction: column; }
     .wj-btn { width: 100%; }
     .wj-closing { padding: 72px 0 56px; }
-    .wj-closing-link:hover { padding-left: 0; padding-right: 4px; background: none; }
-    .wj-closing-links { border-bottom: 0; }
     .wj-closing-contact { margin-top: 40px; }
     .wj-contact-list { flex-direction: column; align-items: flex-start; gap: 0; }
   }

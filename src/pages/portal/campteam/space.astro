@@ -2,6 +2,7 @@
 import CampTeamLayout from '../../../layouts/CampTeamLayout.astro';
 ---
 <CampTeamLayout title="캠프별 공간" active="camps">
+  <nav class="ct-subtabs" id="campTabs" aria-label="camp" hidden></nav>
   <div class="top"><div><div class="h1row"><h1 id="spTitle">…</h1><span class="qh" data-h="campSpace"></span></div><div class="sub" id="spSub"></div></div><div class="actions" id="spActions"></div></div>
   <section class="stats" id="spStats"></section>
   <div class="editbar" id="spEditBar" hidden></div>
@@ -13,5 +14,5 @@ import CampTeamLayout from '../../../layouts/CampTeamLayout.astro';
     <form id="dlgForm" class="form" method="dialog"><div id="dlgFields" class="form"></div><div class="err" id="dlgErr" hidden></div><div class="dlg-actions" id="dlgActions"></div></form>
   </dialog>
   <script is:inline slot="scripts" src="/portal/campteam/space-portal.js?v=4"></script>
-  <script is:inline slot="scripts" src="/portal/campteam/space.js?v=7"></script>
+  <script is:inline slot="scripts" src="/portal/campteam/space.js?v=9"></script>
 </CampTeamLayout>

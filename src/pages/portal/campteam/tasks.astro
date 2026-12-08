@@ -10,17 +10,19 @@ import CampTeamLayout from '../../../layouts/CampTeamLayout.astro';
   <div class="tabs utabs" id="tabs">
     <button class="tab on" data-tab="list" data-t="tabList"></button>
     <button class="tab" data-tab="tpl" data-t="tabTpl"></button>
-    <button class="tab" data-tab="imp" data-t="tabImp" id="impTab" hidden></button>
-    <button class="tab" data-tab="check" data-t="tabCheck"></button>
+    <details class="ct-more tab-more"><summary class="tab" id="tabMoreBtn" data-t="tabMore"></summary><div class="ct-more-pop">
+      <button class="btn sm" data-tab="imp" data-t="tabImp" id="impTab" hidden></button>
+      <button class="btn sm" data-tab="check" data-t="tabCheck"></button>
+    </div></details>
   </div>
 
   <section id="paneList">
     <div class="pills" id="pills"></div>
-    <div class="filters t">
+    <div class="tfind">
       <input id="tq" type="search" maxlength="80" data-t-ph="searchPh">
-      <select id="tcamp"></select><select id="tstatus"></select><select id="tpri"></select><select id="towner"></select><select id="tsort"></select>
+      <button class="btn" type="button" id="tfltBtn" aria-expanded="false" aria-controls="tfltBox"><span data-t="fltTitle"></span><span id="tfltN"></span></button>
     </div>
-    <div class="pager" id="tpagerTop"></div>
+    <div class="filters t tflt-box" id="tfltBox" hidden><select id="tcamp"></select><select id="tstatus"></select><select id="tpri"></select><select id="towner"></select><select id="tsort"></select></div>
     <div id="tlist"><div class="empty" data-t="loading"></div></div>
     <div class="pager" id="tpager"></div>
   </section>
@@ -62,6 +64,6 @@ import CampTeamLayout from '../../../layouts/CampTeamLayout.astro';
   <script is:inline slot="scripts" src="/portal/campteam/date-offset-picker.js?v=1"></script>
   <script is:inline slot="scripts" src="/portal/campteam/tasks-check.js?v=1"></script>
   <script is:inline slot="scripts" src="/portal/campteam/tpl-auto.js?v=1"></script>
-  <script is:inline slot="scripts" src="/portal/campteam/tasks.js?v=11"></script>
+  <script is:inline slot="scripts" src="/portal/campteam/tasks.js?v=18"></script>
   <script is:inline slot="scripts" src="/portal/campteam/tasks-ai.js?v=1"></script>
 </CampTeamLayout>

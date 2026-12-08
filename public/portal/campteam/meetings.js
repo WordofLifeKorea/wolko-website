@@ -1,6 +1,6 @@
 (function () {
   CT.addDict({
-    ko: { mtTitle: '회의록 · 결정', mtSub: '회의 기록을 안건별로 남기고, 무엇이 언제 어떻게 결정되고 바뀌었는지 한눈에 봐요', addMeeting: '+ 회의 만들기', impMin: '회의록 붙여넣어 가져오기', viewOnly: '조회만 가능한 계정이에요. 작성·수정은 캠프팀 팀원이 할 수 있어요.',
+    ko: { mtTitle: '회의록 · 결정', mtSub: '회의 기록을 안건별로 남기고, 무엇이 언제 어떻게 결정되고 바뀌었는지 한눈에 봐요', addMeeting: '+ 회의록', impMin: '회의록 붙여넣어 가져오기', startTitle: '회의록 시작하기', startWrite: '직접 쓰기', startWriteD: '빈 회의를 만들고 안건·결정을 하나씩 적어요', startPaste: '붙여넣기', startPasteD: 'Word로 쓴 회의록을 복사해 붙여넣으면 안건별로 나눠 저장해요', startAi: 'AI 초안', startAiD: '회의 정보를 먼저 적고, 녹음 전사 텍스트를 넣으면 AI가 초안을 만들어요', viewOnly: '조회만 가능한 계정이에요. 작성·수정은 캠프팀 팀원이 할 수 있어요.',
       tabList: '회의 목록', tabTopic: '주제별', tabDec: '결정 이력', tabNext: '다음 회의 안건', mtSearch: '회의·안건·결정 내용 검색', decSearch: '결정 내용 검색',
       allCamps: '모든 캠프', noCamp: '캠프 없음', groupDate: '날짜별', groupCamp: '캠프별', allStatus: '모든 상태', draft: '초안', final: '확정', from: '이 날짜부터',
       sections: '구역', decisions: '결정', tasks: '업무', files: '파일', noMeetings: '조건에 맞는 회의가 없어요.', topicsTitle: '주제(태그)별 보기', topicsHelp: '회의 구역과 결정에 붙인 주제(예: Camp Crew, 후속 양육, 예산, 인력)를 눌러서 관련 회의를 모아 봐요.', noTags: '아직 붙인 주제가 없어요. 구역이나 결정을 만들 때 주제를 적어 보세요.', topicFilter: '주제', clear: '지우기',
@@ -8,13 +8,13 @@
       kproposal: '제안·아이디어', kdirection: '방향 합의', kfinal: '최종 결정', khold: '보류', kchanged: '변경', ksummary: '핵심 요약', kcontext: '배경 설명 (결정 아님)', kdiscussion: '논의', kother: '기타',
       addNext: '+ 다음 회의 안건', noNext: '다음 회의 안건이 없어요.', markDiscussed: '논의함', markDecided: '결정됨', pending: '논의 필요', discussed: '논의함', decided: '결정됨', fromMeeting: '출처 회의',
       edit: '수정', del: '삭제', save: '저장', cancel: '취소', close: '닫기', confirmDel: '삭제할까요? (삭제 표시만 되며 복구할 수 있어요)', both: '한·영 함께 보기', onlyKo: '한국어만 있음', onlyEn: 'English only', attendees: '참석자', record: '기록 범위', sources: '자료', purpose: '목적', camp: '캠프',
-      addSection: '+ 구역 추가', secDecide: '결정 기록', secTask: '업무 만들기', secNext: '다음 회의 안건으로', nextMark: '다음 회의 안건', nextItems: '다음 회의 안건', linkedTasks: '이 안건에서 만든 업무', meetingTasks: '이 회의에서 나온 업무', noOwner: '담당 미정', attach: '+ 파일 연결', addText: '+ 전사 텍스트 붙여넣기', texts: '전사 텍스트', view: '보기', chars: '자', filesTitle: '연결된 파일', unlink: '연결 해제', openFile: '열기',
+      draftTasksHidden: '초안 회의록이라 이 업무들은 아직 팀 「업무」 목록·홈·달력에 나오지 않아요. 회의록을 확정하면 나와요.', addSection: '+ 구역 추가', secDecide: '결정 기록', secTask: '업무 만들기', secNext: '다음 회의 안건으로', nextMark: '다음 회의 안건', nextItems: '다음 회의 안건', linkedTasks: '이 안건에서 만든 업무', meetingTasks: '이 회의에서 나온 업무', noOwner: '담당 미정', attach: '+ 파일 연결', addText: '+ 전사 텍스트 붙여넣기', texts: '전사 텍스트', view: '보기', chars: '자', filesTitle: '연결된 파일', unlink: '연결 해제', openFile: '열기',
       fTitle: '제목 (한국어)', fTitleEn: '제목 (English)', fDate: '날짜', fTime: '시간', fCamp: '관련 캠프', fAttendees: '참석자', fPurpose: '목적 (한국어)', fPurposeEn: '목적 (English)', fRecord: '기록 범위 (예: 약 56분)', fSources: '자료 설명', fStatus: '상태',
       fTopic: '제목 (한국어)', fBodyKo: '내용 (한국어)', fBodyEn: '내용 (English)', fKind: '종류', fTags: '주제 태그 (쉼표로 구분)', fNext: '다음 회의에서 다시 논의', fText: '결정 내용 (한국어)', fTextEn: '결정 내용 (English)', fDecDate: '결정 날짜', fSupersede: '이 결정을 대체함', fTaskTitle: '업무 이름', fOwner: '담당자 (비워 둘 수 있어요)', fDue: '기한 (비워 둘 수 있어요)', fFile: '자료실 파일', fRole: '역할', fLang: '언어', fBody: '전사 텍스트', roleMinutes: '회의록', roleTranscript: '전사문', roleNotes: '필기', rolePhoto: '사진', roleAudio: '녹음', roleReference: '참고 자료',
       newMeeting: '회의 만들기', editMeeting: '회의 정보 수정', newSection: '구역 추가', editSection: '구역 수정', newDec: '결정 기록', newTask: '이 안건에서 업무 만들기', newNext: '다음 회의 안건 추가', attachFile: '자료실 파일 연결', pasteText: '전사 텍스트 붙여넣기',
-      impTitle: '회의록 가져오기', impHelp: 'Word 회의록을 복사해서 붙여넣으세요. 한국어와 영어를 둘 다 넣으면 같은 번호의 구역끼리 짝지어 한 회의로 저장돼요. 결정은 자동으로 만들지 않고, 회의 화면에서 직접 기록해요.', impKo: '한국어 회의록', impEn: 'English minutes', preview: '미리보기', impDone: '가져왔어요', dupMeeting: '같은 날짜·제목의 회의가 이미 있어요. 그래도 새로 만들까요?', existingTasks: '이미 만든 업무', aiSlot: 'AI 회의록 초안',
-      aiTitle: 'AI 회의록 초안', aiNew: '+ 전사 텍스트로 AI 초안 만들기', aiOff: 'AI 기능이 아직 켜지지 않았어요. 관리자가 Claude API 키를 서버 설정에 넣으면 켜져요. (키가 없어도 회의록 직접 작성은 모두 쓸 수 있어요)', aiHelp: '전사는 다른 프로그램으로 하고, 그 텍스트를 붙여넣으면 AI가 회의록 초안을 만들어요. 초안은 바로 반영되지 않고, 아래에서 골라서 적용해야 해요. 담당자와 기한은 AI가 정하지 않고 비워 둬요.', aiSrcPaste: '붙여넣기', aiSrcSaved: '이 회의에 저장된 전사 텍스트', aiLang: '전사 언어', aiHints: '참고할 말 (선택: 안건 이름, 용어 등)', aiGo: '초안 만들기', aiBusy: 'AI가 쓰는 중… (1~2분 걸릴 수 있어요)', aiDone: '초안이 만들어졌어요. 맞는 것만 골라 적용하세요.', aiEvidence: '근거', aiUncertain: '확실하지 않았던 부분', aiApply: '선택한 항목 적용', aiReject: '이 초안 버리기', aiApplied: '적용했어요', aiOwnerNote: '담당자는 "제안"으로만 들어가요', aiSecs: '구역(안건별 논의)', aiDecs: '결정', aiTasks: '업무', aiNext: '다음 회의 안건', aiSummary: '요약', aiPast: '이전 초안', aiOpen: '열기', aiDraftSt: '검토 대기', aiApplSt: '적용됨', aiRejSt: '버림', aiMention: '전사문에서 들은 이름', aiDue: '말한 기한(메모로만)' },
-    en: { mtTitle: 'Meetings · Decisions', mtSub: 'Record meetings by agenda item and see what was decided, when, and how it changed', addMeeting: '+ New meeting', impMin: 'Import minutes by pasting', viewOnly: 'View-only account. Camp team members can edit.',
+      decWithdraw: '철회', decDelete: '삭제', decWithdrawQ: '이 결정을 철회할까요? 결정 이력에는 「철회」로 남고, 홈 「새 결정」에서는 빠져요.', decDeleteQ: '이 결정을 휴지통으로 보낼까요? 잘못 만든 결정(시험 등)일 때 쓰세요. 휴지통에서 되살릴 수 있어요.', impTitle: '회의록 가져오기', impHelp: 'Word 회의록을 복사해서 붙여넣으세요. 한국어와 영어를 둘 다 넣으면 같은 번호의 구역끼리 짝지어 한 회의로 저장돼요. 결정은 자동으로 만들지 않고, 회의 화면에서 직접 기록해요. 맨 위 쪽에 「일시:」 줄(예: 일시: 2026년 12월 8일 오후 2시)이 꼭 있어야 해요. 영어 회의록은 「Date and time:」 줄이에요.', impKo: '한국어 회의록', impEn: 'English minutes', preview: '미리보기', impDone: '가져왔어요', dupMeeting: '같은 날짜·제목의 회의가 이미 있어요. 그래도 새로 만들까요?', existingTasks: '이미 만든 업무', aiSlot: 'AI 회의록 초안',
+      aiTitle: 'AI 회의록 초안', aiNew: '+ 전사 텍스트로 AI 초안 만들기', aiOff: 'AI 기능이 아직 켜지지 않았어요. 관리자가 Claude API 키를 서버 설정에 넣으면 켜져요. (키가 없어도 회의록 직접 작성은 모두 쓸 수 있어요)', aiHelp: '전사는 다른 프로그램으로 하고, 그 텍스트를 붙여넣으면 AI가 회의록 초안을 만들어요. 초안은 바로 반영되지 않고, 아래에서 골라서 적용해야 해요. 담당자와 기한은 AI가 정하지 않고 비워 둬요.', aiSrcPaste: '붙여넣기', aiSrcSaved: '이 회의에 저장된 전사 텍스트', aiLang: '전사 언어', aiHints: '참고할 말 (선택: 안건 이름, 용어 등)', aiGo: '초안 만들기', aiBusy: 'AI가 쓰는 중… (1~2분 걸릴 수 있어요)', aiDone: '초안이 만들어졌어요. 맞는 것만 골라 적용하세요.', aiEvidence: '근거', aiUncertain: '확실하지 않았던 부분', aiApply: '선택한 항목 적용', aiReject: '이 초안 버리기', aiApplied: '적용했어요', aiOwnerNote: '담당자는 "제안"으로만 들어가요', ownerSugg: '제안 담당', aiNothing: '바뀐 것이 없어요. 요약은 이미 있어서 그대로 뒀어요.', aiMin: '회의 녹음을 글로 옮긴 텍스트를 붙여넣으세요 (최소 50자)', aiSecs: '구역(안건별 논의)', aiDecs: '결정', aiTasks: '업무', aiNext: '다음 회의 안건', aiSummary: '요약', aiPast: '이전 초안', aiOpen: '열기', aiDraftSt: '검토 대기', aiApplSt: '적용됨', aiRejSt: '버림', aiMention: '전사문에서 들은 이름', aiDue: '말한 기한(메모로만)' },
+    en: { mtTitle: 'Meetings · Decisions', mtSub: 'Record meetings by agenda item and see what was decided, when, and how it changed', addMeeting: '+ Minutes', impMin: 'Import minutes by pasting', startTitle: 'Start minutes', startWrite: 'Write', startWriteD: 'Create an empty meeting and add items and decisions one by one', startPaste: 'Paste', startPasteD: 'Paste minutes written in Word and they are split by agenda item', startAi: 'AI draft', startAiD: 'Fill in the meeting details first, then paste a transcript and AI drafts the minutes', viewOnly: 'View-only account. Camp team members can edit.',
       tabList: 'Meetings', tabTopic: 'By topic', tabDec: 'Decision history', tabNext: 'Next meeting agenda', mtSearch: 'Search meetings, items, decisions', decSearch: 'Search decisions',
       allCamps: 'All camps', noCamp: 'No camp', groupDate: 'By date', groupCamp: 'By camp', allStatus: 'All statuses', draft: 'Draft', final: 'Final', from: 'From date',
       sections: 'sections', decisions: 'decisions', tasks: 'tasks', files: 'files', noMeetings: 'No meetings match.', topicsTitle: 'Browse by topic (tag)', topicsHelp: 'Click a topic (e.g. Camp Crew, follow-up, budget, staffing) used on sections and decisions to gather related meetings.', noTags: 'No topics yet. Add topics when you create a section or decision.', topicFilter: 'Topic', clear: 'Clear',
@@ -22,12 +22,12 @@
       kproposal: 'Proposal / idea', kdirection: 'Direction agreed', kfinal: 'Final decision', khold: 'On hold', kchanged: 'Changed', ksummary: 'Summary', kcontext: 'Background (not a decision)', kdiscussion: 'Discussion', kother: 'Other',
       addNext: '+ Next-meeting item', noNext: 'No items for the next meeting.', markDiscussed: 'Discussed', markDecided: 'Decided', pending: 'To discuss', discussed: 'Discussed', decided: 'Decided', fromMeeting: 'From meeting',
       edit: 'Edit', del: 'Delete', save: 'Save', cancel: 'Cancel', close: 'Close', confirmDel: 'Delete this? (It is only marked deleted and can be restored.)', both: 'Show both languages', onlyKo: 'Korean only', onlyEn: 'English only', attendees: 'Attendees', record: 'Recorded', sources: 'Sources', purpose: 'Purpose', camp: 'Camp',
-      addSection: '+ Add section', secDecide: 'Record decision', secTask: 'Create task', secNext: 'Move to next meeting', nextMark: 'Next-meeting item', nextItems: 'Next meeting agenda', linkedTasks: 'Tasks from this item', meetingTasks: 'Tasks from this meeting', noOwner: 'No owner', attach: '+ Link file', addText: '+ Paste transcript', texts: 'Transcripts', view: 'View', chars: ' chars', filesTitle: 'Linked files', unlink: 'Unlink', openFile: 'Open',
+      draftTasksHidden: 'This meeting is a draft, so these tasks are not yet in the team task list, home or calendar. They appear once the minutes are final.', addSection: '+ Add section', secDecide: 'Record decision', secTask: 'Create task', secNext: 'Move to next meeting', nextMark: 'Next-meeting item', nextItems: 'Next meeting agenda', linkedTasks: 'Tasks from this item', meetingTasks: 'Tasks from this meeting', noOwner: 'No owner', attach: '+ Link file', addText: '+ Paste transcript', texts: 'Transcripts', view: 'View', chars: ' chars', filesTitle: 'Linked files', unlink: 'Unlink', openFile: 'Open',
       fTitle: 'Title (Korean)', fTitleEn: 'Title (English)', fDate: 'Date', fTime: 'Time', fCamp: 'Camp', fAttendees: 'Attendees', fPurpose: 'Purpose (Korean)', fPurposeEn: 'Purpose (English)', fRecord: 'Recorded (e.g. about 56 min)', fSources: 'Sources', fStatus: 'Status',
       fTopic: 'Title (Korean)', fBodyKo: 'Content (Korean)', fBodyEn: 'Content (English)', fKind: 'Type', fTags: 'Topic tags (comma separated)', fNext: 'Discuss again next meeting', fText: 'Decision (Korean)', fTextEn: 'Decision (English)', fDecDate: 'Decision date', fSupersede: 'Replaces this decision', fTaskTitle: 'Task name', fOwner: 'Owner (can be left blank)', fDue: 'Due date (can be left blank)', fFile: 'File from library', fRole: 'Role', fLang: 'Language', fBody: 'Transcript text', roleMinutes: 'Minutes', roleTranscript: 'Transcript', roleNotes: 'Notes', rolePhoto: 'Photo', roleAudio: 'Audio', roleReference: 'Reference',
       newMeeting: 'New meeting', editMeeting: 'Edit meeting', newSection: 'Add section', editSection: 'Edit section', newDec: 'Record decision', newTask: 'Create task from this item', newNext: 'Add next-meeting item', attachFile: 'Link a file from the library', pasteText: 'Paste transcript',
-      impTitle: 'Import minutes', impHelp: 'Paste the minutes from Word. If you paste both Korean and English, sections with the same number are paired into one meeting. Decisions are not created automatically; record them on the meeting.', impKo: 'Korean minutes', impEn: 'English minutes', preview: 'Preview', impDone: 'Imported', dupMeeting: 'A meeting with the same date and title exists. Create anyway?', existingTasks: 'Already created', aiSlot: 'AI minutes draft',
-      aiTitle: 'AI minutes draft', aiNew: '+ Draft minutes from a transcript with AI', aiOff: 'AI is not turned on yet. An admin must add the Claude API key to the server settings. (Writing minutes by hand works without it.)', aiHelp: 'Transcribe with another tool, paste the text here, and AI drafts the minutes. The draft is not applied automatically; pick what is right below. AI never decides owners or due dates.', aiSrcPaste: 'Paste text', aiSrcSaved: 'Transcript saved on this meeting', aiLang: 'Transcript language', aiHints: 'Notes for the AI (optional: topics, terms)', aiGo: 'Create draft', aiBusy: 'AI is writing… (may take 1–2 minutes)', aiDone: 'Draft ready. Apply only what is correct.', aiEvidence: 'Evidence', aiUncertain: 'Unclear parts', aiApply: 'Apply selected', aiReject: 'Discard this draft', aiApplied: 'Applied', aiOwnerNote: 'Owners go in only as "suggestions"', aiSecs: 'Sections', aiDecs: 'Decisions', aiTasks: 'Tasks', aiNext: 'Next-meeting items', aiSummary: 'Summary', aiPast: 'Earlier drafts', aiOpen: 'Open', aiDraftSt: 'Awaiting review', aiApplSt: 'Applied', aiRejSt: 'Discarded', aiMention: 'Name heard in transcript', aiDue: 'Due mentioned (note only)' }
+      decWithdraw: 'Withdraw', decDelete: 'Delete', decWithdrawQ: 'Withdraw this decision? It stays in the history as Withdrawn and leaves the Home "New decisions" list.', decDeleteQ: 'Move this decision to the trash? Use this for decisions made by mistake (tests, etc.). You can restore it from the trash.', impTitle: 'Import minutes', impHelp: 'Paste the minutes from Word. If you paste both Korean and English, sections with the same number are paired into one meeting. Decisions are not created automatically; record them on the meeting. The minutes must have a "Date and time:" line near the top (e.g. Date and time: December 8, 2026, 2 PM). Korean minutes use an 「일시:」 line.', impKo: 'Korean minutes', impEn: 'English minutes', preview: 'Preview', impDone: 'Imported', dupMeeting: 'A meeting with the same date and title exists. Create anyway?', existingTasks: 'Already created', aiSlot: 'AI minutes draft',
+      aiTitle: 'AI minutes draft', aiNew: '+ Draft minutes from a transcript with AI', aiOff: 'AI is not turned on yet. An admin must add the Claude API key to the server settings. (Writing minutes by hand works without it.)', aiHelp: 'Transcribe with another tool, paste the text here, and AI drafts the minutes. The draft is not applied automatically; pick what is right below. AI never decides owners or due dates.', aiSrcPaste: 'Paste text', aiSrcSaved: 'Transcript saved on this meeting', aiLang: 'Transcript language', aiHints: 'Notes for the AI (optional: topics, terms)', aiGo: 'Create draft', aiBusy: 'AI is writing… (may take 1–2 minutes)', aiDone: 'Draft ready. Apply only what is correct.', aiEvidence: 'Evidence', aiUncertain: 'Unclear parts', aiApply: 'Apply selected', aiReject: 'Discard this draft', aiApplied: 'Applied', aiOwnerNote: 'Owners go in only as "suggestions"', ownerSugg: 'Suggested owner', aiNothing: 'Nothing changed. The meeting already had a summary, so it was kept.', aiMin: 'Paste the transcript of the meeting recording (at least 50 characters)', aiSecs: 'Sections', aiDecs: 'Decisions', aiTasks: 'Tasks', aiNext: 'Next-meeting items', aiSummary: 'Summary', aiPast: 'Earlier drafts', aiOpen: 'Open', aiDraftSt: 'Awaiting review', aiApplSt: 'Applied', aiRejSt: 'Discarded', aiMention: 'Name heard in transcript', aiDue: 'Due mentioned (note only)' }
   });
   var $ = function (id) { return document.getElementById(id); }, esc = CT.esc;
   var S = { tab: 'list', types: [], perms: null, tag: '', detailId: null, both: false };
@@ -59,7 +59,7 @@
     var r = await CT.api('/api/campteam/meetings?' + q.toString()); S.meetings = r.items; S.perms = r.perms; renderMeetings();
   }
   function renderMeetings() {
-    $('addMeeting').hidden = $('impMin').hidden = $('addDec').hidden = $('addNext').hidden = !canWrite(); $('viewOnly').hidden = canWrite();
+    $('addMeeting').hidden = $('addDec').hidden = $('addNext').hidden = !canWrite(); $('viewOnly').hidden = canWrite();
     $('tagFilter').innerHTML = S.tag ? '<span class="tagchip">' + esc(CT.t('topicFilter')) + ': #' + esc(S.tag) + '</span> <button class="btn sm" id="clearTag">' + esc(CT.t('clear')) + '</button>' : '';
     var by = $('mgroup').value === 'camp', groups = {}, order = [];
     S.meetings.forEach(function (m) { var k = by ? (campName(m) || CT.t('noCamp')) : m.meetDate.slice(0, 7); if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(m); });
@@ -79,7 +79,8 @@
     var t = lt(d.textKo, d.textEn);
     return '<div class="node ' + (cur ? 'cur' : '') + '"><span class="kindchip kc-' + esc(d.kind) + '">' + esc(decLabel(d.kind)) + '</span> <span class="chip ' + (d.state === 'active' ? 'ok' : 'gray') + '">' + esc(CT.t(d.state === 'active' ? 'current' : d.state)) + '</span>' + (d.isTest ? ' <span class="chip test">' + esc(CT.t('test')) + '</span>' : '') +
       '<div style="margin:6px 0">' + esc(t.text) + fb(t) + '</div><div class="meta">' + esc(d.decidedDate || '') + (d.meetingTitle ? ' · <a href="#" data-open="' + esc(d.meetingId) + '">' + esc(CT.lang() === 'en' && d.meetingTitleEn ? d.meetingTitleEn : d.meetingTitle) + '</a>' : '') + (campName(d) ? ' · ' + esc(campName(d)) : '') + '</div>' + tagChips(d.tags) +
-      (canWrite() && d.state === 'active' && ['direction', 'final', 'changed'].indexOf(d.kind) >= 0 ? '<div style="margin-top:6px"><button class="btn sm" data-change="' + esc(d.id) + '">' + esc(CT.t('changeIt')) + '</button></div>' : '') + '</div>';
+      (canWrite() && d.state === 'active' && ['direction', 'final', 'changed'].indexOf(d.kind) >= 0 ? '<div style="margin-top:6px"><button class="btn sm" data-change="' + esc(d.id) + '">' + esc(CT.t('changeIt')) + '</button></div>' : '') +
+      (canWrite() && d.state === 'active' ? '<div class="decmore" style="margin-top:6px;display:flex;gap:6px"><button class="btn sm" data-dwd="' + esc(d.id) + '">' + esc(CT.t('decWithdraw')) + '</button><button class="btn sm" data-ddel="' + esc(d.id) + '">' + esc(CT.t('decDelete')) + '</button></div>' : '') + '</div>';
   }
   async function loadDecisions() {
     var q = new URLSearchParams(), mode = $('dmode').value; if ($('dcamp').value) q.set('campId', $('dcamp').value); if ($('dkind').value) q.set('kind', $('dkind').value); if ($('dq').value.trim()) q.set('q', $('dq').value.trim()); if (S.tag) q.set('tag', S.tag);
@@ -117,15 +118,15 @@
       var decs = d.decisions.filter(function (x) { return x.agendaItemId === s.id; }), tks = d.tasks.filter(function (x) { return x.agendaItemId === s.id; });
       return '<div class="sec ' + esc(s.kind) + '"><h4><span class="kindchip">' + esc(CT.t('k' + s.kind)) + '</span> ' + esc(both ? (s.topic + (s.titleEn ? ' / ' + s.titleEn : '')) : t.text) + (both ? '' : fb(t)) + '</h4>' +
         (both ? '<div class="two"><div class="body">' + esc(s.bodyKo) + '</div><div class="body">' + esc(s.bodyEn) + '</div></div>' : '<div class="body">' + esc(b.text) + fb(b) + '</div>') + tagChips(s.tags) +
-        decs.map(function (x) { var dt = lt(x.textKo, x.textEn); return '<div class="dec ' + (x.state === 'superseded' ? 'sup' : '') + '"><span class="kindchip kc-' + esc(x.kind) + '">' + esc(decLabel(x.kind)) + '</span><div>' + esc(dt.text) + fb(dt) + '<div class="meta">' + esc(x.decidedDate || '') + ' · ' + esc(CT.t(x.state === 'active' ? 'current' : x.state)) + '</div></div></div>'; }).join('') +
+        decs.map(function (x) { var dt = lt(x.textKo, x.textEn); return '<div class="dec ' + (x.state === 'superseded' ? 'sup' : '') + '"><span class="kindchip kc-' + esc(x.kind) + '">' + esc(decLabel(x.kind)) + '</span><div>' + esc(dt.text) + fb(dt) + '<div class="meta">' + esc(x.decidedDate || '') + ' · ' + esc(CT.t(x.state === 'active' ? 'current' : x.state)) + '</div>' + decBtns(x) + '</div></div>'; }).join('') +
         (tks.length ? '<div class="meta" style="margin-top:6px">' + esc(CT.t('linkedTasks')) + ': ' + tks.map(function (x) { return esc(x.title) + ' (' + esc(x.ownerName || CT.t('noOwner')) + ')'; }).join(' · ') + '</div>' : '') +
         (w ? '<div class="acts"><button class="btn sm" data-sdec="' + esc(s.id) + '">' + esc(CT.t('secDecide')) + '</button><button class="btn sm" data-stask="' + esc(s.id) + '">' + esc(CT.t('secTask')) + '</button><button class="btn sm" data-sedit="' + esc(s.id) + '">' + esc(CT.t('edit')) + '</button><button class="btn sm danger" data-sdel="' + esc(s.id) + '">' + esc(CT.t('del')) + '</button></div>' : '') + '</div>';
     }).join('');
     if (w) h += '<div style="margin:8px 0"><button class="btn sm" id="addSec">' + esc(CT.t('addSection')) + '</button></div>';
     h += '<h4 style="margin:14px 0 4px;font-size:13px">' + esc(CT.t('nextItems')) + '</h4>' + (next.length ? next.map(function (s) { var t = lt(s.topic, s.titleEn), b = lt(s.bodyKo, s.bodyEn); return '<div class="dec"><span class="chip gray">' + esc(CT.t(s.status)) + '</span><div>' + esc(t.text) + fb(t) + (b.text ? '<div class="meta">' + esc(b.text) + '</div>' : '') + '</div>' + (w ? '<span style="margin-left:auto"><button class="btn sm" data-sedit="' + esc(s.id) + '">' + esc(CT.t('edit')) + '</button> <button class="btn sm danger" data-sdel="' + esc(s.id) + '">' + esc(CT.t('del')) + '</button></span>' : '') + '</div>'; }).join('') : '<div class="empty">' + esc(CT.t('noNext')) + '</div>');
     var free = d.decisions.filter(function (x) { return !x.agendaItemId; });
-    if (free.length) h += '<h4 style="margin:14px 0 4px;font-size:13px">' + esc(CT.t('decisions')) + '</h4>' + free.map(function (x) { var dt = lt(x.textKo, x.textEn); return '<div class="dec"><span class="kindchip kc-' + esc(x.kind) + '">' + esc(decLabel(x.kind)) + '</span><div>' + esc(dt.text) + '</div></div>'; }).join('');
-    h += '<h4 style="margin:14px 0 4px;font-size:13px">' + esc(CT.t('meetingTasks')) + ' (' + d.tasks.length + ')</h4>' + d.tasks.map(function (x) { return '<div class="dec"><div>' + esc(x.title) + '<div class="meta">' + esc(x.ownerName || (x.ownerSuggestion ? '(' + x.ownerSuggestion + ')' : CT.t('noOwner'))) + (x.dueDate ? ' · ' + esc(x.dueDate) : '') + ' · ' + esc(x.status) + '</div></div></div>'; }).join('');
+    if (free.length) h += '<h4 style="margin:14px 0 4px;font-size:13px">' + esc(CT.t('decisions')) + '</h4>' + free.map(function (x) { var dt = lt(x.textKo, x.textEn); return '<div class="dec"><span class="kindchip kc-' + esc(x.kind) + '">' + esc(decLabel(x.kind)) + '</span><div>' + esc(dt.text) + decBtns(x) + '</div></div>'; }).join('');
+    h += '<h4 style="margin:14px 0 4px;font-size:13px">' + esc(CT.t('meetingTasks')) + ' (' + d.tasks.length + ')</h4>' + (m.status === 'draft' && d.tasks.length ? '<div class="hint" style="margin-bottom:6px">' + esc(CT.t('draftTasksHidden')) + '</div>' : '') + d.tasks.map(function (x) { return '<div class="dec"><div>' + esc(x.title) + '<div class="meta">' + esc(x.ownerName || (x.ownerSuggestion ? CT.t('noOwner') + ' · ' + CT.t('ownerSugg') + ': ' + x.ownerSuggestion : CT.t('noOwner'))) + (x.dueDate ? ' · ' + esc(x.dueDate) : '') + ' · ' + esc(stName(x.status)) + '</div></div></div>'; }).join('');
     h += '<h4 style="margin:14px 0 4px;font-size:13px">' + esc(CT.t('filesTitle')) + ' (' + d.files.length + ')</h4>' + d.files.map(function (f) { return '<div class="dec"><span class="chip gray">' + esc(CT.t('role' + f.role.charAt(0).toUpperCase() + f.role.slice(1))) + '</span><div><a href="' + (f.storage === 'link' ? esc(f.externalUrl) : '/portal/campteam/files/') + '"' + (f.storage === 'link' ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + esc(f.title) + '</a></div>' + (w ? '<button class="btn sm danger" style="margin-left:auto" data-unlink="' + esc(f.id) + '">' + esc(CT.t('unlink')) + '</button>' : '') + '</div>'; }).join('') + (w ? '<div style="margin-top:6px"><button class="btn sm" id="attachFile">' + esc(CT.t('attach')) + '</button></div>' : '');
     h += '<h4 style="margin:14px 0 4px;font-size:13px">' + esc(CT.t('texts')) + ' (' + d.texts.length + ')</h4>' + d.texts.map(function (x) { return '<div class="dec"><span class="chip gray">' + esc(x.lang || '—') + '</span><div>' + esc(x.kind) + ' · ' + x.chars + esc(CT.t('chars')) + ' · ' + esc((x.createdAt || '').slice(0, 10)) + '</div><button class="btn sm" style="margin-left:auto" data-viewtext="' + esc(x.id) + '">' + esc(CT.t('view')) + '</button></div>'; }).join('') + (w ? '<div style="margin-top:6px"><button class="btn sm" id="addText">' + esc(CT.t('addText')) + '</button></div>' : '') + aiBlock(d, w);
     h += '<div class="dlg-actions">' + (w ? '<button class="btn sm danger" id="mDel">' + esc(CT.t('del')) + '</button><button class="btn sm" id="mEdit">' + esc(CT.t('edit')) + '</button>' : '') + '<button class="btn sm pri" id="mClose">' + esc(CT.t('close')) + '</button></div>';
@@ -139,7 +140,8 @@
   $('detailBody').addEventListener('click', async function (e) {
     var b = e.target.closest('button'); if (!b) return; var d = S.detail, id = S.detailId, ds = b.dataset;
     try {
-      if (ds.tag) { $('detail').close(); S.tag = ds.tag; showTab('list'); }
+      if (ds.dwd || ds.ddel) await decAct(ds.dwd || ds.ddel, !!ds.dwd);
+      else if (ds.tag) { $('detail').close(); S.tag = ds.tag; showTab('list'); }
       else if (ds.sedit) sectionForm(id, d.sections.filter(function (x) { return x.id === ds.sedit; })[0]);
       else if (ds.sdel) { if (confirm(CT.t('confirmDel'))) { await CT.api('/api/campteam/agenda?id=' + encodeURIComponent(ds.sdel), { method: 'DELETE' }); showDetail(id); } }
       else if (ds.sdec) decisionForm({ meetingId: id, agendaItemId: ds.sdec });
@@ -150,23 +152,36 @@
     } catch (err) { alert(err.message); }
   });
 
+  /** 서버 시각(UTC ISO) → 이 컴퓨터 시간 「MM-DD HH:MM」 */
+  function localStamp(iso) { var d = new Date(iso); if (isNaN(d)) return String(iso || '').slice(5, 16).replace('T', ' '); var p = function (n) { return String(n).padStart(2, '0'); }; return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  /** AI 초안 적용 결과를 사람 말로 */
+  function appliedText(c) {
+    c = c || {}; var parts = [['sections', 'aiSecs'], ['decisions', 'aiDecs'], ['tasks', 'aiTasks'], ['next', 'aiNext']].filter(function (k) { return c[k[0]]; }).map(function (k) { return CT.t(k[1]) + ' ' + c[k[0]]; });
+    if (c.summary) parts.push(CT.t('aiSummary'));
+    return parts.length ? CT.t('aiApplied') + ': ' + parts.join(' · ') : CT.t('aiNothing');
+  }
+  var ST_NAME = { ko: { 'Not Started': '시작 전', 'In Progress': '진행 중', 'Waiting for Confirmation': '확인 대기', 'Delayed': '지연', 'Completed': '완료', 'Not Applicable': '해당 없음' } };
+  function stName(s) { return CT.lang() === 'en' ? s : (ST_NAME.ko[s] || s); }
   /* ---------- AI 회의록 초안 (전사 텍스트 → Claude → 검토 → 적용) ---------- */
   function aiBlock(d, w) {
     if (!w) return ''; var past = S.aiDrafts && S.aiDrafts.meetingId === d.meeting.id ? S.aiDrafts.items : [];
     return '<h4 style="margin:14px 0 4px;font-size:13px">' + esc(CT.t('aiTitle')) + '</h4><div class="hintbox">' + esc(CT.t('aiHelp')) + '</div><div style="margin-top:6px"><button class="btn sm" id="aiNew">' + esc(CT.t('aiNew')) + '</button></div>' +
-      (past.length ? '<div class="meta" style="margin-top:8px">' + esc(CT.t('aiPast')) + ': ' + past.map(function (x) { return '<button class="btn sm" data-aidraft="' + esc(x.id) + '">' + esc(x.createdAt.slice(5, 16).replace('T', ' ')) + ' · ' + esc(CT.t(x.status === 'draft' ? 'aiDraftSt' : x.status === 'applied' ? 'aiApplSt' : 'aiRejSt')) + '</button>'; }).join(' ') + '</div>' : '');
+      (past.length ? '<div class="meta" style="margin-top:8px">' + esc(CT.t('aiPast')) + ': ' + past.map(function (x) { return '<button class="btn sm" data-aidraft="' + esc(x.id) + '">' + esc(localStamp(x.createdAt)) + ' · ' + esc(CT.t(x.status === 'draft' ? 'aiDraftSt' : x.status === 'applied' ? 'aiApplSt' : 'aiRejSt')) + '</button>'; }).join(' ') + '</div>' : '');
   }
   async function loadAiDrafts(id) { try { S.aiDrafts = { meetingId: id, items: (await CT.api('/api/campteam/ai-draft?meetingId=' + encodeURIComponent(id))).items }; } catch (e) { S.aiDrafts = { meetingId: id, items: [] }; } }
   function aiForm(meetingId, texts) {
     fetch('/api/campteam/config').then(function (r) { return r.json(); }).then(function (cfg) {
       var h = cfg.aiEnabled ? '<div class="hintbox">' + esc(CT.t('aiHelp')) + '</div>' : '<div class="err">' + esc(CT.t('aiOff')) + '</div>';
       h += '<label>' + esc(CT.t('aiSrcSaved')) + '<select name="textId"><option value="">' + esc(CT.t('aiSrcPaste')) + '</option>' + texts.map(function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.kind + ' · ' + (t.lang || '—') + ' · ' + t.chars + CT.t('chars')) + '</option>'; }).join('') + '</select></label>' +
-        '<label>' + esc(CT.t('aiSrcPaste')) + '<textarea class="big" name="transcript"></textarea></label><div class="two"><label>' + esc(CT.t('aiLang')) + '<select name="lang"><option value="ko">한국어</option><option value="en">English</option><option value="">—</option></select></label><label>' + esc(CT.t('aiHints')) + '<input name="hints" maxlength="1000"></label></div><div id="aiProg" class="meta"></div>';
+        '<label>' + esc(CT.t('aiSrcPaste')) + '<textarea class="big" name="transcript" placeholder="' + esc(CT.t('aiMin')) + '"></textarea></label><div class="two"><label>' + esc(CT.t('aiLang')) + '<select name="lang"><option value="ko">한국어</option><option value="en">English</option><option value="">—</option></select></label><label>' + esc(CT.t('aiHints')) + '<input name="hints" maxlength="1000"></label></div><div id="aiProg" class="meta"></div>';
       CT.ask(CT.t('aiTitle'), h, async function (fd) { await aiRun(meetingId, fd); return false; }, { saveLabel: CT.t('aiGo'), noSave: !cfg.aiEnabled });
     });
   }
   async function aiRun(meetingId, fd) {
     var prog = $('aiProg'); prog.textContent = CT.t('aiBusy');
+    try { await aiRun2(meetingId, fd, prog); } catch (e) { prog.textContent = ''; throw e; } // 오류가 나면 「AI가 쓰는 중…」을 지운다
+  }
+  async function aiRun2(meetingId, fd, prog) {
     var res = await fetch('/api/campteam/ai-minutes', { method: 'POST', headers: { Authorization: 'Bearer ' + CT.token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ meetingId: meetingId, textId: fd.textId || undefined, transcript: fd.textId ? undefined : fd.transcript, lang: fd.lang, hints: fd.hints }) });
     if (!res.ok || !res.body) { var j = {}; try { j = await res.json(); } catch (e) {} throw new Error(j.error || CT.t('loadFail')); }
     var reader = res.body.getReader(), dec = new TextDecoder(), buf = '', last = null;
@@ -186,23 +201,31 @@
     $('aiApp').onclick = async function () {
       var pick = { sections: [], decisions: [], tasks: [], next: [], summary: !!document.querySelector('[data-pk="summary"]:checked') };
       document.querySelectorAll('#dlgFields [data-pk]:checked').forEach(function (c) { if (pick[c.dataset.pk] && c.dataset.pk !== 'summary') pick[c.dataset.pk].push(Number(c.value)); });
-      try { var r = await CT.api('/api/campteam/ai-draft', { method: 'POST', body: { id: draftId, action: 'apply', pick: pick } }); $('dlg').close(); alert(CT.t('aiApplied') + ': ' + JSON.stringify(r.counts)); await loadAiDrafts(meetingId); showDetail(meetingId); } catch (e) { $('dlgErr').textContent = e.message; $('dlgErr').hidden = false; }
+      try { var r = await CT.api('/api/campteam/ai-draft', { method: 'POST', body: { id: draftId, action: 'apply', pick: pick } }); $('dlg').close(); alert(appliedText(r.counts)); await loadAiDrafts(meetingId); showDetail(meetingId); } catch (e) { $('dlgErr').textContent = e.message; $('dlgErr').hidden = false; }
     };
     $('aiRej').onclick = async function () { try { await CT.api('/api/campteam/ai-draft', { method: 'POST', body: { id: draftId, action: 'reject' } }); $('dlg').close(); await loadAiDrafts(meetingId); showDetail(meetingId); } catch (e) { alert(e.message); } };
   }
 
   /* ---------- 폼들 ---------- */
-  function meetingForm(m) {
+  /* 「+ 회의록」 하나로 시작: 직접 쓰기 / 붙여넣기 / AI 초안 중 고르기 */
+  function startForm() {
+    var opt = function (k) { return '<button type="button" class="btn" data-start="' + k + '" style="display:block;width:100%;text-align:left;height:auto;padding:10px 12px;margin-bottom:8px;white-space:normal"><b>' + esc(CT.t('start' + k)) + '</b><span class="meta" style="display:block;margin-top:2px">' + esc(CT.t('start' + k + 'D')) + '</span></button>'; };
+    CT.ask(CT.t('startTitle'), opt('Write') + opt('Paste') + opt('Ai'), function () {}, { noSave: true });
+    [].forEach.call(document.querySelectorAll('#dlgFields [data-start]'), function (b) {
+      b.onclick = function () { var k = b.dataset.start; if (k === 'Paste') importForm(); else meetingForm(null, k === 'Ai'); };
+    });
+  }
+  function meetingForm(m, thenAi) {
     var h = '<label>' + esc(CT.t('fTitle')) + '<input name="title" maxlength="160" value="' + esc(m ? m.title : '') + '"></label><label>' + esc(CT.t('fTitleEn')) + '<input name="titleEn" maxlength="160" value="' + esc(m ? m.titleEn : '') + '"></label>' +
       '<div class="two"><label>' + esc(CT.t('fDate')) + '<input type="date" name="meetDate" required value="' + esc(m ? m.meetDate : '') + '"></label><label>' + esc(CT.t('fTime')) + '<input type="time" name="meetTime" value="' + esc(m ? m.meetTime : '') + '"></label></div>' +
       '<label>' + esc(CT.t('fCamp')) + '<select name="campId">' + campOpts(m && m.campId, CT.t('noCamp')) + '</select></label><label>' + esc(CT.t('fAttendees')) + '<input name="attendees" maxlength="300" value="' + esc(m ? m.attendees : '') + '"></label>' +
       '<label>' + esc(CT.t('fPurpose')) + '<input name="purpose" maxlength="400" value="' + esc(m ? m.purpose : '') + '"></label><label>' + esc(CT.t('fPurposeEn')) + '<input name="purposeEn" maxlength="400" value="' + esc(m ? m.purposeEn : '') + '"></label>' +
-      '<div class="two"><label>' + esc(CT.t('fRecord')) + '<input name="recordNote" maxlength="200" value="' + esc(m ? m.recordNote : '') + '"></label><label>' + esc(CT.t('fStatus')) + '<select name="status"><option value="final"' + (m && m.status === 'final' ? ' selected' : '') + '>' + esc(CT.t('final')) + '</option><option value="draft"' + (m && m.status === 'draft' ? ' selected' : '') + '>' + esc(CT.t('draft')) + '</option></select></label></div>' +
+      '<div class="two"><label>' + esc(CT.t('fRecord')) + '<input name="recordNote" maxlength="200" value="' + esc(m ? m.recordNote : '') + '"></label><label>' + esc(CT.t('fStatus')) + '<select name="status"><option value="final"' + (m && m.status === 'final' ? ' selected' : '') + '>' + esc(CT.t('final')) + '</option><option value="draft"' + (!m || m.status === 'draft' ? ' selected' : '') + '>' + esc(CT.t('draft')) + '</option></select></label></div>' +
       '<label>' + esc(CT.t('fSources')) + '<input name="sourcesNote" maxlength="400" value="' + esc(m ? m.sourcesNote : '') + '"></label>';
     CT.ask(CT.t(m ? 'editMeeting' : 'newMeeting'), h, async function (fd) {
       fd.campId = fd.campId || null;
       if (m) { await CT.api('/api/campteam/meetings?id=' + encodeURIComponent(m.id), { method: 'PATCH', body: fd }); await refresh(); showDetail(m.id); }
-      else { var r = await CT.api('/api/campteam/meetings', { method: 'POST', body: fd }); await refresh(); showDetail(r.id); }
+      else { var r = await CT.api('/api/campteam/meetings', { method: 'POST', body: fd }); await refresh(); if (thenAi) { $('dlg').close(); await showDetail(r.id); aiForm(r.id, []); return false; } showDetail(r.id); }
     });
   }
   function sectionForm(meetingId, s, nextOnly) {
@@ -217,6 +240,15 @@
       if (s) await CT.api('/api/campteam/agenda?id=' + encodeURIComponent(s.id), { method: 'PATCH', body: body }); else await CT.api('/api/campteam/agenda', { method: 'POST', body: Object.assign({ meetingId: meetingId || null }, body) });
       await refresh(); if (meetingId) showDetail(meetingId);
     });
+  }
+  function decBtns(x) { return canWrite() && (!x.state || x.state === 'active') ? '<div style="margin-top:4px;display:flex;gap:6px"><button type="button" class="btn sm" data-dwd="' + esc(x.id) + '">' + esc(CT.t('decWithdraw')) + '</button><button type="button" class="btn sm" data-ddel="' + esc(x.id) + '">' + esc(CT.t('decDelete')) + '</button></div>' : ''; }
+  async function decAct(id, withdraw) {
+    if (!confirm(CT.t(withdraw ? 'decWithdrawQ' : 'decDeleteQ'))) return;
+    try {
+      if (withdraw) await CT.api('/api/campteam/decisions?id=' + encodeURIComponent(id), { method: 'PATCH', body: { state: 'withdrawn' } });
+      else await CT.api('/api/campteam/decisions?id=' + encodeURIComponent(id), { method: 'DELETE' });
+      await refresh(); if ($('detail').open && S.detailId) showDetail(S.detailId);
+    } catch (err) { alert(err.message); }
   }
   function decisionForm(ctx) {
     var sup = ctx.supersede, h = (sup ? '<div class="hintbox">' + esc(CT.t('fSupersede')) + ': ' + esc(lt(sup.textKo, sup.textEn).text) + '</div>' : '') +
@@ -249,7 +281,7 @@
   }
   function importForm() {
     var h = '<div class="hintbox">' + esc(CT.t('impHelp')) + '</div><label>' + esc(CT.t('fCamp')) + '<select name="campId">' + campOpts('', CT.t('noCamp')) + '</select></label>' +
-      '<label>' + esc(CT.t('impKo')) + '<textarea class="big" name="textKo"></textarea></label><label>' + esc(CT.t('impEn')) + '<textarea class="big" name="textEn"></textarea></label><div id="impPv"></div>';
+      '<label>' + esc(CT.t('impKo')) + '<textarea class="big" name="textKo" placeholder="' + esc('회의 제목\n일시: 2026년 12월 8일 오후 2시\n참석자: …\n\n1. 첫 번째 안건\n…') + '"></textarea></label><label>' + esc(CT.t('impEn')) + '<textarea class="big" name="textEn" placeholder="' + esc('Meeting title\nDate and time: December 8, 2026, 2 PM\nAttendees: …\n\n1. First item\n…') + '"></textarea></label><div id="impPv"></div>';
     CT.ask(CT.t('impTitle'), h, async function (fd) {
       var body = { textKo: fd.textKo, textEn: fd.textEn, campId: fd.campId || null }, r;
       try { r = await CT.api('/api/campteam/import-minutes', { method: 'POST', body: body }); }
@@ -272,19 +304,21 @@
     refresh();
   }
   CT.boot(async function () {
-    try { S.types = (await CT.api('/api/campteam/camps')).types; fillSelects(); await loadMeetings(); } catch (e) { $('main').insertAdjacentHTML('afterbegin', '<div class="err">' + esc(e.message) + '</div>'); return; }
+    try { S.types = (await CT.api('/api/campteam/camps')).types; fillSelects(); await loadMeetings(); } catch (e) { if (e.status === 403) { CT.denied(e.message); return; } $('main').insertAdjacentHTML('afterbegin', '<div class="err">' + esc(e.message) + '</div>'); return; }
     CT.applyI18n(); fillSelects(); renderMeetings();
     var up = new URLSearchParams(location.search), open = up.get('open'); if (up.get('campId')) { $('mcamp').value = up.get('campId'); await loadMeetings(); } if (open) showDetail(open);
     var timer; $('mq').oninput = function () { clearTimeout(timer); timer = setTimeout(loadMeetings, 250); }; ['mcamp', 'mstatus', 'mfrom'].forEach(function (id) { $(id).onchange = loadMeetings; }); $('mgroup').onchange = renderMeetings;
     ['dcamp', 'dmode', 'dkind'].forEach(function (id) { $(id).onchange = loadDecisions; }); var t2; $('dq').oninput = function () { clearTimeout(t2); t2 = setTimeout(loadDecisions, 250); }; $('ncamp').onchange = loadNext;
     $('tabs').onclick = function (e) { var b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); };
-    $('addMeeting').onclick = function () { meetingForm(); }; $('impMin').onclick = importForm; $('addDec').onclick = function () { decisionForm({}); }; $('addNext').onclick = function () { sectionForm(null, null, true); };
+    $('addMeeting').onclick = startForm; $('addDec').onclick = function () { decisionForm({}); }; $('addNext').onclick = function () { sectionForm(null, null, true); };
     document.addEventListener('click', function (e) {
       var tg = e.target.closest('[data-tag]'); if (tg && !e.target.closest('#detailBody')) { S.tag = tg.dataset.tag; showTab(S.tab === 'topic' ? 'list' : S.tab); return; }
       if (e.target.id === 'clearTag') { S.tag = ''; refresh(); }
     });
     $('mlist').addEventListener('click', function (e) { var o = e.target.closest('[data-open]'); if (o) showDetail(o.dataset.open); });
     $('dlist').addEventListener('click', function (e) {
+      var w = e.target.closest('[data-dwd]'), x = e.target.closest('[data-ddel]');
+      if (w || x) { e.preventDefault(); decAct(w ? w.dataset.dwd : x.dataset.ddel, !!w); return; }
       var o = e.target.closest('[data-open]'), c = e.target.closest('[data-change]');
       if (o) { e.preventDefault(); showDetail(o.dataset.open); } else if (c) { var all = (S.decItems || []); var d = all.filter(function (x) { return x.id === c.dataset.change; })[0]; if (!d) { CT.api('/api/campteam/decisions?effective=1').then(function (r) { decisionForm({ supersede: r.items.filter(function (x) { return x.id === c.dataset.change; })[0], meetingId: null }); }); } else decisionForm({ supersede: d }); }
     });

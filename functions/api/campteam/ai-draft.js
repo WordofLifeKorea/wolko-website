@@ -51,7 +51,7 @@ export async function onRequestPost({ env, request }) {
   for (const i of chosen('tasks', d.tasks)) {
     const x = d.tasks[i], key = `ai:${row.id}:${i}`;
     if (await env.DB.prepare('SELECT 1 AS x FROM tasks WHERE sourceKey = ?1').bind(key).first()) continue;
-    const note = [x.dueMentioned ? `Due mentioned: ${x.dueMentioned}` : '', x.evidence.length ? 'Evidence: ' + x.evidence.join(' | ') : ''].filter(Boolean).join(' · ');
+    const note = [x.dueMentioned ? `말한 기한: ${x.dueMentioned}` : '', x.evidence.length ? '근거: ' + x.evidence.join(' | ') : ''].filter(Boolean).join(' · '); // 화면 언어에 맞춰 tasks.js 가 머리말을 바꿔 보여 준다
     await env.DB.prepare(`INSERT INTO tasks (id,campId,title,ownerName,ownerSuggestion,dueDate,status,priority,notes,sourceKey,meetingId,agendaItemId,createdAt,updatedAt,createdBy) VALUES (?1,?2,?3,'',?4,NULL,'Not Started','Medium',?5,?6,?7,?8,?9,?9,?10)`)
       .bind(uuid(), m.campId, x.title, x.ownerMentioned || '', text(note, 1000), key, m.id, x.sectionIndex != null ? secMap.get(x.sectionIndex) || null : null, now, s.email).run(); counts.tasks++;
   }

@@ -58,7 +58,6 @@ import PageHero from '../../components/PageHero.astro';
   .mt-btn.ghost { background: #fff; color: var(--mt-navy); border-color: #b9c7ce; }
   .mt-btn.ghost:hover { background: var(--mt-soft); }
   .mt-btn[disabled] { opacity: .6; cursor: default; }
-  .mt-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
   /* 신청 창 */
   .mt-overlay { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(11,36,48,.62); }
@@ -188,7 +187,6 @@ import PageHero from '../../components/PageHero.astro';
         <div class="mt-actions">
           <button type="button" class="mt-btn ghost" id="mtCancel"><span class="wl-ko">취소</span><span class="wl-en">Cancel</span></button>
           <button type="submit" class="mt-btn" id="mtSubmit">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 13h10"/></svg>
             <span class="wl-ko">내려받기</span><span class="wl-en">Download</span>
           </button>
         </div>
@@ -244,7 +242,7 @@ import PageHero from '../../components/PageHero.astro';
       var files = g.files.map(function (f, fi) {
         var meta = [f.ext ? '<span class="mt-tag">' + esc(f.ext.toUpperCase()) + '</span>' : '', sizeText(f.size), dateText(f.updatedAt)].filter(Boolean).join(' ');
         return '<li class="mt-file"><span class="mt-file-info"><span class="mt-file-name">' + esc(f.fileName) + '</span><span class="mt-file-meta">' + meta + '</span></span>'
-          + '<button type="button" class="mt-btn" data-g="' + gi + '" data-f="' + fi + '"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 13h10"/></svg><span class="wl-ko">내려받기</span><span class="wl-en">Download</span></button></li>';
+          + '<button type="button" class="mt-btn" data-g="' + gi + '" data-f="' + fi + '"><span class="wl-ko">내려받기</span><span class="wl-en">Download</span></button></li>';
       }).join('');
       return '<section class="mt-group' + (thumb ? '' : ' no-thumb') + '">' + thumb + '<div><h2 class="mt-title"><span class="wl-ko">' + esc(g.title) + '</span><span class="wl-en">' + esc(titleEn) + '</span></h2>'
         + '<ul class="mt-files">' + files + '</ul></div></section>';

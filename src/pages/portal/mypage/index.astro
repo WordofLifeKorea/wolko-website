@@ -161,7 +161,7 @@ const team = (await getCollection('team'))
         <div class="ex-card mp-profile">
           ${p?.photo ? `<img class="mp-photo" src="${esc(p.photo)}" alt="">` : ''}
           <div class="mp-profile-main"><h2>${esc(teamName(slug))}</h2><p class="mp-lead" style="margin:4px 0 14px">${esc(t('profileLead'))}</p>
-          <div class="mp-actions"><a class="ex-btn" href="/team/${esc(slug)}/" target="_blank" rel="noopener">${t('btnView')} ↗</a><button class="ex-btn primary" data-tab="edit">${t('btnEdit')}</button></div></div>
+          <div class="mp-actions"><a class="ex-btn" href="/team/${esc(slug)}/" target="_blank" rel="noopener">${t('btnView')}</a><button class="ex-btn primary" data-tab="edit">${t('btnEdit')}</button></div></div>
         </div>
         <div class="ex-card"><h2>${esc(t('nlTitle'))}</h2><p class="mp-lead" style="margin:4px 0 14px">${esc(t('nlLead'))}</p>
           <div class="mp-field"><input class="ex-input" id="pgUrl" type="url" inputmode="url" value="${esc(d.url)}" placeholder="${esc(t('pgPh'))}"></div>

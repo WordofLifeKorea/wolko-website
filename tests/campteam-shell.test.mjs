@@ -14,13 +14,16 @@ test('/me 는 위쪽 머리글에 보일 이름(팀 명단의 이름)을 돌려�
   assert.equal(viewer.name, '테스트 조회');
 });
 
-test('왼쪽 메뉴: 캠프 준비 항목이 있고, 모든 메뉴 항목에 마우스 설명 키가 있다', () => {
+test('왼쪽 메뉴: 캠프 준비는 「캠프」 안 탭으로 있고, 모든 메뉴 항목에 마우스 설명 키가 있다', () => {
   const layout = read('src/layouts/CampTeamLayout.astro'), shell = read('public/portal/campteam/shell.js');
-  assert.match(layout, /href: '\/portal\/campteam\/prep\/', t: 'navPrep'/);
+  assert.match(layout, /\['prep', '\/portal\/campteam\/prep\/', 'navPrep'\]/);
+  assert.match(layout, /\['library', '\/portal\/campteam\/library\/', 'navLibrary'\]/);
+  assert.match(layout, /\['resources', '\/portal\/campteam\/resources\/', 'navResources'\]/);
   const keys = [...layout.matchAll(/tip: '(tip\w+)'/g)].map((m) => m[1]).concat([...layout.matchAll(/data-tip="(tip\w+)"/g)].map((m) => m[1]));
-  assert.ok(keys.length >= 14, '메뉴 항목마다 설명 키가 있어야 한다: ' + keys.length);
+  assert.ok(keys.length >= 11, '메뉴 항목마다 설명 키가 있어야 한다: ' + keys.length);
   for (const k of keys) { assert.ok(shell.includes(k + ':'), k + ' 한국어/영어 문구가 shell.js 에 있어야 한다'); assert.equal(shell.split(k + ':').length - 1, 2, k + ' 는 ko·en 두 번'); }
   assert.ok(read('public/portal/campteam/campteam.js').includes("'/portal/campteam/prep/': 'camps'"), '캠프 준비 메뉴는 캠프 보기 권한이 없으면 숨긴다');
+  assert.ok(read('public/portal/campteam/campteam.js').includes(".ct-subtabs a[href]"), '묶인 화면 탭도 같은 권한 규칙으로 숨긴다');
 });
 
 test('위쪽 머리글: 계정·언어·로그아웃이 있고, 컴퓨터 화면에서는 왼쪽 아래 칸을 숨긴다', () => {

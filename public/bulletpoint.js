@@ -257,7 +257,7 @@
   }
 
   function renderService(svc) {
-    let html = `<div class="bp-head">${btn('back', `‹ ${t('back')}`)}<div class="bp-actions">${btn('copy-link', t('copyLink'))}${btn('history', t('history'), `data-kind="service" data-id="${esc(svc.id)}"`)}</div></div>
+    let html = `<div class="bp-head">${btn('back', t('back'))}<div class="bp-actions">${btn('copy-link', t('copyLink'))}${btn('history', t('history'), `data-kind="service" data-id="${esc(svc.id)}"`)}</div></div>
       <div class="bp-card"><div class="bp-two">
         <label class="bp-field"><span>${esc(t('name'))}</span><input data-f="svc-name" value="${esc(svc.name)}"></label>
         <label class="bp-field"><span>${esc(t('date'))}</span><input type="date" data-f="svc-date" value="${esc(svc.date)}"></label></div>`;
@@ -314,7 +314,7 @@
   }
 
   function renderSong(song) {
-    return `<div class="bp-head">${btn('back', `‹ ${t('back')}`)}<div class="bp-actions">${btn('history', t('history'), `data-kind="song" data-id="${esc(song.id)}"`)}</div></div>
+    return `<div class="bp-head">${btn('back', t('back'))}<div class="bp-actions">${btn('history', t('history'), `data-kind="song" data-id="${esc(song.id)}"`)}</div></div>
       <div class="bp-card"><div class="bp-two">
         <label class="bp-field"><span>${esc(t('titleKo'))}</span><input data-f="song-ko" value="${esc(song.title.ko || '')}"></label>
         <label class="bp-field"><span>${esc(t('titleEn'))}</span><input data-f="song-en" value="${esc(song.title.en || '')}"></label></div>

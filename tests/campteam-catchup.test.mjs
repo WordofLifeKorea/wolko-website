@@ -33,9 +33,9 @@ test('3일 만에 오면 그 사이 다른 사람이 한 일을 센다 — 내�
 test('금액(제한) 파일은 개수에도 제목에도 나오지 않는다 · 바뀐 게 없으면 조용히 닫는다 · 조회 전용은 쓸 수 없다', async () => {
   const e = makeEnv(fakeD1(), {}), f = e.DB.sqlite.prepare('SELECT id FROM files WHERE restricted = 1 AND deletedAt IS NULL LIMIT 1').get();
   assert.ok(f, '시험용 금액 파일이 있어야 한다');
-  setLast(e, U.view, ago(72)); setLast(e, U.mem, ago(72)); log(e, U.dir, 'upload', 'file', f.id, ago(5));
+  setLast(e, U.view, ago(72)); setLast(e, U.tre, ago(72)); log(e, U.dir, 'upload', 'file', f.id, ago(5));
   assert.equal((await get(e, U.view)).show, false, '금액 권한이 없는 사람: 금액 파일만 바뀌었으면 바뀐 게 없는 것으로 본다(개수에도 안 센다)');
-  const d = await get(e, U.mem); assert.equal(d.show, true, '금액 권한이 있는 사람에게는 보인다'); assert.equal(d.counts.filesNew, 1);
+  const d = await get(e, U.tre); assert.equal(d.show, true, '금액 권한이 있는 사람에게는 보인다'); assert.equal(d.counts.filesNew, 1);
   setLast(e, U.out, ago(72)); log(e, U.dir, 'create', 'task', 'z', ago(5));
   assert.equal((await get(e, U.out)).show, false, '명단 밖');
 });

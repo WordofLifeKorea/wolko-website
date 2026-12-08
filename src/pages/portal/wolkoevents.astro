@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=18">
   <link rel="stylesheet" href="/wolko-ui.css?v=6">
-  <link rel="stylesheet" href="/wolkoevents.css?v=12">
+  <link rel="stylesheet" href="/wolkoevents.css?v=13">
   <link rel="stylesheet" href="/wolko-layout.css?v=17">
   <link rel="stylesheet" href="/wolko-site.css?v=13">
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
@@ -71,7 +71,7 @@
         <div>
           <h2 class="events-list-title" data-t="rsvpTitle">참석 신청 목록</h2>
           <p class="events-list-count" id="rsvpTableCount" aria-live="polite"></p>
-          <a class="events-invitation" id="eventInvite" href="/rsvp/thanksgiving/" target="_blank" rel="noopener" hidden><span data-t="viewInvitation">초대장 보기</span><span aria-hidden="true">↗</span></a>
+          <a class="events-invitation" id="eventInvite" href="/rsvp/thanksgiving/" target="_blank" rel="noopener" hidden><span data-t="viewInvitation">초대장 보기</span></a>
         </div>
         <div class="events-actions">
           <label class="events-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="rsvpSearch" type="search" placeholder="이름, 연락처, 메모 검색" aria-label="신청자 검색"></label>
@@ -82,9 +82,6 @@
           </button>
           <button type="button" class="events-manage" id="rsvpManageBtn" aria-pressed="false" hidden>관리</button>
           <button type="button" class="btn-csv events-export" onclick="downloadRsvpCsv()">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <path d="M7 1v8M4 6l3 3 3-3M2 11h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
             <span data-t="csvDownload">CSV 다운로드</span>
           </button>
         </div>

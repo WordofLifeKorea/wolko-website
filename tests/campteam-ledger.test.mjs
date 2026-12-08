@@ -22,7 +22,8 @@ test('장부 권한: 월코 재정(조회 전용)은 보기만, 일반 팀원도
   for (const [n, mod, qs] of GET) {
     assert.equal((await call(mod, 'onRequestGet', env, null, { qs })).status, 401, n);
     assert.equal((await call(mod, 'onRequestGet', env, U.view, { qs })).status, 403, n + ' 명단에 없음');
-    for (const who of [U.tre, U.mem, U.fin, U.dir, U.admin]) assert.equal((await call(mod, 'onRequestGet', env, who, { qs })).status, 200, n);
+    assert.equal((await call(mod, 'onRequestGet', env, U.mem, { qs })).status, 403, n + ' 일반 팀원');
+    for (const who of [U.tre, U.fin, U.dir, U.admin]) assert.equal((await call(mod, 'onRequestGet', env, who, { qs })).status, 200, n);
   }
   const body = { periodId: P1, entryDate: '2027-03-01', kind: 'expense', amount: '1000', category: '식비' };
   for (const who of [U.view, U.tre, U.mem]) {
@@ -235,7 +236,7 @@ test('휴지통: 지운 장부 거래를 복구할 수 있고(열린 기간만),
   assert.equal(env.DB.sqlite.prepare("SELECT state FROM ledger_expense_rows WHERE reportId='rX'").get().state, 'ignored', '지운 자동 반영 줄은 제외로 남는다(다시 들어오지 않는다)');
   assert.equal((await J(await t('onRequestGet', U.fin))).counts.ledger, 2);
   assert.equal((await J(await t('onRequestGet', U.fin, { qs: '?kind=ledger' }))).items.length, 2);
-  assert.equal((await t('onRequestGet', U.mem, { qs: '?kind=ledger' })).status, 200, '일반 팀원도 휴지통은 보지만');
+  assert.notEqual((await t('onRequestGet', U.mem, { qs: '?kind=ledger' })).status, 200, '일반 팀원은 장부 휴지통을 못 본다');
   assert.equal((await t('onRequestPost', U.mem, { body: { kind: 'ledger', id: 'le-03' } })).status, 403, '복구는 금액 쓰기 권한자만');
   assert.equal((await t('onRequestPost', U.tre, { body: { kind: 'ledger', id: 'le-03' } })).status, 403);
   assert.equal((await t('onRequestPost', U.fin, { body: { kind: 'ledger', id: 'le-03' } })).status, 200);
@@ -254,7 +255,8 @@ test('홈 요약의 장부 현황: 금액 조회 권한자에게만(명단 밖�
   const Home = await import('../functions/api/campteam/home.js');
   const env = mk(); env.DB.sqlite.prepare(`INSERT INTO ledger_expense_rows (reportId,rowIdx,state,reason,entryDate,amount,createdAt,updatedAt) VALUES ('rp',0,'pending','dup','2027-02-01',1,'x','x')`).run();
   const get = async (who) => J(await call(Home, 'onRequestGet', env, who));
-  for (const who of [U.mem, U.tre, U.fin, U.dir, U.admin]) { const h = await get(who); assert.equal(h.ledger.periodId, P1, who); assert.equal(h.ledger.balance, 1200000 + 2400000 + 500000 - 245000 - 3000000 - 600000); assert.equal(h.ledger.pendingExpense, 1); }
+  assert.equal('ledger' in (await get(U.mem)), false, '일반 팀원에게는 장부 현황 없음');
+  for (const who of [U.tre, U.fin, U.dir, U.admin]) { const h = await get(who); assert.equal(h.ledger.periodId, P1, who); assert.equal(h.ledger.balance, 1200000 + 2400000 + 500000 - 245000 - 3000000 - 600000); assert.equal(h.ledger.pendingExpense, 1); }
   const v = await get(U.view); assert.equal('ledger' in v, false); assert.equal('budget' in v, false);
 });
 

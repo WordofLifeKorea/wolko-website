@@ -9,7 +9,7 @@
  *  director    조회·작성·수정                       조회·작성·수정·기간 마감  (캠프팀 디렉터)
  *  finance     조회·작성·수정                       조회·작성·수정·기간 마감  (캠프 재정 담당 — 디렉터와 같은 권한. 송금·승인은 이 포털에 없음)
  *  treasurer   조회만                               조회만                    (월코 전체 재정 담당 — 확인용)
- *  member      조회·작성·수정                       조회만                    (일반 캠프팀 팀원)
+ *  member      조회·작성·수정                       조회 불가                 (일반 캠프팀 팀원 — 2026-12-05 Aiden 결정: 예산은 디렉터·재정·관리자만)
  *  (명단 없음) 조회만                               조회 불가                 (월코팀의 다른 사람에게는 금액이 아예 안 보인다)
  */
 import { parseHubSessionToken, portalSession, normalizeEmail } from './hubAccounts.js';
@@ -36,7 +36,7 @@ const GENERAL = ['tasks', 'calendar', 'meetings', 'files', 'camps'];
 export function roleAreas(campRole) {
   const r = campRole, money = r === 'admin' || r === 'director' || r === 'finance', editor = money || r === 'member', g = editor ? 'edit' : 'view';
   // 캠프팀 명단 밖의 월코 팀원: 캠프 목록과 "월코 팀 전체 공개" 파일만 (업무·회의는 캠프팀 내부용)
-  const m = money ? 'edit' : (r === 'treasurer' || r === 'member') ? 'view' : 'none';
+  const m = money ? 'edit' : r === 'treasurer' ? 'view' : 'none'; // 팀원(member)은 예산·장부를 보지 않는다 (필요하면 설정에서 사람별로 「보기」를 줄 수 있음)
   return { tasks: r ? g : 'none', calendar: r ? g : 'none', meetings: r ? g : 'none', files: g, camps: g, money: m, ledger: m, personal: money ? 'view' : 'none', notices: r ? 'edit' : 'none' };
 }
 /** 항목별 수준 → 코드 곳곳에서 쓰는 권한 묶음 */
@@ -72,7 +72,9 @@ const levelOf = (perms, area) => (perms && perms.areas && perms.areas[area]) || 
 export const canView = (perms, area) => RANK[levelOf(perms, area)] >= 1;
 export const canWrite = (perms, area) => levelOf(perms, area) === 'edit';
 /** 이 항목을 못 보면 돌려줄 403 응답(볼 수 있으면 null) */
-export const denyView = (perms, area, what = '이 내용') => (canView(perms, area) ? null : json({ error: `${what}을(를) 볼 권한이 없어요. 관리자에게 요청해 주세요.`, code: 'forbidden' }, 403));
+/** 받침에 맞는 목적격 조사(을/를). 한글로 끝나지 않으면(영문·숫자) 「을(를)」 */
+export const eulReul = (w) => { const c = String(w).trim().slice(-1).charCodeAt(0) - 0xac00; return c >= 0 && c <= 11171 ? (c % 28 ? '을' : '를') : '을(를)'; };
+export const denyView = (perms, area, what = '이 내용') => (canView(perms, area) ? null : json({ error: `${what}${eulReul(what)} 볼 권한이 없어요. 관리자에게 요청해 주세요.`, code: 'forbidden' }, 403));
 
 /** 파일을 만들고 고칠 수 있는지: 금액 자료(restricted)는 금액 권한, 그 밖에는 일반 작성 권한 */
 export const canWriteFile = (perms, restricted) => restricted ? perms.moneyWrite : canWrite(perms, 'files');

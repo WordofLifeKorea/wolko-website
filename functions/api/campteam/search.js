@@ -1,5 +1,5 @@
 import { campSession, json, needLogin, noDb, canView } from '../../lib/campteamAuth.js';
-import { text, likeOf } from '../../lib/campteamDb.js';
+import { notDraftTask, text, likeOf } from '../../lib/campteamDb.js';
 import { mapPortalItems, searchPortalItems } from './portal-files.js';
 
 /** 통합 검색: ?q=  업무 · 회의 · 회의 구역(안건별 논의) · 결정 · 파일 · 자료실 폴더 (금액 권한이 있으면 예산 항목도). 금액 자료 파일은 권한이 없으면 나오지 않는다. */
@@ -21,7 +21,7 @@ export async function onRequestGet({ env, request }) {
     return searchPortalItems(mapPortalItems(d, c), q).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 8);
   })().catch(() => []);
   const [tasks, meetings, sections, decisions, files, folders, portalFiles] = await Promise.all([
-    db.prepare(`SELECT k.id, k.title, k.titleKo, k.titleEn, k.status, k.dueDate, k.ownerName, c.nameKo AS campKo, c.nameEn AS campEn FROM tasks k LEFT JOIN camps c ON c.id = k.campId WHERE k.deletedAt IS NULL AND (k.title LIKE ?1 ${E} OR k.notes LIKE ?1 ${E} OR k.ownerName LIKE ?1 ${E}) ORDER BY k.updatedAt DESC LIMIT 8`).bind(l).all(),
+    db.prepare(`SELECT k.id, k.title, k.titleKo, k.titleEn, k.status, k.dueDate, k.ownerName, c.nameKo AS campKo, c.nameEn AS campEn FROM tasks k LEFT JOIN camps c ON c.id = k.campId WHERE k.deletedAt IS NULL AND ${notDraftTask('k')} AND (k.title LIKE ?1 ${E} OR k.notes LIKE ?1 ${E} OR k.ownerName LIKE ?1 ${E}) ORDER BY k.updatedAt DESC LIMIT 8`).bind(l).all(),
     db.prepare(`SELECT id, title, titleEn, meetDate, purpose FROM meetings WHERE deletedAt IS NULL AND (title LIKE ?1 ${E} OR titleEn LIKE ?1 ${E} OR purpose LIKE ?1 ${E} OR purposeEn LIKE ?1 ${E} OR summaryKo LIKE ?1 ${E} OR summaryEn LIKE ?1 ${E} OR attendees LIKE ?1 ${E}) ORDER BY meetDate DESC LIMIT 8`).bind(l).all(),
     db.prepare(`SELECT a.id, a.meetingId, a.topic, a.titleEn, a.nextMeeting, m.meetDate, m.title AS meetingTitle FROM agenda_items a JOIN meetings m ON m.id = a.meetingId WHERE a.deletedAt IS NULL AND m.deletedAt IS NULL AND (a.topic LIKE ?1 ${E} OR a.titleEn LIKE ?1 ${E} OR a.bodyKo LIKE ?1 ${E} OR a.bodyEn LIKE ?1 ${E}) ORDER BY m.meetDate DESC LIMIT 8`).bind(l).all(),
     db.prepare(`SELECT d.id, d.meetingId, d.kind, d.state, d.textKo, d.textEn, d.decidedDate FROM decisions d WHERE d.deletedAt IS NULL AND (d.textKo LIKE ?1 ${E} OR d.textEn LIKE ?1 ${E}) ORDER BY d.decidedDate DESC LIMIT 8`).bind(l).all(),

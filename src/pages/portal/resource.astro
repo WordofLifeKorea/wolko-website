@@ -41,7 +41,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=18">
   <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
-  <link rel="stylesheet" href="/portal.css?v=70">
+  <link rel="stylesheet" href="/portal.css?v=71">
   <script is:inline src="/pdf-continuous.js?v=3"></script>
   <link rel="stylesheet" href="/resource-login.css?v=1">
   <link rel="stylesheet" href="/resource-modal.css?v=3">
@@ -340,7 +340,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
         downloadFile: '다운로드', fileDownloadFailed: '파일을 내려받지 못했습니다.', downloadFolder: n => `다운로드 (파일 ${n}개)`,
         unfiledLabel: '미분류', originalLabel: '원본', revisedLabel: '번역본',
         folderNamePh: '레슨 이름 (예: 레슨 1)', addFolder: '+ 폴더 추가', deleteFolder: '폴더 삭제',
-        backToFolders: '← 목록', renameFolder: '폴더 이름 변경', renameFolderPrompt: '새 폴더 이름을 입력하세요',
+        backToFolders: '목록', renameFolder: '폴더 이름 변경', renameFolderPrompt: '새 폴더 이름을 입력하세요',
         fileCount: n => `파일 ${n}개`,
         folderDeleteConfirm: '이 폴더를 삭제할까요? 안의 파일은 미분류로 이동합니다.',
         folderDeletePasswordPrompt: '삭제를 확인하려면 내 계정 비밀번호를 입력하세요',
@@ -365,13 +365,13 @@ const pyeongtaekMissionaries = (await getCollection('team'))
         statusOpen: '미해결', statusResolved: '해결됨',
         noteDeleteConfirm: '이 노트를 삭제할까요? (휴지통에서 10일간 복원할 수 있습니다)', noteSaveFailed: '노트를 저장하지 못했습니다.', noteDeleteFailed: '노트를 삭제하지 못했습니다.', noteUpdateFailed: '노트를 수정하지 못했습니다.',
         noteDeletedToast: '노트를 휴지통으로 옮겼습니다.',
-        trashLabel: '휴지통', backToNotes: '← 노트 목록', trashEmpty: '휴지통이 비어 있습니다.', noteRestore: '복원',
+        trashLabel: '휴지통', backToNotes: '노트 목록', trashEmpty: '휴지통이 비어 있습니다.', noteRestore: '복원',
         reviewLabel: (done, total) => `검토 완료 확인 (${done}/${total})`, reviewStageNote: n => `노트를 남긴 사람 ${n}명 · 2명이면 검토 완료`, reviewUpdateFailed: '검토 완료 확인을 저장하지 못했습니다.', reviewEmpty: '평택센터 선교사 명단을 불러오지 못했습니다.',
         trashExpiresIn: n => n <= 0 ? '오늘 완전히 삭제됩니다' : `${n}일 후 완전히 삭제됩니다`,
         noteRestoredToast: '노트를 복원했습니다.', noteRestoreFailed: '노트를 복원하지 못했습니다.',
         noteComment: '의견 추가', commentsLabel: n => `추가 의견 ${n}개`, commentPlaceholder: '이 노트에 대한 의견을 입력해 주세요', commentSave: '등록', commentDelete: '삭제',
         commentDeleteConfirm: '이 의견을 삭제할까요?', commentSaveFailed: '의견을 등록하지 못했습니다.', commentDeleteFailed: '의견을 삭제하지 못했습니다.', commentDeletedToast: '의견을 삭제했습니다.',
-        openInNewTab: '새 탭에서 열기', cannotPreviewInline: '이 파일 형식은 바로 미리보기를 지원하지 않아요.',
+        openInNewTab: '새 탭에서 열기', newTabShort: '새 탭', cannotPreviewInline: '이 파일 형식은 바로 미리보기를 지원하지 않아요.',
         pageOf: (n, total) => `${n} / ${total}`, notePageLabel: n => `${n}페이지`, loadingFile: '불러오는 중...', pdfLoadFailed: 'PDF를 불러오지 못했습니다.', zoomReset: '눌러서 100%(화면 폭 맞춤)로',
         docxSaving: '자동 저장 · 세션별 버전 기록', docxViewOnly: '읽기 전용', docxVersions: '수정 이력', docxVersionsHint: '문서에는 최종 내용만 남기고 원본과 최근 수정본 10개를 별도로 보관합니다',
         docxVersionEmpty: '원본 외에 저장된 편집 버전이 아직 없습니다.', docxVersionOpen: '열기', docxVersionCompare: '현재본과 비교', docxVersionRestore: '복원',
@@ -401,7 +401,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
         downloadFile: 'Download', fileDownloadFailed: 'Could not download the file.', downloadFolder: n => `Download (${n} file${n === 1 ? '' : 's'})`,
         unfiledLabel: 'Unfiled', originalLabel: 'Original', revisedLabel: 'Translated',
         folderNamePh: 'Folder name (e.g. Lesson 1)', addFolder: '+ Add Folder', deleteFolder: 'Delete Folder',
-        backToFolders: '← Back', renameFolder: 'Rename Folder', renameFolderPrompt: 'Enter a new folder name',
+        backToFolders: 'Back', renameFolder: 'Rename Folder', renameFolderPrompt: 'Enter a new folder name',
         fileCount: n => `${n} file${n === 1 ? '' : 's'}`,
         folderDeleteConfirm: 'Delete this folder? Files inside will move to Unfiled.',
         folderDeletePasswordPrompt: 'Enter your account password to confirm deletion',
@@ -426,13 +426,13 @@ const pyeongtaekMissionaries = (await getCollection('team'))
         statusOpen: 'Open', statusResolved: 'Resolved',
         noteDeleteConfirm: 'Delete this note? (Recoverable from Trash for 10 days)', noteSaveFailed: 'Could not save the note.', noteDeleteFailed: 'Could not delete the note.', noteUpdateFailed: 'Could not update the note.',
         noteDeletedToast: 'Note moved to Trash.',
-        trashLabel: 'Trash', backToNotes: '← Notes', trashEmpty: 'Trash is empty.', noteRestore: 'Restore',
+        trashLabel: 'Trash', backToNotes: 'Notes', trashEmpty: 'Trash is empty.', noteRestore: 'Restore',
         reviewLabel: (done, total) => `Review sign-off (${done}/${total})`, reviewStageNote: n => `${n} people left notes · review complete at 2`, reviewUpdateFailed: 'Could not save the review sign-off.', reviewEmpty: 'Could not load the Pyeongtaek missionary roster.',
         trashExpiresIn: n => n <= 0 ? 'Permanently deleted today' : `Permanently deleted in ${n} day${n === 1 ? '' : 's'}`,
         noteRestoredToast: 'Note restored.', noteRestoreFailed: 'Could not restore the note.',
         noteComment: 'Add comment', commentsLabel: n => `${n} comment${n === 1 ? '' : 's'}`, commentPlaceholder: 'Add your thoughts about this note', commentSave: 'Post', commentDelete: 'Delete',
         commentDeleteConfirm: 'Delete this comment?', commentSaveFailed: 'Could not post the comment.', commentDeleteFailed: 'Could not delete the comment.', commentDeletedToast: 'Comment deleted.',
-        openInNewTab: 'Open in new tab', cannotPreviewInline: "This file type can't be previewed inline.",
+        openInNewTab: 'Open in new tab', newTabShort: 'New tab', cannotPreviewInline: "This file type can't be previewed inline.",
         pageOf: (n, total) => `${n} / ${total}`, notePageLabel: n => `Page ${n}`, loadingFile: 'Loading...', pdfLoadFailed: 'Could not load the PDF.', zoomReset: 'Click to reset to 100% (fit width)',
         docxSaving: 'Autosave · session history', docxViewOnly: 'View only', docxVersions: 'Edit history', docxVersionsHint: 'Only final content remains in the document; the original and 10 latest edited versions are stored separately',
         docxVersionEmpty: 'There are no saved edit versions beyond the preserved original yet.', docxVersionOpen: 'Open', docxVersionCompare: 'Compare to current', docxVersionRestore: 'Restore',
@@ -674,7 +674,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
       const openNotes = (currentItem.annotations || []).filter(a => a.fileId === meta.id && a.status === 'open' && !a.deletedAt).length;
       const noteBadge = openNotes ? `<span class="file-tile-note-badge">${openNotes}</span>` : '';
       return `<div class="file-tile" data-context-file="${meta.id}">
-        <button type="button" class="file-tile-newtab" onclick="event.stopPropagation();openInNewTab('${meta.id}')" title="${esc(t('openInNewTab'))}" aria-label="${esc(t('openInNewTab'))}">↗</button>
+        <button type="button" class="file-tile-newtab" onclick="event.stopPropagation();openInNewTab('${meta.id}')" title="${esc(t('openInNewTab'))}" aria-label="${esc(t('openInNewTab'))}">${esc(t('newTabShort'))}</button>
         <button type="button" class="file-tile-preview" onclick="previewFile('${meta.id}')" title="${esc(t('previewFile'))}">
           ${noteBadge}
           ${fileIconHtml(meta.fileName)}
@@ -718,7 +718,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
           <td class="file-details-size">${humanFileSize(meta.fileSize)}</td>
           <td class="file-details-kind">${esc(kind)}</td>
           <td class="file-details-date" title="${esc(meta.uploadedByName || meta.uploadedBy || '')}"><span>${esc(date)}</span> <span class="file-details-time">${esc(time)}</span></td>
-          <td class="file-details-newtab"><button type="button" onclick="event.stopPropagation();openInNewTab('${meta.id}')" title="${esc(t('openInNewTab'))}" aria-label="${esc(t('openInNewTab'))}">↗</button></td>
+          <td class="file-details-newtab"><button type="button" onclick="event.stopPropagation();openInNewTab('${meta.id}')" title="${esc(t('openInNewTab'))}" aria-label="${esc(t('openInNewTab'))}">${esc(t('newTabShort'))}</button></td>
         </tr>`;
       }).join('');
       const addRow = canUpload ? `<label class="file-details-add"><input type="file" multiple data-folder-id="${folderId}" data-category="${category || ''}" onchange="handleFileUploadEvent(this)"><span aria-hidden="true">+</span>${esc(t('addFile'))}</label>` : '';

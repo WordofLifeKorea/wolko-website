@@ -494,6 +494,10 @@ export async function onRequestPost(context) {
     if (typeof campId !== 'string' || !campId || !name?.trim() || !phone?.trim()) {
       return Response.json({ error: '필수 항목을 모두 입력해주세요.' }, { status: 400, headers: CORS });
     }
+    // 신청 유형은 개인 · 단체 둘뿐이다 — 다른 값은 개인으로 저장되면서 성별 · 생년월일 · 성별 정원 검사를 건너뛰므로 받지 않는다
+    if (registrationType !== 'individual' && registrationType !== 'group') {
+      return Response.json({ error: '신청 유형(개인 · 단체)을 다시 선택해 주세요.', code: 'bad-registration-type' }, { status: 400, headers: CORS });
+    }
     // 정원은 서버가 캠프 일정(camp_schedules)에서 정한다 — 요청 본문의 capacity 는 쓰지 않는다(lib/campCapacity.js)
     const capacityLookup = await campCapacityFor(env, request, campId);
     if (!capacityLookup.ok) {
@@ -519,7 +523,7 @@ export async function onRequestPost(context) {
 
     // 개인 신청의 '특이사항'은 건강 상태 · 알레르기 · 복용약을 적으라고 안내하는 칸이라 민감정보다 — 글을 적었으면 별도 동의가 있어야 한다.
     // (개인정보 동의와 따로 받는다. 칸을 비우면 동의는 필요 없다.)
-    const sensitiveNotes = registrationType !== 'group' && !!String(notes ?? '').trim();   // 단체가 아니면 모두 개인 신청으로 저장되므로 알 수 없는 유형으로 피하지 못하게
+    const sensitiveNotes = registrationType === 'individual' && !!String(notes ?? '').trim();   // 개인 신청만(신청 유형은 위에서 개인 · 단체로 걸렀다)
     if (sensitiveNotes && sensitiveConsent !== true) {
       return Response.json({ error: '특이사항에 적은 내용(건강·알레르기·복용약 등)의 수집·이용에 별도로 동의해 주세요. 화면을 새로고침하면 동의 칸이 보입니다. 동의하지 않으시면 특이사항 칸을 비워 주세요.', code: 'sensitive-consent-required' }, { status: 400, headers: CORS });
     }
@@ -624,7 +628,9 @@ export async function onRequestPost(context) {
       }, { status: 409, headers: CORS });
     }
 
-    if (currentSubs + spotsForCapacity > campCapacity + WAITLIST_SIZE) {
+    // 명단 추후 제출 단체는 0명으로 세므로, 정원과 예비가 이미 모두 찼으면 따로 마감 처리한다(0명이라 위 셈을 늘 통과하던 문제)
+    const waitlistFull = currentSubs >= campCapacity + WAITLIST_SIZE;
+    if (currentSubs + spotsForCapacity > campCapacity + WAITLIST_SIZE || (deferParticipantDetails && waitlistFull)) {
       return Response.json({
         error: '신청이 마감되었습니다. 정원과 예비 인원이 모두 찼습니다.',
       }, { status: 409, headers: CORS });
@@ -656,10 +662,15 @@ export async function onRequestPost(context) {
     const isWaitlist = genderCap
       ? ((spotsMForCapacity > 0 && curSubsMale >= genderCap.male) || (spotsFForCapacity > 0 && curSubsFemale >= genderCap.female))
       : currentSubs >= campCapacity;
+    // 예비 번호: 인원으로 센 자리 순번. 단, 이미 준 번호는 다시 주지 않는다 — 명단 추후 제출 단체는 0명으로 세서
+    // 인원 순번이 그대로라 다음 신청자가 같은 번호를 받았다. 마지막으로 준 번호를 캠프(성별 정원 캠프는 성별)마다 남겨 둔다.
+    const waitlistLastKey = !isWaitlist ? null
+      : `camp:${campId}:waitlist:last` + (genderCap ? (spotsMForCapacity > 0 ? ':male' : ':female') : '');
+    const lastWaitlistNumber = waitlistLastKey ? (parseInt(await env.CAMP_KV.get(waitlistLastKey) || '0', 10) || 0) : 0;
     const waitlistNumber = !isWaitlist ? null
-      : genderCap
+      : Math.max(lastWaitlistNumber + 1, genderCap
         ? (spotsMForCapacity > 0 ? curSubsMale - genderCap.male + 1 : curSubsFemale - genderCap.female + 1)
-        : (currentSubs - campCapacity + 1);
+        : (currentSubs - campCapacity + 1));
 
     const windowState = registrationState(campId);
     if (windowState.state !== 'none' && windowState.state !== 'open') {
@@ -781,6 +792,7 @@ export async function onRequestPost(context) {
       env.CAMP_KV.put(subKey, String(currentSubs + spotsForCapacity)),
       spotsMForCapacity > 0 ? env.CAMP_KV.put(subKeyM, String(curSubsM + spotsMForCapacity)) : Promise.resolve(),
       spotsFForCapacity > 0 ? env.CAMP_KV.put(subKeyF, String(curSubsF + spotsFForCapacity)) : Promise.resolve(),
+      waitlistLastKey ? env.CAMP_KV.put(waitlistLastKey, String(waitlistNumber)) : Promise.resolve(),
     ]);
 
     // KV 저장 완료 후 이메일·시트·SMS는 백그라운드에서 실행 (응답 속도에 영향 없음)

@@ -29,7 +29,7 @@ test('홈: 창 폭이 바뀌면 넓은/좁은 화면 모양을 다시 그리고,
 
 test('업무·회의록·보관함·자료·자료실 위쪽 메뉴는 밑줄 탭이다', () => {
   for (const n of ['tasks', 'meetings']) assert.ok(page(n).includes('<div class="tabs utabs" id="tabs">'), n);
-  assert.ok(page('trash').includes('class="tabs utabs" id="trTabs"'));
+  assert.ok(page('trash').includes('id="trTabs"'), '휴지통은 탭 대신 「종류」 칸 하나 (2026-12-05 C2)');
   assert.ok(page('library').includes('class="tabs utabs" id="libTabs"'));
   assert.ok(page('files').includes('class="tabs utabs viewbar" id="viewBar"'));
   const css = read('public/portal/campteam/campteam.css');
