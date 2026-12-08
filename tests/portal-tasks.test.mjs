@@ -61,7 +61,7 @@ test('업무관리: 포탈 메뉴 · 첫 화면 · 페이지가 연결돼 있다
   assert.match(rail, /'\/portal\/tasks': '<rect/, '메뉴 그림(ART)이 있어야 toolIcon 이 그린다');
   const hub = readFileSync(new URL('../src/pages/portal.astro', import.meta.url), 'utf8');
   assert.match(hub, /href: '\/portal\/tasks'[^}]*icon: 'branches'/);
-  assert.match(hub, /branches: '<circle/);
+  assert.match(hub, /branches: '<path d="M10 5a2 2 0 1 0 4 0/, '업무관리 메뉴 아이콘은 Tabler hierarchy');
   const page = readFileSync(new URL('../src/pages/portal/tasks/index.astro', import.meta.url), 'utf8');
   assert.match(page, /\/tasks\.js\?v=\d+/);
   assert.match(page, /\/tasks\.css\?v=\d+/);
