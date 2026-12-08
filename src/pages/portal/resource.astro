@@ -1099,7 +1099,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
     // 보기 창 도구 줄 아이콘은 직접 그리지 않고 무료 아이콘 모음 Tabler Icons(v3.56.0, © Paweł Kuna, MIT 허가서)의
     // 외곽선 아이콘을 그대로 옮겨 쓴다. 허가서 전문: third_party/tabler-icons/LICENSE
     // 새 아이콘이 필요하면 https://tabler.io/icons 에서 같은 모음의 outline 아이콘을 골라 여기에 더한다.
-    // 단추·링크에는 화살표 아이콘을 쓰지 않는다(AGENTS.md) — 그래서 '새 탭에서 열기'는 ↗ 대신 창 + 표시(browser-plus)다.
+    // 단추·링크에는 화살표 아이콘을 쓰지 않는다(AGENTS.md) — 그래서 '새 탭에서 열기'는 ↗ 대신 창 모양(app-window)이다. 옆의 시간 노트(시계 +)와 헷갈리지 않게 + 없는 창을 골랐다.
     const TABLER_ICONS = {
       'arrow-autofit-width': '<path d="M4 12v-6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v6"/><path d="M10 18h-7"/><path d="M21 18h-7"/><path d="M6 15l-3 3l3 3"/><path d="M18 15l3 3l-3 3"/>',
       'arrow-autofit-height': '<path d="M12 20h-6a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h6"/><path d="M18 14v7"/><path d="M18 3v7"/><path d="M15 18l3 3l3 -3"/><path d="M15 6l3 -3l3 3"/>',
@@ -1108,12 +1108,12 @@ const pyeongtaekMissionaries = (await getCollection('team'))
       'plus': '<path d="M12 5l0 14"/><path d="M5 12l14 0"/>',
       'chevron-left': '<path d="M15 6l-6 6l6 6"/>',
       'chevron-right': '<path d="M9 6l6 6l-6 6"/>',
-      'browser-plus': '<path d="M4 8h16"/><path d="M12 20h-6a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v6"/><path d="M8 4v4"/><path d="M16 19h6"/><path d="M19 16v6"/>',
+      'app-window': '<path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10"/><path d="M6 8h.01"/><path d="M9 8h.01"/>',
       'clock-plus': '<path d="M20.984 12.535a9 9 0 1 0 -8.468 8.45"/><path d="M16 19h6"/><path d="M19 16v6"/><path d="M12 7v5l3 3"/>',
       'marquee-2': '<path d="M4 6v-1a1 1 0 0 1 1 -1h1m5 0h2m5 0h1a1 1 0 0 1 1 1v1m0 5v2m0 5v1a1 1 0 0 1 -1 1h-1m-5 0h-2m-5 0h-1a1 1 0 0 1 -1 -1v-1m0 -5v-2"/>',
     };
     function viewerToolbarIcon(kind) {
-      const name = kind === 'external' ? 'browser-plus' : kind === 'time' ? 'clock-plus' : 'marquee-2';
+      const name = kind === 'external' ? 'app-window' : kind === 'time' ? 'clock-plus' : 'marquee-2';
       return `<svg class="viewer-toolbar-icon" viewBox="0 0 24 24" aria-hidden="true">${TABLER_ICONS[name]}</svg>`;
     }
     function viewerNewTabLinkHtml() {
