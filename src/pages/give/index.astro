@@ -61,8 +61,9 @@ const PICK_FIRST = 6;
 // 계좌 후원 — 비어 있으면 계좌 묶음 자체가 화면에 나오지 않는다. 실제 후원 계좌를 받으면 그대로 채운다.
 // 모양: { bankKo: '농협', bankEn: 'NH Bank', number: '000-0000-0000-00', holderKo: '예금주 이름', holderEn: 'Account holder' }
 // number 는 화면에 보이는 그대로(하이픈 포함) 복사된다.
+// 임시: 농협 301-0393-0421-21 은 '다음 세대 사역자' 후원 계좌(2026 감사의 밤 후원서와 같음)다.
+// 일반 월코 후원 계좌를 받을 때까지 이 계좌를 보여 주고, 받으면 이 줄을 그 계좌로 바꾼다(2026-12-08 결정).
 const giveAccounts: { bankKo: string; bankEn: string; number: string; holderKo: string; holderEn: string }[] = [
-  // 2026 감사의 밤 브로셔와 같은 계좌(다음 세대를 섬기는 사역자 후원)
   { bankKo: '농협', bankEn: 'NH Bank', number: '301-0393-0421-21', holderKo: '(사) 한국생명의 말씀협회', holderEn: 'Word of Life Korea' },
 ];
 
@@ -151,8 +152,8 @@ const involve = [
             <span class="wl-en">Build the Ministry<br>Together</span>
           </h2>
           <p class="gv-lead">
-            <span class="wl-ko">월코 본부 사역과 제주 캠프 건축, 그리고 해외 선교를 위한 후원입니다.</span>
-            <span class="wl-en">Support WOLKO's headquarters ministry, Jeju camp expansion, and overseas missions.</span>
+            <span class="wl-ko">월코 사역을 위한 후원입니다.</span>
+            <span class="wl-en">Support WOLKO Ministries.</span>
           </p>
         </div>
 
