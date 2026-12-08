@@ -668,7 +668,7 @@
       '<div class="ol-list" id="olList">' + (html || (periodOn() && board.nodes.length
         ? '<div class="ol-empty">' + escapeHtml(periodLabel()) + L('에 드는 노드가 없어요. <button class="btn" type="button" id="olClearPeriod">전체 기간 보기</button></div>', ': no nodes in this period. <button class="btn" type="button" id="olClearPeriod">Show all dates</button></div>')
         : L('<div class="ol-empty">노드가 없어요. 아래 버튼으로 시작하세요.</div>', '<div class="ol-empty">No nodes yet. Start with the button below.</div>'))) + '</div>' +
-      L('<div class="row-btns" style="margin-top:10px"><button class="btn" type="button" id="olAdd">+ 맨 아래에 추가</button></div></div>', '<div class="row-btns" style="margin-top:10px"><button class="btn" type="button" id="olAdd">+ Add at the end</button></div></div>');
+      L('<div class="row-btns" style="margin-top:10px"><button class="btn" type="button" id="olAdd">맨 아래에 추가</button></div></div>', '<div class="row-btns" style="margin-top:10px"><button class="btn" type="button" id="olAdd">+ Add at the end</button></div></div>');
     if (focusId) focusRow(focusId, caret);
   }
   function caretOffset(el) {

@@ -12,9 +12,9 @@
       deniedTitle: '평택센터 멤버 전용이에요', deniedHelp: '이 스케줄은 평택센터 멤버만 사용할 수 있어요. 소속이 맞는데 이 안내가 보이면 관리자에게 문의해 주세요.',
       thisPeriod: '오늘로', manage: '칸 관리', manageDone: '관리 끝내기', timesBtn: '시간·인원',
       manageHint: '칸을 눌러 닫거나 열고, 정원을 바꾸고, 사람을 직접 배정해요. 아침 칸과 금요일 저녁~화요일 아침은 기본으로 닫혀 있어서, 필요한 날만 열어 주세요.',
-      note: n => `빈 자리의 “+ 신청”을 누르면 바로 신청돼요 · 내 이름을 다시 누르면 취소돼요 · 준비 1명(최대 2명) · 클린업 기본 ${n}명(최대 4명) · 화요일 점심 ~ 금요일 점심만 기본으로 열려 있고, 아침과 그 밖의 시간은 관리자가 열면 신청할 수 있어요.`,
+      note: n => `빈 자리의 “신청”을 누르면 바로 신청돼요 · 내 이름을 다시 누르면 취소돼요 · 준비 1명(최대 2명) · 클린업 기본 ${n}명(최대 4명) · 화요일 점심 ~ 금요일 점심만 기본으로 열려 있고, 아침과 그 밖의 시간은 관리자가 열면 신청할 수 있어요.`,
       noteMeals: m => `알림은 식사 1시간 전에 가요 (아침 ${m.am || '—'} · 점심 ${m.lunch || '—'} · 저녁 ${m.dinner || '—'})`,
-      week: n => n + '주차', signUp: '+ 신청', closedLabel: '닫힘', today: '오늘', full: '마감',
+      week: n => n + '주차', signUp: '신청', closedLabel: '닫힘', today: '오늘', full: '마감',
       am_prep: '아침 준비', am_clean: '아침 클린업', lunch_prep: '점심 준비', lunch_clean: '점심 클린업', dinner_prep: '저녁 준비', dinner_clean: '저녁 클린업',
       mealAm: '아침', mealLunch: '점심', mealDinner: '저녁', prepShort: '준비', cleanShort: '클린업',
       openAm: '아침 열기', closeAm: '아침 닫기', openDay: '하루 열기', closeDay: '하루 닫기',
@@ -36,9 +36,9 @@
       deniedTitle: 'Pyeongtaek Center members only', deniedHelp: 'This schedule is for Pyeongtaek Center members. If you belong here and still see this, please contact an admin.',
       thisPeriod: 'Today', manage: 'Manage slots', manageDone: 'Done', timesBtn: 'Times & size',
       manageHint: 'Tap a slot to close/open it, change its size, or assign people. Breakfast and Fri dinner – Tue breakfast are closed by default; open only the days you need.',
-      note: n => `Tap “+ Sign up” on an open spot · tap your own name to cancel · prep 1 (up to 2) · clean-up ${n} by default (up to 4) · Tue lunch – Fri lunch is open by default; breakfast and other times open when a manager opens them.`,
+      note: n => `Tap “Sign up” on an open spot · tap your own name to cancel · prep 1 (up to 2) · clean-up ${n} by default (up to 4) · Tue lunch – Fri lunch is open by default; breakfast and other times open when a manager opens them.`,
       noteMeals: m => `Reminders go out 1 hour before the meal (breakfast ${m.am || '—'} · lunch ${m.lunch || '—'} · dinner ${m.dinner || '—'})`,
-      week: n => 'Week ' + n, signUp: '+ Sign up', closedLabel: 'Closed', today: 'Today', full: 'Full',
+      week: n => 'Week ' + n, signUp: 'Sign up', closedLabel: 'Closed', today: 'Today', full: 'Full',
       am_prep: 'Breakfast prep', am_clean: 'Breakfast clean-up', lunch_prep: 'Lunch prep', lunch_clean: 'Lunch clean-up', dinner_prep: 'Dinner prep', dinner_clean: 'Dinner clean-up',
       mealAm: 'Breakfast', mealLunch: 'Lunch', mealDinner: 'Dinner', prepShort: 'Prep', cleanShort: 'Clean-up',
       openAm: 'Open breakfast', closeAm: 'Close breakfast', openDay: 'Open day', closeDay: 'Close day',
@@ -118,7 +118,7 @@
   const kindOf = slot => (slot.endsWith('_prep') ? 'prep' : 'clean');
   const capOf = (date, slot) => (state.caps && state.caps[`${date}:${slot}`]) || state.defaultCapacity[kindOf(slot)];
 
-  // 한 칸: 머리줄(라벨 · 인원 · 남은 자리가 있으면 "+ 신청") + 이름표(신청한 사람들). 관리 모드에서는 칸 전체가 버튼이다.
+  // 한 칸: 머리줄(라벨 · 인원 · 남은 자리가 있으면 "신청") + 이름표(신청한 사람들). 관리 모드에서는 칸 전체가 버튼이다.
   function slotCell(date, slot) {
     const people = peopleOf(date, slot);
     const cap = capOf(date, slot);
@@ -131,7 +131,7 @@
     if (managing) { cell.type = 'button'; cell.disabled = past; cell.addEventListener('click', () => openAssign(date, slot)); }
     const head = el('span', 'khead');
     head.append(el('span', 'lbl', t(slot.endsWith('_prep') ? 'prepShort' : 'cleanShort')));
-    // 인원 수와 "+ 신청"은 칸 머리줄 오른쪽에 — 빈 칸이 한 줄로 끝나고, 이름은 늘 머리줄 바로 아래에서 시작한다
+    // 인원 수와 "신청"은 칸 머리줄 오른쪽에 — 빈 칸이 한 줄로 끝나고, 이름은 늘 머리줄 바로 아래에서 시작한다
     if (!closed) {
       const meta = el('span', 'kmeta');
       meta.append(el('span', 'cnt' + (full ? ' full' : ''), full ? `${people.length}/${cap} ${t('full')}` : `${people.length}/${cap}`));
