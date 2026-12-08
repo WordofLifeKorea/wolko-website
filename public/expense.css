@@ -182,7 +182,7 @@ button, input, select, textarea { font-family: inherit; font-size: 14px; color: 
 .ex-row .ex-input:focus, .ex-row .ex-select:focus, .ex-row .ex-rate-input:focus { background: #f3f7f9; box-shadow: inset 0 -2px 0 var(--blue); }
 .ex-row .ex-select {
   appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 22px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%238fa8b5' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='5 8 14 8' fill='none' stroke='%238fa8b5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6 -6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 8px center;
 }
 .ex-row .ex-select:hover, .ex-row .ex-select:focus { background-color: #f3f7f9; }
@@ -1109,7 +1109,7 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 :root:root body .ex-wrap .ex-seg .ex-tab:hover { background: var(--ex-fill); color: var(--ex-ink); }
 :root:root body .ex-wrap .ex-seg .ex-tab.active { background: var(--ex-ink); color: #fff; }
 :root:root body .ex-wrap .ex-tab-new { height: 36px; margin: 0; padding: 0 16px 0 12px !important; border: 0 !important; border-radius: 8px !important; background: var(--ex-green); color: #fff; font-size: 14px !important; gap: 8px; box-shadow: none; transition: background-color .15s, transform .15s; }
-:root:root body .ex-wrap .ex-tab-new:not(.is-edit)::before { content: ''; width: 20px; height: 20px; margin: 0; border-radius: 50%; background: rgba(255,255,255,.22) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 5v10M5 10h10' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") center / 20px no-repeat; }
+:root:root body .ex-wrap .ex-tab-new:not(.is-edit)::before { content: ''; width: 20px; height: 20px; margin: 0; border-radius: 50%; background: rgba(255,255,255,.22) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5l0 14'/%3E%3Cpath d='M5 12l14 0'/%3E%3C/svg%3E") center / 20px no-repeat; }
 :root:root body .ex-wrap .ex-tab-new:hover { background: #128049; }
 :root:root body .ex-wrap .ex-tab-new.active { background: #128049; box-shadow: 0 0 0 4px rgba(23,151,90,.18); }
 :root:root body .ex-wrap .ex-tab .ex-badge { margin-left: 2px; }
@@ -1188,7 +1188,7 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 
 /* 비어 있을 때: 영수증 그림 + 안내 */
 :root:root body .ex-wrap .ex-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 56px 16px; border: 1px dashed #cbdbe2; border-radius: 18px; background: #fff; color: #5b7480; font-size: 14.5px; font-weight: 600; }
-:root:root body .ex-wrap .ex-empty::before { content: ''; width: 64px; height: 64px; border-radius: 18px; background: var(--ex-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M8 5h16v22l-2.7-2-2.6 2-2.7-2-2.6 2-2.7-2L8 27z' fill='%23fff' stroke='%23004f68' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M12 11h8M12 15h8M12 19h5' stroke='%237fb3c6' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") center / 36px no-repeat; }
+:root:root body .ex-wrap .ex-empty::before { content: ''; width: 64px; height: 64px; border-radius: 18px; background: var(--ex-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23004f68' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2m4 -14h6m-6 4h6m-2 4h2'/%3E%3C/svg%3E") center / 36px no-repeat; }
 
 /* 휴대폰 */
 @media (max-width: 640px) {

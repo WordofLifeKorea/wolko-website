@@ -3,7 +3,7 @@ const CACHE_NAME = 'wolko-portal-v3';
 const PRECACHE = [
   '/portal/',
   '/portal-manifest.json',
-  '/hub.css?v=16',
+  '/hub.css?v=17',
   '/images/portal-icon.svg',
   '/images/WOLKO Circle.png',
 ];
