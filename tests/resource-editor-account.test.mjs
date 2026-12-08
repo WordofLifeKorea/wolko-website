@@ -76,6 +76,9 @@ test('일반 멤버는 여전히 항목 · 폴더를 만들거나 파일을 바�
   assert.equal((await call(createItem, e, member, { body: { item: { title: 'New' } } })).status, 403);
   assert.equal((await call(addFolder, e, member, { body: { id: 'r1', name: 'X' } })).status, 403);
   assert.equal((await call(deleteFile, e, member, { method: 'DELETE', query: '?id=r1&fileId=f1' })).status, 403);
+  assert.equal((await call(uploadFile, e, member, { body: { ...upload, fileId: 'f1' } })).status, 403, '교체');
+  assert.equal((await call(editFile, e, member, { method: 'PUT', body: { id: 'r1', fileId: 'f1', fileName: 'x.pdf' } })).status, 403, '이름 바꾸기');
+  assert.equal((await call(editFile, e, member, { method: 'PUT', body: { id: 'r1', fileId: 'f1', folderId: 'd1' } })).status, 403, '옮기기');
 });
 
 test('화면: 항목 · 폴더 · 파일 관리 버튼은 canEdit, 교재 배포 · 검토 체크 · 배포 현황은 canWrite', () => {

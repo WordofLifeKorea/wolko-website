@@ -3,10 +3,10 @@
  * 달리 KV에 항목 레코드 안에 그대로 저장되는 가벼운 메타데이터라 별도 blob
  * 저장소가 필요 없다.
  *
- * POST   /api/portal/resource-folder                        — 폴더 생성. admin/master만.
- * PUT    /api/portal/resource-folder                         — 폴더 이름 변경. admin/master만.
+ * POST   /api/portal/resource-folder                        — 폴더 생성. 관리자 · 편집 담당(RESOURCE_EDITOR_EMAILS)만.
+ * PUT    /api/portal/resource-folder                         — 폴더 이름 변경. 관리자 · 편집 담당(RESOURCE_EDITOR_EMAILS)만.
  * DELETE /api/portal/resource-folder?id=&folderId=           — 폴더 삭제(안의 파일은 미분류로 이동, 파일 자체는 지우지 않음).
- *        body: { password }                                   — 실수로 누르는 걸 막기 위해 본인 계정 비밀번호를 한 번 더 확인한다. admin/master만.
+ *        body: { password }                                   — 실수로 누르는 걸 막기 위해 본인 계정 비밀번호를 한 번 더 확인한다. 관리자 · 편집 담당(RESOURCE_EDITOR_EMAILS)만.
  */
 import { sessionFor, canEditResources, text, readData, saveData, error, filesOf, foldersOf } from '../../lib/portalResources.js';
 import { getAccount, verifyPassword } from '../../lib/hubAccounts.js';

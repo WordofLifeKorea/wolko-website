@@ -8,13 +8,13 @@ import { nasStorageConfig } from '../../lib/teachNasStorage.js';
  *
  * GET    /api/portal/resource-file?id=&fileId=   — 파일 데이터(미리보기용) 조회.
  * POST   /api/portal/resource-file                — 업로드. body.fileId가 있으면 그 파일을
- *                                                    교체하고, 없으면 새 파일을 추가한다. admin/master만.
+ *                                                    교체하고, 없으면 새 파일을 추가한다. 추가는 로그인한 누구나, 교체는 관리자 · 편집 담당(RESOURCE_EDITOR_EMAILS)만.
  *                                                    body.folderId/category(원본|수정본)로 폴더에 바로 소속시킬 수 있다.
  * PUT    /api/portal/resource-file                — 이미 올라간 파일을 다른 폴더/원본·수정본으로
  *                                                    옮기거나, body.reviewerSlug(+confirmed)로 평택센터
  *                                                    선교사 검토 체크리스트를 갱신한다(blob은 그대로,
- *                                                    메타데이터만 갱신). admin/master만.
- * DELETE /api/portal/resource-file?id=&fileId=   — 첨부 삭제. admin/master만.
+ *                                                    메타데이터만 갱신). 옮기기 · 이름 바꾸기는 관리자 · 편집 담당(RESOURCE_EDITOR_EMAILS)만, 검토 체크리스트는 관리자만.
+ * DELETE /api/portal/resource-file?id=&fileId=   — 첨부 삭제. 관리자 · 편집 담당(RESOURCE_EDITOR_EMAILS)만.
  *
  * 파일 본문은 항목 목록과 분리된 별도 KV 키에 저장해서 목록 조회 응답이
  * 무거워지지 않게 한다. 항목 레코드에는 이름/크기/업로더/시각 같은 가벼운
@@ -99,7 +99,7 @@ export async function onRequestPost({ env, request }) {
   if (!env.CAMP_KV) return error('서버 설정이 필요합니다.', 500);
   const session = await sessionFor(request, env);
   if (!session) return error('포탈 로그인이 필요합니다.', 401);
-  // 새 파일 추가는 로그인한 멤버 누구나 — 기존 파일 교체·수정·삭제는 관리자만
+  // 새 파일 추가는 로그인한 멤버 누구나 — 기존 파일 교체·수정·삭제는 관리자 · 편집 담당만
 
   let body;
   const raw = request.headers.get('X-Wolko-Upload');
