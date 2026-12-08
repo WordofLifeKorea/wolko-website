@@ -61,7 +61,11 @@ const PICK_FIRST = 6;
 // 계좌 후원 — 비어 있으면 계좌 묶음 자체가 화면에 나오지 않는다. 실제 후원 계좌를 받으면 그대로 채운다.
 // 모양: { bankKo: '농협', bankEn: 'NH Bank', number: '000-0000-0000-00', holderKo: '예금주 이름', holderEn: 'Account holder' }
 // number 는 화면에 보이는 그대로(하이픈 포함) 복사된다.
-const giveAccounts: { bankKo: string; bankEn: string; number: string; holderKo: string; holderEn: string }[] = [];
+// 임시: 농협 301-0393-0421-21 은 '다음 세대 사역자' 후원 계좌(2026 감사의 밤 후원서와 같음)다.
+// 일반 월코 후원 계좌를 받을 때까지 이 계좌를 보여 주고, 받으면 이 줄을 그 계좌로 바꾼다(2026-12-08 결정).
+const giveAccounts: { bankKo: string; bankEn: string; number: string; holderKo: string; holderEn: string }[] = [
+  { bankKo: '농협', bankEn: 'NH Bank', number: '301-0393-0421-21', holderKo: '(사)한국생명의말씀협회', holderEn: 'Korea Word of Life Association (Inc.)' },
+];
 
 // 사역 참여 — 페이지 맨 끝 남색 띠 안에 세 갈래로 놓인다(후원 단추가 먼저 보이게 맨 아래로 옮김)
 const involve = [
@@ -148,8 +152,8 @@ const involve = [
             <span class="wl-en">Build the Ministry<br>Together</span>
           </h2>
           <p class="gv-lead">
-            <span class="wl-ko">월코 본부 사역과 제주 캠프 건축, 그리고 해외 선교를 위한 후원입니다.</span>
-            <span class="wl-en">Support WOLKO's headquarters ministry, Jeju camp expansion, and overseas missions.</span>
+            <span class="wl-ko">월코 사역을 위한 후원입니다.</span>
+            <span class="wl-en">Support WOLKO Ministries.</span>
           </p>
         </div>
 
@@ -167,9 +171,7 @@ const involve = [
         </article>
       </div>
 
-      <!-- 사진은 단추 뒤(휴대폰에서 단추가 먼저 보이게) -->
-      <figure class="gv-fund-photo"><img src={fund.img} alt="" loading="lazy" style={`object-position:${fund.pos}`}></figure>
-
+      <!-- 계좌 후원 — 후원 페이지를 열면 바로 보이게 단추 아래, 사진 위에 둔다 -->
       {giveAccounts.length > 0 && (
         <div class="gv-accounts">
           <p class="gv-group-label"><span class="wl-ko">계좌 후원</span><span class="wl-en">Bank Transfer</span></p>
@@ -207,10 +209,15 @@ const involve = [
           </div>
           <p class="gv-sr" id="gv-copy-live" aria-live="polite"></p>
           <div class="gv-toast" id="gv-copy-toast" aria-hidden="true">
-            <span class="wl-ko">계좌번호를 복사했어요</span><span class="wl-en">Account number copied</span>
+            <span class="gv-toast-ok"><span class="wl-ko">계좌번호를 복사했어요</span><span class="wl-en">Account number copied</span></span>
+            <span class="gv-toast-fail"><span class="wl-ko">복사하지 못했어요. 번호를 보고 직접 입력해 주세요</span><span class="wl-en">Could not copy. Please type the number in</span></span>
           </div>
         </div>
       )}
+
+      <!-- 사진은 단추 뒤(휴대폰에서 단추가 먼저 보이게) -->
+      <figure class="gv-fund-photo"><img src={fund.img} alt="" loading="lazy" style={`object-position:${fund.pos}`}></figure>
+
     </div>
   </section>
 
@@ -407,6 +414,20 @@ const involve = [
     </div>
   </section>
 
+  <!-- 떠 있는 바로가기 — 데스크톱에서 위쪽 바로가기 줄이 화면 밖으로 나가면 아래 가운데에 나타나 따라다닌다.
+       폰·태블릿 폭에서는 숨긴다(CSS). 스크립트가 없으면 계속 숨어 있다. 순서는 위쪽 줄과 같다(영어는 '해외에서 후원'이 먼저) -->
+  <nav class="gv-float" id="gv-float" aria-label="화면 아래 후원 바로가기" data-wl-label-ko="화면 아래 후원 바로가기" data-wl-label-en="Ways to give (floating)">
+    <div class="wl-ko"><div class="gv-float-row">
+      <a class="gv-float-link" href="#ministry-give">사역 후원</a>
+      <a class="gv-float-link" href="#missionary-give">선교사 후원</a>
+      <a class="gv-float-link" href="#intl-give">해외에서 후원</a>
+    </div></div>
+    <div class="wl-en"><div class="gv-float-row">
+      <a class="gv-float-link" href="#intl-give">Give from Abroad</a>
+      <a class="gv-float-link" href="#ministry-give">Ministry Fund</a>
+      <a class="gv-float-link" href="#missionary-give">Support a Missionary</a>
+    </div></div>
+  </nav>
 
 </div>
 
@@ -427,6 +448,54 @@ const involve = [
     }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
     items.forEach(function (el) { io.observe(el); });
   })();
+
+  // 떠 있는 바로가기(데스크톱): 위쪽 바로가기 줄이 화면 위로 지나가면 보이고, 맨 아래 꼬리말이 보이면 숨는다.
+  // 지금 보고 있는 갈래(사역 · 선교사 · 해외) 단추를 채워서 표시한다. 폰·태블릿 폭에서는 CSS 가 통째로 숨긴다.
+  // 꼬리말(footer)은 이 스크립트보다 뒤에 있어서, 문서를 다 읽은 뒤에 시작한다
+  function gvFloatInit() {
+    var bar = document.getElementById('gv-float');
+    var jump = document.querySelector('.give .gv-jump');
+    if (!bar || !jump || !('IntersectionObserver' in window)) return;
+    var foot = document.querySelector('footer');
+    var root = document.querySelector('.give');
+    var pastJump = false, footIn = false;
+    function sync() {
+      var on = pastJump && !footIn;
+      bar.classList.toggle('is-on', on);
+      if (root) root.classList.toggle('has-float', on);   // 복사 알림을 바로가기 위로 올릴 때만 쓴다
+    }
+    // 위쪽 고정 메뉴(높이 약 62px) 뒤로 들어간 부분은 '안 보이는 것'으로 친다 — 메뉴에 가려졌는데 떠 있는 줄도 없는 틈을 없앤다
+    new IntersectionObserver(function (es) {
+      es.forEach(function (e) { pastJump = !e.isIntersecting && e.boundingClientRect.top < 80; });
+      sync();
+    }, { rootMargin: '-80px 0px 0px 0px' }).observe(jump);
+    if (foot) new IntersectionObserver(function (es) {
+      es.forEach(function (e) { footIn = e.isIntersecting; });
+      sync();
+    }).observe(foot);
+
+    var links = [].slice.call(bar.querySelectorAll('.gv-float-link'));
+    function mark(id) {
+      links.forEach(function (a) {
+        var on = a.getAttribute('href') === '#' + id;
+        a.classList.toggle('is-current', on);
+        if (on) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
+      });
+    }
+    // 화면 가운데 줄이 걸친 갈래를 '지금 보는 곳'으로 친다. 갈래 사이 띠(숫자 띠 · 사역 참여 띠)에 있으면 아무것도 채우지 않는다
+    var secs = ['ministry-give', 'missionary-give', 'intl-give'].map(function (id) { return document.getElementById(id); }).filter(Boolean);
+    var ticking = false;
+    function spy() {
+      ticking = false;
+      var mid = window.innerHeight / 2, cur = '';
+      secs.forEach(function (el) { var r = el.getBoundingClientRect(); if (r.top <= mid && r.bottom > mid) cur = el.id; });
+      mark(cur);
+    }
+    window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+    window.addEventListener('resize', spy);
+    spy();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', gvFloatInit); else gvFloatInit();
 
   // 사역자 고르기: 폰에서 처음 몇 곳만 보이고 '나머지 모두 보기'로 펼친다(CSS 가 폰 폭에서만 접는다. 스크립트가 없으면 모두 보임)
   (function () {
@@ -484,13 +553,20 @@ const involve = [
           var text = btn.dataset.copy;
           copy(text).then(function (ok) {
             if (live) live.textContent = '';
+            // 복사가 막힌 브라우저(일부 앱 안 브라우저)에서도 눈에 보이게 알린다 — 번호는 화면에 크게 보이므로 보고 입력하면 된다
             if (!ok) {
-              if (live) live.textContent = T('복사하지 못했어요. 번호를 직접 선택해 주세요.', 'Could not copy. Please select the number manually.');
+              if (live) live.textContent = T('복사하지 못했어요. 번호를 보고 직접 입력해 주세요.', 'Could not copy. Please type the number in.') + ' ' + text;
+              if (toast) {
+                toast.classList.add('is-on', 'is-fail');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(function () { toast.classList.remove('is-on'); }, 3500);
+              }
               return;
             }
             acct.classList.add('is-copied');
             if (live) live.textContent = T('계좌번호를 복사했어요', 'Account number copied') + ' ' + text;
             if (toast) {
+              toast.classList.remove('is-fail');
               toast.classList.add('is-on');
               clearTimeout(toastTimer);
               toastTimer = setTimeout(function () { toast.classList.remove('is-on'); }, 2000);
@@ -646,10 +722,10 @@ const involve = [
 .gv-fund-photo { position: relative; margin: 72px 0 0; aspect-ratio: 16 / 9; overflow: hidden; background: #0b1e27; }
 .gv-fund-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-/* 계좌 후원 — 큰 번호, 누르면 복사 (계좌가 비어 있으면 화면에 나오지 않음) */
+/* 계좌 후원 — 큰 번호, 누르면 복사 (계좌가 비어 있으면 화면에 나오지 않음). 단추 묶음 바로 아래, 사진 위 */
 .gv-group-label { color: var(--gv-label); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 16px; }
 .gv-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.gv-accounts { margin-top: 72px; }
+.gv-accounts { margin-top: 56px; }
 .gv-acct-list { border-top: 2px solid var(--gv-navy); }
 .gv-acct {
   display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr) auto; align-items: center; gap: 24px 40px;
@@ -679,11 +755,14 @@ const involve = [
 .gv-acct.is-copied .gv-acct-copy { background: var(--gv-navy); }
 .gv-toast {
   position: fixed; left: 50%; bottom: 28px; z-index: 1200; transform: translate(-50%, 16px);
-  padding: 14px 22px; border-radius: 2px; background: var(--gv-navy); color: #fff;
+  width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; text-align: center; line-height: 1.5;
+  padding: 14px 22px; border-radius: var(--ws-radius-sm, 8px); background: var(--gv-navy); color: #fff;
   font-size: 14px; font-weight: 700; opacity: 0; pointer-events: none;
   transition: opacity .25s, transform .25s;
 }
 .gv-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+.gv-toast-fail, .gv-toast.is-fail .gv-toast-ok { display: none; }
+.gv-toast.is-fail .gv-toast-fail { display: inline; }
 
 /* ── 2. 선교사 개인 후원 ── */
 /* 큰 숫자 띠 — 남색 바탕에 하늘색 83% */
@@ -854,7 +933,7 @@ const involve = [
   .gv-involve-cta { margin-top: 40px; }
   .gv-involve-cta { flex-direction: column; }
   .gv-involve-cta .gv-btn { width: 100%; }
-  .gv-accounts { margin-top: 48px; }
+  .gv-accounts { margin-top: 36px; }
   .gv-acct { grid-template-columns: 1fr; gap: 16px; padding: 24px 0; }
   .gv-acct-meta { grid-template-columns: 1fr 1fr; padding: 14px 16px; }
   .gv-acct-num { font-size: clamp(26px, 8vw, 34px); }
@@ -873,5 +952,34 @@ const involve = [
   .gv-btn, .gv-give-row, .gv-give-row-title, .gv-toast, .gv-jump-item a, .gv-jump-item a::after, .gv-jump-item a > span, .gv-pick-give, .give .gv-pick-chev { transition: none; }
   .gv-jump-item a { animation: none; }
   .gv-jump-item a:hover > span { transform: none; }
+}
+
+/* ── 떠 있는 바로가기 — 데스크톱(981px 이상)에서만. 위쪽 바로가기 줄을 지나면 아래 가운데에 나타난다 ── */
+.gv-float { display: none; }
+@media (min-width: 981px) {
+  .gv-float {
+    display: block; position: fixed; left: 50%; bottom: 24px; z-index: 1050;
+    padding: 6px; border: 1px solid var(--gv-line); border-radius: 12px;
+    background: rgba(255, 255, 255, .96); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    box-shadow: 0 14px 34px -14px rgba(11, 36, 48, .38);
+    transform: translate(-50%, 16px); opacity: 0; visibility: hidden;
+    transition: opacity .25s, transform .25s, visibility 0s linear .25s;
+  }
+  .gv-float.is-on { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: opacity .25s, transform .25s, visibility 0s; }
+  .gv-float-row { display: flex; gap: 4px; }
+  .gv-float-link {
+    display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 20px;
+    border-radius: var(--ws-radius-sm, 8px); color: var(--gv-navy); font-size: 15px; font-weight: 700; line-height: 1;
+    white-space: nowrap; text-decoration: none; transition: background-color .2s, color .2s;
+  }
+  .gv-float-link:hover { background: var(--gv-soft); color: var(--gv-deep); }
+  .gv-float-link.is-current { background: var(--gv-navy); color: #fff; }
+  .gv-float-link:focus-visible { outline: 2px solid var(--gv-deep); outline-offset: 2px; }
+  /* 떠 있는 바로가기가 보일 때만 복사 알림을 그 위로 올린다 */
+  .give.has-float .gv-toast { bottom: 96px; }
+}
+@media (min-width: 981px) and (prefers-reduced-motion: reduce) {
+  .gv-float, .gv-float.is-on { transition: none; transform: translate(-50%, 0); }
+  .gv-float-link { transition: none; }
 }
 </style>
