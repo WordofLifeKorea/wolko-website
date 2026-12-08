@@ -56,11 +56,11 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
     </a>
     <div class="adm-header-right">
       <a href="/admin" target="_blank" class="adm-header-control adm-header-badge" title="콘텐츠 편집 CMS">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg>
         <span data-t="contentCms">콘텐츠 CMS</span>
       </a>
       <button type="button" class="adm-header-control adm-account-button" onclick="openAccountModal()" data-t-title="accountSettings" data-t-aria="accountSettings" title="개인정보 수정" aria-label="개인정보 수정">
-        <svg class="adm-account-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="9" r="3"/><path d="M6.7 18.4a6.2 6.2 0 0 1 10.6 0"/></svg>
+        <svg class="adm-account-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M9 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0"/><path d="M6.168 18.849a4 4 0 0 1 3.832 -2.849h4a4 4 0 0 1 3.834 2.855"/></svg>
       </button>
       <button type="button" class="adm-lang-switch" id="langToggleBtn" onclick="toggleAdminLang()" role="switch" aria-checked="false" aria-label="영어로 변경" title="영어로 변경" data-lang="ko">
         <span class="adm-lang-thumb" aria-hidden="true"></span>
@@ -134,24 +134,18 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
           <button class="btn-edit-mode" id="btnCamperEditMode" onclick="toggleCamperEditMode()">
-            <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-              <path d="M9.5 2.5l2 2-7 7H2.5v-2l7-7z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg>
             <span data-t="editMode">수정 모드</span>
           </button>
           <button class="btn-print" onclick="printRoster()">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <path d="M4 5V1.5h6V5M4 10.5H2.5v-4a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v4H10M4 8.5h6v4H4z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 17h2a2 2 0 0 0 2 -2v-4a2 2 0 0 0 -2 -2h-14a2 2 0 0 0 -2 2v4a2 2 0 0 0 2 2h2"/><path d="M17 9v-4a2 2 0 0 0 -2 -2h-6a2 2 0 0 0 -2 2v4"/><path d="M7 15a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2l0 -4"/></svg>
             <span data-t="rosterPrint">명단 인쇄</span>
           </button>
           <button class="btn-csv" onclick="downloadCsv('camp')">
             <span data-t="csvDownload">CSV 다운로드</span>
           </button>
           <button class="btn-print" onclick="openTrashModal()">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <path d="M2.5 3.5h9M5.5 3.5V2h3v1.5M3.5 3.5l.5 8h6l.5-8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
             <span data-t="trashBtn">휴지통</span>
           </button>
         </div>
@@ -243,9 +237,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
           <button class="btn-edit-mode" id="btnStaffEditMode" onclick="toggleEditMode()">
-            <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-              <path d="M9.5 2.5l2 2-7 7H2.5v-2l7-7z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg>
             <span data-t="editMode">수정 모드</span>
           </button>
           <button class="btn-csv" onclick="downloadCsv('staff')" style="background:rgba(13,148,136,0.08);color:#0d9488;border-color:rgba(13,148,136,0.2);">
@@ -280,14 +272,12 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
     <!-- ── CMS / SHEETS LINKS ── -->
     <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:10px;">
       <a href="/admin" target="_blank" style="display:inline-flex;align-items:center;gap:10px;padding:14px 24px;background:#fff;border:1.5px solid rgba(0,79,104,0.14);border-radius:12px;color:#004f68;font-size:14px;font-weight:600;text-decoration:none;transition:box-shadow 0.15s,border-color 0.15s;" onmouseover="this.style.boxShadow='0 4px 16px rgba(0,79,104,0.10)';this.style.borderColor='rgba(0,79,104,0.3)'" onmouseout="this.style.boxShadow='';this.style.borderColor='rgba(0,79,104,0.14)'">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1"/><path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415"/><path d="M16 5l3 3"/></svg>
         콘텐츠 편집 (CMS) — wolko.org/admin
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.4"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
       </a>
       <a href="https://docs.google.com/spreadsheets/d/1UxxabXZJYUgbyqC-MnGDYDGgNwdY5l0jP2FUzB2xsJQ/edit?gid=0#gid=0" target="_blank" style="display:inline-flex;align-items:center;gap:10px;padding:14px 24px;background:#fff;border:1.5px solid rgba(22,163,74,0.2);border-radius:12px;color:#16a34a;font-size:14px;font-weight:600;text-decoration:none;transition:box-shadow 0.15s,border-color 0.15s;" onmouseover="this.style.boxShadow='0 4px 16px rgba(22,163,74,0.10)';this.style.borderColor='rgba(22,163,74,0.4)'" onmouseout="this.style.boxShadow='';this.style.borderColor='rgba(22,163,74,0.2)'">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14"/><path d="M3 10h18"/><path d="M10 3v18"/></svg>
         신청 백업 시트 (Google Sheets)
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.4"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
       </a>
     </div>
 
@@ -1441,7 +1431,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         renderDash();
       } catch (e) {
         showToast(t('dataLoadFail') + e.message, 'error');
-        const errHtml = `<div class="state-box"><svg width="40" height="40" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="18" stroke="#c42a36" stroke-width="2"/><path d="M20 12v10M20 26v2" stroke="#c42a36" stroke-width="2" stroke-linecap="round"/></svg><p>${t('dataLoadRetry')}</p></div>`;
+        const errHtml = `<div class="state-box"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c42a36" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><p>${t('dataLoadRetry')}</p></div>`;
         document.getElementById('campRegBodyConfirmed').innerHTML = `<tr><td colspan="6">${errHtml}</td></tr>`;
         document.getElementById('campRegBodyDeposit').innerHTML   = `<tr><td colspan="6">${errHtml}</td></tr>`;
         document.getElementById('campRegBodyPending').innerHTML   = `<tr><td colspan="6">${errHtml}</td></tr>`;
@@ -1658,7 +1648,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         </div>
         <button type="button" class="group-notes-toggle" onclick="toggleCampNotes()" aria-expanded="${campNotesOpen}">
           <span>${t('groupNotesToggle')} (${notesEntries.length})</span>
-          <svg class="group-notes-toggle-chevron${campNotesOpen ? ' is-open' : ''}" width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg class="group-notes-toggle-chevron${campNotesOpen ? ' is-open' : ''}" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>
         </button>
         ${campNotesOpen ? `<div class="group-notes-panel">
           ${notesEntries.length
@@ -1684,7 +1674,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       el.innerHTML = `<div class="camp-counseling-summary">
         <button type="button" class="group-notes-toggle" onclick="toggleStaffNotes()" aria-expanded="${staffNotesOpen}">
           <span>${t('staffTestimonyToggle')} (${entries.length})</span>
-          <svg class="group-notes-toggle-chevron${staffNotesOpen ? ' is-open' : ''}" width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg class="group-notes-toggle-chevron${staffNotesOpen ? ' is-open' : ''}" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>
         </button>
         ${staffNotesOpen ? `<div class="group-notes-panel">
           ${entries.length
@@ -1744,7 +1734,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         let statusCell;
         if (regStatus === 'confirmed') {
           const revertBtn = (camperEditMode && canProcess)
-            ? `<button class="btn-revert" onclick="revertReg('${r.regId}','${r.campId}')" title="예약금확인 상태로 되돌리기"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span>예약금</span></button>`
+            ? `<button class="btn-revert" onclick="revertReg('${r.regId}','${r.campId}')" title="예약금확인 상태로 되돌리기"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></svg><span>예약금</span></button>`
             : '';
           statusCell = `<span style="display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;">
             <span style="display:inline-flex;align-items:center;gap:2px;"><span class="reg-status-badge" style="display:inline-block;padding:2px 8px;border-radius:100px;background:rgba(22,163,74,0.12);color:#16a34a;font-size:11px;font-weight:700;">${t('confirmed')}</span>${waitlistBadge}</span>
@@ -1881,7 +1871,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
           </div>
           <button type="button" class="group-notes-toggle" onclick="toggleGroupNotes(event,'${esc(r.regId)}')" aria-expanded="${isGroupNotesOpen}">
             <span>${t('groupNotesToggle')} (${groupNotesEntries.length})</span>
-            <svg class="group-notes-toggle-chevron${isGroupNotesOpen ? ' is-open' : ''}" width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg class="group-notes-toggle-chevron${isGroupNotesOpen ? ' is-open' : ''}" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>
           </button>
           ${isGroupNotesOpen ? `<div class="group-notes-panel">
             ${groupNotesEntries.length
@@ -1980,7 +1970,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
                   </div>`
                 : '';
               return `<div class="detail-participant-item${participantClass}${isParticipantExpanded ? ' is-open' : ''}${camperEditMode ? ' has-delete' : ''}" tabindex="0" aria-expanded="${isParticipantExpanded}" onclick="toggleGroupParticipantFromCard(event,'${esc(r.regId)}',${participantIndex})" onkeydown="handleGroupParticipantKey(event,'${esc(r.regId)}',${participantIndex})">
-                ${camperEditMode ? `<button class="group-participant-delete" type="button" onclick="removeGroupParticipant('${esc(r.regId)}','${esc(r.campId)}',${participantIndex})" title="${t('deleteStudent')}" aria-label="${t('deleteStudent')}"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>` : ''}
+                ${camperEditMode ? `<button class="group-participant-delete" type="button" onclick="removeGroupParticipant('${esc(r.regId)}','${esc(r.campId)}',${participantIndex})" title="${t('deleteStudent')}" aria-label="${t('deleteStudent')}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button>` : ''}
                 <div class="group-participant-main">
                   <span class="group-participant-label">${tt('studentLabelFn', participantIndex + 1)}</span>
                   <span class="group-participant-name">${participantName}</span>
@@ -2193,10 +2183,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         tbody.innerHTML = `
           <tr><td colspan="5">
             <div class="state-box">
-              <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
-                <rect x="8" y="6" width="24" height="30" rx="3" stroke="#8fa8b5" stroke-width="2"/>
-                <path d="M14 14h12M14 20h8M14 26h6" stroke="#8fa8b5" stroke-width="1.8" stroke-linecap="round"/>
-              </svg>
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#8fa8b5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2l0 -14"/><path d="M9 7l6 0"/><path d="M9 11l6 0"/><path d="M9 15l4 0"/></svg>
               <p>${t('noPending')}</p>
             </div>
           </td></tr>`;
@@ -2594,8 +2581,8 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
           </div>
           <button class="btn-team-panel-edit${teamPanelEditMode ? ' active' : ''}" onclick="toggleTeamPanelEditMode()">
             ${teamPanelEditMode
-              ? `<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> ${t('doneBtn')}`
-              : `<svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M7 2l3 3-5.5 5.5H1.5V8L7 2z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> ${t('editBtn')}`}
+              ? `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5l10 -10"/></svg> ${t('doneBtn')}`
+              : `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg> ${t('editBtn')}`}
           </button>
         </div>
         ${renderCampRolesBar(roster)}
@@ -2620,7 +2607,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
             <input type="text" id="newTeamNameInput" class="cm-input cm-input-wide" placeholder="${t('newTeamPh')}"
               onkeydown="if(event.key==='Enter')addCustomTeamAction()">
             <button class="btn-cm-add" onclick="addCustomTeamAction()">
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>
               ${t('createBtn')}
             </button>
           </div>
@@ -2634,7 +2621,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         <div class="custom-member-add-bar">
           <span class="custom-member-bar-label">${t('customMemberAdd')}</span>
           <div class="cm-reg-row">
-            <svg class="cm-reg-icon" width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 11c0-2.2 1.8-4 4-4s4 1.8 4 4M7 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            <svg class="cm-reg-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></svg>
             <select id="cmRegSelect" class="cm-select cm-reg-select" onchange="fillFromReg(this.value)">
               <option value="">${t('chooseFromList')}</option>
               <optgroup label="${t('wolkoStaff')}">
@@ -2673,7 +2660,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
               ${getAllTeams().map(tm => `<label class="cm-team-chip ${getStaffTeamClass(tm)}"><input type="checkbox" class="cm-team-check" value="${esc(tm)}">${esc(teamLabel(tm))}</label>`).join('')}
             </div>
             <button class="btn-cm-add" onclick="addCustomMemberAction()">
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>
               ${t('cmAddBtn')}
             </button>
           </div>
@@ -2958,7 +2945,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       return `<details class="staff-team-editor">
         <summary>
           <span class="staff-team-editor-summary">${renderTeamStack(teams)}</span>
-          <svg class="staff-team-caret" width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 5l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg class="staff-team-caret" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>
         </summary>
         <div class="staff-team-menu" data-regid="${esc(reg.regId)}" data-campid="${esc(reg.campId)}">
           ${getAllTeams().map(team => `<label class="staff-team-option ${getStaffTeamClass(team)}">

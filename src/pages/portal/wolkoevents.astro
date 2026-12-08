@@ -74,10 +74,10 @@
           <a class="events-invitation" id="eventInvite" href="/rsvp/thanksgiving/" target="_blank" rel="noopener" hidden><span data-t="viewInvitation">초대장 보기</span></a>
         </div>
         <div class="events-actions">
-          <label class="events-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="rsvpSearch" type="search" placeholder="이름, 연락처, 메모 검색" aria-label="신청자 검색"></label>
-          <button type="button" class="events-refresh" id="rsvpRefresh" onclick="loadRsvpData()" aria-label="새로고침"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 11-2l3 3M18 17a7 7 0 0 1-11 2l-3-3"/></svg></button>
+          <label class="events-search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg><input id="rsvpSearch" type="search" placeholder="이름, 연락처, 메모 검색" aria-label="신청자 검색"></label>
+          <button type="button" class="events-refresh" id="rsvpRefresh" onclick="loadRsvpData()" aria-label="새로고침"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg></button>
           <button type="button" class="events-add" id="rsvpAddBtn" onclick="openRsvpAdd()" hidden>
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>
             <span data-t="addBtn">참석자 추가</span>
           </button>
           <button type="button" class="events-manage" id="rsvpManageBtn" aria-pressed="false" hidden>관리</button>
@@ -110,9 +110,8 @@
 
     <div class="events-footer">
       <a href="https://docs.google.com/spreadsheets/d/1UxxabXZJYUgbyqC-MnGDYDGgNwdY5l0jP2FUzB2xsJQ/edit?gid=0#gid=0" target="_blank" rel="noopener" class="events-backup">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14"/><path d="M3 10h18"/><path d="M10 3v18"/></svg>
         <span data-t="backupSheet">신청 백업 시트 (Google Sheets)</span>
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.4"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
       </a>
     </div>
   </main>
@@ -186,7 +185,7 @@
             <span class="events-summary-num"><strong id="sumGuests-${e.id}">—</strong><small>${esc(t('totalGuests'))}</small></span>
             <span class="events-summary-num"><strong id="sumEntries-${e.id}">—</strong><small>${esc(t('totalEntries'))}</small></span>
           </span>
-          <span class="events-summary-more"><span id="eventMore-${e.id}">${esc(t('showList'))}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></span>
+          <span class="events-summary-more"><span id="eventMore-${e.id}">${esc(t('showList'))}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg></span>
         </button>
         <div class="events-card-list" id="eventSlot-${e.id}"></div>
       </section>`).join('');

@@ -211,7 +211,7 @@
       border:1px solid transparent; border-radius: var(--ws-radius-sm, 8px); background:transparent; color:#9fb1ba;
       cursor:grab; padding:0; transition:background .16s,border-color .16s,color .16s,box-shadow .16s;
     }
-    .drag-handle svg { width:16px; height:22px; display:block; }
+    .drag-handle svg { width:22px; height:22px; display:block; }
     .drag-handle:hover { color:var(--blue); background:#f1f7fa; border-color:#d7e6ec; box-shadow:0 4px 10px rgba(0,79,104,.08); }
     .drag-handle:active { cursor:grabbing; }
     .present-card-meta { color:var(--muted); font-size:11px; font-weight:500; }
@@ -873,13 +873,7 @@
         <div class="present-card${editMode && isManager ? ' is-editable' : ''}" data-open-url="${escapeHtml(openUrl)}" data-item-id="${escapeHtml(item.id)}">
           ${cardPreviewHtml(item)}
           ${editMode && isManager ? `<button class="drag-handle" type="button" draggable="true" data-stop title="${escapeHtml(tr('dragHint'))}" aria-label="${escapeHtml(tr('dragHint'))}">
-            <svg viewBox="0 0 16 24" aria-hidden="true">
-              <circle cx="5" cy="5" r="1.8" fill="currentColor"></circle>
-              <circle cx="11" cy="5" r="1.8" fill="currentColor"></circle>
-              <circle cx="5" cy="12" r="1.8" fill="currentColor"></circle>
-              <circle cx="11" cy="12" r="1.8" fill="currentColor"></circle>
-              <circle cx="5" cy="19" r="1.8" fill="currentColor"></circle>
-              <circle cx="11" cy="19" r="1.8" fill="currentColor"></circle>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M8 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M8 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M14 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M14 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M14 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/>
             </svg>
           </button>` : ''}
           <div class="present-card-body">
