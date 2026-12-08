@@ -1,4 +1,4 @@
-import { sessionFor, canWrite, text, readData, saveData, error, filesOf } from '../../lib/portalResources.js';
+import { sessionFor, canEditResources, text, readData, saveData, error, filesOf } from '../../lib/portalResources.js';
 import { getAccount } from '../../lib/hubAccounts.js';
 import { createFileAccessToken, onlyOfficeOrigin, onlyOfficeSecret, signJwt } from '../../lib/onlyoffice.js';
 import { ensureOriginalVersion, readStoredResourceFile, versionsOf } from '../../lib/portalResourceVersions.js';
@@ -64,7 +64,7 @@ export async function onRequestGet({ env, request }) {
   }, secret);
   const actor = encodeURIComponent(session.email);
   const account = await getAccount(env, session.email);
-  const editable = !version && canWrite(session);
+  const editable = !version && canEditResources(session);
   const documentUrl = new URL(`${siteOrigin}/api/portal/onlyoffice-file`);
   documentUrl.searchParams.set('id', id);
   documentUrl.searchParams.set('fileId', fileId);

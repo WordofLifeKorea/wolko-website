@@ -8,7 +8,7 @@
  * DELETE /api/portal/resource-folder?id=&folderId=           — 폴더 삭제(안의 파일은 미분류로 이동, 파일 자체는 지우지 않음).
  *        body: { password }                                   — 실수로 누르는 걸 막기 위해 본인 계정 비밀번호를 한 번 더 확인한다. admin/master만.
  */
-import { sessionFor, canWrite, text, readData, saveData, error, filesOf, foldersOf } from '../../lib/portalResources.js';
+import { sessionFor, canEditResources, text, readData, saveData, error, filesOf, foldersOf } from '../../lib/portalResources.js';
 import { getAccount, verifyPassword } from '../../lib/hubAccounts.js';
 
 const CORS = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' };
@@ -18,7 +18,7 @@ export async function onRequestPost({ env, request }) {
   if (!env.CAMP_KV) return error('서버 설정이 필요합니다.', 500);
   const session = await sessionFor(request, env);
   if (!session) return error('포탈 로그인이 필요합니다.', 401);
-  if (!canWrite(session)) return error('관리자 권한이 필요합니다.', 403);
+  if (!canEditResources(session)) return error('관리자 권한이 필요합니다.', 403);
 
   let body;
   try { body = await request.json(); } catch { return error('잘못된 요청입니다.', 400); }
@@ -47,7 +47,7 @@ export async function onRequestPut({ env, request }) {
   if (!env.CAMP_KV) return error('서버 설정이 필요합니다.', 500);
   const session = await sessionFor(request, env);
   if (!session) return error('포탈 로그인이 필요합니다.', 401);
-  if (!canWrite(session)) return error('관리자 권한이 필요합니다.', 403);
+  if (!canEditResources(session)) return error('관리자 권한이 필요합니다.', 403);
 
   let body;
   try { body = await request.json(); } catch { return error('잘못된 요청입니다.', 400); }
@@ -77,7 +77,7 @@ export async function onRequestDelete({ env, request }) {
   if (!env.CAMP_KV) return error('서버 설정이 필요합니다.', 500);
   const session = await sessionFor(request, env);
   if (!session) return error('포탈 로그인이 필요합니다.', 401);
-  if (!canWrite(session)) return error('관리자 권한이 필요합니다.', 403);
+  if (!canEditResources(session)) return error('관리자 권한이 필요합니다.', 403);
 
   const url = new URL(request.url);
   const id = text(url.searchParams.get('id'), 80);

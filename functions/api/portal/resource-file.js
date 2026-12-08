@@ -26,7 +26,7 @@ import { nasStorageConfig } from '../../lib/teachNasStorage.js';
  * 예전 방식으로 이미 올라간 파일도 계속 읽을 수 있도록 GET에서 두 형식을
  * 다 처리한다.
  */
-import { sessionFor, canWrite, text, readData, saveData, error, filesOf, foldersOf, annotationsOf, refreshProgress } from '../../lib/portalResources.js';
+import { sessionFor, canWrite, canEditResources, text, readData, saveData, error, filesOf, foldersOf, annotationsOf, refreshProgress } from '../../lib/portalResources.js';
 import { getAccount } from '../../lib/hubAccounts.js';
 import { archiveCurrentFile, deleteFileVersions, ensureOriginalVersion, readStoredResourceFile } from '../../lib/portalResourceVersions.js';
 
@@ -112,7 +112,7 @@ export async function onRequestPost({ env, request }) {
   const fileName = text(body.fileName, 200);
   const fileType = text(body.fileType, 100);
   const fileData = String(body.fileData || '');
-  if (existingFileId && !canWrite(session)) return error('파일 교체는 관리자만 할 수 있습니다.', 403);
+  if (existingFileId && !canEditResources(session)) return error('파일 교체는 관리자만 할 수 있습니다.', 403);
   if (!id) return error('잘못된 요청입니다.', 400);
   if (!fileName || (raw ? !request.body : !fileData)) return error('파일을 선택해 주세요.', 400);
   if (!raw && !/^data:[\w.+-]+\/[\w.+-]+;base64,/i.test(fileData)) return error('파일 형식이 올바르지 않습니다.', 400);
@@ -202,13 +202,15 @@ export async function onRequestPut({ env, request }) {
   if (!env.CAMP_KV) return error('서버 설정이 필요합니다.', 500);
   const session = await sessionFor(request, env);
   if (!session) return error('포탈 로그인이 필요합니다.', 401);
-  if (!canWrite(session)) return error('관리자 권한이 필요합니다.', 403);
+  if (!canEditResources(session)) return error('관리자 권한이 필요합니다.', 403);
 
   let body;
   try { body = await request.json(); } catch { return error('잘못된 요청입니다.', 400); }
   const id = text(body.id, 80);
   const fileId = text(body.fileId, 80);
   if (!id || !fileId) return error('잘못된 요청입니다.', 400);
+  // 선교사 검토 체크리스트는 관리자만 — 편집 담당 계정은 파일 옮기기 · 이름 바꾸기만
+  if (Object.hasOwn(body, 'reviewerSlug') && !canWrite(session)) return error('관리자 권한이 필요합니다.', 403);
 
   const data = await readData(env);
   const index = data.items.findIndex(item => item.id === id);
@@ -254,7 +256,7 @@ export async function onRequestDelete({ env, request }) {
   if (!env.CAMP_KV) return error('서버 설정이 필요합니다.', 500);
   const session = await sessionFor(request, env);
   if (!session) return error('포탈 로그인이 필요합니다.', 401);
-  if (!canWrite(session)) return error('관리자 권한이 필요합니다.', 403);
+  if (!canEditResources(session)) return error('관리자 권한이 필요합니다.', 403);
 
   const url = new URL(request.url);
   const id = text(url.searchParams.get('id'), 80);
