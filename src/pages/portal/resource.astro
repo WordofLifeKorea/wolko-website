@@ -445,7 +445,8 @@ const pyeongtaekMissionaries = (await getCollection('team'))
 
     let resources = [];
     let lastUpdatedAt = '';
-    let canWrite = false;
+    let canWrite = false; // 관리자(교재 배포 · 검토 체크 · 남의 노트 정리)
+    let canEdit = false;  // 작업 항목 · 폴더 · 파일 만들기 · 고치기 · 지우기 — 관리자 + 편집 담당 계정
     let canUpload = false; // 새 파일 추가는 로그인한 멤버 누구나
     let currentItem = null; // 에디터가 열려 있는 동안의 현재 항목(파일 업로드 등에서 참조)
     let editorMode = 'view'; // 'view' | 'edit'
@@ -620,8 +621,8 @@ const pyeongtaekMissionaries = (await getCollection('team'))
           + `<div class="resource-thumb">${thumb}</div><div class="resource-body"><div class="resource-top">${stageMarkup(item.stagePercents)}</div><h3>${esc(item.title)}</h3><p class="translation-line">${item.translation ? esc(item.translation) : esc(t('noTranslation'))}</p>${item.detail ? `<p class="detail-line">${esc(item.detail)}</p>` : ''}${stageSteps(item, idx)}</div>`
           + `<div class="card-ring"><div class="progress-ring" style="--progress:${item.progress};--ring-color:${color}"><div class="ring-inner"><strong data-count="${item.progress}" data-suffix="%">0%</strong></div></div></div></article>`;
       }).join('') + (shown.length ? '' : `<div class="rr-empty"><span>${esc(t('filterEmpty'))}</span></div>`)
-        : `<div class="rr-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5"/><path d="M12 12l8 -4.5"/><path d="M12 12l0 9"/><path d="M12 12l-8 -4.5"/><path d="M16 5.25l-8 4.5"/></svg><strong>${esc(t('emptyTitle'))}</strong><span>${esc(canWrite ? t('emptyHintWrite') : t('emptyHintRead'))}</span></div>`;
-      $('addResourceBtn').hidden = !canWrite;
+        : `<div class="rr-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5"/><path d="M12 12l8 -4.5"/><path d="M12 12l0 9"/><path d="M12 12l-8 -4.5"/><path d="M16 5.25l-8 4.5"/></svg><strong>${esc(t('emptyTitle'))}</strong><span>${esc(canEdit ? t('emptyHintWrite') : t('emptyHintRead'))}</span></div>`;
+      $('addResourceBtn').hidden = !canEdit;
       $('matReportBtn').hidden = !canWrite;
       document.querySelectorAll('[data-mt]').forEach(el => { el.textContent = mt(el.dataset.mt); });
       rrReveal();
@@ -632,7 +633,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) return logout();
       if (!res.ok) throw new Error(data.error || t('loadFailed'));
-      resources = Array.isArray(data.items) ? data.items : []; canWrite = !!data.canWrite; canUpload = !!data.canUpload; lastUpdatedAt = data.updatedAt || '';
+      resources = Array.isArray(data.items) ? data.items : []; canWrite = !!data.canWrite; canEdit = !!(data.canEdit ?? data.canWrite); canUpload = !!data.canUpload; lastUpdatedAt = data.updatedAt || '';
       await loadMatPub();   // 어느 파일이 교회에 배포 중인지(표시만 — 못 불러와도 자료 화면은 그대로)
       render();
     }
@@ -641,7 +642,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
     // 이미 올라간 파일을 다른 폴더(원본/수정본)나 미분류로 옮기는 드롭다운.
     // 지금 있는 위치는 목록에서 빼서, 옮길 곳만 보이게 한다.
     function moveOptionsHtml(meta) {
-      if (!canWrite) return '';
+      if (!canEdit) return '';
       const folders = currentItem.folders || [];
       const current = `${meta.folderId || ''}|${meta.category || ''}`;
       const options = [];
@@ -746,8 +747,8 @@ const pyeongtaekMissionaries = (await getCollection('team'))
           <div class="folder-nav">
             <button type="button" class="folder-back-btn" onclick="closeFolderView()">${esc(t('backToFolders'))}</button>
             <span class="folder-nav-name">${esc(openFolderData.name)}</span>
-            ${canWrite ? `<button type="button" class="file-btn" onclick="renameFolder('${openFolderData.id}')">${esc(t('renameFolder'))}</button>` : ''}
-            ${canWrite ? `<button type="button" class="file-btn is-danger" onclick="deleteFolder('${openFolderData.id}')">${esc(t('deleteFolder'))}</button>` : ''}
+            ${canEdit ? `<button type="button" class="file-btn" onclick="renameFolder('${openFolderData.id}')">${esc(t('renameFolder'))}</button>` : ''}
+            ${canEdit ? `<button type="button" class="file-btn is-danger" onclick="deleteFolder('${openFolderData.id}')">${esc(t('deleteFolder'))}</button>` : ''}
           </div>
           <div class="folder-category is-revised">
             <div class="folder-category-label">${esc(t('revisedLabel'))}<span>${esc(t('fileCount')(filesIn(openFolderData.id, 'revised').length))}</span></div>
@@ -775,7 +776,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
           return `<button type="button" class="folder-icon-item" data-context-folder="${folder.id}" onclick="openFolder('${folder.id}')">${FOLDER_ICON_SVG}<span class="folder-icon-name">${esc(folder.name)}</span><span class="folder-icon-count">${t('fileCount')(count)}</span></button>`;
         }).join('')}</div>`;
       }
-      if (canWrite) {
+      if (canEdit) {
         html += `<div class="folder-add-row"><input type="text" id="newFolderName" maxlength="60" placeholder="${esc(t('folderNamePh'))}" onkeydown="if(event.key==='Enter'){event.preventDefault();addFolder();}"><button type="button" class="file-btn" onclick="addFolder()">${esc(t('addFolder'))}</button></div>`;
       }
       $('filesBody').innerHTML = html;
@@ -1213,7 +1214,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
             <div>
               <button type="button" onclick="openDocxVersion('${version.id}')">${esc(t('docxVersionOpen'))}</button>
               <button type="button" class="is-compare" onclick="compareDocxVersion('${version.id}')">${esc(t('docxVersionCompare'))}</button>
-              ${canWrite ? `<button type="button" class="is-restore" onclick="restoreDocxVersion('${version.id}')">${esc(t('docxVersionRestore'))}</button>` : ''}
+              ${canEdit ? `<button type="button" class="is-restore" onclick="restoreDocxVersion('${version.id}')">${esc(t('docxVersionRestore'))}</button>` : ''}
             </div>
           </article>
         `).join('') : `<p class="docx-version-empty">${esc(t('docxVersionEmpty'))}</p>`;
@@ -1267,7 +1268,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
       }
     }
     async function restoreDocxVersion(versionId) {
-      if (!canWrite || !confirm(t('docxVersionRestoreConfirm'))) return;
+      if (!canEdit || !confirm(t('docxVersionRestoreConfirm'))) return;
       try {
         const response = await fetch('/api/portal/resource-version', {
           method: 'POST', headers: authHeaders(),
@@ -2507,7 +2508,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
       return { label: meta.fileName, items: [
         [t('downloadFile'), () => { closeFileMenu(); downloadFile(meta.id); }],
         [t('renameFile'), () => { closeFileMenu(); renameFile(meta.id); }],
-        [matIsPublished(meta.id) ? mt('unpublish') : mt('publish'), () => { closeFileMenu(); toggleMatPublish(meta); }],
+        ...(canWrite ? [[matIsPublished(meta.id) ? mt('unpublish') : mt('publish'), () => { closeFileMenu(); toggleMatPublish(meta); }]] : []),   // 교재 배포 표시는 관리자만
         [t('moveFile'), () => {
           fileMenu.innerHTML = moveOptionsHtml(meta);
           fileMenu.querySelector('select')?.focus();
@@ -2516,7 +2517,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
       ] };
     }
     function openFileMenu(tile, x, y) {
-      if (!canWrite || !currentItem) return;
+      if (!canEdit || !currentItem) return;
       const menu = contextMenuItems(tile);
       if (!menu) return;
       closeFileMenu();
@@ -2539,7 +2540,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
     }
     document.addEventListener('contextmenu', event => {
       const tile = event.target.closest(CONTEXT_TARGET);
-      if (tile && canWrite) { event.preventDefault(); openFileMenu(tile, event.clientX, event.clientY); }
+      if (tile && canEdit) { event.preventDefault(); openFileMenu(tile, event.clientX, event.clientY); }
     });
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && fileMenu) {
@@ -2547,7 +2548,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
         closeFileMenu(); fileMenuTrigger?.focus();
       }
       const tile = event.target.closest(CONTEXT_TARGET);
-      if (tile && canWrite && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
+      if (tile && canEdit && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
         event.preventDefault();
         const rect = tile.getBoundingClientRect();
         openFileMenu(tile, rect.left, rect.top);
@@ -2574,7 +2575,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
     document.addEventListener('pointerdown', event => {
       const tile = event.target.closest(CONTEXT_TARGET);
       suppressFileClick = false;
-      if (event.pointerType !== 'touch' || !tile || !canWrite) return;
+      if (event.pointerType !== 'touch' || !tile || !canEdit) return;
       filePressTimer = setTimeout(() => {
         suppressFileClick = true;
         openFileMenu(tile, event.clientX, event.clientY);
@@ -2590,7 +2591,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
     }, true);
     async function renameFile(fileId) {
       const meta = (currentItem?.files || []).find(f => f.id === fileId);
-      if (!meta || !canWrite) return;
+      if (!meta || !canEdit) return;
       const fileName = prompt(t('renameFilePrompt'), meta.fileName)?.trim();
       if (!fileName || fileName === meta.fileName) return;
       try {
@@ -2675,7 +2676,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
       $('editorForm').reset(); $('resourceId').value = item?.id || ''; $('resourceName').value = item?.title || ''; renderStageStepper(item?.stagePercents || [0, 0, 0]); $('resourceTranslation').value = item?.translation || ''; $('resourceDetail').value = item?.detail || ''; $('thumbnailData').value = item?.thumbnailData || '';
       renderThumbnail(item?.thumbnailData || '');
       $('deleteResourceBtn').hidden = !item;
-      $('editResourceBtn').hidden = !canWrite;
+      $('editResourceBtn').hidden = !canEdit;
       $('editorError').textContent = '';
       renderFilesAndFolders(); renderUploadLog();
       $('editorOverlay').hidden = false;

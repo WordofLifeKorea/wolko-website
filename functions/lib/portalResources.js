@@ -18,6 +18,18 @@ export function canWrite(session) {
   return session && (session.role === 'admin' || session.role === 'master');
 }
 
+/**
+ * Resource & Media 편집 담당 계정 — 관리자 권한 없이 작업 항목 · 폴더 · 파일을 관리자와 똑같이
+ * 만들고 · 고치고 · 옮기고 · 지운다(다른 사람이 만든 것 포함, 2026-12 사용자 결정).
+ * 관리자 전용으로 남는 것: 교재 배포 표시 · 내려받기 현황, 서명 기록, 선교사 검토 체크, 남의 검토 노트 · 의견 정리.
+ */
+export const RESOURCE_EDITOR_EMAILS = ['ychan@wol.org'];
+
+export function canEditResources(session) {
+  if (!session) return false;
+  return !!canWrite(session) || RESOURCE_EDITOR_EMAILS.includes(String(session.email || '').trim().toLowerCase());
+}
+
 export function text(value, max) {
   return String(value || '').trim().slice(0, max);
 }

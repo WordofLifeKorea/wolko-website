@@ -8,13 +8,13 @@ import { nasStorageConfig } from '../../lib/teachNasStorage.js';
  *
  * GET    /api/portal/resource-file?id=&fileId=   — 파일 데이터(미리보기용) 조회.
  * POST   /api/portal/resource-file                — 업로드. body.fileId가 있으면 그 파일을
- *                                                    교체하고, 없으면 새 파일을 추가한다. admin/master만.
+ *                                                    교체하고, 없으면 새 파일을 추가한다. 추가는 로그인한 누구나, 교체는 관리자 · 편집 담당(RESOURCE_EDITOR_EMAILS)만.
  *                                                    body.folderId/category(원본|수정본)로 폴더에 바로 소속시킬 수 있다.
  * PUT    /api/portal/resource-file                — 이미 올라간 파일을 다른 폴더/원본·수정본으로
  *                                                    옮기거나, body.reviewerSlug(+confirmed)로 평택센터
  *                                                    선교사 검토 체크리스트를 갱신한다(blob은 그대로,
- *                                                    메타데이터만 갱신). admin/master만.
- * DELETE /api/portal/resource-file?id=&fileId=   — 첨부 삭제. admin/master만.
+ *                                                    메타데이터만 갱신). 옮기기 · 이름 바꾸기는 관리자 · 편집 담당(RESOURCE_EDITOR_EMAILS)만, 검토 체크리스트는 관리자만.
+ * DELETE /api/portal/resource-file?id=&fileId=   — 첨부 삭제. 관리자 · 편집 담당(RESOURCE_EDITOR_EMAILS)만.
  *
  * 파일 본문은 항목 목록과 분리된 별도 KV 키에 저장해서 목록 조회 응답이
  * 무거워지지 않게 한다. 항목 레코드에는 이름/크기/업로더/시각 같은 가벼운
@@ -26,7 +26,7 @@ import { nasStorageConfig } from '../../lib/teachNasStorage.js';
  * 예전 방식으로 이미 올라간 파일도 계속 읽을 수 있도록 GET에서 두 형식을
  * 다 처리한다.
  */
-import { sessionFor, canWrite, text, readData, saveData, error, filesOf, foldersOf, annotationsOf, refreshProgress } from '../../lib/portalResources.js';
+import { sessionFor, canWrite, canEditResources, text, readData, saveData, error, filesOf, foldersOf, annotationsOf, refreshProgress } from '../../lib/portalResources.js';
 import { getAccount } from '../../lib/hubAccounts.js';
 import { archiveCurrentFile, deleteFileVersions, ensureOriginalVersion, readStoredResourceFile } from '../../lib/portalResourceVersions.js';
 
@@ -99,7 +99,7 @@ export async function onRequestPost({ env, request }) {
   if (!env.CAMP_KV) return error('서버 설정이 필요합니다.', 500);
   const session = await sessionFor(request, env);
   if (!session) return error('포탈 로그인이 필요합니다.', 401);
-  // 새 파일 추가는 로그인한 멤버 누구나 — 기존 파일 교체·수정·삭제는 관리자만
+  // 새 파일 추가는 로그인한 멤버 누구나 — 기존 파일 교체·수정·삭제는 관리자 · 편집 담당만
 
   let body;
   const raw = request.headers.get('X-Wolko-Upload');
@@ -112,7 +112,7 @@ export async function onRequestPost({ env, request }) {
   const fileName = text(body.fileName, 200);
   const fileType = text(body.fileType, 100);
   const fileData = String(body.fileData || '');
-  if (existingFileId && !canWrite(session)) return error('파일 교체는 관리자만 할 수 있습니다.', 403);
+  if (existingFileId && !canEditResources(session)) return error('파일 교체는 관리자만 할 수 있습니다.', 403);
   if (!id) return error('잘못된 요청입니다.', 400);
   if (!fileName || (raw ? !request.body : !fileData)) return error('파일을 선택해 주세요.', 400);
   if (!raw && !/^data:[\w.+-]+\/[\w.+-]+;base64,/i.test(fileData)) return error('파일 형식이 올바르지 않습니다.', 400);
@@ -202,13 +202,15 @@ export async function onRequestPut({ env, request }) {
   if (!env.CAMP_KV) return error('서버 설정이 필요합니다.', 500);
   const session = await sessionFor(request, env);
   if (!session) return error('포탈 로그인이 필요합니다.', 401);
-  if (!canWrite(session)) return error('관리자 권한이 필요합니다.', 403);
+  if (!canEditResources(session)) return error('관리자 권한이 필요합니다.', 403);
 
   let body;
   try { body = await request.json(); } catch { return error('잘못된 요청입니다.', 400); }
   const id = text(body.id, 80);
   const fileId = text(body.fileId, 80);
   if (!id || !fileId) return error('잘못된 요청입니다.', 400);
+  // 선교사 검토 체크리스트는 관리자만 — 편집 담당 계정은 파일 옮기기 · 이름 바꾸기만
+  if (Object.hasOwn(body, 'reviewerSlug') && !canWrite(session)) return error('관리자 권한이 필요합니다.', 403);
 
   const data = await readData(env);
   const index = data.items.findIndex(item => item.id === id);
@@ -254,7 +256,7 @@ export async function onRequestDelete({ env, request }) {
   if (!env.CAMP_KV) return error('서버 설정이 필요합니다.', 500);
   const session = await sessionFor(request, env);
   if (!session) return error('포탈 로그인이 필요합니다.', 401);
-  if (!canWrite(session)) return error('관리자 권한이 필요합니다.', 403);
+  if (!canEditResources(session)) return error('관리자 권한이 필요합니다.', 403);
 
   const url = new URL(request.url);
   const id = text(url.searchParams.get('id'), 80);

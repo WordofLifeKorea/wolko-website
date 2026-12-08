@@ -1,5 +1,5 @@
 import { fileKV } from '../../lib/nasFileKV.js';
-import { sessionFor, canWrite, text, readData, saveData, error, filesOf } from '../../lib/portalResources.js';
+import { sessionFor, canEditResources, text, readData, saveData, error, filesOf } from '../../lib/portalResources.js';
 import { getAccount } from '../../lib/hubAccounts.js';
 import { archiveCurrentFile, readStoredResourceFile, resourceFileKey, resourceVersionKey, versionsOf } from '../../lib/portalResourceVersions.js';
 
@@ -58,7 +58,7 @@ export async function onRequestPost({ env, request }) {
   if (!env.CAMP_KV) return error('서버 설정이 필요합니다.', 500);
   const session = await sessionFor(request, env);
   if (!session) return error('포탈 로그인이 필요합니다.', 401);
-  if (!canWrite(session)) return error('관리자 권한이 필요합니다.', 403);
+  if (!canEditResources(session)) return error('관리자 권한이 필요합니다.', 403);
   const body = await request.json().catch(() => ({}));
   const id = text(body.id, 80);
   const fileId = text(body.fileId, 80);

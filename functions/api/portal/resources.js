@@ -1,4 +1,4 @@
-import { sessionFor, canWrite, text, readData, saveData, error, filesOf, foldersOf, annotationsOf, stagePercentsOf, progressFromStagePercents, reviewPercentOf, REVIEW_STAGE_INDEX, STAGE_COUNT } from '../../lib/portalResources.js';
+import { sessionFor, canWrite, canEditResources, text, readData, saveData, error, filesOf, foldersOf, annotationsOf, stagePercentsOf, progressFromStagePercents, reviewPercentOf, REVIEW_STAGE_INDEX, STAGE_COUNT } from '../../lib/portalResources.js';
 import { deleteFileVersions } from '../../lib/portalResourceVersions.js';
 
 const CORS = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' };
@@ -42,14 +42,14 @@ export async function onRequestGet({ env, request }) {
   if (!session) return error('포탈 로그인이 필요합니다.', 401);
   const data = await readData(env);
   const items = data.items.map(item => { const stagePercents = stagePercentsOf(item); return { ...item, files: filesOf(item), folders: foldersOf(item), annotations: annotationsOf(item), stagePercents, progress: progressFromStagePercents(stagePercents) }; });
-  return Response.json({ items, canWrite: canWrite(session), canUpload: !!session, updatedAt: data.updatedAt || '' }, { headers: CORS });
+  return Response.json({ items, canWrite: !!canWrite(session), canEdit: canEditResources(session), canUpload: !!session, updatedAt: data.updatedAt || '' }, { headers: CORS });
 }
 
 export async function onRequestPost({ env, request }) {
   if (!env.CAMP_KV) return error('서버 설정이 필요합니다.', 500);
   const session = await sessionFor(request, env);
   if (!session) return error('포탈 로그인이 필요합니다.', 401);
-  if (!canWrite(session)) return error('관리자 권한이 필요합니다.', 403);
+  if (!canEditResources(session)) return error('관리자 권한이 필요합니다.', 403);
   try {
     const item = normalize((await request.json()).item);
     if (!item.title) return error('작업 항목 이름을 입력해주세요.', 400);
@@ -64,7 +64,7 @@ export async function onRequestPut({ env, request }) {
   if (!env.CAMP_KV) return error('서버 설정이 필요합니다.', 500);
   const session = await sessionFor(request, env);
   if (!session) return error('포탈 로그인이 필요합니다.', 401);
-  if (!canWrite(session)) return error('관리자 권한이 필요합니다.', 403);
+  if (!canEditResources(session)) return error('관리자 권한이 필요합니다.', 403);
   try {
     const body = await request.json();
     const data = await readData(env);
@@ -82,7 +82,7 @@ export async function onRequestDelete({ env, request }) {
   if (!env.CAMP_KV) return error('서버 설정이 필요합니다.', 500);
   const session = await sessionFor(request, env);
   if (!session) return error('포탈 로그인이 필요합니다.', 401);
-  if (!canWrite(session)) return error('관리자 권한이 필요합니다.', 403);
+  if (!canEditResources(session)) return error('관리자 권한이 필요합니다.', 403);
   const id = new URL(request.url).searchParams.get('id') || '';
   const data = await readData(env);
   const target = data.items.find(item => item.id === id);
