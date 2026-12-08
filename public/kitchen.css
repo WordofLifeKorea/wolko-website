@@ -15,7 +15,7 @@ button.kslot { cursor: pointer; }
 .kmeta { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .kslot { container: kslot / inline-size; }
 .kslot .lbl { white-space: nowrap; }
-/* 칸이 좁을 때(넓은 화면의 7일 보기 · 영어 · 작은 폰): 첫 줄은 라벨 | 인원, "+ 신청"은 그 아래 한 줄 전체 — 칸 밖으로 넘치지 않게 */
+/* 칸이 좁을 때(넓은 화면의 7일 보기 · 영어 · 작은 폰): 첫 줄은 라벨 | 인원, "신청"은 그 아래 한 줄 전체 — 칸 밖으로 넘치지 않게 */
 @container kslot (max-width: 200px) {
   .khead { flex-wrap: wrap; row-gap: 4px; }
   .kmeta { display: contents; }
