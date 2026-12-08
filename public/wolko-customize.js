@@ -289,7 +289,8 @@
 
   /* ── 꾸미기 단추와 패널 ── */
   var fab = null, panel = null, note = '';
-  var ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>';
+  // Tabler Icons(v3.56.0, © Paweł Kuna, MIT) 외곽선 아이콘 — 허가서: third_party/tabler-icons/LICENSE
+  var ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1"/><path d="M5 16h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1"/><path d="M15 12h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1"/><path d="M15 4h4a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1"/></svg>';
   function visibleCards() { var n = 0; boxes().forEach(function (b) { cardsOf(b).forEach(function (c) { if (listed(c)) n++; }); }); return n; }
   function syncFab() {
     if (!fab) return;
@@ -417,7 +418,8 @@
      블럭 배치면 칸에 맞춰 붙고 겹치는 카드는 아래로 밀려나며, 오른쪽 아래 모서리를 끌어 크기를 바꾼다. 손을 떼면 저장한다. */
   var drag = null, layer = null, handleRaf = 0;
   var SKIP = 'a, button, input, select, textarea, label, summary, [contenteditable], [role="button"], .wl-cz-panel, .wl-cz-fab';
-  var GRIP = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+  // Tabler Icons(v3.56.0, © Paweł Kuna, MIT) 외곽선 아이콘 — 허가서: third_party/tabler-icons/LICENSE
+  var GRIP = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M8 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M8 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M14 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M14 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M14 19a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/></svg>';
   function cardAt(el) {
     var all = boxes();
     for (var bi = 0; bi < all.length; bi++) {

@@ -131,7 +131,7 @@ const naverClientId = import.meta.env.PUBLIC_NAVER_CLIENT_ID ?? '';
   .btn-add:hover { background:#003a50; }
   .filter-select { flex-shrink:0; min-width:150px; height:2.5rem; padding:0 1.9rem 0 .85rem; border:1.5px solid #dde5ea; border-radius: var(--ws-radius-sm, 8px); background:#fff; color:#3a5560; font-size:.83rem; font-weight:600; font-family:inherit; cursor:pointer; outline:none; box-sizing:border-box; transition:border .2s, box-shadow .2s;
     appearance:none; -webkit-appearance:none;
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none' stroke='%237c9099' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='5 8 10 13 15 8'/%3E%3C/svg%3E");
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%237c9099' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6 -6'/%3E%3C/svg%3E");
     background-repeat:no-repeat; background-position:right .5rem center;
   }
   .filter-select[hidden] { display:none; }
@@ -471,7 +471,7 @@ const naverClientId = import.meta.env.PUBLIC_NAVER_CLIENT_ID ?? '';
   :root:root .top-bar .campus-seg button.on span { background:#004f68; color:#fff; }
   :root:root .top-bar .btn-add { order:2; margin-left:auto; height:38px !important; padding:0 1rem; border-radius: var(--ws-radius-sm, 8px); font-size:.86rem; font-weight:800; letter-spacing:-.01em; box-shadow: none; }
   :root:root .top-bar .search-input { order:3; flex:1 1 100%; height:38px; padding:0 .9rem 0 2.3rem; border:1px solid #d3e0e4; border-radius: var(--ws-radius-sm, 8px); font-size:.86rem;
-    background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%238aa0a8' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4 4'/%3E%3C/svg%3E") no-repeat .8rem center / 16px 16px; }
+    background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%238aa0a8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0'/%3E%3Cpath d='M21 21l-6 -6'/%3E%3C/svg%3E") no-repeat .8rem center / 16px 16px; }
   :root:root .top-bar .filter-select { order:4; flex:1 1 calc(50% - .3rem); min-width:0; height:38px; padding:0 1.9rem 0 .85rem; border:1px solid #d3e0e4; border-radius: var(--ws-radius-sm, 8px); font-size:.82rem; font-weight:700; color:#3d5862; box-shadow:none; text-overflow:ellipsis; }
   :root:root .top-bar .filter-select:hover, :root:root .top-bar .search-input:hover { border-color:#b9ccd2; }
   :root:root .top-bar .filter-select.is-active { border-color:#004f68; background-color:#eef6f8; color:#004f68; }
@@ -673,7 +673,7 @@ const naverClientId = import.meta.env.PUBLIC_NAVER_CLIENT_ID ?? '';
   :root:root .form-group textarea { padding:.72rem 1rem !important; }
   :root:root .form-group select {
     -webkit-appearance:none; appearance:none; padding-right:2.4rem !important; cursor:pointer; text-overflow:ellipsis;
-    background:#fbfcfc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 20 20' fill='none' stroke='%237c9099' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='5 8 10 13 15 8'/%3E%3C/svg%3E") no-repeat right .85rem center / 16px 16px;
+    background:#fbfcfc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237c9099' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6 -6'/%3E%3C/svg%3E") no-repeat right .85rem center / 16px 16px;
   }
   :root:root .form-group select:focus { background-color:#fff; }
   @media(max-width:980px) {
@@ -1605,8 +1605,8 @@ const naverClientId = import.meta.env.PUBLIC_NAVER_CLIENT_ID ?? '';
       <div class="pending-wrap">
         <div class="pending-card">
           <div class="pending-icon">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#004f68" stroke-width="2" stroke-linecap="round">
-              <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#004f68" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 7v5l3 3"/>
             </svg>
           </div>
           <h2>${t('pending_title')}</h2>
@@ -1639,7 +1639,7 @@ const naverClientId = import.meta.env.PUBLIC_NAVER_CLIENT_ID ?? '';
         <div class="user-info">
           <div class="crs-notifications">
             <button type="button" class="crs-bell" id="crsBell" aria-expanded="false" aria-controls="crsNotificationPanel" aria-label="${isKo ? '교회 교류 알림' : 'Church follow-up alerts'}">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/></svg>
               <span class="crs-bell-count" id="crsBellCount" hidden></span>
             </button>
             <section class="crs-notification-panel" id="crsNotificationPanel" aria-label="${isKo ? '교회 교류 알림' : 'Church follow-up alerts'}" hidden>
@@ -1684,7 +1684,7 @@ const naverClientId = import.meta.env.PUBLIC_NAVER_CLIENT_ID ?? '';
           <div class="map-panel-shell">
             <div class="map-panel-head">
               <span class="map-panel-head-icon" aria-hidden="true">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-6-4.4-6-10a6 6 0 1 1 12 0c0 5.6-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"/></svg>
               </span>
               <span class="map-panel-head-copy">
                 <strong class="map-panel-head-title">${isKo ? '교회 위치 지도' : 'Church location map'}</strong>
@@ -1698,12 +1698,12 @@ const naverClientId = import.meta.env.PUBLIC_NAVER_CLIENT_ID ?? '';
                   placeholder="${isKo ? '주소 또는 장소 검색...' : 'Search address or place...'}"
                   autocomplete="off">
                 <button class="map-search-btn" id="mapSearchBtn" type="button">
-                  <svg width="15" height="15" viewBox="0 0 20 20" fill="none"><circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="2"/><path d="M14 14l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
                 </button>
                 <div class="map-search-results" id="mapSearchResults"></div>
               </div>
               <div class="map-empty" id="mapEmpty">
-                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 8.2c0 7.3-8 11.8-8 11.8z"/><circle cx="12" cy="10" r="3"/></svg>
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0"/></svg>
                 <span>${isKo ? '교회를 추가하면 지도에 표시됩니다' : 'Churches will appear on the map'}</span>
               </div>
             </div>
@@ -1718,7 +1718,7 @@ const naverClientId = import.meta.env.PUBLIC_NAVER_CLIENT_ID ?? '';
               <p id="detailSubtitle" class="detail-panel-sub"></p>
             </div>
             <button class="detail-panel-close" id="detailPanelClose" type="button" aria-label="${isKo ? '목록으로 돌아가기' : 'Back to list'}">
-              <span class="detail-panel-close-desktop" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:block"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></span>
+              <span class="detail-panel-close-desktop" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></span>
               <span class="detail-panel-close-mobile" aria-hidden="true">${isKo ? '목록' : 'List'}</span>
             </button>
             ${crsLangToggleMarkup('detailLangToggle', 'detail-lang-toggle')}
@@ -2125,7 +2125,7 @@ const naverClientId = import.meta.env.PUBLIC_NAVER_CLIENT_ID ?? '';
     if (filtered.length === 0) {
       listEl.innerHTML = `
         <div class="empty-state">
-          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#aaa" stroke-width="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg>
+          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#aaa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l18 0"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/><path d="M10 5l4 0"/><path d="M12 3l0 5"/><path d="M6 21v-7m-2 2l8 -8l8 8m-2 -2v7"/></svg>
           <p style="font-weight:700;font-size:1.05rem;color:#666">${t('no_churches')}</p>
           <p style="font-size:.85rem">${t('no_churches_sub')}</p>
         </div>`;
@@ -3545,7 +3545,7 @@ const naverClientId = import.meta.env.PUBLIC_NAVER_CLIENT_ID ?? '';
 
       results.innerHTML = items.map((item, i) => `
         <div class="map-search-item" data-idx="${i}">
-          ${item.isChurch ? '<svg width="10" height="10" viewBox="0 0 10 10" style="margin-right:4px;color:#004f68"><path d="M5 1L1 4v5h3V7h2v2h3V4z" fill="currentColor"/></svg>' : ''}
+          ${item.isChurch ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-right:4px;color:#004f68;vertical-align:-2px"><path d="M3 21l18 0"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/><path d="M10 5l4 0"/><path d="M12 3l0 5"/><path d="M6 21v-7m-2 2l8 -8l8 8m-2 -2v7"/></svg>' : ''}
           ${esc(item.label)}
           ${item.sub ? `<small>${esc(item.sub)}</small>` : ''}
         </div>`).join('');

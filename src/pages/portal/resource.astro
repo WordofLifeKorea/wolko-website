@@ -535,11 +535,13 @@ const pyeongtaekMissionaries = (await getCollection('team'))
     /* ── 리포트 움직임: 화면에 들어오면 고리·막대가 차오르고 숫자가 세어 올라간다 ── */
     const rrReduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     let rrObserver = null, resourceFilter = 'all';
+    // Tabler Icons(v3.56.0, © Paweł Kuna, MIT) 외곽선 아이콘 — 허가서: third_party/tabler-icons/LICENSE
+    // (아래쪽 TABLER_ICONS 는 이 줄보다 늦게 만들어져서 여기서는 따로 둔다)
     const TILE_ICONS = {
-      items: '<path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>',
-      avg: '<path d="M4 16a8 8 0 1 1 16 0"/><path d="m12 16 4.2-4.2"/><circle cx="12" cy="16" r="1.3"/>',
-      translating: '<path d="M4 6h9M8.5 4v2M6 6c1 3.5 3.5 6 7 7.5"/><path d="M11 6c-1 3.5-3.5 6-7 7.5"/><path d="m13 20 4-9 4 9M14.5 17h5"/>',
-      complete: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.7 2.7L16.5 9"/>',
+      items: '<path d="M12 4l-8 4l8 4l8 -4l-8 -4"/><path d="M4 12l8 4l8 -4"/><path d="M4 16l8 4l8 -4"/>',
+      avg: '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M13.41 10.59l2.59 -2.59"/><path d="M7 12a5 5 0 0 1 5 -5"/>',
+      translating: '<path d="M9 6.371c0 4.418 -2.239 6.629 -5 6.629"/><path d="M4 6.371h7"/><path d="M5 9c0 2.144 2.252 3.908 6 4"/><path d="M12 20l4 -9l4 9"/><path d="M19.1 18h-6.2"/><path d="M6.694 3l.793 .582"/>',
+      complete: '<path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M9 12l2 2l4 -4"/>',
     };
     // 숫자를 지금 보이는 값에서 목표 값까지 부드럽게 바꾼다(움직임 줄이기면 바로)
     function rrCount(el, delay = 0) {
@@ -618,7 +620,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
           + `<div class="resource-thumb">${thumb}</div><div class="resource-body"><div class="resource-top">${stageMarkup(item.stagePercents)}</div><h3>${esc(item.title)}</h3><p class="translation-line">${item.translation ? esc(item.translation) : esc(t('noTranslation'))}</p>${item.detail ? `<p class="detail-line">${esc(item.detail)}</p>` : ''}${stageSteps(item, idx)}</div>`
           + `<div class="card-ring"><div class="progress-ring" style="--progress:${item.progress};--ring-color:${color}"><div class="ring-inner"><strong data-count="${item.progress}" data-suffix="%">0%</strong></div></div></div></article>`;
       }).join('') + (shown.length ? '' : `<div class="rr-empty"><span>${esc(t('filterEmpty'))}</span></div>`)
-        : `<div class="rr-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg><strong>${esc(t('emptyTitle'))}</strong><span>${esc(canWrite ? t('emptyHintWrite') : t('emptyHintRead'))}</span></div>`;
+        : `<div class="rr-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5"/><path d="M12 12l8 -4.5"/><path d="M12 12l0 9"/><path d="M12 12l-8 -4.5"/><path d="M16 5.25l-8 4.5"/></svg><strong>${esc(t('emptyTitle'))}</strong><span>${esc(canWrite ? t('emptyHintWrite') : t('emptyHintRead'))}</span></div>`;
       $('addResourceBtn').hidden = !canWrite;
       $('matReportBtn').hidden = !canWrite;
       document.querySelectorAll('[data-mt]').forEach(el => { el.textContent = mt(el.dataset.mt); });
@@ -724,7 +726,8 @@ const pyeongtaekMissionaries = (await getCollection('team'))
       const addRow = canUpload ? `<label class="file-details-add"><input type="file" multiple data-folder-id="${folderId}" data-category="${category || ''}" onchange="handleFileUploadEvent(this)"><span aria-hidden="true">+</span>${esc(t('addFile'))}</label>` : '';
       return `<div class="file-details-wrap"><table class="file-details-table"><thead><tr>${labels.map((label, i) => `<th scope="col" class="${['', 'file-details-size', 'file-details-kind', 'file-details-date'][i]}">${esc(label)}</th>`).join('')}<th scope="col" class="file-details-newtab"></th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="file-details-empty">${esc(t('noFileRead'))}</td></tr>`}</tbody></table></div>${addRow}`;
     }
-    const FOLDER_ICON_SVG = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>';
+    // Tabler Icons folder(v3.56.0, MIT) — 허가서: third_party/tabler-icons/LICENSE
+    const FOLDER_ICON_SVG = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2"/></svg>';
     let currentFolderId = null; // null = 폴더 탐색기 최상위(미분류 + 폴더 아이콘 목록), 그 외엔 그 폴더 안
     function openFolder(folderId) { currentFolderId = folderId; renderFilesAndFolders(); pushHistoryLayer('folder', closeFolderView); }
     function closeFolderView() { currentFolderId = null; renderFilesAndFolders(); }
