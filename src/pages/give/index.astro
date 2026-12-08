@@ -64,7 +64,7 @@ const PICK_FIRST = 6;
 // 임시: 농협 301-0393-0421-21 은 '다음 세대 사역자' 후원 계좌(2026 감사의 밤 후원서와 같음)다.
 // 일반 월코 후원 계좌를 받을 때까지 이 계좌를 보여 주고, 받으면 이 줄을 그 계좌로 바꾼다(2026-12-08 결정).
 const giveAccounts: { bankKo: string; bankEn: string; number: string; holderKo: string; holderEn: string }[] = [
-  { bankKo: '농협', bankEn: 'NH Bank', number: '301-0393-0421-21', holderKo: '(사) 한국생명의 말씀협회', holderEn: 'Word of Life Korea' },
+  { bankKo: '농협', bankEn: 'NH Bank', number: '301-0393-0421-21', holderKo: '(사)한국생명의말씀협회', holderEn: 'Korea Word of Life Association (Inc.)' },
 ];
 
 // 사역 참여 — 페이지 맨 끝 남색 띠 안에 세 갈래로 놓인다(후원 단추가 먼저 보이게 맨 아래로 옮김)
@@ -209,7 +209,8 @@ const involve = [
           </div>
           <p class="gv-sr" id="gv-copy-live" aria-live="polite"></p>
           <div class="gv-toast" id="gv-copy-toast" aria-hidden="true">
-            <span class="wl-ko">계좌번호를 복사했어요</span><span class="wl-en">Account number copied</span>
+            <span class="gv-toast-ok"><span class="wl-ko">계좌번호를 복사했어요</span><span class="wl-en">Account number copied</span></span>
+            <span class="gv-toast-fail"><span class="wl-ko">복사하지 못했어요. 번호를 보고 직접 입력해 주세요</span><span class="wl-en">Could not copy. Please type the number in</span></span>
           </div>
         </div>
       )}
@@ -490,13 +491,20 @@ const involve = [
           var text = btn.dataset.copy;
           copy(text).then(function (ok) {
             if (live) live.textContent = '';
+            // 복사가 막힌 브라우저(일부 앱 안 브라우저)에서도 눈에 보이게 알린다 — 번호는 화면에 크게 보이므로 보고 입력하면 된다
             if (!ok) {
-              if (live) live.textContent = T('복사하지 못했어요. 번호를 직접 선택해 주세요.', 'Could not copy. Please select the number manually.');
+              if (live) live.textContent = T('복사하지 못했어요. 번호를 보고 직접 입력해 주세요.', 'Could not copy. Please type the number in.') + ' ' + text;
+              if (toast) {
+                toast.classList.add('is-on', 'is-fail');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(function () { toast.classList.remove('is-on'); }, 3500);
+              }
               return;
             }
             acct.classList.add('is-copied');
             if (live) live.textContent = T('계좌번호를 복사했어요', 'Account number copied') + ' ' + text;
             if (toast) {
+              toast.classList.remove('is-fail');
               toast.classList.add('is-on');
               clearTimeout(toastTimer);
               toastTimer = setTimeout(function () { toast.classList.remove('is-on'); }, 2000);
@@ -667,11 +675,14 @@ const involve = [
 .gv-acct.is-copied .gv-acct-copy { background: var(--gv-navy); }
 .gv-toast {
   position: fixed; left: 50%; bottom: 28px; z-index: 1200; transform: translate(-50%, 16px);
-  padding: 14px 22px; border-radius: 2px; background: var(--gv-navy); color: #fff;
+  width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; text-align: center; line-height: 1.5;
+  padding: 14px 22px; border-radius: var(--ws-radius-sm, 8px); background: var(--gv-navy); color: #fff;
   font-size: 14px; font-weight: 700; opacity: 0; pointer-events: none;
   transition: opacity .25s, transform .25s;
 }
 .gv-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+.gv-toast-fail, .gv-toast.is-fail .gv-toast-ok { display: none; }
+.gv-toast.is-fail .gv-toast-fail { display: inline; }
 
 /* ── 2. 선교사 개인 후원 ── */
 /* 큰 숫자 띠 — 남색 바탕에 하늘색 83% */
