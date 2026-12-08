@@ -1707,16 +1707,6 @@
     const d = new Date(t); return d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate();
   }
   function boardProgress(b) { let w = 0, d = 0; for (const n of b.nodes || []) if (COUNTED.has(n.kind) && WORK.has(n.status)) { w++; if (n.status === 'done') d++; } return { w, d }; }
-  // Tabler Icons(v3.56.0, © Paweł Kuna, MIT) 외곽선 아이콘 — 허가서: third_party/tabler-icons/LICENSE
-  const ICON = {
-    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>',
-    tree: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M3 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M6.5 17.5l5.5 -4.5l5.5 4.5"/><path d="M12 7l0 6"/></svg>',
-    up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M10 13l-1 2l1 2"/><path d="M14 13l1 2l-1 2"/></svg>',
-    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h10l4 4v10a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2"/><path d="M10 14a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M14 4l0 4l-6 0l0 -4"/></svg>',
-    doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2"/><path d="M9 9l1 0"/><path d="M9 13l6 0"/><path d="M9 17l6 0"/></svg>',
-    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/></svg>',
-    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>'
-  };
   function renderMenu() {
     if (menuTpl) {
       menu.innerHTML = L('<h4>어떤 틀로 시작할까요?</h4><div class="tpl-grid">', '<h4>Start from a template</h4><div class="tpl-grid">') +
@@ -1735,14 +1725,14 @@
         : L('<p class="hint" style="padding:4px 10px">아직 저장된 프로젝트가 없어요.</p>', '<p class="hint" style="padding:4px 10px">No saved projects yet.</p>')) + '</div>' +
       teamIds.map((t) => '<h4>' + escapeHtml(L('팀 · ', 'Team · ') + teamName(t)) + '</h4><div class="menu-list">' + list.filter((b) => b.team === t).map(item).join('') + '</div>').join('') +
       '<div class="menu-actions">' +
-        '<button type="button" data-act="new">' + ICON.plus + L('새 프로젝트 (틀 고르기)</button>', 'New project (pick a template)</button>') +
-        (cur ? '<button type="button" data-act="dup">' + ICON.copy + L('이 프로젝트 복제</button>', 'Duplicate this project</button>') : '') +
-        '<button type="button" data-act="import">' + ICON.up + L('JSON 파일 가져오기</button>', 'Import a JSON file</button>') +
-        (cur ? '<button type="button" data-act="export">' + ICON.down + L('백업 내려받기 (JSON)</button>', 'Download a backup (JSON)</button>') : '') +
-        (cur ? '<button type="button" data-act="md">' + ICON.doc + L('개요를 마크다운으로 내려받기</button>', 'Download the outline as Markdown</button>') : '') +
+        '<button type="button" data-act="new">' + L('새 프로젝트 (틀 고르기)</button>', 'New project (pick a template)</button>') +
+        (cur ? '<button type="button" data-act="dup">' + L('이 프로젝트 복제</button>', 'Duplicate this project</button>') : '') +
+        '<button type="button" data-act="import">' + L('JSON 파일 가져오기</button>', 'Import a JSON file</button>') +
+        (cur ? '<button type="button" data-act="export">' + L('백업 내려받기 (JSON)</button>', 'Download a backup (JSON)</button>') : '') +
+        (cur ? '<button type="button" data-act="md">' + L('개요를 마크다운으로 내려받기</button>', 'Download the outline as Markdown</button>') : '') +
         (cur && (!board.team || board.canDelete) ? (confirmDel
           ? '<div class="confirm"><span>' + L('', 'Delete ') + '"' + escapeHtml(board.title || '') + L('"을 지울까요? 되돌릴 수 없어요.</span><div class="row-btns"><button class="btn danger" type="button" data-act="del-yes">지우기</button><button class="btn" type="button" data-act="del-no">그만두기</button></div></div>', '"? This cannot be undone.</span><div class="row-btns"><button class="btn danger" type="button" data-act="del-yes">Delete</button><button class="btn" type="button" data-act="del-no">Cancel</button></div></div>')
-          : '<button type="button" class="danger" data-act="del">' + ICON.trash + L('이 프로젝트 지우기</button>', 'Delete this project</button>')) : '') +
+          : '<button type="button" class="danger" data-act="del">' + L('이 프로젝트 지우기</button>', 'Delete this project</button>')) : '') +
       '</div>';
   }
   function renderMenuIfOpen() { if (!menu.hidden) renderMenu(); }

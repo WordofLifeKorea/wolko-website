@@ -91,8 +91,6 @@
     eyeOff: '<path d="M17.9 17.9A10.4 10.4 0 0 1 12 19c-6.4 0-10-7-10-7a17.6 17.6 0 0 1 4.1-4.9M9.9 5.2A9.7 9.7 0 0 1 12 5c6.4 0 10 7 10 7a17.7 17.7 0 0 1-2.2 3.2"/><path d="M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="M2 2l20 20"/>',
     width: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>',
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>',
-    tidy: '<path d="M12 3v5M9.5 6 12 8.5 14.5 6M12 21v-5M9.5 18 12 15.5 14.5 18M4 12h16"/>',
     up: '<path d="m6 15 6-6 6 6"/>', down: '<path d="m6 9 6 6 6-6"/>', prev: '<path d="m15 6-6 6 6 6"/>', next: '<path d="m9 6 6 6-6 6"/>',
     grip: '<circle cx="9" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.4" fill="currentColor" stroke="none"/>',
     camps: '<path d="M3 20 12 4l9 16"/><path d="M9.5 20 12 15.5l2.5 4.5"/><path d="M2 20h20"/>',
@@ -347,8 +345,8 @@
     bar.hidden = !editing; if (!editing) return;
     bar.innerHTML = (L.canEditDefault ? '<div class="seg"><button type="button" data-sc="mine" class="' + (scope === 'mine' ? 'on' : '') + '">' + esc(CT.t('scopeMine')) + '</button><button type="button" data-sc="default" class="' + (scope === 'default' ? 'on' : '') + '">' + esc(CT.t('scopeDefault')) + '</button></div>' : '<b>' + esc(CT.t('scopeMine')) + '</b>') +
       '<span class="hint">' + esc(CT.t(scope === 'default' ? 'hintDefault' : 'hintMine')) + '</span><span class="sp"></span><span class="hint" id="barMsg"></span>' +
-      '<span class="addwrap"><button type="button" class="btn sm" id="barAdd">' + ico('plus', 14) + '&nbsp;' + esc(CT.t('addWidget')) + '</button><div class="palette" id="palette" hidden></div></span>' +
-      (wide() ? '<button type="button" class="btn sm" id="barTidy">' + ico('tidy', 14) + '&nbsp;' + esc(CT.t('tidy')) + '</button>' : '') +
+      '<span class="addwrap"><button type="button" class="btn sm" id="barAdd">' + esc(CT.t('addWidget')) + '</button><div class="palette" id="palette" hidden></div></span>' +
+      (wide() ? '<button type="button" class="btn sm" id="barTidy">' + esc(CT.t('tidy')) + '</button>' : '') +
       '<button type="button" class="btn sm" id="barReset"' + ((scope === 'mine' && !L.mine) || (scope === 'default' && !L.default) ? ' disabled' : '') + '>' + esc(CT.t(scope === 'default' ? 'resetDefault' : 'resetMine')) + '</button>' +
       '<button type="button" class="btn sm pri" id="barSave">' + esc(CT.t('save')) + '</button>';
   }

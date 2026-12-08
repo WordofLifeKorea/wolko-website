@@ -244,7 +244,7 @@ html body .wl-prof-field input { border-radius: var(--ws-radius-sm) !important; 
 .hub-dcard-head h2 { font-family: var(--ws-serif) !important; font-weight: 700 !important; font-size: 17px !important; color: var(--ws-navy) !important; letter-spacing: -.02em !important; }
 .hub-dicon, .hub-dempty-ic { border-radius: var(--ws-radius-sm) !important; }
 .hub-dcard-more { border-radius: var(--ws-radius-sm) !important; background: #fff !important; border: 1px solid var(--ws-field) !important; }
-.hub-dcard-more:hover { border-color: var(--ws-deep) !important; color: var(--ws-deep) !important; }
+.hub-dcard-more:hover { border-color: var(--ws-deep) !important; color: var(--ws-deep) !important; background: color-mix(in srgb, var(--ws-deep) 8%, #fff) !important; }
 .hub-chip { border-radius: var(--ws-radius-sm) !important; }
 .hub-notices li { border-radius: var(--ws-radius-sm) !important; }
 /* 공지 카드: 왼쪽 메뉴처럼 시간대 색(wolko-rail.js가 넣는 --ws-notice-bg, 메뉴 색을 남색 쪽으로 조금 섞은 색) — 없으면 남색.

@@ -22,7 +22,6 @@ button, input, select, textarea { font-family: inherit; font-size: 14px; color: 
 .ex-tab { border: 1.5px solid var(--border); background: var(--card); border-radius: var(--ws-radius-sm, 8px); padding: 8px 16px; font-weight: 600; font-size: 13px; color: var(--mid); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
 .ex-tab.active { background: var(--blue); border-color: var(--blue); color: #fff; }
 .ex-tab-new { border-radius: var(--ws-radius-sm, 8px); background: var(--green); border-color: var(--green); color: #fff; margin-right: 10px; box-shadow: none; }
-.ex-tab-new:not(.is-edit)::before { content: '+'; font-size: 17px; line-height: 1; font-weight: 800; margin-right: -1px; }
 .ex-tab-new.active { background: #168a52; border-color: #168a52; box-shadow: 0 0 0 3px rgba(29, 164, 98, .22); }
 .ex-badge { background: var(--red); color: #fff; border-radius: var(--ws-radius-sm, 8px); font-size: 11px; font-weight: 700; padding: 1px 7px; min-width: 20px; text-align: center; }
 
@@ -1102,14 +1101,13 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
    앞의 여러 겹(v3~v109)과 공용 규칙(wolko-site/layout.css)을 덮어야 해서 :root:root body .ex-wrap 으로 시작한다 */
 :root { --ex-ink: #0b2430; --ex-deep: #004f68; --ex-line: #dde7ec; --ex-fill: #f4f8fa; --ex-soft: #eef5f8; --ex-green: #17975a; }
 
-/* 탭: 왼쪽 [+ 새 리포트] 주 버튼, 오른쪽에 나머지 화면을 한 줄 알약 묶음으로 */
+/* 탭: 왼쪽 [새 리포트] 주 버튼, 오른쪽에 나머지 화면을 한 줄 알약 묶음으로 */
 :root:root body .ex-wrap .ex-tabs { display: flex; align-items: center; flex-wrap: wrap; gap: 12px !important; margin: 0 0 22px; }
 :root:root body .ex-wrap .ex-seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 1px; border: 1px solid var(--ex-line); border-radius: 10px; background: #fff; }   /* 안쪽 탭 32px + 위아래 2px = 36px — 옆 '새 리포트' 단추와 같은 높이 */
 :root:root body .ex-wrap .ex-seg .ex-tab { height: 32px !important; min-height: 32px !important; padding: 0 12px !important; border: 0 !important; border-radius: 8px !important; background: transparent; color: #4d6672; font-size: 13px !important; transition: background-color .15s, color .15s; }
 :root:root body .ex-wrap .ex-seg .ex-tab:hover { background: var(--ex-fill); color: var(--ex-ink); }
 :root:root body .ex-wrap .ex-seg .ex-tab.active { background: var(--ex-ink); color: #fff; }
-:root:root body .ex-wrap .ex-tab-new { height: 36px; margin: 0; padding: 0 16px 0 12px !important; border: 0 !important; border-radius: 8px !important; background: var(--ex-green); color: #fff; font-size: 14px !important; gap: 8px; box-shadow: none; transition: background-color .15s, transform .15s; }
-:root:root body .ex-wrap .ex-tab-new:not(.is-edit)::before { content: ''; width: 20px; height: 20px; margin: 0; border-radius: 50%; background: rgba(255,255,255,.22) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5l0 14'/%3E%3Cpath d='M5 12l14 0'/%3E%3C/svg%3E") center / 20px no-repeat; }
+:root:root body .ex-wrap .ex-tab-new { height: 36px; margin: 0; padding: 0 16px !important; border: 0 !important; border-radius: 8px !important; background: var(--ex-green); color: #fff; font-size: 14px !important; gap: 8px; box-shadow: none; transition: background-color .15s, transform .15s; }
 :root:root body .ex-wrap .ex-tab-new:hover { background: #128049; }
 :root:root body .ex-wrap .ex-tab-new.active { background: #128049; box-shadow: 0 0 0 4px rgba(23,151,90,.18); }
 :root:root body .ex-wrap .ex-tab .ex-badge { margin-left: 2px; }
