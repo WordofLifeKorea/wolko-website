@@ -77,5 +77,11 @@ test('PDF 보기 배율 아이콘: 직접 그리지 않고 Tabler Icons(MIT) 모
   for (const name of arr.match(/'([a-z0-9-]+)'\]/g).map((m) => m.slice(1, -2))) {
     assert.ok(new RegExp("'" + name + "': '<path").test(resource), name + ' 아이콘이 TABLER_ICONS 에 있다');
   }
+  const fn = resource.slice(resource.indexOf('function viewerToolbarIcon(kind)'), resource.indexOf('function viewerNewTabLinkHtml()'));
+  for (const name of ['browser-plus', 'clock-plus', 'marquee-2']) {
+    assert.ok(fn.includes("'" + name + "'"), name + ' 를 viewerToolbarIcon 에서 쓴다');
+    assert.ok(new RegExp("'" + name + "': '<path").test(resource), name + ' 아이콘이 TABLER_ICONS 에 있다');
+  }
+  assert.ok(!resource.includes("'external-link'"), '새 탭 링크에 화살표(↗) 아이콘을 쓰지 않는다');
   assert.ok(existsSync(new URL('../third_party/tabler-icons/LICENSE', import.meta.url)), 'Tabler Icons 허가서(MIT)를 함께 둔다');
 });
