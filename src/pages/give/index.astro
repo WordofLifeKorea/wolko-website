@@ -416,7 +416,7 @@ const involve = [
 
   <!-- 떠 있는 바로가기 — 데스크톱에서 위쪽 바로가기 줄이 화면 밖으로 나가면 아래 가운데에 나타나 따라다닌다.
        폰·태블릿 폭에서는 숨긴다(CSS). 스크립트가 없으면 계속 숨어 있다. 순서는 위쪽 줄과 같다(영어는 '해외에서 후원'이 먼저) -->
-  <nav class="gv-float" id="gv-float" aria-label="후원 방법 바로가기" data-wl-label-ko="후원 방법 바로가기" data-wl-label-en="Ways to give">
+  <nav class="gv-float" id="gv-float" aria-label="화면 아래 후원 바로가기" data-wl-label-ko="화면 아래 후원 바로가기" data-wl-label-en="Ways to give (floating)">
     <div class="wl-ko"><div class="gv-float-row">
       <a class="gv-float-link" href="#ministry-give">사역 후원</a>
       <a class="gv-float-link" href="#missionary-give">선교사 후원</a>
@@ -457,12 +457,18 @@ const involve = [
     var jump = document.querySelector('.give .gv-jump');
     if (!bar || !jump || !('IntersectionObserver' in window)) return;
     var foot = document.querySelector('footer');
+    var root = document.querySelector('.give');
     var pastJump = false, footIn = false;
-    function sync() { bar.classList.toggle('is-on', pastJump && !footIn); }
+    function sync() {
+      var on = pastJump && !footIn;
+      bar.classList.toggle('is-on', on);
+      if (root) root.classList.toggle('has-float', on);   // 복사 알림을 바로가기 위로 올릴 때만 쓴다
+    }
+    // 위쪽 고정 메뉴(높이 약 62px) 뒤로 들어간 부분은 '안 보이는 것'으로 친다 — 메뉴에 가려졌는데 떠 있는 줄도 없는 틈을 없앤다
     new IntersectionObserver(function (es) {
-      es.forEach(function (e) { pastJump = !e.isIntersecting && e.boundingClientRect.top < 0; });
+      es.forEach(function (e) { pastJump = !e.isIntersecting && e.boundingClientRect.top < 80; });
       sync();
-    }).observe(jump);
+    }, { rootMargin: '-80px 0px 0px 0px' }).observe(jump);
     if (foot) new IntersectionObserver(function (es) {
       es.forEach(function (e) { footIn = e.isIntersecting; });
       sync();
@@ -476,14 +482,18 @@ const involve = [
         if (on) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
       });
     }
-    // 화면 가운데 줄을 지나는 갈래를 '지금 보는 곳'으로 친다
-    var spy = new IntersectionObserver(function (es) {
-      es.forEach(function (e) { if (e.isIntersecting) mark(e.target.id); });
-    }, { rootMargin: '-45% 0px -50% 0px' });
-    ['ministry-give', 'missionary-give', 'intl-give'].forEach(function (id) {
-      var el = document.getElementById(id);
-      if (el) spy.observe(el);
-    });
+    // 화면 가운데 줄이 걸친 갈래를 '지금 보는 곳'으로 친다. 갈래 사이 띠(숫자 띠 · 사역 참여 띠)에 있으면 아무것도 채우지 않는다
+    var secs = ['ministry-give', 'missionary-give', 'intl-give'].map(function (id) { return document.getElementById(id); }).filter(Boolean);
+    var ticking = false;
+    function spy() {
+      ticking = false;
+      var mid = window.innerHeight / 2, cur = '';
+      secs.forEach(function (el) { var r = el.getBoundingClientRect(); if (r.top <= mid && r.bottom > mid) cur = el.id; });
+      mark(cur);
+    }
+    window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(spy); } }, { passive: true });
+    window.addEventListener('resize', spy);
+    spy();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', gvFloatInit); else gvFloatInit();
 
@@ -965,8 +975,8 @@ const involve = [
   .gv-float-link:hover { background: var(--gv-soft); color: var(--gv-deep); }
   .gv-float-link.is-current { background: var(--gv-navy); color: #fff; }
   .gv-float-link:focus-visible { outline: 2px solid var(--gv-deep); outline-offset: 2px; }
-  /* 복사 알림이 떠 있는 바로가기와 겹치지 않게 위로 올린다 */
-  .gv-toast { bottom: 96px; }
+  /* 떠 있는 바로가기가 보일 때만 복사 알림을 그 위로 올린다 */
+  .give.has-float .gv-toast { bottom: 96px; }
 }
 @media (min-width: 981px) and (prefers-reduced-motion: reduce) {
   .gv-float, .gv-float.is-on { transition: none; transform: translate(-50%, 0); }
