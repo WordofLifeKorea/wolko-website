@@ -237,3 +237,18 @@ test('계정을 지우면 그 계정의 브리핑도 지운다 (같은 주소로
   assert.equal(del.status, 200);
   assert.equal(await env.CAMP_KV.get('today:briefing:b@wolko.org'), null);
 });
+
+test('브리핑 지우기가 실패하면 계정도 그대로 둔다 (다시 시도할 수 있게)', async () => {
+  const env = await setup();
+  assert.equal((await call(env, { method: 'PUT', email: 'b@wolko.org' })).status, 200);
+  const realDelete = env.CAMP_KV.delete;
+  env.CAMP_KV.delete = async key => { if (key.startsWith('today:')) throw new Error('KV 429'); return realDelete(key); };
+  const master = await createHubSessionToken(SECRET, 'admin@wolko.org', 'master');
+  const req = () => new Request('https://wolko.org/api/hub/delete-account', { method: 'POST', headers: { Authorization: `Bearer ${master}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'b@wolko.org', confirm: 'b@wolko.org' }) });
+  await assert.rejects(deleteAccount({ env, request: req() }));
+  assert.ok(await env.CAMP_KV.get('hub:account:b@wolko.org'), '계정이 먼저 지워지면 안 된다');
+  env.CAMP_KV.delete = realDelete;
+  assert.equal((await deleteAccount({ env, request: req() })).status, 200);
+  assert.equal(await env.CAMP_KV.get('today:briefing:b@wolko.org'), null);
+  assert.equal(await env.CAMP_KV.get('hub:account:b@wolko.org'), null);
+});
