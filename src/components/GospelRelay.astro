@@ -304,7 +304,7 @@ const stepTimes = marks.map(m => m.delay);
       }
       timers.push(window.setTimeout(() => {
         if (scope) delete scope.dataset.rlStep;
-        set(['is-fading']);                                              // 금빛 층만 0.9초 동안 사라진다(흐린 바탕은 그대로)
+        set(['is-fading']);                                              // 그림 전체(점선 원 포함)가 0.9초 동안 사라졌다가 처음부터
         timers.push(window.setTimeout(run, 1300));
       }, playMs));
     };
