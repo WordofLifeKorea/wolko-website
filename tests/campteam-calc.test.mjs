@@ -67,7 +67,8 @@ test('시나리오 저장 API: 조회는 금액 조회 권한자, 저장·수정
   assert.equal((await call('onRequestGet', env, null)).status, 401); assert.equal((await call('onRequestGet', env, U.view)).status, 403);
   for (const who of [U.tre, U.mem, U.view]) assert.equal((await call('onRequestPost', env, who, { body })).status, 403, who);
   const made = await call('onRequestPost', env, U.fin, { body }); assert.equal(made.status, 201); const { id } = await made.json();
-  for (const who of [U.tre, U.mem, U.dir]) { const list = (await (await call('onRequestGet', env, who)).json()).items; assert.equal(list.length, 1); assert.equal(list[0].name, '캠프비 9만원 안'); assert.equal(list[0].model.vars.campers, 70); }
+  assert.equal((await call('onRequestGet', env, U.mem)).status, 403, '일반 팀원은 시나리오도 못 본다');
+  for (const who of [U.tre, U.dir]) { const list = (await (await call('onRequestGet', env, who)).json()).items; assert.equal(list.length, 1); assert.equal(list[0].name, '캠프비 9만원 안'); assert.equal(list[0].model.vars.campers, 70); }
   assert.equal((await call('onRequestPost', env, U.fin, { body: { name: '', model: model() } })).status, 400); assert.equal((await call('onRequestPost', env, U.fin, { body: { name: 'x', model: 'bad' } })).status, 400);
   assert.equal((await call('onRequestPost', env, U.fin, { body: { name: 'x', model: model(), campId: 'nope' } })).status, 400); assert.equal((await call('onRequestPost', env, U.fin, { body: { name: 'x', model: model(), periodId: 'lp-2027h1', campId: 'camp-w27' } })).status, 201);
   const m2 = model(); m2.vars.campers = 80; assert.equal((await call('onRequestPatch', env, U.dir, { qs: `?id=${id}`, body: { model: m2, name: '수정' } })).status, 200); assert.equal(JSON.parse(env.DB.sqlite.prepare('SELECT model FROM calc_scenarios WHERE id=?').get(id).model).vars.campers, 80);

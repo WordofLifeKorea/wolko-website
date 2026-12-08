@@ -61,7 +61,13 @@ Read the repo's `AGENTS.md` first. Its design and workflow rules are binding. Th
 
 ## Previewing pages without a build
 
-Use Playwright: `require('playwright')`; `chromium.launch()` needs no options in the sandbox. Two scripts are in `scripts/`:
+Use Playwright: `require('playwright')`; `chromium.launch()` needs no options.
+
+**No browser yet?** Run `bash .claude/skills/wolko-dev-guide/scripts/setup-browser.sh`, then `source ~/.wolko-browser/env.sh` before running `node`.
+- The script needs no sudo. It puts Playwright, the browser (`PLAYWRIGHT_BROWSERS_PATH=~/.wolko-browser/browsers`) and any missing system libraries in `~/.wolko-browser`. For missing libraries it downloads `.deb` files with user-local apt lists and copies out only the `.so` files that are actually missing, so it never shadows the system's own libraries. It takes about a minute on the first run and returns at once after that.
+- In remote (cloud) sessions the project `SessionStart` hook in `.claude/settings.json` runs it in the background and adds `NODE_PATH`, `PLAYWRIGHT_BROWSERS_PATH` and `LD_LIBRARY_PATH` to the session (only at `startup`, not on resume/clear). Check `~/.wolko-browser.log` for "브라우저 준비됨" before taking screenshots. The hook does nothing in local sessions, because it only runs when `CLAUDE_CODE_REMOTE=true`. Because `PLAYWRIGHT_BROWSERS_PATH` is session-wide there, a different Playwright version (for example a project `npx playwright`) will look for its browser in `~/.wolko-browser/browsers`. Unset it for that command, or install that version's browser too.
+
+Two scripts are in `scripts/`:
 
 - **`scripts/portal-harness.js`** renders a local `.astro` portal page. It strips the frontmatter, serves `public/` files, mocks `/api/*` from a JSON file and fakes a portal login.
   ```bash

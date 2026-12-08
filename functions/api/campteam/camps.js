@@ -1,5 +1,5 @@
 import { campSession, json, needLogin, needPerm, badRequest, noDb, canWrite, canView } from '../../lib/campteamAuth.js';
-import { uuid, nowIso, text, isDate, CAMP_STATUSES, audit } from '../../lib/campteamDb.js';
+import { uuid, nowIso, text, isDate, CAMP_STATUSES, audit, notDraftTask } from '../../lib/campteamDb.js';
 import { moveTemplateDueDates } from '../../lib/campteamDateMove.js';
 import { cleanPrep, isMissingColumn, withFallback, NOT_MIGRATED } from '../../lib/campteamPrepPeriod.js';
 
@@ -26,9 +26,9 @@ export async function onRequestGet({ env, request }) {
   if (!['tasks', 'meetings', 'files', 'camps'].some((a) => canView(s.perms, a))) return needPerm('캠프 목록을 볼 권한이 없어요. 관리자에게 요청해 주세요.');
   const typesQ = (env.DB.prepare('SELECT id, nameKo, nameEn, description, sortOrder, isTest FROM camp_types WHERE deletedAt IS NULL ORDER BY sortOrder, nameKo').all());
   const campsSql = (prep) => `SELECT c.id, c.typeId, c.nameKo, c.nameEn, c.startDate, c.endDate, c.status, c.location, c.notes, c.theme, c.capacity, c.registrationCampId, c.year, c.season, c.isTest${prep ? ', c.prepStart, c.prepEnd' : ''},
-      (SELECT COUNT(*) FROM tasks k WHERE k.campId = c.id AND k.deletedAt IS NULL AND k.inactive = 0 AND k.status <> 'Not Applicable') AS taskTotal,
-      (SELECT COUNT(*) FROM tasks k WHERE k.campId = c.id AND k.deletedAt IS NULL AND k.inactive = 0 AND k.status = 'Completed') AS taskDone,
-      (SELECT COUNT(*) FROM tasks k WHERE k.campId = c.id AND k.deletedAt IS NULL AND k.inactive = 1) AS taskInactive
+      (SELECT COUNT(*) FROM tasks k WHERE k.campId = c.id AND k.deletedAt IS NULL AND k.inactive = 0 AND k.status <> 'Not Applicable' AND ${notDraftTask('k')}) AS taskTotal,
+      (SELECT COUNT(*) FROM tasks k WHERE k.campId = c.id AND k.deletedAt IS NULL AND k.inactive = 0 AND k.status = 'Completed' AND ${notDraftTask('k')}) AS taskDone,
+      (SELECT COUNT(*) FROM tasks k WHERE k.campId = c.id AND k.deletedAt IS NULL AND k.inactive = 1 AND ${notDraftTask('k')}) AS taskInactive
     FROM camps c WHERE c.deletedAt IS NULL ORDER BY c.startDate IS NULL, c.startDate DESC, c.nameKo`;
   // 준비기간 칸(0039)이 아직 없는 DB 에서도 목록은 열린다 — 그때는 준비기간 없음(null)으로 보여 준다
   const campsQ = withFallback(() => env.DB.prepare(campsSql(true)).all(), () => env.DB.prepare(campsSql(false)).all().then((r) => ({ results: r.results.map((c) => ({ ...c, prepStart: null, prepEnd: null })) })));

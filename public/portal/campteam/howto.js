@@ -23,7 +23,7 @@
     library: { watch: '#libTabs', tab: function () { return on('#libTabs .tab.on', 'k') || 'sermon'; } },
     prep: { watch: '#pTabs', tab: function () { return on('#pTabs .ptabs-sub .on', 'tab') || (window.CTPrep && window.CTPrep.S && window.CTPrep.S.tab) || 'timeline'; } },
     alerts: { watch: '#apTabs', tab: function () { return on('#apTabs .tab.on', 'ptab') || 'mine'; } },
-    trash: { watch: '#trTabs', tab: function () { return on('#trTabs .tab.on', 'k'); } },
+    trash: { watch: '#trTabs', tab: function () { var k = document.querySelector('#trKind'); return k ? k.value : (document.querySelector('#trList .row, #trList .empty') ? 'all' : ''); } }, // 탭 대신 「종류」 칸 (all = 전체)
     finance: { watch: '#fnTabs', gate: '#fnMain', tab: function () { return on('#fnTabs [data-tab].on', 'tab') || 'summary'; } },
     budget: { gate: '#bdMain' }
   };
@@ -60,7 +60,10 @@
     if (!open || !tab || !D[page][tab]) { curKey = ''; curTab = ''; box.hidden = true; return; }
     var key = keyOf(tab); if (key === curKey) { if (box.hidden) paint(); return; }
     curKey = key; curTab = tab; hidden = foldOf(key); paint();
+    // 한 번 본 카드는 다음부터 접힌 채로 시작한다 (2026-12-05 Aiden 결정: 사용법 상자가 매번 화면 위를 차지하지 않게). 펼치기를 누르면 다시 펼친 채로 기억
+    if (PREFS && !hidden && storedOf(key) == null) remember(key, true); // 서버 기억을 읽은 뒤에만(아래 ct-ready 에서도 한 번)
   }
+  function storedOf(key) { var v = PREFS && PREFS[key] !== undefined ? PREFS[key] : lsGet(key); return v === '1' || v === '0' ? v : null; }
   var queued = false, later = window.requestAnimationFrame || function (f) { return setTimeout(f, 16); };
   function soon() { if (queued) return; queued = true; later(function () { queued = false; sync(); }); }
   function watch(sel, attrs) {
@@ -79,7 +82,7 @@
     CT.api('/api/campteam/ui-prefs').then(function (r) {
       PREFS = (r && r.prefs) || {};
       if (!curKey) return;
-      if (PREFS[curKey] === undefined) { var l = lsGet(curKey); if (l === '1' || l === '0') remember(curKey, l === '1'); return; } // 서버에 아직 없으면 이 브라우저의 기억을 올려 둔다
+      if (PREFS[curKey] === undefined) { var l = lsGet(curKey); if (l === '1' || l === '0') remember(curKey, l === '1'); else if (!hidden) remember(curKey, true); return; } // 처음 본 카드: 지금은 펼친 채로 두고 다음부터 접힘 // 서버에 아직 없으면 이 브라우저의 기억을 올려 둔다
       lsSet(curKey, PREFS[curKey]); var h = PREFS[curKey] === '1'; if (h !== hidden) { hidden = h; paint(); }
     }).catch(function () {});
   });

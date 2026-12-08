@@ -1,5 +1,5 @@
 import { campSession, json, needLogin, noDb, canView } from '../../lib/campteamAuth.js';
-import { isDate } from '../../lib/campteamDb.js';
+import { notDraftTask, isDate } from '../../lib/campteamDb.js';
 import { withFallback } from '../../lib/campteamPrepPeriod.js';
 
 /** 달력용 한 번에 보기: ?from=&to= — 팀 일정, 캠프 기간, 업무 마감, 회의 */
@@ -18,7 +18,7 @@ export async function onRequestGet({ env, request }) {
       AND ((startDate <= ?2 AND COALESCE(endDate, startDate) >= ?1) OR (prepStart IS NOT NULL AND prepEnd IS NOT NULL AND prepStart <= ?2 AND prepEnd >= ?1))`).bind(from, to).all(),
       () => db.prepare(`SELECT id, nameKo, nameEn, startDate, endDate, status, isTest FROM camps WHERE deletedAt IS NULL AND status <> 'canceled' AND startDate IS NOT NULL AND startDate <= ?2 AND COALESCE(endDate, startDate) >= ?1`).bind(from, to).all()),
     db.prepare(`SELECT k.id, k.title, k.titleKo, k.titleEn, k.dueDate, k.status, k.priority, k.ownerName, k.isTest, c.nameKo AS campKo, c.nameEn AS campEn FROM tasks k LEFT JOIN camps c ON c.id = k.campId
-      WHERE k.deletedAt IS NULL AND k.inactive = 0 AND k.dueDate BETWEEN ?1 AND ?2 AND k.status <> 'Not Applicable' ORDER BY k.dueDate`).bind(from, to).all(),
+      WHERE k.deletedAt IS NULL AND ${notDraftTask('k')} AND k.inactive = 0 AND k.dueDate BETWEEN ?1 AND ?2 AND k.status <> 'Not Applicable' ORDER BY k.dueDate`).bind(from, to).all(),
     db.prepare(`SELECT id, title, meetDate, meetTime, isTest FROM meetings WHERE deletedAt IS NULL AND meetDate BETWEEN ?1 AND ?2 ORDER BY meetDate, meetTime`).bind(from, to).all(),
   ]);
   const V = (a, list) => (canView(s.perms, a) ? list : []);

@@ -1,5 +1,5 @@
 #!/bin/zsh
-# 캠프팀 포털 로컬 실행: 빌드 → 임시 DB·파일 보관소 만들기(처음 한 번) → 개발 서버 (http://localhost:8788)
+# 캠프팀 포털 로컬 실행: 빌드 → 임시 DB·파일 보관소 만들기(처음 한 번) → 개발 서버 (http://localhost:8788, PORT=… 로 바꿀 수 있음)
 # 운영 웹사이트·데이터에는 접속하지 않는다. 파일은 .state 안의 임시 보관소에 저장된다.
 set -e
 cd "$(dirname "$0")/../.."
@@ -48,5 +48,5 @@ if [ ! -e "$STATE/applied/_kvseed_portal" ]; then
   done
   touch "$STATE/applied/_kvseed_portal"
 fi
-exec npx wrangler@4 pages dev dist --d1 DB=00000000-0000-0000-0000-000000000000 --r2 CAMPTEAM_FILES --kv CAMP_KV --persist-to $STATE --port 8788 --ip 0.0.0.0 \
+exec npx wrangler@4 pages dev dist --d1 DB=00000000-0000-0000-0000-000000000000 --r2 CAMPTEAM_FILES --kv CAMP_KV --persist-to $STATE --port ${PORT:-8788} --ip ${HOST_IP:-0.0.0.0} \
   --binding ADMIN_PASSWORD=local-dev-secret --binding CAMPTEAM_DEV_AUTH=1 ${=WRANGLER_EXTRA}

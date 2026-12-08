@@ -269,7 +269,7 @@ test('금액 자료: 안에 금액 자료가 든 폴더를 「모두 삭제」·
   const d = await mkOk(env, '정산'), plain = await putFile(env, U.fin, '일반', d, '&category=program'), money = await putFile(env, U.fin, '금액표', d, '&category=budget');
   const denied = await del(env, U.mem, d, 'all'); assert.equal(denied.status, 403); assert.match((await json(denied)).error, /금액 자료/);
   assert.equal(byId(await folders(env), d).name, '정산', '아무것도 지워지지 않았다');
-  assert.equal((await move(env, U.mem, 'file', money, '')).status, 403, '금액 자료는 금액 수정 권한이 없으면 옮길 수 없다');
+  assert.ok([403, 404].includes((await move(env, U.mem, 'file', money, '')).status), '금액 자료는 금액 수정 권한이 없으면 옮길 수 없다(팀원에게는 아예 안 보임)');
   assert.equal((await move(env, U.view, 'file', money, '')).status, 403, '(조회만 계정은 폴더·파일 옮기기 자체가 안 된다)');
   assert.equal((await del(env, U.mem, d)).status, 200, '「한 단계 위로 옮기고 폴더만 지우기」는 누구나');
   assert.equal(row(env, 'SELECT folderId FROM files WHERE id = ?', money).folderId, null);
@@ -388,6 +388,7 @@ function loadTree(S, { can = true } = {}) {
     getElementById: (id) => (els[id] = els[id] || { id, innerHTML: '', open: false, onclick: null, showModal() { this.open = true; }, close() { this.open = false; }, focus() {}, textContent: '' }) };
   const CT = { dict: { ko: {}, en: {} }, addDict(d) { Object.assign(CT.dict.ko, d.ko); Object.assign(CT.dict.en, d.en); }, lang: () => 'ko', t: (k) => CT.dict.ko[k] ?? CT.dict.ko[k] ?? k, esc: (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     api: async (url, o) => { calls.push({ url, method: (o && o.method) || 'GET', body: o && o.body ? JSON.parse(JSON.stringify(o.body)) : undefined }); return url.includes('/folders') && !o ? { folders: S.folders } : { ok: true }; } };
+  CT.more = (inner) => '<details class="ct-more"><summary>⋯</summary><div class="ct-more-pop">' + inner + '</div></details>'; // 진짜는 campteam.js
   CT.dict.ko.cancel = '취소'; CT.dict.ko.save = '저장'; CT.dict.ko.folderName = '폴더 이름'; CT.dict.ko.folderNameEn = '영문 이름';
   const win = { localStorage: { getItem: () => null, setItem() {} } };
   const sb = { CT, document: doc, window: win, localStorage: win.localStorage, alert: (m) => alerts.push(m), setTimeout: () => 0, JSON, Object, Array, Math, String };

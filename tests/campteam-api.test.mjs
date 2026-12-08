@@ -23,7 +23,7 @@ test('권한표: 역할별 조회·작성·금액 권한', () => {
   assert.deepEqual(permsFor('director'), P(FULL), '캠프팀 디렉터: 금액 수정·기간 마감, 명단 관리는 아님');
   assert.deepEqual(permsFor('finance'), P(FULL), '캠프 재정 담당은 디렉터와 같은 권한');
   assert.deepEqual(permsFor('treasurer'), P({ moneyRead: true }), '월코 재정 담당: 금액 조회만, 일반 자료도 조회만');
-  assert.deepEqual(permsFor('member'), P({ write: true, moneyRead: true }), '일반 팀원: 일반 자료 작성, 금액은 조회만');
+  assert.deepEqual(permsFor('member'), P({ write: true }), '일반 팀원: 일반 자료 작성, 금액은 안 보임');
   assert.deepEqual(permsFor(null), P({}), '명단에 없으면 금액이 아예 안 보인다');
 });
 

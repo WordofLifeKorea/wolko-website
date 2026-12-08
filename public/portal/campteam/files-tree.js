@@ -58,8 +58,9 @@
     var h = '<div class="fnode" data-depth="' + depth + '"><div class="fcard' + (ctx.S.focus === f.id ? ' focus' : '') + '"' + (ed ? ' draggable="true" data-drag="folder:' + esc(f.id) + '"' : '') + '>' +
       '<button type="button" class="fcaret" data-toggle="' + esc(f.id) + '" aria-expanded="' + open + '" title="' + esc(CT.t(open ? 'folderClose' : 'folderOpen')) + '">' + (open ? '▾' : '▸') + '</button>' +
       '<div class="fmain" data-toggle="' + esc(f.id) + '"><span class="fi">' + (open ? '📂' : '📁') + '</span><span class="ft"><b>' + esc(label(f)) + '</b><small>' + esc(CT.t('ftCount')((M.kids[f.id] || []).length, fileCount(f)) + camp) + '</small></span></div>';
-    if (ed) h += '<div class="fact">' + (depth < MAX ? btn('data-fnew="' + esc(f.id) + '"', CT.t('folderNewIn')) : '') + btn('data-frename="' + esc(f.id) + '"', CT.t('folderRenameBtn')) + btn('data-fmove="folder:' + esc(f.id) + '"', CT.t('folderMove')) +
-      (at > 0 ? btn('data-fup="folder:' + esc(f.id) + '"', CT.t('moveUp')) : '') + (at >= 0 && at < sib.length - 1 ? btn('data-fdown="folder:' + esc(f.id) + '"', CT.t('moveDown')) : '') + btn('data-fdel="' + esc(f.id) + '"', CT.t('folderDelBtn'), 'danger') + '</div>';
+    // 폴더 버튼 6개(새 폴더·이름·이동·위·아래·삭제)는 「⋯」 하나로 접는다
+    if (ed) h += '<div class="fact">' + CT.more((depth < MAX ? btn('data-fnew="' + esc(f.id) + '"', CT.t('folderNewIn')) : '') + btn('data-frename="' + esc(f.id) + '"', CT.t('folderRenameBtn')) + btn('data-fmove="folder:' + esc(f.id) + '"', CT.t('folderMove')) +
+      (at > 0 ? btn('data-fup="folder:' + esc(f.id) + '"', CT.t('moveUp')) : '') + (at >= 0 && at < sib.length - 1 ? btn('data-fdown="folder:' + esc(f.id) + '"', CT.t('moveDown')) : '') + btn('data-fdel="' + esc(f.id) + '"', CT.t('folderDelBtn'), 'danger')) + '</div>';
     h += '</div>';
     if (open) {
       h += '<div class="fkids">' + subs.map(function (k) { return node(k, depth + 1); }).join('') + fl.map(function (x, i) { return ctx.fileRow(x, { tree: true, up: i > 0, down: i < fl.length - 1 }); }).join('') + (!subs.length && !fl.length ? '<div class="fempty">' + esc(CT.t('ftEmptyFolder')) + '</div>' : '') + '</div>';

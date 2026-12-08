@@ -43,7 +43,8 @@ const ucDateParts = (v) => String(v || '').split(' · ').map(t => t.trim()).filt
   activeNav="ministry"
 >
 
-<PageHero mark="CAMP" id="camp-intro" image="/images/heroes/camphero.jpg" pos="50% 40%">
+<PageHero mark="CAMP" id="camp-intro" image="/images/heroes/camphero.jpg" pos="50% 40%"
+  video={{ webm: '/videos/camp-hero.webm', mp4: '/videos/camp-hero.mp4' }}>
   <Fragment slot="eyebrow"><span class="wl-ko">캠프 사역</span><span class="wl-en">Camp Ministry</span></Fragment>
   <Fragment slot="title">
     <span class="wl-ko">복음을 듣고, <br>삶의 방향을 다시 세우는 <em>월코 캠프</em></span>

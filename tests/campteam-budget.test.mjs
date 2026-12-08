@@ -34,7 +34,7 @@ test('권한: 금액 권한이 없으면 예산 표를 읽지도 않는다', asy
   assert.equal(seen.some(q => /budget_lines|budget_targets/.test(q)), false);
   assert.equal((await call(Budget, 'onRequestGet', env, U.fin)).status, 200); assert.equal((await call(Budget, 'onRequestPost', env, U.fin, { body: line() })).status, 201, '재정 담당은 금액 작성 가능');
   assert.equal((await call(Budget, 'onRequestGet', env, U.dir)).status, 200); assert.equal((await call(Budget, 'onRequestGet', env, U.admin)).status, 200);
-  assert.equal((await call(Budget, 'onRequestGet', env, U.mem)).status, 200, '일반 팀원은 예산을 볼 수 있다'); assert.equal((await call(Budget, 'onRequestPost', env, U.mem, { body: line() })).status, 403, '일반 팀원은 수정할 수 없다'); assert.equal((await call(Budget, 'onRequestGet', env, U.view)).status, 403, '명단에 없는 사람은 못 본다');
+  assert.equal((await call(Budget, 'onRequestGet', env, U.mem)).status, 403, '일반 팀원은 예산을 볼 수 없다 (2026-12-05 결정)'); assert.equal((await call(Budget, 'onRequestPost', env, U.mem, { body: line() })).status, 403, '일반 팀원은 수정할 수 없다'); assert.equal((await call(Budget, 'onRequestGet', env, U.view)).status, 403, '명단에 없는 사람은 못 본다');
   assert.equal((await call(Budget, 'onRequestGet', env, U.tre)).status, 200, '월코 재정 담당은 조회 가능'); assert.equal((await call(Budget, 'onRequestPost', env, U.tre, { body: line() })).status, 403, '월코 재정 담당은 수정 불가');
 });
 

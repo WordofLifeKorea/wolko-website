@@ -21,6 +21,8 @@ function setup() {
   return { env, acc, bearer };
 }
 const ALL_TOOLS = ['/portal/schedule', '/portal/crs', '/portal/wolkoevents', '/portal/resource', '/portal/gospel-stats', '/portal/devotion', '/portal/bulletpoint', '/portal/wolkoadmin', '/portal/campstaff', '/portal/camp-resources', '/portal/campteam', '/portal/expense', '/portal/car-drive', '/portal/kitchen', '/portal/tasks', '/portal/mypage'];
+// 메뉴 · 첫 화면에서는 뺐지만 주소로는 여는 도구(불렛포인트 웹 편집, 2026-12)
+const MENU_HIDDEN = ['/portal/bulletpoint'];
 
 test('제주팀 일반 멤버는 CRS · Resource & Media · 복음 통계 · 기도제목 · 캠프 관리자 · 경비 리포트 · 업무관리 · 내 페이지만', () => {
   assert.deepEqual(JEJU_MEMBER_TOOLS, ['/portal/crs', '/portal/resource', '/portal/wolkoevents', '/portal/gospel-stats', '/portal/devotion', '/portal/bulletpoint', '/portal/wolkoadmin', '/portal/expense', '/portal/tasks', '/portal/mypage']);
@@ -44,7 +46,10 @@ test('제주팀 매니저급(FULL_ACCESS_EMAILS)은 관리자가 아니어도 �
 test('도구 목록의 주소는 레일(wolko-rail.js)과 포탈 첫 화면(portal.astro)의 도구 주소와 같다', () => {
   const rail = readFileSync(new URL('../public/wolko-rail.js', import.meta.url), 'utf8');
   const home = readFileSync(new URL('../src/pages/portal.astro', import.meta.url), 'utf8');
-  for (const href of ALL_TOOLS) { assert.ok(rail.includes(`href: '${href}'`), `rail ${href}`); assert.ok(home.includes(`href: '${href}'`), `home ${href}`); }
+  for (const href of ALL_TOOLS) {
+    if (MENU_HIDDEN.includes(href)) { assert.ok(!rail.includes(`href: '${href}'`), `rail 에서 뺀 ${href}`); assert.ok(!home.includes(`href: '${href}'`), `home 에서 뺀 ${href}`); continue; }
+    assert.ok(rail.includes(`href: '${href}'`), `rail ${href}`); assert.ok(home.includes(`href: '${href}'`), `home ${href}`);
+  }
 });
 
 test('/api/hub/me 와 대시보드가 쓸 수 있는 도구를 알려 준다', async () => {

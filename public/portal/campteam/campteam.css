@@ -552,7 +552,7 @@ html.dlg-open main dialog, html.al-open main dialog, dialog { pointer-events: au
 .dk{font:700 12px var(--f-body);color:var(--light)}.dv{font-size:14px;overflow-wrap:anywhere}
 .dmemo{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border-radius: var(--ws-radius-sm, 8px);padding:10px 12px;font-size:14px;line-height:1.6;max-height:40vh;overflow:auto}
 @media(max-width:1100px){.task-head,.task{grid-template-columns:minmax(0,1fr) 120px 80px 62px 100px 176px;column-gap:10px}}
-@media(max-width:1000px){ /* 좁은 화면(폰·작은 창)은 칸을 가로로 나열하지 않고 카드 안에서 위아래로 */
+@media(max-width:1100px){ /* 좁은 화면(폰·작은 창)은 칸을 가로로 나열하지 않고 카드 안에서 위아래로 */ /* 1100px까지: 사이드바 빼면 본문이 좁아 표 칸이 모자람 (2026-12-05) */
   .task-head{display:none}
   .task{height:auto;grid-template-columns:auto auto minmax(0,1fr) 200px;grid-template-areas:"t t t a" "o o o a" "d p c a";row-gap:6px;padding:12px 14px;cursor:pointer;align-items:center}
   .task .c-title{grid-area:t}.task .c-owner{grid-area:o;-webkit-line-clamp:2}.task .c-due{grid-area:d}.task .c-pri{grid-area:p}.task .c-camp{grid-area:c;-webkit-line-clamp:2}.task .actions{grid-area:a}
@@ -1059,8 +1059,9 @@ dialog.fm-dlg[open]{display:flex;flex-direction:column}dialog.fm-dlg::backdrop{b
 .tchk{width:22px;height:22px;margin:0;padding:0;accent-color:var(--blue);cursor:pointer}
 .tchk:disabled{cursor:default;opacity:.8}
 /* 확인한 업무: 지우지 않고 흑백으로 */
-.task.done,.ck-row.done{filter:grayscale(1);opacity:.72}
-@media(max-width:1000px){
+/* filter 를 줄 전체에 주면 ⋯ 메뉴(position:fixed)가 화면 밖으로 밀려서, 메뉴 칸만 빼고 회색으로 */
+.task.done>*:not(.actions),.ck-row.done{filter:grayscale(1);opacity:.72}
+@media(max-width:1100px){
   .task{grid-template-columns:auto minmax(0,1fr) 200px;grid-template-areas:"t t a" "o o a" "d d a" "p c a"}
 }
 @media(max-width:700px){
@@ -1242,3 +1243,53 @@ dialog.fm-dlg[open]{display:flex;flex-direction:column}dialog.fm-dlg::backdrop{b
 #shDlg input[type=date],#shDlg input[name=label]{font-size:16px;min-height:44px}
 @media (max-width:900px){.hn-card{padding:12px}.nowhint{padding:12px}}
 /* ==== /batch-D now-share ==== */
+
+/* 캠프 카드의 「⋯」 접힘 메뉴 (수정·삭제) */
+.ct-more{position:relative;display:inline-block}
+.ct-more>summary{list-style:none;cursor:pointer;min-width:32px;justify-content:center}
+.ct-more>summary::-webkit-details-marker{display:none}
+.ct-more-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:20;display:flex;gap:6px;padding:6px;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 18px rgba(20,40,60,.12);white-space:nowrap}
+
+/* 왼쪽 메뉴 「더 보기」 묶음 (TV·재정·휴지통·관리) */
+.nav-more{margin-top:10px}
+.nav-more>summary{list-style:none;display:flex;align-items:center;gap:11px;padding:8px 11px 8px 13px;border-radius:var(--ws-radius-sm,8px);color:rgba(255,255,255,.6);cursor:pointer;font:600 13px var(--f-body)}
+.nav-more>summary::-webkit-details-marker{display:none}
+.nav-more>summary:hover{background:rgba(255,255,255,.1);color:#fff}
+.nav-more>summary .ic{font-size:16px;line-height:1}
+.nav-more[open]>summary{color:#fff}
+/* 묶인 메뉴 안의 화면끼리 오가는 탭 (자료: 파일·보관함·캠프팀 자료 / 캠프: 캠프 목록·캠프 준비) */
+.ct-subtabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.ct-subtabs a{display:inline-flex;align-items:center;height:34px;padding:0 14px;border:1px solid var(--border);border-radius:999px;background:#fff;color:inherit;text-decoration:none;font-weight:600;font-size:13px}
+.ct-subtabs a:hover{background:#f4f9fc}
+.ct-subtabs a.on{background:#0f3a4f;border-color:#0f3a4f;color:#fff}
+
+/* 업무(C1): 상태 칸 + 「⋯」 한 줄, 검색 옆 「필터」 접는 칸, 탭의 「⋯ 더 보기」 */
+.task .actions.trow-act{flex-direction:row;align-items:center;gap:6px}.task .actions.trow-act select{flex:1 1 auto;min-width:0}
+.ct-more-pop{flex-direction:column;align-items:stretch}.ct-more-pop .btn{justify-content:flex-start;text-align:left}
+.tfind{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;margin-bottom:12px}
+.tfind>input{min-width:0}
+.tflt>summary{list-style:none;cursor:pointer;white-space:nowrap}.tflt>summary::-webkit-details-marker{display:none}
+.tflt[open]{grid-column:1/-1;order:3}.tflt[open]>summary{display:inline-flex;margin-bottom:8px}
+.tflt .filters.t{margin:0}
+.tab-more{display:inline-block}.tab-more>summary.tab{list-style:none}.tab-more>summary.tab::-webkit-details-marker{display:none}
+.tflt .filters.t{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:900px){.tflt .filters.t{grid-template-columns:1fr 1fr}}
+.task .actions.trow-act{flex-wrap:nowrap}
+/* 버튼이 「⋯」 하나로 줄어서 마지막 칸을 좁히고, 좁은 노트북(1024px)에서도 제목 칸이 남게 */
+@media(min-width:1101px){.task-head,.task{grid-template-columns:minmax(0,1fr) 210px 128px 66px 132px 160px}}
+/* 노트북(1101~1399px)에서는 업무 이름 칸이 너무 좁아지지 않게 담당자 칸만 조금 줄인다 */
+@media(min-width:1101px) and (max-width:1399px){.task-head,.task{grid-template-columns:minmax(0,1fr) 160px 128px 66px 132px 160px}}
+.tr-pick{display:inline-flex;align-items:center;gap:8px;font:600 13px var(--f-body);color:var(--mid)}.tr-pick select{min-width:200px}
+/* 설정(C4): 구역을 접는 칸으로 — 팀 명단만 펼친 채 시작 */
+.set-grp{margin-bottom:12px;border:1px solid var(--border);border-radius:var(--ws-radius-sm,8px);background:var(--bg)}
+.set-grp>summary{cursor:pointer;padding:14px 16px;font:700 15px var(--f-body);color:var(--text);list-style:none}
+.set-grp>summary::-webkit-details-marker{display:none}.set-grp>summary::before{content:'▸ ';color:var(--mid)}.set-grp[open]>summary::before{content:'▾ '}
+.set-grp>section.card{margin:0 12px 12px !important}
+/* 홈 인사 카드의 오늘 할 일 상자(복음 통계·주방·차량): 본문은 단어 단위로 줄바꿈, 「보고하기」 같은 버튼 글자는 끊지 않음 */
+#hubSky .hub-today-chip{word-break:keep-all;overflow-wrap:break-word}#hubSky .hub-today-chip b{white-space:nowrap;flex:none}
+/* 업무 검색 줄: 검색칸은 다른 입력칸과 같은 모양, 「필터」 버튼은 같은 줄 오른쪽, 필터 칸은 그 아래 */
+.tfind{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.tfind>input{flex:1 1 auto;min-width:0;height:36px;border:1px solid var(--border);border-radius:var(--ws-radius-sm,8px);padding:0 12px;font:500 14px var(--f-body);color:var(--text);background:#fff}
+.tfind>.btn{flex:none;height:36px;white-space:nowrap}
+.filters.t.tflt-box{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:12px}
+@media(max-width:900px){.filters.t.tflt-box{grid-template-columns:1fr 1fr}}

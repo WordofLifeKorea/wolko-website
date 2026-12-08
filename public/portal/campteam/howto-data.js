@@ -35,8 +35,8 @@
 
   /* ───────── 회의록 · 결정 ───────── */
   c('meetings', 'list', '회의 목록', 'Meetings',
-    ['「+ 회의 만들기」로 회의를 만들고 제목·날짜·캠프·참석자를 적어요.', '회의를 열어 「+ 구역 추가」로 안건별 이야기를 적어요.', '구역에서 「결정 기록」「업무 만들기」「다음 회의 안건으로」를 눌러 바로 이어요.', 'Word 회의록은 「회의록 붙여넣어 가져오기」로, 전사 글은 AI 초안으로 정리해요. 적용은 사람이 골라요.'],
-    ['Press “+ New meeting” and add title, date, camp and attendees.', 'Open the meeting and use “+ Add section” to write each agenda item.', 'On a section, press “Record decision”, “Create task” or “Next-meeting item” to carry it on.', 'Paste Word minutes with “Import minutes by pasting”, or let AI draft from a transcript. A person chooses what to apply.'],
+    ['「+ 회의록」을 누르고 「직접 쓰기」를 골라 제목·날짜·캠프·참석자를 적어요.', '회의를 열어 「+ 구역 추가」로 안건별 이야기를 적어요.', '구역에서 「결정 기록」「업무 만들기」「다음 회의 안건으로」를 눌러 바로 이어요.', 'Word 회의록은 「+ 회의록」 → 「붙여넣기」로, 전사 글은 「AI 초안」으로 정리해요. 적용은 사람이 골라요.'],
+    ['Press “+ Minutes”, choose “Write”, and add title, date, camp and attendees.', 'Open the meeting and use “+ Add section” to write each agenda item.', 'On a section, press “Record decision”, “Create task” or “Next-meeting item” to carry it on.', 'Paste Word minutes with “+ Minutes” → “Paste”, or choose “AI draft” for a transcript. A person chooses what to apply.'],
     ['6월 팀 회의', '6월 3일 · 겨울 연합 캠프 · 구역 2개 · 결정 1개 · 업무 1개'],
     ['June team meeting', 'June 3 · Winter Joint Camp · 2 sections · 1 decision · 1 task']);
   c('meetings', 'topic', '주제별', 'By topic',
@@ -171,13 +171,14 @@
     ['camp_types', '캠프 유형', 'Camp types', '「캠프별 공간」으로', 'to Camp Spaces', 'Winter Camp (유형)', 'Winter Camp (type)'],
     ['templates', '체크리스트 템플릿', 'Checklist templates', '「업무」의 체크리스트 템플릿으로', 'to Checklist templates in Tasks', '겨울 캠프 기본 체크리스트', 'Winter camp basic checklist'],
     ['template_items', '템플릿 항목', 'Template items', '원래 템플릿 안으로', 'into its template', '접수 안내 데스크 준비', 'Set up the registration desk'],
-    ['notices', '공지', 'Announcements', '「TV 대시보드」의 팀 공지로', 'to the TV announcements', '오늘 저녁 7시 모임', 'Meeting tonight at 7'],
+    ['notices', '공지', 'Announcements', '「팀 공지」로', 'to Team notices', '오늘 저녁 7시 모임', 'Meeting tonight at 7'],
     ['budget', '예산 항목', 'Budget lines', '「캠프 예산」으로', 'to Camp Budget', '버스 대절', 'Bus charter'],
-    ['ledger', '장부 거래', 'Ledger entries', '「회계 장부」의 장부로', 'to the Ledger', '버스 대절 계약금', 'Bus charter deposit']
+    ['ledger', '장부 거래', 'Ledger entries', '「회계 장부」의 장부로', 'to the Ledger', '버스 대절 계약금', 'Bus charter deposit'],
+    ['all', '전체', 'All', '원래 자리로', 'to where it was', '버스 예약하기', 'Book the bus']
   ].forEach(function (k) {
     c('trash', k[0], k[1], k[2],
-      ['위 탭에서 「' + k[1] + '」을 눌러요. 숫자는 지운 개수예요.', '줄마다 지운 날짜와 지운 사람이 보여요.', '「복구」를 누르고 확인하면 ' + k[3] + ' 돌아가요.', '영구 삭제는 없어요. 관리자는 모두가 지운 것을, 그 밖의 사람은 내가 지운 것만 봐요.'],
-      ['Press “' + k[2] + '” in the tabs above. The number is how many were deleted.', 'Each row shows when it was deleted and by whom.', 'Press “Restore” and confirm; it goes back ' + k[4] + '.', 'Nothing is permanently deleted. Admins see everything; everyone else sees only what they deleted.'],
+      ['위 「종류」 칸에서 「' + k[1] + '」을 골라요. 괄호 안 숫자는 지운 개수예요.', '줄마다 지운 날짜와 지운 사람이 보여요.', '「복구」를 누르고 확인하면 ' + k[3] + ' 돌아가요.', '영구 삭제는 없어요. 관리자는 모두가 지운 것을, 그 밖의 사람은 내가 지운 것만 봐요.'],
+      ['Pick “' + k[2] + '” in the Type box above. The number is how many were deleted.', 'Each row shows when it was deleted and by whom.', 'Press “Restore” and confirm; it goes back ' + k[4] + '.', 'Nothing is permanently deleted. Admins see everything; everyone else sees only what they deleted.'],
       [k[5], '삭제 2027-01-05 10:20 · 삭제한 사람 Mina (예시)'],
       [k[6], 'Deleted 2027-01-05 10:20 · Deleted by Mina (example)'],
       '휴지통 · ' + k[1] + ' 사용법', 'Trash · ' + k[2] + ': how to use');
@@ -251,8 +252,8 @@
     ['2027 겨울 연합 캠프', '준비 중 · 2027-01-20 ~ 2027-01-23 · 업무 3 / 10 완료 (예시)'],
     ['2027 Winter Joint Camp', 'Planning · 2027-01-20 – 2027-01-23 · 3 / 10 tasks done (example)']);
   c('space', 'main', '캠프별 공간', 'Camp spaces',
-    ['맨 위 숫자(진행 중 업무·마감 지남·담당자 미정·완료율)로 준비 상태를 봐요.', '카드(업무·일정·회의·결정·다음 안건·자료·예산)의 「전체 보기」를 누르면 그 화면으로 가요.', '위 버튼으로 「📋 캠프 준비」나 「진행 중 업무」로 바로 가요. 월코 포털 캠프와 연결하면 「신청 현황 · 예산」도 보여요.', '「화면 편집」에서 카드를 위아래로 옮기거나 숨겨요. 내 화면만 바뀌어요.'],
-    ['The numbers on top (open tasks, overdue, no owner, completion) show how preparation is going.', 'Press “View all” on a card (tasks, events, meetings, decisions, next agenda, files, budget) to go to that page.', 'The buttons above jump to “📋 Camp prep” or open tasks. If linked to a WOLKO portal camp, “Registrations · Budget” also appears.', 'Use “Edit view” to move cards up/down or hide them. Only your screen changes.'],
+    ['맨 위 숫자(진행 중 업무·마감 지남·담당자 미정·완료율)로 준비 상태를 봐요.', '카드(업무·일정·회의·결정·다음 안건·자료·예산)의 「전체 보기」를 누르면 그 화면으로 가요.', '맨 위 탭(개요 · 캠프 준비 · 업무 · 예산)으로 이 캠프의 다른 화면으로 가요. 월코 포털 캠프와 연결하면 「신청 현황 · 예산」도 보여요.', '「화면 편집」에서 카드를 위아래로 옮기거나 숨겨요. 내 화면만 바뀌어요.'],
+    ['The numbers on top (open tasks, overdue, no owner, completion) show how preparation is going.', 'Press “View all” on a card (tasks, events, meetings, decisions, next agenda, files, budget) to go to that page.', 'The tabs at the top (Overview · Camp prep · Tasks · Budget) open this camp’s other pages. If linked to a WOLKO portal camp, “Registrations · Budget” also appears.', 'Use “Edit view” to move cards up/down or hide them. Only your screen changes.'],
     ['진행 중 업무 4 · 마감 지남 1 · 담당자 미정 2', '완료율 60% · 예시 숫자예요'],
     ['Open tasks 4 · Overdue 1 · No owner 2', 'Completion 60% · example numbers'],
     '캠프 한 곳의 공간 사용법', 'One camp’s space: how to use');
@@ -272,7 +273,7 @@
     ['bus', 'Tasks 2 · Meetings 1 · Decisions 1 · Files 3 (example)']);
 
   /* ───────── TV 대시보드 ───────── */
-  c('tv', 'main', 'TV 대시보드', 'TV Dashboard',
+  c('tv', 'main', '팀 공지', 'Team notices',
     ['「TV 주소」를 복사해 TV 브라우저(예: TV Bro)에서 한 번 열고 즐겨찾기에 저장해요.', '「+ 위젯 추가」로 화면을 꾸미고, 「+ 화면 추가」로 화면을 늘려요.', '「슬라이드쇼 미리보기」로 먼저 보고, 「TV에 저장」을 눌러야 TV에 반영돼요.', '아래 「팀 공지」에서 켜 둔 공지만 TV에 나와요. 주소가 새어 나갔다면 「새 주소 만들기」를 눌러요. (주소·꾸미기는 관리자만 보여요)'],
     ['Copy the “TV link”, open it once in a TV browser (e.g. TV Bro) and bookmark it.', 'Decorate with “+ Add widget”, and add screens with “+ Add screen”.', 'Look first with “Slideshow preview”; the TV only changes after you press “Save to TV”.', 'Only active announcements under “Team announcements” appear on the TV. If the link leaks, press “New link”. (Link and editor are for admins.)'],
     ['오늘 일정 위젯', '화면 1 · 10초 · 오늘의 일정과 팀 공지가 번갈아 나와요 (예시)'],
@@ -280,8 +281,8 @@
 
   /* ───────── 홈 ───────── */
   c('home', 'main', '팀 홈', 'Team Home',
-    ['맨 위 「오늘 내가 할 일」 상자에서 오늘 마감과 곧 올 일정을 봐요.', '「내가 없는 동안」 상자는 마지막으로 본 뒤 새로 생기거나 바뀐 것을 알려 줘요. 다 봤으면 「확인했어요」.', '아래 카드(진행 중 업무·가까운 업무 마감·다음 회의 안건·최근 파일 등)를 눌러 그 화면으로 가요.', '「홈 꾸미기」에서 카드를 숨기거나 순서를 바꿔요. 나에게만 적용돼요.'],
-    ['The “What I do today” box at the top shows today’s deadlines and what is coming soon.', 'The “While you were away” box lists what is new or changed since your last visit. Press “Got it” when seen.', 'Click the cards below (open tasks, upcoming deadlines, next agenda, recent files…) to go to that page.', 'Use “Customize home” to hide cards or change their order. It applies only to you.'],
+    ['맨 위 「오늘 내가 할 일」 상자에서 오늘 마감과 곧 올 일정을 봐요.', '「내가 없는 동안」 상자는 마지막으로 본 뒤 새로 생기거나 바뀐 것을 알려 줘요. 다 봤으면 「확인했어요」.', '처음 홈에는 「진행 중 캠프」와 「공지」 카드만 있어요. 카드를 눌러 그 화면으로 가요.', '마감·다음 회의 안건·최근 파일·예산 같은 카드는 「홈 꾸미기」에서 켜요. 숨기거나 순서를 바꾸는 것도 거기서 해요. 나에게만 적용돼요.'],
+    ['The “What I do today” box at the top shows today’s deadlines and what is coming soon.', 'The “While you were away” box lists what is new or changed since your last visit. Press “Got it” when seen.', 'A new home shows only the “Camps in progress” and “Notices” cards. Click a card to go to that page.', 'Turn on more cards (deadlines, next agenda, recent files, budget…) in “Customize home”, where you can also hide or reorder them. It applies only to you.'],
     ['진행 중 업무 12 · 마감 지남 2 · 담당자 미정 3', '전체 완료율 45% · 예시 숫자예요'],
     ['Open tasks 12 · Overdue 2 · No owner 3', 'Completion 45% · example numbers'],
     '홈 화면 사용법', 'Home: how to use');

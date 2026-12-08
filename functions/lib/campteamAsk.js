@@ -3,6 +3,7 @@
  * AI 는 조각 안의 내용만으로 답하고 [S번호] 로 출처를 단다. 금액·참가자 명단·연락처 전화/이메일·설문 결과·금액 자료 파일은 AI 에게 보내지 않는다.
  */
 import { canView, canWrite } from './campteamAuth.js';
+import { notDraftTask } from './campteamDb.js';
 export const DAILY_ASK = 40;
 const STOP = new Set(['뭐', '무엇', '언제', '누가', '누구', '어디', '어떻게', '왜', '있어', '있나요', '있어요', '알려', '알려줘', '알려주세요', '찾아', '찾아줘', '보여', '보여줘', '해줘', '주세요', '에서', '그', '이', '저', '좀', '것', '거', '관련', '대한', '대해', 'the', 'a', 'an', 'is', 'are', 'what', 'when', 'who', 'where', 'how', 'why', 'do', 'does', 'did', 'of', 'to', 'in', 'on', 'for', 'about', 'me', 'show', 'tell', 'find', 'please', 'and', 'or']);
 const PARTICLE = /(은|는|이|가|을|를|의|에|에서|로|으로|도|만|와|과|랑|께|에게|한테|까지|부터|이랑|이나)$/;
@@ -44,7 +45,7 @@ export async function gatherContext(env, s, question, today) {
   if (terms.length || di) {
     if (canView(P, 'tasks')) {
       const c = ['k.title', 'k.titleKo', 'k.titleEn', 'k.ownerName', 'k.notes'];
-      for (const r of await q(`SELECT k.id, k.title, k.status, k.dueDate, k.ownerName, c.nameKo AS camp FROM tasks k LEFT JOIN camps c ON c.id = k.campId WHERE k.deletedAt IS NULL AND k.inactive = 0 AND (${orLike(c)}${di ? ' OR k.dueDate BETWEEN ? AND ?' : ''}) LIMIT 40`, ...args(c), ...(di ? [di.from, di.to] : []))) add('task', r.id, r.title, `업무 · 상태 ${r.status} · 기한 ${r.dueDate || '없음'} · 담당 ${r.ownerName || '미정'}${r.camp ? ' · 캠프 ' + r.camp : ''}`, '/portal/campteam/tasks/', di && r.dueDate >= di.from && r.dueDate <= di.to ? 1 : 0);
+      for (const r of await q(`SELECT k.id, k.title, k.status, k.dueDate, k.ownerName, c.nameKo AS camp FROM tasks k LEFT JOIN camps c ON c.id = k.campId WHERE k.deletedAt IS NULL AND k.inactive = 0 AND ${notDraftTask('k')} AND (${orLike(c)}${di ? ' OR k.dueDate BETWEEN ? AND ?' : ''}) LIMIT 40`, ...args(c), ...(di ? [di.from, di.to] : []))) add('task', r.id, r.title, `업무 · 상태 ${r.status} · 기한 ${r.dueDate || '없음'} · 담당 ${r.ownerName || '미정'}${r.camp ? ' · 캠프 ' + r.camp : ''}`, '/portal/campteam/tasks/', di && r.dueDate >= di.from && r.dueDate <= di.to ? 1 : 0);
     }
     if (canView(P, 'meetings')) {
       const c = ['title', 'titleEn', 'purpose', 'summaryKo', 'summaryEn'];
@@ -97,7 +98,7 @@ export function parseAnswer(raw, items) {
 export async function actTargets(env, email, perms) {
   const q = (sql, ...a) => env.DB.prepare(sql).bind(...a).all().then((r) => r.results).catch(() => []);
   const me = String(email || '').toLowerCase(), out = { tasks: [], events: [] };
-  if (canWrite(perms, 'tasks')) (await q(`SELECT id, title, dueDate, ownerName, campId, status FROM tasks WHERE deletedAt IS NULL AND (LOWER(createdBy) = ?1 OR LOWER(ownerEmail) = ?1) ORDER BY createdAt DESC LIMIT 25`, me)).forEach((r, i) => out.tasks.push({ ...r, ref: 'T' + (i + 1) }));
+  if (canWrite(perms, 'tasks')) (await q(`SELECT id, title, dueDate, ownerName, campId, status FROM tasks WHERE deletedAt IS NULL AND ${notDraftTask('tasks')} AND (LOWER(createdBy) = ?1 OR LOWER(ownerEmail) = ?1) ORDER BY createdAt DESC LIMIT 25`, me)).forEach((r, i) => out.tasks.push({ ...r, ref: 'T' + (i + 1) }));
   if (canWrite(perms, 'calendar')) (await q(`SELECT id, title, startDate, endDate, startTime, endTime, location, campId FROM events WHERE deletedAt IS NULL AND LOWER(createdBy) = ?1 ORDER BY createdAt DESC LIMIT 25`, me)).forEach((r, i) => out.events.push({ ...r, ref: 'E' + (i + 1) }));
   return out;
 }

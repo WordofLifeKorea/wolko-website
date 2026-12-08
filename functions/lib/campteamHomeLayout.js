@@ -35,11 +35,15 @@ export const CATALOG = {
 export const TYPES = Object.keys(CATALOG);
 export const catalogList = () => TYPES.map((type) => ({ type, ...CATALOG[type] }));
 
+/** 처음 홈은 가볍게: 맨 위 「오늘 내가 할 일」 아래에 「진행 중 캠프」·「공지」 두 카드만 보인다.
+ *  나머지(업무 숫자·마감·확인 필요·다음 회의 안건·회의록·파일·예산)는 숨긴 채 들어 있어서 「홈 꾸미기」에서 바로 다시 켤 수 있다. */
 export function defaultHomeLayout() {
-  const it = (type, x, y, w, h) => ({ uid: type, type, x, y, w: w ?? CATALOG[type].w, h: h ?? CATALOG[type].h, show: true, opts: {} });
+  const it = (type, x, y, w, h, show = true) => ({ uid: type, type, x, y, w: w ?? CATALOG[type].w, h: h ?? CATALOG[type].h, show, opts: {} });
+  const off = (type, x, y, w) => it(type, x, y, w, undefined, false);
   return { v: 2, items: [
-    it('stats', 0, 0), it('camps', 0, 3), it('pnotices', 6, 3), it('deadlines', 0, 11), it('attention', 6, 11), it('agenda', 0, 19),
-    it('meetings', 6, 19), it('files', 0, 27, 12), it('budget', 0, 33),
+    it('pnotices', 6, 0), it('camps', 0, 0),
+    off('deadlines', 0, 11), off('attention', 6, 11), off('stats', 0, 8), off('agenda', 0, 19),
+    off('meetings', 6, 19), off('files', 0, 27, 12), off('budget', 0, 33),
   ] };
 }
 

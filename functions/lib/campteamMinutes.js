@@ -56,13 +56,16 @@ export function mergeMinutes(ko, en) {
   const text = (s) => s ? s.lines.join('\n') : '';
   const sections = nums.map(no => {
     const k = pick(ko, no), e = pick(en, no), base = k || e;
-    const rowsKo = k?.rows || [], rowsEn = e?.rows || [];
-    const tableToText = (rows) => rows.map(r => r.join(' — ')).join('\n');
     const isNext = !!base.isNext;
+    // "다음 회의" 구역이 표가 아니라 줄글(한 줄에 안건 하나)이면 각 줄을 다음 회의 안건으로 본다
+    const asRows = (s) => (s?.lines || []).map(l => [l.replace(/^[-•*·▪︎◦]\s*/, '').trim()]).filter(r => r[0]);
+    const lineMode = (s) => isNext && s && !s.rows.length;
+    const rowsKo = lineMode(k) ? asRows(k) : (k?.rows || []), rowsEn = lineMode(e) ? asRows(e) : (e?.rows || []);
+    const tableToText = (rows) => rows.map(r => r.join(' — ')).join('\n');
     const nextItems = isNext ? [...Array(Math.max(rowsKo.length, rowsEn.length))].map((_, i) => ({ topicKo: rowsKo[i]?.[0] || '', topicEn: rowsEn[i]?.[0] || '', noteKo: rowsKo[i]?.slice(1).join(' / ') || '', noteEn: rowsEn[i]?.slice(1).join(' / ') || '' }))
       .filter(x => (x.topicKo || x.topicEn) && !/^(topic|agenda|주제|안건|논의 주제|논의 안건)$/i.test(x.topicKo) && !/^(topic|agenda|주제|안건)$/i.test(x.topicEn)) : [];
     return { no, kind: base.kind, isNext, titleKo: k?.title || '', titleEn: e?.title || '',
-      bodyKo: [text(k), isNext ? '' : tableToText(rowsKo)].filter(Boolean).join('\n'), bodyEn: [text(e), isNext ? '' : tableToText(rowsEn)].filter(Boolean).join('\n'), nextItems };
+      bodyKo: [lineMode(k) ? '' : text(k), isNext ? '' : tableToText(rowsKo)].filter(Boolean).join('\n'), bodyEn: [lineMode(e) ? '' : text(e), isNext ? '' : tableToText(rowsEn)].filter(Boolean).join('\n'), nextItems };
   });
   const h = ko?.header || {}, he = en?.header || {};
   return {

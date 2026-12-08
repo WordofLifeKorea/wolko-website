@@ -1,5 +1,5 @@
 import { campSession, json, needLogin, badRequest, noDb, denyView, canView } from '../../lib/campteamAuth.js';
-import { todayKST } from '../../lib/campteamDb.js';
+import { notDraftTask, todayKST } from '../../lib/campteamDb.js';
 import { summarize } from '../../lib/campteamMoney.js';
 
 /**
@@ -29,11 +29,11 @@ export async function onRequestGet({ env, request }) {
   const restrict = (s.perms.moneyRead ? '' : 'AND f.restricted = 0') + (s.campRole ? '' : ' AND f.id IN (SELECT fileId FROM file_public)'); // 명단 밖은 공개 파일만
   const [events, tasks, taskStats, meetings, decisions, files, fileCount, nextAgenda, camps] = await Promise.all([
     db.prepare(`SELECT id, title, kind, startDate, endDate, startTime FROM events WHERE deletedAt IS NULL AND campId IN (${inList}) AND COALESCE(endDate, startDate) >= ? ORDER BY startDate LIMIT 8`).bind(...args, today).all(),
-    db.prepare(`SELECT id, title, titleKo, titleEn, ownerName, ownerSuggestion, dueDate, status, priority, section FROM tasks WHERE deletedAt IS NULL AND inactive = 0 AND campId IN (${inList}) AND status NOT IN ('Completed','Not Applicable') ORDER BY (dueDate IS NULL), dueDate, CASE priority WHEN 'High' THEN 0 WHEN 'Medium' THEN 1 ELSE 2 END LIMIT 10`).bind(...args).all(),
+    db.prepare(`SELECT id, title, titleKo, titleEn, ownerName, ownerSuggestion, dueDate, status, priority, section FROM tasks WHERE deletedAt IS NULL AND ${notDraftTask('tasks')} AND inactive = 0 AND campId IN (${inList}) AND status NOT IN ('Completed','Not Applicable') ORDER BY (dueDate IS NULL), dueDate, CASE priority WHEN 'High' THEN 0 WHEN 'Medium' THEN 1 ELSE 2 END LIMIT 10`).bind(...args).all(),
     db.prepare(`SELECT SUM(CASE WHEN status NOT IN ('Completed','Not Applicable') THEN 1 ELSE 0 END) AS open, SUM(CASE WHEN status NOT IN ('Completed','Not Applicable') AND dueDate IS NOT NULL AND dueDate < ? THEN 1 ELSE 0 END) AS overdue,
         SUM(CASE WHEN status NOT IN ('Completed','Not Applicable') AND TRIM(ownerName) = '' THEN 1 ELSE 0 END) AS noOwner, SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) AS completed, SUM(CASE WHEN status <> 'Not Applicable' THEN 1 ELSE 0 END) AS total,
-        (SELECT COUNT(*) FROM tasks WHERE deletedAt IS NULL AND inactive = 1 AND campId IN (${inList})) AS inactive
-      FROM tasks WHERE deletedAt IS NULL AND inactive = 0 AND campId IN (${inList})`).bind(today, ...args, ...args).first(),
+        (SELECT COUNT(*) FROM tasks WHERE deletedAt IS NULL AND ${notDraftTask('tasks')} AND inactive = 1 AND campId IN (${inList})) AS inactive
+      FROM tasks WHERE deletedAt IS NULL AND ${notDraftTask('tasks')} AND inactive = 0 AND campId IN (${inList})`).bind(today, ...args, ...args).first(),
     db.prepare(`SELECT id, meetDate, title, titleEn, status FROM meetings WHERE deletedAt IS NULL AND campId IN (${inList}) ORDER BY meetDate DESC LIMIT 6`).bind(...args).all(),
     db.prepare(`SELECT id, meetingId, kind, textKo, textEn, decidedDate FROM decisions WHERE deletedAt IS NULL AND state = 'active' AND kind IN ('direction','final','changed') AND campId IN (${inList}) ORDER BY decidedDate DESC LIMIT 6`).bind(...args).all(),
     db.prepare(`SELECT f.id, f.title, f.kind, f.category, f.statusLabel, f.createdAt, f.restricted FROM files f WHERE f.deletedAt IS NULL ${restrict} AND (f.campId IN (${inList}) ${typeId ? 'OR f.typeId = ?' : ''} OR EXISTS (SELECT 1 FROM file_links l WHERE l.fileId = f.id AND l.deletedAt IS NULL AND l.campId IN (${inList}))) ORDER BY f.createdAt DESC LIMIT 6`).bind(...args, ...(typeId ? [typeId] : []), ...args).all(),
