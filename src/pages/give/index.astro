@@ -61,7 +61,10 @@ const PICK_FIRST = 6;
 // 계좌 후원 — 비어 있으면 계좌 묶음 자체가 화면에 나오지 않는다. 실제 후원 계좌를 받으면 그대로 채운다.
 // 모양: { bankKo: '농협', bankEn: 'NH Bank', number: '000-0000-0000-00', holderKo: '예금주 이름', holderEn: 'Account holder' }
 // number 는 화면에 보이는 그대로(하이픈 포함) 복사된다.
-const giveAccounts: { bankKo: string; bankEn: string; number: string; holderKo: string; holderEn: string }[] = [];
+const giveAccounts: { bankKo: string; bankEn: string; number: string; holderKo: string; holderEn: string }[] = [
+  // 2026 감사의 밤 브로셔와 같은 계좌(다음 세대를 섬기는 사역자 후원)
+  { bankKo: '농협', bankEn: 'NH Bank', number: '301-0393-0421-21', holderKo: '(사) 한국생명의 말씀협회', holderEn: 'Word of Life Korea' },
+];
 
 // 사역 참여 — 페이지 맨 끝 남색 띠 안에 세 갈래로 놓인다(후원 단추가 먼저 보이게 맨 아래로 옮김)
 const involve = [
@@ -167,9 +170,7 @@ const involve = [
         </article>
       </div>
 
-      <!-- 사진은 단추 뒤(휴대폰에서 단추가 먼저 보이게) -->
-      <figure class="gv-fund-photo"><img src={fund.img} alt="" loading="lazy" style={`object-position:${fund.pos}`}></figure>
-
+      <!-- 계좌 후원 — 후원 페이지를 열면 바로 보이게 단추 아래, 사진 위에 둔다 -->
       {giveAccounts.length > 0 && (
         <div class="gv-accounts">
           <p class="gv-group-label"><span class="wl-ko">계좌 후원</span><span class="wl-en">Bank Transfer</span></p>
@@ -211,6 +212,10 @@ const involve = [
           </div>
         </div>
       )}
+
+      <!-- 사진은 단추 뒤(휴대폰에서 단추가 먼저 보이게) -->
+      <figure class="gv-fund-photo"><img src={fund.img} alt="" loading="lazy" style={`object-position:${fund.pos}`}></figure>
+
     </div>
   </section>
 
@@ -628,10 +633,10 @@ const involve = [
 .gv-fund-photo { position: relative; margin: 72px 0 0; aspect-ratio: 16 / 9; overflow: hidden; background: #0b1e27; }
 .gv-fund-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-/* 계좌 후원 — 큰 번호, 누르면 복사 (계좌가 비어 있으면 화면에 나오지 않음) */
+/* 계좌 후원 — 큰 번호, 누르면 복사 (계좌가 비어 있으면 화면에 나오지 않음). 단추 묶음 바로 아래, 사진 위 */
 .gv-group-label { color: var(--gv-label); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 16px; }
 .gv-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.gv-accounts { margin-top: 72px; }
+.gv-accounts { margin-top: 56px; }
 .gv-acct-list { border-top: 2px solid var(--gv-navy); }
 .gv-acct {
   display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr) auto; align-items: center; gap: 24px 40px;
@@ -836,7 +841,7 @@ const involve = [
   .gv-involve-cta { margin-top: 40px; }
   .gv-involve-cta { flex-direction: column; }
   .gv-involve-cta .gv-btn { width: 100%; }
-  .gv-accounts { margin-top: 48px; }
+  .gv-accounts { margin-top: 36px; }
   .gv-acct { grid-template-columns: 1fr; gap: 16px; padding: 24px 0; }
   .gv-acct-meta { grid-template-columns: 1fr 1fr; padding: 14px 16px; }
   .gv-acct-num { font-size: clamp(26px, 8vw, 34px); }
