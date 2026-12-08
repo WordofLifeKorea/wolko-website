@@ -126,7 +126,7 @@
 .events-summary-num strong { color: #94472e; font-family: Montserrat, sans-serif; font-size: 30px; font-weight: 700; line-height: 1.1; }
 .events-summary-num small { color: #93857b; font-size: 12px; }
 .events-summary-more { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 9.5em; margin-left: 8px; color: #8d432d; font-size: 13px; font-weight: 700; white-space: nowrap; }
-.events-summary-more svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.events-summary-more svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
 .events-summary[aria-expanded="true"] .events-summary-more svg { transform: rotate(180deg); }
 @media (max-width: 640px) {
   .events-cards { gap: 12px; margin-bottom: 18px; }

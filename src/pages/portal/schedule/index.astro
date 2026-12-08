@@ -389,7 +389,7 @@
             <span id="selectedDateLabel"></span>
             <!-- 일정 추가는 위쪽 '새 일정' 단추 대신, 날짜를 고른 뒤 그날 막대에서(2026-11-30) — 고른 날짜가 시작 · 끝 날짜로 들어간다 -->
             <button type="button" class="sc-day-add wb-2 hidden" id="dayAddBtn" onclick="openCreateModal()">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></svg>
               <span data-t="addOnDay">일정 추가</span>
             </button>
             <button type="button" class="sc-day-close wb-2" onclick="clearSelectedDate()" data-t="clearDate">닫기</button>
@@ -408,7 +408,7 @@
       <div class="sc-modal-head">
         <p class="sc-modal-title" id="modalTitle" data-t="newEventTitle">새 일정</p>
         <button class="sc-modal-close" onclick="closeModal()" aria-label="close">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg>
         </button>
       </div>
       <p class="sc-modal-error" id="modalError"></p>
@@ -849,10 +849,10 @@
           ${canWrite && !ev.readOnly ? `
           <div class="sc-card-actions">
             <button class="sc-card-btn" onclick="openEditModal('${esc(ev.id)}')" aria-label="edit">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></svg>
             </button>
             <button class="sc-card-btn danger" onclick="deleteEvent('${esc(ev.id)}')" aria-label="delete">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></svg>
             </button>
           </div>` : ''}
         </div>`).join('');
