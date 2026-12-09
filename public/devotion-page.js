@@ -285,17 +285,17 @@
     var kinds = [showDev ? t('devotion') : '', showNotes ? t('meeting') : '', showMeeting ? t('mtg') : ''].filter(Boolean).join(' / ');   // 이름 안에 「·」가 있어 「/」로 잇는다
     var body = '';
     if (showDev) {
-      body += '<div class="dv-part"><h4 class="dv-label">' + esc(t('devotion')) + '</h4>'
+      body += '<div class="dv-part is-dev"><h4 class="dv-label">' + esc(t('devotion')) + '</h4>'
         + g.records.map(recordBody).join('<hr class="dv-sep">')
         + g.posts.filter(postHasDev).map(function (p, k) { return (g.records.length || k ? '<hr class="dv-sep">' : '') + postDevotion(p) + (lastOf(p) === 'dev' ? ownButtons(p) : ''); }).join('')
         + '</div>';
     }
     if (showNotes) {
-      body += '<div class="dv-part"><h4 class="dv-label">' + esc(t('meeting')) + '</h4>'
+      body += '<div class="dv-part is-notes"><h4 class="dv-label">' + esc(t('meeting')) + '</h4>'
         + g.posts.filter(postHasNotes).map(function (p, k) { return (k ? '<hr class="dv-sep">' : '') + postNotes(p) + (lastOf(p) === 'notes' ? ownButtons(p) : ''); }).join('') + '</div>';
     }
     if (showMeeting) {
-      body += '<div class="dv-part"><h4 class="dv-label">' + esc(t('mtg')) + '</h4>'
+      body += '<div class="dv-part is-mtg"><h4 class="dv-label">' + esc(t('mtg')) + '</h4>'
         + g.posts.filter(postHasMeeting).map(function (p, k) { return (k ? '<hr class="dv-sep">' : '') + postMeeting(p, title) + ownButtons(p); }).join('') + '</div>';
     }
     if (title === kinds) kinds = '';

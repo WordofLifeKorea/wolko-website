@@ -49,8 +49,8 @@ test('한/영: 다른 언어 상자 · 자동 번역 표시 · 번역 중 · 첫
 });
 
 test('불러오는 버전 · 디자인 규칙 · 칸 제목 글꼴', () => {
-  assert.match(PAGE, /devotion-page\.css\?v=14/);
-  assert.match(PAGE, /devotion-page\.js\?v=15/);
+  assert.match(PAGE, /devotion-page\.css\?v=15/);
+  assert.match(PAGE, /devotion-page\.js\?v=16/);
   assert.doesNotMatch(CSS, /border-left\s*:/);
   assert.doesNotMatch(CSS, /inset/);
   assert.match(CSS, /@container/);
@@ -88,4 +88,12 @@ test('미팅 기록: 정한 것은 넓은 강조 칸, 일정은 「날짜 | 내�
   assert.match(CSS, /\.dv-tl li \{ display: grid;/);
   assert.match(CSS, /\.dv-who \{/);
   assert.doesNotMatch(CSS.slice(CSS.indexOf('미팅 기록: 한눈에')), /border-left|inset/);
+});
+
+test('넓은 PC 화면: 페이지 폭을 넓히고, 미팅 일정은 한 줄 전체에 두 단, 디보션은 한 폭으로 묶는다', () => {
+  const wide = CSS.slice(CSS.indexOf('넓은 PC 화면'));
+  assert.match(wide, /@media \(min-width: 1320px\) \{\s*\.dv-wrap \{ --wl-page-max: 1200px; \}\s*\.dv-part\.is-dev \{ max-width: 820px; \}/);
+  assert.match(wide, /\.dv-secs\.is-meeting \.dv-tl \{ display: block; columns: 2;/);
+  assert.doesNotMatch(wide, /is-timeline \{ grid-column: auto/, '일정은 넓은 화면에서도 한 줄 전체');
+  assert.match(JS, /dv-part is-dev/);
 });
