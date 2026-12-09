@@ -378,6 +378,10 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
       /* 가운데 나무 높이(폭의 약 절반)만큼만 띄운다 */
       .sp-cover { padding-top:max(150px, calc(clamp(110px, calc((100vw - 480px) / 2 + 40px), 250px) * .667 + 50px)); }
     }
+    /* 가로로 눕힌 휴대폰처럼 낮은 화면: 가운데 나무 바로 아래(+12px)까지만 띄워 제목 · 날짜가 첫 화면에 더 들어오게 */
+    @media (min-width: 481px) and (max-width: 899px) and (max-height: 500px) {
+      .sp-cover { padding-top:max(130px, calc(clamp(110px, calc((100vw - 480px) / 2 + 40px), 250px) * .65 + 12px)); }
+    }
 
     /* ── 넓은 화면: 초대장은 가운데 종이로 두고, 벚꽃 가지는 화면 위쪽 양옆에 크게 ── */
     @media (min-width: 900px) {
@@ -465,10 +469,7 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
     @media (max-height:680px) {
       .inv-people { display:none; }
     }
-    /* 가로로 눕힌 휴대폰처럼 낮은 화면: 표지 위 여백을 줄여 제목이 첫 화면에 들어오게 */
-    @media (min-width: 481px) and (max-height: 500px) {
-      .sp-cover { padding-top:130px; }
-    }
+
   </style>
   <script is:inline src="/wolko-scroll-lock.js?v=1"></script>
   <script is:inline src="/wolko-back-close.js?v=3"></script>
