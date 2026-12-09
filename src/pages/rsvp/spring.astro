@@ -23,7 +23,7 @@ const [titleHead, ...titleRest] = event.title.split(' ');
 const titleTail = titleRest.join(' ');
 const rsvpOpen = true;
 // 카카오톡 미리보기 그림 — 표지를 1200×630 으로 찍은 것(날짜가 들어 있어 날짜를 고치면 다시 찍는다)
-const ogImage = new URL('/images/rsvp-spring-share.png?v=6', Astro.site).toString();
+const ogImage = new URL('/images/rsvp-spring-share.png?v=7', Astro.site).toString();
 const ogTitle = '봄날의 동행에 초대합니다 — WOLKO';
 const ogDescription = '평택에서 다음 세대를 섬기는 목사님, 전도사님, 교회학교 선생님과 봉사자 여러분을 봄날의 자리에 초대합니다.';
 
@@ -226,7 +226,7 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
     .sp-cl { transform-box:fill-box; transform-origin:center; animation:sp-bloom-pop .55s cubic-bezier(.34, 1.8, .64, 1) both; }
     @keyframes sp-bloom-pop { from { scale:0; } to { scale:1; } }
     .sp-wood path { fill:none; stroke:#5e4339; stroke-linecap:round; }
-    .sp-petal { stroke:rgba(205,110,140,.3); stroke-width:.35; }
+    .sp-pl { stroke:rgba(205,110,140,.3); stroke-width:.35; }
     .sp-eye { fill:#f29ab1; }
     .sp-stamen { fill:none; stroke:#de7d97; stroke-width:.32; }
     .sp-anther { fill:none; stroke:#c24d6b; stroke-width:1; stroke-linecap:round; }
@@ -252,6 +252,7 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
     .sp-when { margin-top:22px; color:var(--ink); }
     .sp-when p { margin:0; }
     .sp-date { display:flex; align-items:center; justify-content:center; gap:14px; }
+    .sp-sr { position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
     .sp-date-md { font-family:var(--serif); font-size:46px; font-weight:700; line-height:1; letter-spacing:-0.01em; color:var(--leaf-dk); }
     .sp-date-y, .sp-date-d { font-size:12px; font-weight:800; letter-spacing:.2em; color:var(--blossom-dk); }
     .sp-date-note { margin-top:8px !important; font-size:12.5px; color:var(--muted); }
@@ -373,8 +374,9 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
        칸 안으로는 40px 까지만 들어오게 한다 ── */
     @media (min-width: 481px) and (max-width: 899px) {
       .sp-tree { position:fixed; width:clamp(110px, calc((100vw - 480px) / 2 + 40px), 250px); }
-      .sp-tree.sp-tree--c { position:absolute; top:0; width:max(300px, calc(clamp(110px, calc((100vw - 480px) / 2 + 40px), 250px) * 1.333)); }
-      .sp-cover { padding-top:270px; }
+      .sp-tree.sp-tree--c { position:absolute; top:0; width:calc(clamp(110px, calc((100vw - 480px) / 2 + 40px), 250px) * 1.333); }
+      /* 가운데 나무 높이(폭의 약 절반)만큼만 띄운다 */
+      .sp-cover { padding-top:max(150px, calc(clamp(110px, calc((100vw - 480px) / 2 + 40px), 250px) * .667 + 50px)); }
     }
 
     /* ── 넓은 화면: 초대장은 가운데 종이로 두고, 벚꽃 가지는 화면 위쪽 양옆에 크게 ── */
@@ -389,7 +391,6 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
       .sp-title-en { font-size:15px; }
       .sp-date-md { font-size:58px; }
       .sp-sub { font-size:16px; }
-      .sp-when b { font-size:17px; }
       .sp-body { padding:0 40px 48px; }
       .sp-card, .sp-verse { padding:56px 0; }
       .sp-h { font-size:34px; }
@@ -464,6 +465,10 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
     @media (max-height:680px) {
       .inv-people { display:none; }
     }
+    /* 가로로 눕힌 휴대폰처럼 낮은 화면: 표지 위 여백을 줄여 제목이 첫 화면에 들어오게 */
+    @media (min-width: 481px) and (max-height: 500px) {
+      .sp-cover { padding-top:130px; }
+    }
   </style>
   <script is:inline src="/wolko-scroll-lock.js?v=1"></script>
   <script is:inline src="/wolko-back-close.js?v=3"></script>
@@ -492,7 +497,7 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
             ))}
             {Object.keys(TONES).map(tone => (
               <g id={`sp-bloom-${tone}-${t.side}`}>
-                {[0, 72, 144, 216, 288].map(a => <path class="sp-petal" d={PETAL} fill={`url(#sp-pg-${tone}-${t.side})`} transform={`rotate(${a})`} />)}
+                {[0, 72, 144, 216, 288].map(a => <path class="sp-pl" d={PETAL} fill={`url(#sp-pg-${tone}-${t.side})`} transform={`rotate(${a})`} />)}
                 <circle class="sp-eye" r="2.2" />
                 <path class="sp-stamen" d={STAMEN_LINES} />
                 <path class="sp-anther" d={STAMEN_DOTS} />
@@ -521,7 +526,7 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
     <div class="sp-title-en sp-cover-anim" style="animation-delay:.5s">{event.titleEn}</div>
     <div class="sp-orn sp-cover-anim" style="animation-delay:.6s" aria-hidden="true"><svg viewBox="-12 -12 24 24"><use href="#sp-bloom-a-l" /></svg></div>
     <div class="sp-when sp-cover-anim" style="animation-delay:.7s">
-      <p class="sp-date" aria-label={event.date}><span class="sp-date-y">{event.dateYear}</span><span class="sp-date-md">{event.dateMD}</span><span class="sp-date-d">{event.dateDay}</span></p>
+      <p class="sp-date"><span class="sp-sr">{event.date}</span><span class="sp-date-y" aria-hidden="true">{event.dateYear}</span><span class="sp-date-md" aria-hidden="true">{event.dateMD}</span><span class="sp-date-d" aria-hidden="true">{event.dateDay}</span></p>
       <p class="sp-date-note">{event.dateNote}</p>
       <p class="sp-sub">평택에서 <mark>다음 세대를 섬기는 분들</mark>을 모십니다</p>
     </div>

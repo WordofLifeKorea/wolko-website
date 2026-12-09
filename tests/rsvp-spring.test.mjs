@@ -83,6 +83,17 @@ test('초대장: 봄 꽃잎 · 흔들리는 벚꽃나무 두 그루 · 교회 �
   for (const role of rsvp.RSVP_ROLES) assert.match(page, new RegExp(`<option value="${role}">`));
 });
 
+test('초대장: 크게 쓴 날짜(연 · 월.일 · 요일)는 전체 날짜 문구와 같다 · 벚꽃 그림은 떨어지는 꽃잎과 클래스를 나눠 쓴다', async () => {
+  const page = await read('src/pages/rsvp/spring.astro');
+  const field = name => (page.match(new RegExp(`${name}:\\s*'([^']*)'`)) || [])[1];
+  const [m, d] = field('dateMD').split('.');
+  const days = { MON: '월', TUE: '화', WED: '수', THU: '목', FRI: '금', SAT: '토', SUN: '일' };
+  assert.ok(field('date').startsWith(`${field('dateYear')}년 ${m}월 ${d}일(${days[field('dateDay')]})`), '날짜를 바꾸면 dateYear · dateMD · dateDay 도 함께 바꾼다');
+  assert.equal(new Date(Date.UTC(+field('dateYear'), +m - 1, +d)).getUTCDay(), Object.keys(days).indexOf(field('dateDay')) === 6 ? 0 : Object.keys(days).indexOf(field('dateDay')) + 1, '요일이 날짜와 맞는다');
+  assert.match(page, /<span class="sp-sr">\{event\.date\}<\/span>/, '화면 읽기 프로그램은 전체 날짜를 읽는다');
+  assert.doesNotMatch(page, /<path class="sp-petal"/, '벚꽃잎 그림에 떨어지는 꽃잎(.sp-petal) 클래스를 쓰지 않는다');
+});
+
 test('목록 · 이벤트 관리: 날짜 확정 전에는 /rsvp/ 목록에 걸지 않고, 관리 화면에는 카드가 있다', async () => {
   const [listing, admin] = await Promise.all([read('src/pages/rsvp/index.astro'), read('src/pages/portal/wolkoevents.astro')]);
   assert.match(listing, /invite: '\/rsvp\/spring\/'/);
