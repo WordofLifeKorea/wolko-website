@@ -13,7 +13,8 @@ import { bpJson, requireSession } from '../../lib/bulletpointAuth.js';
 import { normalizeEmail } from '../../lib/hubAccounts.js';
 import { readLimited } from './briefing.js';
 
-export const MAX_REQUEST_BYTES = 64 * 1024;
+// 메일 200통 × 글자 칸 셋(한글 300자 = 900바이트)이면 540KB쯤이라 넉넉히 1MB
+export const MAX_REQUEST_BYTES = 1024 * 1024;
 export const MAX_MESSAGES = 200;
 export const MAX_ACCOUNTS = 10;
 export const MAX_TEXT = 300;

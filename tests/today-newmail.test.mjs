@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHubSessionToken, putAccount } from '../functions/lib/hubAccounts.js';
 import { toolOfApi } from '../functions/lib/portalAccess.js';
-import { onRequest as newmail, parseNewMail, MAX_MESSAGES, MAX_ACCOUNTS, MAX_TEXT, TTL_SECONDS } from '../functions/api/today/newmail.js';
+import { onRequest as newmail, parseNewMail, MAX_REQUEST_BYTES, MAX_MESSAGES, MAX_ACCOUNTS, MAX_TEXT, TTL_SECONDS } from '../functions/api/today/newmail.js';
 import { onRequestPost as deleteAccount } from '../functions/api/hub/delete-account.js';
 
 const SECRET = 'today-secret';
@@ -125,9 +125,18 @@ test('빈 목록도 저장할 수 있다(새 메일 없음)', async () => {
   assert.equal(typeof got.savedAt, 'string');
 });
 
-test('64KB가 넘는 본문은 413 — 머리글이 없어도 읽는 중에 멈춘다', async () => {
+test('한도를 꽉 채운 목록(200통, 칸마다 한글 300자)도 받는다 — 본문 한도 1MB', async () => {
   const env = await setup();
-  const big = JSON.stringify(sample({ pad: 'x'.repeat(70 * 1024) }));
+  assert.equal(MAX_REQUEST_BYTES, 1024 * 1024);
+  const wide = '가'.repeat(300);
+  const body = sample({ messages: Array.from({ length: 200 }, () => msg({ account: wide, from: wide, subject: wide })) });
+  assert.ok(new TextEncoder().encode(JSON.stringify(body)).length > 500 * 1024);
+  assert.equal((await call(env, { method: 'PUT', email: 'a@wolko.org', body })).status, 200);
+});
+
+test('1MB가 넘는 본문은 413 — 머리글이 없어도 읽는 중에 멈춘다', async () => {
+  const env = await setup();
+  const big = JSON.stringify(sample({ pad: 'x'.repeat(1100 * 1024) }));
   assert.equal((await call(env, { method: 'PUT', email: 'a@wolko.org', raw: big })).status, 413);
   const stream = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(big)); c.close(); } });
   const r = await newmail({ env, request: new Request('https://wolko.org/api/today/newmail', { method: 'PUT', headers: { Authorization: `Bearer ${await token('a@wolko.org')}` }, body: stream, duplex: 'half' }) });
