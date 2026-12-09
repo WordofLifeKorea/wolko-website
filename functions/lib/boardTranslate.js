@@ -30,7 +30,8 @@ const isMixed = text => /[가-힣]/.test(text) && /[A-Za-z]*[a-z][A-Za-z]*/.test
 
 // 같은 서버 안에서의 보조 장치 — KV 에 쉬는 시각을 못 적어도 계속 부르지 않게, 동시에 들어온 물음이 같은 번역을 여러 번 부르지 않게
 let memRetryAt = 0, inflight = null, inflightAt = 0;
-const memMap = new Map();      // 이 서버가 최근에 받은 번역 — KV 에 못 적었을 때도 같은 글을 또 부르지 않게
+const memMap = new Map();      // 이 서버가 최근에 받은 번역 — KV 에 못 적었을 때도 같은 글을 또 부르지 않게(1시간만 — KV 를 손으로 비우면 곧 따른다)
+const MEM_MS = 60 * 60 * 1000;
 const INFLIGHT_STALE_MS = 30 * 1000;   // 끝나지 않은 번역 작업은 이만큼 지나면 없는 것으로 본다(요청이 끊겨 멈춘 경우)
 /** 테스트용: 서버 안의 보조 상태를 비운다 */
 export function resetTranslateMemory() { memRetryAt = 0; inflight = null; inflightAt = 0; memMap.clear(); }
@@ -61,7 +62,11 @@ async function readStore(env) {
 }
 /** KV 에 없는(못 적은) 번역은 이 서버가 기억하는 것으로 채운다 */
 function withMemory(store) {
-  for (const [k, v] of memMap) if (!store.map[k] || typeof store.map[k].text !== 'string') store.map[k] = v;
+  const cut = Date.now() - MEM_MS;
+  for (const [k, v] of memMap) {
+    if (v.savedAt < cut) { memMap.delete(k); continue; }
+    if (!store.map[k] || typeof store.map[k].text !== 'string') store.map[k] = v.entry;
+  }
   return store;
 }
 
@@ -118,7 +123,7 @@ async function fillMissing(env, store, todo, used, now, fetchImpl) {
     cleanAnswers(todo, got).forEach((text, i) => {
       const t = todo[i];
       const old = store.map[t.key];
-      if (text) { store.map[t.key] = { to: t.to, text, at: today, made: today }; memMap.set(t.key, store.map[t.key]); added++; }
+      if (text) { store.map[t.key] = { to: t.to, text, at: today, made: today }; memMap.set(t.key, { entry: store.map[t.key], savedAt: Date.now() }); added++; }
       // 새로 고치려던 번역이 이번에 빠졌으면 옛 번역을 그대로 두고 날짜만 새로 찍는다(30일 뒤 다시 해 본다)
       else if (typeof old?.text === 'string') store.map[t.key] = { ...old, made: today };
       else store.map[t.key] = { to: t.to, tries: (Number(old?.tries) || 0) + 1, at: today, made: today };
@@ -126,7 +131,7 @@ async function fillMissing(env, store, todo, used, now, fetchImpl) {
     if (memMap.size > TR_MAX) [...memMap.keys()].slice(0, memMap.size - TR_MAX).forEach(k => memMap.delete(k));
   }
   const left = todo.filter(t => needsWork(store.map[t.key], today)).length;
-  // 답이 아예 안 오거나 읽을 수 없는 답이면 쉬는 시간을 15분 → 30분 → … 최대 16시간으로 늘린다
+  // 답이 아예 안 오거나 읽을 수 없는 답이면 쉬는 시간을 15분 → 30분 → … 최대 8시간으로 늘린다
   store.fails = got ? 0 : Math.min((store.fails || 0) + 1, 6);
   store.retryAt = got && !left ? 0 : now + RETRY_MS * 2 ** Math.max(0, store.fails - 1);
   memRetryAt = store.retryAt;

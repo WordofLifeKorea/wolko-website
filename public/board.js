@@ -84,7 +84,7 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; return e; }
 
   /* ── 상태 ── */
-  var board = null, rev = '', week = 0, weekPicked = false, seenKeys = null;
+  var board = null, rev = '', week = 0, weekPicked = false, seenKeys = null, idleRefitted = false;
   var key = '', badKey = '', lastFull = 0, lastOk = 0, offline = false, pollTimer = 0, settleTimers = [], polling = false, gen = 0;   // gen: 열쇠를 바꾸거나 끄면 올린다 — 그 전에 보낸 요청의 답은 버린다
   var lastTouch = Date.now(), startedAt = Date.now(), dayNow = todayStr();
   var modal = null;   // { type: 'pick' | 'cancel', kind, date, slot, person? }
@@ -710,7 +710,10 @@
     // 관리 화면을 열어 둔 채 자리를 뜨면 닫고 로그인을 지운다
     if (!$('setup').hidden && idle > ADMIN_IDLE_MS) { if (setupMode === 'manage' && board) closeManage(); else if (adminToken) { if (key && key !== badKey) useKey(key); else { endAdmin(); $('setupLogin').hidden = false; } } }
     if (board && !modal && idle > WEEK_IDLE_MS && $('grid').scrollTop > 0) { $('grid').scrollTop = 0; fitGrid(); }
-    if (board && weekPicked && idle > WEEK_IDLE_MS) { weekPicked = false; var w = defaultWeek(); if (w !== week) { week = w; renderGrid(); } fitRoom(true); }   // 아무도 안 만질 때 여백도 다시 정한다
+    if (board && weekPicked && idle > WEEK_IDLE_MS) { weekPicked = false; var w = defaultWeek(); if (w !== week) { week = w; renderGrid(); } }
+    // 아무도 안 만질 때 한 번, 위아래 여백도 지금 표에 맞게 다시 정한다(줄였던 여백이 하루 종일 남지 않게)
+    if (board && idle > WEEK_IDLE_MS && !idleRefitted) { idleRefitted = true; fitRoom(true); }
+    if (idle <= WEEK_IDLE_MS) idleRefitted = false;
     // 하루 한 번, 새벽 4시대에 아무도 안 쓰고 있으면 새로고침해 오래 켜 둔 화면을 깨끗하게 한다
     if (!DEMO && !modal && Date.now() - startedAt > 20 * 3600000 && kst(Date.now()).h === 4 && idle > 10 * 60000) location.reload();
   }
