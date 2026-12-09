@@ -43,7 +43,7 @@ export function parseBriefings(text) {
  * 본문을 바이트 수를 세며 읽는다. 한도를 넘으면 그 자리에서 읽기를 멈추고 null.
  * (Content-Length 없이 흘려 보내는 본문을 통째로 메모리에 올리지 않기 위해)
  */
-async function readLimited(request, maxBytes) {
+export async function readLimited(request, maxBytes) {
   if (!request.body) return '';
   const reader = request.body.getReader();
   const chunks = [];
