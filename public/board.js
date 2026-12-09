@@ -10,10 +10,10 @@
   var qs = new URLSearchParams(location.search);
   var DEMO = qs.has('demo');
   var KEY_STORE = 'wolko-board-key', LANG_STORE = 'wolko-board-lang', USED_STORE = 'wolko-board-used';
-  var POLL_MS = 15000, NIGHT_POLL_MS = 60000, FULL_MS = 5 * 60000, SETTLE_MS = 40000;
-  var MODAL_IDLE_MS = 45000, WEEK_IDLE_MS = 90000, EVENT_PAGE_MS = 9000;
+  var POLL_MS = 15000, NIGHT_POLL_MS = 60000, FULL_MS = 5 * 60000, SETTLE_MS = [40000, 95000];
+  var MODAL_IDLE_MS = 45000, ADMIN_IDLE_MS = 120000, WEEK_IDLE_MS = 90000, EVENT_PAGE_MS = 9000;
   var K_SLOTS = ['am_prep', 'am_clean', 'lunch_prep', 'lunch_clean', 'dinner_prep', 'dinner_clean'], D_SLOTS = ['pickup', 'dropoff'];
-  var DAY = 86400000;
+  var DAY = 86400000, DENSE_COLS = 6;   // 요일이 6칸 이상 보이면 이름표를 작게
 
   var I18N = {
     ko: {
@@ -33,7 +33,7 @@
       pickTitle: function (when, what) { return when + ' ' + what; }, pickSub: '이름을 누르면 바로 신청돼요.', often: '자주 신청하는 이름', everyone: '평택센터 멤버', close: '닫기', noMembers: '이름 목록을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.',
       cancelTitle: function (name) { return name + ' 님 신청을 취소할까요?'; }, cancelDo: '신청 취소하기', cancelKeep: '그대로 두기',
       added: function (name, what) { return name + ' 님, ' + what + ' 신청했어요.'; }, noPhone: '포탈에 휴대폰 번호가 없어서 알림은 가지 않아요.', removed: function (name) { return name + ' 님 신청을 취소했어요.'; }, undo: '되돌리기',
-      err: { closed: '닫힌 칸이에요.', full: '방금 정원이 찼어요.', dup: '이미 신청한 칸이에요.', taken: function (n) { return (n || '다른 분') + ' 님이 먼저 신청했어요.'; }, past: '지난 날짜는 바꿀 수 없어요.', range: '화면에 보이는 두 주 안에서만 신청할 수 있어요.', member: '이름 목록이 바뀌었어요. 다시 골라 주세요.', race: '다른 분과 동시에 눌렀어요. 다시 눌러 주세요.', net: '연결이 불안정해요. 다시 눌러 주세요.' },
+      err: { input: '다시 눌러 주세요.', closed: '닫힌 칸이에요.', full: '방금 정원이 찼어요.', dup: '이미 신청한 칸이에요.', taken: function (n) { return (n || '다른 분') + ' 님이 먼저 신청했어요.'; }, past: '지난 날짜는 바꿀 수 없어요.', range: '화면에 보이는 두 주 안에서만 신청할 수 있어요.', member: '이름 목록이 바뀌었어요. 다시 골라 주세요.', race: '다른 분과 동시에 눌렀어요. 다시 눌러 주세요.', net: '연결이 불안정해요. 다시 눌러 주세요.' },
       setupFirst: '이 기기를 월코 대시보드로 켜기', setupFirstText: '이 화면은 전용 열쇠로만 열려요. 포탈 관리자 계정으로 한 번 로그인하면 이 기기에 열쇠가 저장되고, 그다음부터는 로그인 없이 켜집니다.',
       setupRevoked: '열쇠가 바뀌었어요', setupRevokedText: '관리자가 열쇠를 새로 만들어서 이 기기의 연결이 끊겼어요. 포탈 관리자 계정으로 다시 켜 주세요.',
       setupManage: '대시보드 관리', setupManageText: '포탈 관리자 계정으로 로그인하면 열쇠와 최근 기록을 볼 수 있어요.',
@@ -59,7 +59,7 @@
       pickTitle: function (when, what) { return what + ', ' + when; }, pickSub: 'Tap your name to sign up right away.', often: 'Often signs up', everyone: 'Pyeongtaek Center members', close: 'Close', noMembers: 'Could not load the name list. Try again in a moment.',
       cancelTitle: function (name) { return 'Cancel ' + name + '’s sign-up?'; }, cancelDo: 'Cancel sign-up', cancelKeep: 'Keep it',
       added: function (name, what) { return name + ' signed up for ' + what + '.'; }, noPhone: 'No mobile number on the portal account, so no reminder will be sent.', removed: function (name) { return name + '’s sign-up was cancelled.'; }, undo: 'Undo',
-      err: { closed: 'This spot is closed.', full: 'This spot just filled up.', dup: 'Already signed up for this spot.', taken: function (n) { return (n || 'Someone') + ' signed up first.'; }, past: 'Past dates cannot be changed.', range: 'Sign-ups are open for the two weeks on screen.', member: 'The name list changed. Please pick again.', race: 'Someone tapped at the same moment. Please tap again.', net: 'The connection is unstable. Please tap again.' },
+      err: { input: 'Please tap again.', closed: 'This spot is closed.', full: 'This spot just filled up.', dup: 'Already signed up for this spot.', taken: function (n) { return (n || 'Someone') + ' signed up first.'; }, past: 'Past dates cannot be changed.', range: 'Sign-ups are open for the two weeks on screen.', member: 'The name list changed. Please pick again.', race: 'Someone tapped at the same moment. Please tap again.', net: 'The connection is unstable. Please tap again.' },
       setupFirst: 'Turn this device into the WOLKO dashboard', setupFirstText: 'This screen opens only with its own key. Log in once with a portal admin account and the key is saved on this device. After that it opens without logging in.',
       setupRevoked: 'The key was changed', setupRevokedText: 'An admin made a new key, so this device was disconnected. Turn it on again with a portal admin account.',
       setupManage: 'Manage the dashboard', setupManageText: 'Log in with a portal admin account to see the key and recent activity.',
@@ -85,7 +85,7 @@
 
   /* ── 상태 ── */
   var board = null, rev = '', week = 0, weekPicked = false, seenKeys = null;
-  var key = '', lastFull = 0, lastOk = 0, offline = false, pollTimer = 0, settleTimer = 0, polling = false;
+  var key = '', lastFull = 0, lastOk = 0, offline = false, pollTimer = 0, settleTimers = [], polling = false, gen = 0;   // gen: 열쇠를 바꾸거나 끄면 올린다 — 그 전에 보낸 요청의 답은 버린다
   var lastTouch = Date.now(), startedAt = Date.now(), dayNow = todayStr();
   var modal = null;   // { type: 'pick' | 'cancel', kind, date, slot, person? }
 
@@ -100,7 +100,7 @@
     }
     try { key = localStorage.getItem(KEY_STORE) || ''; } catch (e) { key = ''; }
   }
-  function saveKey(k) { key = k || ''; try { if (key) localStorage.setItem(KEY_STORE, key); else localStorage.removeItem(KEY_STORE); } catch (e) {} }
+  function saveKey(k) { gen++; polling = false; key = k || ''; try { if (key) localStorage.setItem(KEY_STORE, key); else localStorage.removeItem(KEY_STORE); } catch (e) {} }
 
   /* ── 서버 ── */
   function api(method, path, body) {
@@ -114,28 +114,34 @@
     if (DEMO || !key) return Promise.resolve();
     if (polling) { if (force) setTimeout(function () { poll(true); }, 400); return Promise.resolve(); }
     polling = true;
+    var g = gen;
     var full = force || !board || Date.now() - lastFull > FULL_MS;
     return api('GET', '/api/board/state' + (full || !rev ? '' : '?rev=' + encodeURIComponent(rev))).then(function (r) {
+      if (g !== gen) return;                                   // 그 사이 열쇠를 바꾸거나 껐다 — 늦게 온 답은 버린다
       polling = false;
       if (r.status === 401) { stopBoard(); showSetup(board ? 'revoked' : 'first'); return; }
       if (!r.ok) throw new Error('state ' + r.status);
       offline = false; lastOk = Date.now();
-      if (r.data.version && r.data.version !== VERSION) return reloadFor(r.data.version);
+      if (r.data.version && r.data.version !== VERSION && reloadFor(r.data.version)) return;
       if (r.data.same) { paintSync(); schedule(); return; }
       var changed = !!rev && r.data.rev !== rev;
       rev = r.data.rev || ''; lastFull = Date.now();
       apply(r.data);
-      // 다른 지역에서 쓴 값이 늦게 보이는 경우를 대비해, 바뀐 직후에는 조금 뒤에 한 번 더 통째로 읽는다
-      if (changed) { clearTimeout(settleTimer); settleTimer = setTimeout(function () { poll(true); }, SETTLE_MS); }
+      // KV 는 다른 지역에서 쓴 값이 1분쯤 늦게 보일 수 있다 — 바뀐 직후에는 조금 뒤에 두 번 더 통째로 읽는다
+      if (changed) { clearSettle(); settleTimers = SETTLE_MS.map(function (ms) { return setTimeout(function () { poll(true); }, ms); }); }
       schedule();
     }).catch(function () {
+      if (g !== gen) return;
       polling = false; offline = true; paintSync(); schedule();
     });
   }
+  function clearSettle() { settleTimers.forEach(clearTimeout); settleTimers = []; }
+  /** 서버의 화면 버전이 다르면 한 번 새로고침한다(true). 새로고침해도 여전히 다르면 그대로 쓴다(false) — 빈 화면으로 두지 않는다 */
   function reloadFor(version) {
     var flag = 'wolko-board-reloaded';
-    try { if (sessionStorage.getItem(flag) === version) { paintSync(); schedule(); return; } sessionStorage.setItem(flag, version); } catch (e) {}
+    try { if (sessionStorage.getItem(flag) === version) return false; sessionStorage.setItem(flag, version); } catch (e) { return false; }
     location.reload();
+    return true;
   }
 
   /* ── 화면에 올릴 날(서버의 visibleDays 와 같은 규칙) ── */
@@ -156,7 +162,8 @@
     var firstTime = !board;
     board = data;
     if (firstTime || !weekPicked) week = defaultWeek();
-    $('setup').hidden = true; $('board').hidden = false;
+    if (firstTime) $('setup').hidden = true;                  // 관리 화면을 보고 있는 동안에는 뒤에서 새로 받아도 닫지 않는다
+    $('board').hidden = false;
     if (window.BoardSky) window.BoardSky.setWeather(forcedWeather() || data.weather || { kind: 'clear' });
     renderGrid(); renderWeather(); renderEvents(true); paintSync();
     if (modal) refreshModal();
@@ -180,7 +187,7 @@
     $('tabNext').textContent = t('nextWeek') + ' ' + md(board.days[7]) + '–' + md(board.days[13]);
     grid.textContent = '';
     if (!vis.length) { grid.className = 'bd-grid is-empty'; grid.appendChild(el('p', 'bd-empty', t('emptyWeek'))); seenKeys = keysNow; return; }
-    grid.className = 'bd-grid';
+    grid.className = 'bd-grid' + (vis.length >= DENSE_COLS ? ' is-dense' : '');
     grid.style.setProperty('--cols', vis.length);
 
     var kRows = K_SLOTS.filter(function (slot) { return vis.some(function (d) { return board.kitchen.cells[d + ':' + slot]; }); });
@@ -211,7 +218,7 @@
         firstBand = false;
         var first = rowNo + 1;
         slots.forEach(function (slot) {
-          var r = addRow('minmax(0, ' + rowWeight(vis, slot) + 'fr)');
+          var r = addRow(rowWeight(vis, slot));
           var lab = el('div', 'bd-row-label'); lab.dataset.group = meal;
           lab.appendChild(el('strong', '', t(/_prep$/.test(slot) ? 'prep' : 'clean')));
           put(lab, r, 2);
@@ -228,7 +235,7 @@
     head(t('drive'), 'is-drive');
     var dFirst = rowNo + 1;
     D_SLOTS.forEach(function (slot) {
-      var r = addRow('minmax(0, 0.9fr)');
+      var r = addRow(rowSize(1, vis.length >= DENSE_COLS).replace(/[\d.]+fr/, '0.9fr'));
       var lab = el('div', 'bd-row-label is-wide'); lab.dataset.group = 'drive'; lab.appendChild(el('strong', '', slotLabel(slot)));
       put(lab, r, 1, 0, 3);
       vis.forEach(function (date, i) { put(driveCell(date, slot, fresh), r, i + 3).dataset.group = 'drive'; });
@@ -237,16 +244,18 @@
     grid.style.gridTemplateRows = rows.join(' ');
     seenKeys = keysNow;
   }
-  // 한 칸에 들어가는 이름표 + 신청 단추 수가 가장 많은 날에 맞춰 줄 높이를 정한다(클린업 4명까지)
+  // 한 칸에 들어가는 이름표 + 신청 단추 수가 가장 많은 날에 맞춰 줄 높이를 정한다(클린업 4명까지).
+  // 최소 높이(rem)도 함께 준다 — 줄이 아주 많아 다 들어가지 않으면 이름표가 잘리는 대신 표가 위아래로 밀린다. 숫자는 board.css 의 이름표 최소 높이와 맞춘다.
+  function rowSize(most, dense) {
+    var tag = dense ? 1.3 : most >= 3 ? 1.45 : 1.75, gap = dense ? 0.18 : 0.3, pad = dense ? 0.5 : 0.75;
+    return 'minmax(' + (pad + most * tag + (most - 1) * gap).toFixed(2) + 'rem, ' + (0.3 + most * 0.55).toFixed(2) + 'fr)';
+  }
   function rowWeight(vis, slot) {
     var most = 1;
-    vis.forEach(function (date) {
-      var cell = board.kitchen.cells[date + ':' + slot]; if (!cell) return;
-      var n = cell.people.length + (!cell.closed && date >= board.today && cell.people.length < cell.cap ? 1 : 0);
-      if (n > most) most = n;
-    });
-    return (0.3 + most * 0.55).toFixed(2);
+    vis.forEach(function (date) { var cell = board.kitchen.cells[date + ':' + slot]; if (cell) most = Math.max(most, itemsIn(cell, date)); });
+    return rowSize(most, vis.length >= DENSE_COLS);
   }
+  function itemsIn(cell, date) { return cell.people.length + (!cell.closed && date >= board.today && cell.people.length < cell.cap ? 1 : 0); }
   function cellBase(date, extra) { return el('div', 'bd-cell' + (date === board.today ? ' is-today' : '') + (date < board.today ? ' is-past' : '') + (extra || '')); }
   function nameTag(kind, date, slot, person, isNew) {
     var past = date < board.today;
@@ -257,7 +266,6 @@
   }
   function addButton(kind, date, slot, left) {
     var b = el('button', 'bd-add'); b.type = 'button';
-    b.appendChild(el('span', 'bd-add-plus', '+'));
     b.appendChild(el('span', '', t('add')));
     if (left > 1) b.appendChild(el('small', '', t('spots', left)));
     b.addEventListener('click', function () { openPicker(kind, date, slot); });
@@ -266,7 +274,7 @@
   function kitchenCell(date, slot, fresh) {
     var cell = board.kitchen.cells[date + ':' + slot];
     if (!cell) { var c0 = cellBase(date, ' is-closed'); c0.appendChild(el('span', 'bd-closed', t('closed'))); return c0; }
-    var c = cellBase(date, cell.people.length >= cell.cap ? ' is-full' : '');
+    var c = cellBase(date, (cell.people.length >= cell.cap ? ' is-full' : '') + (itemsIn(cell, date) >= 3 ? ' is-many' : ''));
     cell.people.forEach(function (p) { c.appendChild(nameTag('kitchen', date, slot, p, fresh('k:' + date + ':' + slot + ':' + p.id))); });
     if (!cell.closed && date >= board.today && cell.people.length < cell.cap) c.appendChild(addButton('kitchen', date, slot, cell.cap - cell.people.length));
     return c;
@@ -525,7 +533,13 @@
     return fetch(path, { method: method, cache: 'no-store', headers: Object.assign({ Authorization: 'Bearer ' + adminToken }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined })
       .then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { return { status: res.status, ok: res.ok, data: data }; }); });
   }
-  function stopBoard() { clearTimeout(pollTimer); clearTimeout(settleTimer); closeModal(); }
+  function stopBoard() { gen++; polling = false; clearTimeout(pollTimer); clearSettle(); closeModal(); }
+  // 공용 화면이라 관리자 로그인은 남기지 않는다: 켜기를 누르거나 관리 화면을 닫으면 바로 지운다(다음에 "관리"를 누르면 다시 로그인)
+  function endAdmin() {
+    adminToken = '';
+    $('setupAdmin').hidden = true; $('setupAdmin').dataset.key = ''; $('setupLink').textContent = ''; $('setupLog').textContent = '';
+    $('setupEmail').value = ''; $('setupPw').value = '';
+  }
   function showSetup(mode) {
     setupMode = mode;
     $('setup').hidden = false;
@@ -533,8 +547,7 @@
     paintSetup();
     $('setupError').textContent = '';
     $('setupAdmin').hidden = true; $('setupLogin').hidden = true;
-    if (!adminToken) { try { adminToken = sessionStorage.getItem('wolko-hub-token') || ''; } catch (e) {} }
-    if (adminToken) loadAdmin(true); else $('setupLogin').hidden = false;
+    endAdmin(); $('setupLogin').hidden = false;
   }
   function paintSetup() {
     var cap = setupMode.charAt(0).toUpperCase() + setupMode.slice(1);
@@ -568,7 +581,8 @@
       });
     }).catch(function () { $('setupError').textContent = t('err').net; });
   }
-  function useKey(k) { saveKey(k); rev = ''; board = null; weekPicked = false; seenKeys = null; $('setup').hidden = true; poll(true); }
+  function useKey(k) { endAdmin(); stopBoard(); saveKey(k); rev = ''; board = null; weekPicked = false; seenKeys = null; $('setup').hidden = true; poll(true); }
+  function closeManage() { endAdmin(); $('setup').hidden = true; }
   function wireSetup() {
     $('setupLogin').addEventListener('submit', function (e) {
       e.preventDefault(); $('setupError').textContent = '';
@@ -584,10 +598,10 @@
     });
     $('setupRotate').addEventListener('click', function () {
       if (!window.confirm(t('rotateConfirm'))) return;
-      portalFetch('POST', '/api/board/key', {}).then(function (r) { if (r.ok && r.data.key) { saveKey(r.data.key); return loadAdmin(false); } $('setupError').textContent = r.data.error || t('err').net; }).catch(function () { $('setupError').textContent = t('err').net; });
+      portalFetch('POST', '/api/board/key', {}).then(function (r) { if (r.ok && r.data.key) { saveKey(r.data.key); if (board) schedule(1000); return loadAdmin(false); } $('setupError').textContent = r.data.error || t('err').net; }).catch(function () { $('setupError').textContent = t('err').net; });
     });
     $('setupOff').addEventListener('click', function () { saveKey(''); stopBoard(); board = null; rev = ''; showSetup('first'); });
-    $('setupBack').addEventListener('click', function () { $('setup').hidden = true; });
+    $('setupBack').addEventListener('click', closeManage);
     $('adminBtn').addEventListener('click', function () { if (DEMO) { location.href = location.pathname; return; } showSetup('manage'); });
   }
 
@@ -607,6 +621,8 @@
   function housekeeping() {
     var idle = Date.now() - lastTouch;
     if (modal && idle > MODAL_IDLE_MS) closeModal();
+    // 관리 화면을 열어 둔 채 자리를 뜨면 닫고 로그인을 지운다
+    if (!$('setup').hidden && idle > ADMIN_IDLE_MS) { if (setupMode === 'manage' && board) closeManage(); else if (adminToken) { endAdmin(); $('setupLogin').hidden = false; } }
     if (board && weekPicked && idle > WEEK_IDLE_MS) { weekPicked = false; var w = defaultWeek(); if (w !== week) { week = w; renderGrid(); } }
     // 하루 한 번, 새벽 4시대에 아무도 안 쓰고 있으면 새로고침해 오래 켜 둔 화면을 깨끗하게 한다
     if (!DEMO && !modal && Date.now() - startedAt > 20 * 3600000 && kst(Date.now()).h === 4 && idle > 10 * 60000) location.reload();
@@ -622,7 +638,7 @@
     $('modalClose').addEventListener('click', closeModal);
     $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal) closeModal(); });
-    document.addEventListener('pointerdown', function () { lastTouch = Date.now(); }, true);
+    ['pointerdown', 'keydown', 'input'].forEach(function (type) { document.addEventListener(type, function () { lastTouch = Date.now(); }, true); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { keepAwake(); poll(true); } });
     window.addEventListener('online', function () { poll(true); });
     window.addEventListener('resize', function () { if (board) renderEvents(true); });

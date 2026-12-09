@@ -11,6 +11,7 @@ import * as Sign from '../functions/api/board/signup.js';
 import * as Key from '../functions/api/board/key.js';
 import * as K from '../functions/api/kitchen/duty.js';
 import * as D from '../functions/api/car/drive.js';
+import * as KS from '../functions/api/kitchen/settings.js';
 
 function memoryEnv(extra = {}) {
   const values = new Map();
@@ -270,4 +271,86 @@ test('화면 페이지: 검색에 걸리지 않고, 열쇠는 주소 뒤(#)로�
   const js = await readFile(new URL('../public/board.js', import.meta.url), 'utf8');
   assert.match(js, /X-Board-Key/);
   assert.ok(!/[?&]k=/.test(js), '열쇠를 ?k= 로 주고받지 않는다(서버 기록에 남지 않게)');
+});
+
+test('포탈의 관리자 조작(칸 닫기 · 정원 · 배정 · 식사 시간 · 취소)도 모두 도장을 올린다 — 화면이 15초 안에 따라온다', async () => {
+  const w = await world();
+  const first = (await w.state()).body;
+  const day = openDay(first.days, first.today);
+  let rev = first.rev;
+  const step = async (label, run, check) => {
+    const res = await run();
+    assert.ok(res.status < 300, `${label}: ${res.status} ${await res.clone().text()}`);
+    const short = (await w.state(rev)).body;
+    assert.notEqual(short.same, true, `${label}: 도장이 올라야 한다`);
+    assert.notEqual(short.rev, rev, label);
+    rev = short.rev;
+    if (check) check(short);
+  };
+  const m = w.t.master;
+  // 주방
+  await step('주방 정원 늘리기', () => K.onRequestPut({ env: w.env, request: w.portal('PUT', '/api/kitchen/duty', m, { date: day, slot: 'lunch_clean', capacity: 4 }) }),
+    b => assert.equal(b.kitchen.cells[`${day}:lunch_clean`].cap, 4));
+  await step('주방 배정', () => K.onRequestPatch({ env: w.env, request: w.portal('PATCH', '/api/kitchen/duty', m, { date: day, slot: 'lunch_clean', email: 'b@wol.org' }) }),
+    b => assert.deepEqual(b.kitchen.cells[`${day}:lunch_clean`].people.map(p => p.name), ['라마바']));
+  await step('주방 칸 닫기(신청자 없음)', () => K.onRequestPut({ env: w.env, request: w.portal('PUT', '/api/kitchen/duty', m, { date: day, slot: 'dinner_prep', closed: true }) }),
+    b => assert.equal(b.kitchen.cells[`${day}:dinner_prep`], undefined));
+  await step('주방 칸 닫기(신청자 있음 → 같이 취소)', () => K.onRequestPut({ env: w.env, request: w.portal('PUT', '/api/kitchen/duty', m, { date: day, slot: 'lunch_clean', closed: true }) }),
+    b => assert.equal(b.kitchen.cells[`${day}:lunch_clean`], undefined));
+  await step('주방 칸 다시 열기', () => K.onRequestPut({ env: w.env, request: w.portal('PUT', '/api/kitchen/duty', m, { date: day, slot: 'dinner_prep', closed: false }) }),
+    b => assert.ok(b.kitchen.cells[`${day}:dinner_prep`]));
+  await step('주방 본인 신청', () => K.onRequestPost({ env: w.env, request: w.portal('POST', '/api/kitchen/duty', w.t.a, { date: day, slot: 'dinner_prep' }) }));
+  await step('주방 본인 취소', () => K.onRequestDelete({ env: w.env, request: w.portal('DELETE', `/api/kitchen/duty?date=${day}&slot=dinner_prep`, w.t.a) }),
+    b => assert.equal(b.kitchen.cells[`${day}:dinner_prep`].people.length, 0));
+  const settings = (await (await KS.onRequestGet({ env: w.env, request: w.portal('GET', '/api/kitchen/settings', m) })).json()).settings;
+  await step('식사 시간 설정', () => KS.onRequestPut({ env: w.env, request: w.portal('PUT', '/api/kitchen/settings', m, { ...settings, meals: { ...settings.meals, lunch: '13:00' } }) }),
+    b => assert.equal(b.kitchen.meals.lunch, '13:00'));
+  // 차량
+  await step('차량 배정', () => D.onRequestPatch({ env: w.env, request: w.portal('PATCH', '/api/car/drive', m, { date: day, slot: 'pickup', email: 'c@wol.org' }) }),
+    b => assert.equal(b.drive.cells[`${day}:pickup`].person.name, '사아자'));
+  await step('차량 배정 해제', () => D.onRequestPatch({ env: w.env, request: w.portal('PATCH', '/api/car/drive', m, { date: day, slot: 'pickup', email: null }) }),
+    b => assert.equal(b.drive.cells[`${day}:pickup`].person, null));
+  await step('차량 본인 신청', () => D.onRequestPost({ env: w.env, request: w.portal('POST', '/api/car/drive', w.t.a, { date: day, slot: 'dropoff' }) }));
+  await step('차량 본인 취소', () => D.onRequestDelete({ env: w.env, request: w.portal('DELETE', `/api/car/drive?date=${day}&slot=dropoff`, w.t.a) }),
+    b => assert.equal(b.drive.cells[`${day}:dropoff`].person, null));
+  await step('차량 칸 닫기', () => D.onRequestPut({ env: w.env, request: w.portal('PUT', '/api/car/drive', m, { date: day, slot: 'pickup', closed: true }) }),
+    b => assert.equal(b.drive.cells[`${day}:pickup`], undefined));
+});
+
+test('화면에서 취소: 지난 날 · 두 주 밖 · 잘못된 칸은 건드리지 않는다', async () => {
+  const w = await world();
+  const first = (await w.state()).body;
+  const a = await w.id('a@wol.org');
+  // 지난 날과 두 주 밖에 기록을 직접 넣어 둔다
+  const past = plusDays(first.today, -1), far = plusDays(first.days[13], 3);
+  for (const d of [past, far]) {
+    w.env.values.set(`kitchen:day:${d}`, JSON.stringify({ lunch_prep: [{ email: 'a@wol.org', name: '가나다', phone: '', at: 'x' }] }));
+    w.env.values.set(`drive:slot:${d}:pickup`, JSON.stringify({ email: 'a@wol.org', name: '가나다', at: 'x' }));
+  }
+  for (const [d, code] of [[past, 'past'], [far, 'range']]) {
+    for (const q of [{ kind: 'kitchen', date: d, slot: 'lunch_prep', member: a }, { kind: 'drive', date: d, slot: 'pickup', member: a }]) {
+      const r = await w.remove(q);
+      assert.ok(r.status >= 400, JSON.stringify(q));
+      assert.equal(r.body.code, code);
+    }
+    assert.equal(JSON.parse(w.env.values.get(`kitchen:day:${d}`)).lunch_prep.length, 1);
+    assert.ok(w.env.values.get(`drive:slot:${d}:pickup`));
+  }
+  const day = openDay(first.days, first.today);
+  for (const q of [{ kind: 'kitchen', date: day, slot: 'pickup', member: a }, { kind: 'drive', date: day, slot: 'lunch_prep', member: a }, { kind: 'x', date: day, slot: 'pickup', member: a }, { kind: 'drive', date: 'nope', slot: 'pickup', member: a }]) {
+    assert.equal((await w.remove(q)).body.code, 'input', JSON.stringify(q));
+    assert.equal((await w.add(q)).body.code, 'input', JSON.stringify(q));
+  }
+});
+
+test('화면 파일: 서버와 화면의 버전이 같고, 관리자 로그인을 기기에 남기지 않는다', async () => {
+  const js = await readFile(new URL('../public/board.js', import.meta.url), 'utf8');
+  const m = /var VERSION = '([^']+)'/.exec(js);
+  assert.ok(m, 'board.js 에 VERSION 이 있다');
+  assert.equal(m[1], BOARD_VERSION, 'board.js 의 VERSION 과 officeBoard.js 의 BOARD_VERSION 을 함께 올린다');
+  assert.ok(!/wolko-hub-token/.test(js), '포탈 로그인 정보를 읽거나 저장하지 않는다');
+  assert.ok(!/localStorage\.setItem\([^)]*adminToken/.test(js));
+  assert.match(js, /function endAdmin\(\)/);
+  const page = await readFile(new URL('../src/pages/dashboard.astro', import.meta.url), 'utf8');
+  for (const f of ['board.css', 'board.js', 'board-sky.js']) assert.match(page, new RegExp(f.replace('.', '\\.') + '\\?v=\\d+'), f);
 });
