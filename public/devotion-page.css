@@ -184,3 +184,21 @@ html body .dv-wrap :is(.dv-title, .dv-num, .dv-ptitle, .dv-closing, .dv-form-tit
   .dv-tl, .dv-tl li, .dv-tl li:nth-child(n) { display: block; }
   .dv-tl-d { display: block; margin-bottom: 1px; }
 }
+
+/* ── 넓은 PC 화면 ──
+   화면이 넓으면 페이지 폭을 넓힌다. 광고 · 기도제목은 세 칸씩, 미팅은 정한 것 · 일정을 한 줄 전체로 두고
+   일정 안을 두 단(위에서 아래로 날짜 순)으로 나눠 길이를 반으로 줄이며, 나머지 칸은 두 칸씩 놓는다.
+   디보션 글은 한 줄이 너무 길어지지 않게 디보션 부분 전체를 한 폭(820px)으로 묶는다 — 넓은 화면에서만 */
+@media (min-width: 1320px) {
+  .dv-wrap { --wl-page-max: 1200px; }
+  .dv-part.is-dev { max-width: 820px; }
+}
+@container (min-width: 900px) {
+  .dv-secs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dv-secs.is-meeting .dv-secs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dv-secs.is-meeting .dv-tl { display: block; columns: 2; column-gap: 40px; }
+  .dv-secs.is-meeting .dv-tl li, .dv-secs.is-meeting .dv-tl li:nth-child(n) { display: grid; grid-template-columns: 8.6em minmax(0, 1fr); gap: 14px; padding: 8px 0; break-inside: avoid; }
+  .dv-secs.is-meeting .dv-tl li + li { border-top: 0; }
+  .dv-secs.is-meeting .dv-tl li { border-bottom: 1px solid rgba(138, 74, 18, .13); }
+  .dv-secs.is-meeting .dv-tl-d { white-space: normal; }
+}
