@@ -2,7 +2,7 @@
 /**
  * 비전 그림 — 가운데 먼저 믿은 한 친구에게서 복음이 원을 그리며 친구에서 친구로 퍼진다.
  * 사람마다: (아직 못 들은 자리는 보이지 않다가) 하늘색 고리(들음) → 금색(믿음) → 바깥 친구들에게 선(전함).
- * 흐린 원 길잡이 위로 빛이 다음 친구에게 가며 그 뒤로 선이 그려지고, 받은 친구는 금빛 배지로 밝아진다(갈 선을 미리 깔아 두지 않는다).
+ * 빛이 다음 친구에게 가며 그 뒤로 선이 그려지고, 받은 친구는 금빛 배지로 밝아진다(갈 선도, 원 길잡이 점선도 깔아 두지 않는다).
  * 셋째 원까지(여기까지는 자리가 정해져 있다) 퍼지면 그림 전체가 확 줄어들고, 바깥 친구들에게서 복음이 곧게 쭉쭉 뻗어 나간다 —
  * 그다음부터는 갈래 · 방향 · 길이를 모두 되풀이할 때마다 새로 뽑는다(정해진 자리가 없어 점이 늘 같은 곳에 찍히지 않는다). 화면에 보이는 동안 계속 되풀이한다.
  * 1·2·3 표시는 가운데 친구 · 첫 원 · 둘째 원 친구 곁에 하나씩, 퍼지는 차례대로 켜지며 그림 옆 '믿고 → 전하고 → 또 전합니다'와 짝을 이룬다.
@@ -85,15 +85,11 @@ const stepTimes = marks.map(m => m.delay);
   </defs>
 
   <g class="rl-world">
-  <!-- 바탕: 흐린 원 길잡이만 늘 깔려 있다 — 아직 복음이 닿지 않은 친구 자리(흐린 사람 모양)도, 그 친구에게 갈 선도 미리 보여 주지 않는다
-       (흐린 선을 깔아 두었더니 다음에 어디로 퍼질지가 먼저 드러나 보여서 뺐다. 선은 빛이 지나가는 대로 그때 그려진다) -->
-  <g class="rl-ghost">
-    {R.slice(1).map(r => <circle class="rl-guide" cx={C} cy={C} r={r} />)}
-  </g>
+  <!-- 바탕은 비워 둔다 — 아직 복음이 닿지 않은 친구 자리도, 그 친구에게 갈 선도, 원 길잡이 점선도 미리 보여 주지 않는다
+       (흐린 선과 점선 원을 깔아 두었더니 다음에 어디로 퍼질지가 먼저 드러나 보여서 뺐다. 선은 빛이 지나가는 대로 그때 그려진다) -->
 
   <!-- 살아나는 층: 금빛 선 · 선을 타고 가는 빛 · 믿음으로 밝아지는 친구 · 원 이름표 · 세 걸음 표시 -->
   <g class="rl-live">
-    {R.slice(1).map((r, i) => <circle class="rl-guide-lit" cx={C} cy={C} r={r} style={`--d:${T[i + 1]}s`} />)}
     {arcs.map(a => <path class:list={['rl-arc', { 'rl-arc-out': a.out }]} pathLength="1" d={a.d} style={`--d:${a.delay}s`} />)}
     {arcs.map(a => <path class="rl-spark-glow rl-spark-glow-wide" pathLength="1" d={a.d} style={`--d:${a.delay}s`} />)}
     {arcs.map(a => <path class="rl-spark-glow" pathLength="1" d={a.d} style={`--d:${a.delay}s`} />)}
@@ -130,12 +126,9 @@ const stepTimes = marks.map(m => m.delay);
   .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
   .rl { display:block; width:100%; max-width:600px; height:auto; margin:0 auto; overflow:visible; }
 
-  .rl-ghost circle { fill:rgba(255,255,255,.03); stroke:rgba(255,255,255,.16); stroke-width:1; }
-  .rl-ghost .rl-guide { fill:none; stroke:rgba(255,255,255,.1); stroke-dasharray:3 6; }
 
   /* 다 퍼진 모습 — 자바스크립트가 없거나 움직임 줄이기 설정일 때 그대로 보인다 */
   .rl-live { transition:opacity .9s ease; }
-  .rl-guide-lit { fill:none; stroke:rgba(243,220,166,.3); stroke-width:1.2; stroke-dasharray:3 6; }
   /* 선 그리기: 대시(길이 1) 뒤 빈칸을 선보다 길게(2) 두고 1.05 만큼 밀어 둔다 — 빈칸을 1 로 두면 다음 대시가 선 끝에 길이 0 으로 걸려
      둥근 끝(round cap)이 점으로 찍혀, 아직 그려지지 않은 선의 끝(다음 친구 자리)이 미리 드러났다 */
   .rl-arc { fill:none; stroke:#f3dca6; stroke-width:1.5; stroke-linecap:round; stroke-dasharray:1 2; stroke-dashoffset:0; opacity:.62; }
@@ -163,7 +156,7 @@ const stepTimes = marks.map(m => m.delay);
   .rl.is-armed .rl-arc { stroke-dashoffset:1.05; }
   .rl.is-armed .rl-halo { opacity:0; transform:scale(.4); }
   .rl.is-armed .rl-badge { opacity:0; transform:scale(.55); }
-  .rl.is-armed .rl-guide-lit, .rl.is-armed .rl-name { opacity:0; }
+  .rl.is-armed .rl-name { opacity:0; }
   .rl.is-armed .rl-mark { opacity:0; transform:scale(.4); }
   .rl.is-armed.is-on .rl-arc { animation:rl-draw 1.2s cubic-bezier(.65,0,.35,1) var(--d) both; }
   .rl.is-armed.is-on .rl-spark { animation:rl-spark 1.2s cubic-bezier(.65,0,.35,1) var(--d) both; }
@@ -172,7 +165,6 @@ const stepTimes = marks.map(m => m.delay);
   .rl.is-armed.is-on .rl-badge { animation:rl-believe .7s cubic-bezier(.34,1.56,.64,1) var(--d) both; }
   .rl.is-armed.is-on .rl-halo { animation:rl-bloom 1s cubic-bezier(.2,.7,.2,1) var(--d) both, rl-breathe 3.4s ease-in-out calc(var(--d) + 1s) infinite alternate; }
   .rl.is-armed.is-on .rl-node-first .rl-halo { animation:rl-bloom 1s cubic-bezier(.2,.7,.2,1) var(--d) both, rl-breathe 2.6s ease-in-out calc(var(--d) + 1s) infinite alternate; }
-  .rl.is-armed.is-on .rl-guide-lit { animation:rl-show .8s ease-out var(--d) both; }
   /* 글자와 1·2·3 은 그림이 줄어들기 시작하면 사라진다 */
   .rl.is-armed.is-on .rl-name { animation:rl-show .8s ease-out var(--d) both, rl-hide .4s ease-in var(--z) forwards; }
   .rl.is-armed.is-on .rl-mark { animation:rl-believe .5s cubic-bezier(.34,1.56,.64,1) var(--d) both, rl-hide .4s ease-in var(--z) forwards; }
@@ -304,7 +296,7 @@ const stepTimes = marks.map(m => m.delay);
       }
       timers.push(window.setTimeout(() => {
         if (scope) delete scope.dataset.rlStep;
-        set(['is-fading']);                                              // 그림 전체(점선 원 포함)가 0.9초 동안 사라졌다가 처음부터
+        set(['is-fading']);                                              // 그림 전체가 0.9초 동안 사라졌다가 처음부터
         timers.push(window.setTimeout(run, 1300));
       }, playMs));
     };
