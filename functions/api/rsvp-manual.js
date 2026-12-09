@@ -12,7 +12,7 @@ const H = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 const EVENTS = {
   'thanksgiving-night': { ko: '감사의 밤', en: 'Night of Thanksgiving' },
   'jeju-campus-day': { ko: '제주 캠퍼스데이', en: 'Jeju Campus Day' },   // 신청은 외부 신청서로 받았고, 참석자 명단은 이벤트 관리에서 직접 추가한다
-  'spring-companion': { ko: '봄날의 동행', en: 'Spring with WOLKO' },
+  'spring-companion': { ko: '봄날의 동행', en: 'Spring WOLKO Banquet' },
 };
 const ROLES = ['목사', '전도사', '교회학교 선생님', '봉사자', '기타'];   // functions/api/rsvp.js 의 RSVP_ROLES 와 같다
 const clean = (v, max) => String(v ?? '').trim().slice(0, max);

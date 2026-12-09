@@ -74,7 +74,7 @@
           <a class="events-invitation" id="eventInvite" href="/rsvp/thanksgiving/" target="_blank" rel="noopener" hidden><span data-t="viewInvitation">초대장 보기</span></a>
         </div>
         <div class="events-actions">
-          <label class="events-search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg><input id="rsvpSearch" type="search" placeholder="이름, 연락처, 메모 검색" aria-label="신청자 검색"></label>
+          <label class="events-search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg><input id="rsvpSearch" type="search" placeholder="이름, 교회, 연락처, 메모 검색" aria-label="신청자 검색"></label>
           <button type="button" class="events-refresh" id="rsvpRefresh" onclick="loadRsvpData()" aria-label="새로고침"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg></button>
           <button type="button" class="events-add" id="rsvpAddBtn" onclick="openRsvpAdd()" hidden>
             <span data-t="addBtn">참석자 추가</span>
@@ -141,7 +141,7 @@
     // ended: 마친 행사('행사 종료'), 아니면 '신청 받는 중'
     const EVENT_LIST = [
       // 날짜 · 장소가 정해지면 dateKo · dateEn · placeKo · placeEn 을 고친다(초대장 src/pages/rsvp/spring.astro 의 event 와 같이)
-      { id: 'spring-companion', ko: '봄날의 동행', en: 'Spring with WOLKO', ended: false, dateKo: '2027년 3월(날짜 미정)', dateEn: 'March 2027 (date TBA)', placeKo: '평택 월코센터', placeEn: 'WOLKO Center, Pyeongtaek', invite: '/rsvp/spring/' },
+      { id: 'spring-companion', ko: '봄날의 동행', en: 'Spring WOLKO Banquet', ended: false, dateKo: '2027년 3월(날짜 미정)', dateEn: 'March 2027 (date TBA)', placeKo: '평택 월코센터', placeEn: 'WOLKO Center, Pyeongtaek', invite: '/rsvp/spring/' },
       { id: 'thanksgiving-night', ko: '감사의 밤', en: 'Night of Thanksgiving', ended: true, dateKo: '2026년 11월 26일(목)', dateEn: 'Thu, Nov 26, 2026', placeKo: '평택 월코센터', placeEn: 'WOLKO Center, Pyeongtaek', invite: '/rsvp/thanksgiving/' },
       { id: 'jeju-campus-day', ko: '제주 캠퍼스데이', en: 'Jeju Campus Day', ended: true, dateKo: '2026년 10월 28일(수) – 31일(토)', dateEn: 'Wed–Sat, Oct 28–31, 2026', placeKo: '제주 월비연수원', placeEn: 'WOLBI Center, Jeju', invite: '' },
     ];
@@ -203,7 +203,7 @@
         goToHubBtn: '포탈로 이동',
         eventName: '감사의 밤', eventDescription: '함께할 분들을 확인하고, 감사의 저녁을 준비하세요.', viewInvitation: '초대장 보기',
         totalGuests: '총 참석 인원', totalEntries: '신청 건수', includingGuests: '동반 참석자 포함', latestFirst: '최근 신청 순으로 표시',
-        searchPlaceholder: '이름, 연락처, 메모 검색', searchLabel: '신청자 검색', refresh: '새로고침', noSearchResults: '검색 결과가 없습니다.', backupSheet: '신청 백업 시트 (Google Sheets)',
+        searchPlaceholder: '이름, 교회, 연락처, 메모 검색', searchLabel: '신청자 검색', refresh: '새로고침', noSearchResults: '검색 결과가 없습니다.', backupSheet: '신청 백업 시트 (Google Sheets)',
         rsvpTitle: '참석 신청 목록', thName: '신청자', thContact: '연락처', thPhone: '연락처', thEmail: '이메일',
         thParty: '참석 인원', thNotes: '메모', thDate: '신청일시',
         trOriginal: '원문', trAuto: '자동 번역', csvDownload: 'CSV 다운로드', csvRsvpFile: 'RSVP_명단', csvNoRsvp: '다운로드할 RSVP 신청이 없습니다.', csvRsvpDone: 'RSVP 명단을 CSV로 저장했습니다.',
@@ -222,7 +222,7 @@
         goToHubBtn: 'Go to Portal',
         eventName: 'Night of Thanksgiving', eventDescription: 'See who is joining and prepare an evening of gratitude.', viewInvitation: 'View invitation',
         totalGuests: 'Total guests', totalEntries: 'Registrations', includingGuests: 'Including accompanying guests', latestFirst: 'Newest registrations first',
-        searchPlaceholder: 'Search name, contact or notes', searchLabel: 'Search registrations', refresh: 'Refresh', noSearchResults: 'No matching registrations.', backupSheet: 'Registration backup (Google Sheets)',
+        searchPlaceholder: 'Search name, church, contact or notes', searchLabel: 'Search registrations', refresh: 'Refresh', noSearchResults: 'No matching registrations.', backupSheet: 'Registration backup (Google Sheets)',
         rsvpTitle: 'RSVP List', thName: 'Applicant', thContact: 'Contact', thPhone: 'Phone', thEmail: 'Email',
         thParty: 'Party Size', thNotes: 'Notes', thDate: 'Submitted',
         trOriginal: 'Original', trAuto: 'Auto-translated', csvDownload: 'Export CSV', csvRsvpFile: 'RSVP_List', csvNoRsvp: 'No RSVP entries to download.', csvRsvpDone: 'RSVP list saved as CSV.',
@@ -351,7 +351,7 @@
     }
     function renderRsvpData() {
       const query = document.getElementById('rsvpSearch').value.trim().toLocaleLowerCase();
-      const sorted = rsvpEntries.filter(r => [r.name, r.church, r.role, r.phone, r.email, r.notes, r.tr && r.tr.notes && r.tr.notes.text].some(value => String(value || '').toLocaleLowerCase().includes(query)))
+      const sorted = rsvpEntries.filter(r => [r.name, r.church, r.role, roleLabel(r.role), r.phone, r.email, r.notes, r.tr && r.tr.notes && r.tr.notes.text].some(value => String(value || '').toLocaleLowerCase().includes(query)))
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
       paintCardCounts(currentEventId);
       document.getElementById('rsvpTableCount').textContent = adminLang === 'en'
