@@ -1,5 +1,5 @@
 /**
- * POST /api/today/mailjudge — "WOLKO Today" 앱의 "브리핑 뒤 새 메일"에서 먼저 볼 메일을 AI가 고른다.
+ * POST /api/today/mailjudge — "WOLKO Today" 앱의 "브리핑 뒤 새 메일"에서 먼저 볼 메일과 나중에 봐도 되는 메일을 AI가 가른다.
  * 메일 루틴이 도는 아이맥의 앱이 새로 본 메일의 계정 짧은 이름·보낸 사람·제목만 보낸다(본문·미리보기·메일 id는 받아도 버린다).
  * 몸: { items: [{ account, from, subject }] } (1~50개, 칸마다 300자까지)
  * 응답 200 { important: [true|false, …] } (보낸 차례대로) · 400 모양 틀림 · 401 로그인 · 413 너무 큼
@@ -32,7 +32,8 @@ export function cleanItems(body) {
   const items = [];
   for (const m of body.items) {
     if (!isObject(m) || !isText(m.account) || !isText(m.from) || !isText(m.subject)) return null;
-    items.push({ account: m.account, from: m.from, subject: m.subject });
+    // 300자에서 잘린 이모지처럼 짝 없는 대리 문자는 AI 서버가 받지 않는다
+    items.push({ account: m.account.toWellFormed(), from: m.from.toWellFormed(), subject: m.subject.toWellFormed() });
   }
   return items;
 }
@@ -40,8 +41,8 @@ export function cleanItems(body) {
 export const ANSWER_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['important'],
-  properties: { important: { type: 'array', items: { type: 'integer' } } },
+  required: ['later'],
+  properties: { later: { type: 'array', items: { type: 'integer' } } },
 };
 
 export function buildSystemPrompt() {
@@ -62,18 +63,21 @@ export function buildSystemPrompt() {
     '- 평범한 자동 알림: 인증번호, 평소 쓰는 기기의 로그인 알림, 영수증·결제 완료, 배송 안내, 정책·약관 변경, 이용 내역 통지, 사용법 안내',
     '- 소셜·앱의 활동 요약',
     '',
-    '확실하지 않으면 고른다. 잘못 숨기는 것이 잘못 보여 주는 것보다 나쁘다.',
-    '답: important에 먼저 볼 메일의 번호(i)만 넣는다. 없으면 빈 배열.',
+    '확실하지 않으면 먼저 볼 메일로 둔다. 잘못 숨기는 것이 잘못 보여 주는 것보다 나쁘다.',
+    '답: later에 나중에 봐도 되는 메일의 번호(i)만 넣는다. 없으면 빈 배열. 넣지 않은 메일은 모두 먼저 볼 메일로 보여 준다.',
   ].join('\n');
 }
 
-/** AI 답 검사: 번호가 모두 0 이상 n 미만의 정수여야 한다. 맞으면 길이 n의 참·거짓 배열, 틀리면 null. */
+/**
+ * AI 답 검사: 나중에 봐도 되는 메일의 번호가 모두 0 이상 n 미만의 정수여야 한다.
+ * 맞으면 길이 n의 참·거짓 배열(먼저 볼 것이면 참), 틀리면 null. AI가 빠뜨린 메일은 숨기지 않는다.
+ */
 export function checkAnswer(ans, n) {
-  if (!isObject(ans) || !Array.isArray(ans.important)) return null;
-  const out = Array.from({ length: n }, () => false);
-  for (const i of ans.important) {
+  if (!isObject(ans) || !Array.isArray(ans.later)) return null;
+  const out = Array.from({ length: n }, () => true);
+  for (const i of ans.later) {
     if (!Number.isInteger(i) || i < 0 || i >= n) return null;
-    out[i] = true;
+    out[i] = false;
   }
   return out;
 }
@@ -89,11 +93,12 @@ async function judgeWithClaude(env, items, fetchImpl) {
       headers: { 'x-api-key': String(env.ANTHROPIC_API_KEY).trim(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json', ...extraHeaders },
       body: JSON.stringify({
         model: String(env.TODAY_AI_MODEL || '').trim() || DEFAULT_MODEL,
-        max_tokens: 1024,
+        // 생각도 이 한도에서 나간다. 답은 번호 몇 개뿐이지만 잘리지 않게 넉넉히
+        max_tokens: 4096,
         system: buildSystemPrompt(),
         // 제목의 '<'를 바꿔 </mails>로 감싼 칸을 닫지 못하게 한다(JSON 안에서는 같은 글자)
         messages: [{ role: 'user', content: `<mails>\n${JSON.stringify(list).replace(/</g, '\\u003c')}\n</mails>` }],
-        output_config: { format: { type: 'json_schema', schema: ANSWER_SCHEMA } },
+        output_config: { effort: 'low', format: { type: 'json_schema', schema: ANSWER_SCHEMA } },
       }),
     });
   } catch {
