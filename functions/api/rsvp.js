@@ -18,7 +18,12 @@ const CORS = {
 
 export const EVENTS = {
   'thanksgiving-night': { ko: '감사의 밤', en: 'Night of Thanksgiving', closed: true },   // 2026-11-26 행사를 마쳐 참석 신청을 닫았다(2026-11-28). 목록 보기 · 관리자 수동 추가는 그대로
+  // 2027년 3월 평택의 목사님 · 전도사님 · 교회학교 선생님 · 봉사자 초청(초대장 /rsvp/spring/) — 소속 교회(단체)와 섬기는 자리를 꼭 받는다
+  'spring-companion': { ko: '봄날의 동행', en: 'Spring with WOLKO', requireChurch: true },
 };
+
+// 섬기는 자리 — 초대장의 고르기 칸과 같은 값만 받는다
+export const RSVP_ROLES = ['목사', '전도사', '교회학교 선생님', '봉사자', '기타'];
 
 const MAX_PARTY_SIZE = 200;
 
@@ -63,6 +68,8 @@ function buildEmailHtml(rsvp) {
     <div style="padding:32px 36px;">
       <table style="width:100%;border-collapse:collapse;">
         ${row('이름', escHtml(rsvp.name))}
+        ${rsvp.church ? row('소속 교회', escHtml(rsvp.church)) : ''}
+        ${rsvp.role ? row('섬기는 자리', escHtml(rsvp.role)) : ''}
         ${row('연락처', escHtml(rsvp.phone))}
         ${row('이메일', `<a href="mailto:${escHtml(rsvp.email)}" style="color:#007ea1;text-decoration:none;">${escHtml(rsvp.email)}</a>`)}
         ${row('참석 인원', `${rsvp.partySize}명 (본인 포함)`)}
@@ -95,7 +102,7 @@ async function sendRsvpEmail(env, rsvp) {
       from: 'WOLKO <contact@wolko.org>',
       to: ['wolkorea1@gmail.com'],
       reply_to: rsvp.email,
-      subject: `[참석 신청] ${rsvp.name} · ${rsvp.eventTitleKo} (${rsvp.partySize}명)`,
+      subject: `[참석 신청] ${rsvp.name}${rsvp.church ? ` (${rsvp.church})` : ''} · ${rsvp.eventTitleKo} (${rsvp.partySize}명)`,
       html: buildEmailHtml(rsvp),
     }),
   });
@@ -113,12 +120,20 @@ export async function onRequestPost(context) {
     const email = clean(data.email, 120).toLowerCase();
     const partySize = Number(data.partySize);
     const notes = clean(data.notes, 1000);
+    const church = clean(data.church, 80);
+    const role = RSVP_ROLES.includes(clean(data.role, 20)) ? clean(data.role, 20) : '';
 
     if (event && event.closed) {
       return Response.json({ error: '참석 신청이 마감되었습니다. 함께해 주셔서 감사합니다.' }, { status: 410, headers: CORS });
     }
     if (!event || !name || !phone || !email) {
       return Response.json({ error: '필수 항목을 모두 입력해주세요.' }, { status: 400, headers: CORS });
+    }
+    if (event.requireChurch && !church) {
+      return Response.json({ error: '소속 교회를 입력해주세요.' }, { status: 400, headers: CORS });
+    }
+    if (event.requireChurch && !role) {
+      return Response.json({ error: '섬기는 자리를 선택해주세요.' }, { status: 400, headers: CORS });
     }
     if (!Number.isInteger(partySize) || partySize < 1 || partySize > MAX_PARTY_SIZE) {
       return Response.json({ error: '참석 인원을 다시 선택해주세요.' }, { status: 400, headers: CORS });
@@ -139,6 +154,8 @@ export async function onRequestPost(context) {
       eventTitleKo: event.ko,
       eventTitleEn: event.en,
       name,
+      ...(church ? { church } : {}),
+      ...(role ? { role } : {}),
       phone,
       email,
       partySize,

@@ -5,7 +5,22 @@ import PageHero from '../../components/PageHero.astro';
 // 예정된 이벤트. 새 이벤트가 생기면 이 목록에 추가한다.
 // invite: 카카오톡 등으로 공유하는 전용 초대장 페이지 경로. 이 목록 페이지에서는
 // 카드만 간단히 보여주고, "참석 신청하기"를 누르면 이 경로로 이동한다.
-const events = [
+// draft: 날짜가 정해지기 전에는 목록에 걸지 않는다(초대장 주소로는 미리 볼 수 있다). 확정되면 draft 를 지우고 date 를 고친다.
+const allEvents = [
+  {
+    id: 'spring-companion',
+    title_ko: '봄날의 동행',
+    title_en: 'Spring with WOLKO',
+    date_ko: '2027년 3월(날짜 추후 안내)',
+    date_en: 'March 2027 (date to be announced)',
+    theme_ko: '다음 세대를 함께 섬기는 동역자들의 봄 나들이',
+    theme_en: 'A spring gathering for those who serve the next generation together',
+    note_ko: '평택에서 다음 세대를 섬기는 목사님, 전도사님, 교회학교 선생님과 봉사자들을 모시고 식사와 사역 나눔을 함께하는 자리입니다.',
+    note_en: 'Dinner and ministry sharing with pastors, ministers, church school teachers and volunteers who serve the next generation in Pyeongtaek.',
+    open: true,
+    draft: true,
+    invite: '/rsvp/spring/',
+  },
   {
     id: 'thanksgiving-night',
     title_ko: '감사의 밤',
@@ -17,9 +32,11 @@ const events = [
     note_ko: '월코 사역에 참여하고 동참해 주신 분들께 감사를 전하는 자리입니다.',
     note_en: 'An evening to thank everyone who has taken part in and partnered with the ministry of WOLKO.',
     open: false,   // 2026-11-26 행사를 마쳐 참석 신청을 닫았다(2026-11-28)
+    ended: true,   // 행사를 마쳤다 — 상태 표시를 '신청 마감' 대신 '행사 종료'로(2026-12-09)
     invite: '/rsvp/thanksgiving/',
   },
 ];
+const events = allEvents.filter((event) => !event.draft);
 ---
 
 <BaseLayout
@@ -140,7 +157,9 @@ const events = [
                 <span class="rv-type">Event</span>
                 {event.open
                   ? <span class="rv-status"><span class="wl-ko">참석 신청 받는 중</span><span class="wl-en">RSVP open</span></span>
-                  : <span class="rv-status rv-status--closed"><span class="wl-ko">신청 마감</span><span class="wl-en">RSVP closed</span></span>}
+                  : event.ended
+                    ? <span class="rv-status rv-status--closed"><span class="wl-ko">행사 종료</span><span class="wl-en">Event ended</span></span>
+                    : <span class="rv-status rv-status--closed"><span class="wl-ko">신청 마감</span><span class="wl-en">RSVP closed</span></span>}
               </div>
               <h3>
                 <span class="wl-ko">{event.title_ko}</span>
@@ -164,8 +183,13 @@ const events = [
 
               {!event.open && (
                 <p class="rv-closed-note">
-                  <span class="wl-ko">참석 신청이 마감되었습니다. 함께해 주셔서 감사합니다.</span>
-                  <span class="wl-en">RSVP is now closed. Thank you for joining us.</span>
+                  {event.ended ? <>
+                    <span class="wl-ko">행사를 잘 마쳤습니다. 함께해 주셔서 감사합니다.</span>
+                    <span class="wl-en">This event has ended. Thank you for joining us.</span>
+                  </> : <>
+                    <span class="wl-ko">참석 신청이 마감되었습니다. 함께해 주셔서 감사합니다.</span>
+                    <span class="wl-en">RSVP is now closed. Thank you for joining us.</span>
+                  </>}
                 </p>
               )}
               {event.open ? (

@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=19">
   <link rel="stylesheet" href="/wolko-ui.css?v=6">
-  <link rel="stylesheet" href="/wolkoevents.css?v=14">
+  <link rel="stylesheet" href="/wolkoevents.css?v=15">
   <link rel="stylesheet" href="/wolko-layout.css?v=17">
   <link rel="stylesheet" href="/wolko-site.css?v=15">
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
@@ -119,6 +119,8 @@
     <form class="rsvp-add-card" id="rsvpAddForm" role="dialog" aria-modal="true" aria-labelledby="rsvpAddTitle" novalidate>
       <h3 id="rsvpAddTitle" data-t="addTitle">참석자 직접 추가</h3>
       <label><span data-t="addName">이름 *</span><input id="addName" type="text" maxlength="60" autocomplete="off" required></label>
+      <label><span data-t="addChurch">소속 교회</span><input id="addChurch" type="text" maxlength="80" autocomplete="off"></label>
+      <label><span data-t="addRole">섬기는 자리</span><select id="addRole"><option value="" data-t="addRoleNone">선택 안 함</option><option value="목사" data-t="roleRev">목사</option><option value="전도사" data-t="roleMin">전도사</option><option value="교회학교 선생님" data-t="roleTeacher">교회학교 선생님</option><option value="봉사자" data-t="roleVol">봉사자</option><option value="기타" data-t="roleOther">기타</option></select></label>
       <label><span data-t="addPhone">연락처</span><input id="addPhone" type="tel" inputmode="tel" maxlength="30" autocomplete="off" placeholder="010-1234-5678"></label>
       <label><span data-t="addEmail">이메일</span><input id="addEmail" type="email" maxlength="120" autocomplete="off"></label>
       <label><span data-t="addParty">참석 인원 (본인 포함)</span><input id="addParty" type="number" min="1" max="200" value="1" inputmode="numeric"></label>
@@ -138,6 +140,8 @@
     // ── 행사 카드 — 행사마다 요약 카드 하나, 누르면 그 카드 아래에 참석자 명단(2026-11-30) ──
     // ended: 마친 행사('행사 종료'), 아니면 '신청 받는 중'
     const EVENT_LIST = [
+      // 날짜 · 장소가 정해지면 dateKo · dateEn · placeKo · placeEn 을 고친다(초대장 src/pages/rsvp/spring.astro 의 event 와 같이)
+      { id: 'spring-companion', ko: '봄날의 동행', en: 'Spring with WOLKO', ended: false, dateKo: '2027년 3월(날짜 미정)', dateEn: 'March 2027 (date TBA)', placeKo: '평택 월코센터', placeEn: 'WOLKO Center, Pyeongtaek', invite: '/rsvp/spring/' },
       { id: 'thanksgiving-night', ko: '감사의 밤', en: 'Night of Thanksgiving', ended: true, dateKo: '2026년 11월 26일(목)', dateEn: 'Thu, Nov 26, 2026', placeKo: '평택 월코센터', placeEn: 'WOLKO Center, Pyeongtaek', invite: '/rsvp/thanksgiving/' },
       { id: 'jeju-campus-day', ko: '제주 캠퍼스데이', en: 'Jeju Campus Day', ended: true, dateKo: '2026년 10월 28일(수) – 31일(토)', dateEn: 'Wed–Sat, Oct 28–31, 2026', placeKo: '제주 월비연수원', placeEn: 'WOLBI Center, Jeju', invite: '' },
     ];
@@ -207,7 +211,7 @@
         noRsvpYet: '아직 참석 신청이 없습니다.', loading: '불러오는 중…',
         eventEnded: '행사 종료', eventOpen: '신청 받는 중', showList: '참석자 명단 보기', hideList: '명단 접기',
         pageHeading: '행사별 참석 현황', pageDesc: '행사 카드를 누르면 그 행사의 참석자 명단이 열려요.',
-        addBtn: '참석자 추가', addTitle: '참석자 직접 추가', addName: '이름 *', addPhone: '연락처', addEmail: '이메일', addParty: '참석 인원 (본인 포함)', addNotes: '메모', addCancel: '취소', addSave: '추가', addSaving: '추가하는 중…', addNeedName: '이름을 입력해 주세요.', addDone: '참석자를 추가했습니다.', addBadge: '직접 추가',
+        addBtn: '참석자 추가', addTitle: '참석자 직접 추가', addName: '이름 *', addPhone: '연락처', addEmail: '이메일', addParty: '참석 인원 (본인 포함)', addNotes: '메모', addChurch: '소속 교회', addRole: '섬기는 자리', addRoleNone: '선택 안 함', roleRev: '목사', roleMin: '전도사', roleTeacher: '교회학교 선생님', roleVol: '봉사자', roleOther: '기타', addCancel: '취소', addSave: '추가', addSaving: '추가하는 중…', addNeedName: '이름을 입력해 주세요.', addDone: '참석자를 추가했습니다.', addBadge: '직접 추가',
         manageBtn: '관리', manageDone: '완료', delBtn: '삭제', delConfirm: name => `${name} 님의 신청을 목록에서 삭제할까요? 되돌릴 수 없습니다.`, delDone: '신청을 삭제했습니다.',
       },
       en: {
@@ -226,7 +230,7 @@
         noRsvpYet: 'No RSVPs yet.', loading: 'Loading…',
         eventEnded: 'Event ended', eventOpen: 'RSVP open', showList: 'Show attendee list', hideList: 'Hide list',
         pageHeading: 'Attendance by event', pageDesc: "Tap an event card to open that event's attendee list.",
-        addBtn: 'Add attendee', addTitle: 'Add an attendee', addName: 'Name *', addPhone: 'Phone', addEmail: 'Email', addParty: 'Party size (including them)', addNotes: 'Notes', addCancel: 'Cancel', addSave: 'Add', addSaving: 'Adding…', addNeedName: 'Please enter a name.', addDone: 'Attendee added.', addBadge: 'Added manually',
+        addBtn: 'Add attendee', addTitle: 'Add an attendee', addName: 'Name *', addPhone: 'Phone', addEmail: 'Email', addParty: 'Party size (including them)', addNotes: 'Notes', addChurch: 'Church', addRole: 'Serves as', addRoleNone: 'Not set', roleRev: 'Pastor', roleMin: 'Minister', roleTeacher: 'Church school teacher', roleVol: 'Volunteer', roleOther: 'Other', addCancel: 'Cancel', addSave: 'Add', addSaving: 'Adding…', addNeedName: 'Please enter a name.', addDone: 'Attendee added.', addBadge: 'Added manually',
         manageBtn: 'Manage', manageDone: 'Done', delBtn: 'Delete', delConfirm: name => `Remove ${name}'s RSVP from the list? This cannot be undone.`, delDone: 'RSVP deleted.',
       },
     };
@@ -340,9 +344,14 @@
       if (!orig || !tr || !tr.text) return { main: orig, alt: '', altIsOrig: false };
       return tr.lang === adminLang ? { main: tr.text, alt: orig, altIsOrig: true } : { main: orig, alt: tr.text, altIsOrig: false };
     }
+    /** 섬기는 자리(목사 · 전도사 …)는 한국어로 저장된다 — 영어 화면에서는 번역해 보여 준다 */
+    function roleLabel(role) {
+      const key = { '목사': 'roleRev', '전도사': 'roleMin', '교회학교 선생님': 'roleTeacher', '봉사자': 'roleVol', '기타': 'roleOther' }[role];
+      return key ? t(key) : (role || '');
+    }
     function renderRsvpData() {
       const query = document.getElementById('rsvpSearch').value.trim().toLocaleLowerCase();
-      const sorted = rsvpEntries.filter(r => [r.name, r.phone, r.email, r.notes, r.tr && r.tr.notes && r.tr.notes.text].some(value => String(value || '').toLocaleLowerCase().includes(query)))
+      const sorted = rsvpEntries.filter(r => [r.name, r.church, r.role, r.phone, r.email, r.notes, r.tr && r.tr.notes && r.tr.notes.text].some(value => String(value || '').toLocaleLowerCase().includes(query)))
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
       paintCardCounts(currentEventId);
       document.getElementById('rsvpTableCount').textContent = adminLang === 'en'
@@ -360,7 +369,7 @@
         const date = new Date(r.createdAt);
         const submitted = Number.isNaN(date.getTime()) ? '—' : date.toLocaleString(adminLang === 'en' ? 'en-US' : 'ko-KR', { timeZone: 'Asia/Seoul', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
         return `<tr>
-          <td class="events-applicant"><strong>${esc(r.name)}</strong><time>${esc(submitted)}</time>${canDeleteRsvp && manageMode ? `<button type="button" class="events-del" data-del="${esc(r.rsvpId)}">${esc(t('delBtn'))}</button>` : ''}</td>
+          <td class="events-applicant"><strong>${esc(r.name)}</strong>${r.church || r.role ? `<span class="events-church">${esc([r.church, roleLabel(r.role)].filter(Boolean).join(' · '))}</span>` : ''}<time>${esc(submitted)}</time>${canDeleteRsvp && manageMode ? `<button type="button" class="events-del" data-del="${esc(r.rsvpId)}">${esc(t('delBtn'))}</button>` : ''}</td>
           <td class="events-contact" data-label="${esc(t('thContact'))}">${phone ? `<a href="tel:${esc(phone)}">${esc(displayPhone)}</a>` : ''}${r.email ? `<a class="events-email" href="mailto:${esc(encodeURIComponent(r.email))}">${esc(r.email)}</a>` : ''}${!phone && !r.email ? '<span class="events-no-note">—</span>' : ''}</td>
           <td class="events-party" data-label="${esc(t('thParty'))}"><span>${Number(r.partySize) || 0}${adminLang === 'en' ? '' : '명'}</span></td>
           <td class="events-notes" data-label="${esc(t('thNotes'))}">${note.main ? `<p${note.alt ? ` title="${esc(t(note.altIsOrig ? 'trOriginal' : 'trAuto') + ': ' + note.alt)}"` : ''}>${esc(note.main)}</p>` : '<span class="events-no-note">—</span>'}</td>
@@ -425,11 +434,11 @@
       const today = new Date().toISOString().slice(0, 10);
       const bom = '﻿';
       const headers = adminLang === 'en'
-        ? ['No', 'Name', 'Phone', 'Email', 'Party Size', 'Notes', 'Notes (auto-translated)', 'Submitted', 'RsvpID']
-        : ['번호', '이름', '연락처', '이메일', '참석 인원', '메모', '메모 (자동 번역)', '신청일시', 'RsvpID'];
+        ? ['No', 'Name', 'Church', 'Serves as', 'Phone', 'Email', 'Party Size', 'Notes', 'Notes (auto-translated)', 'Submitted', 'RsvpID']
+        : ['번호', '이름', '소속 교회', '섬기는 자리', '연락처', '이메일', '참석 인원', '메모', '메모 (자동 번역)', '신청일시', 'RsvpID'];
       const sorted = [...rsvpEntries].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
       const rows = sorted.map((r, i) => [
-        i + 1, r.name, r.phone, r.email, Number(r.partySize) || 0, r.notes || '', (r.tr && r.tr.notes && r.tr.notes.text) || '',
+        i + 1, r.name, r.church || '', roleLabel(r.role), r.phone, r.email, Number(r.partySize) || 0, r.notes || '', (r.tr && r.tr.notes && r.tr.notes.text) || '',
         new Date(r.createdAt).toLocaleString('ko-KR'), r.rsvpId,
       ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
       const csv = bom + [headers.join(','), ...rows].join('\n');
@@ -461,7 +470,7 @@
       err.textContent = ''; save.disabled = true; save.textContent = t('addSaving');
       const addEventId = currentEventId;
       try {
-        const res = await fetch('/api/rsvp-manual', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId: addEventId, name, phone: document.getElementById('addPhone').value, email: document.getElementById('addEmail').value, partySize: document.getElementById('addParty').value, notes: document.getElementById('addNotes').value }) });
+        const res = await fetch('/api/rsvp-manual', { method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ eventId: addEventId, name, church: document.getElementById('addChurch').value, role: document.getElementById('addRole').value, phone: document.getElementById('addPhone').value, email: document.getElementById('addEmail').value, partySize: document.getElementById('addParty').value, notes: document.getElementById('addNotes').value }) });
         const body = await res.json().catch(() => ({}));
         if (res.status === 401) { goToHub(); return; }
         if (!res.ok) throw new Error(body.error || t('dataLoadRetry'));
