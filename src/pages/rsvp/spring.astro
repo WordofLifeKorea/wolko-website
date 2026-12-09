@@ -11,14 +11,19 @@ const event = {
   title: '봄날의 동행',
   titleEn: 'SPRING WOLKO BANQUET',
   date: '2027년 4월 15일(목) 예정 · 확정되면 다시 안내드립니다',
+  // 표지의 큰 날짜 글씨(날짜를 고치면 같이 고친다)
+  dateYear: '2027', dateMD: '4.15', dateDay: 'THU', dateNote: '예정 · 확정되면 다시 안내드립니다',
   place: '경기도 평택시 경기대로 1407, 2층 월코센터',
   draft: true,
 };
 
 const pageUrl = new URL(Astro.url.pathname, Astro.site).toString();
+// 제목은 '봄날의' + '동행' 두 토막 — 뒤 토막만 벚꽃 빛으로
+const [titleHead, ...titleRest] = event.title.split(' ');
+const titleTail = titleRest.join(' ');
 const rsvpOpen = true;
 // 카카오톡 미리보기 그림 — 표지를 1200×630 으로 찍은 것(날짜가 들어 있어 날짜를 고치면 다시 찍는다)
-const ogImage = new URL('/images/rsvp-spring-share.png?v=3', Astro.site).toString();
+const ogImage = new URL('/images/rsvp-spring-share.png?v=4', Astro.site).toString();
 const ogTitle = '봄날의 동행에 초대합니다 — WOLKO';
 const ogDescription = '평택에서 다음 세대를 섬기는 목사님, 전도사님, 교회학교 선생님과 봉사자 여러분을 봄날의 자리에 초대합니다.';
 
@@ -32,7 +37,8 @@ const petals = [
 
 // 벚꽃 가지 두 무더기(viewBox 0 0 300 280): 화면 위쪽 양옆 가장자리에서 '뿅' 하고 튀어나온다. 오른쪽은 좌우를 뒤집어 그리지만 모양은 따로다 —
 // 왼쪽은 긴 가지 하나가 위로 비스듬히 뻗고, 오른쪽은 위아래 두 가지가 나란히 나온다. 좌표는 '바깥 가장자리 = x 0' 기준.
-// 꽃은 송이(cluster)마다 여러 개를 모아 피우고 뒤에 옅은 꽃구름을 깐다. 송이는 밑동에서 가까운 것부터 차례로 피어난다.
+// 꽃은 송이(cluster)마다 여러 개를 모아 피우고, 가지 줄기를 따라서도 송이를 더 달아 '확' 핀 것처럼 빽빽하게 한다.
+// 송이는 밑동에서 가까운 것부터 차례로 피어난다.
 // 자리는 고정된 씨앗으로 흩는다(매번 같은 그림).
 const TREE_SPECS = {
   l: {
@@ -43,7 +49,6 @@ const TREE_SPECS = {
       ['M196 150 C 210 158, 222 170, 230 184', 3], ['M170 84 C 180 62, 184 44, 196 28', 3.6], ['M30 152 C 30 176, 40 196, 54 212', 4],
       ['M236 58 C 250 50, 262 46, 276 44', 2.6],
     ],
-    clouds: [[110, 40, 30], [200, 50, 32], [255, 60, 24], [190, 150, 30], [60, 190, 26], [140, 110, 28], [60, 110, 24]],
     clusters: [
       [20, 140, 6], [40, 182, 5], [54, 212, 7], [70, 80, 6], [98, 48, 7], [110, 128, 5], [128, 16, 8], [150, 98, 5], [164, 140, 5],
       [180, 58, 6], [196, 28, 7], [196, 150, 8], [214, 90, 6], [230, 184, 7], [236, 58, 8], [276, 44, 6],
@@ -58,7 +63,6 @@ const TREE_SPECS = {
       ['M104 168 C 130 152, 150 146, 176 146', 5], ['M104 168 C 112 192, 126 210, 146 222', 4], ['M50 194 C 54 216, 62 234, 76 250', 3.4],
       ['M204 46 C 216 50, 228 58, 238 70', 2.6],
     ],
-    clouds: [[110, 30, 28], [200, 55, 28], [150, 90, 24], [165, 160, 30], [130, 215, 28], [70, 235, 24], [40, 70, 22]],
     clusters: [
       [30, 60, 5], [30, 200, 5], [60, 180, 5], [76, 250, 7], [84, 36, 6], [110, 12, 7], [120, 196, 6], [130, 72, 5], [140, 160, 6],
       [146, 222, 8], [150, 40, 7], [162, 92, 7], [176, 146, 8], [204, 46, 8], [238, 70, 6],
@@ -69,11 +73,19 @@ const TREE_SPECS = {
 const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
   let seed = t.seed;
   const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  const groups = t.clusters.map(([cx, cy, n]) => ({
+  // 가지(베지어 곡선 'M x y C x1 y1, x2 y2, x3 y3') 위의 점을 몇 군데 골라 작은 송이를 더 단다
+  const along = [...t.trunk.map(p => [p, [0.55, 1]]), ...t.limbs.map(p => [p, [0.35, 0.7, 1]])].flatMap(([[d], ts]) => {
+    const n = d.match(/-?\d+(\.\d+)?/g).map(Number);
+    return ts.map(u => {
+      const v = 1 - u, at = i => v * v * v * n[i] + 3 * v * v * u * n[i + 2] + 3 * v * u * u * n[i + 4] + u * u * u * n[i + 6];
+      return [Math.round(at(0)), Math.round(at(1)), 4];
+    });
+  }).filter(([x]) => x > 14);   // 화면 가장자리 바로 앞(밑동)은 줄기만 보이게
+  const groups = [...t.clusters, ...along].map(([cx, cy, n]) => ({
     delay: Math.round((0.45 + (cx / 300) * 0.9 + rnd() * 0.15) * 100) / 100,
-    blooms: Array.from({ length: Math.round(n * 1.6) }, () => {
-      const a = rnd() * Math.PI * 2, r = 2 + rnd() * 19;
-      return { x: Math.round(cx + Math.cos(a) * r), y: Math.round(cy + Math.sin(a) * r), k: Math.round((0.72 + rnd() * 0.6) * 100) / 100, rot: Math.round(rnd() * 72), deep: rnd() < 0.35 };
+    blooms: Array.from({ length: Math.round(n * 2.1) }, () => {
+      const a = rnd() * Math.PI * 2, r = 2 + rnd() * 20;
+      return { x: Math.round(cx + Math.cos(a) * r), y: Math.round(cy + Math.sin(a) * r), k: Math.round((0.82 + rnd() * 0.62) * 100) / 100, rot: Math.round(rnd() * 72), deep: rnd() < 0.35 };
     }),
   }));
   const buds = t.clusters.map(([cx, cy]) => { const a = rnd() * Math.PI * 2; return [Math.round(cx + Math.cos(a) * 21), Math.round(cy + Math.sin(a) * 21)]; });
@@ -157,8 +169,6 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
     @keyframes sp-sway { 0% { transform:rotate(-1.3deg); } 100% { transform:rotate(1.5deg); } }
     .sp-cl { transform-box:fill-box; transform-origin:center; animation:sp-bloom-pop .55s cubic-bezier(.34, 1.8, .64, 1) both; }
     @keyframes sp-bloom-pop { from { scale:0; } to { scale:1; } }
-    .sp-cloud { fill:#fbd3dd; opacity:.62; animation:sp-cloud-in 1s ease .8s both; }
-    @keyframes sp-cloud-in { from { opacity:0; } to { opacity:.62; } }
     .sp-bloom-p { fill:#ffe4ea; stroke:#f1a9ba; stroke-width:.7; }
     .sp-bloom--b .sp-bloom-p { fill:#f9c3d0; stroke:#e892a7; }
     .sp-bloom-c { fill:#e0728e; }
@@ -175,19 +185,35 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
     .sp-kicker::before, .sp-kicker::after { content:''; width:26px; height:1px; background:currentColor; opacity:.6; }
     .sp-title { margin:22px 0 10px; font-family:var(--serif); font-size:clamp(46px, 14vw, 60px); font-weight:700; letter-spacing:-0.02em; line-height:1.18; color:var(--leaf-dk); word-break:keep-all; }
     .sp-title-en { font-size:12.5px; font-weight:700; letter-spacing:.26em; color:var(--leaf); }
-    .sp-when { margin-top:30px; font-size:14px; line-height:1.8; color:var(--ink); }
-    .sp-when b { display:block; font-size:15px; font-weight:700; color:var(--leaf-dk); }
+    .sp-title-accent { color:var(--blossom-dk); }
+    /* 영문 이름 아래: 가는 선 사이에 벚꽃 한 송이 */
+    .sp-orn { display:flex; align-items:center; justify-content:center; gap:12px; margin-top:16px; }
+    .sp-orn::before, .sp-orn::after { content:''; width:40px; height:1px; background:var(--pink); }
+    .sp-orn svg { width:22px; height:22px; overflow:visible; }
+    /* 날짜: 큰 숫자 + 양옆에 작은 연도 · 요일 */
+    .sp-when { margin-top:22px; color:var(--ink); }
+    .sp-when p { margin:0; }
+    .sp-date { display:flex; align-items:center; justify-content:center; gap:14px; }
+    .sp-date-md { font-family:var(--serif); font-size:46px; font-weight:700; line-height:1; letter-spacing:-0.01em; color:var(--leaf-dk); }
+    .sp-date-y, .sp-date-d { font-size:12px; font-weight:800; letter-spacing:.2em; color:var(--blossom-dk); }
+    .sp-date-note { margin-top:8px !important; font-size:12.5px; color:var(--muted); }
+    .sp-sub { margin-top:14px !important; font-size:14.5px; line-height:1.8; word-break:keep-all; }
+    /* 형광펜처럼 글자 아래쪽에만 연분홍을 칠한다 */
+    .sp mark { color:inherit; background:linear-gradient(transparent 38%, rgba(246,196,208,.75) 38%, rgba(246,196,208,.75) 80%, transparent 80%); padding:0 2px; }
     .sp-cover-anim { opacity:0; transform:translateY(14px); animation:sp-rise .9s cubic-bezier(.2,.7,.3,1) forwards; }
     @keyframes sp-rise { to { opacity:1; transform:translateY(0); } }
 
     /* ── 본문: 상자 없이 봄빛 바탕 위에 글만 — 마디는 여백과 가는 선 하나로 나눈다 ── */
     .sp-body { position:relative; z-index:3; padding:0 26px 40px; }
-    .sp-card, .sp-verse { padding:44px 0; }
-    .sp-body > * + * { border-top:1px solid var(--line); }
-    .sp-head { text-align:center; margin-bottom:22px; }
+    .sp-card, .sp-verse { position:relative; padding:48px 0; }
+    /* 마디 사이: 가는 선 가운데에 작은 벚꽃 한 송이 */
+    .sp-body > * + *::after { content:''; position:absolute; top:-10px; left:50%; width:150px; height:20px; transform:translateX(-50%);
+      background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 20'%3E%3Cpath d='M0 10H58M92 10H150' stroke='%23e8cfd4'/%3E%3Cg transform='translate(75 10)' fill='%23fbd3dd' stroke='%23e892a7' stroke-width='.7'%3E%3Cellipse cy='-4.4' rx='3.4' ry='4.6'/%3E%3Cellipse cy='-4.4' rx='3.4' ry='4.6' transform='rotate(72)'/%3E%3Cellipse cy='-4.4' rx='3.4' ry='4.6' transform='rotate(144)'/%3E%3Cellipse cy='-4.4' rx='3.4' ry='4.6' transform='rotate(216)'/%3E%3Cellipse cy='-4.4' rx='3.4' ry='4.6' transform='rotate(288)'/%3E%3C/g%3E%3Ccircle cx='75' cy='10' r='1.7' fill='%23d9708a'/%3E%3C/svg%3E") center/contain no-repeat; }
+    .sp-head { text-align:center; margin-bottom:24px; }
+    .sp-head .sp-label { display:flex; justify-content:center; }
     .sp-label { display:inline-flex; align-items:center; gap:10px; font-size:11.5px; font-weight:800; letter-spacing:.22em; color:var(--blossom-dk); }
     .sp-label::before, .sp-label::after { content:''; width:18px; height:1px; background:currentColor; opacity:.55; }
-    .sp-h { margin:12px 0 0; font-family:var(--serif); font-size:28px; font-weight:700; letter-spacing:-0.02em; line-height:1.35; color:var(--leaf-dk); word-break:keep-all; }
+    .sp-h { display:inline-block; padding:0 6px; background:linear-gradient(transparent 62%, rgba(246,196,208,.6) 62%, rgba(246,196,208,.6) 94%, transparent 94%); margin:12px 0 0; font-family:var(--serif); font-size:28px; font-weight:700; letter-spacing:-0.02em; line-height:1.35; color:var(--leaf-dk); word-break:keep-all; }
 
     /* 초대의 글 — 편지지처럼 왼쪽 정렬, 받는 분 · 보내는 분 */
     .sp-letter-to { margin:0 0 18px; font-family:var(--serif); font-size:18px; font-weight:700; line-height:1.6; color:var(--leaf-dk); word-break:keep-all; }
@@ -196,6 +222,7 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
 
     /* 말씀 — 바른 글씨로 크게 */
     .sp-verse { margin:0; text-align:center; }
+    .sp-verse::before { content:'\201C'; display:block; height:34px; font-family:var(--serif); font-size:72px; line-height:1; color:var(--pink); }   /* 큰 따옴표 장식 */
     .sp-verse p { margin:0; font-family:var(--serif); font-size:19px; font-weight:700; line-height:1.85; color:#3a2a31; word-break:keep-all; }
     .sp-verse cite { display:block; margin-top:14px; font-style:normal; font-size:13px; font-weight:600; color:var(--blossom-dk); }
 
@@ -203,7 +230,7 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
     .sp-plan { list-style:none; margin:0; padding:0; display:grid; gap:4px; }
     .sp-plan li { display:grid; grid-template-columns:44px minmax(0,1fr); gap:14px; align-items:start; padding:16px 2px; border-top:1px solid var(--line); }
     .sp-plan li:first-child { border-top:0; }
-    .sp-plan-n { font-family:var(--serif); font-size:24px; font-weight:700; line-height:1.1; color:var(--blossom-dk); }
+    .sp-plan-n { font-family:var(--serif); font-size:28px; font-weight:700; line-height:1.1; color:var(--blossom-dk); }
     .sp-plan b { display:block; font-size:16px; font-weight:700; color:var(--leaf-dk); }
     .sp-plan span.sp-plan-t { display:block; margin-top:3px; font-size:13.5px; line-height:1.65; color:var(--muted); word-break:keep-all; }
 
@@ -280,7 +307,7 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
 
     @media (prefers-reduced-motion: reduce) {
       .sp-petals { display:none; }
-      .sp-tree svg, .sp-cl, .sp-cloud, .inv-music.is-playing::after { animation:none; }
+      .sp-tree svg, .sp-cl, .inv-music.is-playing::after { animation:none; }
       [data-reveal], .sp-cover-anim { opacity:1 !important; transform:none !important; transition:none !important; animation:none !important; }
     }
 
@@ -300,7 +327,8 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
       .sp-kicker { font-size:14px; }
       .sp-title { font-size:84px; }
       .sp-title-en { font-size:15px; }
-      .sp-when { font-size:16px; }
+      .sp-date-md { font-size:58px; }
+      .sp-sub { font-size:16px; }
       .sp-when b { font-size:17px; }
       .sp-body { padding:0 40px 48px; }
       .sp-card, .sp-verse { padding:56px 0; }
@@ -405,7 +433,6 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
               </g>
             ))}
           </defs>
-          {t.clouds.map(([x, y, r]) => <circle class="sp-cloud" cx={x} cy={y} r={r} />)}
           <!-- 줄기 · 가지: 굵은 선 위에 밝은 결을 한 줄 더 그어 둥근 느낌 -->
           <g fill="none" stroke-linecap="round">
             {[...t.trunk, ...t.limbs].map(([d, w]) => <path d={d} stroke="#6e4c40" stroke-width={w} />)}
@@ -426,9 +453,14 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
       <div class="inv-people-dolls" id="invPeopleDolls"></div>
     </div>
     <div class="sp-kicker sp-cover-anim" style="animation-delay:.15s">평택 동역자 초청</div>
-    <h1 class="sp-title sp-cover-anim" style="animation-delay:.32s">{event.title}</h1>
+    <h1 class="sp-title sp-cover-anim" style="animation-delay:.32s">{titleHead} <span class="sp-title-accent">{titleTail}</span></h1>
     <div class="sp-title-en sp-cover-anim" style="animation-delay:.5s">{event.titleEn}</div>
-    <div class="sp-when sp-cover-anim" style="animation-delay:.7s"><b>{event.date}</b>평택에서 다음 세대를 섬기는 분들을 모십니다</div>
+    <div class="sp-orn sp-cover-anim" style="animation-delay:.6s" aria-hidden="true"><svg viewBox="-12 -12 24 24"><use href="#sp-bloom-a-l" /></svg></div>
+    <div class="sp-when sp-cover-anim" style="animation-delay:.7s">
+      <p class="sp-date" aria-label={event.date}><span class="sp-date-y">{event.dateYear}</span><span class="sp-date-md">{event.dateMD}</span><span class="sp-date-d">{event.dateDay}</span></p>
+      <p class="sp-date-note">{event.dateNote}</p>
+      <p class="sp-sub">평택에서 <mark>다음 세대를 섬기는 분들</mark>을 모십니다</p>
+    </div>
   </header>
 
   <div class="sp-body">
@@ -437,7 +469,7 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
       <div class="sp-head"><div class="sp-label">INVITATION</div></div>
       <p class="sp-letter-to">평택에서 다음 세대를 섬기는<br>동역자 여러분께</p>
       <p class="sp-p">교회와 학교, 지역 곳곳에서 아이들과 청소년을 품고 말씀으로 세워 가시는 목사님, 전도사님, 교회학교 선생님, 그리고 봉사자 여러분께 깊은 감사를 드립니다.</p>
-      <p class="sp-p">겨울을 지나 새 학기를 여는 봄날, 같은 도시에서 같은 마음으로 다음 세대를 섬기는 분들과 한자리에 모여 따뜻한 식사와 이야기를 나누고 싶습니다. 서로의 얼굴을 알고 함께 기도하는 동역의 시작이 되기를 바랍니다.</p>
+      <p class="sp-p">겨울을 지나 새 학기를 여는 봄날, 같은 도시에서 같은 마음으로 다음 세대를 섬기는 분들과 한자리에 모여 <mark>따뜻한 식사와 이야기</mark>를 나누고 싶습니다. 서로의 얼굴을 알고 함께 기도하는 동역의 시작이 되기를 바랍니다.</p>
       <p class="sp-p">귀한 걸음 해 주시면 감사하겠습니다.</p>
       <p class="sp-letter-from">Word of Life Korea 드림</p>
     </section>
