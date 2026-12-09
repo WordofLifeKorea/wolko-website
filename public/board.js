@@ -5,7 +5,7 @@
    · 미리보기: ?demo (예시 데이터, 서버 안 씀) · ?season=spring|summer|autumn|winter · ?weather=clear|partly|cloudy|fog|rain|snow|storm · ?sky=17:30 */
 (function () {
   'use strict';
-  var VERSION = '1.2.0';   // functions/lib/officeBoard.js 의 BOARD_VERSION 과 같은 값 — 서버 값이 달라지면 화면이 스스로 새로고침한다
+  var VERSION = '1.2.1';   // functions/lib/officeBoard.js 의 BOARD_VERSION 과 같은 값 — 서버 값이 달라지면 화면이 스스로 새로고침한다
   var $ = function (id) { return document.getElementById(id); };
   var qs = new URLSearchParams(location.search);
   var DEMO = qs.has('demo');
