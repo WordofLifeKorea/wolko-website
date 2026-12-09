@@ -94,14 +94,22 @@
       if ((m = SUB_RE.exec(line))) { flushPara(); flushList(); out.push('<h5 class="dv-sub">' + esc(m[1]) + '</h5>'); return; }
       if ((m = /^\s*[-*•]\s*\[( |x|X)\]\s+(.+)$/.exec(line))) {
         var done = m[1] !== ' ';
-        addItem('dv-todo', level, '<span class="dv-box" aria-hidden="true">' + (done ? '✓' : '') + '</span><span>' + item(m[2]) + '</span>');
+        // 미팅 할 일 「… — 담당」 은 담당을 이름표로 — 긴 줄표(—) 뒤 숫자 없는 짧은 이름(네 낱말까지)만. 「12/1 – 12/5」 · 「– confirm by Friday」 는 그대로 둔다
+        var who = opts && opts.owners ? /^(.+?)\s+—\s+([^—\d]{1,30})$/.exec(m[2]) : null;
+        if (who && who[2].trim().split(/\s+/).length > 4) who = null;
+        addItem('dv-todo', level, '<span class="dv-box" aria-hidden="true">' + (done ? '✓' : '') + '</span><span>' + item(who ? who[1] : m[2]) + (who ? '<span class="dv-who">' + glue(esc(who[2])) + '</span>' : '') + '</span>');
         if (done) list.items[list.items.length - 1].cls = (list.items[list.items.length - 1].cls + ' is-done').trim();
         return;
       }
-      if ((m = /^\s*[-*•·●○◦▪‣⁃–]\s+(.+)$/.exec(line))) { addItem('dv-ul', level, item(m[1])); return; }
+      if ((m = /^\s*[-*•·●○◦▪‣⁃–]\s+(.+)$/.exec(line))) {
+        var when = opts && opts.timeline && !level ? WHEN_LEAD.exec(m[1]) : null;   // 미팅 일정: 날짜로 시작하는 줄은 「날짜 | 내용」 한 줄
+        if (when) { addItem('dv-tl', 0, '<span class="dv-tl-d">' + glue(esc(when[1])) + '</span><span class="dv-tl-t">' + glue(linkify(esc(m[1].slice(when[0].length)))) + '</span>'); return; }
+        addItem('dv-ul', level, item(m[1])); return;
+      }
       if (list && level) {   // 목록 항목 아래 들여 쓴 줄 → 그 항목 안의 다음 줄
         var last = list.items[list.items.length - 1], html = '<span class="dv-line">' + glue(linkify(esc(line.trim()))) + '</span>';
-        if (list.cls === 'dv-todo') last.html = last.html.replace(/<\/span>$/, html + '</span>'); else last.html += html;
+        // 할 일 · 일정 줄은 글 칸(마지막 span) 안에 붙인다 — 일정 줄 바깥에 붙이면 좁은 날짜 칸 아래로 떨어진다
+        if (list.cls === 'dv-todo' || list.cls === 'dv-tl') last.html = last.html.replace(/<\/span>$/, html + '</span>'); else last.html += html;
         return;
       }
       flushList(); para.push({ level: level, html: glue(linkify(esc(line.trim()))) });
@@ -112,13 +120,24 @@
   /** 광고 · 기도제목 — 소제목마다 칸(기도제목 칸은 분홍). 기도 소제목 규칙은 서버(functions/lib/meetingNotes.js)와 같다.
    *  translateHeads: 다른 언어 상자에서 잘 알려진 소제목(광고 · 일정 · 할 일 · 기도제목 · 감사제목)을 화면 언어로 바꿔 보여 준다 */
   var PRAYER_HEADING = /기도|감사\s*(?:제목|나눔|한\s*(?:일|것)|할\s*일|거리)|^감사(?:\s*내용|함|해요)?\s*[:：]?$|pray|thank(?:s\b|ful|sgiving(?:\s*(?:items?|topics?|points?|notes?|list|sharing|subjects?))?\s*[:：]?\s*$)|gratitude|grateful/i;
-  var HEAD_MAP = { '광고': 'Announcements', '일정': 'Schedule', '할 일': 'To-do', '기도제목': 'Prayer', '기도': 'Prayer', '감사제목': 'Thanksgiving', '감사': 'Thanksgiving' };
+  var HEAD_MAP = { '광고': 'Announcements', '일정': 'Schedule', '할 일': 'To-do', '정한 것': 'Decided', '기도제목': 'Prayer', '기도': 'Prayer', '감사제목': 'Thanksgiving', '감사': 'Thanksgiving' };
   function headIn(h) {
     if (lang === 'en') return HEAD_MAP[h] || h;
     for (var k in HEAD_MAP) if (HEAD_MAP[k].toLowerCase() === h.toLowerCase()) return k;
     return h;
   }
-  function richNotes(text, translateHeads) {
+  /** 미팅 기록 소제목 — 정한 것은 맨 위 넓은 강조 칸, 일정은 날짜 줄, 할 일은 담당 이름표 */
+  var KEY_HEAD = /^(?:정한\s*것|정해진\s*것|결정(?:된\s*것|한\s*것|\s*사항)?|결론|(?:key\s+)?decisions?(?:\s+made)?|decided)\s*[:：]?$/i;
+  var TIMELINE_HEAD = /^(?:일정|주요\s*일정|schedule|dates?|key\s+dates|timeline|calendar)\s*[:：]?$/i;
+  // 일정 줄 앞 날짜: 1/4–1/8 · 4/15(목) · 12/9 (화) · 8/5–8/7(?) · 8월 말 · 12월 9–11일 · 12월 9일–12월 11일 · Late Aug · Dec 9
+  var WD = '(?:\\s?\\([^)]{1,6}\\))?';   // 요일 · (?) — 앞에 빈칸 하나 있어도 된다
+  var WHEN_LEAD = new RegExp('^((?:'
+    + '\\d{1,2}\\/\\d{1,2}' + WD + '(?:\\s*[–~-]\\s*(?:\\d{1,2}\\/)?\\d{1,2}' + WD + ')?'
+    + '|\\d{1,2}월\\s?(?:\\d{1,2}일?' + WD + '(?:\\s*[–~-]\\s*(?:\\d{1,2}월\\s?)?\\d{1,2}일' + WD + ')?|초순?|중순|하순|말)'
+    + '|(?:early|mid|late|end\\s+of)[- ](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?'
+    + '|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s\\d{1,2}(?:\\s*[–-]\\s*\\d{1,2})?'
+    + '))(?:\\s*[:：—–-]\\s*|\\s+)(?=\\S)', 'i');
+  function richNotes(text, translateHeads, meeting) {
     var secs = [], cur = { head: '', lines: [] };
     function push() { if (cur.lines.some(function (l) { return l.trim(); })) secs.push(cur); }
     String(text || '').split('\n').forEach(function (raw) {
@@ -126,10 +145,11 @@
       if (m) { push(); cur = { head: m[1].trim(), lines: [] }; } else cur.lines.push(raw);
     });
     push();
-    return '<div class="dv-secs"><div class="dv-secs-grid">' + secs.map(function (x) {
-      return '<section class="dv-sec' + (PRAYER_HEADING.test(x.head) ? ' is-prayer' : '') + '">'
+    return '<div class="dv-secs' + (meeting ? ' is-meeting' : '') + '"><div class="dv-secs-grid">' + secs.map(function (x) {
+      var key = meeting && KEY_HEAD.test(x.head), tl = meeting && TIMELINE_HEAD.test(x.head);
+      return '<section class="dv-sec' + (PRAYER_HEADING.test(x.head) ? ' is-prayer' : '') + (key ? ' is-key' : '') + (tl ? ' is-timeline' : '') + '">'
         + (x.head ? '<h5 class="dv-sec-h">' + esc(translateHeads ? headIn(x.head) : x.head) + '</h5>' : '')
-        + rich(x.lines.join('\n'), { dates: true }) + '</section>';
+        + rich(x.lines.join('\n'), { dates: true, timeline: tl, owners: meeting }) + '</section>';
     }).join('') + '</div></div>';
   }
   /* 광고 · 기도제목 칸 끝 */
@@ -215,7 +235,7 @@
   /** 올린 기록의 미팅 기록 부분 — 소제목마다 칸(광고 · 기도제목과 같은 모양). 날짜 칸 제목이 이 미팅 제목 하나뿐이면 다시 적지 않는다 */
   function postMeeting(p, cardTitle) {
     var title = mtgTitle(p) === cardTitle ? '' : mtgTitle(p), head = title ? '<p class="dv-ptitle dv-ptitle-lead">' + esc(title) + '</p>' : '';
-    return P(p, 'meeting') ? autoLabel(p, ['meeting']) + head + richNotes(P(p, 'meeting')) : head + otherBox(p, richNotes(O(p, 'meeting'), true));
+    return P(p, 'meeting') ? autoLabel(p, ['meeting']) + head + richNotes(P(p, 'meeting'), false, true) : head + otherBox(p, richNotes(O(p, 'meeting'), true, true));
   }
 
   function applyText() {

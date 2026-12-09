@@ -156,3 +156,26 @@ html body .dv-wrap :is(.dv-title, .dv-num, .dv-ptitle, .dv-closing, .dv-form-tit
 .dv-wrap .dv-body { word-break: keep-all; overflow-wrap: break-word; line-break: strict; text-wrap: pretty; }
 .dv-wrap .dv-body a { overflow-wrap: anywhere; }
 .dv-wrap .dv-when { white-space: nowrap; }   /* 굵은 날짜 「12/9(화)」 는 한 줄에 */
+
+/* ── 미팅 기록: 한눈에 보이게 ──
+   정한 것은 맨 위 넓은 칸(진한 바탕), 일정은 「날짜 | 내용」 줄(넓은 칸), 할 일 담당은 오른쪽 이름표.
+   왼쪽 색 줄 · 앞 점 없이 바탕색과 얇은 구분선만 쓴다(AGENTS.md). */
+.dv-secs.is-meeting .dv-sec.is-key, .dv-secs.is-meeting .dv-sec.is-timeline { grid-column: 1 / -1; }
+.dv-secs.is-meeting .dv-secs-grid { grid-auto-flow: row dense; }   /* 넓은 칸 앞에 반쪽 칸이 홀수로 오면 생기는 빈자리를 뒤 칸으로 채운다 */
+.dv-sec.is-key { background: #fbeee0; }
+.dv-sec.is-key .dv-ul { color: #102936; font-weight: 600; }
+.dv-tl { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0 0 12px; padding: 0; list-style: none; color: #1d3742; font-size: 15px; line-height: 1.6; }
+.dv-tl li { display: grid; grid-template-columns: 7.4em minmax(0, 1fr); gap: 14px; align-items: baseline; padding: 8px 0; }
+.dv-tl li + li { border-top: 1px solid rgba(138, 74, 18, .13); }
+.dv-tl li:first-child { padding-top: 0; }
+.dv-tl li:last-child { padding-bottom: 0; }
+.dv-tl-d { color: #102936; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dv-tl-t { min-width: 0; }
+.dv-who { display: inline-block; margin-left: 8px; padding: 0 7px; border: 1px solid #e2cdb6; border-radius: var(--ws-radius-sm, 8px); background: #fff; color: #8a5a2b; font: 700 12px/1.6 var(--dv-sans); white-space: nowrap; vertical-align: 1px; }
+@media (max-width: 640px) { .dv-tl li { grid-template-columns: 7.2em minmax(0, 1fr); gap: 10px; } }
+/* 날짜 칸은 가장 긴 날짜에 맞춘다(모든 줄이 같은 폭) — subgrid 를 못 쓰는 브라우저는 위의 고정 폭 */
+@supports (grid-template-columns: subgrid) {
+  .dv-tl { grid-template-columns: minmax(5.6em, max-content) minmax(0, 1fr); column-gap: 14px; }
+  .dv-tl li, .dv-tl li:nth-child(n) { grid-column: 1 / -1; grid-template-columns: subgrid; gap: 0; column-gap: inherit; }
+}
+@media (max-width: 640px) { @supports (grid-template-columns: subgrid) { .dv-tl { column-gap: 10px; } } }

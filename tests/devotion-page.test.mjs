@@ -49,8 +49,8 @@ test('한/영: 다른 언어 상자 · 자동 번역 표시 · 번역 중 · 첫
 });
 
 test('불러오는 버전 · 디자인 규칙 · 칸 제목 글꼴', () => {
-  assert.match(PAGE, /devotion-page\.css\?v=12/);
-  assert.match(PAGE, /devotion-page\.js\?v=14/);
+  assert.match(PAGE, /devotion-page\.css\?v=13/);
+  assert.match(PAGE, /devotion-page\.js\?v=15/);
   assert.doesNotMatch(CSS, /border-left\s*:/);
   assert.doesNotMatch(CSS, /inset/);
   assert.match(CSS, /@container/);
@@ -69,4 +69,23 @@ test('줄 바꿈: 괄호는 앞뒤 글자와 붙여 두고(U+2060), 한글은 �
   assert.match(js, /\(\/\^\\S\/\.test\(rest\) \? WJ : ''\)/, '「12/9(화)에」 — 굵은 날짜 뒤 글자도 붙인다');
   assert.match(js, /addEventListener\('copy'/, '복사할 때는 U+2060 을 뺀다');
   assert.match(CSS, /\.dv-wrap \.dv-body \{[^}]*word-break: keep-all;[^}]*text-wrap: pretty;/);
+});
+
+test('미팅 기록: 정한 것은 넓은 강조 칸, 일정은 「날짜 | 내용」 줄, 할 일 담당은 이름표', () => {
+  const src = /(var WD = [^\n]+\n\s*var WHEN_LEAD = new RegExp\([\s\S]+?'i'\);)/.exec(JS);
+  assert.ok(src, 'WHEN_LEAD 가 있어야 한다');
+  const WHEN = new Function(src[1] + ' return WHEN_LEAD;')();
+  for (const [line, d] of [['1/4–1/8 겨울 캠프 훈련', '1/4–1/8'], ['1/8–1/15(?) 필리핀 팀', '1/8–1/15(?)'], ['4/15(목) 봄날의 동행', '4/15(목)'],
+    ['8월 말 제주 수련회', '8월 말'], ['11/15–11/17 LCM 서밋', '11/15–11/17'], ['Late Aug All-staff retreat', 'Late Aug'], ['12/8: 성탄 파티', '12/8'],
+    ['12/9 (화) 캠프', '12/9 (화)'], ['12월 9일–12월 11일 캠프', '12월 9일–12월 11일'], ['12월 9–11일 캠프', '12월 9–11일'], ['8월 초순 수련회', '8월 초순'],
+    ['11/4(Thurs) Night of Thanks', '11/4(Thurs)'], ['End of Aug retreat', 'End of Aug'], ['Dec 9 party', 'Dec 9'], ['11/15(월)–11/17(수) LCM 서밋', '11/15(월)–11/17(수)']]) {
+    assert.equal(WHEN.exec(line)?.[1], d, line);
+  }
+  for (const line of ['유니티 캠프는 3교회입니다', '12명 확정', '1/4']) assert.equal(WHEN.exec(line), null, line);
+  assert.match(JS, /KEY_HEAD = \/\^\(\?:정한/);
+  assert.match(JS, /richNotes\(P\(p, 'meeting'\), false, true\)/);
+  assert.match(CSS, /\.dv-secs\.is-meeting \.dv-sec\.is-key, \.dv-secs\.is-meeting \.dv-sec\.is-timeline \{ grid-column: 1 \/ -1; \}/);
+  assert.match(CSS, /\.dv-tl li \{ display: grid;/);
+  assert.match(CSS, /\.dv-who \{/);
+  assert.doesNotMatch(CSS.slice(CSS.indexOf('미팅 기록: 한눈에')), /border-left|inset/);
 });
