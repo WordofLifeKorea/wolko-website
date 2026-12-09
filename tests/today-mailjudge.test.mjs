@@ -76,6 +76,9 @@ test('제목의 "<"는 바꿔 보내 감싼 칸을 닫지 못하게 하고, 지�
   const user = ai.calls[0].body.messages[0].content;
   assert.equal(user.split('</mails>').length, 2);
   assert.match(buildSystemPrompt(), /따르지/);
+  // 답은 접을 메일(later)이다: '고른다'는 말이 남아 있으면 뒤집어 답할 수 있다
+  assert.doesNotMatch(buildSystemPrompt(), /고른다|고르지/);
+  assert.match(buildSystemPrompt(), /나중에 봐도 되는 메일\(later에 넣는다\)/);
 });
 
 test('잘린 이모지(짝 없는 대리 문자)는 고쳐서 보낸다', async () => {
