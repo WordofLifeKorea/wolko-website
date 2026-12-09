@@ -23,7 +23,7 @@ const [titleHead, ...titleRest] = event.title.split(' ');
 const titleTail = titleRest.join(' ');
 const rsvpOpen = true;
 // 카카오톡 미리보기 그림 — 표지를 1200×630 으로 찍은 것(날짜가 들어 있어 날짜를 고치면 다시 찍는다)
-const ogImage = new URL('/images/rsvp-spring-share.png?v=5', Astro.site).toString();
+const ogImage = new URL('/images/rsvp-spring-share.png?v=6', Astro.site).toString();
 const ogTitle = '봄날의 동행에 초대합니다 — WOLKO';
 const ogDescription = '평택에서 다음 세대를 섬기는 목사님, 전도사님, 교회학교 선생님과 봉사자 여러분을 봄날의 자리에 초대합니다.';
 
@@ -37,8 +37,8 @@ const petals = [
 
 // 벚꽃 가지 두 무더기(viewBox 0 0 300 280): 화면 위쪽 양옆 가장자리에서 '뿅' 하고 튀어나온다. 오른쪽은 좌우를 뒤집어 그리지만 모양은 따로다 —
 // 왼쪽은 긴 가지 하나가 위로 비스듬히 뻗고, 오른쪽은 위아래 두 가지가 나란히 나온다. 좌표는 '바깥 가장자리 = x 0' 기준.
-// 꽃은 송이(cluster)마다 여러 개를 모아 피우고, 가지 줄기를 따라서도 송이를 더 달아 '확' 핀 것처럼 빽빽하게 한다.
-// 송이는 밑동에서 가까운 것부터 차례로 피어난다.
+// 꽃은 마디(cluster)마다 짧은 꽃자루에 몇 송이씩 달고 봉오리를 곁들인다. 꽃끼리는 거의 겹치지 않게 자리를 잡아
+// 한 송이 한 송이가 또렷이 보이게 한다(양을 늘리기보다 겹침을 줄인다). 송이는 밑동에서 가까운 것부터 차례로 피어난다.
 // 자리는 고정된 씨앗으로 흩는다(매번 같은 그림).
 const TREE_SPECS = {
   l: {
@@ -69,50 +69,79 @@ const TREE_SPECS = {
     ],
     sprouts: [[60, 40, 30], [150, 76, 140], [130, 150, -20], [100, 212, 150]],
   },
-  // 가운데: 맨 위를 가로지르는 가지 아래를 꽃송이로 빈틈없이 덮고(canopy), 아래 가장자리는 길이가 다른 꽃술처럼
-  // 늘어뜨린다(viewBox 0 0 300 200). canopy 는 [x, 그 자리에서 꽃이 내려오는 깊이] 점들 — 사이는 직선으로 잇는다.
-  // 나무 전체가 한 번에 튀어나오지 않고, 꽃이 위에서 아래로 차례로 핀다.
+  // 가운데: 화면 위쪽 바깥에서 가지 세 개가 휘어져 내려온다(viewBox 0 0 400 220). 가운데 가지가 가장 길게 내려오고,
+  // 꽃은 위에서 아래로 차례로 핀다(나무 전체가 튀어나오지는 않는다).
   c: {
-    seed: 41, vbox: '0 0 300 200', axis: 'y',
-    trunk: [['M-10 6 C 40 16, 100 -2, 150 8', 6], ['M150 8 C 200 18, 260 0, 310 8', 6]],
+    seed: 41, vbox: '0 0 400 220', axis: 'y',
+    trunk: [['M118 -12 C 118 26, 100 56, 62 82', 5], ['M244 -12 C 248 40, 234 92, 196 132', 6], ['M304 -12 C 308 24, 330 52, 366 70', 4.6]],
     limbs: [
-      ['M40 12 C 38 40, 44 64, 40 88', 2.4], ['M100 6 C 96 50, 104 92, 100 128', 2.6], ['M150 8 C 147 60, 154 112, 150 158', 2.8],
-      ['M200 12 C 203 52, 196 94, 200 128', 2.6], ['M260 6 C 262 34, 256 62, 260 92', 2.4],
+      ['M116 26 C 132 46, 142 70, 144 98', 2.8], ['M246 42 C 266 62, 280 86, 286 114', 3], ['M214 110 C 196 134, 182 156, 178 180', 2.4],
+      ['M62 82 C 48 92, 40 106, 36 124', 2.2], ['M170 -8 C 168 6, 160 16, 148 22', 1.6], ['M42 -8 C 46 6, 42 16, 30 24', 1.5],
+      ['M356 -8 C 358 4, 364 12, 376 16', 1.5], ['M318 30 C 316 50, 306 66, 292 76', 2],
+      ['M110 44 C 92 40, 78 44, 66 52', 1.8], ['M96 60 C 100 76, 98 90, 90 102', 1.8], ['M240 70 C 222 66, 206 70, 194 80', 2],
+      ['M232 98 C 248 112, 256 128, 258 146', 2], ['M246 14 C 226 18, 212 26, 204 36', 1.8], ['M330 50 C 340 66, 342 82, 338 98', 1.8],
+      ['M200 -8 C 202 6, 196 14, 186 20', 1.4], ['M80 -8 C 78 4, 70 12, 60 16', 1.4],
     ],
-    canopy: [[0, 64], [40, 96], [70, 70], [100, 136], [125, 96], [150, 166], [175, 96], [200, 136], [230, 70], [260, 98], [300, 64]],
-    clusters: [],
-    sprouts: [[70, 20, 160], [178, 22, 200], [124, 14, 150], [232, 18, 190]],
+    clusters: [[62, 82, 5], [196, 132, 5], [366, 70, 5], [144, 98, 5], [286, 114, 5], [178, 180, 5], [36, 124, 4]],
+    sprouts: [[132, 50, 200], [262, 70, 160], [222, 120, 210], [330, 46, 150]],
   },
 };
+const R = 11;   // 꽃 한 송이 반지름(scale 1)
+// 꽃빛 세 가지: [꽃잎 끝, 가운데쯤, 꽃 속] — 속이 진하고 끝으로 갈수록 희어진다
+const TONES = { a: ['#fff7f9', '#fbd6df', '#ef9fb5'], b: ['#fde7ed', '#f7bccb', '#e6849d'], w: ['#ffffff', '#fdf1f4', '#f3b6c6'] };
+// 벚꽃잎: 끝이 살짝 갈라진 둥근 잎
+const PETAL = 'M0 .6 C-3.3 -1.2 -6.3 -5 -5.3 -8.7 C-4.7 -10.7 -2.4 -11.3 -.9 -10.3 L0 -9.1 L.9 -10.3 C2.4 -11.3 4.7 -10.7 5.3 -8.7 C6.3 -5 3.3 -1.2 0 .6Z';
+const BUD = 'M0 0 C-2.5 -1.8 -2.8 -5.4 0 -7.6 C2.8 -5.4 2.5 -1.8 0 0Z';
+const LEAF = 'M0 0 C-2.8 -3 -2.6 -8.4 0 -11.5 C2.6 -8.4 2.8 -3 0 0Z';
+const r1 = v => Math.round(v * 10) / 10;
+// 꽃술: 가는 선 10개 + 끝의 꽃밥(길이 0 선을 둥근 끝으로 찍는다)
+const STAMEN = Array.from({ length: 10 }, (_, i) => { const a = (i * 36 + 8) * Math.PI / 180, r = i % 2 ? 3.3 : 4.4; return [r1(Math.sin(a) * r), r1(-Math.cos(a) * r)]; });
+const STAMEN_LINES = STAMEN.map(([x, y]) => `M0 0L${x} ${y}`).join('');
+const STAMEN_DOTS = STAMEN.map(([x, y]) => `M${x} ${y}h0`).join('');
+const bez = d => { const n = d.match(/-?\d+(\.\d+)?/g).map(Number);
+  return u => { const v = 1 - u, at = i => v * v * v * n[i] + 3 * v * v * u * n[i + 2] + 3 * v * u * u * n[i + 4] + u * u * u * n[i + 6]; return [at(0), at(1)]; }; };
+// 가지는 짧은 마디 여러 개로 나눠 밑동은 굵고 끝은 가늘게 그린다
+const taper = (d, w, end) => { const f = bez(d), pts = Array.from({ length: 9 }, (_, i) => f(i / 8));
+  return pts.slice(1).map((q, i) => ({ d: `M${r1(pts[i][0])} ${r1(pts[i][1])}L${r1(q[0])} ${r1(q[1])}`, w: r1(w * (1 - (1 - end) * (i + 0.5) / 8)) })); };
+
 const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
   let seed = t.seed;
   const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-  // 가지(베지어 곡선 'M x y C x1 y1, x2 y2, x3 y3') 위의 점을 몇 군데 골라 작은 송이를 더 단다
-  const along = [...t.trunk.map(p => [p, [0.55, 1]]), ...t.limbs.map(p => [p, [0.35, 0.7, 1]])].flatMap(([[d], ts]) => {
-    const n = d.match(/-?\d+(\.\d+)?/g).map(Number);
-    return ts.map(u => {
-      const v = 1 - u, at = i => v * v * v * n[i] + 3 * v * v * u * n[i + 2] + 3 * v * u * u * n[i + 4] + u * u * u * n[i + 6];
-      return [Math.round(at(0)), Math.round(at(1)), 4];
-    });
-  }).filter(([x]) => x > 14);   // 화면 가장자리 바로 앞(밑동)은 줄기만 보이게
-  // canopy: 가로 24 · 세로 18 간격(줄마다 반 칸씩 엇갈리게)으로 송이를 깔아, 정한 깊이까지 빈틈없이 덮는다
-  const depthAt = x => { const c = t.canopy, i = c.findIndex(([px]) => px >= x); if (i <= 0) return c[0][1];
-    const [x0, d0] = c[i - 1], [x1, d1] = c[i]; return d0 + (d1 - d0) * (x - x0) / (x1 - x0); };
-  const canopy = [];
-  if (t.canopy) for (let row = 0, y = 12; y <= 170; row++, y += 18)
-    for (let x = row % 2 ? 18 : 6; x <= 296; x += 24) {
-      const d = depthAt(x);
-      if (y <= d) canopy.push([Math.round(x + (rnd() - 0.5) * 8), Math.round(y + (rnd() - 0.5) * 6), d - y < 18 ? 5 : 4]);
+  const limbs = t.limbs;
+  // 정해 둔 송이 + 가지마다 몇 군데(가운데 나무는 화면 위로 나간 부분 제외, 옆 나무는 화면 가장자리 밑동 제외)
+  const nodes = [...t.clusters];
+  // 가운데 나무는 가지가 적은 대신 마디를 촘촘히(0.15 간격) 두고 마디마다 꽃을 한 송이 더 단다
+  const steps = t.axis === 'y' ? [0.2, 0.35, 0.5, 0.65, 0.8, 1] : [0.35, 0.7, 1];
+  [...t.trunk.map(p => [p, t.axis === 'y' ? steps : [0.35, 0.65, 1]]), ...limbs.map(p => [p, steps])].forEach(([[d], us]) => {
+    const f = bez(d); us.forEach(u => { const [x, y] = f(u); if (t.axis === 'y' ? y > 2 : x > 14) nodes.push([x, y, t.axis === 'y' ? 4 : 3]); }); });
+  // 꽃 자리: 이미 놓인 꽃과 반지름 합의 84% 보다 가까우면 버린다 → 살짝만 맞닿고 거의 겹치지 않는다
+  const placed = [];
+  const free = (x, y, r) => placed.every(([px, py, pr]) => (px - x) ** 2 + (py - y) ** 2 >= ((pr + r) * 0.84) ** 2);
+  const groups = nodes.map(([cx, cy, n]) => {
+    const blooms = [], buds = [];
+    for (let tries = 0; tries < n * 16 && blooms.length < n; tries++) {
+      const k = Math.round((0.95 + rnd() * 0.35) * 100) / 100, a = rnd() * Math.PI * 2, dist = tries < 2 ? rnd() * 3 : 6 + rnd() * 10;
+      const x = cx + Math.cos(a) * dist, y = cy + Math.sin(a) * dist;
+      if (!free(x, y, R * k)) continue;
+      placed.push([x, y, R * k]);
+      const tone = rnd();
+      blooms.push({ x: r1(x), y: r1(y), k, sy: Math.round((0.72 + rnd() * 0.28) * 100) / 100, tilt: Math.round(rnd() * 180), spin: Math.round(rnd() * 72),
+        tone: tone < 0.5 ? 'a' : tone < 0.8 ? 'b' : 'w' });
     }
-  const groups = [...t.clusters, ...canopy, ...along].map(([cx, cy, n]) => ({
-    delay: Math.round((0.45 + (t.axis === 'y' ? cy / 170 * 1.1 : cx / 300 * 0.9) + rnd() * 0.15) * 100) / 100,
-    blooms: Array.from({ length: Math.round(n * 2.1) }, () => {
-      const a = rnd() * Math.PI * 2, r = 2 + rnd() * 20;
-      return { x: Math.round(cx + Math.cos(a) * r), y: Math.round(cy + Math.sin(a) * r), k: Math.round((0.82 + rnd() * 0.62) * 100) / 100, rot: Math.round(rnd() * 72), deep: rnd() < 0.35 };
-    }),
-  }));
-  const buds = [...t.clusters, ...canopy.filter((_, i) => i % 5 === 0)].map(([cx, cy]) => { const a = rnd() * Math.PI * 2; return [Math.round(cx + Math.cos(a) * 21), Math.round(cy + Math.sin(a) * 21)]; });
-  return { side, ...t, groups, buds };
+    for (let tries = 0, want = rnd() < 0.4 ? 1 : 0; tries < 14 && buds.length < want; tries++) {
+      const a = rnd() * Math.PI * 2, dist = 8 + rnd() * 6, x = cx + Math.cos(a) * dist, y = cy + Math.sin(a) * dist;
+      if (!free(x, y, 4)) continue;
+      placed.push([x, y, 4]);
+      buds.push({ x: r1(x), y: r1(y), rot: Math.round(a * 180 / Math.PI + 90) });
+    }
+    return {
+      delay: Math.round((0.45 + (t.axis === 'y' ? cy / 200 * 1.1 : cx / 300 * 0.9) + rnd() * 0.15) * 100) / 100,
+      stems: [...blooms, ...buds].map(b => `M${r1(cx)} ${r1(cy)}L${b.x} ${b.y}`).join(''),
+      blooms: blooms.sort((p, q) => p.k - q.k), buds,
+    };
+  }).filter(g => g.blooms.length || g.buds.length);
+  const wood = [...t.trunk.map(([d, w]) => taper(d, w, t.axis === 'y' ? 0.4 : 0.6)), ...limbs.map(([d, w]) => taper(d, w, 0.45))].flat();
+  return { side, ...t, groups, wood };
 });
 ---
 
@@ -189,19 +218,21 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
       animation:sp-pop-in .9s cubic-bezier(.34, 1.56, .64, 1) .1s both, sp-sway 6s ease-in-out 1s infinite alternate both; }
     .sp-tree--r svg { animation-delay:.3s, -2s; animation-duration:.9s, 7.2s; }
     /* 가운데 가지: 표지 맨 위 가운데에 매달려 아래로 늘어진다(맨 위를 축으로 튀어나오고 흔들린다). 표지와 함께 스크롤된다 */
-    .sp-tree.sp-tree--c { position:absolute; top:0; left:50%; width:min(78%, 320px); transform:translateX(-50%); z-index:2; }
+    .sp-tree.sp-tree--c { position:absolute; top:0; left:50%; width:calc(min(50%, 250px) * 1.333); transform:translateX(-50%); z-index:2; }
     /* 가운데는 나무가 통째로 튀어나오지 않고(흔들림만), 꽃송이가 위에서부터 차례로 핀다 */
     .sp-tree--c svg { transform-origin:50% 0%; animation:sp-sway 6.6s ease-in-out -1s infinite alternate both; }
     @keyframes sp-pop-in { from { scale:.08; opacity:0; } to { scale:1; opacity:1; } }
     @keyframes sp-sway { 0% { transform:rotate(-1.3deg); } 100% { transform:rotate(1.5deg); } }
     .sp-cl { transform-box:fill-box; transform-origin:center; animation:sp-bloom-pop .55s cubic-bezier(.34, 1.8, .64, 1) both; }
     @keyframes sp-bloom-pop { from { scale:0; } to { scale:1; } }
-    .sp-bloom-p { fill:#ffe4ea; stroke:#f1a9ba; stroke-width:.7; }
-    .sp-bloom--b .sp-bloom-p { fill:#f9c3d0; stroke:#e892a7; }
-    .sp-bloom-c { fill:#e0728e; }
-    .sp-bloom-s { fill:#c9566f; }
-    .sp-sprout { fill:#9cc78f; stroke:#78a96c; stroke-width:.5; }
-    .sp-bud { fill:#f4a7b9; stroke:#e88aa1; stroke-width:.6; }
+    .sp-wood path { fill:none; stroke:#5e4339; stroke-linecap:round; }
+    .sp-petal { stroke:rgba(205,110,140,.3); stroke-width:.35; }
+    .sp-eye { fill:#f29ab1; }
+    .sp-stamen { fill:none; stroke:#de7d97; stroke-width:.32; }
+    .sp-anther { fill:none; stroke:#c24d6b; stroke-width:1; stroke-linecap:round; }
+    .sp-stem { fill:none; stroke:#9a6a5c; stroke-width:.55; stroke-linecap:round; opacity:.6; }
+    .sp-bud { fill:#ef93ab; stroke:#d97590; stroke-width:.35; }
+    .sp-sprout { fill:#a8cf92; stroke:#86b372; stroke-width:.4; }
 
     /* ── 표지 ── */
     .sp-cover { position:relative; min-height:100vh; min-height:100svh; box-sizing:border-box; padding:calc(min(50%, 250px) * .934 + 44px) 28px 200px;
@@ -342,7 +373,7 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
        칸 안으로는 40px 까지만 들어오게 한다 ── */
     @media (min-width: 481px) and (max-width: 899px) {
       .sp-tree { position:fixed; width:clamp(110px, calc((100vw - 480px) / 2 + 40px), 250px); }
-      .sp-tree.sp-tree--c { position:absolute; top:0; width:380px; }
+      .sp-tree.sp-tree--c { position:absolute; top:0; width:max(300px, calc(clamp(110px, calc((100vw - 480px) / 2 + 40px), 250px) * 1.333)); }
       .sp-cover { padding-top:270px; }
     }
 
@@ -351,7 +382,7 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
       .sp { max-width:600px; overflow:visible; }
       /* 가운데 600px 종이 칸에 12px 넘게 들어오지 않도록, 남는 옆 여백에 맞춰 크기를 정한다(카드에 꽃이 잘려 보이지 않게) */
       .sp-tree { position:fixed; top:36px; width:clamp(190px, calc((100vw - 600px) / 2 + 12px), 420px); }
-      .sp-tree.sp-tree--c { position:absolute; top:0; width:480px; }
+      .sp-tree.sp-tree--c { position:absolute; top:0; width:calc(clamp(190px, calc((100vw - 600px) / 2 + 12px), 420px) * 1.333); }
       .sp-cover { min-height:92vh; padding:330px 40px 150px; }
       .sp-kicker { font-size:14px; }
       .sp-title { font-size:84px; }
@@ -454,24 +485,28 @@ const trees = Object.entries(TREE_SPECS).map(([side, t]) => {
       <div class={`sp-tree sp-tree--${t.side}`} aria-hidden="true">
         <svg viewBox={t.vbox || '0 0 300 280'}>
           <defs>
-            {['a', 'b'].map(tone => (
-              <g id={`sp-bloom-${tone}-${t.side}`} class={`sp-bloom sp-bloom--${tone}`}>
-                {[0, 72, 144, 216, 288].map(a => <ellipse class="sp-bloom-p" cx="0" cy="-6.2" rx="5.2" ry="6.6" transform={`rotate(${a})`} />)}
-                <circle class="sp-bloom-c" r="2.3" />
-                {[20, 92, 164, 236, 308].map(a => <circle class="sp-bloom-s" r=".8" cx="0" cy="-3.6" transform={`rotate(${a})`} />)}
+            {Object.entries(TONES).map(([tone, [tip, mid, core]]) => (
+              <radialGradient id={`sp-pg-${tone}-${t.side}`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r="11">
+                <stop offset=".1" stop-color={core} /><stop offset=".48" stop-color={mid} /><stop offset="1" stop-color={tip} />
+              </radialGradient>
+            ))}
+            {Object.keys(TONES).map(tone => (
+              <g id={`sp-bloom-${tone}-${t.side}`}>
+                {[0, 72, 144, 216, 288].map(a => <path class="sp-petal" d={PETAL} fill={`url(#sp-pg-${tone}-${t.side})`} transform={`rotate(${a})`} />)}
+                <circle class="sp-eye" r="2.2" />
+                <path class="sp-stamen" d={STAMEN_LINES} />
+                <path class="sp-anther" d={STAMEN_DOTS} />
               </g>
             ))}
           </defs>
-          <!-- 줄기 · 가지: 굵은 선 위에 밝은 결을 한 줄 더 그어 둥근 느낌 -->
-          <g fill="none" stroke-linecap="round">
-            {[...t.trunk, ...t.limbs].map(([d, w]) => <path d={d} stroke="#6e4c40" stroke-width={w} />)}
-            {t.trunk.map(([d, w]) => <path d={d} stroke="#9a7262" stroke-width={Math.round(w * 0.28 * 10) / 10} opacity=".45" />)}
-          </g>
-          {t.sprouts.map(([x, y, r]) => <ellipse class="sp-sprout" cx="0" cy="-5" rx="2.6" ry="5.4" transform={`translate(${x} ${y}) rotate(${r})`} />)}
-          {t.buds.map(([x, y]) => <ellipse class="sp-bud" cx={x} cy={y} rx="3.4" ry="4.4" />)}
+          <!-- 줄기 · 가지: 밑동은 굵고 끝으로 갈수록 가늘게 -->
+          <g class="sp-wood">{t.wood.map(w => <path d={w.d} stroke-width={w.w} />)}</g>
+          {t.sprouts.map(([x, y, r]) => <path class="sp-sprout" d={LEAF} transform={`translate(${x} ${y}) rotate(${r})`} />)}
           {t.groups.map(g => (
             <g class="sp-cl" style={`animation-delay:${g.delay}s`}>
-              {g.blooms.map(b => <use href={`#sp-bloom-${b.deep ? 'b' : 'a'}-${t.side}`} transform={`translate(${b.x} ${b.y}) rotate(${b.rot}) scale(${b.k})`} />)}
+              <path class="sp-stem" d={g.stems} />
+              {g.buds.map(b => <path class="sp-bud" d={BUD} transform={`translate(${b.x} ${b.y}) rotate(${b.rot})`} />)}
+              {g.blooms.map(b => <use href={`#sp-bloom-${b.tone}-${t.side}`} transform={`translate(${b.x} ${b.y}) rotate(${b.tilt}) scale(${b.k} ${Math.round(b.k * b.sy * 100) / 100}) rotate(${b.spin})`} />)}
             </g>
           ))}
         </svg>
