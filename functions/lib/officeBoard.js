@@ -21,7 +21,7 @@ import { bumpBoardRev } from './boardRev.js';
 import { translateEvents } from './boardTranslate.js';
 
 /** 화면이 이 값이 바뀐 것을 보면 스스로 새로고침한다 — 화면(public/board.js · board.css)을 고쳐 배포할 때 올린다 */
-export const BOARD_VERSION = '1.2.0';
+export const BOARD_VERSION = '1.2.2';
 export const KEY_KV = 'board:key';
 export const MEMBERS_KV = 'board:members';
 export const MEMBERS_SECONDS = 600;
