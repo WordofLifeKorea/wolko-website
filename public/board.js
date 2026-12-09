@@ -27,7 +27,7 @@
       wx: { clear: '맑음', partly: '구름 조금', cloudy: '흐림', fog: '안개', rain: '비', snow: '눈', storm: '천둥번개' },
       hi: '최고', lo: '최저', rain: '비 올 확률', feels: '체감',
       events: '다가오는 일정', noEvents: '30일 안에 잡힌 일정이 없어요.', eventsOff: '캘린더를 불러오지 못했어요.', allDay: '종일', inDays: function (n) { return n === 0 ? '오늘' : n === 1 ? '내일' : n + '일 뒤'; }, ongoing: '진행 중',
-      hint: '빈 칸을 누르고 이름을 고르면 신청돼요. 이름을 누르면 취소할 수 있어요.',
+      hint: '빈 칸을 누르고 이름을 고르면 신청돼요. 이름을 누르면 취소할 수 있어요.', moreBelow: '아래에 더 있어요', toTop: '맨 위로',
       synced: function (t) { return t + ' 확인'; }, offline: '연결이 끊겼어요. 다시 시도하고 있어요.', demo: '예시 화면 — 실제 신청표가 아니에요',
       emptyWeek: '이 주에는 열린 칸이 없어요.',
       pickTitle: function (when, what) { return when + ' ' + what; }, pickSub: '이름을 누르면 바로 신청돼요.', often: '자주 신청하는 이름', everyone: '평택센터 멤버', close: '닫기', noMembers: '이름 목록을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.',
@@ -53,7 +53,7 @@
       wx: { clear: 'Clear', partly: 'Partly cloudy', cloudy: 'Cloudy', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Thunderstorm' },
       hi: 'High', lo: 'Low', rain: 'Rain chance', feels: 'Feels like',
       events: 'Coming up', noEvents: 'Nothing on the calendar in the next 30 days.', eventsOff: 'Could not load the calendar.', allDay: 'All day', inDays: function (n) { return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : 'In ' + n + ' days'; }, ongoing: 'Now',
-      hint: 'Tap an open spot and pick your name to sign up. Tap a name to cancel.',
+      hint: 'Tap an open spot and pick your name to sign up. Tap a name to cancel.', moreBelow: 'More below', toTop: 'Back to top',
       synced: function (t) { return 'Checked ' + t; }, offline: 'Connection lost. Trying again.', demo: 'Sample screen — not the real sheet',
       emptyWeek: 'No open spots this week.',
       pickTitle: function (when, what) { return what + ', ' + when; }, pickSub: 'Tap your name to sign up right away.', often: 'Often signs up', everyone: 'Pyeongtaek Center members', close: 'Close', noMembers: 'Could not load the name list. Try again in a moment.',
@@ -85,7 +85,7 @@
 
   /* ── 상태 ── */
   var board = null, rev = '', week = 0, weekPicked = false, seenKeys = null;
-  var key = '', lastFull = 0, lastOk = 0, offline = false, pollTimer = 0, settleTimers = [], polling = false, gen = 0;   // gen: 열쇠를 바꾸거나 끄면 올린다 — 그 전에 보낸 요청의 답은 버린다
+  var key = '', badKey = '', lastFull = 0, lastOk = 0, offline = false, pollTimer = 0, settleTimers = [], polling = false, gen = 0;   // gen: 열쇠를 바꾸거나 끄면 올린다 — 그 전에 보낸 요청의 답은 버린다
   var lastTouch = Date.now(), startedAt = Date.now(), dayNow = todayStr();
   var modal = null;   // { type: 'pick' | 'cancel', kind, date, slot, person? }
 
@@ -111,7 +111,7 @@
   function schedule(ms) { clearTimeout(pollTimer); pollTimer = setTimeout(function () { poll(false); }, ms === undefined ? (isNight() ? NIGHT_POLL_MS : POLL_MS) : ms); }
 
   function poll(force) {
-    if (DEMO || !key) return Promise.resolve();
+    if (DEMO || !key || key === badKey) return Promise.resolve();   // 거절된 열쇠로는 다시 묻지 않는다(다시 물으면 적고 있던 로그인이 지워진다)
     if (polling) { if (force) setTimeout(function () { poll(true); }, 400); return Promise.resolve(); }
     polling = true;
     var g = gen;
@@ -119,7 +119,7 @@
     return api('GET', '/api/board/state' + (full || !rev ? '' : '?rev=' + encodeURIComponent(rev))).then(function (r) {
       if (g !== gen) return;                                   // 그 사이 열쇠를 바꾸거나 껐다 — 늦게 온 답은 버린다
       polling = false;
-      if (r.status === 401) { stopBoard(); showSetup(board ? 'revoked' : 'first'); return; }
+      if (r.status === 401) { badKey = key; stopBoard(); showSetup(board ? 'revoked' : 'first'); return; }
       if (!r.ok) throw new Error('state ' + r.status);
       offline = false; lastOk = Date.now();
       if (r.data.version && r.data.version !== VERSION && reloadFor(r.data.version)) return;
@@ -187,7 +187,7 @@
     $('tabNext').textContent = t('nextWeek') + ' ' + md(board.days[7]) + '–' + md(board.days[13]);
     grid.textContent = '';
     if (!vis.length) { grid.className = 'bd-grid is-empty'; grid.appendChild(el('p', 'bd-empty', t('emptyWeek'))); seenKeys = keysNow; return; }
-    grid.className = 'bd-grid' + (vis.length >= DENSE_COLS ? ' is-dense' : '');
+    grid.className = 'bd-grid' + (vis.length >= DENSE_COLS ? ' is-dense' : '');   // can-scroll · at-end 는 끝에서 fitGrid 가 다시 붙인다
     grid.style.setProperty('--cols', vis.length);
 
     var kRows = K_SLOTS.filter(function (slot) { return vis.some(function (d) { return board.kitchen.cells[d + ':' + slot]; }); });
@@ -200,6 +200,7 @@
 
     // 요일 줄
     var r0 = addRow('auto');
+    var headBg = el('div', 'bd-head-bg'); headBg.setAttribute('aria-hidden', 'true'); put(headBg, r0, 1, 0, -1);
     vis.forEach(function (date, i) {
       var c = el('div', 'bd-day' + (date === board.today ? ' is-today' : '') + (date < board.today ? ' is-past' : ''));
       c.appendChild(el('span', 'bd-day-name', t('days')[weekdayOf(date)]));
@@ -214,7 +215,7 @@
       ['am', 'lunch', 'dinner'].forEach(function (meal) {
         var slots = kRows.filter(function (slot) { return slot.indexOf(meal + '_') === 0; });
         if (!slots.length) return;
-        if (!firstBand) addRow('0.5rem');   // 끼니 사이 틈
+        if (!firstBand) addRow('0.3rem');   // 끼니 사이 틈
         firstBand = false;
         var first = rowNo + 1;
         slots.forEach(function (slot) {
@@ -243,11 +244,19 @@
     band('drive', dFirst, rowNo);
     grid.style.gridTemplateRows = rows.join(' ');
     seenKeys = keysNow;
+    fitGrid();
+  }
+  // 줄이 많아 표가 위아래로 밀릴 때만: 아래쪽을 흐리게 하고 "아래에 더 있어요" 단추를 보인다(끝까지 내리면 "맨 위로")
+  function fitGrid() {
+    var grid = $('grid'), btn = $('moreBtn');
+    var can = grid.scrollHeight > grid.clientHeight + 6, end = can && grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 6;
+    grid.classList.toggle('can-scroll', can); grid.classList.toggle('at-end', end);
+    btn.hidden = !can; btn.textContent = end ? t('toTop') : t('moreBelow');
   }
   // 한 칸에 들어가는 이름표 + 신청 단추 수가 가장 많은 날에 맞춰 줄 높이를 정한다(클린업 4명까지).
   // 최소 높이(rem)도 함께 준다 — 줄이 아주 많아 다 들어가지 않으면 이름표가 잘리는 대신 표가 위아래로 밀린다. 숫자는 board.css 의 이름표 최소 높이와 맞춘다.
   function rowSize(most, dense) {
-    var tag = dense ? 1.3 : most >= 3 ? 1.45 : 1.75, gap = dense ? 0.18 : 0.3, pad = dense ? 0.5 : 0.75;
+    var tag = dense ? 1.5 : most >= 3 ? 1.55 : 1.7, gap = dense ? 0.18 : most >= 3 ? 0.22 : 0.3, pad = dense ? 0.5 : 0.66;
     return 'minmax(' + (pad + most * tag + (most - 1) * gap).toFixed(2) + 'rem, ' + (0.3 + most * 0.55).toFixed(2) + 'fr)';
   }
   function rowWeight(vis, slot) {
@@ -622,7 +631,8 @@
     var idle = Date.now() - lastTouch;
     if (modal && idle > MODAL_IDLE_MS) closeModal();
     // 관리 화면을 열어 둔 채 자리를 뜨면 닫고 로그인을 지운다
-    if (!$('setup').hidden && idle > ADMIN_IDLE_MS) { if (setupMode === 'manage' && board) closeManage(); else if (adminToken) { endAdmin(); $('setupLogin').hidden = false; } }
+    if (!$('setup').hidden && idle > ADMIN_IDLE_MS) { if (setupMode === 'manage' && board) closeManage(); else if (adminToken) { if (key && key !== badKey) useKey(key); else { endAdmin(); $('setupLogin').hidden = false; } } }
+    if (board && !modal && idle > WEEK_IDLE_MS && $('grid').scrollTop > 0) { $('grid').scrollTop = 0; fitGrid(); }
     if (board && weekPicked && idle > WEEK_IDLE_MS) { weekPicked = false; var w = defaultWeek(); if (w !== week) { week = w; renderGrid(); } }
     // 하루 한 번, 새벽 4시대에 아무도 안 쓰고 있으면 새로고침해 오래 켜 둔 화면을 깨끗하게 한다
     if (!DEMO && !modal && Date.now() - startedAt > 20 * 3600000 && kst(Date.now()).h === 4 && idle > 10 * 60000) location.reload();
@@ -641,7 +651,9 @@
     ['pointerdown', 'keydown', 'input'].forEach(function (type) { document.addEventListener(type, function () { lastTouch = Date.now(); }, true); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { keepAwake(); poll(true); } });
     window.addEventListener('online', function () { poll(true); });
-    window.addEventListener('resize', function () { if (board) renderEvents(true); });
+    window.addEventListener('resize', function () { if (board) { renderEvents(true); fitGrid(); } });
+    $('grid').addEventListener('scroll', fitGrid, { passive: true });
+    $('moreBtn').addEventListener('click', function () { var g = $('grid'); g.scrollTo({ top: g.classList.contains('at-end') ? 0 : g.scrollHeight, behavior: 'smooth' }); });
     paintStatic();
     setInterval(tick, 1000); setInterval(housekeeping, 5000);
     keepAwake();
