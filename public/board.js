@@ -638,7 +638,29 @@
     if (!DEMO && !modal && Date.now() - startedAt > 20 * 3600000 && kst(Date.now()).h === 4 && idle > 10 * 60000) location.reload();
   }
 
+  // 터치 정확도: 핀치 줌과 여러 손가락 터치를 막는다 — 손가락 하나로 또렷하게 누른 것만 받는다.
+  // 손가락이 둘 이상 닿으면 그 터치는 모두 버리고(확대 · 누름 없음), 손을 다 뗀 뒤 잠깐 지나야 다시 받는다.
+  function guardTouch() {
+    var multi = false, timer = 0, opts = { passive: false, capture: true };
+    function stop(e) { e.preventDefault(); }
+    function release(e) { if (!multi) return; e.preventDefault(); if (!e.touches.length) { clearTimeout(timer); timer = setTimeout(function () { multi = false; timer = 0; }, 350); } }
+    document.addEventListener('touchstart', function (e) {
+      if (e.touches.length > 1) { multi = true; clearTimeout(timer); timer = 0; e.preventDefault(); }
+      else if (multi && !timer) multi = false;   // 손 뗌 신호를 놓쳤더라도, 새로 한 손가락만 닿았으면 다시 받는다(화면이 먹통이 되지 않게)
+    }, opts);
+    document.addEventListener('touchmove', function (e) { if (multi || e.touches.length > 1) e.preventDefault(); }, opts);
+    document.addEventListener('touchend', release, opts);
+    document.addEventListener('touchcancel', release, opts);
+    document.addEventListener('click', function (e) { if (multi) { e.preventDefault(); e.stopPropagation(); } }, true);
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (type) { document.addEventListener(type, stop, opts); });   // 사파리 핀치
+    document.addEventListener('wheel', function (e) { if (e.ctrlKey) e.preventDefault(); }, opts);                               // 터치패드 핀치 · Ctrl+휠
+    document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && /^[=+\-0]$/.test(e.key)) e.preventDefault(); }, true);
+    // 길게 눌러 뜨는 메뉴도 막는다(로그인 칸에 붙여 넣을 수 있게 켜기 · 관리 화면은 그대로 둔다)
+    document.addEventListener('contextmenu', function (e) { if (!(e.target.closest && e.target.closest('.bd-setup'))) e.preventDefault(); }, true);
+  }
+
   function init() {
+    guardTouch();
     loadKey(); applySeason(); wireSetup();
     $('langBtn').addEventListener('click', function () { lang = lang === 'ko' ? 'en' : 'ko'; try { localStorage.setItem(LANG_STORE, lang); } catch (e) {} paintStatic(); });
     if (!document.documentElement.requestFullscreen) $('fullBtn').hidden = true;

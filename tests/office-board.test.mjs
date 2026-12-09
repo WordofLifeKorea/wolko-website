@@ -354,3 +354,34 @@ test('화면 파일: 서버와 화면의 버전이 같고, 관리자 로그인�
   const page = await readFile(new URL('../src/pages/dashboard.astro', import.meta.url), 'utf8');
   for (const f of ['board.css', 'board.js', 'board-sky.js']) assert.match(page, new RegExp(f.replace('.', '\\.') + '\\?v=\\d+'), f);
 });
+
+test('화면 파일: 거절된 열쇠로 다시 묻지 않고, 밀리는 표에는 "아래에 더 있어요" 단추가 있다', async () => {
+  const js = await readFile(new URL('../public/board.js', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../public/board.css', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../src/pages/dashboard.astro', import.meta.url), 'utf8');
+  // 401 을 받은 열쇠는 기억해 두고 같은 열쇠로는 다시 묻지 않는다(다시 물으면 적고 있던 로그인이 지워진다)
+  assert.match(js, /if \(r\.status === 401\) \{ badKey = key;/);
+  assert.match(js, /if \(DEMO \|\| !key \|\| key === badKey\) return/);
+  // 표가 위아래로 밀릴 때의 안내
+  assert.match(page, /id="moreBtn" hidden/);
+  assert.match(js, /function fitGrid\(\)/);
+  assert.match(css, /\.bd-grid > \.bd-day \{ position: sticky; top: 0;/);
+  // 이름표 최소 높이: 화면(css)과 줄 높이 계산(js)의 숫자가 같다
+  const tag = /var tag = dense \? ([\d.]+) : most >= 3 \? ([\d.]+) : ([\d.]+),/.exec(js);
+  assert.ok(tag, 'rowSize 의 이름표 높이');
+  assert.match(css, new RegExp('\\.bd-name, \\.bd-add \\{[^}]*min-height: ' + tag[3].replace('.', '\\.') + 'rem'));
+  assert.match(css, new RegExp('\\.bd-cell\\.is-many \\.bd-name, \\.bd-cell\\.is-many \\.bd-add \\{ min-height: ' + tag[2].replace('.', '\\.') + 'rem'));
+  assert.match(css, new RegExp('\\.bd-grid\\.is-dense \\.bd-name \\{[^}]*min-height: ' + tag[1].replace('.', '\\.') + 'rem'));
+});
+
+test('화면 파일: 핀치 줌과 여러 손가락 터치를 막는다(터치 정확도)', async () => {
+  const js = await readFile(new URL('../public/board.js', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../public/board.css', import.meta.url), 'utf8');
+  const page = await readFile(new URL('../src/pages/dashboard.astro', import.meta.url), 'utf8');
+  assert.match(page, /name="viewport" content="[^"]*maximum-scale=1\.0, user-scalable=no/);
+  assert.match(css, /body\.bd \{[^}]*touch-action: none;/);
+  assert.match(css, /\.bd-grid \{[^}]*touch-action: pan-y;/, '표는 위아래로 밀 수 있다');
+  assert.match(js, /function guardTouch\(\)/);
+  assert.match(js, /if \(e\.touches\.length > 1\) \{ multi = true;/);
+  assert.match(js, /guardTouch\(\);\n    loadKey\(\)/, '켜자마자 건다');
+});
