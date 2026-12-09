@@ -1,7 +1,7 @@
 /**
  * 디보션 · 스태프 모임 기록 — 포탈에 로그인한 계정이면 누구나
  *   GET    /api/portal/devotions                       → { devotions: [...], total } (정리본 + 스태프가 올린 기록, 모임 날짜 최신순)
- *   POST   /api/portal/devotions  { date, title?, speaker?, verseRef?, verseText?, body?, notes? } → 기록 올리기
+ *   POST   /api/portal/devotions  { date, title?, speaker?, verseRef?, verseText?, body?, notes?, meeting?, en? } → 기록 올리기(meeting: 미팅 기록 — 첫 화면에는 반영하지 않는다)
  *   POST   /api/portal/devotions  { action:'edit', id, ...같은 칸 }  → 내가 올린 것 고치기 (본인만)
  *   DELETE /api/portal/devotions?id=…                  → 내가 올린 것 지우기 (본인만)
  * 올리기 · 고치기 · 지우기 응답에는 첫 화면 공지 · 기도제목 반영 결과 sync: { notices, prayers, error? } 가 붙는다(반영이 실패해도 저장은 성공).

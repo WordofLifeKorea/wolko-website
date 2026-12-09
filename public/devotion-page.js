@@ -9,37 +9,37 @@
   var I18N = {
     ko: {
       docTitle: '디보션 · 모임 기록 — WOLKO', pageTitle: '디보션 · 모임 기록', loading: '불러오는 중…',
-      intro: '스태프 모임의 디보션과 광고 · 기도제목을 날짜별로 모아 봐요. 위의 KO · EN 으로 언어를 바꿀 수 있어요.',
+      intro: '스태프 모임의 디보션과 광고 · 기도제목, 미팅 기록을 날짜별로 모아 봐요. 위의 KO · EN 으로 언어를 바꿀 수 있어요.',
       loginTitle: '포탈 로그인', loginHelp: 'WOLKO 포탈 계정으로 로그인해 주세요.', email: '이메일', password: '비밀번호', loginBtn: '로그인하고 계속하기', loginFail: '로그인하지 못했어요.',
       listTitle: function (n) { return '모임 기록 (' + n + ')'; }, listTitleBare: '모임 기록', newBtn: '기록 올리기', formNew: '새 모임 기록', formEdit: '모임 기록 고치기',
-      fDate: '모임 날짜', fSpeaker: '디보션 전한 사람', fTitle: '디보션 제목', fVerseRef: '본문 말씀', fVerseText: '말씀 구절 (선택)', fBody: '디보션 내용', fNotes: '광고 · 일정 · 할 일 · 기도제목',
-      verseRefPh: '예: 시편 144:3', bodyPh: '- 요점을 줄마다 "- " 로 시작해 적으면 목록으로 보여요.', notesPh: '## 일정\n- 12/9(화) 캠프 회의\n## 할 일\n- [ ] 포스터 인쇄 — 담당: 지은(?)\n## 기도제목\n- …',
-      hint: '디보션 내용이나 광고 · 기도제목 중 하나는 적어 주세요. "## 제목" 은 소제목, "- " 는 목록, "- [ ] " 는 할 일로 보여요. 확실하지 않은 이름 옆에는 (?) 를 붙여 주세요. 영어판은 맨 위를 EN 으로 바꾸고 적어요.',
+      fDate: '모임 날짜', fSpeaker: '디보션 전한 사람', fTitle: '제목', fVerseRef: '본문 말씀', fVerseText: '말씀 구절 (선택)', fBody: '디보션 내용', fNotes: '광고 · 일정 · 할 일 · 기도제목', fMeeting: '미팅 기록 (캘린더 미팅 같은 회의)',
+      verseRefPh: '예: 시편 144:3', bodyPh: '- 요점을 줄마다 "- " 로 시작해 적으면 목록으로 보여요.', notesPh: '## 일정\n- 12/9(화) 캠프 회의\n## 할 일\n- [ ] 포스터 인쇄 — 담당: 지은(?)\n## 기도제목\n- …', meetingPh: '## 정한 것\n- 겨울 캠프 날짜 확정\n## 더 이야기할 것\n- …',
+      hint: '디보션 내용 · 광고 · 기도제목 · 미팅 기록 중 하나는 적어 주세요. 미팅 기록은 「미팅」 탭에 따로 보이고 포탈 첫 화면에는 올라가지 않아요. "## 제목" 은 소제목, "- " 는 목록, "- [ ] " 는 할 일로 보여요. 확실하지 않은 이름 옆에는 (?) 를 붙여 주세요. 영어판은 맨 위를 EN 으로 바꾸고 적어요.',
       otherOnly: '영어로만 적힌 기록이에요.', trPendingNote: '번역 중이에요 — 잠시 뒤 다시 열어 보세요.', autoTr: '자동 번역',
       trHint: '한쪽 언어만 고치면 다른 언어는 저장할 때 자동으로 다시 번역돼요.', syncFailSave: '저장했어요. 다만 포탈 첫 화면 반영은 실패했어요.', syncFailDel: '지웠어요. 다만 포탈 첫 화면 반영은 실패했어요.',
       post: '올리기', save: '저장', posting: '저장하는 중…', cancel: '취소', edit: '수정', del: '삭제', delConfirm: '이 모임 기록을 지울까요?',
-      searchPh: '날짜 · 이름 · 말씀 · 내용으로 찾기', filterGroup: '거르기', fAll: '전체', tabDev: '디보션', tabNotes: '광고 · 기도제목', discard: '적던 내용이 지워져요. 닫을까요?',
-      empty: '아직 올라온 모임 기록이 없어요.', noMatch: '조건에 맞는 모임 기록이 없어요.', needBody: '디보션 내용이나 모임 기록을 적어 주세요.',
+      searchPh: '날짜 · 이름 · 말씀 · 내용으로 찾기', filterGroup: '거르기', fAll: '전체', tabDev: '디보션', tabNotes: '광고 · 기도제목', tabMeeting: '미팅', discard: '적던 내용이 지워져요. 닫을까요?',
+      empty: '아직 올라온 모임 기록이 없어요.', noMatch: '조건에 맞는 모임 기록이 없어요.', needBody: '디보션 내용이나 광고 · 기도제목, 미팅 기록 중 하나를 적어 주세요.',
       sessionEnd: '로그인이 끝났어요. 다시 로그인해 주세요.', failed: '불러오지 못했어요.',
-      devotion: '디보션', meeting: '광고 · 기도제목', edited: '고침',
+      devotion: '디보션', meeting: '광고 · 기도제목', mtg: '미팅', edited: '고침',
       weekday: ['일', '월', '화', '수', '목', '금', '토'], date: function (y, m, d, w) { return m + '월 ' + d + '일 (' + w + ')'; },
       year: function (y) { return y + '년'; }, month: function (y, m) { return m + '월'; },
     },
     en: {
       docTitle: 'Devotions & Notes — WOLKO', pageTitle: 'Devotions & Notes', loading: 'Loading…',
-      intro: 'Devotions, announcements and prayer requests from staff meetings, by date. Switch the language with KO · EN above.',
+      intro: 'Devotions, announcements, prayer requests and meeting minutes from staff meetings, by date. Switch the language with KO · EN above.',
       loginTitle: 'Portal sign-in', loginHelp: 'Please sign in with your WOLKO portal account.', email: 'Email', password: 'Password', loginBtn: 'Sign in and continue', loginFail: 'Could not sign in.',
       listTitle: function (n) { return 'Meeting notes (' + n + ')'; }, listTitleBare: 'Meeting notes', newBtn: 'Add notes', formNew: 'New meeting notes', formEdit: 'Edit meeting notes',
-      fDate: 'Meeting date', fSpeaker: 'Devotion by', fTitle: 'Devotion title', fVerseRef: 'Scripture', fVerseText: 'Verse text (optional)', fBody: 'Devotion', fNotes: 'Announcements · schedule · to-dos · prayer',
-      verseRefPh: 'e.g. Psalm 144:3', bodyPh: '- Start each point with "- " to show it as a list.', notesPh: '## Schedule\n- Tue 12/9 camp meeting\n## To-do\n- [ ] Print posters — Jieun(?)\n## Prayer\n- …',
-      hint: 'Fill in the devotion or the announcements (or both). "## Title" is a subheading, "- " a list item, "- [ ] " a to-do. Add (?) after a name you are not sure of. To write the Korean version, switch the top toggle to KO.',
+      fDate: 'Meeting date', fSpeaker: 'Devotion by', fTitle: 'Title', fVerseRef: 'Scripture', fVerseText: 'Verse text (optional)', fBody: 'Devotion', fNotes: 'Announcements · schedule · to-dos · prayer', fMeeting: 'Meeting minutes (e.g. calendar meeting)',
+      verseRefPh: 'e.g. Psalm 144:3', bodyPh: '- Start each point with "- " to show it as a list.', notesPh: '## Schedule\n- Tue 12/9 camp meeting\n## To-do\n- [ ] Print posters — Jieun(?)\n## Prayer\n- …', meetingPh: '## Decided\n- Winter camp dates confirmed\n## To discuss\n- …',
+      hint: 'Fill in at least one of the devotion, announcements or meeting minutes. Meeting minutes show under the Meeting tab and are not posted to the portal home. "## Title" is a subheading, "- " a list item, "- [ ] " a to-do. Add (?) after a name you are not sure of. To write the Korean version, switch the top toggle to KO.',
       otherOnly: 'This record is only in Korean.', trPendingNote: 'Translation in progress — check back shortly.', autoTr: 'Auto-translated',
       trHint: 'If you edit only one language, the other is re-translated automatically when you save.', syncFailSave: 'Saved, but updating the portal home failed.', syncFailDel: 'Deleted, but updating the portal home failed.',
       post: 'Post', save: 'Save', posting: 'Saving…', cancel: 'Cancel', edit: 'Edit', del: 'Delete', delConfirm: 'Delete these meeting notes?',
-      searchPh: 'Search by date, name, scripture or text', filterGroup: 'Filter', fAll: 'All', tabDev: 'Devotions', tabNotes: 'Announcements · Prayer', discard: 'What you typed will be lost. Close the form?',
-      empty: 'No meeting notes yet.', noMatch: 'No meeting notes match.', needBody: 'Please fill in the devotion or the meeting notes.',
+      searchPh: 'Search by date, name, scripture or text', filterGroup: 'Filter', fAll: 'All', tabDev: 'Devotions', tabNotes: 'Announcements · Prayer', tabMeeting: 'Meetings', discard: 'What you typed will be lost. Close the form?',
+      empty: 'No meeting notes yet.', noMatch: 'No meeting notes match.', needBody: 'Please fill in the devotion, announcements or meeting minutes.',
       sessionEnd: 'Your session ended. Please sign in again.', failed: 'Could not load.',
-      devotion: 'Devotion', meeting: 'Announcements · Prayer', edited: 'edited',
+      devotion: 'Devotion', meeting: 'Announcements · Prayer', mtg: 'Meeting', edited: 'edited',
       weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], date: function (y, m, d, w) { return w + ', ' + new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); },
       year: function (y) { return String(y); }, month: function (y, m) { return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }); },
     },
@@ -190,6 +190,7 @@
   var DEV_KEYS = ['title', 'verseText', 'body'];   // 말씀 장절 · 전한 사람은 두 언어가 같아서 영어 칸을 비워 두는 일이 많다
   function postHasDev(p) { return hasAny(p, 'body') || hasAny(p, 'verseRef') || hasAny(p, 'verseText'); }
   function postHasNotes(p) { return hasAny(p, 'notes'); }
+  function postHasMeeting(p) { return hasAny(p, 'meeting'); }
   function ownButtons(p) {
     if (!p.canEdit && !p.canDelete) return '';
     return '<div class="dv-actions">' + (p.editedAt ? '<span class="dv-by">' + esc(t('edited')) + '</span>' : '') + '<span class="dv-own">'
@@ -209,6 +210,13 @@
   }
   /** 올린 기록의 광고 · 기도제목 부분 */
   function postNotes(p) { return P(p, 'notes') ? autoLabel(p, ['notes']) + richNotes(P(p, 'notes')) : otherBox(p, richNotes(O(p, 'notes'), true)); }
+  /** 미팅 제목 — 디보션이 없는 글이면 제목 칸이 미팅 제목(화면 언어판이 없으면 다른 언어판, 영어 화면에는 한글 제목을 쓰지 않는다) */
+  function mtgTitle(p) { if (postHasDev(p)) return ''; var o = O(p, 'title'); return P(p, 'title') || (o && !(lang === 'en' && /[가-힣]/.test(o)) ? o : ''); }
+  /** 올린 기록의 미팅 기록 부분 — 소제목마다 칸(광고 · 기도제목과 같은 모양). 날짜 칸 제목이 이 미팅 제목 하나뿐이면 다시 적지 않는다 */
+  function postMeeting(p, cardTitle) {
+    var title = mtgTitle(p) === cardTitle ? '' : mtgTitle(p), head = title ? '<p class="dv-ptitle dv-ptitle-lead">' + esc(title) + '</p>' : '';
+    return P(p, 'meeting') ? autoLabel(p, ['meeting']) + head + richNotes(P(p, 'meeting')) : head + otherBox(p, richNotes(O(p, 'meeting'), true));
+  }
 
   function applyText() {
     document.documentElement.lang = lang;
@@ -230,10 +238,16 @@
   }
   function groupHasDev(g) { return g.records.length > 0 || g.posts.some(postHasDev); }
   function groupHasNotes(g) { return g.posts.some(postHasNotes); }
+  function groupHasMeeting(g) { return g.posts.some(postHasMeeting); }
   function groupCard(g, q) {
-    var showDev = filter !== 'notes' && groupHasDev(g), showNotes = filter !== 'devotion' && groupHasNotes(g);
+    var on = function (f) { return filter === 'all' || filter === f; };
+    var showDev = on('devotion') && groupHasDev(g), showNotes = on('notes') && groupHasNotes(g), showMeeting = on('meeting') && groupHasMeeting(g);
+    // 수정 · 삭제 단추는 그 글이 보이는 마지막 칸에 한 번만
+    var lastOf = function (p) { return showMeeting && postHasMeeting(p) ? 'meeting' : showNotes && postHasNotes(p) ? 'notes' : 'dev'; };
     // 칸 제목: 디보션이 보이면 디보션 제목, 광고 · 기도제목만이면 그날 글의 소제목들(일정 · 할 일 · 기도제목 …)
     var titles = showDev ? g.records.map(function (r) { return L(r.title); }).concat(g.posts.filter(postHasDev).map(function (p) { return P(p, 'title'); })).filter(Boolean) : [];
+    // 디보션 제목이 없으면 미팅 제목(디보션이 없는 글의 제목)과 광고 · 기도제목 소제목을 함께
+    var mtgTitles = !titles.length && showMeeting ? g.posts.filter(postHasMeeting).map(mtgTitle).filter(Boolean) : [];
     var speakers = showDev ? g.records.map(function (r) { return L(r.speaker); }).concat(g.posts.filter(postHasDev).map(function (p) { return PN(p, 'speaker'); })).filter(Boolean) : [];
     if (!titles.length && showNotes) {
       var heads = [];
@@ -244,21 +258,26 @@
           if (h && !(lang === 'en' && /[가-힣]/.test(h)) && heads.indexOf(h) < 0) heads.push(h);
         });
       });
-      titles = heads.slice(0, 4);
+      titles = heads;
     }
-    var kinds = [showDev ? t('devotion') : '', showNotes ? t('meeting') : ''].filter(Boolean).join(' / ');   // 이름 안에 「·」가 있어 「/」로 잇는다
+    titles = mtgTitles.concat(titles).filter(function (v, i, a) { return a.indexOf(v) === i; }).slice(0, 4);
+    var title = titles.length ? titles.join(' · ') : showMeeting && !showNotes && !showDev ? t('mtg') : t('meeting');
+    var kinds = [showDev ? t('devotion') : '', showNotes ? t('meeting') : '', showMeeting ? t('mtg') : ''].filter(Boolean).join(' / ');   // 이름 안에 「·」가 있어 「/」로 잇는다
     var body = '';
     if (showDev) {
       body += '<div class="dv-part"><h4 class="dv-label">' + esc(t('devotion')) + '</h4>'
         + g.records.map(recordBody).join('<hr class="dv-sep">')
-        + g.posts.filter(postHasDev).map(function (p, k) { return (g.records.length || k ? '<hr class="dv-sep">' : '') + postDevotion(p) + (showNotes && postHasNotes(p) ? '' : ownButtons(p)); }).join('')
+        + g.posts.filter(postHasDev).map(function (p, k) { return (g.records.length || k ? '<hr class="dv-sep">' : '') + postDevotion(p) + (lastOf(p) === 'dev' ? ownButtons(p) : ''); }).join('')
         + '</div>';
     }
     if (showNotes) {
       body += '<div class="dv-part"><h4 class="dv-label">' + esc(t('meeting')) + '</h4>'
-        + g.posts.filter(postHasNotes).map(function (p, k) { return (k ? '<hr class="dv-sep">' : '') + postNotes(p) + ownButtons(p); }).join('') + '</div>';
+        + g.posts.filter(postHasNotes).map(function (p, k) { return (k ? '<hr class="dv-sep">' : '') + postNotes(p) + (lastOf(p) === 'notes' ? ownButtons(p) : ''); }).join('') + '</div>';
     }
-    var title = titles.length ? titles.join(' · ') : t('meeting');
+    if (showMeeting) {
+      body += '<div class="dv-part"><h4 class="dv-label">' + esc(t('mtg')) + '</h4>'
+        + g.posts.filter(postHasMeeting).map(function (p, k) { return (k ? '<hr class="dv-sep">' : '') + postMeeting(p, title) + ownButtons(p); }).join('') + '</div>';
+    }
     if (title === kinds) kinds = '';
     return '<details class="dv-item" data-date="' + esc(g.date) + '"' + (openIds[g.date] || q ? ' open' : '') + '><summary>'
       + '<span class="dv-date">' + esc(fmtDate(g.date)) + '</span>'
@@ -273,7 +292,7 @@
     document.querySelectorAll('.dv-filter button[data-filter]').forEach(function (b) { var on = b.dataset.filter === filter; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     var q = query.trim().toLowerCase();
     var groups = groupsOf(data.devotions.filter(function (x) { return !q || haystack(x).indexOf(q) >= 0; }))
-      .filter(function (g) { return filter === 'devotion' ? groupHasDev(g) : filter === 'notes' ? groupHasNotes(g) : true; });
+      .filter(function (g) { return filter === 'devotion' ? groupHasDev(g) : filter === 'notes' ? groupHasNotes(g) : filter === 'meeting' ? groupHasMeeting(g) : true; });
     if (!openIds) { openIds = {}; var all = groupsOf(data.devotions); if (all[0]) openIds[all[0].date] = 1; }   // 처음 열면 가장 최근 모임만 펼쳐 둔다
     // 연도 → 월 → 날짜 칸
     var html = '', curY = '', curM = '';
@@ -307,8 +326,8 @@
   function syncNote(out, key) { var el = $('syncNote'); if (!el) return; var bad = !!(out && out.sync && out.sync.error); el.hidden = !bad; el.textContent = bad ? t(key) : ''; }
 
   /* 올리기 · 고치기 양식 */
-  var FIELDS = { fDate: 'date', fSpeaker: 'speaker', fTitle: 'title', fVerseRef: 'verseRef', fVerseText: 'verseText', fBody: 'body', fNotes: 'notes' };
-  var EN_FIELDS = { eSpeaker: 'speaker', eTitle: 'title', eVerseRef: 'verseRef', eVerseText: 'verseText', eBody: 'body', eNotes: 'notes' };   // 영어판(en)
+  var FIELDS = { fDate: 'date', fSpeaker: 'speaker', fTitle: 'title', fVerseRef: 'verseRef', fVerseText: 'verseText', fBody: 'body', fNotes: 'notes', fMeeting: 'meeting' };
+  var EN_FIELDS = { eSpeaker: 'speaker', eTitle: 'title', eVerseRef: 'verseRef', eVerseText: 'verseText', eBody: 'body', eNotes: 'notes', eMeeting: 'meeting' };   // 영어판(en)
   function openForm(item) {
     editingId = item ? item.id : null;
     Object.keys(FIELDS).forEach(function (id) { $(id).value = item ? (item[FIELDS[id]] || '') : ''; });
@@ -342,7 +361,7 @@
     var tidy = function (v) { return v.replace(/^\s*\n/, '').replace(/\s+$/, ''); };
     Object.keys(FIELDS).forEach(function (id) { body[FIELDS[id]] = tidy($(id).value); });
     Object.keys(EN_FIELDS).forEach(function (id) { body.en[EN_FIELDS[id]] = tidy($(id).value); });
-    if (!body.body && !body.notes && !body.en.body && !body.en.notes) { $('formError').textContent = t('needBody'); return; }
+    if (!['body', 'notes', 'meeting'].some(function (k) { return body[k] || body.en[k]; })) { $('formError').textContent = t('needBody'); return; }
     if (editingId) { body.action = 'edit'; body.id = editingId; }
     var btn = $('formSave'); btn.disabled = true; btn.textContent = t('posting');
     try {

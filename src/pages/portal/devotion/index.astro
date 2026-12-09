@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
   <script src="/wolko-customize.js?v=6" defer></script>
   <script src="/wolko-rail.js?v=61" defer></script>
-  <script src="/devotion-page.js?v=13" defer></script>
+  <script src="/devotion-page.js?v=14" defer></script>
   <meta name="theme-color" content="#004f68">
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
 </head>
@@ -74,7 +74,7 @@
             <div class="dv-fieldset" id="formKo">
               <div class="dv-row">
                 <label><span data-t="fSpeaker">디보션 전한 사람</span><input id="fSpeaker" type="text" maxlength="40" autocomplete="off"></label>
-                <label><span data-t="fTitle">디보션 제목</span><input id="fTitle" type="text" maxlength="80" autocomplete="off"></label>
+                <label><span data-t="fTitle">제목</span><input id="fTitle" type="text" maxlength="80" autocomplete="off"></label>
               </div>
               <div class="dv-row">
                 <label><span data-t="fVerseRef">본문 말씀</span><input id="fVerseRef" type="text" maxlength="60" data-ph="verseRefPh" autocomplete="off"></label>
@@ -82,11 +82,12 @@
               </div>
               <label><span data-t="fBody">디보션 내용</span><textarea id="fBody" rows="7" maxlength="5000" data-ph="bodyPh"></textarea></label>
               <label><span data-t="fNotes">광고 · 일정 · 할 일 · 기도제목</span><textarea id="fNotes" rows="8" maxlength="5000" data-ph="notesPh"></textarea></label>
+              <label><span data-t="fMeeting">미팅 기록 (캘린더 미팅 같은 회의)</span><textarea id="fMeeting" rows="8" maxlength="6000" data-ph="meetingPh"></textarea></label>
             </div>
             <div class="dv-fieldset" id="formEn" hidden lang="en">
               <div class="dv-row">
                 <label><span data-t="fSpeaker">디보션 전한 사람</span> <small>(English)</small><input id="eSpeaker" type="text" maxlength="40" autocomplete="off"></label>
-                <label><span data-t="fTitle">디보션 제목</span> <small>(English)</small><input id="eTitle" type="text" maxlength="80" autocomplete="off"></label>
+                <label><span data-t="fTitle">제목</span> <small>(English)</small><input id="eTitle" type="text" maxlength="80" autocomplete="off"></label>
               </div>
               <div class="dv-row">
                 <label><span data-t="fVerseRef">본문 말씀</span> <small>(English)</small><input id="eVerseRef" type="text" maxlength="60" autocomplete="off"></label>
@@ -94,6 +95,7 @@
               </div>
               <label><span data-t="fBody">디보션 내용</span> <small>(English)</small><textarea id="eBody" rows="7" maxlength="5000" data-ph="bodyPh"></textarea></label>
               <label><span data-t="fNotes">광고 · 일정 · 할 일 · 기도제목</span> <small>(English)</small><textarea id="eNotes" rows="8" maxlength="5000" data-ph="notesPh"></textarea></label>
+              <label><span data-t="fMeeting">미팅 기록 (캘린더 미팅 같은 회의)</span> <small>(English)</small><textarea id="eMeeting" rows="8" maxlength="6000" data-ph="meetingPh"></textarea></label>
             </div>
             <p class="dv-hint" data-t="hint">디보션 내용이나 광고 · 기도제목 중 하나는 적어 주세요.</p>
             <p class="log-error" id="formError" role="alert"></p>
@@ -110,6 +112,7 @@
             <button type="button" data-filter="all" class="is-on" aria-pressed="true" data-t="fAll">전체</button>
             <button type="button" data-filter="devotion" aria-pressed="false" data-t="tabDev">디보션</button>
             <button type="button" data-filter="notes" aria-pressed="false" data-t="tabNotes">광고 · 기도제목</button>
+            <button type="button" data-filter="meeting" aria-pressed="false" data-t="tabMeeting">미팅</button>
           </div>
         </div>
         <div id="dvList" class="dv-list"></div>

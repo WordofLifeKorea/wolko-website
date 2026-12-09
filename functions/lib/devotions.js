@@ -17,7 +17,7 @@ export const DEVOTIONS_KEY = 'portal:devotions';
 export const MAX_DEVOTIONS = 200;
 export const DAILY_LIMIT = 5;
 export const MIN_DATE = '2000-01-01';   // 0202-12-02 같은 잘못 친 날짜를 막는다
-export const LIMITS = { title: 80, speaker: 40, verseRef: 60, verseText: 400, body: 5000, notes: 5000 };
+export const LIMITS = { title: 80, speaker: 40, verseRef: 60, verseText: 400, body: 5000, notes: 5000, meeting: 6000 };   // meeting: 미팅 기록(캘린더 미팅 같은 회의 — 첫 화면에는 반영하지 않는다)
 
 const clean = (v, max) => String(v ?? '').replace(/\u2060/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
 // 줄 앞 들여쓰기(목록의 하위 줄)는 남기고, 줄 안의 겹친 빈칸과 줄 끝 빈칸만 줄인다
@@ -50,9 +50,10 @@ const TEXT_FIELDS = src => ({
   verseText: cleanBlock(src?.verseText, LIMITS.verseText),
   body: cleanBlock(src?.body, LIMITS.body),
   notes: cleanBlock(src?.notes, LIMITS.notes),
+  meeting: cleanBlock(src?.meeting, LIMITS.meeting),
 });
 
-/** 올리기 · 고치기 입력 — 날짜(모임 날짜)와 디보션 내용이나 광고 · 기도제목 중 하나는 있어야 한다(한국어나 영어 어느 쪽이든).
+/** 올리기 · 고치기 입력 — 날짜(모임 날짜)와 디보션 내용 · 광고 · 기도제목 · 미팅 기록 중 하나는 있어야 한다(한국어나 영어 어느 쪽이든).
  *  en: 같은 칸의 영어판(선택) — 화면 언어를 영어로 바꾸면 이쪽이 보인다 */
 export function parseDevotionInput(body, today) {
   const date = String(body?.date ?? '').trim() || today;
@@ -60,7 +61,7 @@ export function parseDevotionInput(body, today) {
   if (date > today) return { error: '앞으로 올 날짜의 모임은 올릴 수 없어요.' };
   const ko = TEXT_FIELDS(body), en = TEXT_FIELDS(body?.en);
   const hasEn = Object.values(en).some(Boolean);
-  if (!ko.body && !ko.notes && !en.body && !en.notes) return { error: '디보션 내용이나 광고 · 기도제목을 적어 주세요.' };
+  if (!['body', 'notes', 'meeting'].some(k => ko[k] || en[k])) return { error: '디보션 내용이나 광고 · 기도제목, 미팅 기록 중 하나를 적어 주세요.' };
   return { value: { date, ...ko, ...(hasEn ? { en } : { en: null }) } };
 }
 
@@ -69,7 +70,7 @@ export function viewPost(d, owner) {
   const mine = !!owner && d.owner === owner;
   return {
     kind: 'post', id: d.id, date: d.date, title: d.title || '', speaker: d.speaker || '', verseRef: d.verseRef || '', verseText: d.verseText || '',
-    body: d.body || '', notes: d.notes || '', en: d.en || null, auto: d.auto || null, trPending: !!d.trPending, createdAt: d.createdAt, editedAt: d.editedAt || '', mine, canEdit: mine, canDelete: mine,
+    body: d.body || '', notes: d.notes || '', meeting: d.meeting || '', en: d.en || null, auto: d.auto || null, trPending: !!d.trPending, createdAt: d.createdAt, editedAt: d.editedAt || '', mine, canEdit: mine, canDelete: mine,
   };
 }
 const viewRecord = r => ({ kind: 'record', ...r, mine: false, canEdit: false, canDelete: false });

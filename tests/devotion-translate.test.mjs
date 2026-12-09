@@ -13,7 +13,7 @@ function fakeClaude(prefix = 'EN:') {
 const env = { ANTHROPIC_API_KEY: 'k' };
 
 test('칸 목록과 시간 제한', () => {
-  assert.deepEqual(TR_FIELDS, ['title', 'speaker', 'verseRef', 'verseText', 'body', 'notes']);
+  assert.deepEqual(TR_FIELDS, ['title', 'speaker', 'verseRef', 'verseText', 'body', 'notes', 'meeting']);
   assert.equal(DEVOTION_TR_TIMEOUT_MS, 20000);
 });
 
@@ -88,4 +88,17 @@ test('translateFields: 키가 없으면 null, 키가 빠진 응답은 null, 용�
   assert.deepEqual(got, { notes: 'Mrs. Han thanks' });
   assert.equal(await translateFields(env, { notes: 'a' }, 'en', { fetchImpl: async () => new Response('err', { status: 500 }) }), null, '오류여도 던지지 않는다');
   assert.equal(await translateFields(env, { notes: 'a' }, 'en', { fetchImpl: () => new Promise(() => {}), timeoutMs: 20 }), null, '시간 초과');
+});
+
+test('미팅 기록은 따로 번역한다 — 길어서 실패해도 디보션 · 광고 번역은 살아남는다', async () => {
+  const { sent, fetchImpl } = fakeClaude();
+  const out = await applyAutoTranslation(env, null, { date: '2026-12-09', title: '캘린더 미팅', notes: '## 광고\n- a', meeting: '## 정한 것\n- 여름 캠프', en: null }, { fetchImpl });
+  assert.equal(sent.length, 2, '디보션 · 광고 한 번, 미팅 한 번');
+  assert.deepEqual(Object.keys(JSON.parse(sent[1].messages[0].content).fields), ['meeting']);
+  assert.equal(out.en.meeting, 'EN:## 정한 것\n- 여름 캠프'); assert.equal(out.en.notes, 'EN:## 광고\n- a');
+  // 미팅 번역만 실패하면 미팅만 다시 시도할 목록에 남는다
+  let n = 0;
+  const flaky = async (url, init) => { n++; const f = JSON.parse(JSON.parse(init.body).messages[0].content).fields; if ('meeting' in f) throw new Error('timeout'); return sse(JSON.stringify(Object.fromEntries(Object.entries(f).map(([k, v]) => [k, 'EN:' + v])))); };
+  const out2 = await applyAutoTranslation(env, null, { date: '2026-12-09', notes: '## 광고\n- a', meeting: '긴 미팅', en: null }, { fetchImpl: flaky });
+  assert.equal(n, 2); assert.equal(out2.en.notes, 'EN:## 광고\n- a'); assert.deepEqual(out2.trPending, { en: ['meeting'], ko: [] });
 });

@@ -200,6 +200,24 @@ test('공지 권한 있는 사람의 최근 모임 기록은 고정 안 된 공�
   assert.equal(p[0].title, '12월 2일 스태프 모임 기도제목');
 });
 
+test('미팅 기록: 미팅만 있어도 올라가고, 영어판이 따로 저장되고, 첫 화면 공지 · 기도제목에는 반영하지 않는다', async () => {
+  const t = meetSetup();
+  const meeting = '## 정한 것\n- 겨울 캠프 날짜\n## 기도제목\n- 이건 미팅 안의 글이라 첫 화면에 올라가지 않는다';
+  const r = await t.call('POST', admin, { body: { date: '2026-12-02', title: '캘린더 미팅', meeting, en: { title: 'Calendar meeting', meeting: '## Decided\n- Winter camp dates' } } });
+  assert.equal(r.status, 201);
+  const p = posts(r)[0];
+  assert.equal(p.meeting, meeting); assert.equal(p.en.meeting, '## Decided\n- Winter camp dates'); assert.equal(p.notes, '');
+  assert.deepEqual(notices(t).map(x => x.id), ['pinA', 'B'], '공지판은 그대로');
+  assert.equal(prayers(t).length, 0, '기도제목도 더하지 않는다');
+  assert.equal(parseDevotionInput({ date: '2026-12-02', title: '제목만' }, '2026-12-03').error ? 1 : 0, 1, '제목만으로는 안 된다');
+  assert.equal(parseDevotionInput({ date: '2026-12-02', meeting: 'x'.repeat(9000) }, '2026-12-03').value.meeting.length, LIMITS.meeting);
+  // 화면: 「미팅」 탭과 양식 칸이 있다
+  const page = readFileSync(new URL('../src/pages/portal/devotion/index.astro', import.meta.url), 'utf8');
+  const js = readFileSync(new URL('../public/devotion-page.js', import.meta.url), 'utf8');
+  assert.match(page, /data-filter="meeting"/); assert.match(page, /id="fMeeting"/); assert.match(page, /id="eMeeting"/);
+  assert.match(js, /fMeeting: 'meeting'/); assert.match(js, /eMeeting: 'meeting'/); assert.match(js, /filter === 'meeting' \? groupHasMeeting\(g\)/);
+});
+
 test('일반 스태프 기록은 공지를 건드리지 않고 기도제목만 더한다', async () => {
   const t = meetSetup();
   const r = await t.call('POST', anna, { body: MEET });
