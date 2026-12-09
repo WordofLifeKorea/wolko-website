@@ -49,8 +49,8 @@ test('한/영: 다른 언어 상자 · 자동 번역 표시 · 번역 중 · 첫
 });
 
 test('불러오는 버전 · 디자인 규칙 · 칸 제목 글꼴', () => {
-  assert.match(PAGE, /devotion-page\.css\?v=15/);
-  assert.match(PAGE, /devotion-page\.js\?v=16/);
+  assert.match(PAGE, /devotion-page\.css\?v=16/);
+  assert.match(PAGE, /devotion-page\.js\?v=17/);
   assert.doesNotMatch(CSS, /border-left\s*:/);
   assert.doesNotMatch(CSS, /inset/);
   assert.match(CSS, /@container/);
@@ -96,4 +96,24 @@ test('넓은 PC 화면: 페이지 폭을 넓히고, 미팅 일정은 한 줄 전
   assert.match(wide, /\.dv-secs\.is-meeting \.dv-tl \{ display: block; columns: 2;/);
   assert.doesNotMatch(wide, /is-timeline \{ grid-column: auto/, '일정은 넓은 화면에서도 한 줄 전체');
   assert.match(JS, /dv-part is-dev/);
+});
+
+test('날짜마다 디보션 · 광고 · 기도제목 · 미팅을 따로 펼치는 칸으로 둔다(한 칸에 이어 붙이지 않는다)', () => {
+  assert.match(JS, /function groupCards\(g, q\)/);
+  assert.doesNotMatch(JS, /function groupCard\(/);
+  assert.match(JS, /<div class="dv-day" data-date="/, '같은 날 칸들은 한 묶음');
+  assert.match(JS, /<details class="dv-item is-' \+ kind \+ '" data-key="/, '칸마다 따로 펼친다');
+  assert.match(JS, /key = g\.date \+ '\|' \+ kind/, '펼침 상태는 날짜 + 종류로 기억');
+  assert.match(JS, /openIds\[d\.dataset\.key\] = 1/);
+  assert.doesNotMatch(JS, /openIds\[d\.dataset\.date\]/);
+  // 한 칸 안에 여러 종류를 쌓던 머리말과 구분선은 없다
+  assert.doesNotMatch(JS, /dv-label/);
+  assert.doesNotMatch(CSS, /\.dv-part \+ \.dv-part/);
+  assert.match(CSS, /\.dv-day \{ display: grid;/);
+  assert.match(CSS, /\.dv-kind \{/);
+  // 찾을 때는 찾는 말이 든 칸만 펼치고, 올린 뒤에는 방금 적은 칸을 펼친다
+  assert.match(JS, /function kindHay\(g, kind\)/);
+  assert.match(JS, /openIds\[shownDate \+ '\|notes'\] = 1/);
+  // 수정 · 삭제 단추는 그 글이 보이는 칸마다
+  for (const part of ['postDevotion(p) + ownButtons(p)', 'postNotes(p) + ownButtons(p)', 'postMeeting(p, cardTitle) + ownButtons(p)']) assert.ok(JS.includes(part), part);
 });

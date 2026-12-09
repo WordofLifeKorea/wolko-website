@@ -259,51 +259,66 @@
   function groupHasDev(g) { return g.records.length > 0 || g.posts.some(postHasDev); }
   function groupHasNotes(g) { return g.posts.some(postHasNotes); }
   function groupHasMeeting(g) { return g.posts.some(postHasMeeting); }
-  function groupCard(g, q) {
+  /** 찾기용 글(칸 하나) — 그날 글 가운데 이 칸에 보이는 부분만. 날짜는 어느 칸에나 넣는다 */
+  var KIND_KEYS = { devotion: ['title', 'speaker', 'verseRef', 'verseText', 'body'], notes: ['notes'], meeting: ['meeting'] };
+  function kindHay(g, kind) {
+    var parts = [g.date, fmtDate(g.date)];
+    if (kind === 'devotion') g.records.forEach(function (r) { parts.push(haystack(r)); });
+    g.posts.forEach(function (p) {
+      var keys = kind === 'meeting' && !postHasDev(p) ? ['meeting', 'title'] : KIND_KEYS[kind];
+      keys.forEach(function (k) { parts.push(p[k] || '', (p.en && p.en[k]) || ''); });
+    });
+    return parts.join(' ').toLowerCase();
+  }
+  /** 그날 보이는 칸 종류 — 디보션, 광고 · 기도제목, 미팅 순서 */
+  function kindsOf(g) {
     var on = function (f) { return filter === 'all' || filter === f; };
-    var showDev = on('devotion') && groupHasDev(g), showNotes = on('notes') && groupHasNotes(g), showMeeting = on('meeting') && groupHasMeeting(g);
-    // 수정 · 삭제 단추는 그 글이 보이는 마지막 칸에 한 번만
-    var lastOf = function (p) { return showMeeting && postHasMeeting(p) ? 'meeting' : showNotes && postHasNotes(p) ? 'notes' : 'dev'; };
-    // 칸 제목: 디보션이 보이면 디보션 제목, 광고 · 기도제목만이면 그날 글의 소제목들(일정 · 할 일 · 기도제목 …)
-    var titles = showDev ? g.records.map(function (r) { return L(r.title); }).concat(g.posts.filter(postHasDev).map(function (p) { return P(p, 'title'); })).filter(Boolean) : [];
-    // 디보션 제목이 없으면 미팅 제목(디보션이 없는 글의 제목)과 광고 · 기도제목 소제목을 함께
-    var mtgTitles = !titles.length && showMeeting ? g.posts.filter(postHasMeeting).map(mtgTitle).filter(Boolean) : [];
-    var speakers = showDev ? g.records.map(function (r) { return L(r.speaker); }).concat(g.posts.filter(postHasDev).map(function (p) { return PN(p, 'speaker'); })).filter(Boolean) : [];
-    if (!titles.length && showNotes) {
-      var heads = [];
-      g.posts.filter(postHasNotes).forEach(function (p) {
-        var mine = P(p, 'notes');   // 화면 언어판이 없으면 다른 언어판의 소제목을 화면 언어로(바꿀 수 없는 한글 소제목은 영어 화면에서 뺀다)
-        (mine || O(p, 'notes')).split('\n').forEach(function (l) {
-          var m = SUB_RE.exec(l), h = m && (mine ? m[1].trim() : headIn(m[1].trim()));
-          if (h && !(lang === 'en' && /[가-힣]/.test(h)) && heads.indexOf(h) < 0) heads.push(h);
-        });
+    return [on('devotion') && groupHasDev(g) ? 'devotion' : '', on('notes') && groupHasNotes(g) ? 'notes' : '', on('meeting') && groupHasMeeting(g) ? 'meeting' : ''].filter(Boolean);
+  }
+  /** 광고 · 기도제목 칸 제목 — 그날 글의 소제목들(일정 · 할 일 · 기도제목 …) */
+  function noteHeads(g) {
+    var heads = [];
+    g.posts.filter(postHasNotes).forEach(function (p) {
+      var mine = P(p, 'notes');   // 화면 언어판이 없으면 다른 언어판의 소제목을 화면 언어로(바꿀 수 없는 한글 소제목은 영어 화면에서 뺀다)
+      (mine || O(p, 'notes')).split('\n').forEach(function (l) {
+        var m = SUB_RE.exec(l), h = m && (mine ? m[1].trim() : headIn(m[1].trim()));
+        if (h && !(lang === 'en' && /[가-힣]/.test(h)) && heads.indexOf(h) < 0) heads.push(h);
       });
-      titles = heads;
-    }
-    titles = mtgTitles.concat(titles).filter(function (v, i, a) { return a.indexOf(v) === i; }).slice(0, 4);
-    var title = titles.length ? titles.join(' · ') : showMeeting && !showNotes && !showDev ? t('mtg') : t('meeting');
-    var kinds = [showDev ? t('devotion') : '', showNotes ? t('meeting') : '', showMeeting ? t('mtg') : ''].filter(Boolean).join(' / ');   // 이름 안에 「·」가 있어 「/」로 잇는다
-    var body = '';
-    if (showDev) {
-      body += '<div class="dv-part is-dev"><h4 class="dv-label">' + esc(t('devotion')) + '</h4>'
-        + g.records.map(recordBody).join('<hr class="dv-sep">')
-        + g.posts.filter(postHasDev).map(function (p, k) { return (g.records.length || k ? '<hr class="dv-sep">' : '') + postDevotion(p) + (lastOf(p) === 'dev' ? ownButtons(p) : ''); }).join('')
-        + '</div>';
-    }
-    if (showNotes) {
-      body += '<div class="dv-part is-notes"><h4 class="dv-label">' + esc(t('meeting')) + '</h4>'
-        + g.posts.filter(postHasNotes).map(function (p, k) { return (k ? '<hr class="dv-sep">' : '') + postNotes(p) + (lastOf(p) === 'notes' ? ownButtons(p) : ''); }).join('') + '</div>';
-    }
-    if (showMeeting) {
-      body += '<div class="dv-part is-mtg"><h4 class="dv-label">' + esc(t('mtg')) + '</h4>'
-        + g.posts.filter(postHasMeeting).map(function (p, k) { return (k ? '<hr class="dv-sep">' : '') + postMeeting(p, title) + ownButtons(p); }).join('') + '</div>';
-    }
-    if (title === kinds) kinds = '';
-    return '<details class="dv-item" data-date="' + esc(g.date) + '"' + (openIds[g.date] || q ? ' open' : '') + '><summary>'
-      + '<span class="dv-date">' + esc(fmtDate(g.date)) + '</span>'
-      + '<span class="dv-title">' + esc(title) + '</span>'
-      + '<span class="dv-meta">' + (speakers.length ? '<span class="dv-speaker">' + esc(speakers.join(', ')) + '</span>' : '') + '<span class="dv-kinds">' + esc(kinds) + '</span></span>'
-      + '</summary><div class="dv-body">' + body + '</div></details>';
+    });
+    return heads;
+  }
+  /** 날짜 하나의 칸들 — 디보션, 광고 · 기도제목, 미팅을 한 칸에 이어 붙이지 않고 저마다 따로 펼치는 칸으로 둔다.
+      수정 · 삭제 단추는 그 글이 보이는 칸마다 둔다(글 하나가 여러 칸에 걸쳐 있어도 어느 칸에서든 고칠 수 있게). */
+  function groupCards(g, q) {
+    var uniq = function (list) { return list.filter(function (v, i, a) { return v && a.indexOf(v) === i; }).slice(0, 4); };
+    var kinds = kindsOf(g);
+    var hit = q ? kinds.filter(function (k) { return kindHay(g, k).indexOf(q) >= 0; }) : [];   // 찾는 말이 든 칸만 펼친다(어느 칸인지 가릴 수 없으면 모두)
+    return '<div class="dv-day" data-date="' + esc(g.date) + '">' + kinds.map(function (kind) {
+      var titles = [], speakers = [], label, body;
+      if (kind === 'devotion') {
+        label = t('devotion');
+        titles = uniq(g.records.map(function (r) { return L(r.title); }).concat(g.posts.filter(postHasDev).map(function (p) { return P(p, 'title'); })));
+        speakers = g.records.map(function (r) { return L(r.speaker); }).concat(g.posts.filter(postHasDev).map(function (p) { return PN(p, 'speaker'); })).filter(Boolean);
+        body = '<div class="dv-part is-dev">' + g.records.map(recordBody).join('<hr class="dv-sep">')
+          + g.posts.filter(postHasDev).map(function (p, k) { return (g.records.length || k ? '<hr class="dv-sep">' : '') + postDevotion(p) + ownButtons(p); }).join('') + '</div>';
+      } else if (kind === 'notes') {
+        label = t('meeting');
+        titles = uniq(noteHeads(g));
+        body = '<div class="dv-part is-notes">' + g.posts.filter(postHasNotes).map(function (p, k) { return (k ? '<hr class="dv-sep">' : '') + postNotes(p) + ownButtons(p); }).join('') + '</div>';
+      } else {
+        label = t('mtg');
+        titles = uniq(g.posts.filter(postHasMeeting).map(mtgTitle));
+        var cardTitle = titles.join(' · ');
+        body = '<div class="dv-part is-mtg">' + g.posts.filter(postHasMeeting).map(function (p, k) { return (k ? '<hr class="dv-sep">' : '') + postMeeting(p, cardTitle) + ownButtons(p); }).join('') + '</div>';
+      }
+      var title = titles.join(' · ') || label, key = g.date + '|' + kind;
+      var open = q ? !hit.length || hit.indexOf(kind) >= 0 : !!openIds[key];
+      return '<details class="dv-item is-' + kind + '" data-key="' + esc(key) + '"' + (open ? ' open' : '') + '><summary>'
+        + '<span class="dv-date">' + esc(fmtDate(g.date)) + '</span>'
+        + '<span class="dv-title">' + esc(title) + '</span>'
+        + '<span class="dv-meta">' + (speakers.length ? '<span class="dv-speaker">' + esc(speakers.join(', ')) + '</span>' : '') + (title === label ? '' : '<span class="dv-kind">' + esc(label) + '</span>') + '</span>'
+        + '</summary><div class="dv-body">' + body + '</div></details>';
+    }).join('') + '</div>';
   }
 
   function render() {
@@ -313,14 +328,15 @@
     var q = query.trim().toLowerCase();
     var groups = groupsOf(data.devotions.filter(function (x) { return !q || haystack(x).indexOf(q) >= 0; }))
       .filter(function (g) { return filter === 'devotion' ? groupHasDev(g) : filter === 'notes' ? groupHasNotes(g) : filter === 'meeting' ? groupHasMeeting(g) : true; });
-    if (!openIds) { openIds = {}; var all = groupsOf(data.devotions); if (all[0]) openIds[all[0].date] = 1; }   // 처음 열면 가장 최근 모임만 펼쳐 둔다
+    // 처음 열면 가장 최근 모임의 첫 칸(디보션이 있으면 디보션)만 펼쳐 둔다
+    if (!openIds) { openIds = {}; var all = groupsOf(data.devotions), first = all[0] && (groupHasDev(all[0]) ? 'devotion' : groupHasNotes(all[0]) ? 'notes' : 'meeting'); if (first) openIds[all[0].date + '|' + first] = 1; }
     // 연도 → 월 → 날짜 칸
     var html = '', curY = '', curM = '';
     groups.forEach(function (g) {
       var y = g.date.slice(0, 4), m = g.date.slice(5, 7);
       if (y !== curY) { if (curY) html += '</div></section>'; html += '<section class="dv-year"><h3 class="dv-year-title">' + esc(t('year', Number(y))) + '</h3><div class="dv-year-body">'; curY = y; curM = ''; }
       if (m !== curM) { html += '<h4 class="dv-month-title">' + esc(t('month', Number(y), Number(m))) + '</h4>'; curM = m; }
-      html += groupCard(g, q);
+      html += groupCards(g, q);
     });
     if (curY) html += '</div></section>';
     $('dvList').innerHTML = html;
@@ -388,16 +404,23 @@
       var out = await api('POST', API, body);
       take(out); syncNote(out, 'syncFailSave');
       var shownDate = body.date;
-      if (shownDate) { openIds = openIds || {}; openIds[shownDate] = 1; }
+      // 방금 적은 칸(디보션 · 광고 · 기도제목 · 미팅)을 펼쳐서 보여 준다
+      if (shownDate) {
+        openIds = openIds || {};
+        var wrote = function (keys) { return keys.some(function (k) { return body[k] || body.en[k]; }); };
+        if (wrote(['body', 'verseRef', 'verseText'])) openIds[shownDate + '|devotion'] = 1;
+        if (wrote(['notes'])) openIds[shownDate + '|notes'] = 1;
+        if (wrote(['meeting'])) openIds[shownDate + '|meeting'] = 1;
+      }
       closeForm(); render();
-      var el = shownDate && document.querySelector('.dv-item[data-date="' + shownDate.replace(/"/g, '') + '"]');
+      var el = shownDate && document.querySelector('.dv-day[data-date="' + shownDate.replace(/"/g, '') + '"]');
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) { $('formError').textContent = err.message; }
     btn.disabled = false; applyText();
   });
 
   // 펼침 상태 기억 — 찾는 중에 저절로 펼친 것은 기억하지 않는다
-  document.addEventListener('toggle', function (e) { var d = e.target; if (d && d.classList && d.classList.contains('dv-item') && openIds && !query.trim()) { if (d.open) openIds[d.dataset.date] = 1; else delete openIds[d.dataset.date]; } }, true);
+  document.addEventListener('toggle', function (e) { var d = e.target; if (d && d.classList && d.classList.contains('dv-item') && openIds && !query.trim()) { if (d.open) openIds[d.dataset.key] = 1; else delete openIds[d.dataset.key]; } }, true);
   // 화면 글을 복사하면 괄호 옆의 보이지 않는 줄 바꿈 금지 문자(U+2060)는 빼고 담는다 — 그대로 붙여 넣어도 깨끗하게
   document.addEventListener('copy', function (e) {
     var sel = window.getSelection && window.getSelection(); if (!sel || sel.isCollapsed || !e.clipboardData) return;

@@ -33,6 +33,8 @@
 
 /* 모임 목록 */
 .dv-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+/* 날짜 하나 — 디보션, 광고 · 기도제목, 미팅이 저마다 따로 펼치는 칸. 같은 날 칸들은 바짝 붙여 한 묶음으로 보이게 */
+.dv-day { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; scroll-margin-top: 84px; }
 .dv-item { min-width: 0; border: 1px solid #ecdfd2; border-radius: var(--ws-radius-sm, 8px); background: #fff; scroll-margin-top: 84px; }
 .dv-item[open] { border-color: #dcc3a9; }
 .dv-item > summary { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content) auto; align-items: center; gap: 12px; padding: 15px 18px; list-style: none; cursor: pointer; }
@@ -50,8 +52,6 @@
 /* 펼친 내용 */
 .dv-body { padding: 4px 22px 22px; }
 /* 페이지 폭(920px)이 글 폭을 정하므로 본문은 카드 폭을 그대로 채운다 — 예전처럼 760px 로 따로 묶으면 넓은 화면에서 왼쪽으로 쏠려 보였다 */
-.dv-part + .dv-part { margin-top: 22px; padding-top: 20px; border-top: 1px solid #efe4d8; }
-.dv-label { margin: 0 0 12px; color: var(--dv-accent-dark); font: 700 12.5px/1 var(--dv-sans); letter-spacing: .06em; text-transform: uppercase; }
 .dv-verse { margin: 0 0 16px; padding: 16px 18px; border-radius: var(--ws-radius-sm, 8px); background: #f7efe5; }
 .dv-verse blockquote { margin: 0; color: #102936; font: 700 17px/1.65 var(--dv-sans); word-break: keep-all; overflow-wrap: anywhere; }
 .dv-verse figcaption { margin-top: 8px; color: #6b4a2a; font: 700 13px/1.3 var(--dv-sans); }
@@ -103,7 +103,13 @@ html body .dv-wrap :is(.dv-title, .dv-num, .dv-ptitle, .dv-closing, .dv-form-tit
 .dv-year-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .dv-month-title { margin: 12px 0 2px; color: var(--dv-accent-dark); font: 700 13px/1.3 var(--dv-sans); letter-spacing: .02em; }
 .dv-date { font-size: 14px; }
-.dv-kinds { flex: 0 0 auto; color: #7d6a58; font-size: 12.5px; }
+/* 칸 종류(디보션 / 광고 · 기도제목 / 미팅) — 같은 날 칸들을 가르는 이름표. 광고 · 기도제목과 미팅 칸은 바탕을 살짝 달리한다 */
+.dv-kind { flex: 0 0 auto; padding: 3px 8px; border: 1px solid #e2cdb6; border-radius: var(--ws-radius-sm, 8px); background: #fff; color: #8a5a2b; font: 700 11.5px/1.3 var(--dv-sans); }
+.dv-item.is-notes > summary, .dv-item.is-meeting > summary { background: #fcf8f3; border-radius: var(--ws-radius-sm, 8px); }
+.dv-item.is-notes > summary:hover, .dv-item.is-meeting > summary:hover { background: #f8efe4; }
+.dv-item.is-notes[open] > summary, .dv-item.is-meeting[open] > summary { border-radius: var(--ws-radius-sm, 8px) var(--ws-radius-sm, 8px) 0 0; }
+.dv-item.is-notes > .dv-body, .dv-item.is-meeting > .dv-body { padding-top: 16px; }
+.dv-item.is-notes .dv-title, .dv-item.is-meeting .dv-title { font-size: 15px; color: #33434c; }
 .dv-sep { margin: 22px 0; border: 0; border-top: 1px dashed #e6d6c5; }
 .dv-ptitle-lead { margin: 0 0 12px; }
 .dv-speaker-inline { margin-left: 10px; color: #5f7681; font: 600 13px/1.4 var(--dv-sans); }
