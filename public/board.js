@@ -5,7 +5,7 @@
    · 미리보기: ?demo (예시 데이터, 서버 안 씀) · ?season=spring|summer|autumn|winter · ?weather=clear|partly|cloudy|fog|rain|snow|storm · ?sky=17:30 */
 (function () {
   'use strict';
-  var VERSION = '1.2.1';   // functions/lib/officeBoard.js 의 BOARD_VERSION 과 같은 값 — 서버 값이 달라지면 화면이 스스로 새로고침한다
+  var VERSION = '1.2.2';   // functions/lib/officeBoard.js 의 BOARD_VERSION 과 같은 값 — 서버 값이 달라지면 화면이 스스로 새로고침한다
   var $ = function (id) { return document.getElementById(id); };
   var qs = new URLSearchParams(location.search);
   var DEMO = qs.has('demo');
@@ -268,7 +268,12 @@
     if (b.scrollHeight > b.clientHeight + 1 && getComputedStyle(b).overflow !== 'visible') return 2;
     if (!wrap) {
       var room = innerWidth(b);
-      for (var n = b.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.textContent.trim()) worst = Math.max(worst, textWidth(n) / Math.max(1, room));
+      // 말줄임(…)이 없는 단추는 글씨 폭과 칸 폭이 같아 반올림으로 1px 미만 넘쳐 보일 수 있다 — 0.5px 넘게 넘칠 때만 넘친 것으로 친다
+      var strict = getComputedStyle(b).textOverflow === 'ellipsis';
+      for (var n = b.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.textContent.trim()) {
+        var tw = textWidth(n);
+        if (strict || tw - room > 0.5) worst = Math.max(worst, tw / Math.max(1, room));
+      }
     }
     var br = b.getBoundingClientRect();
     for (var i = 0; i < b.children.length; i++) {
