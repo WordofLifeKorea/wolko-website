@@ -179,3 +179,8 @@ html body .dv-wrap :is(.dv-title, .dv-num, .dv-ptitle, .dv-closing, .dv-form-tit
   .dv-tl li, .dv-tl li:nth-child(n) { grid-column: 1 / -1; grid-template-columns: subgrid; gap: 0; column-gap: inherit; }
 }
 @media (max-width: 640px) { @supports (grid-template-columns: subgrid) { .dv-tl { column-gap: 10px; } } }
+/* 아주 좁은 칸(작은 휴대폰 · 좁은 창)에서는 날짜를 위에, 내용을 아래에 — 날짜 칸이 내용 칸을 짓누르지 않게 */
+@container (max-width: 280px) {
+  .dv-tl, .dv-tl li, .dv-tl li:nth-child(n) { display: block; }
+  .dv-tl-d { display: block; margin-bottom: 1px; }
+}
