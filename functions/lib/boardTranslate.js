@@ -29,9 +29,11 @@ const dayNo = now => Math.floor(now / 86400000);
 const isMixed = text => /[가-힣]/.test(text) && /[A-Za-z]*[a-z][A-Za-z]*/.test(text.replace(/[^A-Za-z\s]/g, ' ').split(/\s+/).filter(w => w.length >= 2).join(' '));
 
 // 같은 서버 안에서의 보조 장치 — KV 에 쉬는 시각을 못 적어도 계속 부르지 않게, 동시에 들어온 물음이 같은 번역을 여러 번 부르지 않게
-let memRetryAt = 0, inflight = null;
+let memRetryAt = 0, inflight = null, inflightAt = 0;
+const memMap = new Map();      // 이 서버가 최근에 받은 번역 — KV 에 못 적었을 때도 같은 글을 또 부르지 않게
+const INFLIGHT_STALE_MS = 30 * 1000;   // 끝나지 않은 번역 작업은 이만큼 지나면 없는 것으로 본다(요청이 끊겨 멈춘 경우)
 /** 테스트용: 서버 안의 보조 상태를 비운다 */
-export function resetTranslateMemory() { memRetryAt = 0; inflight = null; }
+export function resetTranslateMemory() { memRetryAt = 0; inflight = null; inflightAt = 0; memMap.clear(); }
 
 export function buildPrompt(items) {
   const system = [
@@ -53,9 +55,14 @@ export function buildPrompt(items) {
 async function readStore(env) {
   try {
     const got = await env.CAMP_KV.get(TR_KV, 'json');
-    if (got && typeof got === 'object' && got.map && typeof got.map === 'object') return { map: got.map, retryAt: Number(got.retryAt) || 0 };
+    if (got && typeof got === 'object' && got.map && typeof got.map === 'object') return withMemory({ map: got.map, retryAt: Number(got.retryAt) || 0, fails: Number(got.fails) || 0 });
   } catch { /* 못 읽으면 빈 것으로 */ }
-  return { map: {}, retryAt: 0 };
+  return withMemory({ map: {}, retryAt: 0, fails: 0 });
+}
+/** KV 에 없는(못 적은) 번역은 이 서버가 기억하는 것으로 채운다 */
+function withMemory(store) {
+  for (const [k, v] of memMap) if (!store.map[k] || typeof store.map[k].text !== 'string') store.map[k] = v;
+  return store;
 }
 
 /** 번역을 다시 해야 하는 글인가 — 없거나, 번역한 지 오래됐거나, 아직 몇 번 안 해 본 실패 */
@@ -75,9 +82,11 @@ async function writeStore(env, store, used, now) {
     map[k] = typeof v.text === 'string' ? { to: v.to, text: v.text, at, made: Number(v.made) || at } : { to: v.to, tries: v.tries, at, made: Number(v.made) || at };
   }
   const keep = Object.entries(map).sort((a, b) => b[1].at - a[1].at).slice(0, TR_MAX);
-  await env.CAMP_KV.put(TR_KV, JSON.stringify({ map: Object.fromEntries(keep), retryAt: store.retryAt || 0 }), { expirationTtl: TR_SECONDS });
+  await env.CAMP_KV.put(TR_KV, JSON.stringify({ map: Object.fromEntries(keep), retryAt: store.retryAt || 0, fails: store.fails || 0 }), { expirationTtl: TR_SECONDS });
 }
 
+// 같은 글로 볼 원문: 대소문자 · 띄어쓰기 · 문장부호만 다른 글("Staff Meeting" / "staff meeting")은 하나로 센다
+const sameText = text => text.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
 /** 받은 답을 거른다 — 원문보다 터무니없이 길거나, 서로 다른 글 셋 이상이 똑같은 답이면(한 글이 다른 글의 번역을 바꾸려 든 흔적) 버린다 */
 function cleanAnswers(todo, got) {
   const out = todo.map((t, i) => {
@@ -85,7 +94,7 @@ function cleanAnswers(todo, got) {
     return text && text.length <= t.text.length * 4 + 24 ? text : '';
   });
   const count = new Map();
-  todo.forEach((t, i) => { if (out[i]) count.set(out[i], (count.get(out[i]) || new Set()).add(t.text)); });
+  todo.forEach((t, i) => { if (out[i]) count.set(out[i], (count.get(out[i]) || new Set()).add(sameText(t.text))); });
   return out.map(text => (text && count.get(text).size >= 3 ? '' : text));
 }
 
@@ -108,12 +117,18 @@ async function fillMissing(env, store, todo, used, now, fetchImpl) {
     // 답이 왔는데 빠진 글은 몇 번 해 보고 그만둔다(계속 15분마다 부르지 않게)
     cleanAnswers(todo, got).forEach((text, i) => {
       const t = todo[i];
-      if (text) { store.map[t.key] = { to: t.to, text, at: today, made: today }; added++; }
-      else { const old = store.map[t.key]; store.map[t.key] = { to: t.to, tries: (typeof old?.text === 'string' ? 0 : Number(old?.tries) || 0) + 1, at: today, made: today }; }
+      const old = store.map[t.key];
+      if (text) { store.map[t.key] = { to: t.to, text, at: today, made: today }; memMap.set(t.key, store.map[t.key]); added++; }
+      // 새로 고치려던 번역이 이번에 빠졌으면 옛 번역을 그대로 두고 날짜만 새로 찍는다(30일 뒤 다시 해 본다)
+      else if (typeof old?.text === 'string') store.map[t.key] = { ...old, made: today };
+      else store.map[t.key] = { to: t.to, tries: (Number(old?.tries) || 0) + 1, at: today, made: today };
     });
+    if (memMap.size > TR_MAX) [...memMap.keys()].slice(0, memMap.size - TR_MAX).forEach(k => memMap.delete(k));
   }
   const left = todo.filter(t => needsWork(store.map[t.key], today)).length;
-  store.retryAt = got && !left ? 0 : now + RETRY_MS;   // 실패했거나 남은 것이 있으면 잠시 쉬었다가 다시 해 본다
+  // 답이 아예 안 오거나 읽을 수 없는 답이면 쉬는 시간을 15분 → 30분 → … 최대 16시간으로 늘린다
+  store.fails = got ? 0 : Math.min((store.fails || 0) + 1, 6);
+  store.retryAt = got && !left ? 0 : now + RETRY_MS * 2 ** Math.max(0, store.fails - 1);
   memRetryAt = store.retryAt;
   try { await writeStore(env, store, used, now); } catch (error) { console.error('board event translations not saved:', error?.message || error); }
   return added;
@@ -162,10 +177,11 @@ export async function translateEvents(env, events, now = Date.now(), { fetchImpl
     const store = await readStore(env);
     const today = dayNo(now);
     const todo = [...wanted].filter(([k]) => needsWork(store.map[k], today)).map(([k, v]) => ({ key: k, ...v }));
+    if (inflight && Date.now() - inflightAt > INFLIGHT_STALE_MS) inflight = null;
     if (todo.length && env.ANTHROPIC_API_KEY && now >= Math.max(store.retryAt, memRetryAt) && !inflight) {
       const used = new Set(wanted.keys());
-      const job = fillMissing(env, store, todo, used, now, fetchImpl).finally(() => { inflight = null; });
-      inflight = job;
+      const job = fillMissing(env, store, todo, used, now, fetchImpl).finally(() => { if (inflight === job) inflight = null; });
+      inflight = job; inflightAt = Date.now();
       if (typeof defer === 'function') {
         const shown = attach(events, store);   // 지금 담겨 있는 번역만(새 번역은 job 이 끝난 뒤에 store 에 들어간다)
         defer(job.then(async added => { if (added && onAdded) await onAdded(list => attach(list, store)); }).catch(error => console.error('board event translate follow-up failed:', error?.message || error)));

@@ -251,34 +251,60 @@
   // 단추 글씨가 단추 밖으로 나가거나 … 으로 잘리지 않게: 넘치는 단추만 글씨를 줄이고, 그래도 넘치면 두 줄로 내려 더 줄인다.
   // 읽기와 쓰기를 단계별로 모아서 한다(단추마다 번갈아 재면 화면 계산이 수십 번 일어난다).
   var FIT_SEL = 'button, a.bd-btn, span.bd-name';
-  function overflowing(b) {
+  // 글씨 폭은 소수점까지 잰다 — "…" 은 0.1px 만 넘쳐도 붙기 때문에, 정수로 반올림된 scrollWidth 로는 놓친다
+  function textWidth(node) { var r = document.createRange(); r.selectNodeContents(node); return r.getBoundingClientRect().width; }
+  function innerWidth(e) {
+    var cs = getComputedStyle(e);
+    return e.getBoundingClientRect().width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - (parseFloat(cs.borderLeftWidth) || 0) - (parseFloat(cs.borderRightWidth) || 0);
+  }
+  // 넘치는 정도: 1 이하면 맞는다(글씨 폭 ÷ 들어갈 자리). 두 줄일 때는 줄 수가 넘치는지만 본다
+  function overflowRatio(b) {
+    var wrap = b.classList.contains('is-wrap'), worst = 0;
     var t = b.querySelector('.bd-name-text');
-    if (t && (t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight + 1)) return true;
-    if (b.scrollWidth > b.clientWidth + 1) return true;
+    if (t) {
+      if (t.scrollHeight > t.clientHeight + 1) return 2;
+      if (!wrap) worst = Math.max(worst, textWidth(t) / Math.max(1, innerWidth(t)));
+    }
+    if (b.scrollHeight > b.clientHeight + 1 && getComputedStyle(b).overflow !== 'visible') return 2;
+    if (!wrap) {
+      var room = innerWidth(b);
+      for (var n = b.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.textContent.trim()) worst = Math.max(worst, textWidth(n) / Math.max(1, room));
+    }
     var br = b.getBoundingClientRect();
     for (var i = 0; i < b.children.length; i++) {
       var r = b.children[i].getBoundingClientRect();
-      if (r.width && (r.right > br.right + 0.5 || r.left < br.left - 0.5 || r.bottom > br.bottom + 0.5 || r.top < br.top - 0.5)) return true;
+      if (!r.width) continue;
+      if (r.bottom > br.bottom + 0.5 || r.top < br.top - 0.5) return 2;
+      if (r.right > br.right + 0.05 || r.left < br.left - 0.05) worst = Math.max(worst, (br.width + Math.max(0, br.left - r.left) + Math.max(0, r.right - br.right)) / Math.max(1, br.width));
     }
-    return false;
+    return worst > 1.0005 ? worst : 0;
   }
+  function overflowing(b) { return overflowRatio(b) > 0; }
   function fitButtons(root) {
     if (!root) return;
     var list = [].slice.call(root.querySelectorAll(FIT_SEL));
     list.forEach(function (b) { if (b.style.fontSize || b.classList.contains('is-wrap')) { b.style.fontSize = ''; b.classList.remove('is-wrap'); } });
-    var bad = list.filter(function (b) { return b.offsetWidth > 0 && overflowing(b); }).map(function (b) {
-      var t = b.querySelector('.bd-name-text') || b;
-      var ratio = Math.min(t.clientWidth / (t.scrollWidth || 1), b.clientWidth / (b.scrollWidth || 1));
-      return { b: b, base: parseFloat(getComputedStyle(b).fontSize) || 16, ratio: ratio > 0 && ratio < 1 ? ratio : 0.9 };
-    });
+    var bad = [];
+    list.forEach(function (b) { if (b.offsetWidth > 0) { var over = overflowRatio(b); if (over) bad.push({ b: b, over: over }); } });
     if (!bad.length) return;
-    // 1단계: 한 줄 그대로 맞는 크기까지(원래의 78%보다 작게는 줄이지 않는다)
-    bad.forEach(function (x) { x.b.style.fontSize = Math.max(x.base * 0.78, x.base * x.ratio * 0.97).toFixed(2) + 'px'; });
+    bad.forEach(function (x) { x.base = parseFloat(getComputedStyle(x.b).fontSize) || 16; });
+    // 1단계: 한 줄 그대로 맞는 크기까지(원래의 78%보다 작게는 줄이지 않는다). 글자 사이 · 반올림 여유로 조금 더 줄인다
+    bad.forEach(function (x) { x.b.style.fontSize = Math.max(x.base * 0.78, x.base / x.over * 0.95).toFixed(2) + 'px'; });
     // 2~4단계: 두 줄로 내리고, 그래도 넘치면 조금씩 더 줄인다
     [0.86, 0.74, 0.64].forEach(function (scale, step) {
       bad = bad.filter(function (x) { return overflowing(x.b); });
       bad.forEach(function (x) { if (!step) x.b.classList.add('is-wrap'); x.b.style.fontSize = (x.base * scale).toFixed(2) + 'px'; });
     });
+  }
+  // 요일 머리칸("수 12/9 오늘" · "Wed 12/9 Today")이 칸보다 넓으면 촘촘한 보기처럼 세로로 쌓는다
+  function fitDays(grid) {
+    var days = [].slice.call(grid.querySelectorAll('.bd-day'));
+    days.forEach(function (d) { d.classList.remove('is-stack'); });
+    if (grid.classList.contains('is-dense')) return;
+    days.filter(function (d) {
+      var box = d.getBoundingClientRect(), cs = getComputedStyle(d), left = box.left + (parseFloat(cs.paddingLeft) || 0) - 0.05, right = box.right - (parseFloat(cs.paddingRight) || 0) + 0.05;
+      return [].some.call(d.children, function (k) { var r = k.getBoundingClientRect(); return r.width && (r.left < left || r.right > right); });
+    }).forEach(function (d) { d.classList.add('is-stack'); });
   }
   // 위아래 여백: 줄이 적어 자리가 남으면 넉넉하게, 줄이 많아 표가 밀릴 것 같으면(아침까지 열린 주 등) 여백을 줄여 한 화면에 담는다.
   // 한 번 줄이면 화면 크기가 바뀔 때까지 그대로 둔다 — 주를 바꾸거나 신청이 늘고 줄 때마다 머리줄 · 아랫줄이 위아래로 뛰지 않게.
@@ -286,6 +312,7 @@
   function refit() { if (board) { renderEvents(true); fitRoom(true); } if (modal) fitButtons($('modal')); if (!$('setup').hidden) fitButtons($('setup')); }
   function fitRoom(fresh) {
     var grid = $('grid'), sheet = grid.closest('.bd-sheet');
+    fitDays(grid);
     fitButtons(sheet);
     if (fresh) sheet.classList.remove('is-tight');
     if (grid.scrollHeight > grid.clientHeight + 6) sheet.classList.add('is-tight');
@@ -683,7 +710,7 @@
     // 관리 화면을 열어 둔 채 자리를 뜨면 닫고 로그인을 지운다
     if (!$('setup').hidden && idle > ADMIN_IDLE_MS) { if (setupMode === 'manage' && board) closeManage(); else if (adminToken) { if (key && key !== badKey) useKey(key); else { endAdmin(); $('setupLogin').hidden = false; } } }
     if (board && !modal && idle > WEEK_IDLE_MS && $('grid').scrollTop > 0) { $('grid').scrollTop = 0; fitGrid(); }
-    if (board && weekPicked && idle > WEEK_IDLE_MS) { weekPicked = false; var w = defaultWeek(); if (w !== week) { week = w; renderGrid(); } }
+    if (board && weekPicked && idle > WEEK_IDLE_MS) { weekPicked = false; var w = defaultWeek(); if (w !== week) { week = w; renderGrid(); } fitRoom(true); }   // 아무도 안 만질 때 여백도 다시 정한다
     // 하루 한 번, 새벽 4시대에 아무도 안 쓰고 있으면 새로고침해 오래 켜 둔 화면을 깨끗하게 한다
     if (!DEMO && !modal && Date.now() - startedAt > 20 * 3600000 && kst(Date.now()).h === 4 && idle > 10 * 60000) location.reload();
   }

@@ -95,6 +95,15 @@ export async function boardMembers(env, { fresh = false } = {}) {
   return list;
 }
 
+/** 응답 뒤에 받은 번역을 담아 둔 일정(board:events)에 붙이고 도장을 올린다 — 화면이 15초 안에 다시 읽어 번역을 보여 준다 */
+export async function refreshCachedEvents(env, today, withTranslations) {
+  const latest = await env.CAMP_KV.get(EVENTS_KV, 'json');
+  if (!latest || latest.today !== today || !Array.isArray(latest.events)) return false;
+  await env.CAMP_KV.put(EVENTS_KV, JSON.stringify({ today, events: withTranslations(latest.events) }), { expirationTtl: EVENTS_SECONDS });
+  await bumpBoardRev(env);
+  return true;
+}
+
 /** 다가오는 일정(30일 안, 12개까지) — 구글 캘린더를 매번 부르지 않게 5분 동안 담아 둔다. 캘린더가 연결되지 않았거나 못 읽으면 null */
 export async function boardEvents(env, today, now = Date.now(), { defer } = {}) {
   const cached = await env.CAMP_KV.get(EVENTS_KV, 'json');
@@ -104,12 +113,7 @@ export async function boardEvents(env, today, now = Date.now(), { defer } = {}) 
   catch (error) { console.error('board events failed:', error?.message || error); }
   // 제목 · 장소를 한↔영으로 옮겨 붙인다(글마다 한 번만 번역해 담아 둔다 — boardTranslate.js). 번역이 안 돼도 일정은 원문으로 나온다.
   // defer(waitUntil)가 있으면 새 번역을 기다리지 않는다 — 응답 뒤에 받아서 담아 둔 일정을 고치고 도장을 올려 화면이 곧 다시 읽게 한다
-  const onAdded = async withTranslations => {
-    const latest = await env.CAMP_KV.get(EVENTS_KV, 'json');
-    if (!latest || latest.today !== today || !Array.isArray(latest.events)) return;
-    await env.CAMP_KV.put(EVENTS_KV, JSON.stringify({ today, events: withTranslations(latest.events) }), { expirationTtl: EVENTS_SECONDS });
-    await bumpBoardRev(env);
-  };
+  const onAdded = withTranslations => refreshCachedEvents(env, today, withTranslations);
   if (events) events = await translateEvents(env, events, now, { defer, onAdded });
   if (events) await env.CAMP_KV.put(EVENTS_KV, JSON.stringify({ today, events }), { expirationTtl: EVENTS_SECONDS });
   return events;

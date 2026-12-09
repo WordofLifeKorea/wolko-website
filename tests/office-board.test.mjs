@@ -394,12 +394,15 @@ test('대시보드 단추: 글씨가 넘치면 줄이고, 그래도 넘치면 �
   const js = await readFile(new URL('../public/board.js', import.meta.url), 'utf8');
   const css = await readFile(new URL('../public/board.css', import.meta.url), 'utf8');
   assert.match(js, /var FIT_SEL = 'button, a\.bd-btn, span\.bd-name';/);
-  assert.match(js, /function fitRoom\(fresh\) \{\n    var grid = \$\('grid'\), sheet = grid\.closest\('\.bd-sheet'\);\n    fitButtons\(sheet\);/, '표를 그릴 때마다 머리줄 · 표 · 아랫줄 단추를 맞춘다');
+  assert.match(js, /function fitRoom\(fresh\) \{\n    var grid = \$\('grid'\), sheet = grid\.closest\('\.bd-sheet'\);\n    fitDays\(grid\);\n    fitButtons\(sheet\);/, '표를 그릴 때마다 머리줄 · 표 · 아랫줄 단추를 맞춘다');
   assert.match(js, /function refreshModal\(\) \{ fillModal\(\); if \(modal\) fitButtons\(\$\('modal'\)\); \}/);
   assert.match(js, /fitButtons\(box\);/, '알림 띠의 되돌리기 단추');
   assert.match(js, /fitButtons\(\$\('setup'\)\);\n  \}/, '처음 설정 화면');
   assert.match(js, /document\.fonts\.ready\.then\(refit\)/, '글꼴이 늦게 들어오면 다시 맞춘다');
   assert.match(js, /window\.addEventListener\('resize', refit\);/);
   assert.match(css, /button\.is-wrap, a\.is-wrap, span\.is-wrap \{ white-space: normal;/, '두 줄 규칙이 단추별 nowrap 을 이긴다');
+  assert.match(js, /function textWidth\(node\) \{ var r = document\.createRange\(\);/, '… 은 소수점 아래만 넘쳐도 붙으므로 글씨 폭을 소수점까지 잰다');
+  assert.match(css, /\.bd-grid\.is-dense \.bd-day, \.bd-day\.is-stack \{ flex-direction: column;/, '오늘 요일 칸이 넘치면 세로로 쌓는다');
+  assert.match(js, /fitRoom\(true\); \}   \/\/ 아무도 안 만질 때 여백도 다시 정한다/);
   assert.match(css, /\.bd-name\.is-wrap \.bd-name-text \{ display: -webkit-box;[^}]*-webkit-line-clamp: 2;/);
 });
