@@ -63,7 +63,7 @@ test('이벤트 관리에서 직접 추가할 때도 소속 교회 · 섬기는 
   assert.equal(body.rsvp.role, '교회학교 선생님');
 });
 
-test('초대장: 봄 꽃잎 · 흔들리는 벚꽃 가지 · 교회 칸 · 확정 전 검색 제외', async () => {
+test('초대장: 봄 꽃잎 · 흔들리는 벚꽃나무 두 그루 · 교회 칸 · 확정 전 검색 제외', async () => {
   const page = await read('src/pages/rsvp/spring.astro');
   assert.match(page, /id: 'spring-companion'/);
   assert.match(page, /<main class="sp">/);
@@ -71,7 +71,8 @@ test('초대장: 봄 꽃잎 · 흔들리는 벚꽃 가지 · 교회 칸 · 확�
   assert.match(page, /id="invChurch"/);
   assert.match(page, /id="invRole"/);
   assert.match(page, /class="sp-petals"/, '화면 전체에 흩날리는 꽃잎');
-  assert.match(page, /sp-branch sp-branch--\$\{side\}/, '위쪽 두 모서리의 벚꽃 가지');
+  assert.match(page, /sp-tree sp-tree--\$\{t\.side\}/, '아래 양쪽 모서리에서 자라는 벚꽃나무');
+  assert.match(page, /TREE_SPECS = \{\n  l: \{[\s\S]*?\n  r: \{/, '두 나무는 모양을 따로 정한다');
   assert.match(page, /@keyframes sp-sway/, '가지가 살랑 흔들린다');
   assert.match(page, /prefers-reduced-motion: reduce\)[\s\S]*?\.sp-petals \{ display:none; \}/, '움직임 줄이기에서는 꽃잎을 끈다');
   assert.match(page, /평택/);
