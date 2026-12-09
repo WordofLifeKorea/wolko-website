@@ -1,0 +1,637 @@
+/* 사무실 공용 대시보드(/dashboard) — 터치 모니터에 늘 켜 두는 화면.
+   · 15초마다 서버에 "바뀐 게 있나"만 묻고(도장 rev), 바뀌었을 때만 통째로 다시 받는다. 5분마다 한 번은 도장과 상관없이 다시 받는다.
+   · 빈 칸을 누르고 이름을 고르면 신청, 이름을 누르면 취소. 포탈과 같은 데이터라 포탈·알림 문자와 그대로 이어진다.
+   · 열쇠는 주소 뒤(#k=…)로 받거나, 관리자가 이 기기에서 한 번 켜면 기기에 저장된다. 서버에는 X-Board-Key 머리말로만 보낸다.
+   · 미리보기: ?demo (예시 데이터, 서버 안 씀) · ?season=spring|summer|autumn|winter · ?weather=clear|partly|cloudy|fog|rain|snow|storm · ?sky=17:30 */
+(function () {
+  'use strict';
+  var VERSION = '1.0.0';   // functions/lib/officeBoard.js 의 BOARD_VERSION 과 같은 값 — 서버 값이 달라지면 화면이 스스로 새로고침한다
+  var $ = function (id) { return document.getElementById(id); };
+  var qs = new URLSearchParams(location.search);
+  var DEMO = qs.has('demo');
+  var KEY_STORE = 'wolko-board-key', LANG_STORE = 'wolko-board-lang', USED_STORE = 'wolko-board-used';
+  var POLL_MS = 15000, NIGHT_POLL_MS = 60000, FULL_MS = 5 * 60000, SETTLE_MS = 40000;
+  var MODAL_IDLE_MS = 45000, WEEK_IDLE_MS = 90000, EVENT_PAGE_MS = 9000;
+  var K_SLOTS = ['am_prep', 'am_clean', 'lunch_prep', 'lunch_clean', 'dinner_prep', 'dinner_clean'], D_SLOTS = ['pickup', 'dropoff'];
+  var DAY = 86400000;
+
+  var I18N = {
+    ko: {
+      doc: 'WOLKO 대시보드', title: '신청표', thisWeek: '이번 주', nextWeek: '다음 주', lang: 'English', full: '전체 화면', fullOff: '전체 화면 끄기', admin: '관리',
+      kitchen: '주방 보조', drive: '차량 운행', today: '오늘', closed: '닫힘', add: '신청', spots: function (n) { return n + '자리'; },
+      am_prep: '아침 준비', am_clean: '아침 클린업', lunch_prep: '점심 준비', lunch_clean: '점심 클린업', dinner_prep: '저녁 준비', dinner_clean: '저녁 클린업', pickup: '오전 픽업', dropoff: '드롭오프',
+      mealAt: function (t) { return t + ' 식사'; }, meal: { am: '아침', lunch: '점심', dinner: '저녁' }, prep: '준비', clean: '클린업',
+      days: ['일', '월', '화', '수', '목', '금', '토'],
+      dateLong: function (p) { return (p.mo) + '월 ' + p.d + '일 ' + this.days[p.wd] + '요일'; },
+      am: '오전', pm: '오후',
+      wx: { clear: '맑음', partly: '구름 조금', cloudy: '흐림', fog: '안개', rain: '비', snow: '눈', storm: '천둥번개' },
+      hi: '최고', lo: '최저', rain: '비 올 확률', feels: '체감',
+      events: '다가오는 일정', noEvents: '30일 안에 잡힌 일정이 없어요.', eventsOff: '캘린더를 불러오지 못했어요.', allDay: '종일', inDays: function (n) { return n === 0 ? '오늘' : n === 1 ? '내일' : n + '일 뒤'; }, ongoing: '진행 중',
+      hint: '빈 칸을 누르고 이름을 고르면 신청돼요. 이름을 누르면 취소할 수 있어요.',
+      synced: function (t) { return t + ' 확인'; }, offline: '연결이 끊겼어요. 다시 시도하고 있어요.', demo: '예시 화면 — 실제 신청표가 아니에요',
+      emptyWeek: '이 주에는 열린 칸이 없어요.',
+      pickTitle: function (when, what) { return when + ' ' + what; }, pickSub: '이름을 누르면 바로 신청돼요.', often: '자주 신청하는 이름', everyone: '평택센터 멤버', close: '닫기', noMembers: '이름 목록을 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.',
+      cancelTitle: function (name) { return name + ' 님 신청을 취소할까요?'; }, cancelDo: '신청 취소하기', cancelKeep: '그대로 두기',
+      added: function (name, what) { return name + ' 님, ' + what + ' 신청했어요.'; }, noPhone: '포탈에 휴대폰 번호가 없어서 알림은 가지 않아요.', removed: function (name) { return name + ' 님 신청을 취소했어요.'; }, undo: '되돌리기',
+      err: { closed: '닫힌 칸이에요.', full: '방금 정원이 찼어요.', dup: '이미 신청한 칸이에요.', taken: function (n) { return (n || '다른 분') + ' 님이 먼저 신청했어요.'; }, past: '지난 날짜는 바꿀 수 없어요.', range: '화면에 보이는 두 주 안에서만 신청할 수 있어요.', member: '이름 목록이 바뀌었어요. 다시 골라 주세요.', race: '다른 분과 동시에 눌렀어요. 다시 눌러 주세요.', net: '연결이 불안정해요. 다시 눌러 주세요.' },
+      setupFirst: '이 기기를 월코 대시보드로 켜기', setupFirstText: '이 화면은 전용 열쇠로만 열려요. 포탈 관리자 계정으로 한 번 로그인하면 이 기기에 열쇠가 저장되고, 그다음부터는 로그인 없이 켜집니다.',
+      setupRevoked: '열쇠가 바뀌었어요', setupRevokedText: '관리자가 열쇠를 새로 만들어서 이 기기의 연결이 끊겼어요. 포탈 관리자 계정으로 다시 켜 주세요.',
+      setupManage: '대시보드 관리', setupManageText: '포탈 관리자 계정으로 로그인하면 열쇠와 최근 기록을 볼 수 있어요.',
+      email: '포탈 이메일', pw: '비밀번호', login: '로그인', loginFail: '로그인하지 못했어요.', adminOnly: '포탈 관리자 계정만 켤 수 있어요.',
+      use: '이 기기를 대시보드로 쓰기', rotate: '열쇠 새로 만들기', rotateConfirm: '열쇠를 새로 만들면 지금 켜져 있는 다른 대시보드 화면은 모두 끊겨요. 새로 만들까요?', off: '이 기기에서 대시보드 끄기',
+      link: '다른 기기에서 열 주소', logTitle: '화면에서 넣고 뺀 최근 기록', logAdd: '신청', logRemove: '취소', back: '대시보드로 돌아가기', demoLink: '예시 화면 보기',
+    },
+    en: {
+      doc: 'WOLKO Dashboard', title: 'Sign-up sheet', thisWeek: 'This week', nextWeek: 'Next week', lang: '한국어', full: 'Full screen', fullOff: 'Exit full screen', admin: 'Manage',
+      kitchen: 'Kitchen duty', drive: 'Rides', today: 'Today', closed: 'Closed', add: 'Sign up', spots: function (n) { return n + (n === 1 ? ' spot' : ' spots'); },
+      am_prep: 'Breakfast prep', am_clean: 'Breakfast clean-up', lunch_prep: 'Lunch prep', lunch_clean: 'Lunch clean-up', dinner_prep: 'Dinner prep', dinner_clean: 'Dinner clean-up', pickup: 'Morning pick-up', dropoff: 'Drop-off',
+      mealAt: function (t) { return 'Meal ' + t; }, meal: { am: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' }, prep: 'Prep', clean: 'Clean-up',
+      days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], daysLong: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+      months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+      dateLong: function (p) { return this.daysLong[p.wd] + ', ' + this.months[p.mo - 1] + ' ' + p.d; },
+      am: 'AM', pm: 'PM',
+      wx: { clear: 'Clear', partly: 'Partly cloudy', cloudy: 'Cloudy', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Thunderstorm' },
+      hi: 'High', lo: 'Low', rain: 'Rain chance', feels: 'Feels like',
+      events: 'Coming up', noEvents: 'Nothing on the calendar in the next 30 days.', eventsOff: 'Could not load the calendar.', allDay: 'All day', inDays: function (n) { return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : 'In ' + n + ' days'; }, ongoing: 'Now',
+      hint: 'Tap an open spot and pick your name to sign up. Tap a name to cancel.',
+      synced: function (t) { return 'Checked ' + t; }, offline: 'Connection lost. Trying again.', demo: 'Sample screen — not the real sheet',
+      emptyWeek: 'No open spots this week.',
+      pickTitle: function (when, what) { return what + ', ' + when; }, pickSub: 'Tap your name to sign up right away.', often: 'Often signs up', everyone: 'Pyeongtaek Center members', close: 'Close', noMembers: 'Could not load the name list. Try again in a moment.',
+      cancelTitle: function (name) { return 'Cancel ' + name + '’s sign-up?'; }, cancelDo: 'Cancel sign-up', cancelKeep: 'Keep it',
+      added: function (name, what) { return name + ' signed up for ' + what + '.'; }, noPhone: 'No mobile number on the portal account, so no reminder will be sent.', removed: function (name) { return name + '’s sign-up was cancelled.'; }, undo: 'Undo',
+      err: { closed: 'This spot is closed.', full: 'This spot just filled up.', dup: 'Already signed up for this spot.', taken: function (n) { return (n || 'Someone') + ' signed up first.'; }, past: 'Past dates cannot be changed.', range: 'Sign-ups are open for the two weeks on screen.', member: 'The name list changed. Please pick again.', race: 'Someone tapped at the same moment. Please tap again.', net: 'The connection is unstable. Please tap again.' },
+      setupFirst: 'Turn this device into the WOLKO dashboard', setupFirstText: 'This screen opens only with its own key. Log in once with a portal admin account and the key is saved on this device. After that it opens without logging in.',
+      setupRevoked: 'The key was changed', setupRevokedText: 'An admin made a new key, so this device was disconnected. Turn it on again with a portal admin account.',
+      setupManage: 'Manage the dashboard', setupManageText: 'Log in with a portal admin account to see the key and recent activity.',
+      email: 'Portal email', pw: 'Password', login: 'Log in', loginFail: 'Could not log in.', adminOnly: 'Only portal admin accounts can turn this on.',
+      use: 'Use this device as the dashboard', rotate: 'Make a new key', rotateConfirm: 'A new key disconnects every other dashboard screen that is on right now. Make a new key?', off: 'Turn the dashboard off on this device',
+      link: 'Address for another device', logTitle: 'Recent sign-ups and cancellations from the screen', logAdd: 'Signed up', logRemove: 'Cancelled', back: 'Back to the dashboard', demoLink: 'See a sample screen',
+    },
+  };
+  var lang = (function () { try { return localStorage.getItem(LANG_STORE) === 'en' ? 'en' : 'ko'; } catch (e) { return 'ko'; } })();
+  function t(k) { var v = I18N[lang][k]; if (v === undefined) v = I18N.ko[k]; if (typeof v !== 'function') return v; return v.apply(I18N[lang], Array.prototype.slice.call(arguments, 1)); }
+
+  /* ── 시간(한국 시간) ── */
+  function nowMs() { return window.WolkoSkyTime ? window.WolkoSkyTime.nowMs() : Date.now(); }
+  function kst(ms) { var d = new Date(ms + 9 * 3600000); return { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), wd: d.getUTCDay(), h: d.getUTCHours(), mi: d.getUTCMinutes(), s: d.getUTCSeconds() }; }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function ymd(p) { return p.y + '-' + pad(p.mo) + '-' + pad(p.d); }
+  function parseYmd(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN; }
+  function addDays(s, n) { return new Date(parseYmd(s) + n * DAY).toISOString().slice(0, 10); }
+  function weekdayOf(s) { return new Date(parseYmd(s)).getUTCDay(); }
+  function md(s) { var m = /^\d{4}-(\d{2})-(\d{2})/.exec(s); return (+m[1]) + '/' + (+m[2]); }
+  function todayStr() { return ymd(kst(nowMs())); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined && text !== null) e.textContent = text; return e; }
+
+  /* ── 상태 ── */
+  var board = null, rev = '', week = 0, weekPicked = false, seenKeys = null;
+  var key = '', lastFull = 0, lastOk = 0, offline = false, pollTimer = 0, settleTimer = 0, polling = false;
+  var lastTouch = Date.now(), startedAt = Date.now(), dayNow = todayStr();
+  var modal = null;   // { type: 'pick' | 'cancel', kind, date, slot, person? }
+
+  /* ── 열쇠 ── */
+  function loadKey() {
+    var m = /[#&]k=([a-z0-9]{24,})/.exec(location.hash || '');
+    if (m) {
+      try { localStorage.setItem(KEY_STORE, m[1]); } catch (e) {}
+      key = m[1];
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}   // 주소창 · 방문 기록에 열쇠가 남지 않게
+      return;
+    }
+    try { key = localStorage.getItem(KEY_STORE) || ''; } catch (e) { key = ''; }
+  }
+  function saveKey(k) { key = k || ''; try { if (key) localStorage.setItem(KEY_STORE, key); else localStorage.removeItem(KEY_STORE); } catch (e) {} }
+
+  /* ── 서버 ── */
+  function api(method, path, body) {
+    return fetch(path, { method: method, cache: 'no-store', headers: Object.assign({ 'X-Board-Key': key }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined })
+      .then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { return { status: res.status, ok: res.ok, data: data }; }); });
+  }
+  function isNight() { var h = kst(Date.now()).h; return h >= 23 || h < 6; }
+  function schedule(ms) { clearTimeout(pollTimer); pollTimer = setTimeout(function () { poll(false); }, ms === undefined ? (isNight() ? NIGHT_POLL_MS : POLL_MS) : ms); }
+
+  function poll(force) {
+    if (DEMO || !key) return Promise.resolve();
+    if (polling) { if (force) setTimeout(function () { poll(true); }, 400); return Promise.resolve(); }
+    polling = true;
+    var full = force || !board || Date.now() - lastFull > FULL_MS;
+    return api('GET', '/api/board/state' + (full || !rev ? '' : '?rev=' + encodeURIComponent(rev))).then(function (r) {
+      polling = false;
+      if (r.status === 401) { stopBoard(); showSetup(board ? 'revoked' : 'first'); return; }
+      if (!r.ok) throw new Error('state ' + r.status);
+      offline = false; lastOk = Date.now();
+      if (r.data.version && r.data.version !== VERSION) return reloadFor(r.data.version);
+      if (r.data.same) { paintSync(); schedule(); return; }
+      var changed = !!rev && r.data.rev !== rev;
+      rev = r.data.rev || ''; lastFull = Date.now();
+      apply(r.data);
+      // 다른 지역에서 쓴 값이 늦게 보이는 경우를 대비해, 바뀐 직후에는 조금 뒤에 한 번 더 통째로 읽는다
+      if (changed) { clearTimeout(settleTimer); settleTimer = setTimeout(function () { poll(true); }, SETTLE_MS); }
+      schedule();
+    }).catch(function () {
+      polling = false; offline = true; paintSync(); schedule();
+    });
+  }
+  function reloadFor(version) {
+    var flag = 'wolko-board-reloaded';
+    try { if (sessionStorage.getItem(flag) === version) { paintSync(); schedule(); return; } sessionStorage.setItem(flag, version); } catch (e) {}
+    location.reload();
+  }
+
+  /* ── 화면에 올릴 날(서버의 visibleDays 와 같은 규칙) ── */
+  function weekDays(w) { return board.days.slice(w * 7, w * 7 + 7); }
+  function visibleDays(days) {
+    var k = Object.keys(board.kitchen.cells), d = board.drive.cells;
+    return days.filter(function (date) {
+      return k.some(function (id) { return id.indexOf(date + ':') === 0; }) || Object.keys(d).some(function (id) { return id.indexOf(date + ':') === 0 && (!d[id].closed || d[id].person); });
+    });
+  }
+  /** 이번 주에 남은 날이 없으면(주말) 다음 주를 먼저 보여 준다 */
+  function defaultWeek() {
+    var vis = visibleDays(weekDays(0));
+    return vis.some(function (d) { return d >= board.today; }) ? 0 : 1;
+  }
+
+  function apply(data) {
+    var firstTime = !board;
+    board = data;
+    if (firstTime || !weekPicked) week = defaultWeek();
+    $('setup').hidden = true; $('board').hidden = false;
+    if (window.BoardSky) window.BoardSky.setWeather(forcedWeather() || data.weather || { kind: 'clear' });
+    renderGrid(); renderWeather(); renderEvents(true); paintSync();
+    if (modal) refreshModal();
+  }
+
+  /* ── 신청표 ── */
+  function slotLabel(slot) { return t(slot); }
+  function cellKeysOf() {
+    var keys = {};
+    Object.keys(board.kitchen.cells).forEach(function (id) { board.kitchen.cells[id].people.forEach(function (p) { keys['k:' + id + ':' + p.id] = 1; }); });
+    Object.keys(board.drive.cells).forEach(function (id) { var p = board.drive.cells[id].person; if (p) keys['d:' + id + ':' + p.id] = 1; });
+    return keys;
+  }
+  function renderGrid() {
+    var grid = $('grid');
+    var days = weekDays(week), vis = visibleDays(days);
+    var keysNow = cellKeysOf(), fresh = seenKeys ? function (k) { return !seenKeys[k]; } : function () { return false; };
+    $('tabThis').classList.toggle('is-on', week === 0); $('tabNext').classList.toggle('is-on', week === 1);
+    $('tabThis').setAttribute('aria-selected', week === 0); $('tabNext').setAttribute('aria-selected', week === 1);
+    $('tabThis').textContent = t('thisWeek') + ' ' + md(board.days[0]) + '–' + md(board.days[6]);
+    $('tabNext').textContent = t('nextWeek') + ' ' + md(board.days[7]) + '–' + md(board.days[13]);
+    grid.textContent = '';
+    if (!vis.length) { grid.className = 'bd-grid is-empty'; grid.appendChild(el('p', 'bd-empty', t('emptyWeek'))); seenKeys = keysNow; return; }
+    grid.className = 'bd-grid';
+    grid.style.setProperty('--cols', vis.length);
+
+    var kRows = K_SLOTS.filter(function (slot) { return vis.some(function (d) { return board.kitchen.cells[d + ':' + slot]; }); });
+    // 줄마다 자리를 직접 정한다(grid-row) — 끼니(아침 · 점심 · 저녁)와 차량을 색 띠로 묶어 한눈에 구분되게.
+    var rows = [], rowNo = 0;
+    function put(node, row, col, rowEnd, colEnd) { node.style.gridRow = row + (rowEnd ? ' / ' + rowEnd : ''); node.style.gridColumn = col + (colEnd ? ' / ' + colEnd : ''); grid.appendChild(node); return node; }
+    function addRow(size) { rows.push(size); return ++rowNo; }
+    function head(text, cls) { var h = el('div', 'bd-sec ' + cls); var h2 = el('h2'); h2.appendChild(el('span', 'bd-sec-tag', text)); h.appendChild(h2); put(h, addRow('auto'), 1, 0, -1); }
+    function band(group, from, to) { var b = el('div', 'bd-band'); b.dataset.group = group; b.setAttribute('aria-hidden', 'true'); grid.insertBefore(b, grid.firstChild); b.style.gridRow = from + ' / ' + (to + 1); b.style.gridColumn = '1 / -1'; }
+
+    // 요일 줄
+    var r0 = addRow('auto');
+    vis.forEach(function (date, i) {
+      var c = el('div', 'bd-day' + (date === board.today ? ' is-today' : '') + (date < board.today ? ' is-past' : ''));
+      c.appendChild(el('span', 'bd-day-name', t('days')[weekdayOf(date)]));
+      c.appendChild(el('span', 'bd-day-date', md(date)));
+      if (date === board.today) c.appendChild(el('span', 'bd-day-today', t('today')));
+      put(c, r0, i + 3);
+    });
+
+    if (kRows.length) {
+      head(t('kitchen'), 'is-kitchen');
+      var firstBand = true;
+      ['am', 'lunch', 'dinner'].forEach(function (meal) {
+        var slots = kRows.filter(function (slot) { return slot.indexOf(meal + '_') === 0; });
+        if (!slots.length) return;
+        if (!firstBand) addRow('0.5rem');   // 끼니 사이 틈
+        firstBand = false;
+        var first = rowNo + 1;
+        slots.forEach(function (slot) {
+          var r = addRow('minmax(0, ' + rowWeight(vis, slot) + 'fr)');
+          var lab = el('div', 'bd-row-label'); lab.dataset.group = meal;
+          lab.appendChild(el('strong', '', t(/_prep$/.test(slot) ? 'prep' : 'clean')));
+          put(lab, r, 2);
+          vis.forEach(function (date, i) { put(kitchenCell(date, slot, fresh), r, i + 3).dataset.group = meal; });
+        });
+        var ml = el('div', 'bd-meal'); ml.dataset.group = meal;
+        ml.appendChild(el('strong', '', t('meal')[meal]));
+        var at = board.kitchen.meals && board.kitchen.meals[meal];
+        if (at) ml.appendChild(el('span', '', t('mealAt', at.replace(/^0/, ''))));
+        put(ml, first, 1, rowNo + 1);
+        band(meal, first, rowNo);
+      });
+    }
+    head(t('drive'), 'is-drive');
+    var dFirst = rowNo + 1;
+    D_SLOTS.forEach(function (slot) {
+      var r = addRow('minmax(0, 0.9fr)');
+      var lab = el('div', 'bd-row-label is-wide'); lab.dataset.group = 'drive'; lab.appendChild(el('strong', '', slotLabel(slot)));
+      put(lab, r, 1, 0, 3);
+      vis.forEach(function (date, i) { put(driveCell(date, slot, fresh), r, i + 3).dataset.group = 'drive'; });
+    });
+    band('drive', dFirst, rowNo);
+    grid.style.gridTemplateRows = rows.join(' ');
+    seenKeys = keysNow;
+  }
+  // 한 칸에 들어가는 이름표 + 신청 단추 수가 가장 많은 날에 맞춰 줄 높이를 정한다(클린업 4명까지)
+  function rowWeight(vis, slot) {
+    var most = 1;
+    vis.forEach(function (date) {
+      var cell = board.kitchen.cells[date + ':' + slot]; if (!cell) return;
+      var n = cell.people.length + (!cell.closed && date >= board.today && cell.people.length < cell.cap ? 1 : 0);
+      if (n > most) most = n;
+    });
+    return (0.3 + most * 0.55).toFixed(2);
+  }
+  function cellBase(date, extra) { return el('div', 'bd-cell' + (date === board.today ? ' is-today' : '') + (date < board.today ? ' is-past' : '') + (extra || '')); }
+  function nameTag(kind, date, slot, person, isNew) {
+    var past = date < board.today;
+    var b = el(past ? 'span' : 'button', 'bd-name' + (isNew ? ' is-new' : ''));
+    b.appendChild(el('span', 'bd-name-text', person.name));   // 긴 이름은 끝을 … 으로 줄인다
+    if (!past) { b.type = 'button'; b.addEventListener('click', function () { openCancel(kind, date, slot, person); }); }
+    return b;
+  }
+  function addButton(kind, date, slot, left) {
+    var b = el('button', 'bd-add'); b.type = 'button';
+    b.appendChild(el('span', 'bd-add-plus', '+'));
+    b.appendChild(el('span', '', t('add')));
+    if (left > 1) b.appendChild(el('small', '', t('spots', left)));
+    b.addEventListener('click', function () { openPicker(kind, date, slot); });
+    return b;
+  }
+  function kitchenCell(date, slot, fresh) {
+    var cell = board.kitchen.cells[date + ':' + slot];
+    if (!cell) { var c0 = cellBase(date, ' is-closed'); c0.appendChild(el('span', 'bd-closed', t('closed'))); return c0; }
+    var c = cellBase(date, cell.people.length >= cell.cap ? ' is-full' : '');
+    cell.people.forEach(function (p) { c.appendChild(nameTag('kitchen', date, slot, p, fresh('k:' + date + ':' + slot + ':' + p.id))); });
+    if (!cell.closed && date >= board.today && cell.people.length < cell.cap) c.appendChild(addButton('kitchen', date, slot, cell.cap - cell.people.length));
+    return c;
+  }
+  function driveCell(date, slot, fresh) {
+    var cell = board.drive.cells[date + ':' + slot];
+    if (!cell || (cell.closed && !cell.person)) { var c0 = cellBase(date, ' is-closed'); c0.appendChild(el('span', 'bd-closed', t('closed'))); return c0; }
+    var c = cellBase(date, cell.person ? ' is-full' : '');
+    if (cell.person) c.appendChild(nameTag('drive', date, slot, cell.person, fresh('d:' + date + ':' + slot + ':' + cell.person.id)));
+    else if (date >= board.today) c.appendChild(addButton('drive', date, slot, 1));
+    return c;
+  }
+
+  /* ── 시계 ── */
+  var shownClock = '';
+  function tick() {
+    var p = kst(nowMs());
+    var h12 = p.h % 12 || 12, text = h12 + ':' + pad(p.mi);
+    if (text !== shownClock) {
+      var box = $('clockDigits'), old = shownClock;
+      box.textContent = '';
+      // 자릿수가 바뀌면(9:59 → 10:00) 모두 새로, 아니면 바뀐 숫자만 굴러 들어온다
+      for (var i = 0; i < text.length; i++) {
+        var ch = text[i], isNew = old.length !== text.length || old[i] !== ch;
+        var s = el('span', ch === ':' ? 'bd-colon' : 'bd-digit' + (isNew && old ? ' is-in' : ''), ch);
+        box.appendChild(s);
+      }
+      shownClock = text;
+      $('clockAmpm').textContent = p.h < 12 ? t('am') : t('pm');
+      $('dateText').textContent = t('dateLong', p);
+    }
+    $('clockSec').textContent = pad(p.s);
+    var today = ymd(p);
+    if (today !== dayNow) { dayNow = today; applySeason(); if (DEMO) { board = demoBoard(); apply(board); } else poll(true); }
+  }
+
+  /* ── 날씨 · 계절 ── */
+  function forcedWeather() { var k = qs.get('weather'); return k && I18N.ko.wx[k] ? { kind: k } : null; }
+  function seasonNow() {
+    var s = qs.get('season'); if (['spring', 'summer', 'autumn', 'winter'].indexOf(s) >= 0) return s;
+    var m = kst(nowMs()).mo; return m >= 3 && m <= 5 ? 'spring' : m >= 6 && m <= 8 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
+  }
+  function applySeason() { var s = seasonNow(); document.body.dataset.season = s; if (window.BoardSky) window.BoardSky.setSeason(s); }
+  function renderWeather() {
+    var w = board && board.weather, forced = forcedWeather();
+    if (!w && !forced) { $('wx').hidden = true; return; }
+    $('wx').hidden = false;
+    var kind = (forced && forced.kind) || w.kind;
+    $('wxTemp').textContent = w && w.temp !== null && w.temp !== undefined ? w.temp + '°' : '';
+    $('wxKind').textContent = t('wx')[kind] || '';
+    var more = $('wxMore'); more.textContent = '';
+    function bit(label, value) { if (value === null || value === undefined) return; var s = el('span'); s.appendChild(document.createTextNode(label + ' ')); s.appendChild(el('b', '', value)); more.appendChild(s); }
+    if (w) { bit(t('hi'), w.hi === null || w.hi === undefined ? null : w.hi + '°'); bit(t('lo'), w.lo === null || w.lo === undefined ? null : w.lo + '°'); bit(t('rain'), w.rain === null || w.rain === undefined ? null : w.rain + '%'); }
+  }
+
+  /* ── 다가오는 일정 — 네 개씩 넘기며 보여 준다 ── */
+  var eventPage = 0, eventTimer = 0, eventSig = '';
+  function eventDate(v) { return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ymd(kst(Date.parse(v))); }
+  function eventTime(v) { var p = kst(Date.parse(v)); var h = p.h % 12 || 12; return lang === 'ko' ? (p.h < 12 ? '오전 ' : '오후 ') + h + (p.mi ? ':' + pad(p.mi) : '시') : h + (p.mi ? ':' + pad(p.mi) : '') + (p.h < 12 ? ' AM' : ' PM'); }
+  // 한 번에 몇 개 보일지 — 시계 아래 남는 높이에 맞춘다(2~4개). 세로 화면은 3개.
+  function perPage() {
+    if (window.matchMedia('(max-aspect-ratio: 1/1)').matches) return 3;
+    var sky = $('sky'), now = sky.querySelector('.bd-now'), rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    var free = sky.clientHeight - (now ? now.offsetTop + now.offsetHeight : 0) - 9.2 * rem;
+    return Math.max(2, Math.min(4, Math.floor(free / (3.3 * rem))));
+  }
+  function renderEvents(reset) {
+    var list = $('eventsList'), events = board && board.events;
+    // 15초마다 다시 받아도 일정이 그대로면 건드리지 않는다 — 넘기던 쪽이 처음으로 돌아가거나 깜빡이지 않게
+    var sig = lang + '|' + (board ? board.today : '') + '|' + perPage() + '|' + JSON.stringify(events || null);
+    if (reset && sig === eventSig && list.firstChild) return;
+    eventSig = sig;
+    $('eventsTitle').textContent = t('events');
+    clearTimeout(eventTimer);
+    list.textContent = '';
+    $('eventsPage').textContent = '';
+    if (!events || !events.length) { list.appendChild(el('li', 'bd-event is-note', events ? t('noEvents') : t('eventsOff'))); return; }
+    var per = perPage(), pages = Math.ceil(events.length / per);
+    if (reset || eventPage >= pages) eventPage = 0;
+    events.slice(eventPage * per, eventPage * per + per).forEach(function (e, i) {
+      var start = eventDate(e.start), endDay = e.allDay ? addDays(eventDate(e.end), -1) : eventDate(e.end || e.start);
+      var days = Math.round((parseYmd(start) - parseYmd(board.today)) / DAY);
+      var li = el('li', 'bd-event' + (days <= 0 ? ' is-today' : ''));
+      li.style.animationDelay = (i * 70) + 'ms';
+      var when = el('div', 'bd-event-when');
+      when.appendChild(el('strong', '', days < 0 ? t('ongoing') : t('inDays', days)));
+      when.appendChild(el('span', '', md(start) + ' ' + t('days')[weekdayOf(start)] + (endDay > start ? ' – ' + md(endDay) : '')));
+      var what = el('div', 'bd-event-what');
+      what.appendChild(el('strong', '', e.title));
+      var meta = [e.allDay ? (endDay > start ? '' : t('allDay')) : eventTime(e.start), e.location, e.cal ? (lang === 'ko' ? e.cal.ko : e.cal.en) : ''].filter(Boolean);
+      if (meta.length) {
+        var m = el('span', 'bd-event-meta');
+        if (e.cal && /^#[0-9a-fA-F]{6}$/.test(e.cal.color || '')) { var dot = el('i', 'bd-cal-dot'); dot.style.background = e.cal.color; m.appendChild(dot); }
+        meta.forEach(function (text) { m.appendChild(el('span', '', text)); });
+        what.appendChild(m);
+      }
+      li.appendChild(when); li.appendChild(what); list.appendChild(li);
+    });
+    if (pages > 1) {
+      $('eventsPage').textContent = (eventPage + 1) + ' / ' + pages;
+      eventTimer = setTimeout(function () { eventPage = (eventPage + 1) % pages; renderEvents(false); }, EVENT_PAGE_MS);
+    }
+  }
+
+  /* ── 아래 줄: 동기화 상태 ── */
+  function paintSync() {
+    var s = $('sync');
+    if (DEMO) { s.textContent = t('demo'); s.className = 'bd-sync is-demo'; return; }
+    if (offline) { s.textContent = t('offline'); s.className = 'bd-sync is-off'; return; }
+    var p = kst(lastOk || Date.now());
+    s.textContent = t('synced', pad(p.h) + ':' + pad(p.mi) + ':' + pad(p.s)); s.className = 'bd-sync';
+  }
+
+  /* ── 알림 띠 ── */
+  var toastTimer = 0;
+  function toast(text, action) {
+    var box = $('toast'); box.textContent = ''; box.hidden = false;
+    box.appendChild(el('span', '', text));
+    if (action) { var b = el('button', 'bd-btn', action.label); b.type = 'button'; b.addEventListener('click', function () { box.hidden = true; action.run(); }); box.appendChild(b); }
+    box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { box.hidden = true; }, action ? 8000 : 4500);
+  }
+  function errText(data) { var e = t('err'), v = e[data && data.code]; if (!v) return (data && data.error) || e.net; return typeof v === 'function' ? v(data.name) : v; }
+
+  /* ── 이름 고르기 · 취소 ── */
+  function whenText(date) { return md(date) + ' (' + t('days')[weekdayOf(date)] + ')'; }
+  function used() { try { return JSON.parse(localStorage.getItem(USED_STORE) || '{}') || {}; } catch (e) { return {}; } }
+  function countUse(id) { var u = used(); u[id] = (u[id] || 0) + 1; try { localStorage.setItem(USED_STORE, JSON.stringify(u)); } catch (e) {} }
+  function peopleIn(kind, date, slot) {
+    if (kind === 'kitchen') { var c = board.kitchen.cells[date + ':' + slot]; return c ? c.people : []; }
+    var d = board.drive.cells[date + ':' + slot]; return d && d.person ? [d.person] : [];
+  }
+  function canAdd(kind, date, slot) {
+    if (date < board.today) return false;
+    if (kind === 'kitchen') { var c = board.kitchen.cells[date + ':' + slot]; return !!c && !c.closed && c.people.length < c.cap; }
+    var d = board.drive.cells[date + ':' + slot]; return !!d && !d.closed && !d.person;
+  }
+  function openModal(m) { modal = m; lastTouch = Date.now(); $('modal').hidden = false; $('modalClose').textContent = t('close'); refreshModal(); }
+  function closeModal() { modal = null; $('modal').hidden = true; }
+  function openPicker(kind, date, slot) { openModal({ type: 'pick', kind: kind, date: date, slot: slot }); }
+  function openCancel(kind, date, slot, person) { openModal({ type: 'cancel', kind: kind, date: date, slot: slot, person: person }); }
+  function refreshModal() {
+    if (!modal || !board) return;
+    var body = $('modalBody'); body.textContent = '';
+    var what = slotLabel(modal.slot), when = whenText(modal.date);
+    var card = $('modal').querySelector('.bd-modal-card');
+    card.dataset.group = modal.kind === 'drive' ? 'drive' : modal.slot.split('_')[0];   // 표와 같은 색으로 — 어느 칸인지 헷갈리지 않게
+    $('modalKind').textContent = t(modal.kind === 'drive' ? 'drive' : 'kitchen');
+    $('modalKind').className = 'bd-sec-tag ' + (modal.kind === 'drive' ? 'is-drive' : 'is-kitchen');
+    if (modal.type === 'cancel') {
+      if (!peopleIn(modal.kind, modal.date, modal.slot).some(function (p) { return p.id === modal.person.id; })) { closeModal(); return; }   // 다른 곳에서 이미 취소됨
+      $('modalTitle').textContent = t('cancelTitle', modal.person.name);
+      $('modalSub').textContent = t('pickTitle', when, what);
+      var row = el('div', 'bd-confirm');
+      var yes = el('button', 'bd-btn bd-btn-main', t('cancelDo')); yes.type = 'button';
+      var no = el('button', 'bd-btn', t('cancelKeep')); no.type = 'button';
+      yes.addEventListener('click', function () { var m = modal; closeModal(); cancelSignup(m.kind, m.date, m.slot, m.person, true); });
+      no.addEventListener('click', closeModal);
+      row.appendChild(yes); row.appendChild(no); body.appendChild(row);
+      return;
+    }
+    if (!canAdd(modal.kind, modal.date, modal.slot)) { closeModal(); return; }   // 그 사이 찼거나 닫힘
+    $('modalTitle').textContent = t('pickTitle', when, what);
+    $('modalSub').textContent = t('pickSub');
+    var members = board.members || [];
+    if (!members.length) { body.appendChild(el('p', 'bd-modal-note', t('noMembers'))); return; }
+    var taken = {}; peopleIn(modal.kind, modal.date, modal.slot).forEach(function (p) { taken[p.id] = 1; });
+    var u = used();
+    var often = members.filter(function (m) { return (u[m.id] || 0) >= 2 && !taken[m.id]; }).sort(function (a, b) { return u[b.id] - u[a.id]; }).slice(0, 6);
+    function group(title, list) {
+      body.appendChild(el('h3', 'bd-pick-title', title));
+      var wrap = el('div', 'bd-pick');
+      list.forEach(function (m) {
+        var b = el('button', 'bd-pick-name', m.name); b.type = 'button'; b.disabled = !!taken[m.id];
+        b.addEventListener('click', function () { var cur = modal; if (!cur) return; body.querySelectorAll('button').forEach(function (x) { x.disabled = true; }); b.classList.add('is-busy'); signUp(cur.kind, cur.date, cur.slot, m); });
+        wrap.appendChild(b);
+      });
+      body.appendChild(wrap);
+    }
+    if (often.length && members.length > 8) group(t('often'), often);
+    group(t('everyone'), members);
+  }
+
+  function signUp(kind, date, slot, member) {
+    var what = whenText(date) + ' ' + slotLabel(slot);
+    var done = function (r) {
+      closeModal();
+      if (r.ok) {
+        countUse(member.id);
+        toast(t('added', member.name, what) + (r.data.noPhone ? ' ' + t('noPhone') : ''), { label: t('undo'), run: function () { cancelSignup(kind, date, slot, member, true); } });
+      } else toast(errText(r.data));
+      return DEMO ? null : poll(true);
+    };
+    if (DEMO) { return done(demoAdd(kind, date, slot, member)); }
+    return api('POST', '/api/board/signup', { kind: kind, date: date, slot: slot, member: member.id }).then(done).catch(function () { closeModal(); toast(t('err').net); });
+  }
+  function cancelSignup(kind, date, slot, person, announce) {
+    var done = function (r) { if (r.ok) { if (announce) toast(t('removed', person.name)); } else toast(errText(r.data)); return DEMO ? null : poll(true); };
+    if (DEMO) return done(demoRemove(kind, date, slot, person));
+    return api('DELETE', '/api/board/signup?' + new URLSearchParams({ kind: kind, date: date, slot: slot, member: person.id })).then(done).catch(function () { toast(t('err').net); });
+  }
+
+  /* ── 예시 화면(?demo) — 서버를 쓰지 않고 이 탭 안에서만 바뀐다 ── */
+  function demoBoard() {
+    var today = todayStr(), wd = weekdayOf(addDays(today, 1));
+    var monday = addDays(today, 1 - ((wd + 6) % 7));           // 새 주는 일요일에 올라온다(포탈과 같은 규칙)
+    var days = []; for (var i = 0; i < 14; i++) days.push(addDays(monday, i));
+    var names = ['김하늘', '이도윤', '박서연', 'Grace Lee', '최민준', 'Daniel Park', '정유나', '한지호', 'Sarah Kim', '오세훈', '윤아름', 'Joshua Choi', '강다은', '임재현', 'Hannah Jung', '송예준'];
+    var members = names.map(function (n, i) { return { id: 'demo' + pad(i) + '0000000000', name: n }; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ko'); });
+    var pick = function (n) { return members[n % members.length]; };
+    var kc = {}, dc = {}, n = 0;
+    days.forEach(function (d, idx) {
+      var w = weekdayOf(d), firstWeek = idx < 7;
+      if (w >= 2 && w <= 5) {
+        ['lunch_prep', 'lunch_clean', 'dinner_prep', 'dinner_clean'].forEach(function (slot) {
+          if (w === 5 && slot.indexOf('dinner') === 0) return;
+          var cap = /_prep$/.test(slot) ? 1 : 2, people = [];
+          var fill = firstWeek ? (slot === 'lunch_clean' ? 2 : (n % 3 === 0 ? 0 : 1)) : (n % 5 === 0 ? 1 : 0);
+          for (var j = 0; j < Math.min(cap, fill); j++) people.push(pick(n * 3 + j + w));
+          kc[d + ':' + slot] = { people: people, cap: cap, closed: false }; n++;
+        });
+        D_SLOTS.forEach(function (slot, j) { dc[d + ':' + slot] = { person: firstWeek && (w + j) % 3 !== 0 ? pick(w * 2 + j + 5) : null, closed: false }; });
+      }
+    });
+    var ev = function (offset, title, opts) { var d = addDays(today, offset); return Object.assign({ title: title, allDay: true, start: d, end: addDays(d, 1), location: '' }, opts || {}); };
+    return {
+      version: VERSION, today: today, days: days, rev: 'demo',
+      kitchen: { meals: { am: '09:00', lunch: '12:30', dinner: '17:00' }, cells: kc }, drive: { cells: dc },
+      weather: { kind: 'partly', isDay: true, temp: 3, feels: 0, hi: 6, lo: -4, rain: 20, wind: 9 },
+      events: [
+        ev(0, '스태프 기도 모임', { allDay: false, start: today + 'T09:00:00+09:00', end: today + 'T09:40:00+09:00', location: '채플' }),
+        ev(2, '겨울 캠프 준비 미팅', { allDay: false, start: addDays(today, 2) + 'T14:00:00+09:00', end: addDays(today, 2) + 'T15:30:00+09:00', location: '2층 회의실' }),
+        ev(4, '학교 사역 방문', { cal: { ko: 'School Ministry', en: 'School Ministry', color: '#0b8043' } }),
+        ev(7, '월코 윈터 캠프', { end: addDays(today, 10) }),
+        ev(12, '센터 대청소'),
+        ev(16, '선교사 리트릿', { end: addDays(today, 18), location: '제주' }),
+      ],
+      members: members,
+    };
+  }
+  function demoAdd(kind, date, slot, member) {
+    var p = { id: member.id, name: member.name };
+    if (kind === 'kitchen') { var c = board.kitchen.cells[date + ':' + slot]; if (!c || c.people.length >= c.cap) return { ok: false, data: { code: 'full' } }; c.people.push(p); }
+    else { var d = board.drive.cells[date + ':' + slot]; if (!d || d.person) return { ok: false, data: { code: 'taken', name: d && d.person && d.person.name } }; d.person = p; }
+    renderGrid(); return { ok: true, data: {} };
+  }
+  function demoRemove(kind, date, slot, person) {
+    if (kind === 'kitchen') { var c = board.kitchen.cells[date + ':' + slot]; if (c) c.people = c.people.filter(function (p) { return p.id !== person.id; }); }
+    else { var d = board.drive.cells[date + ':' + slot]; if (d && d.person && d.person.id === person.id) d.person = null; }
+    renderGrid(); return { ok: true, data: {} };
+  }
+
+  /* ── 처음 켜기 · 관리 ── */
+  var adminToken = '', setupMode = 'first';
+  function portalFetch(method, path, body) {
+    return fetch(path, { method: method, cache: 'no-store', headers: Object.assign({ Authorization: 'Bearer ' + adminToken }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined })
+      .then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { return { status: res.status, ok: res.ok, data: data }; }); });
+  }
+  function stopBoard() { clearTimeout(pollTimer); clearTimeout(settleTimer); closeModal(); }
+  function showSetup(mode) {
+    setupMode = mode;
+    $('setup').hidden = false;
+    if (mode !== 'manage') $('board').hidden = true;
+    paintSetup();
+    $('setupError').textContent = '';
+    $('setupAdmin').hidden = true; $('setupLogin').hidden = true;
+    if (!adminToken) { try { adminToken = sessionStorage.getItem('wolko-hub-token') || ''; } catch (e) {} }
+    if (adminToken) loadAdmin(true); else $('setupLogin').hidden = false;
+  }
+  function paintSetup() {
+    var cap = setupMode.charAt(0).toUpperCase() + setupMode.slice(1);
+    $('setupTitle').textContent = t('setup' + cap); $('setupText').textContent = t('setup' + cap + 'Text');
+    $('setupEmailLabel').textContent = t('email'); $('setupPwLabel').textContent = t('pw'); $('setupLoginBtn').textContent = t('login');
+    $('setupUse').textContent = t('use'); $('setupRotate').textContent = t('rotate'); $('setupOff').textContent = t('off');
+    $('setupLogTitle').textContent = t('logTitle'); $('setupBack').textContent = t('back'); $('setupDemo').textContent = t('demoLink');
+    $('setupBack').hidden = !(setupMode === 'manage' && board);
+    $('setupDemo').hidden = setupMode === 'manage';
+    $('setupOff').hidden = !key;
+  }
+  function loadAdmin(quiet) {
+    return portalFetch('GET', '/api/board/key').then(function (r) {
+      if (r.status === 401 || r.status === 403) {
+        adminToken = '';
+        $('setupAdmin').hidden = true; $('setupLogin').hidden = false;
+        if (!quiet || r.status === 403) $('setupError').textContent = r.status === 403 ? t('adminOnly') : t('loginFail');
+        return;
+      }
+      if (!r.ok) throw new Error('key');
+      $('setupLogin').hidden = true; $('setupAdmin').hidden = false; $('setupError').textContent = '';
+      $('setupAdmin').dataset.key = r.data.key || '';
+      var link = $('setupLink'); link.hidden = !r.data.key; link.textContent = '';
+      if (r.data.key) { link.appendChild(el('span', '', t('link'))); link.appendChild(el('code', '', location.origin + location.pathname + '#k=' + r.data.key)); }
+      var log = $('setupLog'); log.textContent = '';
+      var entries = (r.data.log || []).slice(0, 12);
+      $('setupLogTitle').hidden = !entries.length;
+      entries.forEach(function (x) {
+        var p = kst(Date.parse(x.at));
+        log.appendChild(el('li', '', p.mo + '/' + p.d + ' ' + pad(p.h) + ':' + pad(p.mi) + '  ' + x.name + '  ' + (x.act === 'add' ? t('logAdd') : t('logRemove')) + '  ' + md(x.date) + ' ' + t(x.slot)));
+      });
+    }).catch(function () { $('setupError').textContent = t('err').net; });
+  }
+  function useKey(k) { saveKey(k); rev = ''; board = null; weekPicked = false; seenKeys = null; $('setup').hidden = true; poll(true); }
+  function wireSetup() {
+    $('setupLogin').addEventListener('submit', function (e) {
+      e.preventDefault(); $('setupError').textContent = '';
+      fetch('/api/hub/account-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: $('setupEmail').value.trim(), password: $('setupPw').value }) })
+        .then(function (res) { return res.json().catch(function () { return {}; }).then(function (d) { return { ok: res.ok, data: d }; }); })
+        .then(function (r) { if (!r.ok || !r.data.hubToken) { $('setupError').textContent = r.data.error || t('loginFail'); return; } adminToken = r.data.hubToken; $('setupPw').value = ''; return loadAdmin(false); })
+        .catch(function () { $('setupError').textContent = t('err').net; });
+    });
+    $('setupUse').addEventListener('click', function () {
+      var k = $('setupAdmin').dataset.key;
+      if (k) { useKey(k); return; }
+      portalFetch('POST', '/api/board/key', {}).then(function (r) { if (r.ok && r.data.key) useKey(r.data.key); else $('setupError').textContent = r.data.error || t('err').net; }).catch(function () { $('setupError').textContent = t('err').net; });
+    });
+    $('setupRotate').addEventListener('click', function () {
+      if (!window.confirm(t('rotateConfirm'))) return;
+      portalFetch('POST', '/api/board/key', {}).then(function (r) { if (r.ok && r.data.key) { saveKey(r.data.key); return loadAdmin(false); } $('setupError').textContent = r.data.error || t('err').net; }).catch(function () { $('setupError').textContent = t('err').net; });
+    });
+    $('setupOff').addEventListener('click', function () { saveKey(''); stopBoard(); board = null; rev = ''; showSetup('first'); });
+    $('setupBack').addEventListener('click', function () { $('setup').hidden = true; });
+    $('adminBtn').addEventListener('click', function () { if (DEMO) { location.href = location.pathname; return; } showSetup('manage'); });
+  }
+
+  /* ── 글자(언어) ── */
+  function paintStatic() {
+    document.documentElement.lang = lang; document.title = t('doc');
+    $('sheetTitle').textContent = t('title'); $('langBtn').textContent = t('lang'); $('adminBtn').textContent = t('admin'); $('hint').textContent = t('hint');
+    $('fullBtn').textContent = document.fullscreenElement ? t('fullOff') : t('full');
+    shownClock = ''; tick();
+    if (!$('setup').hidden) paintSetup();
+    if (board) { renderGrid(); renderWeather(); renderEvents(false); paintSync(); if (modal) { $('modalClose').textContent = t('close'); refreshModal(); } }
+  }
+
+  /* ── 켜 두기: 화면 꺼짐 방지 · 전체 화면 · 가만히 두면 원래대로 ── */
+  var wake = null;
+  function keepAwake() { if (!navigator.wakeLock || document.hidden) return; navigator.wakeLock.request('screen').then(function (w) { wake = w; }).catch(function () {}); }
+  function housekeeping() {
+    var idle = Date.now() - lastTouch;
+    if (modal && idle > MODAL_IDLE_MS) closeModal();
+    if (board && weekPicked && idle > WEEK_IDLE_MS) { weekPicked = false; var w = defaultWeek(); if (w !== week) { week = w; renderGrid(); } }
+    // 하루 한 번, 새벽 4시대에 아무도 안 쓰고 있으면 새로고침해 오래 켜 둔 화면을 깨끗하게 한다
+    if (!DEMO && !modal && Date.now() - startedAt > 20 * 3600000 && kst(Date.now()).h === 4 && idle > 10 * 60000) location.reload();
+  }
+
+  function init() {
+    loadKey(); applySeason(); wireSetup();
+    $('langBtn').addEventListener('click', function () { lang = lang === 'ko' ? 'en' : 'ko'; try { localStorage.setItem(LANG_STORE, lang); } catch (e) {} paintStatic(); });
+    if (!document.documentElement.requestFullscreen) $('fullBtn').hidden = true;
+    $('fullBtn').addEventListener('click', function () { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {}); });
+    document.addEventListener('fullscreenchange', function () { $('fullBtn').textContent = document.fullscreenElement ? t('fullOff') : t('full'); });
+    [$('tabThis'), $('tabNext')].forEach(function (b) { b.addEventListener('click', function () { week = +b.dataset.week; weekPicked = true; renderGrid(); }); });
+    $('modalClose').addEventListener('click', closeModal);
+    $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal) closeModal(); });
+    document.addEventListener('pointerdown', function () { lastTouch = Date.now(); }, true);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { keepAwake(); poll(true); } });
+    window.addEventListener('online', function () { poll(true); });
+    window.addEventListener('resize', function () { if (board) renderEvents(true); });
+    paintStatic();
+    setInterval(tick, 1000); setInterval(housekeeping, 5000);
+    keepAwake();
+    if (DEMO) { apply(demoBoard()); return; }
+    if (!key) { showSetup('first'); return; }
+    poll(true);
+  }
+  init();
+})();

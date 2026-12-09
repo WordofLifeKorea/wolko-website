@@ -13,6 +13,7 @@ import { workCampus } from '../../lib/campus.js';
 import { pickName } from '../../lib/expenses.js';
 import { MAX_AHEAD_DAYS, SLOTS, closedKey, driveSession, shownName, isDefaultClosedDay, isSlotClosed, parseDate, periodFor, periodStartsOf, rollingWindow, shiftPeriod, slotKey, todayKst } from '../../lib/carDrive.js';
 import { normalizePhone } from '../../lib/phone.js';
+import { bumpBoardRev } from '../../lib/boardRev.js';   // 사무실 공용 대시보드가 바로 따라오도록 — 신청이 바뀔 때마다 올린다
 
 const H = { 'Cache-Control': 'no-store' };
 const fail = (error, status = 400) => Response.json({ error }, { status, headers: H });
@@ -64,6 +65,7 @@ export async function onRequestPost({ env, request }) {
   if (existing) return fail(existing.email === session.email ? '이미 신청한 칸입니다.' : `${shownName(existing)} 님이 먼저 신청했습니다.`, 409);
   const record = { date, slot, email: session.email, name: session.name, phone: isValidPhone(phone) ? phone : '', at: new Date().toISOString() };
   await env.CAMP_KV.put(key, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 120 });
+  await bumpBoardRev(env);
   // 동시에 두 명이 눌렀다면 나중에 쓴 쪽이 이긴다 — 다시 읽어 내 것이 아니면 알려준다
   const check = await env.CAMP_KV.get(key, 'json');
   if (check && check.email !== session.email) return fail(`${shownName(check)} 님이 먼저 신청했습니다.`, 409);
@@ -82,6 +84,7 @@ export async function onRequestDelete({ env, request }) {
   if (existing.email !== session.email && !session.isAdmin) return fail('본인이 신청한 칸만 취소할 수 있습니다.', 403);
   if (date < todayKst() && !session.isAdmin) return fail('지난 날짜는 취소할 수 없습니다.', 409);
   await env.CAMP_KV.delete(key);
+  await bumpBoardRev(env);
   return Response.json({ ok: true }, { headers: H });
 }
 
@@ -110,6 +113,7 @@ export async function onRequestPut({ env, request }) {
     else delete map[id];
   }
   await env.CAMP_KV.put(key, JSON.stringify(map), { expirationTtl: 60 * 60 * 24 * 120 });
+  await bumpBoardRev(env);
   return Response.json({ ok: true, closed, cancelled }, { headers: H });
 }
 
@@ -127,7 +131,7 @@ export async function onRequestPatch({ env, request }) {
 
   // 배정 해제
   if (body?.email === null || body?.email === '') {
-    if (existing) await env.CAMP_KV.delete(key);
+    if (existing) { await env.CAMP_KV.delete(key); await bumpBoardRev(env); }
     return Response.json({ ok: true, assigned: null, removed: existing ? shownName(existing) : null }, { headers: H });
   }
 
@@ -149,5 +153,6 @@ export async function onRequestPatch({ env, request }) {
   const phone = normalizePhone(account?.phone || '');
   const record = { date, slot, email, name: pickName(email, account?.name), phone: isValidPhone(phone) ? phone : '', at: new Date().toISOString(), assignedBy: session.email };
   await env.CAMP_KV.put(key, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 120 });
+  await bumpBoardRev(env);
   return Response.json({ ok: true, assigned: { name: shownName(record) }, replaced: existing && existing.email !== email ? shownName(existing) : null, noPhone: !record.phone }, { headers: H });
 }

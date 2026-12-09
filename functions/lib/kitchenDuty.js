@@ -7,6 +7,7 @@
  * 닫힌 칸은 주방 관리자(Estelle)와 마스터가 열 수 있다.
  */
 import { driveSession, parseDate, weekdayOf } from './carDrive.js';
+import { bumpBoardRev } from './boardRev.js';
 
 export { MAX_AHEAD_DAYS, parseDate, periodFor, periodStartsOf, rollingWindow, shiftPeriod, todayKst, weekdayOf, shownName } from './carDrive.js';
 
@@ -38,11 +39,12 @@ export async function readDay(env, date) {
   const day = await env.CAMP_KV.get(dayKey(date), 'json');
   return day && typeof day === 'object' ? day : {};
 }
-/** 비어 있는 칸은 지우고, 하루 전체가 비면 키를 삭제한다 */
+/** 비어 있는 칸은 지우고, 하루 전체가 비면 키를 삭제한다. 사무실 공용 대시보드가 바로 따라오도록 바뀜 도장도 올린다 */
 export async function writeDay(env, date, day) {
   const clean = Object.fromEntries(Object.entries(day).filter(([s, people]) => SLOTS.includes(s) && Array.isArray(people) && people.length));
   if (Object.keys(clean).length) await env.CAMP_KV.put(dayKey(date), JSON.stringify(clean), { expirationTtl: TTL });
   else await env.CAMP_KV.delete(dayKey(date));
+  await bumpBoardRev(env);
 }
 
 /** 그 칸이 기본으로 열려 있는지 — 화·수·목은 점심+저녁, 금요일은 점심만. 아침 칸과 나머지 요일은 닫힘 */

@@ -101,8 +101,8 @@ export async function carToday(env, today) {
   };
 }
 
-/** 오늘부터 14일 안의 일정 몇 개 — 캘린더가 연결되지 않았으면 null */
-export async function upcomingEvents(env, today, limit = 5, campus = 'wolko') {
+/** 오늘부터 14일(days) 안의 일정 몇 개 — 캘린더가 연결되지 않았으면 null */
+export async function upcomingEvents(env, today, limit = 5, campus = 'wolko', days = 14) {
   // 제주 캘린더는 나중에 따로 연결한다 — GOOGLE_JEJU_STAFF_CALENDAR_ID 가 생기기 전에는 제주 소속에게 일정 칸을 보이지 않는다
   const jeju = normalizeCampus(campus) === 'jeju';
   const calendarId = jeju ? env.GOOGLE_JEJU_STAFF_CALENDAR_ID : env.GOOGLE_STAFF_CALENDAR_ID;
@@ -112,7 +112,7 @@ export async function upcomingEvents(env, today, limit = 5, campus = 'wolko') {
     mainCalendarId: calendarId,
     includeExtras: !jeju,
     timeMin: new Date(`${today}T00:00:00+09:00`).toISOString(),
-    timeMax: new Date(`${addDays(today, 14)}T23:59:59+09:00`).toISOString(),
+    timeMax: new Date(`${addDays(today, days)}T23:59:59+09:00`).toISOString(),
   });
   const cals = Object.fromEntries(extraCalendars(env).map(c => [c.key, c]));
   return events

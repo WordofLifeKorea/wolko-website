@@ -1,0 +1,137 @@
+---
+// 사무실 공용 대시보드 — 터치 모니터에 늘 켜 두는 화면. 로그인 없이 이 화면 전용 열쇠로만 열린다(주소 뒤 #k=… 또는 관리자가 이 기기에서 한 번 켜기).
+// 시계 · 날씨 · 다가오는 일정 · 주방 보조 · 차량 운행을 보여 주고, 화면에서 이름을 눌러 주방 보조와 차량 운행을 신청/취소한다.
+// 화면 동작은 public/board.js, 하늘은 public/board-sky.js, 모양은 public/board.css. 고치면 functions/lib/officeBoard.js 의 BOARD_VERSION 과 아래 ?v= 를 함께 올린다.
+---
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0e2233">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>WOLKO 대시보드</title>
+  <link rel="icon" type="image/png" href="/images/WOLKO Circle.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Montserrat:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/board.css?v=1">
+  <script is:inline src="/wolko-scroll-lock.js?v=1"></script>
+  <script is:inline src="/wolko-back-close.js?v=3"></script>
+</head>
+<body class="bd" data-season="winter" data-kind="clear">
+  <main class="bd-root" id="board" hidden>
+    <!-- 왼쪽: 창밖 하늘 — 지금 시각의 하늘색 · 오늘 날씨 · 계절이 그대로 보인다 -->
+    <section class="bd-sky" id="sky" aria-label="시계 · 날씨 · 다가오는 일정">
+      <div class="bd-sky-tint" id="skyTint"></div>
+      <div class="bd-stars" id="skyStars" aria-hidden="true"></div>
+      <div class="bd-orb" id="skyOrb" aria-hidden="true"></div>
+      <div class="bd-clouds" id="skyClouds" aria-hidden="true"></div>
+      <canvas class="bd-fx" id="skyFx" aria-hidden="true"></canvas>
+      <svg class="bd-land" viewBox="0 0 600 260" preserveAspectRatio="none" aria-hidden="true">
+        <path class="bd-land-far" d="M0 120 C70 84 130 96 190 112 C250 128 300 74 370 86 C440 98 500 128 600 92 L600 260 L0 260 Z"/>
+        <g class="bd-trees">
+          <path d="M96 118 l11 -30 l11 30 z M118 124 l9 -24 l9 24 z"/>
+          <path d="M452 108 l12 -32 l12 32 z M478 114 l9 -24 l9 24 z M500 118 l8 -20 l8 20 z"/>
+        </g>
+        <path class="bd-land-near" d="M0 170 C90 134 170 150 250 166 C340 184 420 140 510 150 C550 154 580 162 600 158 L600 260 L0 260 Z"/>
+      </svg>
+      <div class="bd-flash" id="skyFlash" aria-hidden="true"></div>
+
+      <div class="bd-now">
+        <p class="bd-date" id="dateText"></p>
+        <div class="bd-clock" id="clock" role="timer" aria-live="off">
+          <span class="bd-ampm" id="clockAmpm"></span>
+          <span class="bd-digits" id="clockDigits"></span>
+          <span class="bd-secs" id="clockSec"></span>
+        </div>
+        <div class="bd-wx" id="wx" hidden>
+          <span class="bd-wx-temp" id="wxTemp"></span>
+          <span class="bd-wx-text">
+            <strong id="wxKind"></strong>
+            <span id="wxMore"></span>
+          </span>
+        </div>
+      </div>
+
+      <div class="bd-events" id="events">
+        <h2 class="bd-events-title" id="eventsTitle"></h2>
+        <ol class="bd-events-list" id="eventsList"></ol>
+        <p class="bd-events-page" id="eventsPage" aria-hidden="true"></p>
+      </div>
+    </section>
+
+    <!-- 오른쪽: 신청표 — 주방 보조와 차량 운행이 같은 요일 줄을 나눠 쓴다 -->
+    <section class="bd-sheet" aria-label="주방 보조 · 차량 운행 신청표">
+      <header class="bd-bar">
+        <img class="bd-logo" src="/images/wolko-w-circle.svg" alt="" width="40" height="40">
+        <h1 class="bd-title" id="sheetTitle"></h1>
+        <div class="bd-tabs" role="tablist" id="weekTabs">
+          <button type="button" class="bd-tab" role="tab" id="tabThis" data-week="0"></button>
+          <button type="button" class="bd-tab" role="tab" id="tabNext" data-week="1"></button>
+        </div>
+        <div class="bd-tools">
+          <button type="button" class="bd-tool" id="langBtn"></button>
+          <button type="button" class="bd-tool" id="fullBtn"></button>
+        </div>
+      </header>
+      <div class="bd-grid" id="grid"></div>
+      <footer class="bd-foot">
+        <p class="bd-hint" id="hint"></p>
+        <p class="bd-sync" id="sync"></p>
+        <button type="button" class="bd-admin" id="adminBtn"></button>
+      </footer>
+    </section>
+  </main>
+
+  <!-- 이름 고르기 / 취소 확인 -->
+  <div class="bd-modal" id="modal" hidden>
+    <div class="bd-modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <header class="bd-modal-head">
+        <div>
+          <p class="bd-sec-tag" id="modalKind"></p>
+          <h2 class="bd-modal-title" id="modalTitle"></h2>
+          <p class="bd-modal-sub" id="modalSub"></p>
+        </div>
+        <button type="button" class="bd-btn" id="modalClose"></button>
+      </header>
+      <div class="bd-modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- 처음 켤 때 · 열쇠가 끊겼을 때 · 관리 -->
+  <div class="bd-setup" id="setup" hidden>
+    <div class="bd-setup-card">
+      <img src="/images/wolko-w-circle.svg" alt="" width="56" height="56">
+      <h1 id="setupTitle"></h1>
+      <p id="setupText"></p>
+      <form class="bd-setup-form" id="setupLogin" hidden>
+        <label><span id="setupEmailLabel"></span><input type="email" id="setupEmail" autocomplete="username" inputmode="email" required></label>
+        <label><span id="setupPwLabel"></span><input type="password" id="setupPw" autocomplete="current-password" required></label>
+        <button type="submit" class="bd-btn bd-btn-main" id="setupLoginBtn"></button>
+      </form>
+      <div class="bd-setup-admin" id="setupAdmin" hidden>
+        <button type="button" class="bd-btn bd-btn-main" id="setupUse"></button>
+        <button type="button" class="bd-btn" id="setupRotate"></button>
+        <button type="button" class="bd-btn" id="setupOff"></button>
+        <p class="bd-setup-link" id="setupLink" hidden></p>
+        <h2 id="setupLogTitle" hidden></h2>
+        <ol class="bd-setup-log" id="setupLog"></ol>
+      </div>
+      <p class="bd-setup-error" id="setupError" role="alert"></p>
+      <div class="bd-setup-row">
+        <button type="button" class="bd-btn" id="setupBack" hidden></button>
+        <a class="bd-btn" id="setupDemo" href="?demo"></a>
+      </div>
+    </div>
+  </div>
+
+  <div class="bd-toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script is:inline src="/hub-sky.js?v=6"></script>
+  <script is:inline src="/board-sky.js?v=1"></script>
+  <script is:inline src="/board.js?v=1"></script>
+</body>
+</html>

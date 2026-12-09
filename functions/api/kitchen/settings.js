@@ -5,6 +5,7 @@
  */
 import { kitchenSession } from '../../lib/kitchenDuty.js';
 import { DEFAULT_SETTINGS, SETTINGS_KEY, getSettings, normalizeSettings } from '../../lib/kitchenSettings.js';
+import { bumpBoardRev } from '../../lib/boardRev.js';
 
 const H = { 'Cache-Control': 'no-store' };
 const fail = (error, status = 400) => Response.json({ error }, { status, headers: H });
@@ -30,5 +31,6 @@ export async function onRequestPut({ env, request }) {
   const settings = normalizeSettings(body);
   if (!settings) return fail('식사 시간은 오전 7시~오후 9시 사이 30분 단위로, 기본 인원은 1~4명으로 정해 주세요.');
   await env.CAMP_KV.put(SETTINGS_KEY, JSON.stringify({ ...settings, updatedBy: g.session.email, updatedAt: new Date().toISOString() }));
+  await bumpBoardRev(env);
   return Response.json({ ok: true, settings }, { headers: H });
 }

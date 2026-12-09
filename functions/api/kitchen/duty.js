@@ -15,6 +15,7 @@ import { pickName } from '../../lib/expenses.js';
 import { MAX_AHEAD_DAYS, MAX_CAPACITY, MORNING_SLOTS, SLOTS, SLOT_TITLE, TTL, applyOpenState, capacityKey, capacityOf, defaultCapacityOf, maxCapacityOf, closedKey, isSlotClosed, isValidCapacity, kitchenSession, parseDate, periodFor, periodStartsOf, readDay, rollingWindow, shiftPeriod, shownName, todayKst, writeDay } from '../../lib/kitchenDuty.js';
 import { getSettings } from '../../lib/kitchenSettings.js';
 import { normalizePhone } from '../../lib/phone.js';
+import { bumpBoardRev } from '../../lib/boardRev.js';
 
 const H = { 'Cache-Control': 'no-store' };
 const fail = (error, status = 400) => Response.json({ error }, { status, headers: H });
@@ -119,6 +120,7 @@ export async function onRequestPut({ env, request }) {
     const map = (await env.CAMP_KV.get(key, 'json')) || {};
     if (wanted === null) delete map[`${date}:${slot}`]; else map[`${date}:${slot}`] = wanted;
     await env.CAMP_KV.put(key, JSON.stringify(map), { expirationTtl: TTL });
+    await bumpBoardRev(env);
     return Response.json({ ok: true, capacity: wanted }, { headers: H });
   }
 
@@ -134,7 +136,8 @@ export async function onRequestPut({ env, request }) {
     if (closed && day[s]?.length) { cancelled.push(...day[s].map(p => ({ slot: s, name: shownName(p) }))); delete day[s]; }
   }
   await env.CAMP_KV.put(key, JSON.stringify(map), { expirationTtl: TTL });
-  if (cancelled.length) await writeDay(env, date, day);
+  if (cancelled.length) await writeDay(env, date, day);   // writeDay 가 공용 대시보드의 바뀜 도장을 올린다
+  else await bumpBoardRev(env);
   return Response.json({ ok: true, closed, cancelled }, { headers: H });
 }
 
