@@ -49,8 +49,8 @@ test('한/영: 다른 언어 상자 · 자동 번역 표시 · 번역 중 · 첫
 });
 
 test('불러오는 버전 · 디자인 규칙 · 칸 제목 글꼴', () => {
-  assert.match(PAGE, /devotion-page\.css\?v=12/);
-  assert.match(PAGE, /devotion-page\.js\?v=14/);
+  assert.match(PAGE, /devotion-page\.css\?v=16/);
+  assert.match(PAGE, /devotion-page\.js\?v=18/);
   assert.doesNotMatch(CSS, /border-left\s*:/);
   assert.doesNotMatch(CSS, /inset/);
   assert.match(CSS, /@container/);
@@ -69,4 +69,107 @@ test('줄 바꿈: 괄호는 앞뒤 글자와 붙여 두고(U+2060), 한글은 �
   assert.match(js, /\(\/\^\\S\/\.test\(rest\) \? WJ : ''\)/, '「12/9(화)에」 — 굵은 날짜 뒤 글자도 붙인다');
   assert.match(js, /addEventListener\('copy'/, '복사할 때는 U+2060 을 뺀다');
   assert.match(CSS, /\.dv-wrap \.dv-body \{[^}]*word-break: keep-all;[^}]*text-wrap: pretty;/);
+});
+
+test('미팅 기록: 정한 것은 넓은 강조 칸, 일정은 「날짜 | 내용」 줄, 할 일 담당은 이름표', () => {
+  const src = /(var WD = [^\n]+\n\s*var WHEN_LEAD = new RegExp\([\s\S]+?'i'\);)/.exec(JS);
+  assert.ok(src, 'WHEN_LEAD 가 있어야 한다');
+  const WHEN = new Function(src[1] + ' return WHEN_LEAD;')();
+  for (const [line, d] of [['1/4–1/8 겨울 캠프 훈련', '1/4–1/8'], ['1/8–1/15(?) 필리핀 팀', '1/8–1/15(?)'], ['4/15(목) 봄날의 동행', '4/15(목)'],
+    ['8월 말 제주 수련회', '8월 말'], ['11/15–11/17 LCM 서밋', '11/15–11/17'], ['Late Aug All-staff retreat', 'Late Aug'], ['12/8: 성탄 파티', '12/8'],
+    ['12/9 (화) 캠프', '12/9 (화)'], ['12월 9일–12월 11일 캠프', '12월 9일–12월 11일'], ['12월 9–11일 캠프', '12월 9–11일'], ['8월 초순 수련회', '8월 초순'],
+    ['11/4(Thurs) Night of Thanks', '11/4(Thurs)'], ['End of Aug retreat', 'End of Aug'], ['Dec 9 party', 'Dec 9'], ['11/15(월)–11/17(수) LCM 서밋', '11/15(월)–11/17(수)']]) {
+    assert.equal(WHEN.exec(line)?.[1], d, line);
+  }
+  for (const line of ['유니티 캠프는 3교회입니다', '12명 확정', '1/4']) assert.equal(WHEN.exec(line), null, line);
+  assert.match(JS, /KEY_HEAD = \/\^\(\?:정한/);
+  assert.match(JS, /richNotes\(P\(p, 'meeting'\), false, true\)/);
+  assert.match(CSS, /\.dv-secs\.is-meeting \.dv-sec\.is-key, \.dv-secs\.is-meeting \.dv-sec\.is-timeline \{ grid-column: 1 \/ -1; \}/);
+  assert.match(CSS, /\.dv-tl li \{ display: grid;/);
+  assert.match(CSS, /\.dv-who \{/);
+  assert.doesNotMatch(CSS.slice(CSS.indexOf('미팅 기록: 한눈에')), /border-left|inset/);
+});
+
+test('넓은 PC 화면: 페이지 폭을 넓히고, 미팅 일정은 한 줄 전체에 두 단, 디보션은 한 폭으로 묶는다', () => {
+  const wide = CSS.slice(CSS.indexOf('넓은 PC 화면'));
+  assert.match(wide, /@media \(min-width: 1320px\) \{\s*\.dv-wrap \{ --wl-page-max: 1200px; \}\s*\.dv-part\.is-dev \{ max-width: 820px; \}/);
+  assert.match(wide, /\.dv-secs\.is-meeting \.dv-tl \{ display: block; columns: 2;/);
+  assert.doesNotMatch(wide, /is-timeline \{ grid-column: auto/, '일정은 넓은 화면에서도 한 줄 전체');
+  assert.match(JS, /dv-part is-dev/);
+});
+
+test('날짜마다 디보션 · 광고 · 기도제목 · 미팅을 따로 펼치는 칸으로 둔다(한 칸에 이어 붙이지 않는다)', () => {
+  assert.match(JS, /function groupCards\(g, q, def\)/);
+  assert.doesNotMatch(JS, /function groupCard\(/);
+  assert.match(JS, /<div class="dv-day" data-date="/, '같은 날 칸들은 한 묶음');
+  assert.match(JS, /<details class="dv-item is-' \+ kind \+ '" data-key="/, '칸마다 따로 펼친다');
+  assert.match(JS, /key = g\.date \+ '\|' \+ kind/, '펼침 상태는 날짜 + 종류로 기억');
+  assert.match(JS, /openIds\[k\] = d\.open \? 1 : 0/);
+  assert.doesNotMatch(JS, /openIds\[d\.dataset\.date\]/);
+  // 한 칸 안에 여러 종류를 쌓던 머리말과 구분선은 없다
+  assert.doesNotMatch(JS, /dv-label/);
+  assert.doesNotMatch(CSS, /\.dv-part \+ \.dv-part/);
+  assert.match(CSS, /\.dv-day \{ display: grid;/);
+  assert.match(CSS, /\.dv-kind \{/);
+  // 찾을 때는 찾는 말이 든 칸만 펼치고, 올린 뒤에는 방금 적은 칸을 펼친다
+  assert.match(JS, /function kindHay\(g, kind\)/);
+  assert.match(JS, /kindsWritten\.forEach\(function \(k\) \{ openIds\[shownDate \+ '\|' \+ k\] = 1; \}\)/);
+  // 수정 · 삭제 단추는 그 글이 보이는 칸마다
+  for (const part of ['postDevotion(p) + ownButtons(p)', 'postNotes(p) + ownButtons(p)', 'postMeeting(p, cardTitle) + ownButtons(p)']) assert.ok(JS.includes(part), part);
+});
+
+/** 날짜 칸을 만드는 부분까지 잘라 실행 — 화면(문서) 없이 목록 HTML 만 본다 */
+function loadCards(list, { lang = 'ko', filter = 'all', openIds = {} } = {}) {
+  const a = JS.indexOf('var I18N = {'), b = JS.indexOf('/* 날짜 칸 끝 */');
+  assert.ok(a >= 0 && b > a);
+  const api = new Function('L0', 'F0', 'O0', 'D0', JS.slice(a, b) + `
+    lang = L0; filter = F0; openIds = O0; data = { devotions: D0, total: D0.length };
+    return {
+      html: function (q) { shown = {}; var def = defaultKey(); return groupsOf(data.devotions).filter(function (g) { return kindsOf(g).length; }).map(function (g) { return groupCards(g, (q || '').toLowerCase(), def); }).join(''); },
+      delText: function (parts) { return t('delConfirmAll', parts); }
+    };`)(lang, filter, openIds, list);
+  const cards = q => [...api.html(q).matchAll(/<details class="dv-item is-(\w+)" data-key="([^"]+)"( open)?>/g)].map(m => m[2] + (m[3] ? '*' : ''));
+  return { ...api, cards };
+}
+const post = o => ({ kind: 'post', title: '', speaker: '', verseRef: '', verseText: '', body: '', notes: '', meeting: '', en: null, auto: null, canEdit: false, canDelete: false, ...o });
+const SAMPLE = [
+  post({ id: 'a', date: '2026-12-07', title: '어부', speaker: 'Zach', body: '- 요점', notes: '## 일정\n- 12/9 회의\n## 기도제목\n- Gracie', canEdit: true, canDelete: true }),
+  post({ id: 'b', date: '2026-12-07', title: '예산 회의', meeting: '## 정한 것\n- 포스터 인쇄' }),
+  post({ id: 'c', date: '2026-12-02', title: '감사', body: '- 범사에' }),
+  post({ id: 'd', date: '2026-11-25', notes: '## 광고\n- 대청소' }),
+];
+
+test('전체 목록: 날짜마다 종류별 칸이 따로 나오고, 처음에는 가장 최근 모임의 디보션만 펼친다', () => {
+  const v = loadCards(SAMPLE);
+  assert.deepEqual(v.cards(), ['2026-12-07|devotion*', '2026-12-07|notes', '2026-12-07|meeting', '2026-12-02|devotion', '2026-11-25|notes']);
+  const html = v.html();
+  assert.equal((html.match(/<div class="dv-day" data-date="2026-12-07">/g) || []).length, 1, '같은 날 칸들은 한 묶음');
+  assert.match(html, /data-key="2026-12-07\|notes"><summary><span class="dv-date">[^<]+<\/span><span class="dv-title">일정 · 기도제목<\/span><span class="dv-meta"><span class="dv-kind">광고 · 기도제목<\/span>/);
+  assert.match(html, /data-key="2026-12-07\|meeting"><summary><span class="dv-date">[^<]+<\/span><span class="dv-title">예산 회의<\/span>/);
+  // 수정 · 삭제 단추는 그 글이 보이는 칸마다(글 a 는 디보션 칸과 광고 · 기도제목 칸)
+  assert.equal((html.match(/data-edit="a"/g) || []).length, 2);
+});
+
+test('탭을 고르면 그 종류의 가장 최근 칸이 펼쳐지고, 직접 여닫은 칸은 그대로 둔다', () => {
+  assert.deepEqual(loadCards(SAMPLE, { filter: 'notes' }).cards(), ['2026-12-07|notes*', '2026-11-25|notes']);
+  assert.deepEqual(loadCards(SAMPLE, { filter: 'meeting' }).cards(), ['2026-12-07|meeting*']);
+  assert.deepEqual(loadCards(SAMPLE, { filter: 'devotion' }).cards(), ['2026-12-07|devotion*', '2026-12-02|devotion']);
+  // 직접 닫은 칸(0)은 닫힌 채로, 직접 연 칸(1)은 다른 탭에서도 열린 채로
+  assert.deepEqual(loadCards(SAMPLE, { openIds: { '2026-12-07|devotion': 0, '2026-11-25|notes': 1 } }).cards(),
+    ['2026-12-07|devotion', '2026-12-07|notes', '2026-12-07|meeting', '2026-12-02|devotion', '2026-11-25|notes*']);
+});
+
+test('찾기: 찾는 말이 든 칸만 펼친다(다른 글의 제목 때문에 엉뚱한 칸이 열리지 않는다)', () => {
+  const v = loadCards(SAMPLE);
+  const open = q => v.cards(q).filter(k => k.endsWith('*') && k.startsWith('2026-12-07'));
+  assert.deepEqual(open('회의'), ['2026-12-07|notes*', '2026-12-07|meeting*'], '「예산 회의」 미팅 제목이 디보션 칸을 열지 않는다');
+  assert.deepEqual(open('gracie'), ['2026-12-07|notes*']);
+  assert.deepEqual(open('어부'), ['2026-12-07|devotion*']);
+  assert.deepEqual(open('포스터'), ['2026-12-07|meeting*']);
+});
+
+test('삭제: 글 하나에 여러 종류가 함께 있으면 모두 지워진다고 알린다', () => {
+  assert.match(loadCards(SAMPLE).delText('디보션, 광고 · 기도제목'), /디보션, 광고 · 기도제목이 함께 들어 있어요\. 지우면 모두 지워져요/);
+  assert.match(loadCards(SAMPLE, { lang: 'en' }).delText('Devotion, Announcements · Prayer'), /Deleting removes all of them/);
+  assert.match(JS, /confirm\(parts\.length > 1 \? t\('delConfirmAll', parts\.join\(', '\)\) : t\('delConfirm'\)\)/);
 });

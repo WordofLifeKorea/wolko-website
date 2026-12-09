@@ -17,7 +17,7 @@
       hint: '디보션 내용 · 광고 · 기도제목 · 미팅 기록 중 하나는 적어 주세요. 미팅 기록은 「미팅」 탭에 따로 보이고 포탈 첫 화면에는 올라가지 않아요. "## 제목" 은 소제목, "- " 는 목록, "- [ ] " 는 할 일로 보여요. 확실하지 않은 이름 옆에는 (?) 를 붙여 주세요. 영어판은 맨 위를 EN 으로 바꾸고 적어요.',
       otherOnly: '영어로만 적힌 기록이에요.', trPendingNote: '번역 중이에요 — 잠시 뒤 다시 열어 보세요.', autoTr: '자동 번역',
       trHint: '한쪽 언어만 고치면 다른 언어는 저장할 때 자동으로 다시 번역돼요.', syncFailSave: '저장했어요. 다만 포탈 첫 화면 반영은 실패했어요.', syncFailDel: '지웠어요. 다만 포탈 첫 화면 반영은 실패했어요.',
-      post: '올리기', save: '저장', posting: '저장하는 중…', cancel: '취소', edit: '수정', del: '삭제', delConfirm: '이 모임 기록을 지울까요?',
+      post: '올리기', save: '저장', posting: '저장하는 중…', cancel: '취소', edit: '수정', del: '삭제', delConfirm: '이 모임 기록을 지울까요?', delConfirmAll: function (parts) { return '이 글에는 ' + parts + '이 함께 들어 있어요. 지우면 모두 지워져요.\n한 부분만 지우려면 「수정」에서 그 칸을 비워 주세요.\n\n모두 지울까요?'; },
       searchPh: '날짜 · 이름 · 말씀 · 내용으로 찾기', filterGroup: '거르기', fAll: '전체', tabDev: '디보션', tabNotes: '광고 · 기도제목', tabMeeting: '미팅', discard: '적던 내용이 지워져요. 닫을까요?',
       empty: '아직 올라온 모임 기록이 없어요.', noMatch: '조건에 맞는 모임 기록이 없어요.', needBody: '디보션 내용이나 광고 · 기도제목, 미팅 기록 중 하나를 적어 주세요.',
       sessionEnd: '로그인이 끝났어요. 다시 로그인해 주세요.', failed: '불러오지 못했어요.',
@@ -35,7 +35,7 @@
       hint: 'Fill in at least one of the devotion, announcements or meeting minutes. Meeting minutes show under the Meeting tab and are not posted to the portal home. "## Title" is a subheading, "- " a list item, "- [ ] " a to-do. Add (?) after a name you are not sure of. To write the Korean version, switch the top toggle to KO.',
       otherOnly: 'This record is only in Korean.', trPendingNote: 'Translation in progress — check back shortly.', autoTr: 'Auto-translated',
       trHint: 'If you edit only one language, the other is re-translated automatically when you save.', syncFailSave: 'Saved, but updating the portal home failed.', syncFailDel: 'Deleted, but updating the portal home failed.',
-      post: 'Post', save: 'Save', posting: 'Saving…', cancel: 'Cancel', edit: 'Edit', del: 'Delete', delConfirm: 'Delete these meeting notes?',
+      post: 'Post', save: 'Save', posting: 'Saving…', cancel: 'Cancel', edit: 'Edit', del: 'Delete', delConfirm: 'Delete these meeting notes?', delConfirmAll: function (parts) { return 'This post holds ' + parts + ' together. Deleting removes all of them.\nTo remove just one part, use Edit and clear that field.\n\nDelete everything?'; },
       searchPh: 'Search by date, name, scripture or text', filterGroup: 'Filter', fAll: 'All', tabDev: 'Devotions', tabNotes: 'Announcements · Prayer', tabMeeting: 'Meetings', discard: 'What you typed will be lost. Close the form?',
       empty: 'No meeting notes yet.', noMatch: 'No meeting notes match.', needBody: 'Please fill in the devotion, announcements or meeting minutes.',
       sessionEnd: 'Your session ended. Please sign in again.', failed: 'Could not load.',
@@ -94,14 +94,22 @@
       if ((m = SUB_RE.exec(line))) { flushPara(); flushList(); out.push('<h5 class="dv-sub">' + esc(m[1]) + '</h5>'); return; }
       if ((m = /^\s*[-*•]\s*\[( |x|X)\]\s+(.+)$/.exec(line))) {
         var done = m[1] !== ' ';
-        addItem('dv-todo', level, '<span class="dv-box" aria-hidden="true">' + (done ? '✓' : '') + '</span><span>' + item(m[2]) + '</span>');
+        // 미팅 할 일 「… — 담당」 은 담당을 이름표로 — 긴 줄표(—) 뒤 숫자 없는 짧은 이름(네 낱말까지)만. 「12/1 – 12/5」 · 「– confirm by Friday」 는 그대로 둔다
+        var who = opts && opts.owners ? /^(.+?)\s+—\s+([^—\d]{1,30})$/.exec(m[2]) : null;
+        if (who && who[2].trim().split(/\s+/).length > 4) who = null;
+        addItem('dv-todo', level, '<span class="dv-box" aria-hidden="true">' + (done ? '✓' : '') + '</span><span>' + item(who ? who[1] : m[2]) + (who ? '<span class="dv-who">' + glue(esc(who[2])) + '</span>' : '') + '</span>');
         if (done) list.items[list.items.length - 1].cls = (list.items[list.items.length - 1].cls + ' is-done').trim();
         return;
       }
-      if ((m = /^\s*[-*•·●○◦▪‣⁃–]\s+(.+)$/.exec(line))) { addItem('dv-ul', level, item(m[1])); return; }
+      if ((m = /^\s*[-*•·●○◦▪‣⁃–]\s+(.+)$/.exec(line))) {
+        var when = opts && opts.timeline && !level ? WHEN_LEAD.exec(m[1]) : null;   // 미팅 일정: 날짜로 시작하는 줄은 「날짜 | 내용」 한 줄
+        if (when) { addItem('dv-tl', 0, '<span class="dv-tl-d">' + glue(esc(when[1])) + '</span><span class="dv-tl-t">' + glue(linkify(esc(m[1].slice(when[0].length)))) + '</span>'); return; }
+        addItem('dv-ul', level, item(m[1])); return;
+      }
       if (list && level) {   // 목록 항목 아래 들여 쓴 줄 → 그 항목 안의 다음 줄
         var last = list.items[list.items.length - 1], html = '<span class="dv-line">' + glue(linkify(esc(line.trim()))) + '</span>';
-        if (list.cls === 'dv-todo') last.html = last.html.replace(/<\/span>$/, html + '</span>'); else last.html += html;
+        // 할 일 · 일정 줄은 글 칸(마지막 span) 안에 붙인다 — 일정 줄 바깥에 붙이면 좁은 날짜 칸 아래로 떨어진다
+        if (list.cls === 'dv-todo' || list.cls === 'dv-tl') last.html = last.html.replace(/<\/span>$/, html + '</span>'); else last.html += html;
         return;
       }
       flushList(); para.push({ level: level, html: glue(linkify(esc(line.trim()))) });
@@ -112,13 +120,24 @@
   /** 광고 · 기도제목 — 소제목마다 칸(기도제목 칸은 분홍). 기도 소제목 규칙은 서버(functions/lib/meetingNotes.js)와 같다.
    *  translateHeads: 다른 언어 상자에서 잘 알려진 소제목(광고 · 일정 · 할 일 · 기도제목 · 감사제목)을 화면 언어로 바꿔 보여 준다 */
   var PRAYER_HEADING = /기도|감사\s*(?:제목|나눔|한\s*(?:일|것)|할\s*일|거리)|^감사(?:\s*내용|함|해요)?\s*[:：]?$|pray|thank(?:s\b|ful|sgiving(?:\s*(?:items?|topics?|points?|notes?|list|sharing|subjects?))?\s*[:：]?\s*$)|gratitude|grateful/i;
-  var HEAD_MAP = { '광고': 'Announcements', '일정': 'Schedule', '할 일': 'To-do', '기도제목': 'Prayer', '기도': 'Prayer', '감사제목': 'Thanksgiving', '감사': 'Thanksgiving' };
+  var HEAD_MAP = { '광고': 'Announcements', '일정': 'Schedule', '할 일': 'To-do', '정한 것': 'Decided', '기도제목': 'Prayer', '기도': 'Prayer', '감사제목': 'Thanksgiving', '감사': 'Thanksgiving' };
   function headIn(h) {
     if (lang === 'en') return HEAD_MAP[h] || h;
     for (var k in HEAD_MAP) if (HEAD_MAP[k].toLowerCase() === h.toLowerCase()) return k;
     return h;
   }
-  function richNotes(text, translateHeads) {
+  /** 미팅 기록 소제목 — 정한 것은 맨 위 넓은 강조 칸, 일정은 날짜 줄, 할 일은 담당 이름표 */
+  var KEY_HEAD = /^(?:정한\s*것|정해진\s*것|결정(?:된\s*것|한\s*것|\s*사항)?|결론|(?:key\s+)?decisions?(?:\s+made)?|decided)\s*[:：]?$/i;
+  var TIMELINE_HEAD = /^(?:일정|주요\s*일정|schedule|dates?|key\s+dates|timeline|calendar)\s*[:：]?$/i;
+  // 일정 줄 앞 날짜: 1/4–1/8 · 4/15(목) · 12/9 (화) · 8/5–8/7(?) · 8월 말 · 12월 9–11일 · 12월 9일–12월 11일 · Late Aug · Dec 9
+  var WD = '(?:\\s?\\([^)]{1,6}\\))?';   // 요일 · (?) — 앞에 빈칸 하나 있어도 된다
+  var WHEN_LEAD = new RegExp('^((?:'
+    + '\\d{1,2}\\/\\d{1,2}' + WD + '(?:\\s*[–~-]\\s*(?:\\d{1,2}\\/)?\\d{1,2}' + WD + ')?'
+    + '|\\d{1,2}월\\s?(?:\\d{1,2}일?' + WD + '(?:\\s*[–~-]\\s*(?:\\d{1,2}월\\s?)?\\d{1,2}일' + WD + ')?|초순?|중순|하순|말)'
+    + '|(?:early|mid|late|end\\s+of)[- ](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?'
+    + '|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s\\d{1,2}(?:\\s*[–-]\\s*\\d{1,2})?'
+    + '))(?:\\s*[:：—–-]\\s*|\\s+)(?=\\S)', 'i');
+  function richNotes(text, translateHeads, meeting) {
     var secs = [], cur = { head: '', lines: [] };
     function push() { if (cur.lines.some(function (l) { return l.trim(); })) secs.push(cur); }
     String(text || '').split('\n').forEach(function (raw) {
@@ -126,10 +145,11 @@
       if (m) { push(); cur = { head: m[1].trim(), lines: [] }; } else cur.lines.push(raw);
     });
     push();
-    return '<div class="dv-secs"><div class="dv-secs-grid">' + secs.map(function (x) {
-      return '<section class="dv-sec' + (PRAYER_HEADING.test(x.head) ? ' is-prayer' : '') + '">'
+    return '<div class="dv-secs' + (meeting ? ' is-meeting' : '') + '"><div class="dv-secs-grid">' + secs.map(function (x) {
+      var key = meeting && KEY_HEAD.test(x.head), tl = meeting && TIMELINE_HEAD.test(x.head);
+      return '<section class="dv-sec' + (PRAYER_HEADING.test(x.head) ? ' is-prayer' : '') + (key ? ' is-key' : '') + (tl ? ' is-timeline' : '') + '">'
         + (x.head ? '<h5 class="dv-sec-h">' + esc(translateHeads ? headIn(x.head) : x.head) + '</h5>' : '')
-        + rich(x.lines.join('\n'), { dates: true }) + '</section>';
+        + rich(x.lines.join('\n'), { dates: true, timeline: tl, owners: meeting }) + '</section>';
     }).join('') + '</div></div>';
   }
   /* 광고 · 기도제목 칸 끝 */
@@ -156,7 +176,7 @@
     return t('date', y, m, d, I18N[lang].weekday[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]);
   }
 
-  var data = { devotions: [], total: 0 }, filter = 'all', query = '', openIds = null, editingId = null, loadError = '';
+  var data = { devotions: [], total: 0 }, filter = 'all', query = '', openIds = null, shown = {}, editingId = null, loadError = '';   // openIds: 사람이 여닫은 칸(1 열림 · 0 닫힘), shown: 방금 그린 칸의 펼침 상태
 
   /** 찾기용 글 — 정리본은 두 언어를 모두 넣어, 어느 언어로 찾아도 걸리게 */
   function haystack(x) {
@@ -215,7 +235,7 @@
   /** 올린 기록의 미팅 기록 부분 — 소제목마다 칸(광고 · 기도제목과 같은 모양). 날짜 칸 제목이 이 미팅 제목 하나뿐이면 다시 적지 않는다 */
   function postMeeting(p, cardTitle) {
     var title = mtgTitle(p) === cardTitle ? '' : mtgTitle(p), head = title ? '<p class="dv-ptitle dv-ptitle-lead">' + esc(title) + '</p>' : '';
-    return P(p, 'meeting') ? autoLabel(p, ['meeting']) + head + richNotes(P(p, 'meeting')) : head + otherBox(p, richNotes(O(p, 'meeting'), true));
+    return P(p, 'meeting') ? autoLabel(p, ['meeting']) + head + richNotes(P(p, 'meeting'), false, true) : head + otherBox(p, richNotes(O(p, 'meeting'), true, true));
   }
 
   function applyText() {
@@ -239,52 +259,76 @@
   function groupHasDev(g) { return g.records.length > 0 || g.posts.some(postHasDev); }
   function groupHasNotes(g) { return g.posts.some(postHasNotes); }
   function groupHasMeeting(g) { return g.posts.some(postHasMeeting); }
-  function groupCard(g, q) {
-    var on = function (f) { return filter === 'all' || filter === f; };
-    var showDev = on('devotion') && groupHasDev(g), showNotes = on('notes') && groupHasNotes(g), showMeeting = on('meeting') && groupHasMeeting(g);
-    // 수정 · 삭제 단추는 그 글이 보이는 마지막 칸에 한 번만
-    var lastOf = function (p) { return showMeeting && postHasMeeting(p) ? 'meeting' : showNotes && postHasNotes(p) ? 'notes' : 'dev'; };
-    // 칸 제목: 디보션이 보이면 디보션 제목, 광고 · 기도제목만이면 그날 글의 소제목들(일정 · 할 일 · 기도제목 …)
-    var titles = showDev ? g.records.map(function (r) { return L(r.title); }).concat(g.posts.filter(postHasDev).map(function (p) { return P(p, 'title'); })).filter(Boolean) : [];
-    // 디보션 제목이 없으면 미팅 제목(디보션이 없는 글의 제목)과 광고 · 기도제목 소제목을 함께
-    var mtgTitles = !titles.length && showMeeting ? g.posts.filter(postHasMeeting).map(mtgTitle).filter(Boolean) : [];
-    var speakers = showDev ? g.records.map(function (r) { return L(r.speaker); }).concat(g.posts.filter(postHasDev).map(function (p) { return PN(p, 'speaker'); })).filter(Boolean) : [];
-    if (!titles.length && showNotes) {
-      var heads = [];
-      g.posts.filter(postHasNotes).forEach(function (p) {
-        var mine = P(p, 'notes');   // 화면 언어판이 없으면 다른 언어판의 소제목을 화면 언어로(바꿀 수 없는 한글 소제목은 영어 화면에서 뺀다)
-        (mine || O(p, 'notes')).split('\n').forEach(function (l) {
-          var m = SUB_RE.exec(l), h = m && (mine ? m[1].trim() : headIn(m[1].trim()));
-          if (h && !(lang === 'en' && /[가-힣]/.test(h)) && heads.indexOf(h) < 0) heads.push(h);
-        });
-      });
-      titles = heads;
-    }
-    titles = mtgTitles.concat(titles).filter(function (v, i, a) { return a.indexOf(v) === i; }).slice(0, 4);
-    var title = titles.length ? titles.join(' · ') : showMeeting && !showNotes && !showDev ? t('mtg') : t('meeting');
-    var kinds = [showDev ? t('devotion') : '', showNotes ? t('meeting') : '', showMeeting ? t('mtg') : ''].filter(Boolean).join(' / ');   // 이름 안에 「·」가 있어 「/」로 잇는다
-    var body = '';
-    if (showDev) {
-      body += '<div class="dv-part"><h4 class="dv-label">' + esc(t('devotion')) + '</h4>'
-        + g.records.map(recordBody).join('<hr class="dv-sep">')
-        + g.posts.filter(postHasDev).map(function (p, k) { return (g.records.length || k ? '<hr class="dv-sep">' : '') + postDevotion(p) + (lastOf(p) === 'dev' ? ownButtons(p) : ''); }).join('')
-        + '</div>';
-    }
-    if (showNotes) {
-      body += '<div class="dv-part"><h4 class="dv-label">' + esc(t('meeting')) + '</h4>'
-        + g.posts.filter(postHasNotes).map(function (p, k) { return (k ? '<hr class="dv-sep">' : '') + postNotes(p) + (lastOf(p) === 'notes' ? ownButtons(p) : ''); }).join('') + '</div>';
-    }
-    if (showMeeting) {
-      body += '<div class="dv-part"><h4 class="dv-label">' + esc(t('mtg')) + '</h4>'
-        + g.posts.filter(postHasMeeting).map(function (p, k) { return (k ? '<hr class="dv-sep">' : '') + postMeeting(p, title) + ownButtons(p); }).join('') + '</div>';
-    }
-    if (title === kinds) kinds = '';
-    return '<details class="dv-item" data-date="' + esc(g.date) + '"' + (openIds[g.date] || q ? ' open' : '') + '><summary>'
-      + '<span class="dv-date">' + esc(fmtDate(g.date)) + '</span>'
-      + '<span class="dv-title">' + esc(title) + '</span>'
-      + '<span class="dv-meta">' + (speakers.length ? '<span class="dv-speaker">' + esc(speakers.join(', ')) + '</span>' : '') + '<span class="dv-kinds">' + esc(kinds) + '</span></span>'
-      + '</summary><div class="dv-body">' + body + '</div></details>';
+  /** 찾기용 글(칸 하나) — 그날 글 가운데 이 칸에 보이는 부분만. 날짜는 어느 칸에나 넣는다 */
+  var KIND_KEYS = { devotion: ['title', 'speaker', 'verseRef', 'verseText', 'body'], notes: ['notes'], meeting: ['meeting'] };
+  function kindHay(g, kind) {
+    var parts = [g.date, fmtDate(g.date)];
+    if (kind === 'devotion') g.records.forEach(function (r) { parts.push(haystack(r)); });
+    g.posts.filter(kind === 'devotion' ? postHasDev : kind === 'notes' ? postHasNotes : postHasMeeting).forEach(function (p) {   // 그 칸이 있는 글에서만
+      var keys = kind === 'meeting' && !postHasDev(p) ? ['meeting', 'title'] : KIND_KEYS[kind];
+      keys.forEach(function (k) { parts.push(p[k] || '', (p.en && p.en[k]) || ''); });
+    });
+    return parts.join(' ').toLowerCase();
   }
+  /** 그날 보이는 칸 종류 — 디보션, 광고 · 기도제목, 미팅 순서 */
+  function kindsOf(g) {
+    var on = function (f) { return filter === 'all' || filter === f; };
+    return [on('devotion') && groupHasDev(g) ? 'devotion' : '', on('notes') && groupHasNotes(g) ? 'notes' : '', on('meeting') && groupHasMeeting(g) ? 'meeting' : ''].filter(Boolean);
+  }
+  /** 처음부터 펼쳐 둘 칸 — 「전체」면 가장 최근 모임의 첫 칸(디보션이 있으면 디보션), 탭을 골랐으면 그 종류의 가장 최근 칸.
+      사람이 직접 여닫은 칸(openIds 에 1 · 0 으로 적힌 칸)은 이 기본값보다 먼저다. */
+  function defaultKey() {
+    var all = groupsOf(data.devotions).filter(function (g) { return kindsOf(g).length; });
+    return all[0] ? all[0].date + '|' + kindsOf(all[0])[0] : '';
+  }
+  function isOpen(key, def) { return openIds && key in openIds ? !!openIds[key] : key === def; }
+  /** 광고 · 기도제목 칸 제목 — 그날 글의 소제목들(일정 · 할 일 · 기도제목 …) */
+  function noteHeads(g) {
+    var heads = [];
+    g.posts.filter(postHasNotes).forEach(function (p) {
+      var mine = P(p, 'notes');   // 화면 언어판이 없으면 다른 언어판의 소제목을 화면 언어로(바꿀 수 없는 한글 소제목은 영어 화면에서 뺀다)
+      (mine || O(p, 'notes')).split('\n').forEach(function (l) {
+        var m = SUB_RE.exec(l), h = m && (mine ? m[1].trim() : headIn(m[1].trim()));
+        if (h && !(lang === 'en' && /[가-힣]/.test(h)) && heads.indexOf(h) < 0) heads.push(h);
+      });
+    });
+    return heads;
+  }
+  /** 날짜 하나의 칸들 — 디보션, 광고 · 기도제목, 미팅을 한 칸에 이어 붙이지 않고 저마다 따로 펼치는 칸으로 둔다.
+      수정 · 삭제 단추는 그 글이 보이는 칸마다 둔다(글 하나가 여러 칸에 걸쳐 있어도 어느 칸에서든 고칠 수 있게). */
+  function groupCards(g, q, def) {
+    var uniq = function (list) { return list.filter(function (v, i, a) { return v && a.indexOf(v) === i; }).slice(0, 4); };
+    var kinds = kindsOf(g);
+    var hit = q ? kinds.filter(function (k) { return kindHay(g, k).indexOf(q) >= 0; }) : [];   // 찾는 말이 든 칸만 펼친다(어느 칸인지 가릴 수 없으면 모두)
+    return '<div class="dv-day" data-date="' + esc(g.date) + '">' + kinds.map(function (kind) {
+      var titles = [], speakers = [], label, body;
+      if (kind === 'devotion') {
+        label = t('devotion');
+        titles = uniq(g.records.map(function (r) { return L(r.title); }).concat(g.posts.filter(postHasDev).map(function (p) { return P(p, 'title'); })));
+        speakers = g.records.map(function (r) { return L(r.speaker); }).concat(g.posts.filter(postHasDev).map(function (p) { return PN(p, 'speaker'); })).filter(Boolean);
+        body = '<div class="dv-part is-dev">' + g.records.map(recordBody).join('<hr class="dv-sep">')
+          + g.posts.filter(postHasDev).map(function (p, k) { return (g.records.length || k ? '<hr class="dv-sep">' : '') + postDevotion(p) + ownButtons(p); }).join('') + '</div>';
+      } else if (kind === 'notes') {
+        label = t('meeting');
+        titles = uniq(noteHeads(g));
+        body = '<div class="dv-part is-notes">' + g.posts.filter(postHasNotes).map(function (p, k) { return (k ? '<hr class="dv-sep">' : '') + postNotes(p) + ownButtons(p); }).join('') + '</div>';
+      } else {
+        label = t('mtg');
+        titles = uniq(g.posts.filter(postHasMeeting).map(mtgTitle));
+        var cardTitle = titles.join(' · ');
+        body = '<div class="dv-part is-mtg">' + g.posts.filter(postHasMeeting).map(function (p, k) { return (k ? '<hr class="dv-sep">' : '') + postMeeting(p, cardTitle) + ownButtons(p); }).join('') + '</div>';
+      }
+      var title = titles.join(' · ') || label, key = g.date + '|' + kind;
+      var open = q ? !hit.length || hit.indexOf(kind) >= 0 : isOpen(key, def);
+      shown[key] = open;
+      return '<details class="dv-item is-' + kind + '" data-key="' + esc(key) + '"' + (open ? ' open' : '') + '><summary>'
+        + '<span class="dv-date">' + esc(fmtDate(g.date)) + '</span>'
+        + '<span class="dv-title">' + esc(title) + '</span>'
+        + '<span class="dv-meta">' + (speakers.length ? '<span class="dv-speaker">' + esc(speakers.join(', ')) + '</span>' : '') + (title === label ? '' : '<span class="dv-kind">' + esc(label) + '</span>') + '</span>'
+        + '</summary><div class="dv-body">' + body + '</div></details>';
+    }).join('') + '</div>';
+  }
+  /* 날짜 칸 끝 */
 
   function render() {
     applyText();
@@ -293,14 +337,16 @@
     var q = query.trim().toLowerCase();
     var groups = groupsOf(data.devotions.filter(function (x) { return !q || haystack(x).indexOf(q) >= 0; }))
       .filter(function (g) { return filter === 'devotion' ? groupHasDev(g) : filter === 'notes' ? groupHasNotes(g) : filter === 'meeting' ? groupHasMeeting(g) : true; });
-    if (!openIds) { openIds = {}; var all = groupsOf(data.devotions); if (all[0]) openIds[all[0].date] = 1; }   // 처음 열면 가장 최근 모임만 펼쳐 둔다
+    if (!openIds) openIds = {};
+    shown = {};
+    var def = defaultKey();
     // 연도 → 월 → 날짜 칸
     var html = '', curY = '', curM = '';
     groups.forEach(function (g) {
       var y = g.date.slice(0, 4), m = g.date.slice(5, 7);
       if (y !== curY) { if (curY) html += '</div></section>'; html += '<section class="dv-year"><h3 class="dv-year-title">' + esc(t('year', Number(y))) + '</h3><div class="dv-year-body">'; curY = y; curM = ''; }
       if (m !== curM) { html += '<h4 class="dv-month-title">' + esc(t('month', Number(y), Number(m))) + '</h4>'; curM = m; }
-      html += groupCard(g, q);
+      html += groupCards(g, q, def);
     });
     if (curY) html += '</div></section>';
     $('dvList').innerHTML = html;
@@ -368,16 +414,25 @@
       var out = await api('POST', API, body);
       take(out); syncNote(out, 'syncFailSave');
       var shownDate = body.date;
-      if (shownDate) { openIds = openIds || {}; openIds[shownDate] = 1; }
+      // 방금 적은 칸(디보션 · 광고 · 기도제목 · 미팅)을 펼쳐서 보여 준다
+      var kindsWritten = [];
+      if (shownDate) {
+        openIds = openIds || {};
+        var wrote = function (keys) { return keys.some(function (k) { return body[k] || body.en[k]; }); };
+        kindsWritten = [wrote(['body', 'verseRef', 'verseText']) ? 'devotion' : '', wrote(['notes']) ? 'notes' : '', wrote(['meeting']) ? 'meeting' : ''].filter(Boolean);
+        kindsWritten.forEach(function (k) { openIds[shownDate + '|' + k] = 1; });
+      }
       closeForm(); render();
-      var el = shownDate && document.querySelector('.dv-item[data-date="' + shownDate.replace(/"/g, '') + '"]');
+      // 방금 적은 첫 칸으로 간다(지금 탭에 그 칸이 안 보이면 그날 묶음으로)
+      var day = shownDate && document.querySelector('.dv-day[data-date="' + shownDate.replace(/"/g, '') + '"]');
+      var el = day && (kindsWritten.map(function (k) { return day.querySelector('.dv-item.is-' + k); }).filter(Boolean)[0] || day);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) { $('formError').textContent = err.message; }
     btn.disabled = false; applyText();
   });
 
-  // 펼침 상태 기억 — 찾는 중에 저절로 펼친 것은 기억하지 않는다
-  document.addEventListener('toggle', function (e) { var d = e.target; if (d && d.classList && d.classList.contains('dv-item') && openIds && !query.trim()) { if (d.open) openIds[d.dataset.date] = 1; else delete openIds[d.dataset.date]; } }, true);
+  // 펼침 상태 기억 — 화면이 그리면서 펼친 것(shown 과 같은 상태)과 찾는 중에 여닫은 것은 기억하지 않는다
+  document.addEventListener('toggle', function (e) { var d = e.target; if (!d || !d.classList || !d.classList.contains('dv-item') || !openIds) return; var k = d.dataset.key; if (shown[k] === d.open) return; shown[k] = d.open; if (!query.trim()) openIds[k] = d.open ? 1 : 0; }, true);
   // 화면 글을 복사하면 괄호 옆의 보이지 않는 줄 바꿈 금지 문자(U+2060)는 빼고 담는다 — 그대로 붙여 넣어도 깨끗하게
   document.addEventListener('copy', function (e) {
     var sel = window.getSelection && window.getSelection(); if (!sel || sel.isCollapsed || !e.clipboardData) return;
@@ -392,7 +447,9 @@
     if (edit) { var item = data.devotions.filter(function (x) { return x.id === edit.dataset.edit; })[0]; if (item && okToClose()) openForm(item); return; }
     var del = e.target.closest && e.target.closest('.dv-del');
     if (del) {
-      if (!confirm(t('delConfirm'))) return;
+      var target = data.devotions.filter(function (x) { return x.id === del.dataset.del; })[0];
+      var parts = target ? [postHasDev(target) ? t('devotion') : '', postHasNotes(target) ? t('meeting') : '', postHasMeeting(target) ? t('mtg') : ''].filter(Boolean) : [];
+      if (!confirm(parts.length > 1 ? t('delConfirmAll', parts.join(', ')) : t('delConfirm'))) return;
       del.disabled = true;
       try { var gone = await api('DELETE', API + '?id=' + encodeURIComponent(del.dataset.del)); take(gone); syncNote(gone, 'syncFailDel'); if (editingId === del.dataset.del) closeForm(); render(); }
       catch (err) { del.disabled = false; alert(err.message); }
