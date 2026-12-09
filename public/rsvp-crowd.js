@@ -18,20 +18,36 @@ const ROLES = ['wave', 'lookup'];
 const ROTATE_MIN_MS = 3200;
 const ROTATE_JITTER_MS = 2200;
 
+// 머리 모양 다섯 가지(짧은 머리 · 단발 · 똥머리 · 묶은 머리 · 곱슬). 사람마다 돌아가며 쓴다.
+// 얼굴 위를 앞머리까지 덮어 '대머리'처럼 보이지 않게 하고, 뒤에 그릴 것(back)과 얼굴 위에 덮을 것(front)을 나눈다.
+const HAIR_STYLES = [
+  { front: 'M4.3 8.4 C3.9 3.6 6.8 1.6 10 1.6 C13.2 1.6 16.1 3.6 15.7 8.4 C14.9 6.6 13.6 5.6 12 5.2 C11 6.4 8.6 6.9 6.6 6.5 C5.6 7 4.9 7.6 4.3 8.4 Z' },
+  { front: 'M3.9 12 C3 5 6.2 1.6 10 1.6 C13.8 1.6 17 5 16.1 12 L14.7 12 C15 9.2 14.6 7.2 13.6 6 C11.8 7 8.4 7.2 6.4 6.1 C5.5 7.4 5.1 9.4 5.3 12 Z' },
+  { back: '<circle cx="10" cy="1.5" r="2.4"/>', front: 'M4.3 8.4 C3.9 3.6 6.8 1.8 10 1.8 C13.2 1.8 16.1 3.6 15.7 8.4 C14.6 6.4 12.6 5.4 10 5.4 C7.4 5.4 5.4 6.4 4.3 8.4 Z' },
+  { back: '<path d="M5 6 C1.6 7 1.4 11.6 3.2 13.4 C3.6 11 4.2 9.4 5.6 8.6 Z"/>', front: 'M4.3 8.6 C3.9 3.6 6.8 1.6 10 1.6 C13.2 1.6 16.1 3.6 15.7 8.6 C15 6.6 13.4 5.4 11.2 5.2 C9.6 6.2 7.2 6.4 5.6 6.2 C5 7 4.6 7.6 4.3 8.6 Z' },
+  { front: 'M4.2 9 C2.8 7.6 3.4 5.2 5 4.8 C5 2.6 7.4 1.4 9 2.2 C10.2 1 12.8 1.4 13.4 3.2 C15.4 3.2 16.6 5.4 15.8 7.4 C16.4 8 16.2 8.8 15.8 9 C15 7.2 13.6 6.2 12 6 C10.6 6.8 8.6 6.9 7 6.4 C5.8 7 4.8 7.8 4.2 9 Z' },
+];
+
 export function personMarkup(palette, index) {
   const dir = index % 2 === 0 ? 'r' : 'l';
   const duration = (16 + (index * 5) % 18).toFixed(1); // 16~34s, 인물마다 속도가 다르다
   const delay = (-((index * 6.7) % Number(duration))).toFixed(1); // 시작 지점을 서로 어긋나게 한다
   const bobDelay = (-(index % 5) * 0.13).toFixed(2);
   const lane = index % LANES;   // 0이 맨 앞줄 — 뒷줄일수록 위로 올라가고 앞사람 뒤에 가려진다
+  const hair = HAIR_STYLES[index % HAIR_STYLES.length];
+  // 머리를 크게(2등신) 그리고, 눈 · 볼터치 · 작은 웃음을 넣어 귀엽게
   return `<span class="inv-person is-walk-${dir}" style="animation-duration:${duration}s;animation-delay:${delay}s;bottom:${lane * LANE_STEP_PX}px;z-index:${LANES - lane}">` +
     `<svg viewBox="0 0 20 30" style="animation-delay:${bobDelay}s">` +
-    `<rect class="inv-person-leg inv-person-leg-l" x="6.3" y="19" width="2.6" height="9" rx="1.3" fill="${palette.pants}"/>` +
-    `<rect class="inv-person-leg inv-person-leg-r" x="11.1" y="19" width="2.6" height="9" rx="1.3" fill="${palette.pants}"/>` +
-    `<path class="inv-person-body" d="M5 21 C5 14 6.5 12 10 12 C13.5 12 15 14 15 21 Z" fill="${palette.shirt}"/>` +
+    `<rect class="inv-person-leg inv-person-leg-l" x="6.6" y="20.5" width="2.6" height="7.6" rx="1.3" fill="${palette.pants}"/>` +
+    `<rect class="inv-person-leg inv-person-leg-r" x="10.8" y="20.5" width="2.6" height="7.6" rx="1.3" fill="${palette.pants}"/>` +
+    `<path class="inv-person-body" d="M5.2 22.4 C5.2 16 6.8 13.4 10 13.4 C13.2 13.4 14.8 16 14.8 22.4 Z" fill="${palette.shirt}"/>` +
     '<g class="inv-person-head-group">' +
-    '<circle cx="10" cy="6.5" r="4.3" fill="currentColor"/>' +
-    `<path d="M5.3 6.6 A4.7 4.7 0 0 1 14.7 6.6 L14.7 3.8 Q10 1 5.3 3.8 Z" fill="${palette.hair}"/>` +
+    (hair.back ? `<g fill="${palette.hair}">${hair.back}</g>` : '') +
+    '<circle cx="10" cy="7.8" r="5.8" fill="currentColor"/>' +
+    `<path d="${hair.front}" fill="${palette.hair}"/>` +
+    '<ellipse cx="7.9" cy="9" rx=".62" ry=".78" fill="#2e211b"/><ellipse cx="12.1" cy="9" rx=".62" ry=".78" fill="#2e211b"/>' +
+    '<ellipse cx="6.4" cy="10.6" rx="1.15" ry=".7" fill="#f08c8c" opacity=".55"/><ellipse cx="13.6" cy="10.6" rx="1.15" ry=".7" fill="#f08c8c" opacity=".55"/>' +
+    '<path d="M9.1 10.9 Q10 11.8 10.9 10.9" fill="none" stroke="#9a4a3a" stroke-width=".55" stroke-linecap="round"/>' +
     '</g>' +
     '</svg></span>';
 }
