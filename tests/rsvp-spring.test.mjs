@@ -1,4 +1,4 @@
-// 봄날의 동행(2027년 3월 목사님 · 전도사님 · 교회학교 선생님 초청) — 초대장 · 신청 API · 이벤트 관리
+// 봄날의 동행(2027년 4월 15일 예정, 목사님 · 전도사님 · 교회학교 선생님 초청) — 초대장 · 신청 API · 이벤트 관리
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

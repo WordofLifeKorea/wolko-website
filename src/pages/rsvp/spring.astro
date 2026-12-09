@@ -1,5 +1,5 @@
 ---
-// 봄날의 동행 — 평택에서 다음 세대를 섬기는 목사님 · 전도사님 · 교회학교 선생님 · 봉사자들을 모시는 3월 행사의 모바일 초대장.
+// 봄날의 동행 — 평택에서 다음 세대를 섬기는 목사님 · 전도사님 · 교회학교 선생님 · 봉사자들을 모시는 봄 행사(2027년 4월 15일 예정 · 바뀔 수 있음)의 모바일 초대장.
 // 신청 흐름(신청서 · 공유 · 배경음악 · 응답한 사람들)은 감사의 밤 초대장과 같고, 모습은 봄에 맞춰 따로 꾸몄다:
 // 화면 위쪽 양옆에서 '뿅' 튀어나오는 벚꽃 가지(양쪽 모양이 다름), 화면 전체에 흩날리는 꽃잎, 편지지 같은 초대의 글, 상자 없이 여백과 가는 선으로 나눈 본문.
 // /rsvp/ 목록에서 "참석 신청하기"를 누르면 이 페이지로 온다. 신청은 functions/api/rsvp.js 의 'spring-companion' 으로 들어간다.
@@ -10,7 +10,7 @@ const event = {
   id: 'spring-companion',
   title: '봄날의 동행',
   titleEn: 'SPRING WOLKO BANQUET',
-  date: '2027년 3월 중 · 날짜는 곧 안내드립니다',
+  date: '2027년 4월 15일(목) 예정 · 확정되면 다시 안내드립니다',
   place: '경기도 평택시 경기대로 1407, 2층 월코센터',
   draft: true,
 };
@@ -18,7 +18,7 @@ const event = {
 const pageUrl = new URL(Astro.url.pathname, Astro.site).toString();
 const rsvpOpen = true;
 // 카카오톡 미리보기 그림 — 표지를 1200×630 으로 찍은 것(날짜가 들어 있어 날짜를 고치면 다시 찍는다)
-const ogImage = new URL('/images/rsvp-spring-share.png?v=2', Astro.site).toString();
+const ogImage = new URL('/images/rsvp-spring-share.png?v=3', Astro.site).toString();
 const ogTitle = '봄날의 동행에 초대합니다 — WOLKO';
 const ogDescription = '평택에서 다음 세대를 섬기는 목사님, 전도사님, 교회학교 선생님과 봉사자 여러분을 봄날의 자리에 초대합니다.';
 

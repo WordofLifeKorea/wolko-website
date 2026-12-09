@@ -18,7 +18,7 @@ const CORS = {
 
 export const EVENTS = {
   'thanksgiving-night': { ko: '감사의 밤', en: 'Night of Thanksgiving', closed: true },   // 2026-11-26 행사를 마쳐 참석 신청을 닫았다(2026-11-28). 목록 보기 · 관리자 수동 추가는 그대로
-  // 2027년 3월 평택의 목사님 · 전도사님 · 교회학교 선생님 · 봉사자 초청(초대장 /rsvp/spring/) — 소속 교회(단체)와 섬기는 자리를 꼭 받는다
+  // 2027년 봄(4월 15일 예정) 평택의 목사님 · 전도사님 · 교회학교 선생님 · 봉사자 초청(초대장 /rsvp/spring/) — 소속 교회(단체)와 섬기는 자리를 꼭 받는다
   'spring-companion': { ko: '봄날의 동행', en: 'Spring WOLKO Banquet', requireChurch: true },
 };
 
