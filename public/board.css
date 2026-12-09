@@ -127,7 +127,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bd-grid { position: relative; display: grid; grid-template-columns: minmax(5rem, 0.3fr) minmax(4.9rem, 0.28fr) repeat(var(--cols, 4), minmax(0, 1fr)); gap: 0.45rem; min-height: 0; padding: 0 0.35rem 0.35rem; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; touch-action: pan-y; }
 .bd-band { margin: -0.35rem; background: var(--g-tint); border: 1px solid var(--g-line); border-radius: 12px; }
 .bd-grid > :not(.bd-band) { position: relative; }
-.bd-grid.is-empty { display: grid; place-items: center; }
+.bd-grid.is-empty { display: grid; grid-template-columns: 1fr; place-items: center; }
 /* 줄이 많아 표가 위아래로 밀릴 때: 요일 줄은 위에 붙어 있고, 아래에 더 있으면 끝을 흐리게 한다(아래쪽 "아래에 더 있어요" 단추와 짝) */
 .bd-grid > .bd-head-bg { position: sticky; top: 0; z-index: 2; margin: 0 -0.35rem -0.45rem; background: var(--paper); }
 .bd-grid > .bd-day { position: sticky; top: 0; z-index: 3; }

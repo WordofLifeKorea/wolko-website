@@ -362,6 +362,9 @@ test('화면 파일: 거절된 열쇠로 다시 묻지 않고, 밀리는 표에�
   // 401 을 받은 열쇠는 기억해 두고 같은 열쇠로는 다시 묻지 않는다(다시 물으면 적고 있던 로그인이 지워진다)
   assert.match(js, /if \(r\.status === 401\) \{ badKey = key;/);
   assert.match(js, /if \(DEMO \|\| !key \|\| key === badKey\) return/);
+  assert.match(js, /function useKey\(k\) \{ badKey = '';/, '켜기를 직접 누르면 거절됐던 열쇠도 다시 물어본다(빈 화면 방지)');
+  assert.match(js, /is-empty'; grid\.style\.gridTemplateRows = '';[^\n]*fitGrid\(\); return;/, '빈 주에는 앞 주의 줄 높이와 단추를 지운다');
+  assert.match(js, /\['pointerdown', 'keydown', 'input', 'wheel'\]/, '휠로 내린 것도 쓰는 중으로 친다');
   // 표가 위아래로 밀릴 때의 안내
   assert.match(page, /id="moreBtn" hidden/);
   assert.match(js, /function fitGrid\(\)/);
@@ -383,5 +386,6 @@ test('화면 파일: 핀치 줌과 여러 손가락 터치를 막는다(터치 �
   assert.match(css, /\.bd-grid \{[^}]*touch-action: pan-y;/, '표는 위아래로 밀 수 있다');
   assert.match(js, /function guardTouch\(\)/);
   assert.match(js, /if \(e\.touches\.length > 1\) \{ multi = true;/);
+  assert.match(js, /if \(!e\.touches\.length && !timer\) timer = setTimeout/, '쉬는 동안 누른 것이 쉬는 시간을 늘리지 않는다');
   assert.match(js, /guardTouch\(\);\n    loadKey\(\)/, '켜자마자 건다');
 });

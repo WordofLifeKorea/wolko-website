@@ -186,7 +186,7 @@
     $('tabThis').textContent = t('thisWeek') + ' ' + md(board.days[0]) + '–' + md(board.days[6]);
     $('tabNext').textContent = t('nextWeek') + ' ' + md(board.days[7]) + '–' + md(board.days[13]);
     grid.textContent = '';
-    if (!vis.length) { grid.className = 'bd-grid is-empty'; grid.appendChild(el('p', 'bd-empty', t('emptyWeek'))); seenKeys = keysNow; return; }
+    if (!vis.length) { grid.className = 'bd-grid is-empty'; grid.style.gridTemplateRows = ''; grid.appendChild(el('p', 'bd-empty', t('emptyWeek'))); seenKeys = keysNow; fitGrid(); return; }   // 앞 주의 줄 높이 · '아래에 더 있어요' 단추가 남지 않게
     grid.className = 'bd-grid' + (vis.length >= DENSE_COLS ? ' is-dense' : '');   // can-scroll · at-end 는 끝에서 fitGrid 가 다시 붙인다
     grid.style.setProperty('--cols', vis.length);
 
@@ -590,7 +590,8 @@
       });
     }).catch(function () { $('setupError').textContent = t('err').net; });
   }
-  function useKey(k) { endAdmin(); stopBoard(); saveKey(k); rev = ''; board = null; weekPicked = false; seenKeys = null; $('setup').hidden = true; poll(true); }
+  // 켜기를 직접 누른 것이니, 전에 거절됐던 열쇠라도 한 번 더 물어본다(안 그러면 빈 화면으로 남는다)
+  function useKey(k) { badKey = ''; endAdmin(); stopBoard(); saveKey(k); rev = ''; board = null; weekPicked = false; seenKeys = null; $('setup').hidden = true; poll(true); }
   function closeManage() { endAdmin(); $('setup').hidden = true; }
   function wireSetup() {
     $('setupLogin').addEventListener('submit', function (e) {
@@ -643,7 +644,7 @@
   function guardTouch() {
     var multi = false, timer = 0, opts = { passive: false, capture: true };
     function stop(e) { e.preventDefault(); }
-    function release(e) { if (!multi) return; e.preventDefault(); if (!e.touches.length) { clearTimeout(timer); timer = setTimeout(function () { multi = false; timer = 0; }, 350); } }
+    function release(e) { if (!multi) return; e.preventDefault(); if (!e.touches.length && !timer) timer = setTimeout(function () { multi = false; timer = 0; }, 350); }   // 쉬는 동안 누른 것은 버리되 쉬는 시간을 늘리지는 않는다(급하게 여러 번 눌러도 0.35초 뒤에는 받는다)
     document.addEventListener('touchstart', function (e) {
       if (e.touches.length > 1) { multi = true; clearTimeout(timer); timer = 0; e.preventDefault(); }
       else if (multi && !timer) multi = false;   // 손 뗌 신호를 놓쳤더라도, 새로 한 손가락만 닿았으면 다시 받는다(화면이 먹통이 되지 않게)
@@ -670,7 +671,7 @@
     $('modalClose').addEventListener('click', closeModal);
     $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal) closeModal(); });
-    ['pointerdown', 'keydown', 'input'].forEach(function (type) { document.addEventListener(type, function () { lastTouch = Date.now(); }, true); });
+    ['pointerdown', 'keydown', 'input', 'wheel'].forEach(function (type) { document.addEventListener(type, function () { lastTouch = Date.now(); }, true); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { keepAwake(); poll(true); } });
     window.addEventListener('online', function () { poll(true); });
     window.addEventListener('resize', function () { if (board) { renderEvents(true); fitGrid(); } });
