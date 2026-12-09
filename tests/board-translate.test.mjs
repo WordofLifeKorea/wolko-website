@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { translateEvents, buildPrompt, TR_KV, RETRY_MS, TR_KEEP_DAYS } from '../functions/lib/boardTranslate.js';
+import { translateEvents, buildPrompt, resetTranslateMemory, TR_KV, RETRY_MS, TR_KEEP_DAYS, TR_MAX_AGE_DAYS, GIVE_UP_TRIES } from '../functions/lib/boardTranslate.js';
 import { boardEvents, EVENTS_KV } from '../functions/lib/officeBoard.js';
 
 const sse = text => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'content_block_delta', delta: { type: 'text_delta', text } })}\n\ndata: ${JSON.stringify({ type: 'message_stop' })}\n\n`)); c.close(); } }), { headers: { 'content-type': 'text/event-stream' } });
@@ -17,6 +17,7 @@ const EVENTS = [
   { title: '12/25', allDay: true, start: '2026-12-25', end: '2026-12-26', location: '' },
 ];
 const NOW = Date.parse('2026-12-09T03:00:00Z');
+test.beforeEach(() => resetTranslateMemory());
 
 test('일정 번역: 한글 제목 · 장소는 영어로, 영어는 한글로 — 번역된 쪽 언어 이름으로 붙는다', async () => {
   const env = memoryEnv({ ANTHROPIC_API_KEY: 'k' });
@@ -72,20 +73,20 @@ test('일정 번역: 키가 없거나 실패해도 일정은 원문 그대로 �
   assert.deepEqual(await translateEvents(env, [], NOW), []);
   assert.equal(await translateEvents(env, null, NOW), null);
   // KV 를 못 읽어도 던지지 않는다
+  resetTranslateMemory();
   const broken = { ANTHROPIC_API_KEY: 'k', CAMP_KV: { async get() { throw new Error('kv down'); }, async put() { throw new Error('kv down'); } } };
   const out = await translateEvents(broken, EVENTS.slice(0, 1), NOW, { fetchImpl: async () => sse('[{"i":0,"text":"Staff Prayer Meeting"},{"i":1,"text":"Chapel"}]') });
   assert.equal(out[0].en.title, 'Staff Prayer Meeting');
 });
 
-test('일정 번역: 오래 쓰이지 않은 글의 번역은 버리고, 여러 줄 · 긴 답은 한 줄로 다듬는다', async () => {
+test('일정 번역: 오래 쓰이지 않은 글의 번역은 버리고, 여러 줄 답은 한 줄로 다듬는다', async () => {
   const env = memoryEnv({ ANTHROPIC_API_KEY: 'k' });
   const day = Math.floor(NOW / 86400000);
-  env.values.set(TR_KV, JSON.stringify({ map: { 'title|옛 행사': { to: 'en', text: 'Old Event', at: day - TR_KEEP_DAYS - 1 }, 'title|지난달 행사': { to: 'en', text: 'Last Month', at: day - 20 } }, retryAt: 0 }));
-  const out = await translateEvents(env, [{ title: '새 행사', start: '2026-12-10', location: '' }], NOW, { fetchImpl: async () => sse(JSON.stringify([{ i: 0, text: 'New\nEvent  ' + 'x'.repeat(400) }])) });
-  assert.equal(out[0].en.title.length, 160);
-  assert.ok(out[0].en.title.startsWith('New Event x'));
+  env.values.set(TR_KV, JSON.stringify({ map: { 'title|en|옛 행사': { to: 'en', text: 'Old Event', at: day - TR_KEEP_DAYS - 1 }, 'title|en|지난달 행사': { to: 'en', text: 'Last Month', at: day - 20 } }, retryAt: 0 }));
+  const out = await translateEvents(env, [{ title: '새 행사', start: '2026-12-10', location: '' }], NOW, { fetchImpl: async () => sse(JSON.stringify([{ i: 0, text: 'New\n  Event ' }])) });
+  assert.equal(out[0].en.title, 'New Event', '여러 줄 · 겹친 띄어쓰기는 한 줄로');
   const saved = JSON.parse(env.values.get(TR_KV)).map;
-  assert.deepEqual(Object.keys(saved).sort(), ['title|새 행사', 'title|지난달 행사']);
+  assert.deepEqual(Object.keys(saved).sort(), ['title|en|새 행사', 'title|en|지난달 행사']);
 });
 
 test('일정 번역 프롬프트: 글은 지시가 아니라 데이터이고, 괄호로 원문을 덧붙이지 않는다', () => {
@@ -101,9 +102,98 @@ test('화면 데이터: 담아 둔 일정(5분)에는 번역이 함께 들어 �
   env.values.set(EVENTS_KV, JSON.stringify({ today: '2026-12-09', events: [{ title: 'A', start: '2026-12-10', en: { title: 'B' } }] }));
   assert.deepEqual(await boardEvents(env, '2026-12-09', NOW), [{ title: 'A', start: '2026-12-10', en: { title: 'B' } }]);
   const lib = await readFile(new URL('../functions/lib/officeBoard.js', import.meta.url), 'utf8');
-  assert.match(lib, /if \(events\) events = await translateEvents\(env, events, now\);\n  if \(events\) await env\.CAMP_KV\.put\(EVENTS_KV/, '번역을 붙인 뒤에 담는다');
   const js = await readFile(new URL('../public/board.js', import.meta.url), 'utf8');
   assert.match(js, /var tr = e\[lang\] \|\| \{\};/);
   assert.match(js, /el\('strong', '', tr\.title \|\| e\.title\)/);
   assert.match(js, /tr\.location \|\| e\.location/);
+});
+
+test('일정 번역: 서버에서는 화면을 기다리게 하지 않는다 — 담아 둔 번역만 붙여 바로 돌려주고, 새 번역은 응답 뒤에 담아 도장을 올린다', async () => {
+  const env = memoryEnv({ ANTHROPIC_API_KEY: 'k' });
+  env.values.set('portal:dashboard:events:x', 'unused');
+  let release, calls = 0;
+  const gate = new Promise(r => { release = r; });
+  const fetchImpl = async (url, init) => { calls++; await gate; const items = JSON.parse(JSON.parse(init.body).messages[0].content); return sse(JSON.stringify(items.map(it => ({ i: it.i, text: it.text === '스태프 기도 모임' ? 'Staff Prayer Meeting' : it.text === '채플' ? 'Chapel' : '' })))); };
+  const later = [];
+  const shown = await translateEvents(env, EVENTS.slice(0, 1), NOW, { fetchImpl, defer: p => later.push(p), onAdded: async withTr => { env.values.set('done', JSON.stringify(withTr(EVENTS.slice(0, 1)))); } });
+  assert.equal(shown[0].en, undefined, '번역을 기다리지 않고 원문으로 먼저 돌려준다');
+  assert.equal(later.length, 1);
+  // 그 사이 들어온 물음은 같은 번역을 또 부르지 않는다
+  await translateEvents(env, EVENTS.slice(0, 1), NOW + 1000, { fetchImpl, defer: p => later.push(p) });
+  assert.equal(calls, 1);
+  release(); await Promise.all(later);
+  assert.deepEqual(JSON.parse(env.values.get('done'))[0].en, { title: 'Staff Prayer Meeting', location: 'Chapel' });
+  const next = await translateEvents(env, EVENTS.slice(0, 1), NOW + 2000, { fetchImpl, defer: p => later.push(p) });
+  assert.deepEqual(next[0].en, { title: 'Staff Prayer Meeting', location: 'Chapel' }, '다음 읽기부터는 번역이 붙어 나온다');
+  assert.equal(calls, 1);
+});
+
+test('화면 데이터: 새 번역이 응답 뒤에 끝나면 담아 둔 일정을 고치고 도장(rev)을 올린다', async () => {
+  const { boardEvents: be } = await import('../functions/lib/officeBoard.js');
+  const { readBoardRev } = await import('../functions/lib/boardRev.js');
+  const env = memoryEnv({ ANTHROPIC_API_KEY: 'k' });
+  // 캘린더는 연결돼 있지 않으니 담아 둔 일정이 없는 날에는 null — 대신 담아 둔 일정이 있는 날의 고침을 본다
+  env.values.set(EVENTS_KV, JSON.stringify({ today: '2026-12-09', events: [{ title: '스태프 기도 모임', start: '2026-12-10', location: '' }] }));
+  const before = await readBoardRev(env, NOW);
+  const later = [];
+  const fetchImpl = async () => sse('[{"i":0,"text":"Staff Prayer Meeting"}]');
+  await translateEvents(env, [{ title: '스태프 기도 모임', start: '2026-12-10', location: '' }], NOW, { fetchImpl, defer: p => later.push(p), onAdded: async withTr => {
+    const latest = JSON.parse(env.values.get(EVENTS_KV));
+    env.values.set(EVENTS_KV, JSON.stringify({ ...latest, events: withTr(latest.events) }));
+    const { bumpBoardRev } = await import('../functions/lib/boardRev.js'); await bumpBoardRev(env, NOW);
+  } });
+  await Promise.all(later);
+  assert.deepEqual((await be(env, '2026-12-09', NOW))[0].en, { title: 'Staff Prayer Meeting' });
+  assert.notEqual(await readBoardRev(env, NOW), before);
+  const lib = await readFile(new URL('../functions/lib/officeBoard.js', import.meta.url), 'utf8');
+  assert.match(lib, /await translateEvents\(env, events, now, \{ defer, onAdded \}\)/);
+  assert.match(lib, /await bumpBoardRev\(env\);/);
+  const state = await readFile(new URL('../functions/api/board/state.js', import.meta.url), 'utf8');
+  assert.match(state, /context\.waitUntil\(p\)/);
+});
+
+test('일정 번역: 한글과 영어가 섞인 제목은 두 언어 쪽으로 모두 옮긴다(약어만 섞인 것은 아니다)', async () => {
+  const env = memoryEnv({ ANTHROPIC_API_KEY: 'k' });
+  let items;
+  const fetchImpl = async (url, init) => { items = JSON.parse(JSON.parse(init.body).messages[0].content); return sse(JSON.stringify(items.map(it => ({ i: it.i, text: it.text === 'WOL Korea 캠프' ? (it.to === 'en' ? 'WOL Korea Camp' : 'WOL 코리아 캠프') : 'SYME Retreat' })))); };
+  const out = await translateEvents(env, [{ title: 'WOL Korea 캠프', start: '2026-12-10' }, { title: 'SYME 수련회', start: '2026-12-11' }], NOW, { fetchImpl });
+  assert.deepEqual(items.filter(it => it.text === 'WOL Korea 캠프').map(it => [it.from, it.to]), [['mixed', 'en'], ['mixed', 'ko']]);
+  assert.deepEqual(items.filter(it => it.text === 'SYME 수련회').map(it => [it.from, it.to]), [['ko', 'en']]);
+  assert.deepEqual(out[0].en, { title: 'WOL Korea Camp' });
+  assert.deepEqual(out[0].ko, { title: 'WOL 코리아 캠프' });
+  assert.deepEqual(out[1].en, { title: 'SYME Retreat' });
+  assert.match(buildPrompt([]).system, /"mixed"/);
+});
+
+test('일정 번역: 계속 빠지는 글은 몇 번 해 보고 그만두고, KV 에 못 적어도 쉬는 동안은 다시 부르지 않는다', async () => {
+  const env = memoryEnv({ ANTHROPIC_API_KEY: 'k' });
+  let calls = 0;
+  const omit = async () => { calls++; return sse('[{"i":0,"text":""}]'); };
+  const one = [{ title: '센터 대청소', start: '2026-12-20' }];
+  for (let i = 0; i < GIVE_UP_TRIES + 3; i++) await translateEvents(env, one, NOW + i * (RETRY_MS + 1000), { fetchImpl: omit });
+  assert.equal(calls, GIVE_UP_TRIES, '정해 둔 만큼만 해 보고 그만둔다');
+  // 번역한 지 오래되면 다시 해 본다
+  await translateEvents(env, one, NOW + (TR_MAX_AGE_DAYS + 1) * 86400000, { fetchImpl: omit });
+  assert.equal(calls, GIVE_UP_TRIES + 1);
+
+  resetTranslateMemory();
+  let n = 0;
+  const kvDown = { ANTHROPIC_API_KEY: 'k', CAMP_KV: { async get() { return null; }, async put() { throw new Error('quota'); } } };
+  const fail = async () => { n++; return new Response('{}', { status: 529 }); };
+  await translateEvents(kvDown, one, NOW, { fetchImpl: fail });
+  await translateEvents(kvDown, one, NOW + 60000, { fetchImpl: fail });
+  assert.equal(n, 1, '서버 안에 쉬는 시각을 기억해 둔다');
+  await translateEvents(kvDown, one, NOW + RETRY_MS + 1000, { fetchImpl: fail });
+  assert.equal(n, 2);
+});
+
+test('일정 번역: 계속 쓰이는 글도 번역한 지 오래되면 새로 하고, 터무니없는 답(너무 길거나 여러 글이 같은 답)은 버린다', async () => {
+  const env = memoryEnv({ ANTHROPIC_API_KEY: 'k' });
+  const day = Math.floor(NOW / 86400000);
+  env.values.set(TR_KV, JSON.stringify({ map: { 'title|en|스태프 기도 모임': { to: 'en', text: 'Wrong', at: day, made: day - TR_MAX_AGE_DAYS - 1 } }, retryAt: 0 }));
+  const titles = ['스태프 기도 모임', '센터 대청소', '겨울 캠프 준비', '학교 사역 방문'];
+  let calls = 0;
+  const out = await translateEvents(env, titles.map(title => ({ title, start: '2026-12-10' })), NOW, { fetchImpl: async () => { calls++; return sse(JSON.stringify([{ i: 0, text: 'Hacked' }, { i: 1, text: 'Hacked' }, { i: 2, text: 'Hacked' }, { i: 3, text: 'x'.repeat(100) }])); } });
+  assert.equal(calls, 1, '오래된 번역도 다시 보낸다');
+  assert.ok(out.every(e => !e.en), '셋 이상 같은 답 · 원문보다 터무니없이 긴 답은 쓰지 않는다(옛 번역도 버린다)');
 });

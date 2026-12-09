@@ -5,7 +5,7 @@
    · 미리보기: ?demo (예시 데이터, 서버 안 씀) · ?season=spring|summer|autumn|winter · ?weather=clear|partly|cloudy|fog|rain|snow|storm · ?sky=17:30 */
 (function () {
   'use strict';
-  var VERSION = '1.1.0';   // functions/lib/officeBoard.js 의 BOARD_VERSION 과 같은 값 — 서버 값이 달라지면 화면이 스스로 새로고침한다
+  var VERSION = '1.2.0';   // functions/lib/officeBoard.js 의 BOARD_VERSION 과 같은 값 — 서버 값이 달라지면 화면이 스스로 새로고침한다
   var $ = function (id) { return document.getElementById(id); };
   var qs = new URLSearchParams(location.search);
   var DEMO = qs.has('demo');
@@ -183,8 +183,9 @@
     var keysNow = cellKeysOf(), fresh = seenKeys ? function (k) { return !seenKeys[k]; } : function () { return false; };
     $('tabThis').classList.toggle('is-on', week === 0); $('tabNext').classList.toggle('is-on', week === 1);
     $('tabThis').setAttribute('aria-selected', week === 0); $('tabNext').setAttribute('aria-selected', week === 1);
-    $('tabThis').textContent = t('thisWeek') + ' ' + md(board.days[0]) + '–' + md(board.days[6]);
-    $('tabNext').textContent = t('nextWeek') + ' ' + md(board.days[7]) + '–' + md(board.days[13]);
+    // "이번 주"와 날짜를 따로 담는다 — 자리가 모자라면 날짜가 아랫줄로 내려가 단추 밖으로 삐져나가지 않는다
+    weekTab($('tabThis'), t('thisWeek'), md(board.days[0]) + '–' + md(board.days[6]));
+    weekTab($('tabNext'), t('nextWeek'), md(board.days[7]) + '–' + md(board.days[13]));
     grid.textContent = '';
     if (!vis.length) { grid.className = 'bd-grid is-empty'; grid.style.gridTemplateRows = ''; grid.appendChild(el('p', 'bd-empty', t('emptyWeek'))); seenKeys = keysNow; fitRoom(); return; }   // 앞 주의 줄 높이 · '아래에 더 있어요' 단추가 남지 않게
     grid.className = 'bd-grid' + (vis.length >= DENSE_COLS ? ' is-dense' : '');   // can-scroll · at-end 는 끝에서 fitGrid 가 다시 붙인다
@@ -246,15 +247,51 @@
     seenKeys = keysNow;
     fitRoom();
   }
-  // 줄이 많아 표가 위아래로 밀릴 때만: 아래쪽을 흐리게 하고 "아래에 더 있어요" 단추를 보인다(끝까지 내리면 "맨 위로")
+  function weekTab(btn, label, dates) { btn.textContent = ''; btn.appendChild(el('span', 'bd-tab-label', label)); btn.appendChild(document.createTextNode(' ')); btn.appendChild(el('span', 'bd-tab-dates', dates)); }
+  // 단추 글씨가 단추 밖으로 나가거나 … 으로 잘리지 않게: 넘치는 단추만 글씨를 줄이고, 그래도 넘치면 두 줄로 내려 더 줄인다.
+  // 읽기와 쓰기를 단계별로 모아서 한다(단추마다 번갈아 재면 화면 계산이 수십 번 일어난다).
+  var FIT_SEL = 'button, a.bd-btn, span.bd-name';
+  function overflowing(b) {
+    var t = b.querySelector('.bd-name-text');
+    if (t && (t.scrollWidth > t.clientWidth + 1 || t.scrollHeight > t.clientHeight + 1)) return true;
+    if (b.scrollWidth > b.clientWidth + 1) return true;
+    var br = b.getBoundingClientRect();
+    for (var i = 0; i < b.children.length; i++) {
+      var r = b.children[i].getBoundingClientRect();
+      if (r.width && (r.right > br.right + 0.5 || r.left < br.left - 0.5 || r.bottom > br.bottom + 0.5 || r.top < br.top - 0.5)) return true;
+    }
+    return false;
+  }
+  function fitButtons(root) {
+    if (!root) return;
+    var list = [].slice.call(root.querySelectorAll(FIT_SEL));
+    list.forEach(function (b) { if (b.style.fontSize || b.classList.contains('is-wrap')) { b.style.fontSize = ''; b.classList.remove('is-wrap'); } });
+    var bad = list.filter(function (b) { return b.offsetWidth > 0 && overflowing(b); }).map(function (b) {
+      var t = b.querySelector('.bd-name-text') || b;
+      var ratio = Math.min(t.clientWidth / (t.scrollWidth || 1), b.clientWidth / (b.scrollWidth || 1));
+      return { b: b, base: parseFloat(getComputedStyle(b).fontSize) || 16, ratio: ratio > 0 && ratio < 1 ? ratio : 0.9 };
+    });
+    if (!bad.length) return;
+    // 1단계: 한 줄 그대로 맞는 크기까지(원래의 78%보다 작게는 줄이지 않는다)
+    bad.forEach(function (x) { x.b.style.fontSize = Math.max(x.base * 0.78, x.base * x.ratio * 0.97).toFixed(2) + 'px'; });
+    // 2~4단계: 두 줄로 내리고, 그래도 넘치면 조금씩 더 줄인다
+    [0.86, 0.74, 0.64].forEach(function (scale, step) {
+      bad = bad.filter(function (x) { return overflowing(x.b); });
+      bad.forEach(function (x) { if (!step) x.b.classList.add('is-wrap'); x.b.style.fontSize = (x.base * scale).toFixed(2) + 'px'; });
+    });
+  }
   // 위아래 여백: 줄이 적어 자리가 남으면 넉넉하게, 줄이 많아 표가 밀릴 것 같으면(아침까지 열린 주 등) 여백을 줄여 한 화면에 담는다.
-  // 표를 새로 그리거나 화면 크기가 바뀔 때만 다시 정한다(미는 도중에는 바꾸지 않는다).
-  function fitRoom() {
+  // 한 번 줄이면 화면 크기가 바뀔 때까지 그대로 둔다 — 주를 바꾸거나 신청이 늘고 줄 때마다 머리줄 · 아랫줄이 위아래로 뛰지 않게.
+  // fresh(화면 크기가 바뀜)일 때만 처음부터 다시 정한다. 미는 도중에는 바꾸지 않는다.
+  function refit() { if (board) { renderEvents(true); fitRoom(true); } if (modal) fitButtons($('modal')); if (!$('setup').hidden) fitButtons($('setup')); }
+  function fitRoom(fresh) {
     var grid = $('grid'), sheet = grid.closest('.bd-sheet');
-    sheet.classList.remove('is-tight');
+    fitButtons(sheet);
+    if (fresh) sheet.classList.remove('is-tight');
     if (grid.scrollHeight > grid.clientHeight + 6) sheet.classList.add('is-tight');
     fitGrid();
   }
+  // 줄이 많아 표가 위아래로 밀릴 때만: 아래쪽을 흐리게 하고 "아래에 더 있어요" 단추를 보인다(끝까지 내리면 "맨 위로")
   function fitGrid() {
     var grid = $('grid'), btn = $('moreBtn');
     var can = grid.scrollHeight > grid.clientHeight + 6, end = can && grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 6;
@@ -412,6 +449,7 @@
     var box = $('toast'); box.textContent = ''; box.hidden = false;
     box.appendChild(el('span', '', text));
     if (action) { var b = el('button', 'bd-btn', action.label); b.type = 'button'; b.addEventListener('click', function () { box.hidden = true; action.run(); }); box.appendChild(b); }
+    fitButtons(box);
     box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in');
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { box.hidden = true; }, action ? 8000 : 4500);
   }
@@ -434,7 +472,8 @@
   function closeModal() { modal = null; $('modal').hidden = true; }
   function openPicker(kind, date, slot) { openModal({ type: 'pick', kind: kind, date: date, slot: slot }); }
   function openCancel(kind, date, slot, person) { openModal({ type: 'cancel', kind: kind, date: date, slot: slot, person: person }); }
-  function refreshModal() {
+  function refreshModal() { fillModal(); if (modal) fitButtons($('modal')); }
+  function fillModal() {
     if (!modal || !board) return;
     var body = $('modalBody'); body.textContent = '';
     var what = slotLabel(modal.slot), when = whenText(modal.date);
@@ -576,6 +615,7 @@
     $('setupBack').hidden = !(setupMode === 'manage' && board);
     $('setupDemo').hidden = setupMode === 'manage';
     $('setupOff').hidden = !key;
+    fitButtons($('setup'));
   }
   function loadAdmin(quiet) {
     return portalFetch('GET', '/api/board/key').then(function (r) {
@@ -683,7 +723,9 @@
     ['pointerdown', 'keydown', 'input', 'wheel'].forEach(function (type) { document.addEventListener(type, function () { lastTouch = Date.now(); }, true); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { keepAwake(); poll(true); } });
     window.addEventListener('online', function () { poll(true); });
-    window.addEventListener('resize', function () { if (board) { renderEvents(true); fitRoom(); } });
+    window.addEventListener('resize', refit);
+    // 글꼴(지마켓 산스)이 늦게 들어오면 글자 폭이 바뀐다 — 그때 단추 글씨 크기 · 여백을 다시 맞춘다
+    if (document.fonts) { if (document.fonts.ready) document.fonts.ready.then(refit); if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', refit); }
     $('grid').addEventListener('scroll', fitGrid, { passive: true });
     $('moreBtn').addEventListener('click', function () { var g = $('grid'); g.scrollTo({ top: g.classList.contains('at-end') ? 0 : g.scrollHeight, behavior: 'smooth' }); });
     paintStatic();

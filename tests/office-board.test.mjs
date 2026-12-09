@@ -389,3 +389,17 @@ test('화면 파일: 핀치 줌과 여러 손가락 터치를 막는다(터치 �
   assert.match(js, /if \(!e\.touches\.length && !timer\) timer = setTimeout/, '쉬는 동안 누른 것이 쉬는 시간을 늘리지 않는다');
   assert.match(js, /guardTouch\(\);\n    loadKey\(\)/, '켜자마자 건다');
 });
+
+test('대시보드 단추: 글씨가 넘치면 줄이고, 그래도 넘치면 두 줄로 — 표 · 이름 고르기 · 알림 · 설정 화면 모두', async () => {
+  const js = await readFile(new URL('../public/board.js', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../public/board.css', import.meta.url), 'utf8');
+  assert.match(js, /var FIT_SEL = 'button, a\.bd-btn, span\.bd-name';/);
+  assert.match(js, /function fitRoom\(fresh\) \{\n    var grid = \$\('grid'\), sheet = grid\.closest\('\.bd-sheet'\);\n    fitButtons\(sheet\);/, '표를 그릴 때마다 머리줄 · 표 · 아랫줄 단추를 맞춘다');
+  assert.match(js, /function refreshModal\(\) \{ fillModal\(\); if \(modal\) fitButtons\(\$\('modal'\)\); \}/);
+  assert.match(js, /fitButtons\(box\);/, '알림 띠의 되돌리기 단추');
+  assert.match(js, /fitButtons\(\$\('setup'\)\);\n  \}/, '처음 설정 화면');
+  assert.match(js, /document\.fonts\.ready\.then\(refit\)/, '글꼴이 늦게 들어오면 다시 맞춘다');
+  assert.match(js, /window\.addEventListener\('resize', refit\);/);
+  assert.match(css, /button\.is-wrap, a\.is-wrap, span\.is-wrap \{ white-space: normal;/, '두 줄 규칙이 단추별 nowrap 을 이긴다');
+  assert.match(css, /\.bd-name\.is-wrap \.bd-name-text \{ display: -webkit-box;[^}]*-webkit-line-clamp: 2;/);
+});

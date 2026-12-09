@@ -8,12 +8,15 @@ import { readBoardRev } from '../../lib/boardRev.js';
 
 const H = { 'Cache-Control': 'no-store' };
 
-export async function onRequestGet({ env, request }) {
+export async function onRequestGet(context) {
+  const { env, request } = context;
   if (!(await boardAuth(request, env))) return Response.json({ error: '이 화면 전용 열쇠가 필요합니다.', code: 'key' }, { status: 401, headers: H });
   const now = Date.now();
   // 도장을 먼저 읽는다 — 읽는 사이에 바뀌면 다음 물음에서 한 번 더 통째로 읽게 되어 놓치지 않는다
   const rev = await readBoardRev(env, now);
   const have = new URL(request.url).searchParams.get('rev');
   if (have && have === rev) return Response.json({ same: true, rev, version: BOARD_VERSION, now: new Date(now).toISOString() }, { headers: H });
-  return Response.json({ ...(await buildBoard(env, now)), rev }, { headers: H });
+  // 새 일정의 번역은 응답 뒤에 한다(화면이 기다리지 않게) — waitUntil 이 없는 곳에서는 기다렸다가 붙인다
+  const defer = typeof context.waitUntil === 'function' ? p => context.waitUntil(p) : undefined;
+  return Response.json({ ...(await buildBoard(env, now, { defer })), rev }, { headers: H });
 }

@@ -14,10 +14,14 @@
   <meta name="mobile-web-app-capable" content="yes">
   <title>WOLKO 대시보드</title>
   <link rel="icon" type="image/png" href="/images/WOLKO Circle.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Montserrat:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/board.css?v=2">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <!-- 지마켓 산스: 사이트의 다른 페이지(wolko-site.css · tasks.css)와 같은 파일. 400은 Medium, 600은 Bold 로 보인다 -->
+  <style is:inline>
+    @font-face { font-family: 'GmarketSans'; font-weight: 300; font-style: normal; font-display: swap; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansLight.woff') format('woff'); }
+    @font-face { font-family: 'GmarketSans'; font-weight: 500; font-style: normal; font-display: swap; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansMedium.woff') format('woff'); }
+    @font-face { font-family: 'GmarketSans'; font-weight: 700; font-style: normal; font-display: swap; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff') format('woff'); }
+  </style>
+  <link rel="stylesheet" href="/board.css?v=3">
   <script is:inline src="/wolko-scroll-lock.js?v=1"></script>
   <script is:inline src="/wolko-back-close.js?v=3"></script>
 </head>
@@ -133,6 +137,6 @@
 
   <script is:inline src="/hub-sky.js?v=6"></script>
   <script is:inline src="/board-sky.js?v=1"></script>
-  <script is:inline src="/board.js?v=2"></script>
+  <script is:inline src="/board.js?v=3"></script>
 </body>
 </html>
