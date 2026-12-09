@@ -5,7 +5,7 @@
    · 미리보기: ?demo (예시 데이터, 서버 안 씀) · ?season=spring|summer|autumn|winter · ?weather=clear|partly|cloudy|fog|rain|snow|storm · ?sky=17:30 */
 (function () {
   'use strict';
-  var VERSION = '1.0.0';   // functions/lib/officeBoard.js 의 BOARD_VERSION 과 같은 값 — 서버 값이 달라지면 화면이 스스로 새로고침한다
+  var VERSION = '1.1.0';   // functions/lib/officeBoard.js 의 BOARD_VERSION 과 같은 값 — 서버 값이 달라지면 화면이 스스로 새로고침한다
   var $ = function (id) { return document.getElementById(id); };
   var qs = new URLSearchParams(location.search);
   var DEMO = qs.has('demo');
@@ -186,7 +186,7 @@
     $('tabThis').textContent = t('thisWeek') + ' ' + md(board.days[0]) + '–' + md(board.days[6]);
     $('tabNext').textContent = t('nextWeek') + ' ' + md(board.days[7]) + '–' + md(board.days[13]);
     grid.textContent = '';
-    if (!vis.length) { grid.className = 'bd-grid is-empty'; grid.style.gridTemplateRows = ''; grid.appendChild(el('p', 'bd-empty', t('emptyWeek'))); seenKeys = keysNow; fitGrid(); return; }   // 앞 주의 줄 높이 · '아래에 더 있어요' 단추가 남지 않게
+    if (!vis.length) { grid.className = 'bd-grid is-empty'; grid.style.gridTemplateRows = ''; grid.appendChild(el('p', 'bd-empty', t('emptyWeek'))); seenKeys = keysNow; fitRoom(); return; }   // 앞 주의 줄 높이 · '아래에 더 있어요' 단추가 남지 않게
     grid.className = 'bd-grid' + (vis.length >= DENSE_COLS ? ' is-dense' : '');   // can-scroll · at-end 는 끝에서 fitGrid 가 다시 붙인다
     grid.style.setProperty('--cols', vis.length);
 
@@ -244,9 +244,17 @@
     band('drive', dFirst, rowNo);
     grid.style.gridTemplateRows = rows.join(' ');
     seenKeys = keysNow;
-    fitGrid();
+    fitRoom();
   }
   // 줄이 많아 표가 위아래로 밀릴 때만: 아래쪽을 흐리게 하고 "아래에 더 있어요" 단추를 보인다(끝까지 내리면 "맨 위로")
+  // 위아래 여백: 줄이 적어 자리가 남으면 넉넉하게, 줄이 많아 표가 밀릴 것 같으면(아침까지 열린 주 등) 여백을 줄여 한 화면에 담는다.
+  // 표를 새로 그리거나 화면 크기가 바뀔 때만 다시 정한다(미는 도중에는 바꾸지 않는다).
+  function fitRoom() {
+    var grid = $('grid'), sheet = grid.closest('.bd-sheet');
+    sheet.classList.remove('is-tight');
+    if (grid.scrollHeight > grid.clientHeight + 6) sheet.classList.add('is-tight');
+    fitGrid();
+  }
   function fitGrid() {
     var grid = $('grid'), btn = $('moreBtn');
     var can = grid.scrollHeight > grid.clientHeight + 6, end = can && grid.scrollTop + grid.clientHeight >= grid.scrollHeight - 6;
@@ -372,8 +380,9 @@
       when.appendChild(el('strong', '', days < 0 ? t('ongoing') : t('inDays', days)));
       when.appendChild(el('span', '', md(start) + ' ' + t('days')[weekdayOf(start)] + (endDay > start ? ' – ' + md(endDay) : '')));
       var what = el('div', 'bd-event-what');
-      what.appendChild(el('strong', '', e.title));
-      var meta = [e.allDay ? (endDay > start ? '' : t('allDay')) : eventTime(e.start), e.location, e.cal ? (lang === 'ko' ? e.cal.ko : e.cal.en) : ''].filter(Boolean);
+      var tr = e[lang] || {};   // 고른 언어로 옮겨 둔 제목 · 장소가 있으면 그쪽을, 없으면 원문을 보여 준다(서버 boardTranslate.js)
+      what.appendChild(el('strong', '', tr.title || e.title));
+      var meta = [e.allDay ? (endDay > start ? '' : t('allDay')) : eventTime(e.start), tr.location || e.location, e.cal ? (lang === 'ko' ? e.cal.ko : e.cal.en) : ''].filter(Boolean);
       if (meta.length) {
         var m = el('span', 'bd-event-meta');
         if (e.cal && /^#[0-9a-fA-F]{6}$/.test(e.cal.color || '')) { var dot = el('i', 'bd-cal-dot'); dot.style.background = e.cal.color; m.appendChild(dot); }
@@ -514,12 +523,12 @@
       kitchen: { meals: { am: '09:00', lunch: '12:30', dinner: '17:00' }, cells: kc }, drive: { cells: dc },
       weather: { kind: 'partly', isDay: true, temp: 3, feels: 0, hi: 6, lo: -4, rain: 20, wind: 9 },
       events: [
-        ev(0, '스태프 기도 모임', { allDay: false, start: today + 'T09:00:00+09:00', end: today + 'T09:40:00+09:00', location: '채플' }),
-        ev(2, '겨울 캠프 준비 미팅', { allDay: false, start: addDays(today, 2) + 'T14:00:00+09:00', end: addDays(today, 2) + 'T15:30:00+09:00', location: '2층 회의실' }),
-        ev(4, '학교 사역 방문', { cal: { ko: 'School Ministry', en: 'School Ministry', color: '#0b8043' } }),
-        ev(7, '월코 윈터 캠프', { end: addDays(today, 10) }),
-        ev(12, '센터 대청소'),
-        ev(16, '선교사 리트릿', { end: addDays(today, 18), location: '제주' }),
+        ev(0, '스태프 기도 모임', { allDay: false, start: today + 'T09:00:00+09:00', end: today + 'T09:40:00+09:00', location: '채플', en: { title: 'Staff Prayer Meeting', location: 'Chapel' } }),
+        ev(2, '겨울 캠프 준비 미팅', { allDay: false, start: addDays(today, 2) + 'T14:00:00+09:00', end: addDays(today, 2) + 'T15:30:00+09:00', location: '2층 회의실', en: { title: 'Winter Camp Prep Meeting', location: '2F Meeting Room' } }),
+        ev(4, 'School Ministry Visit', { cal: { ko: 'School Ministry', en: 'School Ministry', color: '#0b8043' }, ko: { title: '학교 사역 방문' } }),
+        ev(7, '월코 윈터 캠프', { end: addDays(today, 10), en: { title: 'WOLKO Winter Camp' } }),
+        ev(12, '센터 대청소', { en: { title: 'Center Cleaning Day' } }),
+        ev(16, 'Missionary Retreat', { end: addDays(today, 18), location: 'Jeju', ko: { title: '선교사 리트릿', location: '제주' } }),
       ],
       members: members,
     };
@@ -674,7 +683,7 @@
     ['pointerdown', 'keydown', 'input', 'wheel'].forEach(function (type) { document.addEventListener(type, function () { lastTouch = Date.now(); }, true); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { keepAwake(); poll(true); } });
     window.addEventListener('online', function () { poll(true); });
-    window.addEventListener('resize', function () { if (board) { renderEvents(true); fitGrid(); } });
+    window.addEventListener('resize', function () { if (board) { renderEvents(true); fitRoom(); } });
     $('grid').addEventListener('scroll', fitGrid, { passive: true });
     $('moreBtn').addEventListener('click', function () { var g = $('grid'); g.scrollTo({ top: g.classList.contains('at-end') ? 0 : g.scrollHeight, behavior: 'smooth' }); });
     paintStatic();

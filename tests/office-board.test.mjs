@@ -363,7 +363,7 @@ test('화면 파일: 거절된 열쇠로 다시 묻지 않고, 밀리는 표에�
   assert.match(js, /if \(r\.status === 401\) \{ badKey = key;/);
   assert.match(js, /if \(DEMO \|\| !key \|\| key === badKey\) return/);
   assert.match(js, /function useKey\(k\) \{ badKey = '';/, '켜기를 직접 누르면 거절됐던 열쇠도 다시 물어본다(빈 화면 방지)');
-  assert.match(js, /is-empty'; grid\.style\.gridTemplateRows = '';[^\n]*fitGrid\(\); return;/, '빈 주에는 앞 주의 줄 높이와 단추를 지운다');
+  assert.match(js, /is-empty'; grid\.style\.gridTemplateRows = '';[^\n]*fitRoom\(\); return;/, '빈 주에는 앞 주의 줄 높이와 단추를 지운다');
   assert.match(js, /\['pointerdown', 'keydown', 'input', 'wheel'\]/, '휠로 내린 것도 쓰는 중으로 친다');
   // 표가 위아래로 밀릴 때의 안내
   assert.match(page, /id="moreBtn" hidden/);

@@ -18,9 +18,10 @@ import { getSettings as kitchenSettings } from './kitchenSettings.js';
 import * as kitchen from './kitchenDuty.js';
 import * as drive from './carDrive.js';
 import { bumpBoardRev } from './boardRev.js';
+import { translateEvents } from './boardTranslate.js';
 
 /** 화면이 이 값이 바뀐 것을 보면 스스로 새로고침한다 — 화면(public/board.js · board.css)을 고쳐 배포할 때 올린다 */
-export const BOARD_VERSION = '1.0.0';
+export const BOARD_VERSION = '1.1.0';
 export const KEY_KV = 'board:key';
 export const MEMBERS_KV = 'board:members';
 export const MEMBERS_SECONDS = 600;
@@ -95,12 +96,14 @@ export async function boardMembers(env, { fresh = false } = {}) {
 }
 
 /** 다가오는 일정(30일 안, 12개까지) — 구글 캘린더를 매번 부르지 않게 5분 동안 담아 둔다. 캘린더가 연결되지 않았거나 못 읽으면 null */
-export async function boardEvents(env, today) {
+export async function boardEvents(env, today, now = Date.now()) {
   const cached = await env.CAMP_KV.get(EVENTS_KV, 'json');
   if (cached && cached.today === today && Array.isArray(cached.events)) return cached.events;
   let events = null;
   try { events = await upcomingEvents(env, today, EVENT_LIMIT, 'wolko', EVENT_DAYS); }
   catch (error) { console.error('board events failed:', error?.message || error); }
+  // 제목 · 장소를 한↔영으로 옮겨 붙인다(글마다 한 번만 번역해 담아 둔다 — boardTranslate.js). 번역이 안 돼도 일정은 원문으로 나온다
+  if (events) events = await translateEvents(env, events, now);
   if (events) await env.CAMP_KV.put(EVENTS_KV, JSON.stringify({ today, events }), { expirationTtl: EVENTS_SECONDS });
   return events;
 }
@@ -133,7 +136,7 @@ export async function buildBoard(env, now = Date.now(), { fetchImpl } = {}) {
     Promise.all(driveKeys.map(([d, s]) => env.CAMP_KV.get(drive.slotKey(d, s), 'json'))),
     Promise.all(starts.map(start => env.CAMP_KV.get(drive.closedKey(start), 'json'))),
     settle(() => loadWeather(env, fetchImpl ? { fetchImpl } : {})),
-    settle(() => boardEvents(env, today)),
+    settle(() => boardEvents(env, today, now)),
     settle(() => boardMembers(env)),
   ]);
 
