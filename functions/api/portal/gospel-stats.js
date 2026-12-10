@@ -85,15 +85,18 @@ async function withLiveCrs(env, list, month, current) {
 }
 
 /** 한 달의 집계(합계 + 끝난 캠프 + 교회 행사) — 저장해 둔 값이 있으면 그것을, 없으면 새로 계산해서 저장한다. fresh 면 저장값을 쓰지 않는다 */
-export async function aggregateOf(env, request, month, current, { fresh = false, reports = null, camps = null } = {}) {
+/*  persist: false = 저장해 둔 값은 읽되 새로 계산한 값은 저장하지 않는다 · liveCrs: false = CRS 를 부르지 않는다
+ *  (둘 다 로그인 없이 부르는 /api/report-stats 용 — 밖에서 KV 쓰기를 일으키지 못하게 하고, 쓰지 않는 CRS 숫자는 건너뛴다) */
+export async function aggregateOf(env, request, month, current, { fresh = false, reports = null, camps = null, persist = true, liveCrs = true } = {}) {
   if (!fresh) {
     const cached = await env.CAMP_KV.get(AGG_KEY(month), 'json');
     if (cached && cached.v === AGG_VERSION) return cached;
   }
   const list = reports || await loadMonth(env, month);
   const monthCampList = camps || await monthCamps(env, request, month);
-  const agg = { v: AGG_VERSION, month, summary: addCampsToSummary(summarize(await withLiveCrs(env, list, month, current)), monthCampList), camps: monthCampList, churchEvents: churchEvents(list), tagBreakdown: tagBreakdown(list), at: new Date().toISOString() };
-  await env.CAMP_KV.put(AGG_KEY(month), JSON.stringify(agg), { expirationTtl: aggTtlSeconds(month, current) });
+  const counted = liveCrs ? await withLiveCrs(env, list, month, current) : list;
+  const agg = { v: AGG_VERSION, month, summary: addCampsToSummary(summarize(counted), monthCampList), camps: monthCampList, churchEvents: churchEvents(list), tagBreakdown: tagBreakdown(list), at: new Date().toISOString() };
+  if (persist) await env.CAMP_KV.put(AGG_KEY(month), JSON.stringify(agg), { expirationTtl: aggTtlSeconds(month, current) });
   return agg;
 }
 

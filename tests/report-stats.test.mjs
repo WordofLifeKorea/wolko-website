@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../functions/api/report-stats.js';
-import { currentMonthKst, shiftMonth } from '../functions/lib/gospelStats.js';
+import { currentMonthKst, reportMonth, shiftMonth } from '../functions/lib/gospelStats.js';
 import rehypeReportFigures from '../src/lib/rehypeReportFigures.mjs';
 
 function kvStore() {
@@ -16,10 +16,12 @@ function kvStore() {
 }
 const call = (env, query) => R.onRequestGet({ env, request: new Request(`https://t.co/api/report-stats${query}`) });
 
-test('분기 → 이미 시작한 달만', () => {
+test('분기 → 보고할 수 있게 된 달만(지난달까지, 2026년 1월부터)', () => {
   assert.deepEqual(R.quarterMonths('2026-q4', '2026-12'), ['2026-10', '2026-11', '2026-12']);
-  assert.deepEqual(R.quarterMonths('2026-q4', '2026-11'), ['2026-10', '2026-11']);
-  assert.deepEqual(R.quarterMonths('2027-q1', '2026-12'), []);
+  assert.deepEqual(R.quarterMonths('2026-q4', '2026-11'), ['2026-10', '2026-11'], '12월에는 12월 보고가 아직 없다');
+  assert.deepEqual(R.quarterMonths('2027-q1', '2026-11'), []);
+  assert.deepEqual(R.quarterMonths('1990-q1', '2026-11'), [], '포탈 보고가 없던 옛 분기는 받지 않는다');
+  assert.deepEqual(R.quarterMonths('2025-q4', '2026-11'), []);
   assert.equal(R.quarterMonths('2026-Q5', '2026-12'), null);
   assert.equal(R.quarterMonths('../x', '2026-12'), null);
 });
@@ -29,28 +31,44 @@ test('한 달 숫자: 도달 = 개인 전도 + 캠프 참석 + 행사 참석 + �
   assert.deepEqual(row, { month: '2026-10', reach: 40, salvations: 7, dedications: 3 });
 });
 
-test('공개 창구: 숫자만 내고, 이름·이메일·교회 이름은 내보내지 않는다', async () => {
+test('공개 창구: 숫자만 내고, 이름·이메일·교회 이름은 내보내지 않으며 KV 에 쓰지 않는다', async () => {
   const kv = kvStore();
-  const month = currentMonthKst();
-  const prev = shiftMonth(month, -1);
+  let puts = 0;
+  const put = kv.put.bind(kv);
+  kv.put = async (k, v, o) => { puts++; return put(k, v, o); };
+  const month = reportMonth();                 // 보고가 들어오는 달(지난달)
+  const current = currentMonthKst();
   const quarterOf = m => `${m.slice(0, 4)}-q${Math.floor((Number(m.slice(5)) - 1) / 3) + 1}`;
   const q = quarterOf(month);
-  const sameQ = quarterOf(prev) === q;
-  await kv.put(`gospel:rep:${month}:a1`, JSON.stringify({ month, scope: 'team', location: 'mainland', reporterName: '비밀 이름', reporterEmail: 'secret@wol.org', values: { evangelism: 7, salvation: 2, dedication: 1 }, churchEntries: [{ name: '비밀교회', students: 3, salvations: 1, dedications: 0 }] }));
-  if (sameQ) await kv.put(`gospel:rep:${prev}:b2`, JSON.stringify({ month: prev, scope: 'individual', location: 'jeju', values: { evangelism: 4, campAttendance: 0 } }));
+  await put(`gospel:rep:${month}:a1`, JSON.stringify({ month, scope: 'team', location: 'mainland', reporterName: '비밀 이름', reporterEmail: 'secret@wol.org', values: { evangelism: 7, salvation: 2, dedication: 1 }, churchEntries: [{ name: '비밀교회', students: 3, salvations: 1, dedications: 0 }] }));
+  await put(`gospel:rep:${current}:c3`, JSON.stringify({ month: current, scope: 'individual', location: 'mainland', values: { evangelism: 999 } }));
   const env = { CAMP_KV: kv };
   const res = await call(env, `?quarter=${q}`);
+  if (month < R.FIRST_MONTH) { assert.equal(res.status, 404); return; }
   assert.equal(res.status, 200);
   assert.match(res.headers.get('cache-control') || '', /public/);
   const text = await res.text();
   for (const secret of ['비밀', 'secret@', 'reporter']) assert.ok(!text.includes(secret), `${secret} 가 새어 나갔다`);
   const body = JSON.parse(text);
   assert.equal(body.quarter, q);
-  assert.equal(body.partial, true, '진행 중인 달이 있으면 partial');
-  const cur = body.months.find(r => r.month === month);
-  assert.deepEqual(cur, { month, reach: 10, salvations: 3, dedications: 1 }, '교회 행사 기록(3명·구원 1)도 행사 참석·구원에 더한다');
-  assert.equal(body.totals.reach, 10 + (sameQ ? 4 : 0));
+  assert.equal(body.partial, true, '지난달 보고는 아직 들어오는 중');
+  assert.ok(!body.months.some(r => r.month === current), '이번 달은 빼고 그린다');
+  assert.deepEqual(body.months.find(r => r.month === month), { month, reach: 10, salvations: 3, dedications: 1 }, '교회 행사 기록(3명·구원 1)도 행사 참석·구원에 더한다');
+  assert.equal(body.totals.reach, 10);
   assert.deepEqual(Object.keys(body).sort(), ['months', 'partial', 'quarter', 'totals', 'updatedAt']);
+  assert.equal(puts, 0, '로그인 없는 요청은 KV 에 집계를 저장하지 않는다');
+});
+
+test('KV 를 못 읽으면 503 (캐시하지 않는다)', async () => {
+  const kv = kvStore();
+  kv.list = async () => { throw new Error('kv down'); };
+  kv.get = async () => { throw new Error('kv down'); };
+  const m = reportMonth();
+  const q = `${m.slice(0, 4)}-q${Math.floor((Number(m.slice(5)) - 1) / 3) + 1}`;
+  if (m < R.FIRST_MONTH) return;
+  const res = await call({ CAMP_KV: kv }, `?quarter=${q}`);
+  assert.equal(res.status, 503);
+  assert.equal(res.headers.get('cache-control'), 'no-store');
 });
 
 test('잘못된 분기 400, 아직 오지 않은 분기 404', async () => {
