@@ -27,7 +27,7 @@ prayers:
 signoff:
   name: 모스 제이콥
   role: 사단법인 한국생명의말씀협회 대표
-  photo: /images/reports/2026-q3/director.jpg
+  photo: /images/reports/common/director.jpg
   message: 기도와 후원으로 함께해 주셔서 감사합니다.
 ---
 

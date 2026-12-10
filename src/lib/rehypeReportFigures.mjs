@@ -8,10 +8,13 @@ const txt = (value) => ({ type: 'text', value });
 const isBlank = (n) => n.type === 'text' && !n.value.trim();
 const isImg = (n) => n.type === 'element' && n.tagName === 'img';
 
+// ![설명](사진 "portrait") 처럼 제목 자리에 portrait 라고 쓰면 세로 사진 — 나란히 놓일 때 얼굴이 잘리지 않게 세로 비율로 자른다
 function figureFor(img) {
   const alt = String(img.properties?.alt ?? '').trim();
-  img.properties = { ...img.properties, loading: 'lazy', decoding: 'async' };
-  return el('figure', { className: ['rf-fig'] }, [img, ...(alt ? [el('figcaption', {}, [txt(alt)])] : [])]);
+  const tall = String(img.properties?.title ?? '').trim() === 'portrait';
+  const { title, ...rest } = img.properties ?? {};
+  img.properties = { ...rest, loading: 'lazy', decoding: 'async' };
+  return el('figure', { className: ['rf-fig', ...(tall ? ['rf-tall'] : [])] }, [img, ...(alt ? [el('figcaption', {}, [txt(alt)])] : [])]);
 }
 
 function statsBlock(fm) {
@@ -48,7 +51,7 @@ export default function rehypeReportFigures() {
           const kids = child.children.filter((n) => !isBlank(n) && !(n.type === 'element' && n.tagName === 'br'));
           if (kids.length && kids.every(isImg)) {
             const figs = kids.map(figureFor);
-            if (figs.length === 1) return [{ ...figs[0], properties: { className: ['rf-fig', 'rf-single'] } }];
+            if (figs.length === 1) return [{ ...figs[0], properties: { className: [...figs[0].properties.className, 'rf-single'] } }];
             return [el('div', { className: ['rf-row', `rf-row-${Math.min(figs.length, 3)}`] }, figs)];
           }
         }
