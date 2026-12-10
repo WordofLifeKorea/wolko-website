@@ -88,7 +88,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #wxMore b { font-family: var(--f-num); font-weight: 500; }
 
 /* 다가오는 일정 — 지평선 위에 떠 있는 어두운 판 */
-.bd-events { align-self: end; margin: 1rem 0 1.8rem; padding: 1rem 1.15rem 0.85rem; background: rgba(9, 24, 40, 0.82); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: var(--radius); display: grid; gap: 0.6rem; }
+/* 다가오는 일정 · 사역 현황 · 기도제목 · 공지가 5초씩 번갈아 나오는 칸 — 높이는 일정 개수(--per, board.js)로 고정해 장이 바뀌어도 들썩이지 않는다 */
+.bd-events { align-self: end; margin: 1rem 0 1.8rem; padding: 1rem 1.15rem 0.85rem; background: rgba(9, 24, 40, 0.82); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: var(--radius); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 0.6rem; height: calc(var(--per, 4) * 3.3rem + 4.6rem); overflow: hidden; }
+.bd-panel { min-height: 0; overflow: hidden; }
 .bd-events-title { margin: 0; font-size: 1.05rem; font-weight: 500; display: flex; align-items: center; gap: 0.8rem; }
 .bd-events-title::after { content: ''; flex: 1; height: 1px; background: rgba(255, 255, 255, 0.3); }
 .bd-events-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; }
@@ -105,7 +107,39 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bd-event-meta span + span { margin-left: 0.8em; }
 .bd-event-meta span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .bd-cal-dot { flex: none; display: inline-block; width: 0.6em; height: 0.6em; border-radius: 50%; margin-right: 0.45em; outline: 1px solid rgba(255, 255, 255, 0.7); }
-.bd-events-page { margin: 0; text-align: right; font-family: var(--f-num); font-size: 0.82rem; opacity: 0.7; min-height: 1em; }
+.bd-events-foot { display: flex; align-items: baseline; gap: 1rem; min-width: 0; }
+.bd-events-note { flex: 1; min-width: 0; margin: 0; font-size: 0.78rem; opacity: 0.72; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-events-page { flex: none; margin: 0 0 0 auto; text-align: right; font-family: var(--f-num); font-size: 0.82rem; opacity: 0.7; min-height: 1em; }
+
+/* 사역 현황 — 숫자 칸(옅은 바탕)과 올해 복음 도달 목표 막대 */
+.bd-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem; animation: bd-rise 0.5s both ease-out; }
+.bd-stats.is-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.bd-stat { display: grid; gap: 0.15rem; padding: 0.45rem 0.6rem; background: rgba(255, 255, 255, 0.08); border-radius: var(--radius); min-width: 0; }
+.bd-stat strong { font-family: var(--f-num); font-size: 1.6rem; font-weight: 500; line-height: 1.1; }
+.bd-stat span { font-size: 0.82rem; line-height: 1.25; opacity: 0.85; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; word-break: keep-all; }
+.bd-goal { display: grid; gap: 0.4rem; margin-bottom: 0.6rem; animation: bd-rise 0.5s both ease-out; }
+.bd-goal-head { display: flex; align-items: baseline; gap: 0.6rem; min-width: 0; white-space: nowrap; }
+.bd-goal-label { font-size: 0.95rem; }
+.bd-goal-head strong { font-family: var(--f-num); font-size: 1.9rem; font-weight: 500; line-height: 1.05; color: #ffe08a; }
+.bd-goal-of { font-family: var(--f-num); font-size: 0.9rem; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; }
+.bd-goal-bar { height: 0.5rem; border-radius: 999px; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
+.bd-goal-bar i { display: block; height: 100%; border-radius: inherit; background: #ffe08a; }
+
+/* 기도제목 · 공지 — 한 장에 하나: 제목, 내용 몇 줄, 아래에 이름(또는 고정 · 마감일) */
+.bd-posts { list-style: none; margin: 0; padding: 0; }
+.bd-post { display: grid; gap: 0.3rem; min-width: 0; animation: bd-rise 0.5s both ease-out; }
+.bd-post-title { font-size: 1.1rem; font-weight: 500; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-post-text { --lines: 6; margin: 0; font-size: 0.98rem; line-height: 1.45; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); line-clamp: var(--lines); }
+.bd-events[data-per="3"] .bd-post-text { --lines: 4; }
+.bd-events[data-per="2"] .bd-post-text { --lines: 2; }
+.bd-post-meta { display: flex; flex-wrap: wrap; gap: 0 0.9em; font-size: 0.85rem; opacity: 0.8; }
+
+/* 일정이 2개만 들어가는 낮은 화면 — 숫자 칸을 조금 줄인다 */
+.bd-events[data-per="2"] .bd-stat { padding: 0.25rem 0.5rem; gap: 0; }
+.bd-events[data-per="2"] .bd-stat strong { font-size: 1.25rem; }
+.bd-events[data-per="2"] .bd-stat span { font-size: 0.78rem; }
+.bd-events[data-per="2"] .bd-goal { gap: 0.25rem; margin-bottom: 0.4rem; }
+.bd-events[data-per="2"] .bd-goal-head strong { font-size: 1.4rem; }
 
 /* ───────── 오른쪽: 신청표 ───────── */
 .bd-sheet { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 0.8rem; padding: 1.9rem 1.7rem 1.8rem; min-width: 0; background: var(--paper); transition: background 1.2s; }
@@ -285,10 +319,11 @@ span.bd-name { background: transparent; border-color: transparent; }
   .bd-grid.is-dense .bd-row-label strong, .bd-grid.is-dense .bd-row-label.is-wide strong { font-size: 0.9rem; }
   .bd-grid.can-scroll:not(.at-end) { -webkit-mask-image: none; mask-image: none; }
   .bd-hint { white-space: normal; }
+  .bd-stats.is-four .bd-stat span { font-size: 0.72rem; }
   .bd-foot { flex-wrap: wrap; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bd-stars i, .bd-orb, .bd-cloud, .bd-colon, .bd-digit.is-in, .bd-event, .bd-name.is-new, .bd-modal, .bd-modal-card, .bd-toast.is-in { animation: none !important; }
+  .bd-stars i, .bd-orb, .bd-cloud, .bd-colon, .bd-digit.is-in, .bd-event, .bd-stats, .bd-goal, .bd-post, .bd-name.is-new, .bd-modal, .bd-modal-card, .bd-toast.is-in { animation: none !important; }
   .bd-orb { transition: opacity 0.5s; }
 }

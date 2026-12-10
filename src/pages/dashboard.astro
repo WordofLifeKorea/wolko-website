@@ -21,14 +21,14 @@
     @font-face { font-family: 'GmarketSans'; font-weight: 500; font-style: normal; font-display: swap; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansMedium.woff') format('woff'); }
     @font-face { font-family: 'GmarketSans'; font-weight: 700; font-style: normal; font-display: swap; src: url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff') format('woff'); }
   </style>
-  <link rel="stylesheet" href="/board.css?v=5">
+  <link rel="stylesheet" href="/board.css?v=6">
   <script is:inline src="/wolko-scroll-lock.js?v=1"></script>
   <script is:inline src="/wolko-back-close.js?v=3"></script>
 </head>
 <body class="bd" data-season="winter" data-kind="clear">
   <main class="bd-root" id="board" hidden>
     <!-- 왼쪽: 창밖 하늘 — 지금 시각의 하늘색 · 오늘 날씨 · 계절이 그대로 보인다 -->
-    <section class="bd-sky" id="sky" aria-label="시계 · 날씨 · 다가오는 일정">
+    <section class="bd-sky" id="sky" aria-label="시계 · 날씨 · 다가오는 일정 · 사역 현황 · 기도제목 · 공지">
       <div class="bd-sky-tint" id="skyTint"></div>
       <div class="bd-stars" id="skyStars" aria-hidden="true"></div>
       <div class="bd-orb" id="skyOrb" aria-hidden="true"></div>
@@ -60,10 +60,14 @@
         </div>
       </div>
 
+      <!-- 돌아가는 칸: 다가오는 일정 → 이번 달 · 올해 사역 현황 → 기도제목 → 이번 주 공지 (5초마다 다음 장) -->
       <div class="bd-events" id="events">
         <h2 class="bd-events-title" id="eventsTitle"></h2>
-        <ol class="bd-events-list" id="eventsList"></ol>
-        <p class="bd-events-page" id="eventsPage" aria-hidden="true"></p>
+        <div class="bd-panel" id="panelBody"></div>
+        <div class="bd-events-foot">
+          <p class="bd-events-note" id="eventsNote"></p>
+          <p class="bd-events-page" id="eventsPage" aria-hidden="true"></p>
+        </div>
       </div>
     </section>
 
@@ -137,6 +141,6 @@
 
   <script is:inline src="/hub-sky.js?v=6"></script>
   <script is:inline src="/board-sky.js?v=1"></script>
-  <script is:inline src="/board.js?v=5"></script>
+  <script is:inline src="/board.js?v=6"></script>
 </body>
 </html>

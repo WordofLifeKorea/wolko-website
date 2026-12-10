@@ -1,12 +1,12 @@
 /**
  * 사무실 공용 대시보드(/dashboard) — 터치 모니터에 늘 켜 두는 화면.
- * 시계 · 날씨 · 다가오는 일정 · 주방 보조 · 차량 운행을 보여 주고, 화면에서 이름을 눌러 주방 보조와 차량 운행을 신청/취소한다.
+ * 시계 · 날씨 · 다가오는 일정(5초마다 사역 현황 · 기도제목 · 공지와 번갈아) · 주방 보조 · 차량 운행을 보여 주고, 화면에서 이름을 눌러 주방 보조와 차량 운행을 신청/취소한다.
  *
  * 로그인 없이 "전용 열쇠"로만 열린다(캠프팀 TV 화면과 같은 방식). 열쇠로 할 수 있는 일은 이 화면 보기와 주방·차량 신청/취소뿐이다.
  * 데이터는 포탈과 같은 곳(KV)에 같은 모양으로 저장하므로 포탈의 주방 보조 · 운행 스케줄 화면, 알림 문자와 그대로 이어진다.
  * 이메일 · 전화번호는 화면으로 내려보내지 않는다 — 사람은 이름과 번호표(id, 이메일을 서버 비밀값으로 섞은 값)로만 가리킨다.
  *
- * KV: board:key(전용 열쇠), board:members(평택 멤버 명단, 10분), board:events(다가오는 일정, 5분), board:log(화면에서 넣고 뺀 기록, 최근 200건)
+ * KV: board:key(전용 열쇠), board:members(평택 멤버 명단, 10분), board:events(다가오는 일정, 5분), board:log(화면에서 넣고 뺀 기록, 최근 200건), board:ministry(사역 현황 숫자, 15분 — boardInfo.js)
  */
 import { getAccount, isMasterEmail, isValidPhone, listAccounts, normalizeEmail } from './hubAccounts.js';
 import { workCampus } from './campus.js';
@@ -19,9 +19,10 @@ import * as kitchen from './kitchenDuty.js';
 import * as drive from './carDrive.js';
 import { bumpBoardRev } from './boardRev.js';
 import { translateEvents } from './boardTranslate.js';
+import { boardMinistry, boardNotices, boardPrayers } from './boardInfo.js';
 
 /** 화면이 이 값이 바뀐 것을 보면 스스로 새로고침한다 — 화면(public/board.js · board.css)을 고쳐 배포할 때 올린다 */
-export const BOARD_VERSION = '1.2.2';
+export const BOARD_VERSION = '1.3.0';
 export const KEY_KV = 'board:key';
 export const MEMBERS_KV = 'board:members';
 export const MEMBERS_SECONDS = 600;
@@ -126,7 +127,7 @@ const settle = async job => { try { return await job(); } catch (error) { consol
  *   days: 지금부터 보여 줄 두 주(월~일 × 2). 새 주는 일요일에 올라온다(포탈의 주방·차량 화면과 같은 규칙).
  *   kitchen.cells / drive.cells: 열려 있거나 신청이 있는 칸만 담는다 — 없는 칸은 닫힌 빈 칸이다.
  */
-export async function buildBoard(env, now = Date.now(), { fetchImpl, defer } = {}) {
+export async function buildBoard(env, now = Date.now(), { fetchImpl, defer, request } = {}) {
   const today = drive.todayKst(now);
   const days = drive.rollingWindow(today, today).days;
   const starts = drive.periodStartsOf(days);
@@ -139,7 +140,7 @@ export async function buildBoard(env, now = Date.now(), { fetchImpl, defer } = {
     return idCache.get(e);
   };
 
-  const [kDays, kClosedLists, kCapLists, kSet, dValues, dClosedLists, weather, events, members] = await Promise.all([
+  const [kDays, kClosedLists, kCapLists, kSet, dValues, dClosedLists, weather, events, members, ministry, notices, prayers] = await Promise.all([
     Promise.all(days.map(date => kitchen.readDay(env, date))),
     Promise.all(starts.map(start => env.CAMP_KV.get(kitchen.closedKey(start), 'json'))),
     Promise.all(starts.map(start => env.CAMP_KV.get(kitchen.capacityKey(start), 'json'))),
@@ -149,6 +150,9 @@ export async function buildBoard(env, now = Date.now(), { fetchImpl, defer } = {
     settle(() => loadWeather(env, fetchImpl ? { fetchImpl } : {})),
     settle(() => boardEvents(env, today, now, { defer })),
     settle(() => boardMembers(env)),
+    request ? settle(() => boardMinistry(env, request, now, { defer })) : null,   // 돌아가는 칸: 사역 현황 · 공지 · 기도제목 (boardInfo.js)
+    settle(() => boardNotices(env, today)),
+    settle(() => boardPrayers(env, now)),
   ]);
 
   const kClosed = merge(kClosedLists), kCap = merge(kCapLists), dClosed = merge(dClosedLists);
@@ -179,6 +183,7 @@ export async function buildBoard(env, now = Date.now(), { fetchImpl, defer } = {
     weather: weather || null,
     events: events || null,
     members: (members || []).map(m => ({ id: m.id, name: m.name })),
+    info: { ministry: ministry || null, notices: notices || null, prayers: prayers || null },
   };
 }
 
