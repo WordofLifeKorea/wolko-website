@@ -42,6 +42,13 @@ export default function rehypeReportFigures() {
         // 마크다운 속 <!-- stats --> 는 그대로 넘어온 HTML 조각(raw)이거나 주석(comment)으로 온다
         const isStatsMark = (child.type === 'comment' && child.value.trim() === 'stats')
           || (child.type === 'raw' && /^<!--\s*stats\s*-->$/.test(String(child.value).trim()));
+        // <!-- gospel-stats --> 는 포탈 복음 통계에서 그 분기 숫자를 읽어 와 그리는 차트 자리(/api/report-stats, 그림은 [slug].astro)
+        const isLiveMark = (child.type === 'comment' && child.value.trim() === 'gospel-stats')
+          || (child.type === 'raw' && /^<!--\s*gospel-stats\s*-->$/.test(String(child.value).trim()));
+        if (isLiveMark) {
+          const quarter = (/\/report_articles\/(\d{4}-q[1-4])\//.exec(path) || [])[1];
+          return quarter ? [el('section', { className: ['rf-live'], dataQuarter: quarter, hidden: true }, [])] : [];
+        }
         if (isStatsMark) {
           const block = statsBlock(fm);
           if (block && fm) fm.statsPlaced = true;

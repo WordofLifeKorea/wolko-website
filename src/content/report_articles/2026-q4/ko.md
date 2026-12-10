@@ -6,14 +6,6 @@ date: 2026-12-31
 hero: /images/reports/2026-q4/momentum-one-on-one.jpg
 hero_caption: 10월 31일 모멘텀, 한 사람과 마주 앉아 복음을 나누는 시간
 summary: 10월부터 12월까지 월코는 학교와 교회로 찾아가 복음을 전하고, 두 교회에서 4주 코어 트레이닝과 모멘텀 집회로 다음 세대를 세웠습니다. 월코의 2026년 4분기 성탄 특집 소식입니다.
-stats_title: 이번 가을 사역
-stats:
-  - value: 2곳
-    label: 4주 코어 트레이닝을 연 교회
-  - value: 2번
-    label: 교회와 함께한 모멘텀 집회
-  - value: "[숫자]명"
-    label: 이 가을 복음을 들은 학생
 prayers_title: 함께 기도해 주세요
 prayers:
   - title: 겨울 캠프에 오는 학생들
@@ -33,7 +25,7 @@ signoff:
 
 성탄을 기다리는 12월, 지난 석 달의 이야기를 전합니다. 10월부터 월코는 학교와 교회로 찾아가 복음을 전하고, 전도 훈련으로 다음 세대를 세웠습니다. 기도와 후원으로 함께해 주신 모든 분께 감사드립니다.
 
-<!-- stats -->
+<!-- gospel-stats -->
 
 <p class="rf-kicker">변화 이야기</p>
 
@@ -76,8 +68,6 @@ signoff:
 Grace Garden Christian School(은혜의동산기독교학교) 학생들과 하루 캠프를 열었습니다. 찬양과 말씀, 소그룹 시간으로 하루를 함께 보내며 복음을 나눴습니다.
 
 ![원데이 캠프를 마치고 강당에 모인 GGCS 학생들과 스태프](/images/reports/2026-q4/ggcs-one-day-camp.jpg)
-
-[복음을 들은 학생, 결신, 헌신 숫자]
 
 ### 4주의 훈련, 그리고 모멘텀
 

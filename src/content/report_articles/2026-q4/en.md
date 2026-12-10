@@ -6,14 +6,6 @@ date: 2026-12-31
 hero: /images/reports/2026-q4/momentum-one-on-one.jpg
 hero_caption: "Momentum, October 31: sitting face to face to share the gospel"
 summary: From October to December, WOLKO went into schools and churches to share the gospel, and raised up the next generation through four weeks of Core Training and Momentum gatherings at two churches. Here is WOLKO's Q4 2026 Christmas issue.
-stats_title: This fall's ministry
-stats:
-  - value: "2"
-    label: Churches that hosted 4-week Core Training
-  - value: "2"
-    label: Momentum gatherings with churches
-  - value: "[number]"
-    label: Students who heard the gospel this fall
 prayers_title: Please pray with us
 prayers:
   - title: Students coming to winter camp
@@ -33,7 +25,7 @@ signoff:
 
 As we wait for Christmas this December, we want to share the story of the past three months. Since October, WOLKO has gone into schools and churches to share the gospel and has raised up the next generation through evangelism training. Thank you to everyone who has stood with us in prayer and support.
 
-<!-- stats -->
+<!-- gospel-stats -->
 
 <p class="rf-kicker">A changed life</p>
 
@@ -76,8 +68,6 @@ From October to December, these are the places we went with the gospel.
 We held a one-day camp with the students of Grace Garden Christian School. We spent the day together in worship, the Word, and small groups, and shared the gospel.
 
 ![GGCS students and staff gathered in the hall after the one-day camp](/images/reports/2026-q4/ggcs-one-day-camp.jpg)
-
-[Number of students who heard the gospel, decisions, and commitments]
 
 ### Four weeks of training, then Momentum
 

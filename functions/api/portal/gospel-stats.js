@@ -85,7 +85,7 @@ async function withLiveCrs(env, list, month, current) {
 }
 
 /** 한 달의 집계(합계 + 끝난 캠프 + 교회 행사) — 저장해 둔 값이 있으면 그것을, 없으면 새로 계산해서 저장한다. fresh 면 저장값을 쓰지 않는다 */
-async function aggregateOf(env, request, month, current, { fresh = false, reports = null, camps = null } = {}) {
+export async function aggregateOf(env, request, month, current, { fresh = false, reports = null, camps = null } = {}) {
   if (!fresh) {
     const cached = await env.CAMP_KV.get(AGG_KEY(month), 'json');
     if (cached && cached.v === AGG_VERSION) return cached;
