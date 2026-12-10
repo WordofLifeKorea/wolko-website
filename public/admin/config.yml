@@ -163,6 +163,7 @@ collections:
       - label: "PDF 파일"
         name: "pdf_url"
         widget: "file"
+        required: false
         media_folder: "public/images/uploads/reports"
         public_folder: "/images/uploads/reports"
         hint: "PDF 파일을 업로드하세요. 업로드하면 URL이 자동으로 입력됩니다."

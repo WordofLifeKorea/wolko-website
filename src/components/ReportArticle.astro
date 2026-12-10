@@ -1,0 +1,281 @@
+---
+// 선교보고 웹 기사 한 호 — 한국어 · 영어 두 판을 함께 그리고 사이트 한/영 토글로 하나만 보인다
+// 쓰는 곳: /mission-report/<분기> 기사 쪽(전체), /mission-report 목록 아래 '웹으로 읽기' 칸(embedded: 머리 · 목록 단추 없이)
+interface Props { ko: any; en: any; slug: string; newer?: any; older?: any; embedded?: boolean }
+const { ko, en, slug, newer = null, older = null, embedded = false } = Astro.props;
+
+// 화면 글 — 한국어 / 영어
+const UI = {
+  ko: { list: '선교보고', org: '월코 Word of Life Korea', share: '공유하기', pdf: 'PDF로 보기', pdfDown: 'PDF로 받기', all: '선교보고 목록', give: '후원하기',
+        newer: '다음 보고', older: '이전 보고', prayLead: '각자의 자리에서 드리는 중보 기도는 월코 사역의 토대가 됩니다.', stats: '통계', where: '위치', locale: 'ko-KR' },
+  en: { list: 'Mission Reports', org: 'Word of Life Korea (WOLKO)', share: 'Share', pdf: 'View PDF', pdfDown: 'Download PDF (Korean)', all: 'All reports', give: 'Give',
+        newer: 'Newer report', older: 'Older report', prayLead: 'Your prayers, wherever you are, are the foundation of WOLKO’s ministry.', stats: 'Statistics', where: 'Breadcrumb', locale: 'en-US' },
+} as const;
+
+async function prep(entry: any, lang: 'ko' | 'en') {
+  const d = entry.data;
+  const { Content, remarkPluginFrontmatter } = await entry.render();
+  const shown = d.published ?? d.date;
+  // 낸 날을 모르는 옛 보고는 "2024년 3월"처럼 달까지만
+  const opts: Intl.DateTimeFormatOptions = d.published
+    ? { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' }
+    : { year: 'numeric', month: 'long', timeZone: 'Asia/Seoul' };
+  return {
+    lang, d, Content, ui: UI[lang],
+    statsInBody: Boolean(remarkPluginFrontmatter?.statsPlaced),
+    dateText: new Date(shown).toLocaleDateString(UI[lang].locale, opts),
+    shown,
+    issueShort: d.issue.split('·').pop()?.trim() ?? d.issue,
+  };
+}
+
+const versions = [await prep(ko, 'ko'), ...(en ? [await prep(en, 'en')] : [])];
+const main = versions[0];
+const d = main.d;
+const nearTitle = (n: any, lang: 'ko' | 'en') => {
+  const x = lang === 'en' && n.en ? n.en : n.ko;
+  return `${x.issue.split('·').pop()?.trim()} · ${x.title}`;
+};// PDF 넘겨보기는 목록 쪽 보기 칸에서 — 이 호를 PDF 보기로 연다
+const pdfView = `/mission-report/?view=pdf&r=${slug}#viewer`;
+---
+
+<style>
+  .ra {
+    --c-deep: #004f68; --c-navy: #0b2430; --c-ink: #10252e; --c-body: #2c3e46;
+    --c-label: #5a7380; --c-line: #d6dee2; --c-rule: #e3e9ec; --c-soft: #f4f8fa;
+    padding: 120px 20px 96px; background: #fff; color: var(--c-ink);
+    font-family: var(--ff-sans); word-break: keep-all; overflow-wrap: anywhere;
+  }
+  .ra-shell { width: min(720px, 100%); margin: 0 auto; }
+  /* 목록 쪽 '웹으로 읽기' 칸 안 — 위 여백 없이 흰 판으로 */
+  .ra-embedded { padding: 8px 20px 48px; border: 1px solid var(--c-line); border-radius: var(--ws-radius-sm, 8px); }
+  .ra-embedded .ra-hero { margin-top: 20px; }
+  .ra-ehead { padding-top: 28px; }
+  .ra-etitle { margin: 0; font-family: var(--ff-serif); font-size: clamp(26px, 5vw, 36px); line-height: 1.28; letter-spacing: -.03em; color: var(--c-navy); }
+
+  /* 위쪽: 목록으로 · 몇 분기 보고인지 */
+  .ra-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 28px; font-size: 14px; color: var(--c-label); }
+  .ra-crumb a { color: var(--c-label); text-decoration: none; }
+  .ra-crumb a:hover { color: var(--c-deep); text-decoration: underline; text-underline-offset: 3px; }
+  .ra-crumb span[aria-hidden] { color: var(--c-line); }
+
+  .ra-issue { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; color: var(--c-deep); font-size: 14px; font-weight: 700; letter-spacing: .02em; }
+  .ra-issue::before { content: ''; width: 28px; height: 1px; background: currentColor; flex: none; }
+  .ra h1 { margin: 0; font-family: var(--ff-serif); font-size: clamp(30px, 6vw, 44px); line-height: 1.24; letter-spacing: -.03em; color: var(--c-navy); }
+  .ra-sub { margin: 14px 0 0; font-size: clamp(17px, 2.6vw, 20px); line-height: 1.55; color: var(--c-body); font-weight: 600; }
+
+  .ra-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin: 26px 0 0; padding: 16px 0; border-top: 1px solid var(--c-line); border-bottom: 1px solid var(--c-rule); }
+  .ra-meta-text { font-size: 14px; color: var(--c-label); line-height: 1.5; }
+  .ra-meta-text strong { color: var(--c-ink); font-weight: 700; }
+  .ra-tools { display: flex; gap: 8px; }
+  .ra-tool { display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 14px; border: 1px solid var(--c-line); border-radius: var(--ws-radius-sm, 8px); background: #fff; color: var(--c-ink); font: inherit; font-size: 13.5px; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; }
+  .ra-tool:hover { background: var(--c-soft); border-color: #b9c7ce; }
+  .ra-tool:focus-visible, .ra-btn:focus-visible { outline: 2px solid var(--c-deep); outline-offset: 2px; }
+
+  .ra-hero { margin: 28px 0 0; }
+  .ra-hero img { display: block; width: 100%; height: auto; border-radius: var(--ws-radius-sm, 8px); background: var(--c-soft); }
+  .ra-hero figcaption { margin-top: 8px; font-size: 13.5px; color: var(--c-label); line-height: 1.5; }
+
+  /* 본문 */
+  .ra-body { margin-top: 36px; }
+  .ra-body :global(p) { margin: 0 0 1.15em; font-size: 17.5px; line-height: 1.85; color: var(--c-body); }
+  .ra-body :global(strong) { color: var(--c-ink); }
+  .ra-body :global(a) { color: var(--c-deep); text-decoration: underline; text-underline-offset: 3px; }
+
+  /* 꼭지 머리: 가는 선 + 작은 글 → 큰 제목 */
+  .ra-body :global(.rf-kicker) { display: flex; align-items: center; gap: 12px; margin: 64px 0 12px; padding-top: 32px; border-top: 1px solid var(--c-line); color: var(--c-deep); font-size: 14px; font-weight: 700; line-height: 1.4; letter-spacing: .02em; }
+  .ra-body :global(.rf-kicker)::before { content: ''; width: 28px; height: 1px; background: currentColor; flex: none; }
+  .ra-body :global(h2) { margin: 0 0 14px; font-family: var(--ff-serif); font-size: clamp(24px, 4.4vw, 30px); line-height: 1.32; letter-spacing: -.025em; color: var(--c-navy); }
+  .ra-body :global(h2:not(.rf-kicker + h2)) { margin-top: 56px; }
+  .ra-body :global(h3) { margin: 36px 0 12px; font-size: 20px; line-height: 1.45; letter-spacing: -.015em; color: var(--c-navy); }
+  .ra-body :global(.rf-byline) { margin: -4px 0 22px; font-size: 14.5px; line-height: 1.6; color: var(--c-label); }
+
+  /* 사진 — 한 장은 꽉 차게, 두 장은 나란히 */
+  .ra-body :global(.rf-fig) { margin: 0; }
+  .ra-body :global(.rf-fig img) { display: block; width: 100%; height: auto; border-radius: var(--ws-radius-sm, 8px); background: var(--c-soft); }
+  .ra-body :global(.rf-fig figcaption) { margin-top: 8px; font-size: 13.5px; line-height: 1.5; color: var(--c-label); }
+  .ra-body :global(.rf-single) { margin: 28px 0; }
+  .ra-body :global(.rf-row) { display: grid; gap: 12px; margin: 28px 0; align-items: start; }
+  .ra-body :global(.rf-row-2) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ra-body :global(.rf-row-3) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ra-body :global(.rf-row + .rf-row) { margin-top: -12px; }
+  .ra-body :global(.rf-row .rf-fig img) { aspect-ratio: 3 / 2; object-fit: cover; }
+  .ra-body :global(.rf-row .rf-tall img) { aspect-ratio: 4 / 5; object-position: center 30%; }
+  .ra-body :global(.rf-single.rf-tall) { max-width: 420px; }
+
+  /* 기도 부탁 상자 — 옅은 바탕, 바른 글씨 */
+  .ra-body :global(blockquote) { margin: 28px 0; padding: 20px 22px; background: var(--c-soft); border: 1px solid var(--c-rule); border-radius: var(--ws-radius-sm, 8px); }
+  .ra-body :global(blockquote p) { margin: 0; font-size: 16.5px; line-height: 1.8; color: var(--c-ink); font-style: normal; }
+  .ra-body :global(blockquote p + p) { margin-top: 6px; }
+  .ra-body :global(blockquote strong) { color: var(--c-deep); }
+  .ra-body :global(blockquote p > strong:only-child) { display: block; margin-bottom: 4px; font-size: 15px; }
+  .ra-body :global(.rf-cite) { display: block; font-size: 14.5px; font-weight: 600; color: var(--c-label); }
+  .ra-body :global(ul), .ra-body :global(ol) { margin: 0 0 1.4em; padding-left: 1.3em; }
+  .ra-body :global(li) { margin: 0 0 .55em; padding-left: .2em; font-size: 17px; line-height: 1.75; color: var(--c-body); }
+  .ra-body :global(li::marker) { color: var(--c-deep); }
+
+  /* 통계 숫자 */
+  .ra :global(.rf-stats) { margin: 32px 0; padding: 24px 20px; background: var(--c-soft); border: 1px solid var(--c-rule); border-radius: var(--ws-radius-sm, 8px); }
+  .ra :global(.rf-stats-title) { margin: 0 0 16px !important; font-size: 15px !important; font-weight: 700; color: var(--c-navy) !important; }
+  .ra :global(.rf-stats-list) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+  .ra :global(.rf-stats-list li) { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 8px; text-align: center; }
+  .ra :global(.rf-stats-list li + li) { border-left: 1px solid var(--c-line); }
+  .ra :global(.rf-stats-list strong) { font-family: var(--ff-serif); font-size: clamp(22px, 5vw, 32px); line-height: 1.15; color: var(--c-deep); letter-spacing: -.02em; }
+  .ra :global(.rf-stats-list span) { font-size: 13.5px; line-height: 1.4; color: var(--c-label); }
+
+  /* 기도제목 */
+  .ra-prayers { margin: 64px 0 0; padding: 32px 24px; background: var(--c-navy); color: #fff; border-radius: var(--ws-radius-sm, 8px); }
+  .ra-prayers h2 { margin: 0 0 6px; font-family: var(--ff-serif); font-size: clamp(24px, 4.4vw, 30px); line-height: 1.3; letter-spacing: -.025em; }
+  .ra-prayers-lead { margin: 0 0 22px; font-size: 15px; line-height: 1.7; color: #c9dbe2; }
+  .ra-prayers ol { margin: 0; padding: 0; list-style: none; counter-reset: pr; }
+  .ra-prayers li { counter-increment: pr; padding: 20px 0; border-top: 1px solid rgba(255,255,255,.18); }
+  .ra-prayers li::before { content: counter(pr, decimal-leading-zero); display: block; margin-bottom: 6px; font-size: 13px; font-weight: 700; color: #f0b44c; letter-spacing: .04em; }
+  .ra-prayers h3 { margin: 0 0 8px; font-size: 18px; line-height: 1.45; }
+  .ra-prayers p { margin: 0; font-size: 16px; line-height: 1.8; color: #e6eef1; }
+
+  /* 맺음말 */
+  .ra-sign { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 20px; align-items: center; margin: 48px 0 0; }
+  .ra-sign img { width: 120px; height: 120px; object-fit: cover; border-radius: var(--ws-radius-sm, 8px); }
+  .ra-sign-msg { margin: 0 0 10px; font-size: 17px; line-height: 1.6; color: var(--c-ink); font-weight: 600; }
+  .ra-sign-name { margin: 0; font-size: 18px; font-weight: 700; color: var(--c-navy); }
+  .ra-sign-role { margin: 2px 0 0; font-size: 14px; color: var(--c-label); }
+
+  /* 아래: PDF · 다른 보고 */
+  .ra-foot { margin: 56px 0 0; padding: 28px 0 0; border-top: 1px solid var(--c-line); }
+  .ra-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .ra-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 20px; border-radius: var(--ws-radius-sm, 8px); font-size: 15px; font-weight: 700; text-decoration: none; border: 1px solid var(--c-deep); }
+  .ra-btn-main { background: var(--c-deep); color: #fff; }
+  .ra-btn-main:hover { background: #003a4d; }
+  .ra-btn-line { background: #fff; color: var(--c-deep); }
+  .ra-btn-line:hover { background: var(--c-soft); }
+  .ra-near { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 24px 0 0; }
+  .ra-near a { display: block; padding: 16px 18px; border: 1px solid var(--c-line); border-radius: var(--ws-radius-sm, 8px); color: var(--c-ink); text-decoration: none; }
+  .ra-near a:hover { background: var(--c-soft); }
+  .ra-near small { display: block; font-size: 13px; color: var(--c-label); margin-bottom: 4px; }
+  .ra-near strong { font-size: 15.5px; line-height: 1.45; }
+  .ra-near .is-older { grid-column: 2; }
+
+  .ra-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); padding: 12px 18px; background: var(--c-navy); color: #fff; font-size: 14px; border-radius: var(--ws-radius-sm, 8px); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 1200; }
+  .ra-toast.show { opacity: 1; }
+
+  @media (max-width: 600px) {
+    .ra { padding: 104px 18px 72px; }
+    .ra-embedded { padding: 4px 16px 40px; }
+    .ra-body :global(p) { font-size: 17px; }
+    .ra-body :global(.rf-row) { gap: 8px; }
+    .ra-body :global(.rf-row + .rf-row) { margin-top: -16px; }
+    .ra-body :global(.rf-fig figcaption) { font-size: 12.5px; }
+    .ra :global(.rf-stats) { padding: 20px 8px; }
+    .ra :global(.rf-stats-list li) { padding: 2px 4px; }
+    .ra-prayers { padding: 28px 20px; margin-left: -4px; margin-right: -4px; }
+    .ra-sign { grid-template-columns: 88px minmax(0, 1fr); gap: 16px; }
+    .ra-sign img { width: 88px; height: 88px; }
+    .ra-near { grid-template-columns: 1fr; }
+    .ra-near .is-older { grid-column: auto; }
+    .ra-btn { flex: 1 1 auto; }
+  }
+</style>
+
+<div class={`ra${embedded ? ' ra-embedded' : ''}`}>
+  {versions.map((v) => (
+    <article class={`ra-shell ${versions.length > 1 ? (v.lang === 'ko' ? 'wl-ko' : 'wl-en') : ''}`} lang={v.lang}>
+      {!embedded && <nav class="ra-crumb" aria-label={v.ui.where}>
+        <a href="/mission-report">{v.ui.list}</a>
+        <span aria-hidden="true">/</span>
+        <span>{v.issueShort}</span>
+      </nav>}
+
+      {!embedded && <header>
+        <p class="ra-issue">{v.d.issue}</p>
+        <h1>{v.d.title}</h1>
+        {v.d.subtitle && <p class="ra-sub">{v.d.subtitle}</p>}
+        <div class="ra-meta">
+          <p class="ra-meta-text"><strong>{v.ui.org}</strong><br />{v.dateText}</p>
+          <div class="ra-tools">
+            <button type="button" class="ra-tool ra-share">{v.ui.share}</button>
+            {v.d.pdf_url && <a class="ra-tool" href={pdfView}>{v.ui.pdf}</a>}
+          </div>
+        </div>
+      </header>}
+      {embedded && (
+        <header class="ra-ehead">
+          <h3 class="ra-etitle">{v.d.title}</h3>
+          {v.d.subtitle && <p class="ra-sub">{v.d.subtitle}</p>}
+        </header>
+      )}
+
+      <figure class="ra-hero">
+        <img src={v.d.hero} alt={v.d.hero_caption ?? v.d.title} fetchpriority={!embedded && v.lang === 'ko' ? 'high' : undefined} loading={embedded ? 'lazy' : undefined} />
+        {v.d.hero_caption && <figcaption>{v.d.hero_caption}</figcaption>}
+      </figure>
+
+      <div class="ra-body">
+        {!v.statsInBody && v.d.stats && v.d.stats.length > 0 && (
+          <section class="rf-stats" aria-label={v.d.stats_title ?? v.ui.stats}>
+            {v.d.stats_title && <p class="rf-stats-title">{v.d.stats_title}</p>}
+            <ul class="rf-stats-list">{v.d.stats.map((s: any) => <li><strong>{s.value}</strong><span>{s.label}</span></li>)}</ul>
+          </section>
+        )}
+        <v.Content />
+      </div>
+
+      {v.d.prayers && v.d.prayers.length > 0 && (
+        <section class="ra-prayers" aria-labelledby={`raPray-${v.lang}`}>
+          <h2 id={`raPray-${v.lang}`}>{v.d.prayers_title ?? (v.lang === 'ko' ? '기도제목' : 'Prayer Requests')}</h2>
+          <p class="ra-prayers-lead">{v.ui.prayLead}</p>
+          <ol>
+            {v.d.prayers.map((p: any) => (
+              <li><h3>{p.title}</h3><p>{p.body}</p></li>
+            ))}
+          </ol>
+        </section>
+      )}
+
+      {v.d.signoff && (
+        <section class="ra-sign">
+          {v.d.signoff.photo && <img src={v.d.signoff.photo} alt={v.d.signoff.name} loading="lazy" />}
+          <div>
+            {v.d.signoff.message && <p class="ra-sign-msg">{v.d.signoff.message}</p>}
+            <p class="ra-sign-name">{v.d.signoff.name}</p>
+            <p class="ra-sign-role">{v.d.signoff.role}</p>
+          </div>
+        </section>
+      )}
+
+      <footer class="ra-foot">
+        <div class="ra-actions">
+          {v.d.pdf_url && <a class="ra-btn ra-btn-main" href={v.d.pdf_url} target="_blank" rel="noopener">{v.ui.pdfDown}</a>}
+          {!embedded && <a class="ra-btn ra-btn-line" href="/mission-report">{v.ui.all}</a>}
+          <a class="ra-btn ra-btn-line" href="/give">{v.ui.give}</a>
+        </div>
+        {(newer || older) && (
+          <div class="ra-near">
+            {newer && <a href={`/mission-report/${newer.slug}`}><small>{v.ui.newer}</small><strong>{nearTitle(newer, v.lang)}</strong></a>}
+            {older && <a class="is-older" href={`/mission-report/${older.slug}`}><small>{v.ui.older}</small><strong>{nearTitle(older, v.lang)}</strong></a>}
+          </div>
+        )}
+      </footer>
+    </article>
+  ))}
+  {!embedded && <div class="ra-toast" id="raToast" role="status" aria-live="polite"></div>}
+</div>
+
+<script>
+  // 공유하기 — 휴대폰은 기기 공유 창(카카오톡 등), 안 되면 주소를 복사한다
+  const toast = document.getElementById('raToast');
+  let timer: number | undefined;
+  const en = () => document.documentElement.classList.contains('lang-en');
+  function say(msg: string) {
+    if (!toast) return;
+    toast.textContent = msg; toast.classList.add('show');
+    clearTimeout(timer); timer = window.setTimeout(() => toast.classList.remove('show'), 2200);
+  }
+  document.querySelectorAll('.ra-share').forEach((btn) => btn.addEventListener('click', async () => {
+    const data = { title: document.title, url: location.href.split('#')[0] };
+    if (navigator.share) {
+      try { await navigator.share(data); return; } catch (e: any) { if (e?.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(data.url); say(en() ? 'Link copied' : '주소를 복사했어요'); }
+    catch { say((en() ? 'Link: ' : '주소: ') + data.url); }
+  }));
+</script>
