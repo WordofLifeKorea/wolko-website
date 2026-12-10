@@ -8,10 +8,11 @@
  *   dedications 헌신(개인 전도 + 캠프 + 전도 행사)
  * 이번 달은 아직 보고를 낼 수 없으니(보고는 지난달 것부터) 빼고, 보고가 아직 들어오는 달(지난달)이 있거나 석 달이 다 차지 않았으면
  * partial: true. 포탈 보고가 있는 2026년 1월부터만 받는다. 10분 동안 캐시한다.
- * 로그인 없이 부르므로 KV 에 집계를 새로 저장하지 않고(persist: false), 쓰지 않는 CRS 숫자도 부르지 않는다(liveCrs: false).
+ * 로그인 없이 부르므로 최근 두 달(캐시가 10분뿐인 달)의 집계는 KV 에 새로 저장하지 않고, 그보다 지난 달만 6시간 캐시로 저장한다.
+ * 쓰지 않는 CRS 숫자는 부르지 않는다(liveCrs: false).
  */
 import { aggregateOf } from './portal/gospel-stats.js';
-import { currentMonthKst, reportMonth } from '../lib/gospelStats.js';
+import { currentMonthKst, reportMonth, shiftMonth } from '../lib/gospelStats.js';
 import { reachOf } from '../lib/gospelGoals.js';
 
 const QUARTER_RE = /^(\d{4})-q([1-4])$/;
@@ -54,7 +55,7 @@ export async function onRequestGet({ env, request, waitUntil }) {
 
   let aggs;
   try {
-    aggs = await Promise.all(months.map(month => aggregateOf(env, request, month, current, { persist: false, liveCrs: false })));
+    aggs = await Promise.all(months.map(month => aggregateOf(env, request, month, current, { persist: month <= shiftMonth(current, -2), liveCrs: false })));
   } catch (error) {
     console.error('report stats failed:', error?.message);
     return Response.json({ error: '숫자를 불러오지 못했어요.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });

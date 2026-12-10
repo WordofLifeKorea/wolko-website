@@ -31,11 +31,11 @@ test('한 달 숫자: 도달 = 개인 전도 + 캠프 참석 + 행사 참석 + �
   assert.deepEqual(row, { month: '2026-10', reach: 40, salvations: 7, dedications: 3 });
 });
 
-test('공개 창구: 숫자만 내고, 이름·이메일·교회 이름은 내보내지 않으며 KV 에 쓰지 않는다', async () => {
+test('공개 창구: 숫자만 내고, 이름·이메일·교회 이름은 내보내지 않으며 최근 두 달 집계는 KV 에 쓰지 않는다', async () => {
   const kv = kvStore();
-  let puts = 0;
+  const puts = [];
   const put = kv.put.bind(kv);
-  kv.put = async (k, v, o) => { puts++; return put(k, v, o); };
+  kv.put = async (k, v, o) => { puts.push(k); return put(k, v, o); };
   const month = reportMonth();                 // 보고가 들어오는 달(지난달)
   const current = currentMonthKst();
   const quarterOf = m => `${m.slice(0, 4)}-q${Math.floor((Number(m.slice(5)) - 1) / 3) + 1}`;
@@ -56,7 +56,9 @@ test('공개 창구: 숫자만 내고, 이름·이메일·교회 이름은 내�
   assert.deepEqual(body.months.find(r => r.month === month), { month, reach: 10, salvations: 3, dedications: 1 }, '교회 행사 기록(3명·구원 1)도 행사 참석·구원에 더한다');
   assert.equal(body.totals.reach, 10);
   assert.deepEqual(Object.keys(body).sort(), ['months', 'partial', 'quarter', 'totals', 'updatedAt']);
-  assert.equal(puts, 0, '로그인 없는 요청은 KV 에 집계를 저장하지 않는다');
+  const older = shiftMonth(current, -2);
+  assert.deepEqual(puts.filter(k => !k.startsWith('gospel:agg:') || k.slice(11) > older), [], '최근 두 달 집계와 다른 키는 저장하지 않는다');
+  assert.deepEqual(puts, body.months.map(r => r.month).filter(m => m <= older).map(m => `gospel:agg:${m}`), '두 달 넘게 지난 달만 6시간 캐시로 저장한다');
 });
 
 test('KV 를 못 읽으면 503 (캐시하지 않는다)', async () => {
