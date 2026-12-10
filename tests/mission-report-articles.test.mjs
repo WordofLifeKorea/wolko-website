@@ -80,3 +80,21 @@ test('영어판 제목 id 는 en- 로 시작해 한국어판과 겹치지 않는
   const k = run([h('Student Fusion')], '/x/src/content/report_articles/2026-q3/ko.md');
   assert.equal(k.children[0].properties.id, undefined);
 });
+
+test('선교보고 보기 칸: 웹 기사가 기본, PDF 넘겨보기는 고를 때만 불러온다', () => {
+  const src = readFileSync(join(root, 'src/pages/mission-report/index.astro'), 'utf8');
+  assert.match(src, /id="tab-web" aria-controls="view-web" aria-selected="true"/);
+  assert.match(src, /id="tab-pdf" aria-controls="view-pdf" aria-selected="false"/);
+  assert.match(src, /<div id="view-pdf"[^>]*hidden=\{!!latestKo\}>/, 'PDF 칸은 처음에 숨긴다');
+  assert.match(src, /<ReportArticle [^>]*embedded \/>/);
+  // pdf.js 는 boot() 안에서만 불러오고, 처음에는 웹 기사 칸이 없을 때만 PDF 를 연다
+  assert.equal((src.match(/loadScript\(PDFJS_SRC\)/g) || []).length, 1);
+  assert.match(src, /booting = loadScript\(PDFJS_SRC\)/);
+  assert.match(src, /if \(!paneWeb\) showView\('pdf'\);/);
+});
+
+test('기사 쪽 \'PDF로 보기\'는 목록 보기 칸에서 그 호 PDF 를 연다(PDF 를 내린 호는 없음)', () => {
+  const comp = readFileSync(join(root, 'src/components/ReportArticle.astro'), 'utf8');
+  assert.match(comp, /const pdfView = `\/mission-report\/\?view=pdf&r=\$\{slug\}#viewer`;/);
+  assert.match(comp, /\{v\.d\.pdf_url && <a class="ra-tool" href=\{pdfView\}>/);
+});
