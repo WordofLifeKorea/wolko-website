@@ -89,11 +89,11 @@ We visited the school's Bible club and sat in a circle with the students to shar
 
 ![A staff member sitting and talking with students](/images/reports/2026-q4/bible-club.jpg)
 
-### Indo-Pacific staff retreat
+### Indo-Pacific staff camp
 
 <p class="rf-byline">November 9–14 · Philippines</p>
 
-[Confirm 337] co-workers from 16 nations across the Indo-Pacific gathered and saw together how God is at work in each of their countries.
+Co-workers from 16 nations across the Indo-Pacific gathered for camp and saw together how God is at work in each of their countries.
 
 ### Thanksgiving Night
 

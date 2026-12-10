@@ -89,11 +89,11 @@ Grace Garden Christian School(은혜의동산기독교학교) 학생들과 하�
 
 ![학생들과 둘러앉아 이야기하는 스태프](/images/reports/2026-q4/bible-club.jpg)
 
-### Indo-Pacific 스태프 수련회
+### Indo-Pacific 스태프 캠프
 
 <p class="rf-byline">11월 9–14일 · 필리핀</p>
 
-Indo-Pacific 지역 16개 나라에서 [337명 맞는지 확인] 동역자가 모여, 각 나라에서 일하시는 하나님을 함께 보았습니다.
+Indo-Pacific 지역 16개 나라의 동역자가 캠프로 모여, 각 나라에서 일하시는 하나님을 함께 보았습니다.
 
 ### 감사의 밤
 
