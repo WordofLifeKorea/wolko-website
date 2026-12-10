@@ -64,6 +64,51 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://wolko.org/mission-report/2026-q3/</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://wolko.org/mission-report/2026-q1/</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://wolko.org/mission-report/2025-q4/</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://wolko.org/mission-report/2025-q2/</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://wolko.org/mission-report/2024-q4/</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://wolko.org/mission-report/2024-q3/</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://wolko.org/mission-report/2024-q2/</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://wolko.org/mission-report/2024-q1/</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://wolko.org/mission-report/2023-q1/</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://wolko.org/camp-register/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>

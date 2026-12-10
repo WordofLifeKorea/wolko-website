@@ -203,7 +203,7 @@ const nearTitle = (n: any, lang: 'ko' | 'en') => {
   }
 </style>
 
-<main id="main" class="ra">
+<div class="ra">
   {versions.map((v) => (
     <article class={`ra-shell ${versions.length > 1 ? (v.lang === 'ko' ? 'wl-ko' : 'wl-en') : ''}`} lang={v.lang}>
       <nav class="ra-crumb" aria-label={v.ui.where}>
@@ -279,7 +279,7 @@ const nearTitle = (n: any, lang: 'ko' | 'en') => {
     </article>
   ))}
   <div class="ra-toast" id="raToast" role="status" aria-live="polite"></div>
-</main>
+</div>
 
 <script>
   // 공유하기 — 휴대폰은 기기 공유 창(카카오톡 등), 안 되면 주소를 복사한다

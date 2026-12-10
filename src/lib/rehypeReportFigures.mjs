@@ -60,5 +60,22 @@ export default function rehypeReportFigures() {
       });
     };
     walk(tree);
+
+    // 한 쪽에 한국어 · 영어 기사가 함께 있어 같은 제목이면 id 가 겹친다 — 영어판 제목 id 앞에 en- 을 붙인다(미리 정한 id 는 Astro 가 그대로 둔다)
+    if (path.endsWith('/en.md')) {
+      const seen = new Map();
+      const textOf = (n) => (n.type === 'text' ? n.value : (n.children || []).map(textOf).join(''));
+      const visit = (node) => {
+        for (const c of node.children || []) {
+          if (c.type === 'element' && /^h[1-6]$/.test(c.tagName) && !c.properties?.id) {
+            const base = 'en-' + (textOf(c).toLowerCase().trim().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, '-') || 'section');
+            const n = seen.get(base) || 0; seen.set(base, n + 1);
+            c.properties = { ...(c.properties || {}), id: n ? `${base}-${n}` : base };
+          }
+          visit(c);
+        }
+      };
+      visit(tree);
+    }
   };
 }

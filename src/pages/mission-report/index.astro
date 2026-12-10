@@ -232,6 +232,7 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
     transition: background-color .2s;
   }
   .read-btn:hover { background: var(--c-fill); color: var(--c-deep); }
+  .download-btn[hidden], .read-btn[hidden] { display: none; }
   /* 웹 기사가 있는 칸은 그 기사로 가는 링크 — 글자 색·밑줄은 칸 모양 그대로 */
   a.quarter-card { color: inherit; text-decoration: none; }
   a.quarter-card:focus-visible { outline: 2px solid var(--c-deep); outline-offset: 10px; }
@@ -539,7 +540,8 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
                   href={href ?? undefined}
                   class={[
                     'quarter-card',
-                    r ? 'has-pdf' : 'no-pdf-slot',
+                    /* 웹 기사나 PDF 중 하나라도 있으면 열리는 칸 — PDF를 내린 호도 기사로 간다 */
+                    r && (href || r.data.pdf_url) ? 'has-pdf' : 'no-pdf-slot',
                     href ? 'has-article' : '',
                     isCurrent ? 'current' : ''
                   ].filter(Boolean).join(' ')}
@@ -549,8 +551,8 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
                   data-date={r?.data.date ?? ''}
                   data-year={yr}
                   data-q={q.key.slice(1)}
-                  role={r && !href ? 'button' : undefined}
-                  tabindex={r && !href ? 0 : undefined}
+                  role={r?.data.pdf_url && !href ? 'button' : undefined}
+                  tabindex={r?.data.pdf_url && !href ? 0 : undefined}
                   aria-labelledby={r ? `qc-name-${yr}-${q.key}` : undefined}
                   aria-current={isCurrent ? 'true' : undefined}
                 >
@@ -630,11 +632,11 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
           </div>
           <div class="report-actions">
             {latestArticle && (
-              <a href={latestArticle} class="read-btn" id="report-read">
+              <a href={latestArticle} class="read-btn wb-1" id="report-read">
                 <span class="wl-ko">웹 기사로 읽기</span><span class="wl-en">Read on the web</span>
               </a>
             )}
-            <a href={latestReport.data.pdf_url} target="_blank" rel="noopener" class="download-btn" id="report-download">
+            <a href={latestReport.data.pdf_url || undefined} hidden={!latestReport.data.pdf_url} target="_blank" rel="noopener" class="download-btn" id="report-download">
               <span class="wl-ko">PDF 다운로드</span><span class="wl-en">Download PDF</span>
             </a>
           </div>
@@ -1311,7 +1313,10 @@ const QUARTERS: { key: string; ko: string; en: string }[] = [
         } catch(e) {}
       }
       var dlBtn = document.getElementById('report-download');
-      if (dlBtn) dlBtn.href = url;
+      if (dlBtn) { dlBtn.href = url; dlBtn.hidden = false; }
+      /* 넘겨보기로 여는 칸은 웹 기사가 없는 호 — 최신호 기사로 가는 단추는 숨긴다 */
+      var readBtn = document.getElementById('report-read');
+      if (readBtn) readBtn.hidden = true;
 
       /* 키보드: 바로 제목으로 초점을 옮기고, 그 제목 줄이 보이게 화면을 옮긴다(소식지를 다 불러올 때까지 기다리지 않는다).
          '동작 줄이기'면 부드러운 스크롤 없이 바로. 보기 칸은 제목 줄 바로 아래에서 불러오는 중으로 보인다. */
