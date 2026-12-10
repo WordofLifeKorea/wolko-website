@@ -63,22 +63,6 @@ Eun-taek went on to serve as a WOLKO intern for a year and a half, sharing the g
 
 The young man who once didn't want to go to camp is now being rooted and built up in Christ, and helping others take their next step with Jesus.
 
-### In the kids' own words
-
-Written by students at this fall's camps and gatherings.
-
-> [Testimony 1: two or three sentences, exactly as the student wrote them]
->
-> <span class="rf-cite">[Name, grade]</span>
-
-> [Testimony 2: two or three sentences, exactly as the student wrote them]
->
-> <span class="rf-cite">[Name, grade]</span>
-
-> [Testimony 3: two or three sentences, exactly as the student wrote them]
->
-> <span class="rf-cite">[Name, grade]</span>
-
 <p class="rf-kicker">Fall ministry</p>
 
 ## To Schools, to Churches, to the Nations
