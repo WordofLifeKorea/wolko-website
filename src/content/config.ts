@@ -120,4 +120,28 @@ const camp_schedule = defineCollection({
   }),
 });
 
-export const collections = { team, news, mission_report, camp_schedules: camp_schedule };
+// 선교보고 웹 기사 — 한 분기 보고를 휴대폰에서도 읽기 쉬운 기사 페이지로 보여 준다(/mission-report/<파일 이름>)
+// 본문은 마크다운: "## 제목"으로 꼭지를 나누고, 사진은 ![사진 설명](/images/...) — 한 줄에 사진을 2장 붙여 쓰면 나란히 놓인다
+const report_articles = defineCollection({
+  type: 'content',
+  schema: z.object({
+    title: z.string(),                 // 기사 제목
+    subtitle: z.string().optional(),   // 제목 아래 한 줄
+    issue: z.string(),                 // 위쪽 작은 표시 (예: "굿 뉴스 · 2026년 3분기 사역보고")
+    date: z.coerce.date(),             // 분기 마지막 날 — 목록의 분기 카드와 맞춘다
+    published: z.coerce.date().optional(), // 실제로 낸 날 (기사 위에 보이는 날짜)
+    hero: z.string(),                  // 맨 위 큰 사진
+    hero_caption: z.string().optional(),
+    summary: z.string(),               // 카카오톡 미리보기·검색 결과에 보이는 소개 글
+    pdf_url: z.string().optional(),    // "PDF로 받기" 단추
+    stats_title: z.string().optional(),
+    stats: z.array(z.object({ value: z.string(), label: z.string() })).optional(),
+    prayers_title: z.string().optional(),
+    prayers: z.array(z.object({ title: z.string(), body: z.string() })).optional(),
+    signoff: z.object({
+      name: z.string(), role: z.string(), photo: z.string().optional(), message: z.string().optional(),
+    }).optional(),
+  }),
+});
+
+export const collections = { team, news, mission_report, report_articles, camp_schedules: camp_schedule };
