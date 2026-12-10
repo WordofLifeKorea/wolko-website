@@ -205,7 +205,7 @@ const pdfView = `/mission-report/?view=pdf&r=${slug}#viewer`;
       )}
 
       <figure class="ra-hero">
-        <img src={v.d.hero} alt={v.d.hero_caption ?? v.d.title} fetchpriority={v.lang === 'ko' ? 'high' : undefined} />
+        <img src={v.d.hero} alt={v.d.hero_caption ?? v.d.title} fetchpriority={!embedded && v.lang === 'ko' ? 'high' : undefined} loading={embedded ? 'lazy' : undefined} />
         {v.d.hero_caption && <figcaption>{v.d.hero_caption}</figcaption>}
       </figure>
 

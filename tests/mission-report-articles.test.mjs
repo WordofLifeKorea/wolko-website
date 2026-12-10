@@ -98,3 +98,12 @@ test('기사 쪽 \'PDF로 보기\'는 목록 보기 칸에서 그 호 PDF 를 �
   assert.match(comp, /const pdfView = `\/mission-report\/\?view=pdf&r=\$\{slug\}#viewer`;/);
   assert.match(comp, /\{v\.d\.pdf_url && <a class="ra-tool" href=\{pdfView\}>/);
 });
+
+test('보기 탭 이름은 공용 단추 규칙(wolko-buttons.css)과 겹치지 않는다', () => {
+  const css = readFileSync(join(root, 'public/wolko-buttons.css'), 'utf8');
+  assert.doesNotMatch(css, /\.mr-view-tab/);
+  const src = readFileSync(join(root, 'src/pages/mission-report/index.astro'), 'utf8');
+  assert.doesNotMatch(src, /class="view-tab/, '공용 .view-tab 은 다른 화면 것');
+  // PDF 칸이 숨어 있으면 쪽 넘김 키를 받지 않는다
+  assert.match(src, /if \(panePdf && panePdf\.hidden\) return;/);
+});
