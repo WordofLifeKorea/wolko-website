@@ -37,27 +37,31 @@ As we wait for Christmas this December, we want to share the story of the past t
 
 <p class="rf-kicker">A changed life</p>
 
-## [Name]'s Story: [One-line title of the change]
+## Eun-taek's Story: From Not Wanting to Go to Camp to Sharing the Gospel
 
-<p class="rf-byline">Written by [author] · [age, school or church, where we met]</p>
+<p class="rf-byline">Oh Eun-taek · former WOLKO intern · theology student at Baekseok University</p>
 
-![[Replace with a photo of the person] Current photo: small group time at the one-day camp, October 30](/images/reports/2026-q4/one-day-camp-small-group.jpg "portrait")
+![Eun-taek sharing his testimony](/images/reports/2026-q4/eun-taek-testimony.jpg)
 
 ### Before
 
-[What were they like? How did they think about the gospel and the church, and what were they struggling with? Three or four sentences.]
+For a long time Eun-taek lived under the weight of guilt.
+
+> “I thought that if hell was real, I was 100 percent going there. I prayed for forgiveness for the same sin for months, but the guilt never went away. I believed God hated me.”
 
 ### Meeting the gospel
 
-[When, where, and with whom? Core Training, Momentum, or the one-day camp, and what happened then. Three or four sentences.]
+When his pastor suggested he serve at a Word of Life Korea (WOLKO) camp, Eun-taek didn't want to go. It was three weeks long, he didn't know anyone, and he couldn't speak English. But he went, and while serving as a counselor, he heard the gospel clearly for the first time.
+
+> “I received Jesus as my Lord and my God. I was set free from the guilt that had tormented me, and I began living with assurance of salvation grounded in God's Word. Jesus' righteousness became my righteousness.”
+>
+> <span class="rf-cite">Oh Eun-taek</span>
 
 ### What changed
 
-[What is different now? Did they share the gospel with a friend, start serving, and what are they praying for now? Three or four sentences.]
+Eun-taek went on to serve as a WOLKO intern for a year and a half, sharing the gospel with kids every camp season. This year he began studying theology at Baekseok University, with the hope of serving in ministry.
 
-> [One or two sentences in the person's own words]
->
-> <span class="rf-cite">[Name, age]</span>
+The young man who once didn't want to go to camp is now being rooted and built up in Christ, and helping others take their next step with Jesus.
 
 ### In the kids' own words
 
