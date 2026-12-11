@@ -35,19 +35,13 @@ As we wait for Christmas this December, we want to share the story of the past t
 
 ![Eun-taek sharing his testimony](/images/reports/2026-q4/eun-taek-testimony.jpg)
 
-For a long time Eun-taek lived under the weight of guilt.
+I thought that if hell was real, I was 100 percent going there. I prayed for forgiveness for the same sin for months, but the guilt never went away. I believed God hated me.
 
-> “I thought that if hell was real, I was 100 percent going there. I prayed for forgiveness for the same sin for months, but the guilt never went away. I believed God hated me.”
+When my pastor suggested I serve at a Word of Life Korea (WOLKO) camp, I didn't want to go. It was three weeks long, I didn't know anyone, and I couldn't speak English. But I went, and while serving as a counselor, I heard the gospel clearly for the first time.
 
-When his pastor suggested he serve at a Word of Life Korea (WOLKO) camp, Eun-taek didn't want to go. It was three weeks long, he didn't know anyone, and he couldn't speak English. But he went, and while serving as a counselor, he heard the gospel clearly for the first time.
+I received Jesus as my Lord and my God. I was set free from the guilt that had tormented me, and I began living with assurance of salvation grounded in God's Word. Jesus' righteousness became my righteousness.
 
-> “I received Jesus as my Lord and my God. I was set free from the guilt that had tormented me, and I began living with assurance of salvation grounded in God's Word. Jesus' righteousness became my righteousness.”
->
-> <span class="rf-cite">Oh Eun-taek</span>
-
-Eun-taek went on to serve as a WOLKO intern for a year and a half, sharing the gospel with kids every camp season. This year he began studying theology at Baekseok University, with the hope of serving in ministry.
-
-The young man who once didn't want to go to camp is now being rooted and built up in Christ, and helping others take their next step with Jesus.
+I went on to serve as a WOLKO intern for a year and a half, sharing the gospel with kids every camp season. This year I began studying theology at Baekseok University, with the hope of serving in ministry. I once didn't want to go to camp; now I am being rooted and built up in Christ, and helping others take their next step with Jesus.
 
 <p class="rf-kicker">Fall ministry</p>
 
