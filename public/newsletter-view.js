@@ -1,0 +1,43 @@
+/* 사역자 개인 뉴스레터 웹뷰 — 공유하기 단추, 그리고 웹으로 바꾸지 못한 호는 PDF 쪽을 그림으로 보여 준다 (pdf.js) */
+(function () {
+  var en = function () { return document.documentElement.lang === 'en' || !!document.querySelector('.lang-en'); };
+  function toast(msg) {
+    var t = document.querySelector('.nlv-toast');
+    if (!t) { t = document.createElement('div'); t.className = 'nlv-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-nlv-share]'); if (!b) return;
+    var url = location.origin + location.pathname, title = document.title;
+    if (navigator.share) { navigator.share({ title: title, url: url }).catch(function () {}); return; }
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { toast(en() ? 'Link copied.' : '링크를 복사했어요.'); }, function () { window.prompt(en() ? 'Copy this link' : '이 링크를 복사해 주세요', url); });
+  });
+
+  var box = document.querySelector('[data-nlv-pdf]'); if (!box) return;
+  var src = box.getAttribute('data-nlv-pdf');
+  var s = document.createElement('script');
+  s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  s.onerror = fail;
+  s.onload = function () {
+    var lib = window.pdfjsLib; if (!lib) return fail();
+    // isEvalSupported: false — PDF 글꼴에 숨긴 스크립트가 실행되지 않게 한다 (pdf.js 3.x 의 CVE-2024-4367)
+    lib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    lib.getDocument({ url: src, isEvalSupported: false }).promise.then(function (doc) {
+      box.innerHTML = '';
+      var n = Math.min(doc.numPages, 60), chain = Promise.resolve();
+      for (var i = 1; i <= n; i++) (function (p) {
+        chain = chain.then(function () { return doc.getPage(p); }).then(function (page) {
+          var w = Math.min(box.clientWidth || 720, 1000) * Math.min(window.devicePixelRatio || 1, 2);
+          var vp = page.getViewport({ scale: w / page.getViewport({ scale: 1 }).width });
+          var c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+          c.setAttribute('role', 'img'); c.setAttribute('aria-label', (en() ? 'Page ' : '') + p + (en() ? '' : '쪽'));
+          box.appendChild(c);
+          return page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        });
+      })(i);
+      return chain;
+    }).catch(fail);
+  };
+  document.head.appendChild(s);
+  function fail() { box.innerHTML = '<p class="nlv-pdf-loading">' + (en() ? 'Could not show the PDF here. Use the "Original PDF" button above.' : 'PDF를 여기서 보여 드리지 못했어요. 위의 "PDF 원본"을 눌러 주세요.') + '</p>'; }
+})();

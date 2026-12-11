@@ -194,6 +194,11 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
 .mp-btn-secondary:hover { border-color: var(--c-deep); color: var(--c-deep) !important; }
 .mp-btn:focus-visible, .mp-back a:focus-visible { outline: 2px solid var(--c-deep); outline-offset: 3px; }
 
+/* ── 지난 뉴스레터 (포탈에서 올린 호가 있을 때만 보인다) ── */
+.mp-letters { padding: 88px 0 104px; background: #fff; border-top: 1px solid var(--c-line); }
+.mp-letters-title { margin: 14px 0 0; font-family: var(--ff-serif); font-size: clamp(26px, 3.4vw, 36px); line-height: 1.25; letter-spacing: -.03em; color: var(--c-navy); }
+@media (max-width: 640px) { .mp-letters { padding: 64px 0 80px; } }
+
 /* ── 삶의 말씀 ───────────────────────────────────── */
 .mp-verse { padding: 104px 0 96px; }
 .mp-verse-inner { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 72px; align-items: start; }
@@ -738,10 +743,57 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
     </div>
   </section>
 
+  <!-- 지난 뉴스레터 — 포탈 '내 페이지'에서 올린 뉴스레터가 있으면 아래 스크립트가 채우고 보이게 한다(/api/newsletter/issues) -->
+  <section class="mp-letters" id="tnlSection" hidden>
+    <div class="mp-shell">
+      <p class="mp-eyebrow"><span class="wl-ko">뉴스레터</span><span class="wl-en">Newsletters</span></p>
+      <h2 class="mp-letters-title"><span class="wl-ko">지난 뉴스레터</span><span class="wl-en">Past newsletters</span></h2>
+      <ul class="tnl-list" id="tnlList"></ul>
+      <a class="tnl-all" href={`/newsletter/${person.slug}/`} id="tnlAll"><span class="wl-ko">뉴스레터 모두 보기</span><span class="wl-en">See all newsletters</span></a>
+    </div>
+  </section>
+
 </div>
 
+<style is:global>
+/* 지난 뉴스레터 칸 — 스크립트가 만드는 목록이라 전역 규칙으로 둔다 (tnl-) */
+.tnl-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; margin: 24px 0 0; padding: 0; list-style: none; }
+.tnl-item { display: grid; grid-template-rows: auto 1fr; height: 100%; border: 1px solid #d6dee2; border-radius: var(--ws-radius-sm, 8px); overflow: hidden; background: #fff; color: #10252e; text-decoration: none; transition: border-color .15s; }
+.tnl-item:hover { border-color: #004f68; }
+.tnl-item:focus-visible, .tnl-all:focus-visible { outline: 2px solid #004f68; outline-offset: 3px; }
+.tnl-thumb { display: block; aspect-ratio: 16 / 9; background: #f3f7f9; }
+.tnl-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tnl-text { display: grid; align-content: start; gap: 4px; padding: 14px 16px 16px; }
+.tnl-date { font-size: 13px; color: #5a7380; }
+.tnl-title { font-size: 16px; font-weight: 700; line-height: 1.45; color: #0b2430; word-break: keep-all; overflow-wrap: anywhere; }
+.tnl-all { display: inline-flex; align-items: center; min-height: 42px; margin-top: 20px; padding: 0 18px; border: 1px solid #b8c7ce; border-radius: var(--ws-radius-sm, 8px); background: #fff; color: #0b2430; font-size: 14.5px; font-weight: 600; text-decoration: none; }
+.tnl-all:hover { border-color: #004f68; color: #004f68; background: #f3f7f9; }
+</style>
+
 <script is:inline>
-// 포탈에서 연결된 계정이 정한 "최근 뉴스레터" 링크가 있으면, 파일에 적어 둔 기존 링크 대신 그것을 쓴다
+// 지난 뉴스레터 — 포탈에서 올린 호가 있으면 최근 6개를 보여 준다(웹뷰 주소로 간다)
+(function () {
+  var sec = document.getElementById('tnlSection'), list = document.getElementById('tnlList');
+  var host = document.querySelector('[data-team-slug]'), slug = host && host.dataset.teamSlug;
+  if (!sec || !list || !slug) return;
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var local = function (u) { return /^\/(?!\/)[^\s"'<>]*$/.test(String(u || '')) ? u : ''; };
+  var day = function (iso, en) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(en ? 'en-US' : 'ko-KR', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Seoul' }); };
+  fetch('/api/newsletter/issues?slug=' + encodeURIComponent(slug)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    var items = (d && d.issues || []).slice(0, 6);
+    if (!items.length) return;
+    list.innerHTML = items.map(function (x) {
+      var date = x.dateLabel ? esc(x.dateLabel) : '<span class="wl-ko">' + esc(day(x.createdAt)) + '</span><span class="wl-en">' + esc(day(x.createdAt, true)) + '</span>';
+      var thumb = local(x.cover) ? '<img src="' + esc(x.cover) + '" alt="" loading="lazy" decoding="async">' : '';
+      return '<li><a class="tnl-item" href="' + esc(local(x.url)) + '"><span class="tnl-thumb">' + thumb + '</span><span class="tnl-text"><span class="tnl-date">' + date + '</span><span class="tnl-title">' + esc(x.title) + '</span></span></a></li>';
+    }).join('');
+    sec.hidden = false;
+  }).catch(function () {});
+})();
+</script>
+
+<script is:inline>
+// 포탈에서 정한 "최근 뉴스레터" 링크(직접 넣은 링크, 없으면 포탈에서 올린 가장 최근 뉴스레터의 웹뷰)가 있으면, 파일에 적어 둔 기존 링크 대신 그것을 쓴다
 (function () {
   var slug = document.querySelector('[data-team-slug]') && document.querySelector('[data-team-slug]').dataset.teamSlug;
   if (!slug) return;

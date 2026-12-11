@@ -88,8 +88,8 @@ test('화면: 소개 페이지 편집 화면은 포탈 로그인으로 자동 �
   assert.match(page, /\/team-visual\//);
   assert.doesNotMatch(page, /title="\$\{esc\(t\('tabEdit'\)\)\}"><\/iframe>/, 'iframe title 툴팁 제거');
   assert.match(page, /\/api\/newsletter\/profile/);
-  assert.match(page, /\/api\/team\/upload/);
-  assert.match(page, /field', 'report_url'/);
+  // 새 뉴스레터는 포탈의 뉴스레터 기록(웹뷰 변환)으로 올린다 — tests/newsletter-issues.test.mjs
+  assert.match(page, /\/api\/newsletter\/issues/);
 });
 
 test('업로드 용량: 사이트는 파일당 25MiB 가 한계라서 화면과 서버가 모두 24MB 에서 막는다 (넘으면 배포 전체가 실패)', () => {

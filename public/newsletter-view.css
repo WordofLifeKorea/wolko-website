@@ -1,0 +1,107 @@
+/* 사역자 개인 뉴스레터 웹뷰 (/newsletter/{slug}/{id} · /newsletter/{slug}/) — 월코 선교보고 웹 기사(ReportArticle.astro)와 같은 모양 */
+.nlv {
+  --c-deep: #004f68; --c-navy: #0b2430; --c-ink: #10252e; --c-body: #2c3e46;
+  --c-label: #5a7380; --c-line: #d6dee2; --c-rule: #e3e9ec; --c-soft: #f4f8fa;
+  padding: 120px 20px 96px; background: #fff; color: var(--c-ink);
+  font-family: var(--ff-sans, 'Pretendard Variable', Pretendard, -apple-system, sans-serif); word-break: keep-all; overflow-wrap: anywhere;
+}
+.nlv-shell { width: min(720px, 100%); margin: 0 auto; }
+
+.nlv-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 28px; font-size: 14px; color: var(--c-label); }
+.nlv-crumb a { color: var(--c-label); text-decoration: none; }
+.nlv-crumb a:hover { color: var(--c-deep); text-decoration: underline; text-underline-offset: 3px; }
+.nlv-crumb span[aria-hidden] { color: var(--c-line); }
+
+.nlv-issue { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; color: var(--c-deep); font-size: 14px; font-weight: 700; letter-spacing: .02em; }
+.nlv-issue::before { content: ''; width: 28px; height: 1px; background: currentColor; flex: none; }
+.nlv h1 { margin: 0; font-family: var(--ff-serif, inherit); font-size: clamp(28px, 6vw, 42px); line-height: 1.26; letter-spacing: -.03em; color: var(--c-navy); }
+.nlv-sub { margin: 14px 0 0; font-size: clamp(17px, 2.6vw, 20px); line-height: 1.55; color: var(--c-body); font-weight: 600; }
+
+.nlv-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin: 26px 0 0; padding: 16px 0; border-top: 1px solid var(--c-line); border-bottom: 1px solid var(--c-rule); }
+.nlv-author { display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 1.5; color: var(--c-label); }
+.nlv-author img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; background: var(--c-soft); }
+.nlv-author strong { color: var(--c-ink); font-weight: 700; }
+.nlv-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.nlv-tool { display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 14px; border: 1px solid var(--c-line); border-radius: var(--ws-radius-sm, 8px); background: #fff; color: var(--c-ink); font: inherit; font-size: 13.5px; font-weight: 600; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.nlv-tool:hover { background: var(--c-soft); border-color: #b9c7ce; }
+.nlv-tool:focus-visible, .nlv-btn:focus-visible, .nlv-item:focus-visible { outline: 2px solid var(--c-deep); outline-offset: 2px; }
+
+.nlv-hero { margin: 28px 0 0; }
+.nlv-hero img { display: block; width: 100%; height: auto; border-radius: var(--ws-radius-sm, 8px); background: var(--c-soft); }
+
+.nlv-body { margin-top: 36px; }
+.nlv-body p { margin: 0 0 1.15em; font-size: 17.5px; line-height: 1.85; color: var(--c-body); }
+.nlv-body h2 { margin: 56px 0 14px; padding-top: 32px; border-top: 1px solid var(--c-line); font-family: var(--ff-serif, inherit); font-size: clamp(22px, 4.2vw, 28px); line-height: 1.35; letter-spacing: -.025em; color: var(--c-navy); }
+.nlv-body > h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.nlv-body ul { margin: 0 0 1.4em; padding-left: 1.3em; }
+.nlv-body li { margin: 0 0 .55em; padding-left: .2em; font-size: 17px; line-height: 1.75; color: var(--c-body); }
+.nlv-body li::marker { color: var(--c-deep); }
+
+.nlv-fig { margin: 0; }
+.nlv-fig img { display: block; width: 100%; height: auto; border-radius: var(--ws-radius-sm, 8px); background: var(--c-soft); }
+.nlv-fig figcaption { margin-top: 8px; font-size: 13.5px; line-height: 1.5; color: var(--c-label); }
+.nlv-single { margin: 28px 0; }
+.nlv-single.nlv-tall { max-width: 420px; }
+.nlv-row { display: grid; gap: 12px; margin: 28px 0; align-items: start; }
+.nlv-row-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.nlv-row-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nlv-row figcaption { grid-column: 1 / -1; margin-top: -4px; }
+.nlv-row img { aspect-ratio: 3 / 2; object-fit: cover; }
+
+/* 인용 · 간증 — 옅은 바탕, 바른 글씨 */
+.nlv-body blockquote { margin: 28px 0; padding: 20px 22px; background: var(--c-soft); border: 1px solid var(--c-rule); border-radius: var(--ws-radius-sm, 8px); }
+.nlv-body blockquote p { margin: 0; font-size: 16.5px; line-height: 1.8; color: var(--c-ink); font-style: normal; }
+.nlv-body blockquote .nlv-cite { margin-top: 8px; font-size: 14.5px; font-weight: 600; color: var(--c-label); }
+
+/* 기도제목 — 소개 페이지 기도제목처럼 번호 목록 */
+.nlv-prayer { margin: 48px 0; padding: 28px 24px; background: var(--c-soft); border: 1px solid var(--c-rule); border-radius: var(--ws-radius-sm, 8px); }
+.nlv-body .nlv-prayer-title { margin: 0 0 8px; padding: 0; border: 0; font-size: clamp(20px, 3.6vw, 24px); }
+.nlv-prayer-list { margin: 0; padding: 0; list-style: none; counter-reset: nlvp; }
+.nlv-body .nlv-prayer-list li { counter-increment: nlvp; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 8px; margin: 0; padding: 14px 0; border-top: 1px solid var(--c-line); color: var(--c-ink); }
+.nlv-body .nlv-prayer-list li:first-child { border-top: 0; }
+.nlv-prayer-list li::before { content: counter(nlvp, decimal-leading-zero); font-size: 13px; font-weight: 700; line-height: 2.1; color: var(--c-deep); letter-spacing: .04em; }
+
+.nlv-closing { margin: 40px 0 0; padding: 22px 0 0; border-top: 1px solid var(--c-line); }
+.nlv-body .nlv-closing p { font-size: 16px; line-height: 1.8; color: var(--c-ink); }
+
+/* PDF 로 보여 줄 때 */
+.nlv-note { margin: 28px 0 0; padding: 14px 16px; background: var(--c-soft); border: 1px solid var(--c-rule); border-radius: var(--ws-radius-sm, 8px); font-size: 15px; line-height: 1.6; color: var(--c-body); }
+.nlv-pdf { margin: 20px 0 0; display: grid; gap: 16px; }
+.nlv-pdf canvas { display: block; width: 100%; height: auto; border: 1px solid var(--c-rule); border-radius: var(--ws-radius-sm, 8px); background: #fff; }
+.nlv-pdf-loading { margin: 0; font-size: 14px; color: var(--c-label); }
+
+/* 아래 단추 · 지난 뉴스레터 */
+.nlv-cta { display: flex; flex-wrap: wrap; gap: 10px; margin: 56px 0 0; padding: 28px 0 0; border-top: 1px solid var(--c-line); }
+.nlv-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 20px; border: 1px solid var(--c-deep); border-radius: var(--ws-radius-sm, 8px); background: #fff; color: var(--c-deep); font-size: 15px; font-weight: 700; text-decoration: none; }
+.nlv-btn:hover { background: var(--c-soft); }
+.nlv-btn-primary { background: var(--c-deep); color: #fff; }
+.nlv-btn-primary:hover { background: #003a4d; }
+
+.nlv-more { margin: 48px 0 0; }
+.nlv-more-title { margin: 0 0 14px; font-size: 18px; font-weight: 700; color: var(--c-navy); }
+.nlv-more > .nlv-tool { margin-top: 14px; }
+.nlv-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.nlv-list-all { margin-top: 28px; }
+.nlv-item { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center; padding: 12px; border: 1px solid var(--c-line); border-radius: var(--ws-radius-sm, 8px); color: var(--c-ink); text-decoration: none; }
+.nlv-item:hover { background: var(--c-soft); }
+.nlv-thumb { display: block; width: 96px; aspect-ratio: 4 / 3; border-radius: 6px; overflow: hidden; background: var(--c-soft); }
+.nlv-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.nlv-thumb-empty { display: block; width: 100%; height: 100%; }
+.nlv-item-text { display: grid; gap: 3px; min-width: 0; }
+.nlv-item-date { font-size: 13px; color: var(--c-label); }
+.nlv-item-title { font-size: 16px; font-weight: 700; line-height: 1.4; color: var(--c-navy); }
+.nlv-item-sum { font-size: 14px; line-height: 1.55; color: var(--c-body); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+.nlv-toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); padding: 12px 18px; background: var(--c-navy); color: #fff; font-size: 14px; border-radius: var(--ws-radius-sm, 8px); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 1200; }
+.nlv-toast.show { opacity: 1; }
+
+@media (max-width: 600px) {
+  .nlv { padding: 104px 18px 72px; }
+  .nlv-body p { font-size: 17px; }
+  .nlv-row { gap: 8px; }
+  .nlv-row-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nlv-prayer { padding: 22px 18px; }
+  .nlv-item { grid-template-columns: 76px minmax(0, 1fr); gap: 12px; padding: 10px; }
+  .nlv-thumb { width: 76px; }
+  .nlv-btn { flex: 1 1 auto; }
+}

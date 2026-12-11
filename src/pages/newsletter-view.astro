@@ -1,0 +1,13 @@
+---
+// 사역자 개인 뉴스레터 웹뷰의 틀 — 사이트 머리 · 바닥만 있는 빈 쪽.
+// functions/newsletter/[[path]].js 가 이 쪽을 읽어 제목 · 미리보기(og) 정보를 바꾸고 #nlv-root 안에 뉴스레터를 넣는다(functions/lib/newsletterView.js).
+// 이 주소(/newsletter-view/) 자체는 검색에 나오지 않는다.
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+<BaseLayout title="월코 뉴스레터" description="월코 선교사 뉴스레터" activeNav="connect" whiteNav noindex>
+  <Fragment slot="head">
+    <link rel="stylesheet" href="/newsletter-view.css?v=1">
+  </Fragment>
+  <div id="nlv-root"></div>
+  <script is:inline src="/newsletter-view.js?v=2" defer></script>
+</BaseLayout>
