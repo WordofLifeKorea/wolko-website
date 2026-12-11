@@ -2,6 +2,7 @@
  * 업무 진행상황 — 김환규 선교사의 업무 계획(Notion)을 포탈에서 그래프와 함께 본다. 보기 전용(수정은 Notion에서).
  *   GET /api/portal/work-status[?fresh=1]
  *     → { today, kpi, weeks, tree, status, alerts, offDays, events, updatedAt, calendar: 'ok'|'off'|'error' }
+ *   Notion 을 못 읽으면 424 { error, code: notion_access | notion_error, reason }
  * 인증: Authorization: Bearer <포탈 세션 토큰> — 승인된 포탈 계정이면 누구나 본다.
  * 필요한 환경 변수: NOTION_TOKEN (Notion 내부 통합 토큰, 업무 데이터베이스에 연결해 둔 것)
  *   선택: WORK_NOTION_DATA_SOURCE (기본은 workStatus.js 의 WORK_DATA_SOURCE_ID)
@@ -88,7 +89,7 @@ export async function onRequestGet({ env, request }) {
     }
     // 원인을 화면에서 알 수 있게 — 상태 코드와 Notion 오류 코드만(토큰 같은 비밀은 들어 있지 않다)
     const reason = e.status ? `Notion ${e.status}${(String(e.detail || '').match(/"code":"([a-z_]+)"/) || [])[1] ? ' ' + String(e.detail).match(/"code":"([a-z_]+)"/)[1] : ''}` : String(e.message || e).slice(0, 120);
-    return fail('Notion 업무 목록을 불러오지 못했습니다.', 502, { code, reason });
+    return fail('Notion 업무 목록을 불러오지 못했습니다.', 424, { code, reason });   // 502 는 Cloudflare 가 본문을 바꿔 버릴 수 있어서 424(바깥 서비스 실패)로
   }
   const { events, calendar } = await fetchEvents(env, today);
   const payload = { ...buildPayload(tasks, events, today), calendar, updatedAt: new Date().toISOString() };

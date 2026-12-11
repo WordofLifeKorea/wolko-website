@@ -202,10 +202,10 @@ test('API: 오늘 캐시는 쓰고, 다른 날 캐시와 ?fresh=1 은 새로 읽
 test('API: Notion 접근 오류는 502 notion_access, 잠깐의 장애면 마지막 자료를 stale 로', async () => {
   const env = { ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv() };
   await withFetch(async () => new Response('no', { status: 404 }), async () => {
-    const r = await call(env); assert.equal(r.status, 502); assert.equal((await r.json()).code, 'notion_access');
+    const r = await call(env); assert.equal(r.status, 424); assert.equal((await r.json()).code, 'notion_access');
   });
   await withFetch(async () => new Response('busy', { status: 503 }), async () => {
-    const r = await call(env); assert.equal(r.status, 502); assert.equal((await r.json()).code, 'notion_error');
+    const r = await call(env); assert.equal(r.status, 424); assert.equal((await r.json()).code, 'notion_error');
   });
   await withFetch(notionOk([page('n1', {})]), () => call(env, '?fresh=1'));
   await withFetch(async () => new Response('slow down', { status: 429 }), async () => {
@@ -219,11 +219,11 @@ test('API: 다른 4xx(설정 문제)는 오래된 자료로 가리지 않고, 36
   const fresh = { tree: [], today: '2026-12-01', updatedAt: new Date().toISOString() };
   await withFetch(async () => new Response('bad', { status: 400 }), async () => {
     const r = await call({ ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv({ 'work-status:last-good': fresh }) });
-    assert.equal(r.status, 502); assert.equal((await r.json()).code, 'notion_access');
+    assert.equal(r.status, 424); assert.equal((await r.json()).code, 'notion_access');
   });
   await withFetch(async () => new Response('down', { status: 500 }), async () => {
     const r = await call({ ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv({ 'work-status:last-good': old }) });
-    assert.equal(r.status, 502);
+    assert.equal(r.status, 424);
   });
   await withFetch(async () => { throw new TypeError('network'); }, async () => {
     const r = await call({ ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv({ 'work-status:last-good': fresh }) });
