@@ -708,12 +708,12 @@
   /** 넘어간 화면을 누르면 신청표로 — 손을 떼는 순간 아래의 단추가 눌리지 않게 잠깐 가려 둔다 */
   function wireSlides() {
     var box = $('slides'), shield = 0, held = false;
-    // 넘어간 화면을 누른 손가락이 뒤의 신청표 버튼을 누르지 않게 — 손을 뗄 때까지 + 0.4초 동안 막아 둔다(천천히 눌러도). 손 뗌을 놓쳐도 5초 뒤엔 풀린다
+    // 넘어간 화면을 누른 손가락이 뒤의 신청표 버튼을 누르지 않게 — 손을 뗄 때까지 + 0.4초 동안 막아 둔다(천천히 눌러도). 손 뗌을 놓쳐도 15초 뒤엔 풀린다
     function unshield(ms) { clearTimeout(shield); shield = setTimeout(function () { held = false; box.classList.remove('is-shield'); }, ms); }
     box.addEventListener('pointerdown', function () {
       if (!box.classList.contains('is-on')) return;
       lastTouch = Date.now();
-      held = true; box.classList.add('is-shield'); unshield(5000);
+      held = true; box.classList.add('is-shield'); unshield(15000);
       showScreen(0);
     });
     function release() { if (held) { held = false; lastTouch = Date.now(); unshield(400); } }
