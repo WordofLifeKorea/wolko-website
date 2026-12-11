@@ -109,6 +109,8 @@ const pdfView = `/mission-report/?view=pdf&r=${slug}#viewer`;
   .ra-body :global(blockquote p + p) { margin-top: 6px; }
   .ra-body :global(blockquote strong) { color: var(--c-deep); }
   .ra-body :global(blockquote p > strong:only-child) { display: block; margin-bottom: 4px; font-size: 15px; }
+  .ra-body :global(.rf-voice) { margin: 8px 0 0; }
+  .ra-body :global(.rf-voice)::before { content: '\201C'; display: block; height: .48em; margin: 6px 0 22px -6px; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(104px, 18vw, 136px); line-height: 1; color: var(--c-deep); }
   .ra-body :global(.rf-cite) { display: block; font-size: 14.5px; font-weight: 600; color: var(--c-label); }
   .ra-body :global(ul), .ra-body :global(ol) { margin: 0 0 1.4em; padding-left: 1.3em; }
   .ra-body :global(li) { margin: 0 0 .55em; padding-left: .2em; font-size: 17px; line-height: 1.75; color: var(--c-body); }

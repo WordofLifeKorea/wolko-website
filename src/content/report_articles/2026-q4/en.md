@@ -4,7 +4,7 @@ subtitle: Stories of sharing the gospel and making disciples among Korea's next 
 issue: Good News · Q4 2026 Christmas Issue
 date: 2026-12-31
 published: 2026-12-11
-pdf_url: /reports/2026_4qt_update.pdf?v=20261211
+pdf_url: /reports/2026_4qt_update.pdf?v=2026121102
 hero: /images/reports/2026-q4/momentum-one-on-one.jpg
 hero_caption: "Momentum, October 31: sitting face to face to share the gospel"
 summary: From October to December, WOLKO went into schools and churches to share the gospel, and raised up the next generation through four weeks of Core Training and Momentum gatherings at two churches. Here is WOLKO's Q4 2026 Christmas issue.
@@ -37,6 +37,8 @@ As we wait for Christmas this December, we want to share the story of the past t
 
 ![Eun-taek sharing his testimony](/images/reports/2026-q4/eun-taek-testimony.jpg)
 
+<div class="rf-voice">
+
 I thought that if hell was real, I was 100 percent going there. I prayed for forgiveness for the same sin for months, but the guilt never went away. I believed God hated me.
 
 When my pastor suggested I serve at a Word of Life Korea (WOLKO) camp, I didn't want to go. It was three weeks long, I didn't know anyone, and I couldn't speak English. But I went, and while serving as a counselor, I heard the gospel clearly for the first time.
@@ -44,6 +46,8 @@ When my pastor suggested I serve at a Word of Life Korea (WOLKO) camp, I didn't 
 I received Jesus as my Lord and my God. I was set free from the guilt that had tormented me, and I began living with assurance of salvation grounded in God's Word. Jesus' righteousness became my righteousness.
 
 I went on to serve as a WOLKO intern for a year and a half, sharing the gospel with kids every camp season. This year I began studying theology at Baekseok University, with the hope of serving in ministry. I once didn't want to go to camp; now I am being rooted and built up in Christ, and helping others take their next step with Jesus.
+
+</div>
 
 <p class="rf-kicker">Fall ministry</p>
 
