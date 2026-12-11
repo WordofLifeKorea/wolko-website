@@ -676,19 +676,24 @@ test('서명 페이지: 신앙고백서 · 필수 규칙은 이름 · 이메일 
   assert.match(page, /function askWho\(id\) \{[\s\S]*?pendingOpen = id;/, '정보를 넣으면 누른 서약서를 연다');
   assert.match(page, /if \(!STATE\.info\) \{[^}]*form\.hidden = true;[^}]*note\.hidden = false;/, '정보 전에는 서명 칸을 숨기고 안내를 보인다');
   assert.match(page, /data-preview-note/); assert.match(page, /data-go-who/);
-  assert.match(page, /\.sa-need\.is-locked \.sa-need-btn/, '정보 전에는 3단계(서명) 목록 전체를 흐리게');
+  assert.match(page, /\.sa-need\.is-locked \.sa-need-btn/, '정보 전에는 2단계 서약서 목록 전체를 흐리게');
 });
 
-test('서명 페이지 흐름: 1 먼저 읽기(신앙고백서 · 필수 규칙) → 2 내 정보 → 3 서명(세 서약서, 아동보호 서약서는 맨 뒤)', () => {
+test('서명 페이지 흐름: 1 먼저 읽기(신앙고백서 · 필수 규칙) → 2 내 정보 입력 및 서명(위에 내 정보, 아래에 세 서약서 — 아동보호 서약서는 맨 뒤)', () => {
   const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
-  const read = page.indexOf('data-step="read"'), who = page.indexOf('data-step="who"'), sign = page.indexOf('data-step="sign"');
-  assert.ok(read > 0 && who > read && sign > who, '단계 순서: 읽기 · 내 정보 · 서명');
+  const read = page.indexOf('data-step="read"'), sign = page.indexOf('data-step="sign"'), who = page.indexOf('data-who>'), need = page.indexOf('data-need data-total');
+  assert.ok(read > 0 && sign > read && who > sign && need > who, '단계 순서: 1 읽기 · 2 (내 정보 → 서약서 목록)');
+  assert.ok(!page.includes('data-step="who"') && !page.includes('3단계') && !page.includes('3 서명'), '단계는 둘');
+  assert.match(page, /needEl\.closest\('\[data-step\]'\)\.classList\.toggle\('is-done', !!\(STATE\.info && allDone\(\)\)\)/, '세 서약서를 다 쓰면 2단계가 완료로 표시된다');
+  assert.match(page, /var step = article\.parentNode === signSlot \? needEl : /, '서명 칸에서 닫으면 서약서 목록으로 돌아간다');
+  assert.match(page, /lock\.hidden = !locked \|\| !signOpen\(\)/, '여는 날 전에는 잠금 안내 대신 날짜 안내만 보인다');
+  assert.match(page, /data-who-closed tabindex="-1"/, '날짜 안내는 초점을 받을 수 있다');
   assert.match(page, /const readDocs = docs\.filter\(\(d\) => PREVIEW_DOCS\.includes\(d\.id\)\);/, '1단계에는 미리 읽을 수 있는 서약서만');
-  assert.match(page, /const signDocs = \[\.\.\.readDocs, \.\.\.docs\.filter\(\(d\) => !PREVIEW_DOCS\.includes\(d\.id\)\)\];/, '3단계 순서: 신앙고백서 · 필수 규칙 먼저, 아동보호 서약서는 뒤');
+  assert.match(page, /const signDocs = \[\.\.\.readDocs, \.\.\.docs\.filter\(\(d\) => !PREVIEW_DOCS\.includes\(d\.id\)\)\];/, '2단계 서약서 순서: 신앙고백서 · 필수 규칙 먼저, 아동보호 서약서는 뒤');
   assert.match(page, /data-slot="read"/); assert.match(page, /data-slot="sign"/);
-  assert.match(page, /function slotFor\(\) \{ return STATE\.info \? signSlot : readSlot; \}/, '정보 전에는 1단계 아래, 넣은 뒤에는 3단계 아래에 연다');
-  assert.match(page, /if \(!STATE\.info && needEl\.contains\(b\)\) \{ askWho\(id\); return; \}/, '3단계 목록은 정보를 넣은 뒤에 열린다');
-  assert.match(page, /data-need-lock/, '3단계 잠금 안내');
+  assert.match(page, /function slotFor\(\) \{ return STATE\.info \? signSlot : readSlot; \}/, '정보 전에는 1단계 아래, 넣은 뒤에는 2단계 서약서 목록 아래에 연다');
+  assert.match(page, /if \(!STATE\.info && needEl\.contains\(b\)\) \{ askWho\(id\); return; \}/, '2단계 서약서 목록은 정보를 넣은 뒤에 열린다');
+  assert.match(page, /data-need-lock/, '2단계 서약서 잠금 안내');
 });
 
 test('서명은 캠프 준비 주 첫날(2027-01-04, 한국 날짜)부터: 그 전에는 서버가 403 · 화면은 읽기만 · 환경 변수로 바꿀 수 있다', async () => {
@@ -710,7 +715,7 @@ test('서명은 캠프 준비 주 첫날(2027-01-04, 한국 날짜)부터: 그 �
   const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
   assert.match(page, /signOpens: SIGN_OPENS/, '페이지에 여는 날을 넘긴다');
   assert.match(page, /if \(!signOpen\(\)\) \{ form\.hidden = true;/, '여는 날 전에는 서명 칸을 닫는다');
-  assert.match(page, /data-sign-later/); assert.match(page, /data-lock-date/);
+  assert.match(page, /data-sign-later/); assert.match(page, /data-who-closed/);
 });
 
 test('내 정보 입력(2단계)도 여는 날(SIGN_OPENS)부터: 그 전에는 입력 칸 대신 날짜 안내 · 서명 여부 확인(status)도 403', async () => {
@@ -726,5 +731,5 @@ test('내 정보 입력(2단계)도 여는 날(SIGN_OPENS)부터: 그 전에는 
   assert.match(page, /function applyWhoGate\(\) \{[\s\S]*?if \(gated\) \{ whoForm\.hidden = true;/, '여는 날 전에는 입력 칸을 숨긴다');
   assert.match(page, /e\.preventDefault\(\); if \(!signOpen\(\)\) return;/, '여는 날 전에는 제출해도 진행하지 않는다');
   assert.match(page, /if \(signOpen\(\) && name\.trim\(\)\.length >= 2/, '주소 · 저장된 정보로 자동 진행하지 않는다');
-  assert.match(page, /if \(!signOpen\(\)\) \{ whoEl\.scrollIntoView/, '3단계 목록을 눌러도 2단계 안내로만');
+  assert.match(page, /if \(!signOpen\(\)\) \{ whoEl\.scrollIntoView/, '서약서 목록을 눌러도 여는 날 전에는 내 정보 칸의 날짜 안내로만');
 });
