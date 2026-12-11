@@ -72,6 +72,9 @@ function upload(env, token, { file = PDF, name = 'letter.pdf', images = [JPG, JP
   if (docText) fd.append('docText', docText);
   return Issues.onRequestPost({ env, request: new Request('https://wolko.org/api/newsletter/issues' + (slug ? `?slug=${slug}` : ''), { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd }) }, fetchImpl);
 }
+function del(env, token, id, fetchImpl) {
+  return Issues.onRequestDelete({ env, request: new Request(`https://wolko.org/api/newsletter/issues?id=${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }) }, fetchImpl);
+}
 async function convert(env, token, id, fetchImpl) {
   const res = await Convert.onRequestPost({ env, request: new Request('https://wolko.org/api/newsletter/convert', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }) }, fetchImpl);
   return { status: res.status, body: JSON.parse((await res.text()).trim()) };
@@ -90,7 +93,7 @@ const GOOD = {
 test('연결된 계정은 PDF 를 올리면 원본 · 사진이 커밋 한 번으로 저장되고 호 기록이 생긴다. 직접 정한 링크는 지워진다', async () => {
   const { env, tk, json } = await setup();
   await json(Prof, 'PUT', '/api/newsletter/profile', tk.me, { url: 'https://mailchi.mp/old' });
-  const gh = fakeFetch();
+  const gh = fakeFetch({ claude: claudeAnswer(GOOD) });
   const res = await upload(env, tk.me, {}, gh.fn);
   assert.equal(res.status, 200);
   const { issue } = await res.json();
@@ -104,7 +107,10 @@ test('연결된 계정은 PDF 를 올리면 원본 · 사진이 커밋 한 번�
   assert.equal(gh.calls.filter(c => c.url.endsWith('/git/commits') && c.method === 'POST').length, 1, '커밋은 한 번');
   assert.ok(gh.repo.has(`public/newsletter-files/aiden/${issue.id}/original.pdf`));
   assert.ok(gh.repo.has(`public/newsletter-files/aiden/${issue.id}/photo-02.jpg`));
-  // 새 호가 버튼을 차지: 직접 정한 링크는 지워지고, 공개 버튼은 새 호의 웹뷰로
+  // 직접 정한 링크는 지워진다. 변환 중인 호는 아직 버튼을 차지하지 않는다
+  assert.deepEqual(await (await json(Prof, 'GET', '/api/newsletter/profile?slug=aiden')).json(), { enabled: true, url: '' });
+  // 변환이 끝나면 새 호의 웹뷰가 버튼이 된다
+  await convert(env, tk.me, issue.id, gh.fn);
   const pub = await (await json(Prof, 'GET', '/api/newsletter/profile?slug=aiden')).json();
   assert.deepEqual(pub, { enabled: true, url: `/newsletter/aiden/${issue.id}` });
   const mine = await (await json(Prof, 'GET', '/api/newsletter/profile', tk.me)).json();
@@ -186,8 +192,15 @@ test('공개 목록은 변환 중인 호를 빼고, 지우면 목록과 웹뷰�
   assert.equal((await (await json(Issues, 'GET', '/api/newsletter/issues?slug=nobody')).json()).issues.length, 0);
   const mine = await (await json(Issues, 'GET', '/api/newsletter/issues', tk.me)).json();
   assert.deepEqual(mine.issues.map(x => x.id).sort(), [a.id, b.id].sort());
-  assert.equal((await json(Issues, 'DELETE', `/api/newsletter/issues?id=${a.id}`, tk.other)).status, 403);
-  assert.equal((await json(Issues, 'DELETE', `/api/newsletter/issues?id=${a.id}`, tk.me)).status, 200);
+  assert.equal((await del(env, tk.other, a.id, gh.fn)).status, 403);
+  assert.equal((await del(env, tk.me, a.id, gh.fn)).status, 200);
+  // 올린 원본 · 사진도 커밋 한 번으로 사이트에서 내린다 (트리에 sha: null)
+  const tree = JSON.parse(gh.calls.filter(c => c.url.endsWith('/git/trees')).at(-1).body).tree;
+  assert.deepEqual(tree.map(t => [t.path, t.sha]), [
+    [`public/newsletter-files/aiden/${a.id}/original.pdf`, null],
+    [`public/newsletter-files/aiden/${a.id}/photo-01.jpg`, null],
+    [`public/newsletter-files/aiden/${a.id}/photo-02.jpg`, null],
+  ]);
   const v = await View.onRequestGet({ env, request: new Request(`https://wolko.org/newsletter/aiden/${a.id}`), params: { path: ['aiden', a.id] } });
   assert.equal(v.status, 404);
   const arch = await View.onRequestGet({ env, request: new Request('https://wolko.org/newsletter/aiden/'), params: { path: ['aiden'] } });
@@ -265,4 +278,37 @@ test('포탈 내 페이지: 파일 고르기는 PDF · Word 를 받고 지난 �
   assert.match(src, /histTitle/);
   const team = readFileSync(new URL('../src/pages/team/[slug].astro', import.meta.url), 'utf8');
   assert.match(team, /id="tnlSection" hidden/);
+});
+
+test('변환하는 사이에 지운 호는 되살아나지 않고, 버튼도 그 호를 가리키지 않는다', async () => {
+  const { env, tk, json } = await setup();
+  let release; const wait = new Promise(r => { release = r; });
+  const gh = fakeFetch({ claude: async body => { await wait; return claudeAnswer(GOOD)(body); } });
+  const { issue } = await (await upload(env, tk.me, {}, gh.fn)).json();
+  const pending = convert(env, tk.me, issue.id, gh.fn);
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal((await del(env, tk.me, issue.id, gh.fn)).status, 200);
+  release();
+  await pending;
+  assert.equal(await env.CAMP_KV.get(`nl:issue:aiden:${issue.id}`), null);
+  assert.deepEqual(JSON.parse(await env.CAMP_KV.get('nl:issues:aiden') || '[]'), []);
+  assert.equal((await (await json(Prof, 'GET', '/api/newsletter/profile?slug=aiden')).json()).url, '');
+});
+
+test('Word 변환이 중간에 끊겨 오래 남으면, 웹뷰는 뽑아 둔 글로 단순한 페이지를 보여 준다', async () => {
+  const { env, tk } = await setup();
+  const gh = fakeFetch();
+  const docText = '# 12월 소식\n\n안녕하세요 여러분';
+  const { issue } = await (await upload(env, tk.me, { file: ZIP, name: 'letter.docx', images: [], meta: [], docText }, gh.fn)).json();
+  const key = `nl:issue:aiden:${issue.id}`;
+  const old = new Date(Date.now() - STALE_MS - 1000).toISOString();
+  await env.CAMP_KV.put(key, JSON.stringify({ ...JSON.parse(await env.CAMP_KV.get(key)), createdAt: old, updatedAt: old }));
+  const html = await (await View.onRequestGet({ env, request: new Request(`https://wolko.org/newsletter/aiden/${issue.id}`), params: { path: ['aiden', issue.id] } })).text();
+  assert.match(html, /안녕하세요 여러분/);
+  assert.doesNotMatch(html, /data-nlv-pdf/);
+});
+
+test('PDF 를 그대로 보여 줄 때 pdf.js 의 글꼴 스크립트 실행을 끈다', () => {
+  assert.match(readFileSync(new URL('../public/newsletter-view.js', import.meta.url), 'utf8'), /isEvalSupported:\s*false/);
+  assert.match(readFileSync(new URL('../public/newsletter-extract.js', import.meta.url), 'utf8'), /isEvalSupported:\s*false/);
 });

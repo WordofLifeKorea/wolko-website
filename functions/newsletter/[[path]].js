@@ -6,7 +6,7 @@
  * 틀을 못 읽으면(로컬 등) 간단한 HTML 로 보여 준다. 기록은 KV(functions/lib/newsletterIssues.js), 화면은 functions/lib/newsletterView.js.
  */
 import { SLUG_RE } from '../lib/newsletter.js';
-import { ID_RE, issueKey, readIndex } from '../lib/newsletterIssues.js';
+import { ID_RE, issueKey, srcKey, readIndex, effectiveStatus, blocksFromDocText } from '../lib/newsletterIssues.js';
 import { renderIssue, renderArchive, esc } from '../lib/newsletterView.js';
 
 async function authors(env, request) {
@@ -53,7 +53,12 @@ export async function onRequestGet({ env, request, params }) {
     return page(env, request, renderArchive(slug, person, list));
   }
   if (!ID_RE.test(id)) return notFound();
-  const issue = await env.CAMP_KV.get(issueKey(slug, id), 'json');
+  let issue = await env.CAMP_KV.get(issueKey(slug, id), 'json');
   if (!issue) return notFound();
+  // Word 인데 변환이 중간에 끊겨 블록이 없으면, 올릴 때 뽑아 둔 글로 단순한 웹뷰를 만든다
+  if (issue.srcType === 'docx' && !(issue.blocks || []).length && effectiveStatus(issue) === 'failed') {
+    const blocks = blocksFromDocText(await env.CAMP_KV.get(srcKey(slug, id)), (issue.images || []).length);
+    if (blocks.length) issue = { ...issue, status: 'ready', aiFailed: true, blocks };
+  }
   return page(env, request, renderIssue(issue, person, list));
 }

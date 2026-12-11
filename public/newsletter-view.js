@@ -20,8 +20,9 @@
   s.onerror = fail;
   s.onload = function () {
     var lib = window.pdfjsLib; if (!lib) return fail();
+    // isEvalSupported: false — PDF 글꼴에 숨긴 스크립트가 실행되지 않게 한다 (pdf.js 3.x 의 CVE-2024-4367)
     lib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    lib.getDocument(src).promise.then(function (doc) {
+    lib.getDocument({ url: src, isEvalSupported: false }).promise.then(function (doc) {
       box.innerHTML = '';
       var n = Math.min(doc.numPages, 60), chain = Promise.resolve();
       for (var i = 1; i <= n; i++) (function (p) {

@@ -22,7 +22,12 @@ async function readOriginal(env, request, path, fetchImpl) {
 /** 실제 변환 — 결과로 바뀐 호를 돌려준다 */
 export async function runConvert(env, request, issue, fetchImpl = fetch) {
   const images = issue.images || [];
-  const done = async (patch) => { const next = { ...issue, ...patch, updatedAt: new Date().toISOString() }; await saveIssue(env, next); return next; };
+  const done = async (patch) => {
+    const next = { ...issue, ...patch, updatedAt: new Date().toISOString() };
+    // 변환하는 사이에 지운 호는 되살리지 않는다
+    if (!(await env.CAMP_KV.get(issueKey(issue.slug, issue.id)))) return { ...next, deleted: true };
+    await saveIssue(env, next); return next;
+  };
   try {
     let bytes = null, docText = '';
     if (issue.srcType === 'pdf') {

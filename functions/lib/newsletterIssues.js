@@ -79,8 +79,9 @@ export async function removeIssue(env, slug, id) {
 }
 
 /** 가장 최근 호 (소개 페이지 "최근 뉴스레터" 버튼) */
+/** "최근 뉴스레터" 버튼용 — 아직 변환 중인 호는 건너뛴다 (변환이 끝나면 그 호가 차지한다) */
 export async function latestIssue(env, slug) {
-  return (await readIndex(env, slug))[0] || null;
+  return (await readIndex(env, slug)).find(x => effectiveStatus(x) !== 'converting') || null;
 }
 
 /** 하루 횟수 한도 — 넘으면 false */
@@ -127,7 +128,8 @@ const GH = env => ({
   headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'wolko-worker', 'Content-Type': 'application/json' },
 });
 
-/** files: [{ path: 'public/…', base64 }] → 커밋 한 번 (사이트 재배포도 한 번). 동시에 다른 커밋이 들어오면 3번까지 다시 시도 */
+/** files: [{ path: 'public/…', bytes }] 또는 [{ path, remove: true }] → 커밋 한 번 (사이트 재배포도 한 번).
+ *  base64 는 파일마다 그때그때 만들어 메모리를 아낀다. 동시에 다른 커밋이 들어오면 3번까지 다시 시도 */
 export async function commitFiles(env, files, message, fetchImpl = fetch) {
   const { api, branch, headers } = GH(env);
   const call = async (method, path, body) => {
@@ -136,7 +138,10 @@ export async function commitFiles(env, files, message, fetchImpl = fetch) {
     return res.json();
   };
   const blobs = [];
-  for (const f of files) blobs.push({ path: f.path, sha: (await call('POST', '/git/blobs', { content: f.base64, encoding: 'base64' })).sha });
+  for (const f of files) {
+    if (f.remove) { blobs.push({ path: f.path, sha: null }); continue; }
+    blobs.push({ path: f.path, sha: (await call('POST', '/git/blobs', { content: f.base64 || base64(f.bytes), encoding: 'base64' })).sha });
+  }
   for (let attempt = 0; ; attempt++) {
     const head = (await call('GET', `/git/ref/heads/${branch}`)).object.sha;
     const baseTree = (await call('GET', `/git/commits/${head}`)).tree.sha;

@@ -5,14 +5,14 @@
  * GET    /api/newsletter/issues[?slug=]        (로그인한 연결 계정) → { slug, issues: [...], aiReady }  내 기록 (변환 중 · 실패한 호까지)
  * POST   /api/newsletter/issues[?slug=]        (로그인한 연결 계정) multipart: file(PDF · docx), images[](JPEG), imageMeta(JSON), docText(Word 글)
  *        → 원본 · 사진을 깃허브에 커밋 한 번으로 저장하고 호 기록을 만든다 { issue, url }. 이어서 /api/newsletter/convert 를 부른다.
- * DELETE /api/newsletter/issues?id=[&slug=]    (로그인한 연결 계정) 목록에서 지운다 (사이트에 올라간 파일은 그대로 남는다)
+ * DELETE /api/newsletter/issues?id=[&slug=]    (로그인한 연결 계정) 목록에서 지우고, 올린 원본 · 사진도 사이트에서 내린다 (커밋 한 번. 저장소 기록에는 남는다)
  */
 import { portalSession } from '../../lib/hubAccounts.js';
 import { SLUG_RE, authorFor, isLinked, profileKey, err, ok, clip } from '../../lib/newsletter.js';
 import {
   MAX_FILE, MAX_IMAGES, MAX_IMAGE_BYTES, MAX_DOC_TEXT, DAILY_UPLOADS, ID_RE,
-  readIndex, saveIssue, removeIssue, takeQuota, effectiveStatus, newId, sniffType, isJpeg, base64,
-  cleanImageMeta, commitFiles, filesBase, srcKey, viewPath,
+  readIndex, saveIssue, removeIssue, takeQuota, effectiveStatus, newId, sniffType, isJpeg,
+  cleanImageMeta, commitFiles, filesBase, srcKey, issueKey, viewPath,
 } from '../../lib/newsletterIssues.js';
 
 async function who(env, request) {
@@ -76,8 +76,8 @@ export async function onRequestPost({ env, request }, fetchImpl = fetch) {
   const images = imageMeta.map((m, i) => ({ ...m, src: `${base}/photo-${String(i + 1).padStart(2, '0')}.jpg` }));
   try {
     await commitFiles(env, [
-      { path: 'public' + originalPath, base64: base64(bytes) },
-      ...images.map((im, i) => ({ path: 'public' + im.src, base64: base64(imgBytes[i]) })),
+      { path: 'public' + originalPath, bytes },
+      ...images.map((im, i) => ({ path: 'public' + im.src, bytes: imgBytes[i] })),
     ], `newsletter: ${slug} ${id} (${srcType}, ${images.length} photos)`, fetchImpl);
   } catch (e) {
     console.error('newsletter upload commit failed', e?.message);
@@ -97,10 +97,20 @@ export async function onRequestPost({ env, request }, fetchImpl = fetch) {
   return ok({ issue: { ...issue, url: viewPath(slug, id) } });
 }
 
-export async function onRequestDelete({ env, request }) {
+export async function onRequestDelete({ env, request }, fetchImpl = fetch) {
   const w = await who(env, request); if (w.res) return w.res;
   const id = new URL(request.url).searchParams.get('id') || '';
   if (!ID_RE.test(id)) return err('id 가 필요합니다.');
-  await removeIssue(env, w.a.slug, id);
+  const slug = w.a.slug;
+  const issue = await env.CAMP_KV.get(issueKey(slug, id), 'json');
+  await removeIssue(env, slug, id);
+  await env.CAMP_KV.delete(srcKey(slug, id));
+  // 올린 원본 · 사진도 사이트에서 내린다 (커밋 한 번, 1~2분 뒤 반영). 실패해도 목록에서는 이미 지워졌다.
+  const base = filesBase(slug, id) + '/';
+  const paths = [issue?.original, ...(issue?.images || []).map(im => im.src)].filter(x => typeof x === 'string' && x.startsWith(base));
+  if (paths.length && env.GITHUB_TOKEN && env.GITHUB_REPO) {
+    try { await commitFiles(env, paths.map(x => ({ path: 'public' + x, remove: true })), `newsletter: remove ${slug} ${id}`, fetchImpl); }
+    catch (e) { console.error('newsletter remove commit failed', e?.message); }
+  }
   return ok();
 }
