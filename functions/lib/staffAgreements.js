@@ -13,6 +13,9 @@ import { CHILD_PROTECTION, CAMP_RULES } from './agreementDocsExtra.js';
 export const AGREEMENT_PREFIX = 'agree:v1:';
 export const ROLES = ['staff', 'crew'];
 export const ROLE_LABEL = { staff: { ko: '스태프', en: 'Staff' }, crew: { ko: '크루', en: 'Crew' } };
+// 이름 · 이메일을 넣기 전에도 미리 읽을 수 있는 서약서(2026-12-11 결정: 스태프가 미리 읽고, 캠프 트레이닝 위크에 센터에서 서명한다).
+// 서명 칸은 이름 · 이메일을 넣은 뒤에만 열린다. 아동보호 서약서는 여기에 넣지 않는다 — 이름 · 이메일을 넣은 사람에게만 보인다
+export const PREVIEW_DOCS = ['faith', 'rules'];
 export const MAX_SIGNATURE_BYTES = 240 * 1024;   // 서명 그림(PNG) 한도
 
 /* 신앙고백서 — v8(2026-11-26)부터 예전 11개(예전 About 페이지 문구, 커밋 fc2a7a4c) 원문을 다시 쓰고, 3번의 '7년 대환난 전 휴거' 문장만 뺐다.
