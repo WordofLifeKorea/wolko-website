@@ -4,7 +4,7 @@
  *   → { ok, code: 'AG-XXXXXX', signedAt, doc, version }
  * 서명 시각은 서버 시각이 기준이다. 문서의 버전과 글 해시를 같이 남겨서, 나중에 문구가 바뀌어도 '무엇에 서명했는지'가 남는다.
  */
-import { DOCS, docSections, docHash, ROLES, AGREEMENT_PREFIX, newAgreementCode, checkSignature, signedFor, itemCountFor } from '../../lib/staffAgreements.js';
+import { DOCS, docSections, docHash, ROLES, AGREEMENT_PREFIX, newAgreementCode, checkSignature, signedFor, itemCountFor, signOpensFor, signingOpen } from '../../lib/staffAgreements.js';
 import { clean, ipHash, rateLimited, kstMonthKey } from '../../lib/materials.js';
 import { loadSchedules, CAMP_ID_RE } from '../../lib/gospelCamps.js';
 
@@ -22,6 +22,8 @@ export async function onRequestPost({ env, request }) {
 
   const doc = DOCS[String(body?.doc || '')];
   if (!doc || doc.draft) return fail('알 수 없는 문서입니다.', 'Unknown document.', 400, { field: 'doc' });   // 초안은 서명을 받지 않는다
+  // 서명은 캠프 준비 주 첫날(SIGN_OPENS)부터 — 그 전에는 화면에서도 서명 칸을 닫아 두지만, 서버에서도 막는다
+  if (!signingOpen(env)) { const [y, m, d] = signOpensFor(env).split('-').map(Number); return fail(`서명은 ${y}년 ${m}월 ${d}일부터 할 수 있어요.`, `Signing opens on ${new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}.`, 403, { field: 'form', opens: signOpensFor(env) }); }
   if (body?.version !== doc.version) return fail('문서가 새로 바뀌었어요. 페이지를 새로고침한 뒤 다시 읽고 서명해 주세요.', 'This document has been updated. Please refresh the page, read it again and sign.', 409, { field: 'version' });
   const role = ROLES.includes(body?.role) ? body.role : '';
   if (!role) return fail('스태프인지 크루인지 골라 주세요.', 'Please choose staff or crew.', 400, { field: 'role' });

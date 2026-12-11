@@ -33,7 +33,7 @@ const testPerCamp = (name, fn) => test(name, async (t) => { DOCS.childprotection
 
 async function setup() {
   const kv = fakeKV();
-  const env = { CAMP_KV: kv, ADMIN_PASSWORD: 'secret' };
+  const env = { CAMP_KV: kv, ADMIN_PASSWORD: 'secret', AGREEMENTS_SIGN_OPENS: '' };   // 서명 여는 날 제한은 따로 시험한다
   const admin = await createHubSessionToken('secret', 'admin@wolko.org', 'admin');
   const member = await createHubSessionToken('secret', 'member@wolko.org', 'counselor');
   const call = (mod, method, url, { body, token, ip = '1.2.3.4' } = {}) => {
@@ -688,4 +688,26 @@ test('서명 페이지 흐름: 1 먼저 읽기(신앙고백서 · 필수 규칙)
   assert.match(page, /function slotFor\(\) \{ return STATE\.info \? signSlot : readSlot; \}/, '정보 전에는 1단계 아래, 넣은 뒤에는 3단계 아래에 연다');
   assert.match(page, /if \(!STATE\.info && needEl\.contains\(b\)\) \{ askWho\(id\); return; \}/, '3단계 목록은 정보를 넣은 뒤에 열린다');
   assert.match(page, /data-need-lock/, '3단계 잠금 안내');
+});
+
+test('서명은 캠프 준비 주 첫날(2027-01-04, 한국 날짜)부터: 그 전에는 서버가 403 · 화면은 읽기만 · 환경 변수로 바꿀 수 있다', async () => {
+  const { SIGN_OPENS, signingOpen, signOpensFor } = await import('../functions/lib/staffAgreements.js');
+  assert.equal(SIGN_OPENS, '2027-01-04');
+  assert.equal(signingOpen({}, Date.parse('2027-01-03T14:59:59Z')), false, '1월 3일 23:59(한국)에는 닫혀 있다');
+  assert.equal(signingOpen({}, Date.parse('2027-01-03T15:00:00Z')), true, '1월 4일 0시(한국)부터 열린다');
+  assert.equal(signOpensFor({ AGREEMENTS_SIGN_OPENS: '' }), '', '빈 값이면 제한 없음');
+  assert.equal(signOpensFor({ AGREEMENTS_SIGN_OPENS: '2026-12-20' }), '2026-12-20');
+  assert.equal(signOpensFor({ AGREEMENTS_SIGN_OPENS: 'soon' }), '', '이상한 값은 제한 없음으로');
+  const t = await setup();
+  t.env.AGREEMENTS_SIGN_OPENS = '2999-01-01';
+  const r = await t.call(signApi, 'POST', '/api/agreements/sign', { body: good() });
+  assert.equal(r.status, 403); const d = await r.json();
+  assert.equal(d.field, 'form'); assert.equal(d.opens, '2999-01-01'); assert.match(d.error, /2999년 1월 1일부터/);
+  assert.equal([...t.kv.store.keys()].filter((k) => k.startsWith('agree:v1:')).length, 0, '저장하지 않는다');
+  t.env.AGREEMENTS_SIGN_OPENS = '2000-01-01';
+  assert.equal((await t.call(signApi, 'POST', '/api/agreements/sign', { body: good() })).status, 200);
+  const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /signOpens: SIGN_OPENS/, '페이지에 여는 날을 넘긴다');
+  assert.match(page, /if \(!signOpen\(\)\) \{ form\.hidden = true;/, '여는 날 전에는 서명 칸을 닫는다');
+  assert.match(page, /data-sign-later/); assert.match(page, /data-lock-date/);
 });
