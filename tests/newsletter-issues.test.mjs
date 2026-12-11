@@ -8,7 +8,7 @@ import * as Links from '../functions/api/newsletter/links.js';
 import * as View from '../functions/newsletter/[[path]].js';
 import * as Files from '../functions/newsletter-files/[[path]].js';
 import { createHubSessionToken, putAccount } from '../functions/lib/hubAccounts.js';
-import { cleanContent, blocksFromDocText, buildConvertBody, effectiveStatus, newId, ID_RE, CONTENT_SCHEMA, STALE_MS } from '../functions/lib/newsletterIssues.js';
+import { cleanContent, blocksFromDocText, buildConvertBody, effectiveStatus, newId, ID_RE, CONTENT_SCHEMA, STALE_MS, TR_SCHEMA, mergeTranslation, fidelity, isFaithful, referenceUsable, buildTranslateBody } from '../functions/lib/newsletterIssues.js';
 import { renderIssue, renderArchive, renderBlocks } from '../functions/lib/newsletterView.js';
 
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 10, 1, 2, 3]);
@@ -64,12 +64,13 @@ async function setup() {
   return { env, tk, json };
 }
 
-function upload(env, token, { file = PDF, name = 'letter.pdf', images = [JPG, JPG], meta = [{ page: 1, box: [0.1, 0.2, 0.6, 0.5], w: 800, h: 600 }, { page: 2, box: [0, 0, 1, 0.4], w: 900, h: 500 }], docText, slug } = {}, fetchImpl) {
+function upload(env, token, { file = PDF, name = 'letter.pdf', images = [JPG, JPG], meta = [{ page: 1, box: [0.1, 0.2, 0.6, 0.5], w: 800, h: 600 }, { page: 2, box: [0, 0, 1, 0.4], w: 900, h: 500 }], docText, pdfText, slug } = {}, fetchImpl) {
   const fd = new FormData();
   fd.append('file', new File([file], name));
   images.forEach((b, i) => fd.append('images', new File([b], `p${i}.jpg`, { type: 'image/jpeg' })));
   fd.append('imageMeta', JSON.stringify(meta));
   if (docText) fd.append('docText', docText);
+  if (pdfText) fd.append('pdfText', pdfText);
   return Issues.onRequestPost({ env, request: new Request('https://wolko.org/api/newsletter/issues' + (slug ? `?slug=${slug}` : ''), { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd }) }, fetchImpl);
 }
 function del(env, token, id, fetchImpl) {
@@ -325,4 +326,181 @@ test('지울 때 파일 내리기가 실패해도 목록에서는 지워지고, 
   const page = readFileSync(new URL('../src/pages/portal/mypage/index.astro', import.meta.url), 'utf8');
   assert.match(page, /tDelKept/);
   assert.match(page, /body\.status \? body : \{ status: 'unknown'/, '결과 없이 끝난 변환은 아직 모름으로 본다');
+});
+
+
+/* ─────────── 번역 · 원문 그대로 확인 ─────────── */
+
+const TRANS = {
+  source_lang: 'ko', target_lang: 'en', title: 'Winter 2026 News', subtitle: '', date_label: 'December 2026', summary: 'Camp news and prayer requests',
+  blocks: [
+    { n: 1, text: 'Dear partners <script>', cite: '', items: [], caption: '' },
+    { n: 2, text: '', cite: '', items: [], caption: 'Camp' },
+    { n: 3, text: 'Prayer Requests', cite: '', items: ['Health', 'Ministry'], caption: '' },
+  ],
+};
+/** 변환 요청에는 GOOD, 번역 요청에는 tr 로 답한다 */
+const twoStep = (tr = TRANS) => body => (body.output_config.format.schema.properties.target_lang ? claudeAnswer(tr)() : claudeAnswer(GOOD)());
+
+test('변환이 되면 같은 요청에서 영어로 번역하고, 웹뷰는 한국어 · English 를 둘 다 그려 전환 단추로 바꾼다', async () => {
+  const { env, tk, json } = await setup();
+  const gh = fakeFetch({ claude: twoStep() });
+  const { issue } = await (await upload(env, tk.me, {}, gh.fn)).json();
+  const r = await convert(env, tk.me, issue.id, gh.fn);
+  assert.equal(r.body.status, 'ready'); assert.equal(r.body.trStatus, 'ready'); assert.equal(r.body.lang, 'ko'); assert.equal(r.body.trLang, 'en');
+  const calls = gh.calls.filter(c => c.url.includes('anthropic')).map(c => JSON.parse(c.body));
+  assert.equal(calls.length, 2);
+  assert.ok(!calls[1].messages[0].content.some(c => c.type === 'document'), '번역에는 PDF 를 다시 보내지 않는다');
+  assert.match(calls[1].system, /never leave anything untranslated or out/);
+  const full = await env.CAMP_KV.get(`nl:issue:aiden:${issue.id}`, 'json');
+  assert.equal(full.tr.lang, 'en');
+  assert.deepEqual(full.tr.blocks.map(b => b.type), ['paragraph', 'photo', 'prayer'], '블록 종류 · 사진은 원문 것');
+  assert.deepEqual(full.tr.blocks[1].photos, full.blocks[1].photos);
+  assert.deepEqual(full.tr.blocks[2].items, ['Health', 'Ministry']);
+
+  const view = async q => (await View.onRequestGet({ env, request: new Request(`https://wolko.org/newsletter/aiden/${issue.id}${q}`), params: { path: ['aiden', issue.id] } })).text();
+  const html = await view('');
+  assert.match(html, /class="nlv nlv-bi"/);
+  assert.match(html, /data-nlv-lang="ko"[^>]*>한국어</); assert.match(html, /data-nlv-lang="en"[^>]*>English</);
+  assert.match(html, /<div class="nlv-v nlv-v-ko" lang="ko">[\s\S]*사랑하는 동역자 여러분께/);
+  assert.match(html, /<div class="nlv-v nlv-v-en" lang="en">[\s\S]*AI translation of the original Korean[\s\S]*Dear partners &lt;script&gt;/);
+  assert.doesNotMatch(html, /Dear partners <script>/);
+  // 공유 링크의 언어(?lang=en)는 링크 미리보기에도
+  const v2 = renderIssue(full, null, [], 'en');
+  assert.match(v2.title, /^Winter 2026 News — aiden \| WOLKO Newsletter$/); assert.equal(v2.description, 'Camp news and prayer requests'); assert.equal(v2.lang, 'en'); assert.equal(v2.langParam, true);
+  const v0 = renderIssue(full, null, [], ''); assert.equal(v0.lang, 'ko'); assert.equal(v0.langParam, false, '?lang 없는 링크에는 ?lang 을 붙이지 않는다');
+  // 목록: 언어별 제목과 "한국어 · English"
+  const pub = await (await json(Issues, 'GET', '/api/newsletter/issues?slug=aiden')).json();
+  assert.equal(pub.issues[0].lang, 'ko'); assert.equal(pub.issues[0].tr.title, 'Winter 2026 News');
+  const arch = renderArchive('aiden', null, [{ ...full, tr: { lang: 'en', title: 'Winter 2026 News', summary: 'Camp news' } }]).html;
+  assert.match(arch, /<span class="wl-ko">2026 겨울 소식<\/span><span class="wl-en">Winter 2026 News<\/span>/);
+  assert.match(arch, /한국어 · English/);
+});
+
+test('번역이 실패해도 원문 웹뷰는 그대로이고, 포탈의 "번역하기"로 다시 번역한다', async () => {
+  const { env, tk } = await setup();
+  const bad = { ...TRANS, blocks: TRANS.blocks.slice(0, 2) };   // 블록 하나를 빠뜨린 번역
+  let tr = bad;
+  const gh = fakeFetch({ claude: body => twoStep(tr)(body) });
+  const { issue } = await (await upload(env, tk.me, {}, gh.fn)).json();
+  const r = await convert(env, tk.me, issue.id, gh.fn);
+  assert.equal(r.body.status, 'ready'); assert.equal(r.body.trStatus, 'failed');
+  const html = await (await View.onRequestGet({ env, request: new Request(`https://wolko.org/newsletter/aiden/${issue.id}?lang=en`), params: { path: ['aiden', issue.id] } })).text();
+  assert.doesNotMatch(html, /nlv-bi|data-nlv-lang/, '번역이 없으면 전환 단추도 없다');
+  assert.match(html, /사랑하는 동역자 여러분께/);
+
+  const translate = async (id, token = tk.me) => {
+    const res = await Convert.onRequestPost({ env, request: new Request('https://wolko.org/api/newsletter/convert', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ id, action: 'translate' }) }) }, gh.fn);
+    return { status: res.status, body: JSON.parse((await res.text()).trim()) };
+  };
+  tr = TRANS;
+  const before = gh.calls.filter(c => c.url.includes('anthropic')).length;
+  const t2 = await translate(issue.id);
+  assert.equal(t2.body.trStatus, 'ready'); assert.equal(t2.body.status, 'ready');
+  assert.equal(gh.calls.filter(c => c.url.includes('anthropic')).length, before + 1, '번역만 한 번 부른다');
+  assert.equal((await translate(issue.id, tk.other)).status, 403);
+  // 아직 웹페이지가 안 된 호는 번역할 수 없다
+  const p = (await (await upload(env, tk.me, {}, gh.fn)).json()).issue;
+  assert.equal((await translate(p.id)).status, 409);
+});
+
+test('mergeTranslation: 빈 칸 · 빠진 블록 · 항목 수가 다르거나 길이가 터무니없으면 번역본을 버린다(두 언어가 섞이지 않게)', () => {
+  const issue = { title: '제목', blocks: [{ type: 'paragraph', text: '가'.repeat(300) }, { type: 'prayer', text: '기도', items: ['하나', '둘'] }] };
+  const ok = { source_lang: 'ko', target_lang: 'en', title: 'T', subtitle: '', date_label: '', summary: '', blocks: [{ n: 1, text: 'a'.repeat(700), cite: '', items: [], caption: '' }, { n: 2, text: 'Prayer', cite: '', items: ['one', 'two'], caption: '' }] };
+  assert.ok(mergeTranslation(issue, ok));
+  assert.equal(mergeTranslation(issue, { ...ok, blocks: [ok.blocks[0], { ...ok.blocks[1], text: '' }] }), null, '빈 칸');
+  assert.equal(mergeTranslation(issue, { ...ok, blocks: [ok.blocks[0]] }), null, '빠진 블록');
+  assert.equal(mergeTranslation(issue, { ...ok, blocks: [ok.blocks[0], { ...ok.blocks[1], items: ['one'] }] }), null, '항목 수');
+  assert.equal(mergeTranslation(issue, { ...ok, blocks: [{ ...ok.blocks[0], text: 'short' }, ok.blocks[1]] }), null, '지나치게 짧은 번역');
+  assert.equal(mergeTranslation(issue, { ...ok, target_lang: 'ko' }), null, '같은 언어');
+  assert.equal(mergeTranslation(issue, { ...ok, title: '' }), null, '제목 번역이 없으면 원문 제목으로 채우지 않는다');
+  assert.equal(mergeTranslation({ ...issue, dateLabel: '2026년 겨울호' }, ok), null, '날짜 번역이 없으면 버린다');
+  // 영어가 길어도 자르지 않는다 (내용이 빠지지 않게)
+  const long = 'b'.repeat(9000);
+  const big = mergeTranslation({ ...issue, blocks: [{ type: 'paragraph', text: '가'.repeat(3000) }, issue.blocks[1]] }, { ...ok, blocks: [{ ...ok.blocks[0], text: long }, ok.blocks[1]] });
+  assert.equal(big.blocks[0].text, long);
+  assert.equal(mergeTranslation(issue, { ...ok, blocks: [ok.blocks[0], { ...ok.blocks[1], items: ['one', 'x'.repeat(5000)] }] }), null, '터무니없이 긴 칸은 버린다');
+  assert.deepEqual(TR_SCHEMA.required, ['source_lang', 'target_lang', 'title', 'subtitle', 'date_label', 'summary', 'blocks']);
+  const body = buildTranslateBody({ model: 'm', issue: { title: '제목', blocks: [{ type: 'photo', photos: [1], caption: '' }, { type: 'paragraph', text: '본문' }] } });
+  assert.match(body.messages[0].content[0].text, /"n":2,"type":"paragraph","text":"본문"/);
+  assert.doesNotMatch(body.messages[0].content[0].text, /"n":1/, '글이 없는 사진 블록은 보내지 않는다');
+});
+
+const REF = '사랑하는 동역자 여러분께 문안드립니다. 이번 겨울 캠프에서 156명의 청소년들이 복음을 들었고, 그중 42명이 예수님을 영접했습니다. 제주 캠퍼스 데이에는 새 학기를 맞은 대학생 30명이 함께했습니다. 캠프 마지막 날 밤, 한 학생이 처음으로 기도하며 울었던 모습을 잊을 수 없습니다. 기도제목: 가족의 건강, 겨울 캠프 이후 학생들의 신앙 성장, 새 팀원들의 적응과 비자 문제를 위해 기도해 주세요. 하나님께서 이 땅의 다음 세대를 일으키실 것을 믿습니다. 늘 함께 기도해 주시고 후원해 주셔서 진심으로 감사드립니다. 김환규 · 김씬띠아 드림';
+
+test('원문 그대로인지 확인: 빠뜨리거나 바꿔 쓴 글은 웹페이지로 쓰지 않는다', () => {
+  assert.ok(referenceUsable(REF));
+  assert.equal(referenceUsable('짧은 글'), false);
+  assert.equal(referenceUsable('\u0001\u0002\u0003'.repeat(200) + REF.slice(0, 20)), false, '깨진 PDF 글은 비교하지 않는다');
+  // 띄어쓰기 · 줄바꿈 · 문장부호가 달라도(자간이 벌어진 PDF 글) 같은 글로 본다
+  const spaced = REF.split('').join(' ');
+  const same = fidelity(spaced, { title: '', blocks: [{ type: 'paragraph', text: REF }] });
+  assert.ok(isFaithful(same), JSON.stringify(same));
+  const half = fidelity(REF, [{ type: 'paragraph', text: REF.slice(0, REF.length / 2) }]);
+  assert.ok(!isFaithful(half), '절반을 빠뜨리면 걸린다 ' + JSON.stringify(half));
+  const rewritten = fidelity(REF, [{ type: 'paragraph', text: REF }, { type: 'paragraph', text: '요약하자면 올해 사역은 아주 풍성했고 모두에게 감사를 전하며 다음 해에도 계속 함께해 주시기를 부탁드리는 마음입니다. 앞으로 더욱 열심히 섬기겠습니다. 특히 내년 여름에는 새로운 지역으로 사역을 넓히고 현지 교회와 협력하여 더 많은 청소년을 만나려고 계획하고 있으니 관심 가져 주세요.' }]);
+  assert.ok(!isFaithful(rewritten), '덧붙이면 걸린다 ' + JSON.stringify(rewritten));
+  // 그림 속 글(포스터 등)처럼 PDF 글에 없는 글이 조금 더해진 것은 통과 (원문은 다 있다)
+  const withImageText = fidelity(REF, [{ type: 'paragraph', text: REF }, { type: 'photo', caption: '겨울 캠프 포스터: 함께 걷는 길' }]);
+  assert.ok(isFaithful(withImageText, 'pdf'), JSON.stringify(withImageText));
+  // 덧붙임 한도는 PDF 가 더 넉넉하다 (PDF 글에는 그림 속 글이 없다)
+  assert.ok(isFaithful({ coverage: 0.9, extra: 0.28 }, 'pdf')); assert.ok(!isFaithful({ coverage: 0.9, extra: 0.28 }, 'docx'));
+  assert.ok(!isFaithful(rewritten, 'pdf'), '크게 덧붙이면 PDF 도 걸린다 ' + JSON.stringify(rewritten));
+  assert.ok(isFaithful(null), '비교할 원문이 없으면 막지 않는다');
+});
+
+test('변환 결과가 원문과 다르면 PDF 는 PDF 그대로, Word 는 원문 글로 보여 준다', async () => {
+  const { env, tk } = await setup();
+  const gh = fakeFetch({ claude: twoStep() });   // GOOD 은 REF 와 전혀 다른 글
+  const p = (await (await upload(env, tk.me, { pdfText: REF }, gh.fn)).json()).issue;
+  const r = await convert(env, tk.me, p.id, gh.fn);
+  assert.equal(r.body.status, 'failed'); assert.match(r.body.error, /원문과 달라서/);
+  const html = await (await View.onRequestGet({ env, request: new Request(`https://wolko.org/newsletter/aiden/${p.id}`), params: { path: ['aiden', p.id] } })).text();
+  assert.match(html, /data-nlv-pdf=/);
+
+  const d = (await (await upload(env, tk.me, { file: ZIP, name: 'l.docx', images: [], meta: [], docText: REF }, gh.fn)).json()).issue;
+  const r2 = await convert(env, tk.me, d.id, gh.fn);
+  assert.equal(r2.body.status, 'ready'); assert.equal(r2.body.aiFailed, true);
+  const full = await env.CAMP_KV.get(`nl:issue:aiden:${d.id}`, 'json');
+  assert.equal(full.blocks[0].text, REF, 'Word 원문 글 그대로');
+
+  // 원문과 같은 글로 답하면 통과한다
+  const faithful = { ...GOOD, title: '', blocks: [{ type: 'paragraph', text: REF, cite: '', items: [], caption: '' }] };
+  const gh2 = fakeFetch({ claude: body => (body.output_config.format.schema.properties.target_lang ? claudeAnswer({ ...TRANS, blocks: [{ n: 1, text: 'x'.repeat(900), cite: '', items: [], caption: '' }] })() : claudeAnswer(faithful)()) });
+  const p2 = (await (await upload(env, tk.me, { pdfText: REF.split('').join(' ') }, gh2.fn)).json()).issue;
+  const r3 = await convert(env, tk.me, p2.id, gh2.fn);
+  assert.equal(r3.body.status, 'ready');
+  assert.ok((await env.CAMP_KV.get(`nl:issue:aiden:${p2.id}`, 'json')).fidelity.coverage >= 0.85);
+});
+
+test('웹뷰 스크립트 · 포탈: 언어 전환은 사이트 토글을 쓰고, 포탈은 언어를 표시하고 언어별 링크 · 번역하기를 준다', () => {
+  const js = readFileSync(new URL('../public/newsletter-view.js', import.meta.url), 'utf8');
+  assert.match(js, /window\.toggleLang\(\)/);
+  assert.match(js, /searchParams\.set\('lang'/);
+  const shell = readFileSync(new URL('../src/pages/newsletter-view.astro', import.meta.url), 'utf8');
+  assert.match(shell, /localStorage\.setItem\('wolko-lang', l\)/);
+  const page = readFileSync(new URL('../src/pages/portal/mypage/index.astro', import.meta.url), 'utf8');
+  for (const k of ['copyKo', 'copyEn', 'translate', 'lBoth', 'stTr', 'doneBi', 'doneTrFailed']) assert.equal((page.match(new RegExp(`\\b${k}:`, 'g')) || []).length, 2, k + ' 한/영');
+  assert.match(page, /action: 'translate'|\{ id, action \}/);
+  assert.match(page, /fd\.append\('pdfText'/);
+});
+
+test('번역하는 사이 다시 바꾸면 끝난 번역이 새 글을 덮지 않고, 번역 중에는 다시 바꾸기 · 번역하기를 받지 않는다', async () => {
+  const { env, tk } = await setup();
+  const gh = fakeFetch({ claude: twoStep() });
+  const { issue } = await (await upload(env, tk.me, {}, gh.fn)).json();
+  await convert(env, tk.me, issue.id, gh.fn);
+  const key = `nl:issue:aiden:${issue.id}`;
+  const cur = JSON.parse(await env.CAMP_KV.get(key));
+  // 번역 중으로 표시된 호: 다시 바꾸기 · 번역하기 모두 409
+  await env.CAMP_KV.put(key, JSON.stringify({ ...cur, trStatus: 'translating', trAt: new Date().toISOString() }));
+  assert.equal((await convert(env, tk.me, issue.id, gh.fn)).status, 409);
+  // 번역이 끝나기 전에 글이 바뀌었으면(updatedAt 이 다름) 번역을 저장하지 않는다
+  const { runTranslate } = await import('../functions/api/newsletter/convert.js');
+  const old = { ...cur, trStatus: 'translating' };
+  await env.CAMP_KV.put(key, JSON.stringify({ ...cur, tr: null, trStatus: '', blocks: [{ type: 'paragraph', text: '새로 바꾼 글' }], updatedAt: '2099-01-01T00:00:00.000Z' }));
+  const r = await runTranslate(env, old, gh.fn);
+  assert.equal(r.stale, true);
+  const after = JSON.parse(await env.CAMP_KV.get(key));
+  assert.equal(after.blocks[0].text, '새로 바꾼 글'); assert.equal(after.tr, null);
 });

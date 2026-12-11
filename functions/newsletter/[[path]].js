@@ -32,9 +32,13 @@ export async function page(env, request, view) {
     .on('meta[name="description"]', setContent(view.description))
     .on('meta[property="og:title"]', setContent(view.title))
     .on('meta[property="og:description"]', setContent(view.description))
-    .on('meta[property="og:url"]', setContent(url.origin + url.pathname))
-    .on('link[rel="canonical"]', { element(el) { el.setAttribute('href', url.origin + url.pathname); } })
+    .on('meta[property="og:url"]', setContent(url.origin + url.pathname + (view.langParam ? `?lang=${view.lang}` : '')))
+    .on('link[rel="canonical"]', { element(el) { el.setAttribute('href', url.origin + url.pathname + (view.langParam ? `?lang=${view.lang}` : '')); } })
     .on('#nlv-root', { element(el) { el.setInnerContent(view.html, { html: true }); } });
+  // 링크 미리보기 언어는 보여 줄 글의 언어로. 문서 언어(html lang)는 공유 링크의 언어(?lang)로 열 때만 바꾼다
+  // (그 밖에는 방문자가 고른 사이트 언어를 사이트 스크립트가 맞춘다)
+  if (view.lang) rw.on('meta[property="og:locale"]', setContent(view.lang === 'en' ? 'en_US' : 'ko_KR'));
+  if (view.langParam) rw.on('html', { element(el) { el.setAttribute('lang', view.lang); } });
   if (view.image) rw.on('meta[property="og:image"]', setContent(abs(view.image)))
     .on('meta[property="og:image:width"]', { element(el) { el.remove(); } })
     .on('meta[property="og:image:height"]', { element(el) { el.remove(); } });
@@ -60,5 +64,6 @@ export async function onRequestGet({ env, request, params }) {
     const blocks = blocksFromDocText(await env.CAMP_KV.get(srcKey(slug, id)), (issue.images || []).length);
     if (blocks.length) issue = { ...issue, status: 'ready', aiFailed: true, blocks };
   }
-  return page(env, request, renderIssue(issue, person, list));
+  const want = new URL(request.url).searchParams.get('lang');
+  return page(env, request, renderIssue(issue, person, list, want === 'en' || want === 'ko' ? want : ''));
 }

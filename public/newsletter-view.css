@@ -105,3 +105,18 @@
   .nlv-thumb { width: 76px; }
   .nlv-btn { flex: 1 1 auto; }
 }
+
+/* 한국어 / English — 번역본이 있는 호만. 원문 · 번역본 중 사이트 언어(html.lang-en)와 같은 쪽만 보인다 */
+.nlv-bi .nlv-v-en { display: none; }
+.lang-en .nlv-bi .nlv-v-en { display: block; }
+.lang-en .nlv-bi .nlv-v-ko { display: none; }
+.nlv-lang { display: inline-flex; margin: 0 0 22px; padding: 3px; border: 1px solid var(--c-line); border-radius: var(--ws-radius-sm, 8px); background: #fff; }
+.nlv-lang-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 92px; height: 34px; padding: 0 16px; border-radius: calc(var(--ws-radius-sm, 8px) - 2px); color: var(--c-body); font-size: 14px; font-weight: 600; text-decoration: none; }
+.nlv-lang-btn:hover { color: var(--c-ink); background: var(--c-soft); }
+.nlv-lang-btn:focus-visible { outline: 2px solid var(--c-deep); outline-offset: 2px; }
+/* 스크립트가 돌기 전에도 맞는 쪽이 켜져 보이게: 사이트 언어로 정한다 */
+.nlv-lang-btn[data-nlv-lang="ko"], .lang-en .nlv-lang-btn[data-nlv-lang="en"] { background: var(--c-deep); color: #fff; }
+.lang-en .nlv-lang-btn[data-nlv-lang="ko"] { background: transparent; color: var(--c-body); }
+.lang-en .nlv-lang-btn[data-nlv-lang="ko"]:hover { color: var(--c-ink); background: var(--c-soft); }
+.nlv-trnote { margin: 28px 0 0; padding: 12px 16px; background: var(--c-soft); border: 1px solid var(--c-rule); border-radius: var(--ws-radius-sm, 8px); font-size: 14px; line-height: 1.6; color: var(--c-body); }
+.nlv-item-lang { margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--c-rule); }

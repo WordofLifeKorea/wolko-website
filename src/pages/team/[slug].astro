@@ -782,10 +782,17 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
   fetch('/api/newsletter/issues?slug=' + encodeURIComponent(slug)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
     var items = (d && d.issues || []).slice(0, 6);
     if (!items.length) return;
+    // 번역본이 있으면 한국어 · 영어 제목을 둘 다 넣고 사이트 한/영 토글이 하나만 보이게 한다
+    var both = function (ko, en) { return '<span class="wl-ko">' + esc(ko) + '</span><span class="wl-en">' + esc(en) + '</span>'; };
+    var by = function (x, f) {
+      var tr = x.tr && x.tr.lang && x.tr.lang !== x.lang ? x.tr : null;
+      if (!tr || !tr[f]) return esc(x[f]);
+      return x.lang === 'en' ? both(tr[f] || x[f], x[f]) : both(x[f], tr[f] || x[f]);
+    };
     list.innerHTML = items.map(function (x) {
-      var date = x.dateLabel ? esc(x.dateLabel) : '<span class="wl-ko">' + esc(day(x.createdAt)) + '</span><span class="wl-en">' + esc(day(x.createdAt, true)) + '</span>';
+      var date = x.dateLabel ? by(x, 'dateLabel') : both(day(x.createdAt), day(x.createdAt, true));
       var thumb = local(x.cover) ? '<img src="' + esc(x.cover) + '" alt="" loading="lazy" decoding="async">' : '';
-      return '<li><a class="tnl-item" href="' + esc(local(x.url)) + '"><span class="tnl-thumb">' + thumb + '</span><span class="tnl-text"><span class="tnl-date">' + date + '</span><span class="tnl-title">' + esc(x.title) + '</span></span></a></li>';
+      return '<li><a class="tnl-item" href="' + esc(local(x.url)) + '"><span class="tnl-thumb">' + thumb + '</span><span class="tnl-text"><span class="tnl-date">' + date + '</span><span class="tnl-title">' + by(x, 'title') + '</span></span></a></li>';
     }).join('');
     sec.hidden = false;
   }).catch(function () {});

@@ -23,7 +23,7 @@ const team = (await getCollection('team'))
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/expense.css?v=162">
-  <link rel="stylesheet" href="/mypage.css?v=4">
+  <link rel="stylesheet" href="/mypage.css?v=5">
   <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=19">
@@ -31,7 +31,7 @@ const team = (await getCollection('team'))
   <link rel="stylesheet" href="/wolko-layout.css?v=17">
   <link rel="stylesheet" href="/wolko-site.css?v=15">
   <script src="/wolko-rail.js?v=61" defer></script>
-  <script src="/newsletter-extract.js?v=1" defer></script>
+  <script src="/newsletter-extract.js?v=3" defer></script>
   <meta name="theme-color" content="#004f68">
   <script is:inline src="/wolko-session.js?v=2"></script>
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
@@ -72,10 +72,10 @@ const team = (await getCollection('team'))
         btnView: '소개 페이지 보기', btnEdit: '소개 페이지 편집하기',
         nlTitle: '"최근 뉴스레터" 링크 직접 정하기', nlLead: '소개 페이지의 "최근 뉴스레터" 버튼이 열 주소예요. 비워 두면 아래에서 올린 가장 최근 뉴스레터가 쓰여요. 메일침프처럼 다른 곳의 링크를 쓰고 싶을 때만 넣어 주세요. (새 뉴스레터를 올리면 이 칸은 비워져요.)',
         pgPh: 'https://… (뉴스레터 · 블로그 · 구독 페이지 주소)', pgSave: '저장', pgClear: '링크 지우기',
-        pdfTitle: '새 뉴스레터 올리기 (PDF · Word)', pdfLead: 'PDF나 Word(.docx) 파일을 올리면 휴대폰에서 읽기 좋은 웹페이지로 바꾸고 공유 링크를 만들어 드려요. 소개 페이지의 "최근 뉴스레터" 버튼도 이 뉴스레터로 바뀌어요. 바꾸지 못하면 같은 링크에서 PDF를 그대로 보여 줘요.', pdfPick: '파일 고르기', pdfBig: '파일은 24MB 이하만 올릴 수 있어요. (PDF 용량을 줄이거나, 아래 링크 칸에 다른 곳의 링크를 넣어 주세요.)', pdfType: 'PDF 또는 Word(.docx) 파일만 올릴 수 있어요.', pdfHwp: '한글(HWP) 파일은 PDF로 저장해서 올려 주세요.', pdfDoc: '옛 Word(.doc) 파일은 .docx 나 PDF로 저장해서 올려 주세요.',
-        stRead: '파일을 읽는 중…', stPhotos: (p, n) => `사진을 찾는 중… (${p}/${n}쪽)`, stUp: '올리는 중…', stConv: '웹페이지로 바꾸는 중… 1~2분쯤 걸려요. 이 창을 닫지 말아 주세요.',
-        doneReady: '웹페이지가 준비됐어요. 이 링크로 공유하면 돼요.', doneSimple: 'AI 변환은 안 됐지만 Word 글로 웹페이지를 만들었어요. 이 링크로 공유하면 돼요.', doneUnknown: '연결이 끊겨 결과를 받지 못했어요. 잠시 뒤 아래 목록에서 상태를 확인해 주세요.', doneFailed: '웹페이지로 바꾸지 못해서, 이 링크에서는 PDF를 그대로 보여 줘요. 아래 목록의 "다시 바꾸기"로 다시 해 볼 수 있어요.',
-        open: '열기', copy: '링크 복사', tCopied: '링크를 복사했어요.', original: '원본', reconvert: '다시 바꾸기', del: '지우기', cDel: t => `"${t}"를 지울까요? 목록과 공유 링크에서 사라지고, 올린 원본 · 사진도 1~2분 뒤 사이트에서 내려가요.`, tDel: '지웠어요.', tDelKept: '목록에서 지웠어요. 원본 파일은 사이트에서 내리지 못했으니 사무실에 알려 주세요.',
+        pdfTitle: '새 뉴스레터 올리기 (PDF · Word)', pdfLead: 'PDF나 Word(.docx) 파일을 올리면 휴대폰에서 읽기 좋은 웹페이지로 바꾸고, 영어(영어 원문은 한국어)로 번역해 공유 링크를 만들어 드려요. 글은 원문 그대로 옮기고 내용은 바꾸지 않아요. 소개 페이지의 "최근 뉴스레터" 버튼도 이 뉴스레터로 바뀌어요. 바꾸지 못하면 같은 링크에서 PDF를 그대로 보여 줘요.', pdfPick: '파일 고르기', pdfBig: '파일은 24MB 이하만 올릴 수 있어요. (PDF 용량을 줄이거나, 아래 링크 칸에 다른 곳의 링크를 넣어 주세요.)', pdfType: 'PDF 또는 Word(.docx) 파일만 올릴 수 있어요.', pdfHwp: '한글(HWP) 파일은 PDF로 저장해서 올려 주세요.', pdfDoc: '옛 Word(.doc) 파일은 .docx 나 PDF로 저장해서 올려 주세요.',
+        stRead: '파일을 읽는 중…', stPhotos: (p, n) => `사진을 찾는 중… (${p}/${n}쪽)`, stUp: '올리는 중…', stConv: '웹페이지로 바꾸고 영어로 번역하는 중… 2~3분쯤 걸려요. 이 창을 닫지 말아 주세요.', stTr: '번역하는 중… 1~2분쯤 걸려요. 이 창을 닫지 말아 주세요.',
+        doneReady: '웹페이지가 준비됐어요. 이 링크로 공유하면 돼요.', doneBi: '웹페이지와 번역본이 준비됐어요. 읽는 사람이 글 위의 "한국어 | English"로 바꿔 볼 수 있어요. 언어별 링크로 공유하면 그 언어로 먼저 열려요.', doneTrFailed: '웹페이지는 준비됐지만 번역은 하지 못했어요. 아래 목록의 "번역하기"로 다시 해 볼 수 있어요.', doneTr: '번역본이 준비됐어요.', doneSimple: 'AI 변환은 안 됐지만 Word 글로 웹페이지를 만들었어요. 이 링크로 공유하면 돼요.', doneUnknown: '연결이 끊겨 결과를 받지 못했어요. 잠시 뒤 아래 목록에서 상태를 확인해 주세요.', doneFailed: '웹페이지로 바꾸지 못해서, 이 링크에서는 PDF를 그대로 보여 줘요. 아래 목록의 "다시 바꾸기"로 다시 해 볼 수 있어요.',
+        open: '열기', copy: '링크 복사', copyKo: '한국어 링크 복사', copyEn: 'English 링크 복사', translate: '번역하기', lKo: '한국어', lEn: 'English', lBoth: '한국어 · English', trFailed: '번역 안 됨', trBusy: '번역 중', linkKo: '한국어', linkEn: 'English', tCopied: '링크를 복사했어요.', original: '원본', reconvert: '다시 바꾸기', del: '지우기', cDel: t => `"${t}"를 지울까요? 목록과 공유 링크에서 사라지고, 올린 원본 · 사진도 1~2분 뒤 사이트에서 내려가요.`, tDel: '지웠어요.', tDelKept: '목록에서 지웠어요. 원본 파일은 사이트에서 내리지 못했으니 사무실에 알려 주세요.',
         histTitle: '지난 뉴스레터', histLead: '올린 뉴스레터가 여기에 쌓여요. 공개 소개 페이지에서도 지난 뉴스레터를 볼 수 있어요.', histEmpty: '아직 올린 뉴스레터가 없어요.', histPublic: '공개 목록',
         sReady: '웹페이지', sSimple: '웹페이지(단순)', sFailed: 'PDF로 보여 줌', sConv: '바꾸는 중', fPdf: 'PDF', fDocx: 'Word', noAi: 'AI 변환 키가 아직 설정되지 않아서, 지금은 PDF로 보여 줘요.',
         pgNow: '현재 적용 중', pgBase: '기존 설정 링크', pgNone: '없음', pgLatest: '최근 올린 뉴스레터',
@@ -97,10 +97,10 @@ const team = (await getCollection('team'))
         btnView: 'View profile page', btnEdit: 'Edit profile page',
         nlTitle: 'Set the "Newsletter" link yourself', nlLead: 'The address the "Newsletter" button on your profile page opens. Leave it empty to use the latest newsletter you uploaded below. Only fill it in to point to another site such as Mailchimp. (Uploading a new newsletter clears it.)',
         pgPh: 'https://… (newsletter, blog or sign-up page)', pgSave: 'Save', pgClear: 'Clear link',
-        pdfTitle: 'Upload a new newsletter (PDF · Word)', pdfLead: 'Upload a PDF or Word (.docx) file and it becomes a mobile-friendly web page with a link to share. The "Newsletter" button on your profile page switches to it. If it cannot be converted, the same link shows the PDF.', pdfPick: 'Choose file', pdfBig: 'Files must be 24MB or smaller. (Shrink the PDF, or put a link from another site below.)', pdfType: 'Only PDF or Word (.docx) files can be uploaded.', pdfHwp: 'Please save Hangul (HWP) files as PDF first.', pdfDoc: 'Please save old Word (.doc) files as .docx or PDF first.',
-        stRead: 'Reading the file…', stPhotos: (p, n) => `Finding photos… (page ${p}/${n})`, stUp: 'Uploading…', stConv: 'Turning it into a web page… this takes 1–2 minutes. Please keep this window open.',
-        doneReady: 'Your web page is ready. Share this link.', doneSimple: 'AI conversion did not work, so a simple web page was made from the Word text. Share this link.', doneUnknown: 'The connection dropped before the result came back. Check the list below in a moment.', doneFailed: 'It could not be turned into a web page, so this link shows the PDF. You can try again with "Convert again" below.',
-        open: 'Open', copy: 'Copy link', tCopied: 'Link copied.', original: 'Original', reconvert: 'Convert again', del: 'Delete', cDel: t => `Delete "${t}"? It leaves the list, shared links stop working, and the uploaded file and photos come off the site in 1–2 minutes.`, tDel: 'Deleted.', tDelKept: 'Removed from the list, but the original file could not be taken off the site. Please tell the office.',
+        pdfTitle: 'Upload a new newsletter (PDF · Word)', pdfLead: 'Upload a PDF or Word (.docx) file and it becomes a mobile-friendly web page, translated into English (or Korean for English letters), with a link to share. The text is kept exactly as written. The "Newsletter" button on your profile page switches to it. If it cannot be converted, the same link shows the PDF.', pdfPick: 'Choose file', pdfBig: 'Files must be 24MB or smaller. (Shrink the PDF, or put a link from another site below.)', pdfType: 'Only PDF or Word (.docx) files can be uploaded.', pdfHwp: 'Please save Hangul (HWP) files as PDF first.', pdfDoc: 'Please save old Word (.doc) files as .docx or PDF first.',
+        stRead: 'Reading the file…', stPhotos: (p, n) => `Finding photos… (page ${p}/${n})`, stUp: 'Uploading…', stConv: 'Turning it into a web page and translating it… this takes 2–3 minutes. Please keep this window open.', stTr: 'Translating… this takes 1–2 minutes. Please keep this window open.',
+        doneReady: 'Your web page is ready. Share this link.', doneBi: 'The web page and its translation are ready. Readers can switch with "한국어 | English" above the text. A language link opens in that language first.', doneTrFailed: 'The web page is ready, but it could not be translated. Try again with "Translate" in the list below.', doneTr: 'The translation is ready.', doneSimple: 'AI conversion did not work, so a simple web page was made from the Word text. Share this link.', doneUnknown: 'The connection dropped before the result came back. Check the list below in a moment.', doneFailed: 'It could not be turned into a web page, so this link shows the PDF. You can try again with "Convert again" below.',
+        open: 'Open', copy: 'Copy link', copyKo: 'Copy Korean link', copyEn: 'Copy English link', translate: 'Translate', lKo: 'Korean', lEn: 'English', lBoth: 'Korean · English', trFailed: 'not translated', trBusy: 'translating', linkKo: 'Korean', linkEn: 'English', tCopied: 'Link copied.', original: 'Original', reconvert: 'Convert again', del: 'Delete', cDel: t => `Delete "${t}"? It leaves the list, shared links stop working, and the uploaded file and photos come off the site in 1–2 minutes.`, tDel: 'Deleted.', tDelKept: 'Removed from the list, but the original file could not be taken off the site. Please tell the office.',
         histTitle: 'Past newsletters', histLead: 'Newsletters you upload collect here. Visitors can see them on your public profile page too.', histEmpty: 'No newsletters yet.', histPublic: 'Public list',
         sReady: 'Web page', sSimple: 'Web page (simple)', sFailed: 'Shown as PDF', sConv: 'Converting', fPdf: 'PDF', fDocx: 'Word', noAi: 'The AI conversion key is not set yet, so newsletters are shown as PDF for now.',
         pgNow: 'Currently used', pgBase: 'Existing configured link', pgNone: 'none', pgLatest: 'Latest uploaded newsletter',
@@ -196,30 +196,55 @@ const team = (await getCollection('team'))
     const fullUrl = u => location.origin + u;
     const issueDate = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(lang === 'en' ? 'en-US' : 'ko-KR', { year: 'numeric', month: 'short', day: 'numeric' }); };
     function statusLabel(x) { return x.status === 'ready' ? t(x.aiFailed ? 'sSimple' : 'sReady') : x.status === 'converting' ? t('sConv') : t(x.srcType === 'docx' ? 'sSimple' : 'sFailed'); }
+    const hasTr = x => x.trStatus === 'ready' && x.tr && x.tr.lang && x.tr.lang !== x.lang;
+    const langLink = (u, l) => u + '?lang=' + l;
+    /** 이 호가 어떤 언어로 있는지 — 원문 언어와 번역 상태를 분명히 적는다 */
+    function langLabel(x) {
+      if (x.status !== 'ready' || (!x.lang && !hasTr(x))) return '';
+      const orig = t(x.lang === 'en' ? 'lEn' : 'lKo');
+      if (hasTr(x)) return t('lBoth');
+      if (x.trStatus === 'translating') return `${orig} · ${t('trBusy')}`;
+      if (x.trStatus === 'failed') return `${orig} · ${t('trFailed')}`;
+      return orig;
+    }
+    /** 링크 복사 단추 — 번역본이 있으면 언어마다 하나씩 */
+    const copyButtons = (u, x) => (hasTr(x)
+      ? `<button class="ex-btn sm" data-copy="${esc(langLink(u, 'ko'))}">${t('copyKo')}</button><button class="ex-btn sm" data-copy="${esc(langLink(u, 'en'))}">${t('copyEn')}</button>`
+      : `<button class="ex-btn sm" data-copy="${esc(u)}">${t('copy')}</button>`);
     function renderIssueRow(x) {
+      const ll = langLabel(x);
+      const canTr = x.status === 'ready' && !hasTr(x) && x.trStatus !== 'translating';
       return `<div class="mp-nl-row">
         <div class="mp-nl-main"><div class="mp-nl-title">${esc(x.title)}</div>
-          <div class="mp-nl-sub">${esc(issueDate(x.createdAt))} · ${t(x.srcType === 'docx' ? 'fDocx' : 'fPdf')} · <span class="mp-nl-state is-${esc(x.status)}">${esc(statusLabel(x))}</span></div></div>
+          <div class="mp-nl-sub">${esc(issueDate(x.createdAt))} · ${t(x.srcType === 'docx' ? 'fDocx' : 'fPdf')} · <span class="mp-nl-state is-${esc(x.status)}">${esc(statusLabel(x))}</span>${ll ? ` · <span class="mp-nl-langs${x.trStatus === 'failed' ? ' is-failed' : ''}">${esc(ll)}</span>` : ''}</div></div>
         <div class="mp-actions mp-nl-actions">
           <a class="ex-btn sm" href="${esc(x.url)}" target="_blank" rel="noopener">${t('open')}</a>
-          <button class="ex-btn sm" data-copy="${esc(x.url)}">${t('copy')}</button>
+          ${copyButtons(x.url, x)}
           <a class="ex-btn sm" href="${esc(x.original)}" target="_blank" rel="noopener">${t('original')}</a>
+          ${canTr ? `<button class="ex-btn sm" data-translate="${esc(x.id)}" ${S.busy ? 'disabled' : ''}>${t('translate')}</button>` : ''}
           ${x.status === 'failed' || x.aiFailed ? `<button class="ex-btn sm" data-reconvert="${esc(x.id)}" ${S.busy ? 'disabled' : ''}>${t('reconvert')}</button>` : ''}
           <button class="ex-btn sm danger" data-nldel="${esc(x.id)}" data-title="${esc(x.title)}" ${x.status === 'converting' ? 'disabled' : ''}>${t('del')}</button>
         </div></div>`;
     }
     function renderResult() {
       const r = S.lastResult; if (!r || r.slug !== pageSlug()) return '';
-      const msg = r.status === 'ready' ? t(r.aiFailed ? 'doneSimple' : 'doneReady') : r.status === 'unknown' ? t('doneUnknown') : t('doneFailed');
+      const bi = r.status === 'ready' && r.trStatus === 'ready' && r.trLang && r.trLang !== r.lang;
+      const msg = r.status === 'ready'
+        ? (bi ? t(r.onlyTr ? 'doneTr' : 'doneBi') : r.trStatus === 'failed' ? t('doneTrFailed') : t(r.aiFailed ? 'doneSimple' : 'doneReady'))
+        : r.status === 'unknown' ? t('doneUnknown') : t('doneFailed');
       if (!r.url) return `<p class="mp-nl-done">${esc(msg)}</p>`;
-      return `<p class="mp-nl-done">${esc(msg)}</p><div class="mp-nl-link"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(fullUrl(r.url))}</a></div>
-        <div class="mp-actions"><button class="ex-btn sm" data-copy="${esc(r.url)}">${t('copy')}</button><a class="ex-btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">${t('open')}</a></div>`;
+      // 번역본이 있으면 언어별 링크를 이름을 붙여 따로 보여 준다
+      const links = bi
+        ? ['ko', 'en'].map(l => `<div class="mp-nl-link"><span class="mp-nl-link-lang">${t(l === 'ko' ? 'linkKo' : 'linkEn')}</span><a href="${esc(langLink(r.url, l))}" target="_blank" rel="noopener">${esc(fullUrl(langLink(r.url, l)))}</a></div>`).join('')
+        : `<div class="mp-nl-link"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(fullUrl(r.url))}</a></div>`;
+      return `<p class="mp-nl-done">${esc(msg)}</p>${links}
+        <div class="mp-actions">${copyButtons(r.url, bi ? { trStatus: 'ready', tr: { lang: r.trLang }, lang: r.lang } : {})}<a class="ex-btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">${t('open')}</a></div>`;
     }
-    function setBusy(text) { S.busy = !!text; S.busyText = text || ''; const el = $('nlStatus'); if (el) el.textContent = S.busyText; document.querySelectorAll('[data-act="pdfpick"],[data-reconvert]').forEach(b => { b.disabled = S.busy; }); }
+    function setBusy(text) { S.busy = !!text; S.busyText = text || ''; const el = $('nlStatus'); if (el) el.textContent = S.busyText; document.querySelectorAll('[data-act="pdfpick"],[data-reconvert],[data-translate]').forEach(b => { b.disabled = S.busy; }); }
     function pickPdf() { return new Promise(res => { const f = $('mpPdf'); f.value = ''; f.onchange = () => res(f.files[0] || null); f.click(); }); }
     /** 웹페이지로 바꾸기 — 서버가 기다리는 동안 빈칸을 보내다가 끝에 JSON 을 보낸다 */
-    async function convertIssue(id) {
-      const res = await fetch('/api/newsletter/convert' + slugQ(), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() }, body: JSON.stringify({ id }) });
+    async function convertIssue(id, action) {
+      const res = await fetch('/api/newsletter/convert' + slugQ(), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() }, body: JSON.stringify(action ? { id, action } : { id }) });
       if (res.status === 401) { sessionStorage.removeItem('wolko-hub-token'); location.replace('/portal'); throw new Error(t('errLogin')); }
       const text = (await res.text()).trim();
       let body = {}; try { body = JSON.parse(text); } catch { body = {}; }
@@ -245,6 +270,7 @@ const team = (await getCollection('team'))
         ex.images.forEach((im, i) => fd.append('images', new File([im.blob], `photo-${i + 1}.jpg`, { type: 'image/jpeg' })));
         fd.append('imageMeta', JSON.stringify(ex.images.map(im => ({ page: im.page, box: im.box, w: im.w, h: im.h }))));
         if (ex.docText) fd.append('docText', ex.docText);
+        if (ex.pdfText) fd.append('pdfText', ex.pdfText);
         const res = await fetch('/api/newsletter/issues' + slugQ(), { method: 'POST', headers: { Authorization: 'Bearer ' + token() }, body: fd });
         if (res.status === 401) { sessionStorage.removeItem('wolko-hub-token'); location.replace('/portal'); return; }
         const up = await res.json().catch(() => ({}));
@@ -257,7 +283,7 @@ const team = (await getCollection('team'))
           const lost = e instanceof TypeError; if (!lost) toast(e.message, true);
           r = { status: lost ? 'unknown' : 'failed', url: up.issue.url };
         }
-        S.lastResult = { slug, url: r.url || up.issue.url, status: r.status, aiFailed: r.aiFailed };
+        S.lastResult = { slug, url: r.url || up.issue.url, status: r.status, aiFailed: r.aiFailed, lang: r.lang, trStatus: r.trStatus, trLang: r.trLang };
       } catch (e) { toast(e.message, true); }
       setBusy('');
       return showPage();
@@ -265,8 +291,20 @@ const team = (await getCollection('team'))
     async function reconvert(id) {
       if (S.busy) return;
       const slug = pageSlug();
-      try { setBusy(t('stConv')); const r = await convertIssue(id); S.lastResult = { slug, url: r.url, status: r.status, aiFailed: r.aiFailed }; }
+      try { setBusy(t('stConv')); const r = await convertIssue(id); S.lastResult = { slug, url: r.url, status: r.status, aiFailed: r.aiFailed, lang: r.lang, trStatus: r.trStatus, trLang: r.trLang }; }
       catch (e) { if (e instanceof TypeError) S.lastResult = { slug, url: '', status: 'unknown' }; else toast(e.message, true); }
+      setBusy('');
+      return showPage();
+    }
+    /** 이미 웹페이지가 된 뉴스레터를 번역만 하기 */
+    async function translateIssue(id) {
+      if (S.busy) return;
+      const slug = pageSlug();
+      try {
+        setBusy(t('stTr'));
+        const r = await convertIssue(id, 'translate');
+        S.lastResult = { slug, url: r.url, status: r.status, aiFailed: r.aiFailed, lang: r.lang, trStatus: r.trStatus, trLang: r.trLang, onlyTr: true };
+      } catch (e) { if (e instanceof TypeError) S.lastResult = { slug, url: '', status: 'unknown' }; else toast(e.message, true); }
       setBusy('');
       return showPage();
     }
@@ -299,11 +337,12 @@ const team = (await getCollection('team'))
     }
 
     document.addEventListener('click', async e => {
-      const el = e.target.closest('[data-act],[data-tab],[data-unlink],[data-copy],[data-reconvert],[data-nldel]'); if (!el) return;
+      const el = e.target.closest('[data-act],[data-tab],[data-unlink],[data-copy],[data-reconvert],[data-translate],[data-nldel]'); if (!el) return;
       try {
         if (el.dataset.tab) return show(el.dataset.tab);
         if (el.dataset.copy) return copyLink(el.dataset.copy);
         if (el.dataset.reconvert) return reconvert(el.dataset.reconvert);
+        if (el.dataset.translate) return translateIssue(el.dataset.translate);
         if (el.dataset.nldel) { if (!confirm(t('cDel', el.dataset.title || ''))) return; const r = await api('/api/newsletter/issues' + (slugQ() ? slugQ() + '&' : '?') + 'id=' + encodeURIComponent(el.dataset.nldel), { method: 'DELETE' }); toast(t(r.filesRemoved === false ? 'tDelKept' : 'tDel')); return showPage(); }
         if (el.dataset.unlink) { if (!confirm(t('cUnlink', el.dataset.unlink))) return; await api('/api/newsletter/links?email=' + encodeURIComponent(el.dataset.unlink), { method: 'DELETE' }); await loadLinks(); return show('links'); }
         const act = el.dataset.act;
