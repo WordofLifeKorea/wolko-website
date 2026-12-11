@@ -110,7 +110,9 @@
             }).then(function () { page.cleanup(); });
           }).then(nextPage);
         }
-        return nextPage().then(function (r) { doc.destroy(); return { images: r, text: texts.join('\n\n') }; });
+        // 40쪽을 넘으면 글을 일부만 뽑게 되어 원문 비교가 틀어지므로 글을 넘기지 않는다(비교를 건너뜀)
+        var partial = doc.numPages > MAX_PAGES;
+        return nextPage().then(function (r) { doc.destroy(); return { images: r, text: partial ? '' : texts.join('\n\n') }; });
       });
     });
   }

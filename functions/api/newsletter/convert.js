@@ -11,7 +11,7 @@ import { portalSession } from '../../lib/hubAccounts.js';
 import { authorFor, err } from '../../lib/newsletter.js';
 import {
   ID_RE, DAILY_CONVERTS, DAILY_TRANSLATES, issueKey, srcKey, saveIssue, takeQuota, convertWithClaude, translateWithClaude, blocksFromDocText,
-  githubRaw, viewPath, effectiveStatus, fidelity, isFaithful,
+  githubRaw, viewPath, effectiveStatus, effectiveTrStatus, fidelity, isFaithful,
 } from '../../lib/newsletterIssues.js';
 
 async function readOriginal(env, request, path, fetchImpl) {
@@ -36,9 +36,14 @@ export async function runTranslate(env, issue, fetchImpl = fetch) {
     patch = { tr, trStatus: 'ready', trError: '', lang: tr.sourceLang };
   } catch (e) {
     console.error('newsletter translate failed', issue.slug, issue.id, e?.code, e?.status, e?.detail || e?.message);
-    patch = { trStatus: 'failed', trError: String(e?.message || '번역하지 못했어요.').slice(0, 200) };
+    patch = { tr: null, trStatus: 'failed', trError: String(e?.message || '번역하지 못했어요.').slice(0, 200) };
   }
-  return saveUnlessDeleted(env, { ...issue, ...patch, updatedAt: new Date().toISOString() });
+  // 번역하는 사이 지웠거나 다시 바꿨으면(updatedAt 이 달라짐) 이 번역은 새 글과 맞지 않으므로 저장하지 않는다
+  const now = await env.CAMP_KV.get(issueKey(issue.slug, issue.id), 'json');
+  if (!now) return { ...issue, deleted: true };
+  if (now.updatedAt !== issue.updatedAt) return { ...now, stale: true };
+  await saveIssue(env, { ...now, ...patch, trAt: new Date().toISOString() });
+  return { ...now, ...patch };
 }
 
 /** 실제 변환(+ 번역) — 결과로 바뀐 호를 돌려준다 */
@@ -46,7 +51,11 @@ export async function runConvert(env, request, issue, fetchImpl = fetch) {
   const next = await runConvertOnly(env, request, issue, fetchImpl);
   // 웹페이지 글이 생겼으면 번역까지 (먼저 저장해 두었으므로 그사이에도 원문 웹뷰는 열린다)
   if (next.deleted || next.status !== 'ready' || !(next.blocks || []).length) return next;
-  return runTranslate(env, next, fetchImpl);
+  // 번역하는 동안 다른 창에도 "번역 중"으로 보이게 (updatedAt 은 그대로 둔다 — runTranslate 가 이것으로 새로 바뀌었는지 본다)
+  const translating = { ...next, trStatus: 'translating', trAt: new Date().toISOString() };
+  const saved = await saveUnlessDeleted(env, translating);
+  if (saved.deleted) return saved;
+  return runTranslate(env, translating, fetchImpl);
 }
 
 async function runConvertOnly(env, request, issue, fetchImpl) {
@@ -66,7 +75,7 @@ async function runConvertOnly(env, request, issue, fetchImpl) {
     // 원문 그대로인지 확인: 원문 글(Word 글 · PDF 안의 글)과 맞춰 보고, 빠뜨리거나 바꿔 쓴 것 같으면 웹페이지 글을 쓰지 않는다
     const reference = issue.srcType === 'pdf' ? ((await env.CAMP_KV.get(srcKey(issue.slug, issue.id))) || '') : docText;
     const fid = fidelity(reference, c);
-    if (!isFaithful(fid)) {
+    if (!isFaithful(fid, issue.srcType)) {
       throw Object.assign(new Error('AI가 만든 글이 원문과 달라서 원문 그대로 보여 드려요.'), { code: 'unfaithful', detail: JSON.stringify(fid) });
     }
     return await done({
@@ -98,6 +107,8 @@ export async function onRequestPost(context, fetchImpl = fetch) {
   const issue = await env.CAMP_KV.get(issueKey(a.slug, id), 'json');
   if (!issue) return err('뉴스레터를 찾지 못했어요.', 404);
   const translateOnly = b?.action === 'translate';
+  // 번역 중에는 다시 바꾸기 · 번역하기를 받지 않는다 (끝난 번역이 새 글을 덮지 않게)
+  if (effectiveTrStatus(issue) === 'translating') return err('지금 번역하고 있어요. 1~2분 뒤 다시 해 주세요.', 409);
   let job;
   if (translateOnly) {
     if (effectiveStatus(issue) !== 'ready' || !(issue.blocks || []).length) return err('웹페이지로 바뀐 뉴스레터만 번역할 수 있어요.', 409);
@@ -115,7 +126,7 @@ export async function onRequestPost(context, fetchImpl = fetch) {
   const writer = writable.getWriter();
   const beat = setInterval(() => { writer.write(enc.encode(' ')).catch(() => {}); }, 15000);
   const work = job()
-    .then(next => next.deleted ? { ok: false, error: '그사이 지운 뉴스레터예요.' } : ({
+    .then(next => next.deleted ? { ok: false, error: '그사이 지운 뉴스레터예요.' } : next.stale ? { ok: false, error: '그사이 다시 바꿔서 이 번역은 쓰지 않았어요. 목록에서 확인해 주세요.' } : ({
       ok: true, status: next.status, aiFailed: !!next.aiFailed, error: next.error || '', title: next.title, url: viewPath(next.slug, next.id),
       lang: next.lang === 'en' ? 'en' : 'ko', trStatus: next.trStatus || '', trLang: next.tr?.lang || '', trError: next.trError || '',
     }))

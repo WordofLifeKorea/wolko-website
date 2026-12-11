@@ -32,8 +32,8 @@ export async function page(env, request, view) {
     .on('meta[name="description"]', setContent(view.description))
     .on('meta[property="og:title"]', setContent(view.title))
     .on('meta[property="og:description"]', setContent(view.description))
-    .on('meta[property="og:url"]', setContent(url.origin + url.pathname + (view.lang ? `?lang=${view.lang}` : '')))
-    .on('link[rel="canonical"]', { element(el) { el.setAttribute('href', url.origin + url.pathname + (view.lang ? `?lang=${view.lang}` : '')); } })
+    .on('meta[property="og:url"]', setContent(url.origin + url.pathname + (view.langParam ? `?lang=${view.lang}` : '')))
+    .on('link[rel="canonical"]', { element(el) { el.setAttribute('href', url.origin + url.pathname + (view.langParam ? `?lang=${view.lang}` : '')); } })
     .on('#nlv-root', { element(el) { el.setInnerContent(view.html, { html: true }); } });
   // 공유 링크의 언어(?lang=en)로 열면 문서 언어도 처음부터 그 언어로 (사이트 스크립트가 화면도 그 언어로 맞춘다)
   if (view.lang) rw.on('html', { element(el) { el.setAttribute('lang', view.lang); } })

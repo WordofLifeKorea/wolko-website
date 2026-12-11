@@ -66,7 +66,7 @@ export function summaryOf(issue) {
     id, slug, title, subtitle, summary, dateLabel, createdAt, updatedAt, status, srcType, original, originalName, cover, aiFailed: !!aiFailed,
     lang: lang === 'en' ? 'en' : 'ko', trStatus: trStatus || '', trAt: trAt || '',
     // 번역본 제목 · 요약만 목록에 둔다 (목록 · 지난 뉴스레터 카드가 언어마다 제목을 보여 준다)
-    tr: tr && tr.lang ? { lang: tr.lang, title: tr.title || '', summary: tr.summary || '', dateLabel: tr.dateLabel || '' } : null,
+    tr: trStatus === 'ready' && tr && tr.lang ? { lang: tr.lang, title: tr.title || '', summary: tr.summary || '', dateLabel: tr.dateLabel || '' } : null,
   };
 }
 
@@ -398,16 +398,18 @@ export function mergeTranslation(issue, raw) {
     if (!hasText) return { ...b };
     if (!t) { missing++; return null; }
     const out = { ...b };
-    // 빈 번역을 원문으로 채우면 두 언어가 섞이므로, 빈 칸이 하나라도 있으면 번역본 전체를 버린다
-    for (const [k, n] of [['text', b.type === 'heading' ? 200 : 6000], ['cite', 200], ['caption', 300]]) {
+    // 빈 번역을 원문으로 채우면 두 언어가 섞이므로, 빈 칸이 하나라도 있으면 번역본 전체를 버린다.
+    // 글을 자르면 내용이 빠지므로 자르지 않는다 — 비정상으로 긴 칸(원문의 8배 넘게)이 있으면 번역본 전체를 버린다
+    for (const k of ['text', 'cite', 'caption']) {
       if (!b[k]) continue;
-      const v = clip(t[k], n);
+      const v = full(t[k], b[k]);
       if (!v) { missing++; return null; }
       out[k] = v;
     }
     if ((b.items || []).length) {
-      const items = (Array.isArray(t.items) ? t.items : []).map(x => clip(x, 2000)).filter(Boolean);
-      if (items.length !== b.items.length) { missing++; return null; }
+      const raw = Array.isArray(t.items) ? t.items : [];
+      const items = b.items.map((x, j) => full(raw[j], x));
+      if (raw.length !== b.items.length || items.some(x => !x)) { missing++; return null; }
       out.items = items;
     }
     return out;
@@ -416,11 +418,16 @@ export function mergeTranslation(issue, raw) {
   if (missing) return null;
   // 길이로 한 번 더 확인 — 번역이 원문보다 지나치게 짧거나 길면(빠뜨렸거나 덧붙였으면) 버린다
   if (!lengthLooksFaithful(issue.blocks, blocks, source, target)) return null;
-  return {
-    lang: target, sourceLang: source,
-    title: clip(raw.title, 160) || issue.title, subtitle: issue.subtitle ? clip(raw.subtitle, 240) : '',
-    dateLabel: issue.dateLabel ? clip(raw.date_label, 60) : '', summary: clip(raw.summary, 200), blocks,
-  };
+  // 제목 · 소제목 · 날짜도 원문에 있으면 번역이 있어야 한다 (원문 언어로 채우면 섞인다)
+  const head = { title: full(raw.title, issue.title || 'x'), subtitle: issue.subtitle ? full(raw.subtitle, issue.subtitle) : '', dateLabel: issue.dateLabel ? full(raw.date_label, issue.dateLabel) : '' };
+  if (!head.title || (issue.subtitle && !head.subtitle) || (issue.dateLabel && !head.dateLabel)) return null;
+  return { lang: target, sourceLang: source, ...head, summary: clip(raw.summary, 300), blocks };
+}
+
+/** 번역 칸 하나: 앞뒤 빈칸만 정리하고 자르지 않는다. 비었거나 원문보다 터무니없이 길면 '' (→ 번역본 전체를 버린다) */
+function full(v, orig) {
+  const t = String(v ?? '').replace(/\u0000/g, '').trim();
+  return t && t.length <= Math.max(200, String(orig || '').length * 8) ? t : '';
 }
 
 const blockChars = blocks => (blocks || []).reduce((n, b) => n + [b.text, b.cite, b.caption, ...(b.items || [])].join('').replace(/\s+/g, '').length, 0);
@@ -435,10 +442,13 @@ export function lengthLooksFaithful(srcBlocks, trBlocks, source, target) {
 /* ─────────── 원문 그대로인지 확인 ───────────
  * 웹페이지 글(블록)이 원문(Word 글 · PDF 안의 글)과 같은지 글자 두 개씩 묶음(바이그램)으로 맞춰 본다.
  *  coverage: 원문의 묶음 중 웹페이지에 있는 비율 (빠뜨렸으면 낮아진다)
- *  extra:    웹페이지 묶음 중 원문에 없는 비율 (바꿔 쓰거나 덧붙였으면 높아진다)
+ *  extra:    웹페이지 묶음 중 원문에 없는 비율 (바꿔 쓰거나 덧붙였으면 높아진다).
+ *            그림 속 글(포스터 · 캡처 · 글꼴을 그림으로 바꾼 제목)은 PDF 글에 없어 extra 로 잡히므로,
+ *            PDF 는 기준을 더 넉넉히 둔다. 본문까지 그림인 PDF 는 여기서 걸려 PDF 그대로 보인다(안전한 쪽). 빠뜨림(coverage)이 주된 확인이다.
  * 띄어쓰기 · 문장부호 · 줄바꿈은 빼고 비교하므로 줄 잇기 · 머리글 정리 같은 배치 손질은 걸리지 않는다. */
 export const FIDELITY_MIN_COVERAGE = 0.85;
-export const FIDELITY_MAX_EXTRA = 0.15;
+/** 덧붙임 한도: Word 글은 원문 전체라 0.2, PDF 글은 그림 속 글이 빠져 있어 0.3 */
+export const FIDELITY_MAX_EXTRA = { docx: 0.2, pdf: 0.3 };
 const norm = t => String(t || '').normalize('NFC').toLowerCase().replace(/\[\[photo \d+\]\]/g, '').replace(/[^\p{L}\p{N}]+/gu, '');
 function bigrams(t) {
   const set = new Set(), s = norm(t);
@@ -464,7 +474,7 @@ export function fidelity(reference, content) {
   let add = 0; for (const g of out) if (!src.has(g)) add++;
   return { coverage: Math.round(hit / src.size * 1000) / 1000, extra: Math.round(add / out.size * 1000) / 1000 };
 }
-export const isFaithful = f => !f || (f.coverage >= FIDELITY_MIN_COVERAGE && f.extra <= FIDELITY_MAX_EXTRA);
+export const isFaithful = (f, srcType = 'docx') => !f || (f.coverage >= FIDELITY_MIN_COVERAGE && f.extra <= (srcType === 'pdf' ? FIDELITY_MAX_EXTRA.pdf : FIDELITY_MAX_EXTRA.docx));
 
 /** Claude 로 번역 → mergeTranslation 결과. 실패하면 code 가 붙은 오류 */
 export async function translateWithClaude(env, issue, fetchImpl = fetch) {

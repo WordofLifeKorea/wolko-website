@@ -35,7 +35,7 @@
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-nlv-share]'); if (!b) return;
-    var url = location.origin + location.pathname + (bi ? '?lang=' + (en() ? 'en' : 'ko') : ''), title = document.title;
+    var url = location.origin + location.pathname + (bi ? '?lang=' + (en() ? 'en' : 'ko') : ''), h = bi && document.querySelector('.nlv-v-' + (en() ? 'en' : 'ko') + ' h1'), title = (h && h.textContent) || document.title;
     if (navigator.share) { navigator.share({ title: title, url: url }).catch(function () {}); return; }
     (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () { toast(en() ? 'Link copied.' : '링크를 복사했어요.'); }, function () { window.prompt(en() ? 'Copy this link' : '이 링크를 복사해 주세요', url); });
   });

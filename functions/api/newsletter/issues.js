@@ -33,10 +33,10 @@ export async function onRequestGet({ env, request }) {
     const list = (await isLinked(env, slug)) ? await readIndex(env, slug) : [];
     // 공개 목록: 변환 중인 호는 빼고(곧 나온다), 실패한 호는 PDF 로 보이므로 넣는다
     const issues = list.map(x => withStatus(x, now)).filter(x => x.status !== 'converting')
-      .map(({ id, slug: sl, title, subtitle, summary, dateLabel, createdAt, cover, url, srcType, original, lang, tr }) => ({
+      .map(({ id, slug: sl, title, subtitle, summary, dateLabel, createdAt, cover, url, srcType, original, lang, tr, trStatus }) => ({
         id, slug: sl, title, subtitle, summary, dateLabel, createdAt, cover, url, srcType, original,
         // 언어마다 제목을 보여 주도록: 원문 언어와 번역본(있으면) 제목 · 요약
-        lang: lang === 'en' ? 'en' : 'ko', tr: tr && tr.lang ? { lang: tr.lang, title: tr.title, summary: tr.summary, dateLabel: tr.dateLabel } : null,
+        lang: lang === 'en' ? 'en' : 'ko', tr: trStatus === 'ready' && tr && tr.lang ? { lang: tr.lang, title: tr.title, summary: tr.summary, dateLabel: tr.dateLabel } : null,
       }));
     return Response.json({ issues }, { headers: { 'Cache-Control': 'public, max-age=60', 'Content-Type': 'application/json' } });
   }

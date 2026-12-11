@@ -57,16 +57,16 @@ export function renderBlocks(blocks, images, coverSrc = '') {
 const LANG_NAME = { ko: '한국어', en: 'English' };
 const langOf = x => (x?.lang === 'en' ? 'en' : 'ko');
 /** 목록 요약에서 언어별 글 (번역본이 있으면 한국어 · 영어 각각, 없으면 원문 하나) */
+const trOf = x => (x.trStatus === 'ready' && x.tr && x.tr.lang && x.tr.lang !== langOf(x) ? x.tr : null);
 function textBy(x, field) {
-  const tr = x.tr && x.tr.lang && x.tr.lang !== langOf(x) ? x.tr : null;
+  const tr = trOf(x);
   if (!tr || !tr[field]) return x[field] ? esc(x[field]) : '';
   const o = langOf(x) === 'ko' ? { ko: x[field], en: tr[field] } : { ko: tr[field], en: x[field] };
   return both(o.ko || o.en, o.en || o.ko);
 }
 /** 이 호가 어떤 언어로 있는지 (예: "한국어 · English") */
 function langsLabel(x) {
-  const tr = x.tr && x.tr.lang && x.tr.lang !== langOf(x);
-  return tr ? `${LANG_NAME.ko} · ${LANG_NAME.en}` : LANG_NAME[langOf(x)];
+  return trOf(x) ? `${LANG_NAME.ko} · ${LANG_NAME.en}` : LANG_NAME[langOf(x)];
 }
 
 /** 원문 · 번역본 → [{ lang, title, subtitle, dateLabel, summary, blocks, translated }] (원문이 먼저) */
@@ -87,7 +87,7 @@ function others(list, currentId, slug) {
 function listItem(x, slug) {
   const thumb = local(x.cover) ? `<img src="${esc(x.cover)}" alt="" loading="lazy" decoding="async">` : '<span class="nlv-thumb-empty" aria-hidden="true"></span>';
   return `<li><a class="nlv-item" href="${esc(viewPath(slug, x.id))}"><span class="nlv-thumb">${thumb}</span><span class="nlv-item-text">
-    <span class="nlv-item-date">${x.dateLabel ? textBy(x, 'dateLabel') : whenBoth(x.createdAt)}<span class="nlv-item-lang">${esc(langsLabel(x))}</span></span>
+    <span class="nlv-item-date">${x.dateLabel ? textBy(x, 'dateLabel') : whenBoth(x.createdAt)}${effectiveStatus(x) === 'ready' ? `<span class="nlv-item-lang">${esc(langsLabel(x))}</span>` : ''}</span>
     <span class="nlv-item-title">${textBy(x, 'title')}</span>${x.summary ? `<span class="nlv-item-sum">${textBy(x, 'summary')}</span>` : ''}</span></a></li>`;
 }
 
@@ -145,7 +145,8 @@ export function renderIssue(issue, person, list = [], want = '') {
     title: shown.lang === 'en' ? `${shown.title} — ${who} | WOLKO Newsletter` : `${shown.title} — ${who} | 월코 뉴스레터`,
     description: shown.summary || (shown.lang === 'en' ? `Newsletter from ${who}` : `${who}의 뉴스레터`),
     image: cover?.src || images[0]?.src || person?.photo || '',
-    lang: bi && vers.some(v => v.lang === want) ? want : '',
+    // 보여 주는 언어 (html lang · og:locale). 번역본이 있고 ?lang 이 맞을 때만 주소에 ?lang 을 붙인다
+    lang: shown.lang, langParam: bi && vers.some(v => v.lang === want),
   };
 }
 

@@ -111,7 +111,7 @@
 .lang-en .nlv-bi .nlv-v-en { display: block; }
 .lang-en .nlv-bi .nlv-v-ko { display: none; }
 .nlv-lang { display: inline-flex; margin: 0 0 22px; padding: 3px; border: 1px solid var(--c-line); border-radius: var(--ws-radius-sm, 8px); background: #fff; }
-.nlv-lang-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 92px; height: 34px; padding: 0 16px; border-radius: 6px; color: var(--c-body); font-size: 14px; font-weight: 600; text-decoration: none; }
+.nlv-lang-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 92px; height: 34px; padding: 0 16px; border-radius: calc(var(--ws-radius-sm, 8px) - 2px); color: var(--c-body); font-size: 14px; font-weight: 600; text-decoration: none; }
 .nlv-lang-btn:hover { color: var(--c-ink); background: var(--c-soft); }
 .nlv-lang-btn:focus-visible { outline: 2px solid var(--c-deep); outline-offset: 2px; }
 /* 스크립트가 돌기 전에도 맞는 쪽이 켜져 보이게: 사이트 언어로 정한다 */

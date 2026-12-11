@@ -367,8 +367,8 @@ test('변환이 되면 같은 요청에서 영어로 번역하고, 웹뷰는 한
   assert.doesNotMatch(html, /Dear partners <script>/);
   // 공유 링크의 언어(?lang=en)는 링크 미리보기에도
   const v2 = renderIssue(full, null, [], 'en');
-  assert.match(v2.title, /^Winter 2026 News — aiden \| WOLKO Newsletter$/); assert.equal(v2.description, 'Camp news and prayer requests'); assert.equal(v2.lang, 'en');
-  assert.equal(renderIssue(full, null, [], '').lang, '');
+  assert.match(v2.title, /^Winter 2026 News — aiden \| WOLKO Newsletter$/); assert.equal(v2.description, 'Camp news and prayer requests'); assert.equal(v2.lang, 'en'); assert.equal(v2.langParam, true);
+  const v0 = renderIssue(full, null, [], ''); assert.equal(v0.lang, 'ko'); assert.equal(v0.langParam, false, '?lang 없는 링크에는 ?lang 을 붙이지 않는다');
   // 목록: 언어별 제목과 "한국어 · English"
   const pub = await (await json(Issues, 'GET', '/api/newsletter/issues?slug=aiden')).json();
   assert.equal(pub.issues[0].lang, 'ko'); assert.equal(pub.issues[0].tr.title, 'Winter 2026 News');
@@ -413,6 +413,13 @@ test('mergeTranslation: 빈 칸 · 빠진 블록 · 항목 수가 다르거나 �
   assert.equal(mergeTranslation(issue, { ...ok, blocks: [ok.blocks[0], { ...ok.blocks[1], items: ['one'] }] }), null, '항목 수');
   assert.equal(mergeTranslation(issue, { ...ok, blocks: [{ ...ok.blocks[0], text: 'short' }, ok.blocks[1]] }), null, '지나치게 짧은 번역');
   assert.equal(mergeTranslation(issue, { ...ok, target_lang: 'ko' }), null, '같은 언어');
+  assert.equal(mergeTranslation(issue, { ...ok, title: '' }), null, '제목 번역이 없으면 원문 제목으로 채우지 않는다');
+  assert.equal(mergeTranslation({ ...issue, dateLabel: '2026년 겨울호' }, ok), null, '날짜 번역이 없으면 버린다');
+  // 영어가 길어도 자르지 않는다 (내용이 빠지지 않게)
+  const long = 'b'.repeat(9000);
+  const big = mergeTranslation({ ...issue, blocks: [{ type: 'paragraph', text: '가'.repeat(3000) }, issue.blocks[1]] }, { ...ok, blocks: [{ ...ok.blocks[0], text: long }, ok.blocks[1]] });
+  assert.equal(big.blocks[0].text, long);
+  assert.equal(mergeTranslation(issue, { ...ok, blocks: [ok.blocks[0], { ...ok.blocks[1], items: ['one', 'x'.repeat(5000)] }] }), null, '터무니없이 긴 칸은 버린다');
   assert.deepEqual(TR_SCHEMA.required, ['source_lang', 'target_lang', 'title', 'subtitle', 'date_label', 'summary', 'blocks']);
   const body = buildTranslateBody({ model: 'm', issue: { title: '제목', blocks: [{ type: 'photo', photos: [1], caption: '' }, { type: 'paragraph', text: '본문' }] } });
   assert.match(body.messages[0].content[0].text, /"n":2,"type":"paragraph","text":"본문"/);
@@ -431,8 +438,14 @@ test('원문 그대로인지 확인: 빠뜨리거나 바꿔 쓴 글은 웹페이
   assert.ok(isFaithful(same), JSON.stringify(same));
   const half = fidelity(REF, [{ type: 'paragraph', text: REF.slice(0, REF.length / 2) }]);
   assert.ok(!isFaithful(half), '절반을 빠뜨리면 걸린다 ' + JSON.stringify(half));
-  const rewritten = fidelity(REF, [{ type: 'paragraph', text: REF }, { type: 'paragraph', text: '요약하자면 올해 사역은 아주 풍성했고 모두에게 감사를 전하며 다음 해에도 계속 함께해 주시기를 부탁드리는 마음입니다. 앞으로 더욱 열심히 섬기겠습니다.' }]);
+  const rewritten = fidelity(REF, [{ type: 'paragraph', text: REF }, { type: 'paragraph', text: '요약하자면 올해 사역은 아주 풍성했고 모두에게 감사를 전하며 다음 해에도 계속 함께해 주시기를 부탁드리는 마음입니다. 앞으로 더욱 열심히 섬기겠습니다. 특히 내년 여름에는 새로운 지역으로 사역을 넓히고 현지 교회와 협력하여 더 많은 청소년을 만나려고 계획하고 있으니 관심 가져 주세요.' }]);
   assert.ok(!isFaithful(rewritten), '덧붙이면 걸린다 ' + JSON.stringify(rewritten));
+  // 그림 속 글(포스터 등)처럼 PDF 글에 없는 글이 조금 더해진 것은 통과 (원문은 다 있다)
+  const withImageText = fidelity(REF, [{ type: 'paragraph', text: REF }, { type: 'photo', caption: '겨울 캠프 포스터: 함께 걷는 길' }]);
+  assert.ok(isFaithful(withImageText, 'pdf'), JSON.stringify(withImageText));
+  // 덧붙임 한도는 PDF 가 더 넉넉하다 (PDF 글에는 그림 속 글이 없다)
+  assert.ok(isFaithful({ coverage: 0.9, extra: 0.28 }, 'pdf')); assert.ok(!isFaithful({ coverage: 0.9, extra: 0.28 }, 'docx'));
+  assert.ok(!isFaithful(rewritten, 'pdf'), '크게 덧붙이면 PDF 도 걸린다 ' + JSON.stringify(rewritten));
   assert.ok(isFaithful(null), '비교할 원문이 없으면 막지 않는다');
 });
 
@@ -470,4 +483,24 @@ test('웹뷰 스크립트 · 포탈: 언어 전환은 사이트 토글을 쓰고
   for (const k of ['copyKo', 'copyEn', 'translate', 'lBoth', 'stTr', 'doneBi', 'doneTrFailed']) assert.equal((page.match(new RegExp(`\\b${k}:`, 'g')) || []).length, 2, k + ' 한/영');
   assert.match(page, /action: 'translate'|\{ id, action \}/);
   assert.match(page, /fd\.append\('pdfText'/);
+});
+
+test('번역하는 사이 다시 바꾸면 끝난 번역이 새 글을 덮지 않고, 번역 중에는 다시 바꾸기 · 번역하기를 받지 않는다', async () => {
+  const { env, tk } = await setup();
+  const gh = fakeFetch({ claude: twoStep() });
+  const { issue } = await (await upload(env, tk.me, {}, gh.fn)).json();
+  await convert(env, tk.me, issue.id, gh.fn);
+  const key = `nl:issue:aiden:${issue.id}`;
+  const cur = JSON.parse(await env.CAMP_KV.get(key));
+  // 번역 중으로 표시된 호: 다시 바꾸기 · 번역하기 모두 409
+  await env.CAMP_KV.put(key, JSON.stringify({ ...cur, trStatus: 'translating', trAt: new Date().toISOString() }));
+  assert.equal((await convert(env, tk.me, issue.id, gh.fn)).status, 409);
+  // 번역이 끝나기 전에 글이 바뀌었으면(updatedAt 이 다름) 번역을 저장하지 않는다
+  const { runTranslate } = await import('../functions/api/newsletter/convert.js');
+  const old = { ...cur, trStatus: 'translating' };
+  await env.CAMP_KV.put(key, JSON.stringify({ ...cur, tr: null, trStatus: '', blocks: [{ type: 'paragraph', text: '새로 바꾼 글' }], updatedAt: '2099-01-01T00:00:00.000Z' }));
+  const r = await runTranslate(env, old, gh.fn);
+  assert.equal(r.stale, true);
+  const after = JSON.parse(await env.CAMP_KV.get(key));
+  assert.equal(after.blocks[0].text, '새로 바꾼 글'); assert.equal(after.tr, null);
 });
