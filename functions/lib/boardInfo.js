@@ -81,7 +81,8 @@ export async function computeMinistry(env, request, now = Date.now()) {
 export async function boardMinistry(env, request, now = Date.now(), { defer } = {}) {
   const saved = await env.CAMP_KV.get(MINISTRY_KV, 'json');
   const month = currentMonthKst(now);
-  const usable = saved && saved.data && saved.data.month === month && saved.data.lastMonthNums ? saved.data : null;   // 지난달 숫자가 없는 예전 저장값은 새로 계산
+  const sameMonth = saved && saved.data && saved.data.month === month ? saved.data : null;
+  const usable = sameMonth && sameMonth.lastMonthNums ? sameMonth : null;   // 지난달 숫자가 없는 예전 저장값은 새로 계산(그동안은 그 값을 보여 준다 — 화면은 이번 달 숫자로 대신한다)
   if (usable && now - Date.parse(saved.at) < MINISTRY_FRESH_MS) return usable;
   const refresh = async () => {
     await env.CAMP_KV.put(MINISTRY_BUSY_KV, '1', { expirationTtl: MINISTRY_BUSY_SECONDS });
@@ -93,9 +94,9 @@ export async function boardMinistry(env, request, now = Date.now(), { defer } = 
   };
   if (defer) {
     if (!(await env.CAMP_KV.get(MINISTRY_BUSY_KV))) defer(refresh().catch(error => console.error('board ministry failed:', error.message)));
-    return usable;
+    return usable || sameMonth;
   }
-  try { return await refresh(); } catch (error) { if (usable) return usable; throw error; }
+  try { return await refresh(); } catch (error) { if (usable || sameMonth) return usable || sameMonth; throw error; }
 }
 
 /** 평택(wolko)에게 보이는 이번 주 공지 — 올린 사람의 이메일은 내보내지 않는다 */

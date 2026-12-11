@@ -151,7 +151,9 @@ test('이름 용어집: 온유는 한글 민온유, 영어 Gracie', () => {
   assert.match(glossaryPairs(), /"Staff Devo" = "스태프 디보"/);
   assert.equal(applyGlossary('직원 경건회 (오전 9시)', 'ko'), '스태프 디보 (오전 9시)');
   assert.equal(applyGlossary('Staff Devo', 'ko'), '스태프 디보');
-  assert.equal(applyGlossary('Staff Devotion at 9', 'en'), 'Staff Devo at 9');
+  assert.equal(applyGlossary('Staff devo at 9', 'en'), 'Staff Devo at 9');
+  assert.equal(applyGlossary('Staff devotion and good health for the winter camps', 'en'), 'Staff devotion and good health for the winter camps', '헌신(devotion)은 그대로');
+  assert.equal(applyGlossary('Staff Devotional 책', 'ko'), 'Staff Devotional 책', '낱말 단위로만');
   assert.equal(applyGlossary('Staff Devotions', 'en'), 'Staff Devotions', '낱말이 다르면 그대로');
   assert.equal(applyGlossary('Pray for Onyu and Min Onyu', 'en'), 'Pray for Gracie and Gracie');
   assert.equal(applyGlossary('Onyumi', 'en'), 'Onyumi', '낱말 단위로만');
