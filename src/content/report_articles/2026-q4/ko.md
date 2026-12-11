@@ -4,7 +4,7 @@ subtitle: 한국의 다음 세대에게 복음을 전하고 제자를 세우는 
 issue: 굿 뉴스 · 2026년 4분기 성탄 특집
 date: 2026-12-31
 published: 2026-12-11
-pdf_url: /reports/2026_4qt_update.pdf?v=2026121107
+pdf_url: /reports/2026_4qt_update.pdf?v=2026121108
 hero: /images/reports/2026-q4/momentum-one-on-one.jpg
 hero_caption: 10월 31일 모멘텀, 한 사람과 마주 앉아 복음을 나누는 시간
 summary: 10월부터 12월까지 월코는 학교와 교회로 찾아가 복음을 전하고, 두 교회에서 4주 코어 트레이닝과 모멘텀 집회로 다음 세대를 세웠습니다. 월코의 2026년 4분기 성탄 특집 소식입니다.
@@ -53,7 +53,7 @@ Grace Garden Christian School(은혜의동산기독교학교) 학생들과 하�
 
 ### 한국관광고등학교 바이블클럽
 
-학교 바이블클럽을 찾아가 학생들과 둘러앉아 말씀을 나눴습니다.
+학교에서 바이블클럽을 통해 말씀을 전하고 나누는 시간을 가졌습니다.
 
 ![학생들과 둘러앉아 이야기하는 스태프](/images/reports/2026-q4/bible-club.jpg)
 
