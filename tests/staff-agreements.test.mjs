@@ -712,3 +712,19 @@ test('서명은 캠프 준비 주 첫날(2027-01-04, 한국 날짜)부터: 그 �
   assert.match(page, /if \(!signOpen\(\)\) \{ form\.hidden = true;/, '여는 날 전에는 서명 칸을 닫는다');
   assert.match(page, /data-sign-later/); assert.match(page, /data-lock-date/);
 });
+
+test('내 정보 입력(2단계)도 여는 날(SIGN_OPENS)부터: 그 전에는 입력 칸 대신 날짜 안내 · 서명 여부 확인(status)도 403', async () => {
+  const t = await setup();
+  t.env.AGREEMENTS_SIGN_OPENS = '2999-01-01';
+  const r = await t.call(statusApi2, 'POST', '/api/agreements/status', { body: { name: '김섬김', email: 'serve@example.com' } });
+  assert.equal(r.status, 403); const d = await r.json();
+  assert.equal(d.opens, '2999-01-01'); assert.match(d.error, /내 정보 입력과 서명은 2999년 1월 1일부터/);
+  t.env.AGREEMENTS_SIGN_OPENS = '2000-01-01';
+  assert.equal((await t.call(statusApi2, 'POST', '/api/agreements/status', { body: { name: '김섬김', email: 'serve@example.com' } })).status, 200);
+  const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /data-who-closed/, '2단계 날짜 안내');
+  assert.match(page, /function applyWhoGate\(\) \{[\s\S]*?if \(gated\) \{ whoForm\.hidden = true;/, '여는 날 전에는 입력 칸을 숨긴다');
+  assert.match(page, /e\.preventDefault\(\); if \(!signOpen\(\)\) return;/, '여는 날 전에는 제출해도 진행하지 않는다');
+  assert.match(page, /if \(signOpen\(\) && name\.trim\(\)\.length >= 2/, '주소 · 저장된 정보로 자동 진행하지 않는다');
+  assert.match(page, /if \(!signOpen\(\)\) \{ whoEl\.scrollIntoView/, '3단계 목록을 눌러도 2단계 안내로만');
+});
