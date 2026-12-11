@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  notionToTask, buildTree, compareNum, mondayOf, workDaysOf, busyHoursByDay, weekRows, velocityOf, alertsOf, buildPayload, DAY_HOURS,
+  notionToTask, notionToOffDay, expandOffDays, buildTree, compareNum, mondayOf, workDaysOf, busyHoursByDay, weekRows, velocityOf, alertsOf, buildPayload, DAY_HOURS,
 } from '../functions/lib/workStatus.js';
 import { fetchNotionTasks, onRequestGet, cleanNotionToken } from '../functions/api/portal/work-status.js';
 import { toolOfApi } from '../functions/lib/portalAccess.js';
@@ -192,10 +192,10 @@ test('API: 오늘 캐시는 쓰고, 다른 날 캐시와 ?fresh=1 은 새로 읽
   await withFetch(fake, async () => {
     const env = { ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv({ 'work-status:v1': { today: todayKst(), cached: true } }) };
     assert.equal((await (await call(env)).json()).cached, true); assert.equal(calls, 0);
-    await call(env, '?fresh=1'); assert.equal(calls, 1);
+    await call(env, '?fresh=1'); assert.equal(calls, 2);   // 업무 + 쉬는 날
     const old = { ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv({ 'work-status:v1': { today: '2000-01-01', cached: true } }) };
     const body = await (await call(old)).json();
-    assert.equal(body.cached, undefined); assert.equal(calls, 2); assert.equal(body.tree.length, 1);
+    assert.equal(body.cached, undefined); assert.equal(calls, 4); assert.equal(body.tree.length, 1);
   });
 });
 
@@ -238,4 +238,25 @@ test('붙여 넣은 토큰의 공백 · 줄바꿈 · 따옴표 · Bearer 를 걷
   let auth = '';
   await fetchNotionTasks({ NOTION_TOKEN: 'ntn_x\n' }, async (url, init) => { auth = init.headers.Authorization; return new Response(JSON.stringify({ results: [], has_more: false })); });
   assert.equal(auth, 'Bearer ntn_x');
+});
+
+test('쉬는 날: Notion 기록을 읽어 종일은 근무일에서, 오전·오후는 가용 시간에서 뺀다', () => {
+  const off = notionToOffDay(page('o1', { '이름': { title: [{ plain_text: '휴가' }] }, '날짜': { date: { start: '2026-12-15', end: '2026-12-16' } }, '종류': sel('종일') }));
+  assert.deepEqual(off, { from: '2026-12-15', to: '2026-12-16', kind: '종일', name: '휴가' });
+  const half = notionToOffDay(page('o2', { '날짜': date('2026-12-17'), '종류': sel('오후') }));
+  assert.equal(half.kind, '오후'); assert.equal(half.name, '쉬는 날');
+  assert.equal(notionToOffDay(page('o3', {})), null);
+  const { full, partial } = expandOffDays([off, half, { from: '2026-12-18', to: '2026-12-18', kind: '오전', name: 'x' }]);
+  assert.deepEqual(full.map(f => f[0]), ['2026-12-15', '2026-12-16']);
+  assert.deepEqual(partial, { '2026-12-17': 3.5, '2026-12-18': 2 });
+  const row = weekRows([], [], '2026-12-15', { back: 0, ahead: 0, offDays: full, partial })[0];
+  assert.equal(row.workDays, 2); assert.equal(row.capacity, 11 - 5.5);
+});
+
+test('API: 쉬는 날 데이터베이스를 못 읽어도 업무는 보이고 안내만 남긴다', async () => {
+  const fake = async url => String(url).includes('433885b3-eaed-81ba') ? new Response('nope', { status: 404 }) : new Response(JSON.stringify({ results: [page('n1', {})], has_more: false }), { status: 200 });
+  await withFetch(fake, async () => {
+    const body = await (await call({ ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv() })).json();
+    assert.equal(body.tree.length, 1); assert.equal(body.offDaysSource, 'error');
+  });
 });

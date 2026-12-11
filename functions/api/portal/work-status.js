@@ -5,14 +5,15 @@
  *   Notion 을 못 읽으면 424 { error, code: notion_access | notion_error, reason }
  * 인증: Authorization: Bearer <포탈 세션 토큰> — 승인된 포탈 계정이면 누구나 본다.
  * 필요한 환경 변수: NOTION_TOKEN (Notion 내부 통합 토큰, 업무 데이터베이스에 연결해 둔 것)
- *   선택: WORK_NOTION_DATA_SOURCE (기본은 workStatus.js 의 WORK_DATA_SOURCE_ID)
+ *   선택: WORK_NOTION_DATA_SOURCE · WORK_NOTION_OFFDAYS_SOURCE (기본은 workStatus.js 의 WORK_DATA_SOURCE_ID · OFFDAYS_DATA_SOURCE_ID)
+ *   쉬는 날: Notion '업무 쉬는 날'의 종일은 근무일에서, 오전·오후는 그날 가용 시간에서 뺀다(공휴일 · 방학은 OFF_DAYS)
  *   캘린더 충돌 경고는 GOOGLE_SERVICE_ACCOUNT_JSON + GOOGLE_STAFF_CALENDAR_ID(월코 캘린더)와 extraCalendars.js 의 캘린더를 쓴다 — 없으면 경고 없이 보인다.
  * 결과는 CAMP_KV 에 5분 저장한다(Notion 호출 횟수 제한 때문). ?fresh=1 이면 새로 읽는다.
  * Notion 이 잠시 안 되면(429 · 5xx · 연결 실패) 36시간 안의 마지막 결과를 stale: true 와 함께 보낸다.
  */
 import { portalSession } from '../../lib/hubAccounts.js';
 import { listMergedEvents } from '../../lib/extraCalendars.js';
-import { WORK_DATA_SOURCE_ID, addDays, buildPayload, mondayOf, notionToTask, todayKst } from '../../lib/workStatus.js';
+import { OFF_DAYS, OFFDAYS_DATA_SOURCE_ID, WORK_DATA_SOURCE_ID, addDays, buildPayload, expandOffDays, mondayOf, notionToOffDay, notionToTask, todayKst } from '../../lib/workStatus.js';
 
 const H = { 'Cache-Control': 'no-store' };
 const fail = (error, status = 400, extra = {}) => Response.json({ error, ...extra }, { status, headers: H });
@@ -22,12 +23,11 @@ const STALE_MAX_MS = 36 * 3600000;   // Notion 이 잠시 안 될 때 보여 줄
 const CACHE_TTL = 300;
 const NOTION_VERSION = '2025-09-03';
 
-/** Notion 데이터 소스의 모든 페이지 (100개씩 넘겨 가며, 최대 10번) */
 /** 붙여 넣을 때 따라온 공백 · 줄바꿈 · 따옴표 · 'Bearer ' 를 걷어 낸다(그대로 두면 요청 머리글이 잘못돼 fetch 가 실패한다) */
 export const cleanNotionToken = raw => String(raw || '').trim().replace(/^["']|["']$/g, '').replace(/^Bearer\s+/i, '').trim();
 
-export async function fetchNotionTasks(env, fetchImpl = fetch) {
-  const ds = String(env.WORK_NOTION_DATA_SOURCE || WORK_DATA_SOURCE_ID).trim();
+/** Notion 데이터 소스의 모든 페이지 (100개씩 넘겨 가며, 최대 10번) */
+async function queryDataSource(env, ds, fetchImpl) {
   const token = cleanNotionToken(env.NOTION_TOKEN);
   const pages = [];
   let cursor;
@@ -43,7 +43,22 @@ export async function fetchNotionTasks(env, fetchImpl = fetch) {
     if (!json.has_more || !json.next_cursor) break;
     cursor = json.next_cursor;
   }
-  return pages.map(notionToTask);
+  return pages;
+}
+
+/** 업무 데이터 소스의 모든 업무 */
+export async function fetchNotionTasks(env, fetchImpl = fetch) {
+  return (await queryDataSource(env, String(env.WORK_NOTION_DATA_SOURCE || WORK_DATA_SOURCE_ID).trim(), fetchImpl)).map(notionToTask);
+}
+
+/** '업무 쉬는 날' 기록. 읽지 못하면(연결 안 됨 등) null — 업무 화면은 그대로 보인다 */
+export async function fetchOffDays(env, fetchImpl = fetch) {
+  try {
+    return (await queryDataSource(env, String(env.WORK_NOTION_OFFDAYS_SOURCE || OFFDAYS_DATA_SOURCE_ID).trim(), fetchImpl)).map(notionToOffDay).filter(Boolean);
+  } catch (e) {
+    console.error('업무 진행상황: 쉬는 날을 읽지 못했습니다:', e.message);
+    return null;
+  }
 }
 
 async function fetchEvents(env, today) {
@@ -91,8 +106,12 @@ export async function onRequestGet({ env, request }) {
     const reason = e.status ? `Notion ${e.status}${(String(e.detail || '').match(/"code":"([a-z_]+)"/) || [])[1] ? ' ' + String(e.detail).match(/"code":"([a-z_]+)"/)[1] : ''}` : String(e.message || e).slice(0, 120);
     return fail('Notion 업무 목록을 불러오지 못했습니다.', 424, { code, reason });   // 502 는 Cloudflare 가 본문을 바꿔 버릴 수 있어서 424(바깥 서비스 실패)로
   }
-  const { events, calendar } = await fetchEvents(env, today);
-  const payload = { ...buildPayload(tasks, events, today), calendar, updatedAt: new Date().toISOString() };
+  const [{ events, calendar }, offEntries] = await Promise.all([fetchEvents(env, today), fetchOffDays(env)]);
+  const { full, partial } = expandOffDays(offEntries || []);
+  const payload = {
+    ...buildPayload(tasks, events, today, { offDays: [...OFF_DAYS, ...full], partial }),
+    calendar, offDaysSource: offEntries ? 'ok' : 'error', updatedAt: new Date().toISOString(),
+  };
   if (env.CAMP_KV) {
     const body = JSON.stringify(payload);
     await Promise.all([

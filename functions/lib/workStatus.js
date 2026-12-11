@@ -8,6 +8,8 @@
 
 /** Notion 데이터 소스 — WOLKO 업무 진행상황 (환경 변수 WORK_NOTION_DATA_SOURCE 가 있으면 그것이 우선) */
 export const WORK_DATA_SOURCE_ID = '433885b3-eaed-812b-a5bf-000bdff3acda';
+/** Notion 데이터 소스 — 업무 쉬는 날(휴가 · 외근. 종일 / 오전 / 오후). 환경 변수 WORK_NOTION_OFFDAYS_SOURCE 가 우선 */
+export const OFFDAYS_DATA_SOURCE_ID = '433885b3-eaed-81ba-9982-000b2c1c1458';
 
 /** 근무 조건: 화–금, 10:00–12:00 · 13:00–16:30 (하루 5.5시간) */
 export const WORK_WEEKDAYS = [2, 3, 4, 5];
@@ -32,6 +34,30 @@ const KST_MS = 9 * 3600000;
 export const todayKst = (now = Date.now()) => new Date(now + KST_MS).toISOString().slice(0, 10);
 export const addDays = (date, n) => new Date(Date.parse(date + 'T00:00:00Z') + n * DAY_MS).toISOString().slice(0, 10);
 export const weekday = date => new Date(date + 'T00:00:00Z').getUTCDay();
+/** Notion '업무 쉬는 날' 페이지 → { from, to, kind: 종일|오전|오후, name } (날짜가 없으면 null) */
+export function notionToOffDay(page) {
+  const p = page?.properties || {};
+  const from = String(p['날짜']?.date?.start || '').slice(0, 10);
+  if (!DATE_RE.test(from)) return null;
+  const end = String(p['날짜']?.date?.end || '').slice(0, 10);
+  const kind = ['종일', '오전', '오후'].includes(p['종류']?.select?.name) ? p['종류'].select.name : '종일';
+  const name = (p['이름']?.title || []).map(t => t.plain_text || '').join('').trim() || '쉬는 날';
+  return { from, to: DATE_RE.test(end) && end > from ? end : from, kind, name: name.slice(0, 60) };
+}
+
+/** 쉬는 날 기록 → 종일 목록([날짜, 이름]) 과 반나절 시간({ 날짜: 빠지는 시간 }). 기간은 최대 60일까지 펼친다 */
+export function expandOffDays(entries) {
+  const full = [], partial = {};
+  for (const e of entries || []) {
+    if (!e) continue;
+    for (let d = e.from, i = 0; d <= e.to && i < 60; d = addDays(d, 1), i++) {
+      if (e.kind === '종일') full.push([d, e.name]);
+      else partial[d] = Math.min(DAY_HOURS, (partial[d] || 0) + (e.kind === '오전' ? WORK_WINDOWS[0][1] - WORK_WINDOWS[0][0] : WORK_WINDOWS[1][1] - WORK_WINDOWS[1][0]));
+    }
+  }
+  return { full, partial };
+}
+
 /** 그 날이 속한 주의 월요일 */
 export const mondayOf = date => addDays(date, -((weekday(date) + 6) % 7));
 
@@ -145,7 +171,7 @@ export function allDayEventsOn(events, date) {
 }
 
 /** ── 주별 집계 ─────────────────────────────────────────────────────── */
-export function weekRows(tasks, events, today, { back = 8, ahead = 4, offDays = OFF_DAYS } = {}) {
+export function weekRows(tasks, events, today, { back = 8, ahead = 4, offDays = OFF_DAYS, partial = {} } = {}) {
   const thisMon = mondayOf(today);
   const work = tasks.filter(t => t.planWeek);
   const rows = [];
@@ -154,6 +180,7 @@ export function weekRows(tasks, events, today, { back = 8, ahead = 4, offDays = 
     const planned = work.filter(t => t.planWeek === mon);
     const days = workDaysOf(mon, offDays);
     const busy = busyHoursByDay(events, days);
+    for (const d of days) busy[d] = Math.min(DAY_HOURS, busy[d] + (partial[d] || 0));   // 반나절 쉬는 날
     const busyHours = Object.values(busy).reduce((s, v) => s + v, 0);
     rows.push({
       week: mon,

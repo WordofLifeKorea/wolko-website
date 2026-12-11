@@ -17,7 +17,7 @@
       tlDue: '마감(색은 상태)', tlSpan: '계획 기간', tlOff: '쉬는 날', tlEvent: '종일 일정(캠프·행사)',
       weeksNote: '막대: 계획 시간 · 실제로 끝낸 시간 / 선: 그 주에 쓸 수 있는 시간(근무일 × 5.5h − 일정)',
       sub: '김환규 선교사 · 화–금 10:00–16:30', updated: '업데이트', source: '원본: Notion 「WOLKO 업무 진행상황」 · 이 페이지는 보기 전용입니다',
-      calOff: '캘린더가 연결되지 않아 일정 시간은 빼지 않았습니다.', calErr: '캘린더를 읽지 못해 일정 시간은 빼지 않았습니다.',
+      calOff: '캘린더가 연결되지 않아 일정 시간은 빼지 않았습니다.', calErr: '캘린더를 읽지 못해 일정 시간은 빼지 않았습니다.', offErr: 'Notion 「업무 쉬는 날」을 읽지 못해 휴가는 빼지 않았습니다.',
       kPlanned: '이번 주 계획', kRate: '이번 주 달성률', kHours: '이번 주 계획 / 가용', kVelocity: '업무 속도', kOverdue: '지연', kInProgress: '진행 중',
       perWeek: '주 평균', noVelocity: '아직 기록 없음', items: '개', of: '중', recommend: '권장', h: 'h',
       legendPlan: '계획 시간', legendDone: '끝낸 시간', legendCap: '가용 시간', thisWeek: '이번 주',
@@ -36,7 +36,7 @@
       tlDue: 'Due (colour = status)', tlSpan: 'Planned span', tlOff: 'Day off', tlEvent: 'All-day event (camp, event)',
       weeksNote: 'Bars: planned hours · hours finished / Line: hours available that week (work days × 5.5h − events)',
       sub: 'Hwankyu Kim · Tue–Fri 10:00–16:30', updated: 'Updated', source: 'Source: Notion “WOLKO 업무 진행상황” · this page is view-only',
-      calOff: 'Calendar is not connected, so event time is not subtracted.', calErr: 'Could not read the calendar, so event time is not subtracted.',
+      calOff: 'Calendar is not connected, so event time is not subtracted.', calErr: 'Could not read the calendar, so event time is not subtracted.', offErr: 'Could not read the Notion days-off list, so leave is not subtracted.',
       kPlanned: 'Planned this week', kRate: 'Done this week', kHours: 'Planned / available', kVelocity: 'Pace', kOverdue: 'Overdue', kInProgress: 'In progress',
       perWeek: 'per week', noVelocity: 'No history yet', items: '', of: 'of', recommend: 'Suggested', h: 'h',
       legendPlan: 'Planned', legendDone: 'Finished', legendCap: 'Available', thisWeek: 'This week',
@@ -108,6 +108,7 @@
     var foot = [t('updated') + ' ' + new Date(data.updatedAt).toLocaleString(lang === 'en' ? 'en-US' : 'ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }), t('source')];
     if (data.calendar === 'off') foot.push(t('calOff'));
     if (data.calendar === 'error') foot.push(t('calErr'));
+    if (data.offDaysSource === 'error') foot.push(t('offErr'));
     $('staleNote').hidden = !data.stale; $('staleNote').textContent = data.stale ? t('stale') : '';
     $('footLine').textContent = foot.join(' · ');
   }
