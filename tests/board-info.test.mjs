@@ -180,20 +180,23 @@ test('buildBoard: 돌아가는 칸의 내용(info)을 함께 내려보내고, �
   assert.equal(noReq.info.ministry, null, 'request 가 없으면 사역 현황은 계산하지 않는다');
 });
 
-test('화면 파일: 돌아가는 칸은 5초마다 넘기고, 한 장에 기도제목 · 공지 하나씩', async () => {
+test('화면 파일: 신청표 20초 → 일정 · 사역 현황 · 기도제목 · 공지 화면이 10초씩 넘어가고, 왼쪽 아래 칸은 일정만', async () => {
   const js = await readFile(new URL('../public/board.js', import.meta.url), 'utf8');
-  assert.match(js, /PANEL_MS = 5000/);
-  assert.match(js, /items: \[item\]/);
-  assert.match(js, /function stopBoard\(\) \{[^}]*clearTimeout\(panelTimer\)/, '끄거나 열쇠를 바꾸면 돌아가는 칸의 시계도 멈춘다');
-  assert.match(js, /if \(!page \|\| !board\) return;/);
+  assert.match(js, /var SHEET_MS = 20000, SLIDE_MS = 10000, HOLD_MS = 30000;/);
+  assert.match(js, /PANEL_MS = 5000/, '왼쪽 아래 일정 칸은 5초마다');
+  assert.match(js, /\$\('eventsTitle'\)\.textContent = t\('events'\);/, '왼쪽 아래 칸은 일정만');
+  assert.match(js, /function stopBoard\(\) \{[^}]*clearTimeout\(panelTimer\); stopSlides\(\);/, '끄거나 열쇠를 바꾸면 넘기기도 멈춘다');
+  assert.match(js, /if \(screenIdx === 0 && \(busy \|\| idle < HOLD_MS \|\| !slidePages\.length\)\)/, '신청표를 쓰는 중(창 열림 · 30초 안에 만짐)이면 넘기지 않는다');
+  assert.match(js, /box\.addEventListener\('pointerdown', function \(\) \{[\s\S]{0,300}showScreen\(0\);/, '넘어간 화면을 누르면 신청표로');
+  assert.match(js, /box\.addEventListener\('click', function \(e\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); \}, true\);/, '누른 손이 아래 단추를 누르지 않게');
   assert.match(js, /lines\[0\]\.trim\(\) === title\.trim\(\)/, '제목과 같은 첫 줄은 두 번 보이지 않는다');
-  assert.match(js, /ul\.scrollHeight > ul\.clientHeight \+ 1\) \{ ul\.removeChild\(li\); break; \}/, '줄 수가 아니라 화면에 그려 본 높이로 나눈다(긴 줄이 잘려 사라지지 않게)');
-  assert.match(js, /tries\.push\(\[2, 1\], \[2, 0\.9\], \[2, 0\.82\]\)/, '긴 기도제목 목록은 2단, 한 장에 안 들어가면 글씨를 조금 줄여 본다');
-  assert.match(js, /panelIdx = samePage\(was\)/, '언어를 바꿔 장 수가 줄어도 같은 글에 머문다');
-  assert.match(js, /function refitFonts\(\) \{ panelSig = ''; refit\(\); \}/, '글꼴이 늦게 들어오면 다시 잰다');
-  assert.match(js, /function refit\(\) \{ if \(board\) \{ renderPanel\(true\);/, '창 크기 변화만으로는 sig 를 지우지 않는다(휴대폰 스크롤 때 넘기기가 멈추지 않게)');
-  for (const k of ['ministryMonth', 'ministryYear', 'prayers', 'notices', 'anon', 'pinned']) assert.equal((js.match(new RegExp(k + ':', 'g')) || []).length >= 2, true, k + ' 한/영');
+  assert.match(js, /if \(!overflows\(col\)\) \{ page\[c\]\.push\(it\); continue; \}/, '화면에 그려 본 높이로 장을 나눈다');
+  assert.match(js, /queue\.unshift\(\{ make: it\.make, lines: it\.lines\.slice\(k\), cont: true \}\)/, '한 단보다 긴 글은 이어지는 카드로');
+  assert.match(js, /function refitFonts\(\) \{ slideSig = ''; refit\(\); \}/, '글꼴이 늦게 들어오면 다시 잰다');
+  for (const k of ['ministryMonth', 'ministryYear', 'prayers', 'notices', 'ministry', 'next', 'cont', 'tapBack', 'anon', 'pinned']) assert.equal((js.match(new RegExp('[ {]' + k + ':', 'g')) || []).length >= 2, true, k + ' 한/영');
   const page = await readFile(new URL('../src/pages/dashboard.astro', import.meta.url), 'utf8');
-  assert.match(page, /id="panelBody"/);
-  assert.match(page, /id="eventsNote"/);
+  for (const id of ['panelBody', 'slides', 'slideTitle', 'slideBody', 'slideClock', 'slideNext', 'slideTimer']) assert.match(page, new RegExp('id="' + id + '"'), id);
+  const css = await readFile(new URL('../public/board.css', import.meta.url), 'utf8');
+  assert.match(css, /\.bd-slides\.is-shield \{ visibility: visible; pointer-events: auto; \}/);
+  assert.match(css, /\.bd-slides \{ position: fixed; inset: 0; z-index: 20;/, '이름 고르기 창(30) · 알림 띠(40) · 설정(50) 아래');
 });
