@@ -182,15 +182,20 @@ test('buildBoard: 돌아가는 칸의 내용(info)을 함께 내려보내고, �
 
 test('화면 파일: 신청표 20초 → 일정 · 사역 현황 · 기도제목 · 공지 화면이 10초씩 넘어가고, 왼쪽 아래 칸은 일정만', async () => {
   const js = await readFile(new URL('../public/board.js', import.meta.url), 'utf8');
-  assert.match(js, /var SHEET_MS = 20000, SLIDE_MS = 10000, HOLD_MS = 30000;/);
+  assert.match(js, /var SHEET_MS = 20000, SLIDE_MS = 10000, HOLD_MS = 30000, PIN_MS = 20000;/);
   assert.match(js, /PANEL_MS = 5000/, '왼쪽 아래 일정 칸은 5초마다');
   assert.match(js, /\$\('eventsTitle'\)\.textContent = t\('events'\);/, '왼쪽 아래 칸은 일정만');
   assert.match(js, /function stopBoard\(\) \{[^}]*clearTimeout\(panelTimer\); stopSlides\(\);/, '끄거나 열쇠를 바꾸면 넘기기도 멈춘다');
-  assert.match(js, /if \(screenIdx === 0 && \(busy \|\| idle < HOLD_MS \|\| !slidePages\.length\)\)/, '신청표를 쓰는 중(창 열림 · 30초 안에 만짐)이면 넘기지 않는다');
-  assert.match(js, /box\.addEventListener\('pointerdown', function \(\) \{[\s\S]{0,300}showScreen\(0\);/, '넘어간 화면을 누르면 신청표로');
-  assert.match(js, /box\.addEventListener\('click', function \(e\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); \}, true\);/, '누른 손이 아래 단추를 누르지 않게');
-  assert.match(js, /window\.addEventListener\('pointerup', release, true\);/, '천천히 눌러도 손을 뗄 때까지 아래 단추를 막는다');
-  assert.match(js, /function release\(\) \{ if \(held\) \{ held = false; lastTouch = Date\.now\(\); unshield\(400\); \} \}/);
+  assert.match(js, /if \(screenIdx === 0 && \(busy \|\| \(idle < HOLD_MS && lastTouch > swipeAt\) \|\| !slidePages\.length\)\)/, '신청표를 쓰는 중(창 열림 · 30초 안에 만짐)이면 넘기지 않고, 마지막 손길이 넘기기였으면 20초만');
+  assert.match(js, /else if \(!cancel && s\.slide && !s\.moved\) \{ if \(s\.button\) slideLang\(\); else showScreen\(0\); \}/, '넘어간 화면을 톡 누르면 신청표로, 한/영 단추면 언어만 바꾼다');
+  assert.match(js, /if \(!cancel && s\.swipe && Math\.abs\(dx\) >= swipeMin\(\) && slidePages\.length && !modal\) \{ eatUntil = Date\.now\(\) \+ 500; flip\(dx < 0 \? 1 : -1\); \}/, '옆으로 밀면 다음 · 이전 화면, 민 뒤의 클릭은 버린다');
+  assert.match(js, /swipeAt = lastTouch = Date\.now\(\);\s*showScreen\(\(screenIdx \+ step \+ n\) % n, PIN_MS, step\);/, '손가락으로 넘긴 화면은 20초');
+  assert.match(js, /if \(!e\.isPrimary\) \{ g = null; return; \}/, '두 손가락은 넘기기로 치지 않는다');
+  assert.match(js, /if \(!board \|\| \$\('board'\)\.hidden \|\| modal \|\| !\$\('setup'\)\.hidden\) \{ g = null; return; \}/, '이름 고르기 창 · 관리 화면이 열려 있으면 넘기지 않는다');
+  assert.match(js, /function slideLang\(\) \{ toggleLang\(\); if \(screenIdx\) scheduleScreen\(PIN_MS\); \}/, '넘어간 화면에서도 한/영 바꾸기(바꾼 화면은 20초)');
+  assert.match(js, /box\.addEventListener\('click', function \(e\) \{ if \(!\(e\.detail === 0 && e\.target\.closest && e\.target\.closest\('#slideLang'\)\)\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); \} \}, true\);/, '누른 손이 아래 단추를 누르지 않게, 한/영 단추는 키보드로만 클릭');
+  assert.match(js, /if \(onSlide\) \{ box\.classList\.add\('is-shield'\); unshield\(15000\); \}/, '천천히 눌러도 손을 뗄 때까지 아래 단추를 막는다');
+  assert.match(js, /if \(s\.slide\) unshield\(400\);/);
   assert.match(js, /n\.inert = i !== 0;/, '넘어간 화면이 덮는 동안 신청표는 키보드로도 못 누른다');
   assert.match(js, /\$\('slideNext'\)\.textContent = longestNext\(\);/, '아래 줄은 가장 긴 안내로 잰다');
   assert.match(js, /lines\[0\]\.trim\(\) === title\.trim\(\)/, '제목과 같은 첫 줄은 두 번 보이지 않는다');
@@ -199,7 +204,7 @@ test('화면 파일: 신청표 20초 → 일정 · 사역 현황 · 기도제목
   assert.match(js, /function refitFonts\(\) \{ slideSig = ''; refit\(\); \}/, '글꼴이 늦게 들어오면 다시 잰다');
   for (const k of ['ministryMonth', 'ministryYear', 'prayers', 'notices', 'ministry', 'next', 'cont', 'tapBack', 'anon', 'pinned']) assert.equal((js.match(new RegExp('[ {]' + k + ':', 'g')) || []).length >= 2, true, k + ' 한/영');
   const page = await readFile(new URL('../src/pages/dashboard.astro', import.meta.url), 'utf8');
-  for (const id of ['panelBody', 'slides', 'slideTitle', 'slideBody', 'slideClock', 'slideNext', 'slideTimer']) assert.match(page, new RegExp('id="' + id + '"'), id);
+  for (const id of ['panelBody', 'slides', 'slideLang', 'slideTitle', 'slideBody', 'slideClock', 'slideNext', 'slideTimer']) assert.match(page, new RegExp('id="' + id + '"'), id);
   const css = await readFile(new URL('../public/board.css', import.meta.url), 'utf8');
   assert.match(css, /\.bd-slides\.is-shield \{ visibility: visible; pointer-events: auto; \}/);
   assert.match(css, /\.bd-slides \{ position: fixed; inset: 0; z-index: 20;/, '이름 고르기 창(30) · 알림 띠(40) · 설정(50) 아래');
