@@ -100,6 +100,9 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
   .sa-need-done[hidden] { display: none; }
   .sa-who-card { border: 1px solid var(--sa-line); border-radius: var(--ws-radius-sm, 8px); background: #fff; padding: 22px; display: grid; gap: 14px; }
   .sa-who form { display: grid; gap: 14px; }
+  .sa-who-closed { margin: 0; font-size: 14.5px; line-height: 1.75; color: var(--sa-body); }   /* 이미 상자(sa-who-card) 안이라 상자를 겹치지 않는다 */
+  .sa-who-closed strong { color: var(--sa-navy); }
+  .sa-who-closed[hidden] { display: none; }
   .sa-who form[hidden], .sa-who-summary[hidden] { display: none; }
   .sa-who-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .sa-who-text { font-size: 15px; font-weight: 700; color: var(--sa-navy); overflow-wrap: anywhere; }
@@ -232,6 +235,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
         </div>
       </div>
       <div class="sa-who-card">
+      {opensAt && <p class="sa-who-closed" data-who-closed hidden><span class="wl-ko"><span class="sa-ln">내 정보 입력과 서명은 <strong>{opensKo}</strong>부터 가능합니다.</span><span class="sa-ln">그 전에는 1단계의 신앙고백서와 캠프 필수 규칙을 읽을 수만 있습니다.</span></span><span class="wl-en"><span class="sa-ln">Entering your information and signing open on <strong>{opensEn}</strong>.</span><span class="sa-ln">Until then, only the Statement of Faith and the Camp Rules in step 1 can be read.</span></span></p>}
       <form data-who-form novalidate>
         <fieldset class="sa-roles" aria-label="구분 / Role">
           {Object.entries(ROLE_LABEL).map(([value, label]) => (
@@ -273,7 +277,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
         </div>
       </div>
       <p class="sa-lock" data-need-lock>
-        {opensAt && <span class="sa-ln" data-lock-date hidden><span class="wl-ko">서명은 <strong>{opensKo}</strong>부터 가능합니다. 그 전에는 읽기만 가능합니다.</span><span class="wl-en">Signing opens on <strong>{opensEn}</strong>. Until then you can read the agreements.</span></span>}
+        {opensAt && <span class="sa-ln" data-lock-date hidden><span class="wl-ko">내 정보 입력과 서명은 <strong>{opensKo}</strong>부터 가능합니다. 그 전에는 읽기만 가능합니다.</span><span class="wl-en">Entering your information and signing opens on <strong>{opensEn}</strong>. Until then you can read the agreements.</span></span>}
         <span class="sa-ln" data-lock-info><span class="wl-ko">2단계에서 내 정보를 입력하면 서명할 수 있습니다. 아동보호 서약서도 이때 열립니다.</span><span class="wl-en">Enter your information in step 2 to start signing. The Child Protection agreement opens then too.</span></span>
       </p>
       <ol class="sa-need-list">
@@ -560,7 +564,8 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
     var locked = !STATE.info;
     needEl.classList.toggle('is-locked', locked);
     var lock = needEl.querySelector('[data-need-lock]'), ld = needEl.querySelector('[data-lock-date]'), li = needEl.querySelector('[data-lock-info]');
-    if (ld) ld.hidden = signOpen(); if (li) li.hidden = !locked;   // 여는 날 전: 날짜 안내 · 정보 전: 2단계 안내
+    if (ld) ld.hidden = signOpen(); if (li) li.hidden = !locked || !signOpen();   // 여는 날 전: 날짜 안내만(2단계도 닫혀 있다) · 연 뒤 정보 전: 2단계 안내
+    applyWhoGate();
     if (lock) lock.hidden = !locked && signOpen();
     var m = needEl.querySelector('[data-need-done]'); if (m) m.hidden = !(STATE.info && allDone());
     whoEl.classList.toggle('is-done', !locked);                    // 단계 번호: 내 정보를 넣었으면 2단계를 채운다
@@ -632,7 +637,15 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
       if (campSigned) campSigned.hidden = !hit; if (submit) submit.disabled = !!hit;
     }
   }
+  /* 여는 날(캠프 트레이닝 주 첫날) 전에는 2단계(내 정보 입력)도 닫는다 — 입력 칸 대신 날짜 안내. 서버(status · sign)도 같은 날짜로 막는다 */
+  function applyWhoGate() {
+    var closed = whoEl.querySelector('[data-who-closed]'), gated = !signOpen();
+    if (closed) closed.hidden = !gated;
+    if (gated) { whoForm.hidden = true; whoSummary.hidden = true; }
+    else if (!STATE.info) whoForm.hidden = false;
+  }
   function askWho(id) {   // 정보를 넣어야 열리는 서약서(또는 3단계에서 누른 서약서): 2단계로 안내하고, 정보를 넣으면 그 서약서를 연다
+    if (!signOpen()) { whoEl.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }   // 여는 날 전: 2단계의 날짜 안내로만 데려간다
     pendingOpen = id;
     whoErr('form', T('먼저 이름과 이메일을 입력해 주세요.', 'Please enter your name and email first.'));
     whoEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -715,7 +728,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
     var nm = whoForm.elements['who-name']; if (nm) nm.focus({ preventScroll: true });
   }
   whoForm.addEventListener('submit', function (e) {
-    e.preventDefault(); ['role', 'name', 'email', 'form'].forEach(function (f) { whoErr(f, ''); });
+    e.preventDefault(); if (!signOpen()) return; ['role', 'name', 'email', 'form'].forEach(function (f) { whoErr(f, ''); });
     var roleEl = whoForm.querySelector('input[name="who-role"]:checked'), name = whoForm.elements['who-name'].value.trim().replace(/\s+/g, ' '), email = whoForm.elements['who-email'].value.trim().toLowerCase(), first = '';
     if (!roleEl) { whoErr('role', T('스태프인지 크루인지 골라 주세요.', 'Please choose staff or crew.')); first = first || 'role'; }
     if (name.length < 2) { whoErr('name', T('이름을 적어 주세요(2글자 이상).', 'Please enter your name (at least 2 characters).')); first = first || 'who-name'; }
@@ -855,7 +868,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
     if (hashId && DOCS[hashId]) pendingOpen = hashId;
     var campParam = QS.get('camp');
     if (campParam && openCamps().some(function (c) { return c.id === campParam; })) articles.forEach(function (a) { var sel = a.querySelector('[data-camp-select]'); if (sel) sel.value = campParam; });
-    if (name.trim().length >= 2 && EMAIL_RE.test(email.trim().toLowerCase()) && (role === 'staff' || role === 'crew')) continueWho({ role: role, name: name.trim().replace(/\s+/g, ' '), email: email.trim().toLowerCase() }, true);
+    if (signOpen() && name.trim().length >= 2 && EMAIL_RE.test(email.trim().toLowerCase()) && (role === 'staff' || role === 'crew')) continueWho({ role: role, name: name.trim().replace(/\s+/g, ' '), email: email.trim().toLowerCase() }, true);
     else { renderList(); if (pendingOpen && DOCS[pendingOpen].preview) { var pid = pendingOpen; pendingOpen = ''; openDoc(pid); } }   // #doc-rules 처럼 미리 읽을 수 있는 서약서는 정보 없이도 바로 연다
   })();
 })();
