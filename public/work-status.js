@@ -14,7 +14,7 @@
       email: '이메일', password: '비밀번호', loginBtn: '로그인하고 계속하기', loginFail: '로그인하지 못했습니다.', retry: '다시 불러오기', refresh: '새로고침',
       alertsTitle: '주의할 일', weeksTitle: '주별 계획과 실제', areasTitle: '큰 업무별 진행률', statusTitle: '업무 상태', timelineTitle: '앞으로 6주 마감과 일정',
       treeTitle: '전체 업무', expandAll: '모두 펼치기', collapseAll: '모두 접기', expandOne: '펼치기', collapseOne: '접기', stale: 'Notion 에 잠시 연결되지 않아 마지막으로 읽은 자료를 보여 드립니다.',
-      tlDue: '마감', tlSpan: '계획 기간', tlOff: '쉬는 날', tlEvent: '종일 일정(캠프·행사)',
+      tlDue: '마감(색은 상태)', tlSpan: '계획 기간', tlOff: '쉬는 날', tlEvent: '종일 일정(캠프·행사)',
       weeksNote: '막대: 계획 시간 · 실제로 끝낸 시간 / 선: 그 주에 쓸 수 있는 시간(근무일 × 5.5h − 일정)',
       sub: '김환규 선교사 · 화–금 10:00–16:30', updated: '업데이트', source: '원본: Notion 「WOLKO 업무 진행상황」 · 이 페이지는 보기 전용입니다',
       calOff: '캘린더가 연결되지 않아 일정 시간은 빼지 않았습니다.', calErr: '캘린더를 읽지 못해 일정 시간은 빼지 않았습니다.',
@@ -33,7 +33,7 @@
       email: 'Email', password: 'Password', loginBtn: 'Sign in', loginFail: 'Could not sign in.', retry: 'Try again', refresh: 'Refresh',
       alertsTitle: 'Needs attention', weeksTitle: 'Planned vs done by week', areasTitle: 'Progress by area', statusTitle: 'Task status', timelineTitle: 'Deadlines and events, next 6 weeks',
       treeTitle: 'All work', expandAll: 'Expand all', collapseAll: 'Collapse all', expandOne: 'Expand', collapseOne: 'Collapse', stale: 'Notion is briefly unreachable, so this shows the last data read.',
-      tlDue: 'Due', tlSpan: 'Planned span', tlOff: 'Day off', tlEvent: 'All-day event (camp, event)',
+      tlDue: 'Due (colour = status)', tlSpan: 'Planned span', tlOff: 'Day off', tlEvent: 'All-day event (camp, event)',
       weeksNote: 'Bars: planned hours · hours finished / Line: hours available that week (work days × 5.5h − events)',
       sub: 'Hwankyu Kim · Tue–Fri 10:00–16:30', updated: 'Updated', source: 'Source: Notion “WOLKO 업무 진행상황” · this page is view-only',
       calOff: 'Calendar is not connected, so event time is not subtracted.', calErr: 'Could not read the calendar, so event time is not subtracted.',
@@ -108,7 +108,7 @@
     var foot = [t('updated') + ' ' + new Date(data.updatedAt).toLocaleString(lang === 'en' ? 'en-US' : 'ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }), t('source')];
     if (data.calendar === 'off') foot.push(t('calOff'));
     if (data.calendar === 'error') foot.push(t('calErr'));
-    if (data.stale) foot.unshift(t('stale'));
+    $('staleNote').hidden = !data.stale; $('staleNote').textContent = data.stale ? t('stale') : '';
     $('footLine').textContent = foot.join(' · ');
   }
 
@@ -207,16 +207,17 @@
       if (lane) lane.push(ev); else evLanes.push([ev]);
     });
     evLanes = evLanes.slice(0, 4);
-    var H = top + Math.max(1, flat.length) * rowH + (evLanes.length ? 14 + evLanes.length * 14 : 8);
+    var H = top + Math.max(1, flat.length) * rowH + (evLanes.length ? 8 + evLanes.length * 22 : 8);
     var x = function (d) { return labelW + Math.max(0, Math.min(days, dnum(d) - dnum(start))) / days * iw; };
     var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="' + H + '" role="img" aria-label="' + esc(t('timelineTitle')) + '">';
     (data.offDays || []).forEach(function (o) { if (dnum(o.date) >= dnum(start) && dnum(o.date) <= end) s += '<rect x="' + x(o.date) + '" y="' + (top - 6) + '" width="' + Math.max(2, iw / days) + '" height="' + (H - top) + '" class="ws-off-band"><title>' + esc(t('offday')) + ': ' + esc(o.name) + ' (' + md(o.date) + ')</title></rect>'; });
     evLanes.forEach(function (lane, li) {
       lane.forEach(function (ev) {
         var a = ev.from < start ? start : ev.from;
-        var ey = top + Math.max(1, flat.length) * rowH + 8 + li * 14;
+        var ey = top + Math.max(1, flat.length) * rowH + 18 + li * 22;   // 줄마다 글자(12px) + 막대(8px) 자리
         s += '<rect x="' + x(a) + '" y="' + ey + '" width="' + Math.max(3, x(ev.to) - x(a) + iw / days) + '" height="8" rx="4" class="ws-ev-bar"><title>' + esc(ev.summary) + ' (' + md(ev.from) + '–' + md(ev.to) + ')</title></rect>';
-        if (x(ev.to) - x(a) > 60) s += '<text x="' + (x(a) + 4) + '" y="' + (ey - 2) + '" class="ws-ev-text">' + esc(ev.summary.length > 24 ? ev.summary.slice(0, 23) + '…' : ev.summary) + '</text>';
+        var room = Math.floor((x(ev.to) - x(a) + iw / days - 4) / 6.5);   // 막대 폭 안에 들어가는 글자 수만큼
+        if (room >= 6) s += '<text x="' + (x(a) + 2) + '" y="' + (ey - 3) + '" class="ws-ev-text">' + esc(ev.summary.length > room ? ev.summary.slice(0, room - 1) + '…' : ev.summary) + '</text>';
       });
     });
     for (var w = 0; w <= days; w += 7) {

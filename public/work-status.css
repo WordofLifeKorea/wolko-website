@@ -29,6 +29,8 @@
 .ws-note, .ws-foot { margin: 8px 0 0; color: var(--wl-text-muted, #5f7681); font-size: 12px; line-height: 1.6; }
 .ws-foot { margin-top: 4px; }
 .ws-empty { margin: 0; color: var(--wl-text-muted, #5f7681); font-size: 13px; }
+.ws-stale { margin: 0 0 14px; padding: 10px 14px; border: 1px solid #f1dfbd; border-radius: var(--ws-radius-sm, 8px); background: #fffaf2; color: #7a5200; font-size: 13.5px; }
+.ws-stale[hidden] { display: none; }
 .ws-notice h2 { margin: 0 0 8px; font-size: 18px; color: var(--wl-ink, #102936); }
 .ws-notice p { margin: 0 0 14px; color: var(--wl-text-muted, #5f7681); font-size: 14px; line-height: 1.6; }
 
@@ -59,7 +61,7 @@
 .ws-sw-cap { height: 0; width: 16px; border-top: 2px dashed #c42a36; border-radius: 0; }
 .ws-sw-due { border-radius: 50%; background: #007ea1; }
 .ws-sw-span { height: 8px; border-radius: 4px; background: #d8ecf2; }
-.ws-sw-off { background: #ece4f6; }
+.ws-sw-off { background: #f4f0fa; border: 1px solid #e4daf0; }
 .ws-sw-ev { height: 8px; border-radius: 4px; background: #f0b48a; }
 .ws-ev-text { fill: #8a4a1c; font: 600 10.5px 'Noto Sans KR', sans-serif; }
 
