@@ -7,6 +7,7 @@
  *   선택: WORK_NOTION_DATA_SOURCE (기본은 workStatus.js 의 WORK_DATA_SOURCE_ID)
  *   캘린더 충돌 경고는 GOOGLE_SERVICE_ACCOUNT_JSON + GOOGLE_STAFF_CALENDAR_ID(월코 캘린더)와 extraCalendars.js 의 캘린더를 쓴다 — 없으면 경고 없이 보인다.
  * 결과는 CAMP_KV 에 5분 저장한다(Notion 호출 횟수 제한 때문). ?fresh=1 이면 새로 읽는다.
+ * Notion 이 잠시 안 되면(429 · 5xx) 마지막으로 읽은 결과를 stale: true 와 함께 보낸다.
  */
 import { portalSession } from '../../lib/hubAccounts.js';
 import { listMergedEvents } from '../../lib/extraCalendars.js';
@@ -15,6 +16,7 @@ import { WORK_DATA_SOURCE_ID, addDays, buildPayload, mondayOf, notionToTask, tod
 const H = { 'Cache-Control': 'no-store' };
 const fail = (error, status = 400, extra = {}) => Response.json({ error, ...extra }, { status, headers: H });
 const CACHE_KEY = 'work-status:v1';
+const LAST_GOOD_KEY = 'work-status:last-good';   // Notion 이 잠시 안 될 때 보여 줄 마지막 결과(기한 없음)
 const CACHE_TTL = 300;
 const NOTION_VERSION = '2025-09-03';
 
@@ -69,10 +71,20 @@ export async function onRequestGet({ env, request }) {
   } catch (e) {
     console.error('업무 진행상황: Notion 을 읽지 못했습니다:', e.message, e.detail || '');
     const code = e.status === 401 || e.status === 403 || e.status === 404 ? 'notion_access' : 'notion_error';
+    if (code === 'notion_error' && env.CAMP_KV) {   // 잠깐의 장애(429 · 5xx)면 마지막으로 읽은 결과를 '오래된 자료' 표시와 함께
+      const last = await env.CAMP_KV.get(LAST_GOOD_KEY, 'json').catch(() => null);
+      if (last) return Response.json({ ...last, stale: true }, { headers: H });
+    }
     return fail('Notion 업무 목록을 불러오지 못했습니다.', 502, { code });
   }
   const { events, calendar } = await fetchEvents(env, today);
   const payload = { ...buildPayload(tasks, events, today), calendar, updatedAt: new Date().toISOString() };
-  if (env.CAMP_KV) await env.CAMP_KV.put(CACHE_KEY, JSON.stringify(payload), { expirationTtl: CACHE_TTL }).catch(() => {});
+  if (env.CAMP_KV) {
+    const body = JSON.stringify(payload);
+    await Promise.all([
+      env.CAMP_KV.put(CACHE_KEY, body, { expirationTtl: CACHE_TTL }).catch(() => {}),
+      env.CAMP_KV.put(LAST_GOOD_KEY, body).catch(() => {}),
+    ]);
+  }
   return Response.json(payload, { headers: H });
 }

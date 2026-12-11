@@ -120,19 +120,26 @@ export async function createCalendarEvent({ serviceAccountJson, calendarId, summ
 export async function listCalendarEvents({ serviceAccountJson, calendarId, timeMin, timeMax }) {
   const serviceAccount = JSON.parse(serviceAccountJson);
   const token = await getAccessToken(serviceAccount);
-  const params = new URLSearchParams({
-    timeMin, timeMax, singleEvents: 'true', orderBy: 'startTime', maxResults: '250',
-  });
-
-  const res = await fetch(
-    `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?${params}`,
-    { headers: { Authorization: `Bearer ${token}` } }
-  );
-  if (!res.ok) {
-    throw new Error(`Calendar list error ${res.status}: ${await res.text()}`);
+  const items = [];
+  let pageToken = '';
+  for (let page = 0; page < 5; page++) {   // 250개가 넘으면 다음 쪽까지(최대 1,250개) — 시작 시각 순이라 넘친 쪽은 뒤의(앞으로의) 일정이다
+    const params = new URLSearchParams({
+      timeMin, timeMax, singleEvents: 'true', orderBy: 'startTime', maxResults: '250',
+    });
+    if (pageToken) params.set('pageToken', pageToken);
+    const res = await fetch(
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events?${params}`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (!res.ok) {
+      throw new Error(`Calendar list error ${res.status}: ${await res.text()}`);
+    }
+    const json = await res.json();
+    items.push(...(json.items || []));
+    if (!json.nextPageToken) break;
+    pageToken = json.nextPageToken;
   }
-  const json = await res.json();
-  return (json.items || []).map(ev => ({
+  return items.map(ev => ({
     id: ev.id,
     summary: ev.summary || '',
     description: ev.description || '',

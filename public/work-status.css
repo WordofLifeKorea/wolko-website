@@ -57,6 +57,11 @@
 .ws-sw-plan { background: #b9dbe6; }
 .ws-sw-done { background: #007ea1; }
 .ws-sw-cap { height: 0; width: 16px; border-top: 2px dashed #c42a36; border-radius: 0; }
+.ws-sw-due { border-radius: 50%; background: #007ea1; }
+.ws-sw-span { height: 8px; border-radius: 4px; background: #d8ecf2; }
+.ws-sw-off { background: #ece4f6; }
+.ws-sw-ev { height: 8px; border-radius: 4px; background: #f0b48a; }
+.ws-ev-text { fill: #8a4a1c; font: 600 10.5px 'Noto Sans KR', sans-serif; }
 
 /* 큰 업무별 진행률 */
 .ws-area { margin-bottom: 12px; }

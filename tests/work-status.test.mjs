@@ -142,3 +142,74 @@ test('경고: 쉬는 날 마감은 한 번만, 다른 사람의 휴가 일정은
   ];
   assert.deepEqual(alertsOf(tasks, [], ev, '2026-12-11').map(a => `${a.kind}:${a.taskId}`), ['offday:h']);
 });
+
+test('진행률이 빈 아래 업무는 0 으로 쳐서 상위 진행률이 부풀지 않는다', () => {
+  const tree = buildTree([
+    task({ id: 'p', num: '6', level: '큰 업무' }),
+    task({ id: 'a', num: '6.1', parentId: 'p', status: '완료' }),
+    task({ id: 'b', num: '6.2', parentId: 'p' }), task({ id: 'c', num: '6.3', parentId: 'p' }), task({ id: 'd', num: '6.4', parentId: 'p' }),
+  ]);
+  assert.equal(tree[0].rollProgress, 0.25);
+});
+
+test('상위와 하위가 함께 지나도 지연은 하위 업무만 센다', () => {
+  const tasks = [task({ id: 'p', num: '1', due: '2026-12-01' }), task({ id: 'c', num: '1.1', parentId: 'p', due: '2026-12-02' })];
+  assert.deepEqual(alertsOf(tasks, [], [], '2026-12-11').map(a => a.taskId), ['c']);
+  assert.equal(buildPayload(tasks, [], '2026-12-11').kpi.overdue, 1);
+});
+
+test('여러 날에 걸친 일정 · 근무일이 아닌 날 마감', () => {
+  const busy = busyHoursByDay([{ summary: 'Hwankyu 출장', allDay: false, start: '2026-12-15T15:00:00+09:00', end: '2026-12-16T11:00:00+09:00' }], ['2026-12-15', '2026-12-16']);
+  assert.equal(busy['2026-12-15'], 1.5); assert.equal(busy['2026-12-16'], 1);
+  const a = alertsOf([task({ id: 'w', due: '2026-12-14' })], [], [], '2026-12-11');   // 월요일
+  assert.deepEqual(a.map(x => x.kind), ['weekend']);
+});
+
+function fakeKv(seed = {}) {
+  const store = new Map(Object.entries(seed).map(([k, v]) => [k, JSON.stringify(v)]));
+  return { store, async get(k, type) { const v = store.get(k); return v == null ? null : type === 'json' ? JSON.parse(v) : v; }, async put(k, v) { store.set(k, v); } };
+}
+async function call(env, query = '') {
+  const { createHubSessionToken } = await import('../functions/lib/hubAccounts.js');
+  const token = await createHubSessionToken(env.ADMIN_PASSWORD, 'admin@wolko.org', 'master');
+  return onRequestGet({ env, request: new Request(`https://wolko.org/api/portal/work-status${query}`, { headers: { Authorization: `Bearer ${token}` } }) });
+}
+async function withFetch(fake, fn) {
+  const real = globalThis.fetch; globalThis.fetch = fake;
+  try { return await fn(); } finally { globalThis.fetch = real; }
+}
+const notionOk = pages => async () => new Response(JSON.stringify({ results: pages, has_more: false }), { status: 200 });
+
+test('API: Notion 토큰이 없으면 503 notion_not_configured', async () => {
+  const r = await call({ ADMIN_PASSWORD: 'pw', CAMP_KV: fakeKv() });
+  assert.equal(r.status, 503); assert.equal((await r.json()).code, 'notion_not_configured');
+});
+
+test('API: 오늘 캐시는 쓰고, 다른 날 캐시와 ?fresh=1 은 새로 읽는다', async () => {
+  const { todayKst } = await import('../functions/lib/workStatus.js');
+  let calls = 0;
+  const fake = async () => { calls++; return new Response(JSON.stringify({ results: [page('n1', {})], has_more: false }), { status: 200 }); };
+  await withFetch(fake, async () => {
+    const env = { ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv({ 'work-status:v1': { today: todayKst(), cached: true } }) };
+    assert.equal((await (await call(env)).json()).cached, true); assert.equal(calls, 0);
+    await call(env, '?fresh=1'); assert.equal(calls, 1);
+    const old = { ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv({ 'work-status:v1': { today: '2000-01-01', cached: true } }) };
+    const body = await (await call(old)).json();
+    assert.equal(body.cached, undefined); assert.equal(calls, 2); assert.equal(body.tree.length, 1);
+  });
+});
+
+test('API: Notion 접근 오류는 502 notion_access, 잠깐의 장애면 마지막 자료를 stale 로', async () => {
+  const env = { ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv() };
+  await withFetch(async () => new Response('no', { status: 404 }), async () => {
+    const r = await call(env); assert.equal(r.status, 502); assert.equal((await r.json()).code, 'notion_access');
+  });
+  await withFetch(async () => new Response('busy', { status: 503 }), async () => {
+    const r = await call(env); assert.equal(r.status, 502); assert.equal((await r.json()).code, 'notion_error');
+  });
+  await withFetch(notionOk([page('n1', {})]), () => call(env, '?fresh=1'));
+  await withFetch(async () => new Response('slow down', { status: 429 }), async () => {
+    const r = await call(env, '?fresh=1'); assert.equal(r.status, 200);
+    const body = await r.json(); assert.equal(body.stale, true); assert.equal(body.tree.length, 1);
+  });
+});

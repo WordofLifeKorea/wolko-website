@@ -85,8 +85,11 @@ export function buildTree(tasks) {
     seen.add(node.id);
     node.children.sort((a, b) => compareNum(a.num, b.num));
     node.children.forEach(c => roll(c, seen));
-    const kids = node.children.map(c => c.rollProgress).filter(v => v != null);
-    node.rollProgress = node.children.length ? (kids.length ? kids.reduce((s, v) => s + v, 0) / kids.length : leafProgress(node)) : leafProgress(node);
+    // 진행률이 비어 있는 아래 업무는 0 으로 친다(안 그러면 하나만 끝나도 100% 가 된다). 아래가 모두 비어 있을 때만 '–'
+    const anyValue = node.children.some(c => c.rollProgress != null);
+    node.rollProgress = node.children.length
+      ? (anyValue ? node.children.reduce((sum, c) => sum + (c.rollProgress ?? 0), 0) / node.children.length : leafProgress(node))
+      : leafProgress(node);
     node.rollHours = node.children.length ? node.children.reduce((s, c) => s + (c.rollHours || 0), 0) || (node.hours || 0) : (node.hours || 0);
   };
   roots.sort((a, b) => compareNum(a.num, b.num));
@@ -178,8 +181,12 @@ export function velocityOf(rows) {
 export const recommendedHours = (row, velocity) => round1(velocity == null ? row.capacity : Math.min(row.capacity, velocity));
 
 /** ── 경고 ──────────────────────────────────────────────────────────── */
+/** 아래 업무가 없는 업무(실제로 하는 일) — 지연·경고·상태는 이것만 센다(상위와 하위가 두 번 세지지 않게) */
+export const leavesOf = tasks => { const parents = new Set(tasks.map(t => t.parentId).filter(Boolean)); return tasks.filter(t => !parents.has(t.id)); };
+
 export function alertsOf(tasks, rows, events, today, { offDays = OFF_DAYS } = {}) {
   const off = offMap(offDays), out = [];
+  tasks = leavesOf(tasks);
   const horizon = addDays(today, 42);
   for (const t of tasks) {
     if (t.status === '완료' || !t.due) continue;
@@ -204,6 +211,7 @@ export function buildPayload(tasks, events, today, opts = {}) {
   const current = rows.find(r => r.isCurrent);
   const velocity = velocityOf(rows);
   const tree = buildTree(tasks);
+  const leaves = leavesOf(tasks);
   const strip = n => ({ id: n.id, num: n.num, title: n.title, level: n.level, status: n.status, progress: n.rollProgress, hours: n.rollHours,
     planWeek: n.planWeek, due: n.due, doneAt: n.doneAt, memo: n.memo, children: n.children.map(strip) });
   return {
@@ -214,12 +222,12 @@ export function buildPayload(tasks, events, today, opts = {}) {
       rate: current.planned ? current.done / current.planned : null,
       planHours: current.planHours, capacity: current.capacity, velocity,
       recommended: recommendedHours(current, velocity),
-      overdue: tasks.filter(t => t.status !== '완료' && t.due && t.due < today).length,
-      inProgress: tasks.filter(t => t.status === '진행 중' && !tasks.some(c => c.parentId === t.id)).length,
+      overdue: leaves.filter(t => t.status !== '완료' && t.due && t.due < today).length,
+      inProgress: leaves.filter(t => t.status === '진행 중').length,
     },
     weeks: rows.map(r => ({ ...r, recommended: r.isPast ? null : recommendedHours(r, velocity) })),
     tree: tree.map(strip),
-    status: ['예정', '진행 중', '보류', '완료'].map(s => ({ status: s, count: tasks.filter(t => t.status === s && !tasks.some(c => c.parentId === t.id)).length })),
+    status: ['예정', '진행 중', '보류', '완료'].map(s => ({ status: s, count: leaves.filter(t => t.status === s).length })),
     alerts: alertsOf(tasks, rows, events, today, opts),
     offDays: (opts.offDays || OFF_DAYS).filter(([d]) => d >= addDays(today, -7) && d <= addDays(today, 56)).map(([date, name]) => ({ date, name })),
     events: (events || []).map(ev => ({ ...kstSpan(ev), summary: ev.summary || '' }))
