@@ -1,0 +1,78 @@
+/**
+ * 업무 진행상황 — 김환규 선교사의 업무 계획(Notion)을 포탈에서 그래프와 함께 본다. 보기 전용(수정은 Notion에서).
+ *   GET /api/portal/work-status[?fresh=1]
+ *     → { today, kpi, weeks, tree, status, alerts, offDays, events, updatedAt, calendar: 'ok'|'off'|'error' }
+ * 인증: Authorization: Bearer <포탈 세션 토큰> — 승인된 포탈 계정이면 누구나 본다.
+ * 필요한 환경 변수: NOTION_TOKEN (Notion 내부 통합 토큰, 업무 데이터베이스에 연결해 둔 것)
+ *   선택: WORK_NOTION_DATA_SOURCE (기본은 workStatus.js 의 WORK_DATA_SOURCE_ID)
+ *   캘린더 충돌 경고는 GOOGLE_SERVICE_ACCOUNT_JSON + GOOGLE_STAFF_CALENDAR_ID(월코 캘린더)와 extraCalendars.js 의 캘린더를 쓴다 — 없으면 경고 없이 보인다.
+ * 결과는 CAMP_KV 에 5분 저장한다(Notion 호출 횟수 제한 때문). ?fresh=1 이면 새로 읽는다.
+ */
+import { portalSession } from '../../lib/hubAccounts.js';
+import { listMergedEvents } from '../../lib/extraCalendars.js';
+import { WORK_DATA_SOURCE_ID, addDays, buildPayload, mondayOf, notionToTask, todayKst } from '../../lib/workStatus.js';
+
+const H = { 'Cache-Control': 'no-store' };
+const fail = (error, status = 400, extra = {}) => Response.json({ error, ...extra }, { status, headers: H });
+const CACHE_KEY = 'work-status:v1';
+const CACHE_TTL = 300;
+const NOTION_VERSION = '2025-09-03';
+
+/** Notion 데이터 소스의 모든 페이지 (100개씩 넘겨 가며, 최대 10번) */
+export async function fetchNotionTasks(env, fetchImpl = fetch) {
+  const ds = env.WORK_NOTION_DATA_SOURCE || WORK_DATA_SOURCE_ID;
+  const pages = [];
+  let cursor;
+  for (let i = 0; i < 10; i++) {
+    const res = await fetchImpl(`https://api.notion.com/v1/data_sources/${ds}/query`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.NOTION_TOKEN}`, 'Notion-Version': NOTION_VERSION, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) }),
+    });
+    if (!res.ok) throw Object.assign(new Error(`Notion ${res.status}`), { status: res.status, detail: (await res.text().catch(() => '')).slice(0, 300) });
+    const json = await res.json();
+    pages.push(...(json.results || []).filter(r => r.object === 'page'));
+    if (!json.has_more || !json.next_cursor) break;
+    cursor = json.next_cursor;
+  }
+  return pages.map(notionToTask);
+}
+
+async function fetchEvents(env, today) {
+  if (!env.GOOGLE_SERVICE_ACCOUNT_JSON || !env.GOOGLE_STAFF_CALENDAR_ID) return { events: [], calendar: 'off' };
+  try {
+    const from = addDays(mondayOf(today), -56), to = addDays(mondayOf(today), 49);
+    const result = await listMergedEvents(env, { mainCalendarId: env.GOOGLE_STAFF_CALENDAR_ID, timeMin: `${from}T00:00:00+09:00`, timeMax: `${to}T00:00:00+09:00` });
+    const events = Array.isArray(result) ? result : (result?.events || []);
+    return { events, calendar: 'ok' };
+  } catch (e) {
+    console.error('업무 진행상황: 캘린더를 읽지 못했습니다:', e.message);
+    return { events: [], calendar: 'error' };
+  }
+}
+
+export async function onRequestGet({ env, request }) {
+  const session = await portalSession(request, env);
+  if (!session) return fail('포탈 로그인이 필요합니다.', 401);
+  if (!env.NOTION_TOKEN) return fail('Notion 연결이 아직 설정되지 않았습니다.', 503, { code: 'notion_not_configured' });
+
+  const fresh = new URL(request.url).searchParams.get('fresh') === '1';
+  if (!fresh && env.CAMP_KV) {
+    const cached = await env.CAMP_KV.get(CACHE_KEY, 'json').catch(() => null);
+    if (cached && cached.today === todayKst()) return Response.json(cached, { headers: H });
+  }
+
+  const today = todayKst();
+  let tasks;
+  try {
+    tasks = await fetchNotionTasks(env);
+  } catch (e) {
+    console.error('업무 진행상황: Notion 을 읽지 못했습니다:', e.message, e.detail || '');
+    const code = e.status === 401 || e.status === 403 || e.status === 404 ? 'notion_access' : 'notion_error';
+    return fail('Notion 업무 목록을 불러오지 못했습니다.', 502, { code });
+  }
+  const { events, calendar } = await fetchEvents(env, today);
+  const payload = { ...buildPayload(tasks, events, today), calendar, updatedAt: new Date().toISOString() };
+  if (env.CAMP_KV) await env.CAMP_KV.put(CACHE_KEY, JSON.stringify(payload), { expirationTtl: CACHE_TTL }).catch(() => {});
+  return Response.json(payload, { headers: H });
+}

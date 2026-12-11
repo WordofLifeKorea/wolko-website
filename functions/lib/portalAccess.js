@@ -41,6 +41,7 @@ export const API_TOOLS = [
   ['/api/campteam/', '/portal/campteam'],
   ['/api/car/', '/portal/car-drive'],
   ['/api/kitchen/', '/portal/kitchen'],
+  ['/api/portal/work-status', '/portal/work-status'],
 ];
 
 export const toolOfApi = pathname => (API_TOOLS.find(([prefix]) => pathname.startsWith(prefix)) || [])[1] || null;
