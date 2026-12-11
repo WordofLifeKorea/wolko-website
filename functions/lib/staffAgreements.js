@@ -17,6 +17,15 @@ export const ROLE_LABEL = { staff: { ko: '스태프', en: 'Staff' }, crew: { ko:
 // 서명 칸은 이름 · 이메일을 넣은 뒤에만 열린다. 아동보호 서약서는 여기에 넣지 않는다 — 이름 · 이메일을 넣은 사람에게만 보인다
 export const PREVIEW_DOCS = ['faith', 'rules'];
 export const MAX_SIGNATURE_BYTES = 240 * 1024;   // 서명 그림(PNG) 한도
+// 서명을 받기 시작하는 날(한국 날짜, 그날 0시부터). 2026-12-11 결정: 캠프 준비 주(트레이닝 위크) 첫날부터 연다 —
+// 2027 겨울 월코 캠프의 스태프 트레이닝 2027년 1월 4일(월) – 8일(금)(camp_schedules/2027-wolko-winter.json 의 staff_training_ko).
+// 그 전에는 읽기만 되고 서명 칸 · 서버 모두 막는다. Cloudflare 환경 변수 AGREEMENTS_SIGN_OPENS('YYYY-MM-DD', 빈 값이면 제한 없음)로 바꿀 수 있다.
+export const SIGN_OPENS = '2027-01-04';
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const signOpensFor = (env) => { const v = env && env.AGREEMENTS_SIGN_OPENS; return v === undefined || v === null ? SIGN_OPENS : (DATE_RE.test(String(v).trim()) ? String(v).trim() : ''); };
+export const kstDate = (now = Date.now()) => new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+/* 지금 서명할 수 있나: 여는 날이 없거나(빈 값) 오늘(한국 날짜)이 그날 이후 */
+export const signingOpen = (env, now = Date.now()) => { const d = signOpensFor(env); return !d || kstDate(now) >= d; };
 
 /* 신앙고백서 — v8(2026-11-26)부터 예전 11개(예전 About 페이지 문구, 커밋 fc2a7a4c) 원문을 다시 쓰고, 3번의 '7년 대환난 전 휴거' 문장만 뺐다.
    v9(2026-11-27)에서 6번의 가운데 문장(방언 · 치유 같은 표적 은사는 초대 교회에 국한)을 뺐다 — 5번 · 6번은 다음 주 회의에서 다시 논의한다.
