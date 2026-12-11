@@ -504,7 +504,7 @@
     var box = $('slides'), body = $('slideBody');
     // 위 · 아래 줄 글(제목 · 시계 · 안내)이 비어 있거나 다르면 가운데 칸 높이가 달라져 잰 값이 틀린다 — 장을 나누는 동안은 넘긴 화면과 같은 글을 넣어 두고 잰 뒤 되돌린다
     var bars = ['slideTitle', 'slideNote', 'slideNext'], keep = bars.map(function (id) { return $(id).textContent; });
-    $('slideTitle').textContent = t('prayers') + ' (1/2)'; $('slideNote').textContent = t('tapBack'); $('slideNext').textContent = t('next', t('ministry')); paintSlideClock();
+    $('slideTitle').textContent = t('prayers') + ' (1/2)'; $('slideNote').textContent = t('tapBack'); $('slideNext').textContent = longestNext(); paintSlideClock();
     function restore() { bars.forEach(function (id, i) { $(id).textContent = keep[i]; }); }
     var sig = lang + '|' + (board ? board.today : '') + '|' + body.clientWidth + 'x' + body.clientHeight + '|' + JSON.stringify(board ? [board.events || null, board.info || null] : null);
     if (reset && sig === slideSig) { restore(); return; }
@@ -614,6 +614,8 @@
   /** 고른 언어로 옮겨 둔 글이 있으면 그쪽을 — 기도제목 · 공지는 { tr: { lang, title, text } } */
   function shown(item, field) { var tr = item.tr; if (tr && tr.lang === lang && tr[field === 'body' ? 'text' : field]) return tr[field === 'body' ? 'text' : field]; return item[field] || ''; }
 
+  /** 「다음 화면: …」 중 가장 긴 글 — 세로 화면에서 아래 줄이 몇 줄로 접히는지 가장 높은 쪽으로 잰다 */
+  function longestNext() { return ['sheet', 'events', 'ministry', 'prayers', 'notices'].map(function (k) { return t('next', slideName(k)); }).sort(function (a, b) { return b.length - a.length; })[0]; }
   function slideName(kind) { return kind === 'sheet' ? t('title') : t(kind); }
   function paintSlide(page) {
     if (!page || !board) return;
@@ -680,6 +682,8 @@
   function showScreen(i) {
     var box = $('slides');
     screenIdx = i;
+    // 넘어간 화면이 덮고 있는 동안 신청표는 키보드 · 보조기기로도 누를 수 없게
+    [$('sky'), document.querySelector('.bd-sheet')].forEach(function (n) { if (n) n.inert = i !== 0; });
     if (i === 0) {
       if (box.classList.contains('is-on')) { box.classList.remove('is-on'); box.setAttribute('aria-hidden', 'true'); }
     } else {
@@ -703,16 +707,21 @@
   }
   /** 넘어간 화면을 누르면 신청표로 — 손을 떼는 순간 아래의 단추가 눌리지 않게 잠깐 가려 둔다 */
   function wireSlides() {
-    var box = $('slides'), shield = 0;
+    var box = $('slides'), shield = 0, held = false;
+    // 넘어간 화면을 누른 손가락이 뒤의 신청표 버튼을 누르지 않게 — 손을 뗄 때까지 + 0.4초 동안 막아 둔다(천천히 눌러도). 손 뗌을 놓쳐도 5초 뒤엔 풀린다
+    function unshield(ms) { clearTimeout(shield); shield = setTimeout(function () { held = false; box.classList.remove('is-shield'); }, ms); }
     box.addEventListener('pointerdown', function () {
       if (!box.classList.contains('is-on')) return;
       lastTouch = Date.now();
-      box.classList.add('is-shield'); clearTimeout(shield); shield = setTimeout(function () { box.classList.remove('is-shield'); }, 600);
+      held = true; box.classList.add('is-shield'); unshield(5000);
       showScreen(0);
     });
+    function release() { if (held) { held = false; lastTouch = Date.now(); unshield(400); } }
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
     box.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); }, true);
   }
-  function stopSlides() { clearTimeout(screenTimer); screenTimer = 0; screenIdx = 0; slidePages = []; slideSig = ''; var box = $('slides'); box.classList.remove('is-on'); box.setAttribute('aria-hidden', 'true'); $('slideBody').textContent = ''; }
+  function stopSlides() { clearTimeout(screenTimer); screenTimer = 0; screenIdx = 0; slidePages = []; slideSig = ''; var box = $('slides'); box.classList.remove('is-on'); box.setAttribute('aria-hidden', 'true'); $('slideBody').textContent = ''; [$('sky'), document.querySelector('.bd-sheet')].forEach(function (n) { if (n) n.inert = false; }); }
 
   /* ── 아래 줄: 동기화 상태 ── */
   function paintSync() {

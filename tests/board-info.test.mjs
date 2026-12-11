@@ -189,6 +189,10 @@ test('화면 파일: 신청표 20초 → 일정 · 사역 현황 · 기도제목
   assert.match(js, /if \(screenIdx === 0 && \(busy \|\| idle < HOLD_MS \|\| !slidePages\.length\)\)/, '신청표를 쓰는 중(창 열림 · 30초 안에 만짐)이면 넘기지 않는다');
   assert.match(js, /box\.addEventListener\('pointerdown', function \(\) \{[\s\S]{0,300}showScreen\(0\);/, '넘어간 화면을 누르면 신청표로');
   assert.match(js, /box\.addEventListener\('click', function \(e\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); \}, true\);/, '누른 손이 아래 단추를 누르지 않게');
+  assert.match(js, /window\.addEventListener\('pointerup', release, true\);/, '천천히 눌러도 손을 뗄 때까지 아래 단추를 막는다');
+  assert.match(js, /function release\(\) \{ if \(held\) \{ held = false; lastTouch = Date\.now\(\); unshield\(400\); \} \}/);
+  assert.match(js, /n\.inert = i !== 0;/, '넘어간 화면이 덮는 동안 신청표는 키보드로도 못 누른다');
+  assert.match(js, /\$\('slideNext'\)\.textContent = longestNext\(\);/, '아래 줄은 가장 긴 안내로 잰다');
   assert.match(js, /lines\[0\]\.trim\(\) === title\.trim\(\)/, '제목과 같은 첫 줄은 두 번 보이지 않는다');
   assert.match(js, /if \(!overflows\(col\)\) \{ page\[c\]\.push\(it\); continue; \}/, '화면에 그려 본 높이로 장을 나눈다');
   assert.match(js, /queue\.unshift\(\{ make: it\.make, lines: it\.lines\.slice\(k\), cont: true \}\)/, '한 단보다 긴 글은 이어지는 카드로');
