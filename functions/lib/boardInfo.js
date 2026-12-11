@@ -1,6 +1,6 @@
 /**
  * 사무실 대시보드(/dashboard)의 돌아가는 칸 — 다가오는 일정 다음에 5초씩 번갈아 보여 줄 것들.
- *   · 사역 현황: 이번 달 · 올해(1월부터 이번 달까지) 복음 통계 합계 — 숫자만(평택·제주 전체). 올해는 복음 도달 목표와 함께.
+ *   · 사역 현황: 지난달(보고가 다 들어온 달) · 올해(1월부터 이번 달까지) 복음 통계 합계 — 숫자만(평택·제주 전체). 올해는 복음 도달 목표와 함께.
  *   · 기도제목: 포탈 첫 화면과 같은 것(최근 1주일, 최근 10개). 익명으로 올린 것은 이름 없이.
  *   · 공지사항: 포탈 첫 화면의 이번 주 공지 중 평택(wolko)에게 보이는 것.
  * 기도제목 · 공지의 내용은 KV 에만 있고 저장소(코드)에는 들어가지 않는다.
@@ -52,7 +52,10 @@ async function monthSummary(env, request, m, month, old) {
   return agg;
 }
 
-/** 이번 달 · 올해 합계를 새로 계산한다 */
+/** 바로 앞 달 'YYYY-MM' — 1월이면 지난해 12월 */
+export const prevMonthOf = month => { const y = Number(month.slice(0, 4)), m = Number(month.slice(5)); return m > 1 ? `${y}-${String(m - 1).padStart(2, '0')}` : `${y - 1}-12`; };
+
+/** 이번 달 · 지난달 · 올해 합계를 새로 계산한다. 화면의 달 칸은 지난달(lastMonth)을 보여 준다 — 한 달 보고는 다음 달 초에 들어와 이번 달은 늘 0에 가깝다 */
 export async function computeMinistry(env, request, now = Date.now()) {
   const month = currentMonthKst(now);
   const year = month.slice(0, 4);
@@ -60,10 +63,13 @@ export async function computeMinistry(env, request, now = Date.now()) {
   const months = Array.from({ length: last }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
   const memo = await Promise.all(months.map((m, i) => monthSummary(env, request, m, month, last - 1 - i >= 2)));
   const yearTotals = mergeSummaries(memo.map(x => x.summary)).all;
+  const lastMonth = prevMonthOf(month);
+  const lastSummary = last > 1 ? memo[memo.length - 2] : await monthSummary(env, request, lastMonth, month, false);   // 1월이면 지난해 12월
   const goal = num(REACH_GOALS.mainland?.[year]) + num(REACH_GOALS.jeju?.[year]);
   return {
     month, year: Number(year),
     thisMonth: ministryNumbers(memo[memo.length - 1].summary.all),
+    lastMonth, lastMonthNums: ministryNumbers(lastSummary.summary.all),
     thisYear: ministryNumbers(yearTotals),
     goal, partial: REACH_PARTIAL_YEARS.includes(Number(year)),
   };
@@ -75,7 +81,7 @@ export async function computeMinistry(env, request, now = Date.now()) {
 export async function boardMinistry(env, request, now = Date.now(), { defer } = {}) {
   const saved = await env.CAMP_KV.get(MINISTRY_KV, 'json');
   const month = currentMonthKst(now);
-  const usable = saved && saved.data && saved.data.month === month ? saved.data : null;
+  const usable = saved && saved.data && saved.data.month === month && saved.data.lastMonthNums ? saved.data : null;   // 지난달 숫자가 없는 예전 저장값은 새로 계산
   if (usable && now - Date.parse(saved.at) < MINISTRY_FRESH_MS) return usable;
   const refresh = async () => {
     await env.CAMP_KV.put(MINISTRY_BUSY_KV, '1', { expirationTtl: MINISTRY_BUSY_SECONDS });

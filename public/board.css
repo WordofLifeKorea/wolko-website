@@ -106,7 +106,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bd-event-meta { display: flex; align-items: center; font-size: 0.85rem; opacity: 0.85; overflow: hidden; white-space: nowrap; }
 .bd-event-meta span + span { margin-left: 0.8em; }
 .bd-event-meta span:last-child { overflow: hidden; text-overflow: ellipsis; }
-.bd-cal-dot { flex: none; display: inline-block; width: 0.6em; height: 0.6em; border-radius: 50%; margin-right: 0.45em; outline: 1px solid rgba(255, 255, 255, 0.7); }
+.bd-cal-dot { flex: none; display: inline-block; width: 0.6em; height: 0.6em; border-radius: 50%; margin-right: 0.45em; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7); }   /* 테두리를 안쪽에 — 바깥 outline 은 넘침 감춤 칸(.bd-event-meta)에 잘린다 */
 .bd-events-foot { display: flex; align-items: baseline; gap: 1rem; min-width: 0; }
 .bd-events-page { flex: none; margin: 0 0 0 auto; text-align: right; font-family: var(--f-num); font-size: 0.82rem; opacity: 0.7; min-height: 1em; }
 

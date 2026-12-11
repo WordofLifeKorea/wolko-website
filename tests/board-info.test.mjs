@@ -50,10 +50,24 @@ test('사역 현황 계산: 이번 달은 이번 달 집계, 올해는 1월부�
   assert.equal(out.month, '2027-03');
   assert.equal(out.year, 2027);
   assert.equal(out.thisMonth.heard, 30);
+  assert.equal(out.lastMonth, '2027-02', '화면의 달 칸은 지난달(보고가 다 들어온 달)');
+  assert.equal(out.lastMonthNums.heard, 20);
   assert.equal(out.thisYear.heard, 60);
   assert.equal(out.thisYear.salvations, 6);
   assert.equal(out.goal, REACH_GOALS.mainland[2027] + REACH_GOALS.jeju[2027]);
   assert.equal(out.partial, false);
+});
+
+test('사역 현황: 1월에는 지난달 칸에 지난해 12월 집계', async () => {
+  const env = memoryEnv();
+  const all = { ...emptyTotals(), evangelism: 77 };
+  await env.CAMP_KV.put(AGG_KEY('2026-12'), JSON.stringify({ v: AGG_VERSION, month: '2026-12', summary: { all, mainland: all, jeju: emptyTotals(), counts: {} }, camps: [], churchEvents: [], tagBreakdown: [] }));
+  const jan = Date.parse('2027-01-10T03:00:00Z');
+  const out = await computeMinistry(env, request, jan);
+  assert.equal(out.month, '2027-01');
+  assert.equal(out.lastMonth, '2026-12');
+  assert.equal(out.lastMonthNums.heard, 77);
+  assert.equal(out.thisYear.heard, 0, '올해 합계에는 지난해 12월이 들어가지 않는다');
 });
 
 test('사역 현황은 1시간 맡겨 두고, 지나면 지난 값을 먼저 주고 뒤에서 새로 계산한다', async () => {
@@ -133,6 +147,12 @@ test('이름 용어집: 온유가 "온유함"이라는 낱말일 때는 바꾸�
 
 test('이름 용어집: 온유는 한글 민온유, 영어 Gracie', () => {
   assert.match(glossaryPairs(), /"Gracie" = "민온유"/);
+  // Staff Devo 는 「직원 경건회」가 아니라 부르는 그대로 「스태프 디보」
+  assert.match(glossaryPairs(), /"Staff Devo" = "스태프 디보"/);
+  assert.equal(applyGlossary('직원 경건회 (오전 9시)', 'ko'), '스태프 디보 (오전 9시)');
+  assert.equal(applyGlossary('Staff Devo', 'ko'), '스태프 디보');
+  assert.equal(applyGlossary('Staff Devotion at 9', 'en'), 'Staff Devo at 9');
+  assert.equal(applyGlossary('Staff Devotions', 'en'), 'Staff Devotions', '낱말이 다르면 그대로');
   assert.equal(applyGlossary('Pray for Onyu and Min Onyu', 'en'), 'Pray for Gracie and Gracie');
   assert.equal(applyGlossary('Onyumi', 'en'), 'Onyumi', '낱말 단위로만');
   assert.equal(applyGlossary('그레이시와 Gracie를 위해', 'ko'), '민온유와 민온유를 위해');
@@ -190,12 +210,13 @@ test('화면 파일: 신청표 20초 → 일정 · 사역 현황 · 기도제목
   assert.match(js, /else if \(!cancel && s\.slide && !s\.moved\) \{ if \(s\.button\) slideLang\(\); else showScreen\(0\); \}/, '넘어간 화면을 톡 누르면 신청표로, 한/영 단추면 언어만 바꾼다');
   assert.match(js, /if \(!cancel && s\.swipe && Math\.abs\(dx\) >= swipeMin\(\) && slidePages\.length && !modal\) \{ eatUntil = Date\.now\(\) \+ 500; flip\(dx < 0 \? 1 : -1\); \}/, '옆으로 밀면 다음 · 이전 화면, 민 뒤의 클릭은 버린다');
   assert.match(js, /swipeAt = lastTouch = Date\.now\(\);\s*showScreen\(\(screenIdx \+ step \+ n\) % n, PIN_MS, step\);/, '손가락으로 넘긴 화면은 20초');
-  assert.match(js, /if \(!e\.isPrimary\) \{ g = null; return; \}/, '두 손가락은 넘기기로 치지 않는다');
+  assert.match(js, /if \(!e\.isPrimary\) \{ if \(g && g\.slide\) unshield\(400\); g = null; return; \}/, '두 손가락은 넘기기로 치지 않는다');
   assert.match(js, /if \(!board \|\| \$\('board'\)\.hidden \|\| modal \|\| !\$\('setup'\)\.hidden\) \{ g = null; return; \}/, '이름 고르기 창 · 관리 화면이 열려 있으면 넘기지 않는다');
   assert.match(js, /function slideLang\(\) \{ toggleLang\(\); if \(screenIdx\) scheduleScreen\(PIN_MS\); \}/, '넘어간 화면에서도 한/영 바꾸기(바꾼 화면은 20초)');
   assert.match(js, /box\.addEventListener\('click', function \(e\) \{ if \(!\(e\.detail === 0 && e\.target\.closest && e\.target\.closest\('#slideLang'\)\)\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); \} \}, true\);/, '누른 손이 아래 단추를 누르지 않게, 한/영 단추는 키보드로만 클릭');
   assert.match(js, /if \(onSlide\) \{ box\.classList\.add\('is-shield'\); unshield\(15000\); \}/, '천천히 눌러도 손을 뗄 때까지 아래 단추를 막는다');
-  assert.match(js, /if \(s\.slide\) unshield\(400\);/);
+  assert.match(js, /if \(s\.slide\) \{ box\.classList\.add\('is-shield'\); unshield\(400\); \}/, '오래 대고 있다 떼도 다시 가린다');
+  assert.match(js, /if \(!g\) \{ if \(box\.classList\.contains\('is-shield'\)\) unshield\(400\); return; \}/, '두 손가락 터치 뒤에도 가림막이 남지 않는다');
   assert.match(js, /n\.inert = i !== 0;/, '넘어간 화면이 덮는 동안 신청표는 키보드로도 못 누른다');
   assert.match(js, /\$\('slideNext'\)\.textContent = longestNext\(\);/, '아래 줄은 가장 긴 안내로 잰다');
   assert.match(js, /lines\[0\]\.trim\(\) === title\.trim\(\)/, '제목과 같은 첫 줄은 두 번 보이지 않는다');
