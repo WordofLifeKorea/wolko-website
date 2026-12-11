@@ -4,7 +4,7 @@ subtitle: 한국의 다음 세대에게 복음을 전하고 제자를 세우는 
 issue: 굿 뉴스 · 2026년 4분기 성탄 특집
 date: 2026-12-31
 published: 2026-12-11
-pdf_url: /reports/2026_4qt_update.pdf?v=2026121103
+pdf_url: /reports/2026_4qt_update.pdf?v=2026121104
 hero: /images/reports/2026-q4/momentum-one-on-one.jpg
 hero_caption: 10월 31일 모멘텀, 한 사람과 마주 앉아 복음을 나누는 시간
 summary: 10월부터 12월까지 월코는 학교와 교회로 찾아가 복음을 전하고, 두 교회에서 4주 코어 트레이닝과 모멘텀 집회로 다음 세대를 세웠습니다. 월코의 2026년 4분기 성탄 특집 소식입니다.
