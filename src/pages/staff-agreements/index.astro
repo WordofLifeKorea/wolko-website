@@ -56,7 +56,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
   /* 읽는 칸(880px)을 화면 가운데에 — 넓은 화면에서 왼쪽으로 치우쳐 보이지 않게 */
   .sa-shell { width: min(1200px, calc(100% - 48px)); margin: 0 auto; display: grid; gap: 40px; }
   .sa-shell > * { width: 100%; max-width: 880px; min-width: 0; justify-self: center; }
-  /* 단계(1 읽기 · 2 내 정보 · 3 서명): 바깥 상자 없이 번호 + 제목 + 설명, 단계 사이는 가는 선 */
+  /* 단계(1 읽기 · 2 내 정보 및 서명): 바깥 상자 없이 번호 + 제목 + 설명, 단계 사이는 가는 선 */
   .sa-step { display: grid; gap: 16px; min-width: 0; scroll-margin-top: 96px; }
   .sa-step + .sa-step { padding-top: 36px; border-top: 1px solid var(--sa-line); }
   .sa-step-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; }
@@ -239,7 +239,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
       <div class="sa-who" data-who>
       <h3 class="sa-sub"><span class="wl-ko">내 정보</span><span class="wl-en">Your information</span></h3>
       <div class="sa-who-card">
-      {opensAt && <p class="sa-who-closed" data-who-closed hidden><span class="wl-ko"><span class="sa-ln">내 정보 입력과 서명은 <strong>{opensKo}</strong>부터 가능합니다.</span><span class="sa-ln">그 전에는 1단계의 신앙고백서와 캠프 필수 규칙을 읽을 수만 있습니다.</span></span><span class="wl-en"><span class="sa-ln">Entering your information and signing open on <strong>{opensEn}</strong>.</span><span class="sa-ln">Until then, only the Statement of Faith and the Camp Rules in step 1 can be read.</span></span></p>}
+      {opensAt && <p class="sa-who-closed" data-who-closed tabindex="-1" hidden><span class="wl-ko"><span class="sa-ln">내 정보 입력과 서명은 <strong>{opensKo}</strong>부터 가능합니다.</span><span class="sa-ln">그 전에는 1단계의 신앙고백서와 캠프 필수 규칙을 읽을 수만 있습니다.</span></span><span class="wl-en"><span class="sa-ln">Entering your information and signing open on <strong>{opensEn}</strong>.</span><span class="sa-ln">Until then, only the Statement of Faith and the Camp Rules in step 1 can be read.</span></span></p>}
       <form data-who-form novalidate>
         <fieldset class="sa-roles" aria-label="구분 / Role">
           {Object.entries(ROLE_LABEL).map(([value, label]) => (
@@ -640,7 +640,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
     else if (!STATE.info) whoForm.hidden = false;
   }
   function askWho(id) {   // 정보를 넣어야 열리는 서약서(또는 서약서 목록에서 누른 서약서): 내 정보 칸으로 안내하고, 정보를 넣으면 그 서약서를 연다
-    if (!signOpen()) { whoEl.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }   // 여는 날 전: 2단계의 날짜 안내로만 데려간다
+    if (!signOpen()) { whoEl.scrollIntoView({ block: 'start', behavior: 'smooth' }); var closedNote = whoEl.querySelector('[data-who-closed]'); if (closedNote) closedNote.focus({ preventScroll: true }); return; }   // 여는 날 전: 2단계의 날짜 안내로만 데려가고, 화면 낭독기도 그 안내를 읽도록 초점을 옮긴다
     pendingOpen = id;
     whoErr('form', T('먼저 이름과 이메일을 입력해 주세요.', 'Please enter your name and email first.'));
     whoEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -837,7 +837,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
       if (first && !whoForm.hidden) first.focus({ preventScroll: true });
     });
     Array.prototype.forEach.call(article.querySelectorAll('[data-next]'), function (btn) { btn.addEventListener('click', function (e) { var id = e.currentTarget.dataset.nextDoc; if (id) openDoc(id); }); });
-    Array.prototype.forEach.call(article.querySelectorAll('[data-back]'), function (btn) { btn.addEventListener('click', function () { var step = article.parentNode === signSlot ? needEl : (article.closest('[data-step]') || needEl); lastOpenerId = article.dataset.doc; lastOpener = step.querySelector('[data-open-doc="' + article.dataset.doc + '"]'); openDoc(null, false); step.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); });   // 닫고, 서약서가 있던 단계(1 읽기 · 3 서명)의 목록으로
+    Array.prototype.forEach.call(article.querySelectorAll('[data-back]'), function (btn) { btn.addEventListener('click', function () { var step = article.parentNode === signSlot ? needEl : (article.closest('[data-step]') || needEl); lastOpenerId = article.dataset.doc; lastOpener = step.querySelector('[data-open-doc="' + article.dataset.doc + '"]'); openDoc(null, false); step.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); });   // 닫고, 서약서가 있던 목록(1 읽기 · 2 서약서 목록)으로
   });
 
   // 목록의 항목을 누르면 그 서약서만 열리고, 같은 항목을 다시 누르면 닫힌다(이름 · 이메일을 넣기 전에는 정보 입력으로 안내)
