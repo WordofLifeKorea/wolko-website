@@ -664,3 +664,15 @@ test("서약서 페이지: 숨긴 묶음(스태프에게 '크루' 소제목)은 
   const a = page.indexOf('.sa-items li.sa-sec { display: block;'), b = page.indexOf('.sa-items li[hidden] { display: none; }');
   assert.ok(a > 0 && b > a);
 });
+
+test('서명 페이지: 신앙고백서 · 필수 규칙은 이름 · 이메일 없이 미리 읽고, 서명 칸은 정보를 넣은 뒤에만 · 아동보호 서약서는 정보를 넣어야 열린다', async () => {
+  const { PREVIEW_DOCS } = await import('../functions/lib/staffAgreements.js');
+  assert.deepEqual([...PREVIEW_DOCS].sort(), ['faith', 'rules'], '미리 읽기는 신앙고백서와 필수 규칙만');
+  assert.ok(!PREVIEW_DOCS.includes('childprotection'), '아동보호 서약서는 미리 읽기에서 뺀다');
+  const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /preview: PREVIEW_DOCS\.includes\(d\.id\)/, '페이지 데이터에 미리 읽기 표시');
+  assert.match(page, /if \(id && !STATE\.info && !\(DOCS\[id\] && DOCS\[id\]\.preview\)\) \{ pendingOpen = id;/, '정보 없이 열 수 있는 것은 미리 읽기 서약서뿐');
+  assert.match(page, /if \(!STATE\.info\) \{[^}]*form\.hidden = true;[^}]*note\.hidden = false;/, '정보 전에는 서명 칸을 숨기고 안내를 보인다');
+  assert.match(page, /data-preview-note/); assert.match(page, /data-go-who/);
+  assert.match(page, /\.sa-need\.is-locked li:not\(\[data-preview\]\) \.sa-need-btn/, '잠금 표시는 미리 읽기가 아닌 서약서에만');
+});
