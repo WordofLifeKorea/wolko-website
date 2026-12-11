@@ -401,8 +401,8 @@ test('서명 페이지: 캠프 선택(아동보호 서약서) · 다른 캠프�
   const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
   assert.match(page, /data-camp-select/); assert.match(page, /name="campId"/); assert.match(page, /function fillCampSelects\(/);
   assert.match(page, /data-again/); assert.match(page, /\?camp=|QS\.get\('camp'\)/);
-  assert.match(page, /campRenderKey/, '스크롤마다 캠프 선택칸을 다시 그리지 않는다'); assert.match(page, /data-camp-none/); assert.doesNotMatch(page, /staff_application_hidden/, '지원 목록에서 숨긴 캠프도 서약은 할 수 있다'); assert.match(page, /hashchange/); assert.match(page, /h\.focus\(\{ preventScroll: true \}\)/);
-  assert.match(page, /\.sa-need \{ scroll-margin-top: 96px; \}/);
+  assert.match(page, /campRenderKey/, '스크롤마다 캠프 선택칸을 다시 그리지 않는다'); assert.match(page, /data-camp-none/); assert.doesNotMatch(page, /staff_application_hidden/, '지원 목록에서 숨긴 캠프도 서약은 할 수 있다'); assert.match(page, /hashchange/); assert.match(page, /if \(fb && document\.activeElement !== fb\) fb\.focus\(\{ preventScroll: true \}\)/, '열고 닫을 때 카드 제목 단추에 초점');
+  assert.match(page, /\.sa-card \{ margin: 0; scroll-margin-top: 96px;/, '카드로 스크롤할 때 위쪽 메뉴에 가리지 않게');
   const fix = readFileSync(new URL('../functions/lib/agreementDocsExtra.js', import.meta.url), 'utf8');
   assert.ok(!fix.includes('어긋저는') && fix.includes('어긋나는'), '"나는"→"저는" 치환이 낱말 안(어긋나는)을 건드리지 않았다');
   const admin = readFileSync(new URL('../src/pages/portal/wolkoadmin.astro', import.meta.url), 'utf8');
@@ -676,24 +676,24 @@ test('서명 페이지: 신앙고백서 · 필수 규칙은 이름 · 이메일 
   assert.match(page, /function askWho\(id\) \{[\s\S]*?pendingOpen = id;/, '정보를 넣으면 누른 서약서를 연다');
   assert.match(page, /if \(!STATE\.info\) \{[^}]*form\.hidden = true;[^}]*note\.hidden = false;/, '정보 전에는 서명 칸을 숨기고 안내를 보인다');
   assert.match(page, /data-preview-note/); assert.match(page, /data-go-who/);
-  assert.match(page, /\.sa-need\.is-locked \.sa-need-btn/, '정보 전에는 2단계 서약서 목록 전체를 흐리게');
+  assert.match(page, /var state = n \? 'done' : \(STATE\.info \? 'todo' : \(doc\.preview \? 'read' : 'locked'\)\);/, '정보 전에는 미리 읽기 서약서만 읽기 가능, 아동보호 서약서는 잠김');
 });
 
-test('서명 페이지 흐름: 1 먼저 읽기(신앙고백서 · 필수 규칙) → 2 내 정보 입력 및 서명(위에 내 정보, 아래에 세 서약서 — 아동보호 서약서는 맨 뒤)', () => {
+test('서명 페이지 구성: 위에 서명 안내 · 내 정보 한 칸, 아래에 서약서 목록 하나(카드마다 상태 · 그 자리에서 펼침) — 같은 서약서를 두 번 보여 주지 않는다', () => {
   const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
-  const read = page.indexOf('data-step="read"'), sign = page.indexOf('data-step="sign"'), who = page.indexOf('data-who>'), need = page.indexOf('data-need data-total');
-  assert.ok(read > 0 && sign > read && who > sign && need > who, '단계 순서: 1 읽기 · 2 (내 정보 → 서약서 목록)');
-  assert.ok(!page.includes('data-step="who"') && !page.includes('3단계') && !page.includes('3 서명'), '단계는 둘');
-  assert.match(page, /needEl\.closest\('\[data-step\]'\)\.classList\.toggle\('is-done', !!\(STATE\.info && allDone\(\)\)\)/, '세 서약서를 다 쓰면 2단계가 완료로 표시된다');
-  assert.match(page, /var step = article\.parentNode === signSlot \? needEl : /, '서명 칸에서 닫으면 서약서 목록으로 돌아간다');
-  assert.match(page, /lock\.hidden = !locked \|\| !signOpen\(\)/, '여는 날 전에는 잠금 안내 대신 날짜 안내만 보인다');
+  const who = page.indexOf('<div class="sa-panel" data-who>'), need = page.indexOf('data-need data-total');
+  assert.ok(who > 0 && need > who, '순서: 안내 · 내 정보 → 서약서 목록');
+  assert.ok(!/data-step=|data-slot=|data-read-list|3단계|2단계|1단계/.test(page), '단계 번호와 두 번째 목록이 없다');
+  assert.equal((page.match(/data-open-doc=\{doc\.id\}/g) || []).length, 1, '서약서 단추는 목록 하나에만');
+  assert.match(page, /<li class="sa-card" data-need-doc=\{doc\.id\}[\s\S]*?<article class="sa-doc"[\s\S]*?<\/li>/, '서약서는 제 카드 안에서 펼쳐진다');
+  assert.match(page, /const signDocs = \[\.\.\.readDocs, \.\.\.docs\.filter\(\(d\) => !PREVIEW_DOCS\.includes\(d\.id\)\)\];/, '순서: 신앙고백서 · 필수 규칙 먼저, 아동보호 서약서는 뒤');
+  for (const label of ['읽기 가능', '서명 전', '서명 완료', '부터', '정보 입력 후']) assert.ok(page.includes(label), `상태 표시: ${label}`);
+  assert.match(page, /\.sa-card\[data-state="done"\] \.sa-badge/, '서명 완료는 채운 표시');
+  assert.match(page, /data-progress/, '정보를 넣으면 몇 개 서명했는지 보인다');
   assert.match(page, /data-who-closed tabindex="-1"/, '날짜 안내는 초점을 받을 수 있다');
-  assert.match(page, /const readDocs = docs\.filter\(\(d\) => PREVIEW_DOCS\.includes\(d\.id\)\);/, '1단계에는 미리 읽을 수 있는 서약서만');
-  assert.match(page, /const signDocs = \[\.\.\.readDocs, \.\.\.docs\.filter\(\(d\) => !PREVIEW_DOCS\.includes\(d\.id\)\)\];/, '2단계 서약서 순서: 신앙고백서 · 필수 규칙 먼저, 아동보호 서약서는 뒤');
-  assert.match(page, /data-slot="read"/); assert.match(page, /data-slot="sign"/);
-  assert.match(page, /function slotFor\(\) \{ return STATE\.info \? signSlot : readSlot; \}/, '정보 전에는 1단계 아래, 넣은 뒤에는 2단계 서약서 목록 아래에 연다');
-  assert.match(page, /if \(!STATE\.info && needEl\.contains\(b\)\) \{ askWho\(id\); return; \}/, '2단계 서약서 목록은 정보를 넣은 뒤에 열린다');
-  assert.match(page, /data-need-lock/, '2단계 서약서 잠금 안내');
+  assert.match(page, /서명은 <span class="sa-nw">\{opensKo\}부터<\/span> 가능합니다\./, '여는 날 전 첫 줄');
+  assert.match(page, /lastOpener = cardBtn\(article\.dataset\.doc\); openDoc\(null, false\);/, '목록으로 단추는 카드를 접고 그 카드 제목으로 돌아간다');
+  assert.ok(!/<h2>|<h3>[^<]*서명하기/.test(page.slice(page.indexOf('<article'), page.indexOf('</article>'))), '서약서 안 제목은 카드 제목(h3) 아래 단계(h4)');
 });
 
 test('서명은 캠프 준비 주 첫날(2027-01-04, 한국 날짜)부터: 그 전에는 서버가 403 · 화면은 읽기만 · 환경 변수로 바꿀 수 있다', async () => {
