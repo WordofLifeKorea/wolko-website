@@ -4,7 +4,7 @@ subtitle: Stories of sharing the gospel and making disciples among Korea's next 
 issue: Good News · Q4 2026 Christmas Issue
 date: 2026-12-31
 published: 2026-12-11
-pdf_url: /reports/2026_4qt_update.pdf?v=2026121105
+pdf_url: /reports/2026_4qt_update.pdf?v=2026121106
 hero: /images/reports/2026-q4/momentum-one-on-one.jpg
 hero_caption: "Momentum, October 31: sitting face to face to share the gospel"
 summary: From October to December, WOLKO went into schools and churches to share the gospel, and raised up the next generation through four weeks of Core Training and Momentum gatherings at two churches. Here is WOLKO's Q4 2026 Christmas issue.
@@ -93,6 +93,12 @@ Core Training is a four-week evangelism training held at a local church. This fa
 
 ![Preaching the Word at a Momentum gathering](/images/reports/2026-q4/momentum-message.jpg)
 ![Youth sitting together in small groups at Momentum](/images/reports/2026-q4/momentum-small-group.jpg)
+
+At the Momentum gathering at Grace Garden Church, Ha-yul heard the gospel and received Jesus. We heard that he then came to worship faithfully for four weeks and registered as a member of the church. When someone registers, the church celebrates with a dinner among friends, and they sent us a photo.
+
+![A dinner with friends celebrating a new church member](/images/reports/2026-q4/momentum-welcome-dinner.jpg)
+
+At Paengseong Baptist Church, one student eagerly reached out to seven friends to share the gospel and invite them to church. One of those friends did not receive Jesus, but by God's grace heard the gospel for the first time in 20 years.
 
 ### Korea Tourism High School Bible Club
 
