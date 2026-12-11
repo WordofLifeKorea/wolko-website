@@ -64,11 +64,11 @@ function textBy(x, field) {
   return both(o.ko || o.en, o.en || o.ko);
 }
 
-/** 원문 · 번역본 → [{ lang, title, subtitle, dateLabel, summary, blocks, translated }] (원문이 먼저) */
+/** 원문 · 번역본 → [{ lang, title, subtitle, dateLabel, summary, blocks }] (원문이 먼저) */
 export function versionsOf(issue) {
-  const orig = { lang: langOf(issue), title: issue.title, subtitle: issue.subtitle, dateLabel: issue.dateLabel, summary: issue.summary, blocks: issue.blocks || [], translated: false };
+  const orig = { lang: langOf(issue), title: issue.title, subtitle: issue.subtitle, dateLabel: issue.dateLabel, summary: issue.summary, blocks: issue.blocks || [] };
   const tr = issue.trStatus === 'ready' && issue.tr && (issue.tr.lang === 'ko' || issue.tr.lang === 'en') && issue.tr.lang !== orig.lang && (issue.tr.blocks || []).length ? issue.tr : null;
-  return tr ? [orig, { lang: tr.lang, title: tr.title || issue.title, subtitle: tr.subtitle, dateLabel: tr.dateLabel, summary: tr.summary, blocks: tr.blocks, translated: true }] : [orig];
+  return tr ? [orig, { lang: tr.lang, title: tr.title || issue.title, subtitle: tr.subtitle, dateLabel: tr.dateLabel, summary: tr.summary, blocks: tr.blocks }] : [orig];
 }
 
 function others(list, currentId, slug) {

@@ -5,15 +5,15 @@
 
   /* 언어는 사이트 머리의 한/영 토글로만 바꾼다(BaseLayout 의 toggleLang → html.lang-en).
      번역본이 있는 호는 주소에 ?lang= 을 남겨 지금 보는 언어 그대로 공유된다. */
-  function syncSwitch() {
+  function syncLangParam() {
     if (!bi) return;
     var cur = en() ? 'en' : 'ko';
     try { var u = new URL(location.href); if (u.searchParams.get('lang') !== cur) { u.searchParams.set('lang', cur); history.replaceState(history.state, '', u); } } catch (e) {}
   }
   if (bi) {
-    syncSwitch();
+    syncLangParam();
     // 머리의 사이트 한/영 토글로 바꾸면 주소도 맞춘다
-    new MutationObserver(syncSwitch).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    new MutationObserver(syncLangParam).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   }
   function toast(msg) {
     var t = document.querySelector('.nlv-toast');
