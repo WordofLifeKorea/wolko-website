@@ -690,6 +690,8 @@ test('서명 페이지 구성: 위에 서명 안내 · 내 정보 한 칸, 아�
   for (const label of ['읽기 가능', '서명 전', '서명 완료', '부터', '정보 입력 후']) assert.ok(page.includes(label), `상태 표시: ${label}`);
   assert.match(page, /\.sa-card\[data-state="done"\] \.sa-badge/, '서명 완료는 채운 표시');
   assert.match(page, /data-progress/, '정보를 넣으면 몇 개 서명했는지 보인다');
+  assert.match(page, /\.sa-btn\[hidden\] \{ display: none; \}/, '숨긴 단추(다음 서약서 · 다른 캠프)는 정말 숨는다');
+  assert.match(page, /needEl\.classList\.toggle\('is-before', !signOpen\(\)\)/, '여는 날 전에는 "내 정보를 입력한 뒤에 열립니다"를 숨긴다');
   assert.match(page, /data-who-closed tabindex="-1"/, '날짜 안내는 초점을 받을 수 있다');
   assert.match(page, /서명은 <span class="sa-nw">\{opensKo\}부터<\/span> 가능합니다\./, '여는 날 전 첫 줄');
   assert.match(page, /lastOpener = cardBtn\(article\.dataset\.doc\); openDoc\(null, false\);/, '목록으로 단추는 카드를 접고 그 카드 제목으로 돌아간다');

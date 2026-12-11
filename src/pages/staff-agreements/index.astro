@@ -93,7 +93,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
   .sa-card-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
   .sa-card-title { font-size: 16.5px; line-height: 1.45; font-weight: 800; letter-spacing: -.01em; color: var(--sa-navy); }
   .sa-card-meta { font-size: 13px; line-height: 1.6; color: var(--sa-muted); }
-  .sa-card:not([data-state="locked"]) .sa-card-lockmeta { display: none; }
+  .sa-card:not([data-state="locked"]) .sa-card-lockmeta, .sa-docs.is-before .sa-card-lockmeta { display: none; }   /* 여는 날 전에는 정보를 넣을 수 없으니 상태 표시(○월 ○일부터)만 */
   .sa-card[data-state="locked"] .sa-card-title { color: var(--sa-body); }
   /* 상태 표시: 모두 같은 높이 · 여백 · 모서리 · 글자. 색만 다르다 */
   .sa-badge { flex: none; display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border: 1px solid var(--sa-field); border-radius: var(--ws-radius-sm, 8px); background: #fff; font-size: 12.5px; font-weight: 800; color: var(--sa-muted); white-space: nowrap; }
@@ -109,7 +109,6 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
   .sa-preview strong { font-size: 16px; color: var(--sa-navy); }
   .sa-preview p { margin: 0; font-size: 14.5px; line-height: 1.8; color: var(--sa-body); }
   .sa-preview .sa-actions { width: min(420px, 100%); }
-  .sa-btn-sm { height: 36px; min-height: 36px !important; padding: 0 14px; font-size: 13.5px; }
   .sa-already { padding: 28px; display: grid; gap: 12px; justify-items: center; text-align: center; }
   .sa-already[hidden] { display: none; }
   .sa-already strong { font-size: 18px; color: var(--sa-navy); }
@@ -174,6 +173,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
   .sa-btn.ghost { background: #fff; color: var(--sa-navy); border-color: var(--sa-field); }
   .sa-btn.ghost:hover { background: var(--sa-soft); }
   .sa-btn:disabled { opacity: .55; cursor: default; }
+  .sa-btn[hidden] { display: none; }   /* display: inline-flex 가 hidden 을 이기지 않게(다음 서약서 · 다른 캠프 단추) */
   .sa-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .sa-actions .sa-btn { height: 52px; min-height: 52px !important; width: 100%; font-size: 15.5px; }
   .sa-err { margin: 6px 0 0; font-size: 13px; line-height: 1.6; color: var(--sa-error); font-weight: 600; }
@@ -245,7 +245,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
           <span class="sa-panel-label"><span class="wl-ko">내 정보</span><span class="wl-en">Signing as</span></span>
           <span class="sa-who-text" data-who-text></span>
         </div>
-        <button type="button" class="sa-btn ghost sa-btn-sm" data-who-edit><span class="wl-ko">정보 고치기</span><span class="wl-en">Change</span></button>
+        <button type="button" class="sa-btn ghost" data-who-edit style="height:36px;min-height:36px !important;padding:0 14px;font-size:13.5px"><span class="wl-ko">정보 고치기</span><span class="wl-en">Change</span></button>
       </div>
       <p class="sa-progress" data-progress hidden></p>
       <p class="sa-need-done" data-need-done hidden><span class="wl-ko">모든 서약서 작성을 마쳤습니다. 감사합니다.</span><span class="wl-en">You have completed all the agreements. Thank you!</span></p>
@@ -550,6 +550,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
       if (st) st.innerHTML = badgeHtml(state, doc, n);
     });
     applyWhoGate();
+    needEl.classList.toggle('is-before', !signOpen());
     var total = Number(needEl.dataset.total), count = Object.keys(doneIds).length, fin = !!(STATE.info && allDone());
     var prog = whoEl.querySelector('[data-progress]');
     if (prog) { prog.hidden = !STATE.info || fin; prog.innerHTML = '<span class="wl-ko">서약서 ' + total + '개 중 <strong>' + count + '개</strong> 서명 완료</span><span class="wl-en"><strong>' + count + ' of ' + total + '</strong> agreements signed</span>'; }
@@ -786,7 +787,9 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
         var d = await res.json().catch(function () { return {}; });
         if (res.status === 409 && d.field === 'duplicate') {   // 다른 기기 · 다른 탭에서 이미 서명했다 — '이미 작성하셨습니다'로 바꿔 보여 준다
           if (doc.perCamp) { (STATE.signed[doc.id] = STATE.signed[doc.id] || {})[body.campId] = { at: d.signedAt || new Date().toISOString() }; } else { STATE.signed[doc.id] = { at: d.signedAt || new Date().toISOString() }; }
-          fillCampSelects(true); renderList(); renderDocState(article); return;
+          fillCampSelects(true); renderList(); renderDocState(article);
+          var ah = q('[data-already] strong'); if (ah) { ah.setAttribute('tabindex', '-1'); ah.focus({ preventScroll: true }); }   // 사라진 제출 단추 대신 '이미 작성하셨습니다'로 초점
+          return;
         }
         if (!res.ok) { submit.disabled = false; showErr(d.field && d.field !== 'website' && d.field !== 'version' && d.field !== 'doc' ? d.field : 'form', isEn() ? (d.errorEn || d.error) : (d.error || '제출하지 못했습니다.')); return; }
         var campPick = doc.perCamp ? selectedCamp(form) : null;
