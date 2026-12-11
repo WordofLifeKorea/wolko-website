@@ -41,7 +41,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
       <span class="wl-en"><em>Agreements</em></span>
     </Fragment>
     <Fragment slot="desc">
-      <span class="wl-ko"><span class="sa-ln">캠프에서 섬기는 모든 분이 읽고 동의하며 서명하는 문서예요.</span><span class="sa-ln">폰에서는 손가락으로, 컴퓨터에서는 마우스로 서명하시면 돼요.</span></span>
+      <span class="wl-ko"><span class="sa-ln">캠프에서 섬기는 모든 분이 읽고 동의하며 서명하는 문서입니다.</span><span class="sa-ln">모바일에서는 손가락으로, 컴퓨터에서는 마우스로 서명합니다.</span></span>
       <span class="wl-en"><span class="sa-ln">Everyone who serves at camp reads, agrees to and signs these documents.</span><span class="sa-ln">Sign with your finger on a phone, or with your mouse on a computer.</span></span>
     </Fragment>
   </PageHero>
@@ -206,8 +206,8 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
       <div class="sa-step-head">
         <span class="sa-step-no" aria-hidden="true">1</span>
         <div class="sa-step-text">
-          <h2 class="sa-step-title" id="sa-read-title"><span class="sa-sr"><span class="wl-ko">1단계: </span><span class="wl-en">Step 1: </span></span><span class="wl-ko">먼저 읽어 보세요</span><span class="wl-en">Read these first</span></h2>
-          <p class="sa-step-desc"><span class="wl-ko"><span class="sa-ln">신앙고백서와 캠프 필수 규칙은 이름 · 이메일을 넣지 않아도 지금 바로 읽을 수 있어요.</span><span class="sa-ln">눌러서 펼쳐 읽어 주세요.</span></span><span class="wl-en"><span class="sa-ln">You can read the Statement of Faith and the Camp Rules right now, without entering anything.</span><span class="sa-ln">Tap one to open it.</span></span></p>
+          <h2 class="sa-step-title" id="sa-read-title"><span class="sa-sr"><span class="wl-ko">1단계: </span><span class="wl-en">Step 1: </span></span><span class="wl-ko">먼저 읽기</span><span class="wl-en">Read these first</span></h2>
+          <p class="sa-step-desc"><span class="wl-ko"><span class="sa-ln">신앙고백서와 캠프 필수 규칙은 이름 · 이메일 입력 없이 바로 읽을 수 있습니다.</span><span class="sa-ln">제목을 누르면 내용이 펼쳐집니다.</span></span><span class="wl-en"><span class="sa-ln">You can read the Statement of Faith and the Camp Rules right now, without entering anything.</span><span class="sa-ln">Tap one to open it.</span></span></p>
         </div>
       </div>
       <ul class="sa-need-list" data-read-list>
@@ -228,7 +228,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
         <span class="sa-step-no" aria-hidden="true">2</span>
         <div class="sa-step-text">
           <h2 class="sa-step-title" id="sa-who-title"><span class="sa-sr"><span class="wl-ko">2단계: </span><span class="wl-en">Step 2: </span></span><span class="wl-ko">내 정보 입력</span><span class="wl-en">Enter your information</span></h2>
-          <p class="sa-step-desc"><span class="wl-ko"><span class="sa-ln">서명하려면 구분 · 이름 · 이메일을 입력해 주세요.</span><span class="sa-ln">캠프 지원서에 적은 이메일과 같은 이메일로 써 주세요.</span></span><span class="wl-en"><span class="sa-ln">To sign, enter your role, name and email.</span><span class="sa-ln">Please use the same email as on your camp application.</span></span></p>
+          <p class="sa-step-desc"><span class="wl-ko"><span class="sa-ln">서명하려면 구분 · 이름 · 이메일을 입력해 주세요.</span><span class="sa-ln">캠프 지원서에 적은 이메일과 같은 이메일을 사용해 주세요.</span></span><span class="wl-en"><span class="sa-ln">To sign, enter your role, name and email.</span><span class="sa-ln">Please use the same email as on your camp application.</span></span></p>
         </div>
       </div>
       <div class="sa-who-card">
@@ -253,7 +253,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
         </div>
         <p class="sa-err" data-who-err="form" role="alert" hidden></p>
         <div class="sa-actions"><button type="submit" class="sa-btn" data-who-go><span class="wl-ko">확인하고 계속하기</span><span class="wl-en">Continue</span></button></div>
-        <p class="sa-note" data-crew-note style="margin:0" hidden><span class="wl-ko">크루(미성년자)는 지원서에서 보호자 동의를 따로 받아요. 신청하실 때 적은 이메일을 그대로 써 주세요.</span><span class="wl-en">Crew members (minors) also need separate guardian consent, which is collected in the application. Please use the same email you used when you applied.</span></p>
+        <p class="sa-note" data-crew-note style="margin:0" hidden><span class="wl-ko">크루(미성년자)는 지원서에서 보호자 동의를 따로 받습니다. 신청할 때 적은 이메일을 그대로 사용해 주세요.</span><span class="wl-en">Crew members (minors) also need separate guardian consent, which is collected in the application. Please use the same email you used when you applied.</span></p>
       </form>
       <div class="sa-who-summary" data-who-summary hidden>
         <span class="sa-who-text" data-who-text></span>
@@ -269,12 +269,12 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
         <span class="sa-step-no" aria-hidden="true">3</span>
         <div class="sa-step-text">
           <h2 class="sa-step-title" id="sa-sign-title"><span class="sa-sr"><span class="wl-ko">3단계: </span><span class="wl-en">Step 3: </span></span><span class="wl-ko">서약서 {docs.length}개에 서명하기</span><span class="wl-en">Sign all {docs.length} agreements</span></h2>
-          <p class="sa-step-desc"><span class="wl-ko"><span class="sa-ln">스태프와 크루로 섬기는 모든 분은 캠프 트레이닝 위크에 아래 서약서를 모두 작성합니다.</span><span class="sa-ln">하나씩 눌러 읽고 맨 아래에 서명해 주세요.</span></span><span class="wl-en"><span class="sa-ln">Everyone who serves as staff or crew completes all of the agreements below during Camp Training Week.</span><span class="sa-ln">Open each one, read it, and sign at the bottom.</span></span></p>
+          <p class="sa-step-desc"><span class="wl-ko"><span class="sa-ln">스태프와 크루로 섬기는 모든 분은 캠프 트레이닝 주에 아래 서약서를 모두 작성합니다.</span><span class="sa-ln">서약서를 하나씩 열어 읽은 뒤 맨 아래에 서명합니다.</span></span><span class="wl-en"><span class="sa-ln">Everyone who serves as staff or crew completes all of the agreements below during Camp Training Week.</span><span class="sa-ln">Open each one, read it, and sign at the bottom.</span></span></p>
         </div>
       </div>
       <p class="sa-lock" data-need-lock>
-        {opensAt && <span class="sa-ln" data-lock-date hidden><span class="wl-ko">서명은 <strong>{opensKo}</strong>부터 열려요. 그 전에는 서약서를 읽어 보실 수만 있어요.</span><span class="wl-en">Signing opens on <strong>{opensEn}</strong>. Until then you can read the agreements.</span></span>}
-        <span class="sa-ln" data-lock-info><span class="wl-ko">2단계에서 내 정보를 입력하면 서명할 수 있어요. 아동보호 서약서도 그때 열려요.</span><span class="wl-en">Enter your information in step 2 to start signing. The Child Protection agreement opens then too.</span></span>
+        {opensAt && <span class="sa-ln" data-lock-date hidden><span class="wl-ko">서명은 <strong>{opensKo}</strong>부터 가능합니다. 그 전에는 읽기만 가능합니다.</span><span class="wl-en">Signing opens on <strong>{opensEn}</strong>. Until then you can read the agreements.</span></span>}
+        <span class="sa-ln" data-lock-info><span class="wl-ko">2단계에서 내 정보를 입력하면 서명할 수 있습니다. 아동보호 서약서도 이때 열립니다.</span><span class="wl-en">Enter your information in step 2 to start signing. The Child Protection agreement opens then too.</span></span>
       </p>
       <ol class="sa-need-list">
         {signDocs.map((doc) => (
@@ -286,9 +286,9 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
           </li>
         ))}
       </ol>
-      <p class="sa-need-hint" data-need-hint hidden><span class="wl-ko">서약서를 눌러 내용을 읽고 서명해 주세요.</span><span class="wl-en">Tap an agreement to read it and sign.</span></p>
+      <p class="sa-need-hint" data-need-hint hidden><span class="wl-ko">서약서를 열어 내용을 읽고 서명해 주세요.</span><span class="wl-en">Tap an agreement to read it and sign.</span></p>
       <p class="sa-need-done" data-need-done hidden>
-        <span class="wl-ko">모든 서약서를 작성하셨어요. 감사합니다!</span>
+        <span class="wl-ko">모든 서약서 작성을 마쳤습니다. 감사합니다.</span>
         <span class="wl-en">You have completed all the agreements. Thank you!</span>
       </p>
       <div class="sa-slot" data-slot="sign" hidden>
@@ -320,17 +320,16 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
         <p class="sa-pledge"><span class="wl-ko">{sentences(doc.ko.pledge)}</span><span class="wl-en">{sentences(doc.en.pledge)}</span></p>
 
         <div class="sa-preview" data-preview-note hidden>
-          <strong><span class="wl-ko">다 읽으셨나요?</span><span class="wl-en">Finished reading?</span></strong>
-          <p><span class="wl-ko"><span class="sa-ln">서명은 캠프 트레이닝 위크{opensAt && `(${opensKo}부터)`}에 센터에서 이 페이지로 해요.</span><span class="sa-ln" data-when-open>2단계에서 내 정보를 입력하면 이 서약서에 바로 서명할 수 있어요.</span><span class="sa-ln" data-when-closed>그 전에는 읽어 보시기만 하면 돼요.</span></span><span class="wl-en"><span class="sa-ln">You will sign on this page at the center during Camp Training Week{opensAt && ` (from ${opensEn})`}.</span><span class="sa-ln" data-when-open>Enter your information in step 2 and you can sign this agreement right away.</span><span class="sa-ln" data-when-closed>Until then, please just read it.</span></span></p>
+          <p><span class="wl-ko"><span class="sa-ln">캠프 트레이닝 주에 월코 센터에서 이 페이지를 통해 서명합니다.</span><span class="sa-ln" data-when-open>2단계에서 내 정보를 입력하면 이 서약서에 서명할 수 있습니다.</span><span class="sa-ln" data-when-closed>캠프 트레이닝 주가 시작되기 전에는 읽기만 가능합니다.</span></span><span class="wl-en"><span class="sa-ln">You sign on this page at the WOLKO Center during Camp Training Week.</span><span class="sa-ln" data-when-open>Enter your information in step 2 to sign this agreement.</span><span class="sa-ln" data-when-closed>Before Camp Training Week begins, the agreements are available for reading only.</span></span></p>
           <div class="sa-actions">
-            <button type="button" class="sa-btn" data-go-who data-when-open><span class="wl-ko">내 정보 입력하고 서명하기</span><span class="wl-en">Enter my information and sign</span></button>
+            <button type="button" class="sa-btn" data-go-who data-when-open><span class="wl-ko">내 정보 입력하기</span><span class="wl-en">Enter my information and sign</span></button>
             <button type="button" class="sa-btn ghost" data-back><span class="wl-ko">닫기</span><span class="wl-en">Close</span></button>
           </div>
         </div>
 
         <div class="sa-preview" data-sign-later hidden>
-          <strong><span class="wl-ko">서명은 {opensKo}부터 열려요</span><span class="wl-en">Signing opens on {opensEn}</span></strong>
-          <p><span class="wl-ko"><span class="sa-ln">캠프 준비 주(트레이닝 위크)가 시작되는 날부터 이 페이지에서 서명할 수 있어요.</span><span class="sa-ln">그 전에는 읽어 보시기만 하면 돼요.</span></span><span class="wl-en"><span class="sa-ln">You can sign on this page from the first day of camp preparation week (Training Week).</span><span class="sa-ln">Until then, please just read it.</span></span></p>
+          <strong><span class="wl-ko">서명은 {opensKo}부터 가능합니다</span><span class="wl-en">Signing opens on {opensEn}</span></strong>
+          <p><span class="wl-ko"><span class="sa-ln">캠프 트레이닝 주에 월코 센터에서 이 페이지를 통해 서명합니다.</span><span class="sa-ln">캠프 트레이닝 주가 시작되기 전에는 읽기만 가능합니다.</span></span><span class="wl-en"><span class="sa-ln">You sign on this page at the WOLKO Center during Camp Training Week.</span><span class="sa-ln">Before Camp Training Week begins, the agreements are available for reading only.</span></span></p>
           <div class="sa-actions">
             <button type="button" class="sa-btn ghost" data-back><span class="wl-ko">서약서 목록으로</span><span class="wl-en">Back to the list</span></button>
           </div>
@@ -344,7 +343,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
               <label for={`sa-camp-${doc.id}`}><span class="wl-ko">참여하는 캠프</span><span class="wl-en">Camp you are taking part in</span><span class="sa-req" aria-hidden="true"> *</span></label>
               <select class="wl-tall" id={`sa-camp-${doc.id}`} name="campId" data-camp-select><option value=""></option></select>
               <p class="sa-note"><span class="wl-ko">이 서약서는 참여하는 캠프마다 새로 작성합니다.</span><span class="wl-en">This agreement is signed again for every camp you take part in.</span></p>
-              <p class="sa-err" data-camp-none hidden><span class="wl-ko">지금 서명할 수 있는 캠프가 없어요. 월코에 문의해 주세요.</span><span class="wl-en">There is no camp open for signing right now. Please contact WOLKO.</span></p>
+              <p class="sa-err" data-camp-none hidden><span class="wl-ko">지금 서명할 수 있는 캠프가 없습니다. 월코에 문의해 주세요.</span><span class="wl-en">There is no camp open for signing right now. Please contact WOLKO.</span></p>
               <p class="sa-err" data-camp-signed hidden><span class="wl-ko">이 캠프의 서약서는 이미 작성하셨습니다.</span><span class="wl-en">You have already signed this agreement for this camp.</span></p>
               <p class="sa-err" data-err="campId" hidden></p>
             </div>
@@ -385,7 +384,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
           <label class="sa-check">
             <input type="checkbox" name="consent">
             <span>
-              <span class="wl-ko">이름 · 이메일 · 서명 그림을 서약 확인과 보관에 쓰는 것에 동의합니다. 삭제를 요청하실 때까지 보관해요. <a href="/privacy" target="_blank" rel="noopener">개인정보처리방침</a></span>
+              <span class="wl-ko">이름 · 이메일 · 서명 그림을 서약 확인과 보관에 쓰는 것에 동의합니다. 삭제를 요청할 때까지 보관합니다. <a href="/privacy" target="_blank" rel="noopener">개인정보처리방침</a></span>
               <span class="wl-en">I agree to my name, email and signature image being used to confirm and keep this agreement. Kept until you ask us to delete it. <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></span>
             </span>
           </label>
@@ -399,7 +398,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
 
         <div class="sa-done" data-done hidden>
           <div class="sa-done-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
-          <h3 tabindex="-1" data-done-title><span class="wl-ko">서명이 완료되었어요</span><span class="wl-en">Your signature has been recorded</span></h3>
+          <h3 tabindex="-1" data-done-title><span class="wl-ko">서명이 완료되었습니다</span><span class="wl-en">Your signature has been recorded</span></h3>
           <p><span class="wl-ko">확인번호</span><span class="wl-en">Reference code</span></p>
           <span class="sa-code" data-code></span>
           <p data-signed-at></p>
@@ -500,7 +499,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
   var sentences = function (t) { return String(t || '').replace(/([.!?])[ \t]+(?=\S)/g, '$1\n'); };   // 화면과 같이 문장마다 줄바꿈
   function printCopy(doc, rec) {
     var w = window.open('', '_blank');
-    if (!w) { alert(T('팝업이 막혀 있어요. 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요.', 'Pop-ups are blocked. Please allow pop-ups for this site and try again.')); return; }
+    if (!w) { alert(T('팝업이 차단되어 있습니다. 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요.', 'Pop-ups are blocked. Please allow pop-ups for this site and try again.')); return; }
     var n0 = 0;
     var items = function (k) { n0 = 0; return doc.sections.filter(function (sec) { return !sec.roles || sec.roles.indexOf(rec.role) >= 0; }).map(function (sec) { return (sec[k] ? '<li class="sec"><span>' + esc(sec[k]) + '</span></li>' : '') + sec.items.map(function (it) { n0++; return '<li><b>' + String(n0).padStart(2, '0') + '</b><span>' + esc(sentences(it[k])) + '</span></li>'; }).join(''); }).join(''); };
     var decl = function (k) { return doc.declaration ? '<p class="pledge">' + esc(doc.declaration[k]) + '</p>' : ''; };
@@ -671,7 +670,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
     } catch (e) {
       if (seq !== lookupSeq) return false;
       STATE.signed = {};
-      whoStatus('서명 여부를 확인하지 못했어요. 그래도 서명할 수 있고, 이미 서명한 서약서라면 제출할 때 알려 드려요.', 'We could not check what you have signed. You can still sign; if you already signed, we will tell you when you submit.');
+      whoStatus('서명 여부를 확인하지 못했습니다. 서명은 그대로 진행할 수 있으며, 이미 서명한 서약서라면 제출할 때 안내합니다.', 'We could not check what you have signed. You can still sign; if you already signed, we will tell you when you submit.');
     }
     return seq === lookupSeq;
   }
@@ -791,7 +790,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
       }
       submit.disabled = true;
       var png;
-      try { png = pad.toPng(); } catch (err) { submit.disabled = false; showErr('form', T('서명 그림을 만들지 못했어요. 다시 서명해 주세요.', 'Could not prepare your signature. Please sign again.')); return; }
+      try { png = pad.toPng(); } catch (err) { submit.disabled = false; showErr('form', T('서명 이미지를 만들지 못했습니다. 다시 서명해 주세요.', 'Could not prepare your signature. Please sign again.')); return; }
       var info = STATE.info;
       var body = { doc: doc.id, version: doc.version, role: info.role, name: info.name, email: info.email, agree: true, consent: true, declared: doc.declaration ? true : undefined, campId: doc.perCamp ? val('campId') : undefined, signature: png, lang: isEn() ? 'en' : 'ko', website: val('website') };
       try {
@@ -801,7 +800,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
           if (doc.perCamp) { (STATE.signed[doc.id] = STATE.signed[doc.id] || {})[body.campId] = { at: d.signedAt || new Date().toISOString() }; } else { STATE.signed[doc.id] = { at: d.signedAt || new Date().toISOString() }; }
           fillCampSelects(true); renderList(); renderDocState(article); return;
         }
-        if (!res.ok) { submit.disabled = false; showErr(d.field && d.field !== 'website' && d.field !== 'version' && d.field !== 'doc' ? d.field : 'form', isEn() ? (d.errorEn || d.error) : (d.error || '제출하지 못했어요.')); return; }
+        if (!res.ok) { submit.disabled = false; showErr(d.field && d.field !== 'website' && d.field !== 'version' && d.field !== 'doc' ? d.field : 'form', isEn() ? (d.errorEn || d.error) : (d.error || '제출하지 못했습니다.')); return; }
         var campPick = doc.perCamp ? selectedCamp(form) : null;
         if (doc.perCamp) { (STATE.signed[doc.id] = STATE.signed[doc.id] || {})[body.campId] = { at: d.signedAt }; } else { STATE.signed[doc.id] = { at: d.signedAt }; }
         fillCampSelects(true); renderList();
