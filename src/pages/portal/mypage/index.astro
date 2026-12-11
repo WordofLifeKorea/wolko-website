@@ -200,7 +200,7 @@ const team = (await getCollection('team'))
     const langLink = (u, l) => u + '?lang=' + l;
     /** 이 호가 어떤 언어로 있는지 — 원문 언어와 번역 상태를 분명히 적는다 */
     function langLabel(x) {
-      if (x.status !== 'ready') return '';
+      if (x.status !== 'ready' || (!x.lang && !hasTr(x))) return '';
       const orig = t(x.lang === 'en' ? 'lEn' : 'lKo');
       if (hasTr(x)) return t('lBoth');
       if (x.trStatus === 'translating') return `${orig} · ${t('trBusy')}`;

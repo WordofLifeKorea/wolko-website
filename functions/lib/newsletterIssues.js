@@ -64,7 +64,8 @@ export function summaryOf(issue) {
   const { id, slug, title, subtitle, summary, dateLabel, createdAt, updatedAt, status, srcType, original, originalName, cover, aiFailed, lang, tr, trStatus, trAt } = issue;
   return {
     id, slug, title, subtitle, summary, dateLabel, createdAt, updatedAt, status, srcType, original, originalName, cover, aiFailed: !!aiFailed,
-    lang: lang === 'en' ? 'en' : 'ko', trStatus: trStatus || '', trAt: trAt || '',
+    // 예전 호에는 lang 이 없다 — 모르면 비워 두고 언어 표시를 하지 않는다
+    lang: lang === 'en' || lang === 'ko' ? lang : '', trStatus: trStatus || '', trAt: trAt || '',
     // 번역본 제목 · 요약만 목록에 둔다 (목록 · 지난 뉴스레터 카드가 언어마다 제목을 보여 준다)
     tr: trStatus === 'ready' && tr && tr.lang ? { lang: tr.lang, title: tr.title || '', summary: tr.summary || '', dateLabel: tr.dateLabel || '' } : null,
   };

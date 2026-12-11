@@ -108,7 +108,7 @@ export async function onRequestPost(context, fetchImpl = fetch) {
   if (!issue) return err('뉴스레터를 찾지 못했어요.', 404);
   const translateOnly = b?.action === 'translate';
   // 번역 중에는 다시 바꾸기 · 번역하기를 받지 않는다 (끝난 번역이 새 글을 덮지 않게)
-  if (effectiveTrStatus(issue) === 'translating') return err('지금 번역하고 있어요. 1~2분 뒤 다시 해 주세요.', 409);
+  if (effectiveTrStatus(issue) === 'translating') return err('지금 번역하고 있어요. 잠시 뒤 목록을 새로 보고 다시 해 주세요.', 409);
   let job;
   if (translateOnly) {
     if (effectiveStatus(issue) !== 'ready' || !(issue.blocks || []).length) return err('웹페이지로 바뀐 뉴스레터만 번역할 수 있어요.', 409);

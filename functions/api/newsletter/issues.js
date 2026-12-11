@@ -36,7 +36,7 @@ export async function onRequestGet({ env, request }) {
       .map(({ id, slug: sl, title, subtitle, summary, dateLabel, createdAt, cover, url, srcType, original, lang, tr, trStatus }) => ({
         id, slug: sl, title, subtitle, summary, dateLabel, createdAt, cover, url, srcType, original,
         // 언어마다 제목을 보여 주도록: 원문 언어와 번역본(있으면) 제목 · 요약
-        lang: lang === 'en' ? 'en' : 'ko', tr: trStatus === 'ready' && tr && tr.lang ? { lang: tr.lang, title: tr.title, summary: tr.summary, dateLabel: tr.dateLabel } : null,
+        lang: lang === 'en' || lang === 'ko' ? lang : '', tr: trStatus === 'ready' && tr && tr.lang ? { lang: tr.lang, title: tr.title, summary: tr.summary, dateLabel: tr.dateLabel } : null,
       }));
     return Response.json({ issues }, { headers: { 'Cache-Control': 'public, max-age=60', 'Content-Type': 'application/json' } });
   }

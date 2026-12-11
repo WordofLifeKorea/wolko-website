@@ -35,9 +35,10 @@ export async function page(env, request, view) {
     .on('meta[property="og:url"]', setContent(url.origin + url.pathname + (view.langParam ? `?lang=${view.lang}` : '')))
     .on('link[rel="canonical"]', { element(el) { el.setAttribute('href', url.origin + url.pathname + (view.langParam ? `?lang=${view.lang}` : '')); } })
     .on('#nlv-root', { element(el) { el.setInnerContent(view.html, { html: true }); } });
-  // 공유 링크의 언어(?lang=en)로 열면 문서 언어도 처음부터 그 언어로 (사이트 스크립트가 화면도 그 언어로 맞춘다)
-  if (view.lang) rw.on('html', { element(el) { el.setAttribute('lang', view.lang); } })
-    .on('meta[property="og:locale"]', setContent(view.lang === 'en' ? 'en_US' : 'ko_KR'));
+  // 링크 미리보기 언어는 보여 줄 글의 언어로. 문서 언어(html lang)는 공유 링크의 언어(?lang)로 열 때만 바꾼다
+  // (그 밖에는 방문자가 고른 사이트 언어를 사이트 스크립트가 맞춘다)
+  if (view.lang) rw.on('meta[property="og:locale"]', setContent(view.lang === 'en' ? 'en_US' : 'ko_KR'));
+  if (view.langParam) rw.on('html', { element(el) { el.setAttribute('lang', view.lang); } });
   if (view.image) rw.on('meta[property="og:image"]', setContent(abs(view.image)))
     .on('meta[property="og:image:width"]', { element(el) { el.remove(); } })
     .on('meta[property="og:image:height"]', { element(el) { el.remove(); } });

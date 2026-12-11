@@ -66,7 +66,7 @@ function textBy(x, field) {
 }
 /** 이 호가 어떤 언어로 있는지 (예: "한국어 · English") */
 function langsLabel(x) {
-  return trOf(x) ? `${LANG_NAME.ko} · ${LANG_NAME.en}` : LANG_NAME[langOf(x)];
+  return trOf(x) ? `${LANG_NAME.ko} · ${LANG_NAME.en}` : (LANG_NAME[x.lang] || '');
 }
 
 /** 원문 · 번역본 → [{ lang, title, subtitle, dateLabel, summary, blocks, translated }] (원문이 먼저) */
@@ -87,7 +87,7 @@ function others(list, currentId, slug) {
 function listItem(x, slug) {
   const thumb = local(x.cover) ? `<img src="${esc(x.cover)}" alt="" loading="lazy" decoding="async">` : '<span class="nlv-thumb-empty" aria-hidden="true"></span>';
   return `<li><a class="nlv-item" href="${esc(viewPath(slug, x.id))}"><span class="nlv-thumb">${thumb}</span><span class="nlv-item-text">
-    <span class="nlv-item-date">${x.dateLabel ? textBy(x, 'dateLabel') : whenBoth(x.createdAt)}${effectiveStatus(x) === 'ready' ? `<span class="nlv-item-lang">${esc(langsLabel(x))}</span>` : ''}</span>
+    <span class="nlv-item-date">${x.dateLabel ? textBy(x, 'dateLabel') : whenBoth(x.createdAt)}${effectiveStatus(x) === 'ready' && langsLabel(x) ? `<span class="nlv-item-lang">${esc(langsLabel(x))}</span>` : ''}</span>
     <span class="nlv-item-title">${textBy(x, 'title')}</span>${x.summary ? `<span class="nlv-item-sum">${textBy(x, 'summary')}</span>` : ''}</span></a></li>`;
 }
 
