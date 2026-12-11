@@ -4,7 +4,7 @@ subtitle: Stories of sharing the gospel and making disciples among Korea's next 
 issue: Good News · Q4 2026 Christmas Issue
 date: 2026-12-31
 published: 2026-12-11
-pdf_url: /reports/2026_4qt_update.pdf?v=2026121104
+pdf_url: /reports/2026_4qt_update.pdf?v=2026121105
 hero: /images/reports/2026-q4/momentum-one-on-one.jpg
 hero_caption: "Momentum, October 31: sitting face to face to share the gospel"
 summary: From October to December, WOLKO went into schools and churches to share the gospel, and raised up the next generation through four weeks of Core Training and Momentum gatherings at two churches. Here is WOLKO's Q4 2026 Christmas issue.
@@ -137,10 +137,12 @@ A short introduction to how WOLKO serves Korea's next generation.
 ## How We'll Serve This Winter (2027)
 
 - **January 4–8** Staff camp training (WOLKO Center, Pyeongtaek)
+- **January 9** One-day Core Training for teachers at Grace Garden Church
 - **January 11–16** Winter WOLKO English Camp (6 days, 50 campers)
 - **January 19–22** Church elementary English camp
 - **January 28–30** Winter joint camp
 - **February 2–5** Urihakgyo camp
+- **February 14–19** Sungmin Church youth short-term mission trip to the Philippines with WOLKO
 
 ![Students raising their hands in worship at the one-day camp](/images/reports/2026-q4/one-day-camp-worship.jpg)
 
