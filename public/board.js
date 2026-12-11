@@ -324,7 +324,8 @@
   // 위아래 여백: 줄이 적어 자리가 남으면 넉넉하게, 줄이 많아 표가 밀릴 것 같으면(아침까지 열린 주 등) 여백을 줄여 한 화면에 담는다.
   // 한 번 줄이면 화면 크기가 바뀔 때까지 그대로 둔다 — 주를 바꾸거나 신청이 늘고 줄 때마다 머리줄 · 아랫줄이 위아래로 뛰지 않게.
   // fresh(화면 크기가 바뀜)일 때만 처음부터 다시 정한다. 미는 도중에는 바꾸지 않는다.
-  function refit() { if (board) { renderPanel(true); fitRoom(true); } if (modal) fitButtons($('modal')); if (!$('setup').hidden) fitButtons($('setup')); }
+  function refit() { if (board) { panelSig = ''; renderPanel(true);   // 글꼴 · 크기가 바뀌면 기도제목 줄 나누기를 다시 잰다
+    fitRoom(true); } if (modal) fitButtons($('modal')); if (!$('setup').hidden) fitButtons($('setup')); }
   function fitRoom(fresh) {
     var grid = $('grid'), sheet = grid.closest('.bd-sheet');
     fitDays(grid);
@@ -445,16 +446,16 @@
     if (!events || !events.length) out.push({ kind: 'events', items: null, n: 0 });
     else for (var i = 0; i < events.length; i += per) out.push({ kind: 'events', items: events.slice(i, i + per), n: i / per });
     if (info.ministry) { out.push({ kind: 'month', n: 0 }); out.push({ kind: 'year', n: 0 }); }
-    // 기도제목 · 공지는 한 장에 하나씩(둘을 넣으면 긴 글에서 아래 것이 잘린다). 줄이 많은 글(모임 기도제목 목록 등)은 몇 줄씩 나눠 여러 장으로
-    var room = per >= 4 ? 5 : per === 3 ? 3 : 2;
+    // 기도제목 · 공지는 한 장에 하나씩(둘을 넣으면 긴 글에서 아래 것이 잘린다).
+    // 줄이 많은 글(모임 기도제목 목록 등)은 화면에 실제로 그려 보며 나눈다 — 넓으면 왼쪽 · 오른쪽 2단을 채우고, 그래도 남으면 다음 장으로
+    var body = $('panelBody');
     ['prayers', 'notices'].forEach(function (kind) {
       (info[kind] || []).forEach(function (item, j) {
-        var post = postOf(item, kind), parts = [];
-        for (var c = 0; c < post.lines.length; c += room) parts.push(post.lines.slice(c, c + room));
-        if (!parts.length) parts.push([]);
-        parts.forEach(function (lines, c) { out.push({ kind: kind, items: [item], post: post, lines: lines, part: c, parts: parts.length, n: j + ':' + c }); });
+        var post = postOf(item, kind), split = splitPost(body, kind, item, post);
+        split.pages.forEach(function (cols, c) { out.push({ kind: kind, items: [item], post: post, cols: cols, clamp: split.clamp, scale: split.scale, part: c, parts: split.pages.length, n: j + ':' + c }); });
       });
     });
+    body.textContent = '';
     return out;
   }
   /** 제목과 내용 줄 — 내용의 첫 줄이 제목과 같으면(제목 없이 올린 옛 기도제목) 빼고, 빈 줄은 뺀다 */
@@ -469,7 +470,7 @@
   function renderPanel(reset) {
     var body = $('panelBody'), card = $('events'), per = perPage();
     // 15초마다 다시 받아도 내용이 그대로면 건드리지 않는다 — 넘기던 장이 처음으로 돌아가거나 깜빡이지 않게
-    var sig = lang + '|' + (board ? board.today : '') + '|' + per + '|' + JSON.stringify(board ? [board.events || null, board.info || null] : null);
+    var sig = lang + '|' + (board ? board.today : '') + '|' + per + '|' + body.clientWidth + 'x' + body.clientHeight + '|' + JSON.stringify(board ? [board.events || null, board.info || null] : null);
     if (reset && sig === panelSig && body.firstChild) return;
     var was = panelPages[panelIdx];
     panelSig = sig;
@@ -477,8 +478,19 @@
     panelPages = buildPanelPages(per);
     // 내용이 바뀌어도 보던 장(같은 종류의 같은 번째)에 머문다 — 없으면 처음부터
     panelIdx = 0;
-    if (was) for (var i = 0; i < panelPages.length; i++) if (panelPages[i].kind === was.kind && panelPages[i].n === was.n) { panelIdx = i; break; }
+    if (was) panelIdx = samePage(was);
     paintPanel();
+  }
+  /** 다시 나눈 뒤 보던 장 찾기 — 같은 종류 · 같은 번째. 언어를 바꿔 장 수가 줄었으면 같은 글의 마지막 장, 그것도 없으면 처음 */
+  function samePage(was) {
+    var best = 0, item = was.items && was.items[0] && was.items[0].id;
+    for (var i = 0; i < panelPages.length; i++) {
+      var p = panelPages[i];
+      if (p.kind !== was.kind) continue;
+      if (p.n === was.n) return i;
+      if (item && p.items && p.items[0] && p.items[0].id === item && p.part <= was.part) best = i;
+    }
+    return best;
   }
   function paintPanel() {
     clearTimeout(panelTimer);
@@ -555,12 +567,14 @@
     return kind === 'year' && m.partial ? t('partial', m.year) : kind === 'month' ? t('monthNote') : '';
   }
   /** 기도제목 · 공지 한 장 — 제목(나눈 글이면 「(2/3)」), 내용 몇 줄, 아래에 이름 또는 고정 · 마감일 */
-  function paintPost(body, page) {
-    var it = page.items[0], kind = page.kind, post = page.post;
-    var list = el('ul', 'bd-posts'), li = el('li', 'bd-post');
-    var title = post.title + (page.parts > 1 ? ' (' + (page.part + 1) + '/' + page.parts + ')' : '');
-    if (title) li.appendChild(el('strong', 'bd-post-title', title));
-    if (page.lines.length) li.appendChild(el('p', 'bd-post-text', page.lines.join('\n')));
+  /** 기도제목 · 공지 한 장의 틀 — 제목, 줄 목록(1단 또는 2단), 아래에 이름(또는 고정 · 마감일). 나누어 볼 때와 그릴 때 같은 틀을 쓴다 */
+  function postNode(kind, it, title, ncol, scale) {
+    var list = el('ul', 'bd-posts'), li = el('li', 'bd-post'), cols = [];
+    li.appendChild(el('strong', 'bd-post-title', title));
+    var wrap = el('div', 'bd-post-body' + (ncol > 1 ? ' is-two' : ''));
+    if (scale && scale !== 1) wrap.style.setProperty('--scale', scale);
+    for (var c = 0; c < ncol; c++) { var ul = el('ul', 'bd-lines'); wrap.appendChild(ul); cols.push(ul); }
+    li.appendChild(wrap);
     var meta = [];
     if (kind === 'prayers') meta.push(it.name ? (lang === 'en' && it.nameEn ? it.nameEn : it.name) : t('anon'));
     else {
@@ -569,7 +583,64 @@
     }
     if (meta.length) { var mm = el('span', 'bd-post-meta'); meta.forEach(function (x) { mm.appendChild(el('span', '', x)); }); li.appendChild(mm); }
     list.appendChild(li);
-    body.appendChild(list);
+    return { list: list, cols: cols };
+  }
+  /** 줄을 장 · 단으로 나눈다 — 칸에 한 줄씩 넣어 보고 넘치면 다음 단, 단이 다 차면 다음 장.
+   *  한 장에 다 들어가는 배치를 차례로 찾는다: 1단 → (기도제목 세 줄 이상) 2단 → 2단 글씨 조금 작게(0.9 · 0.82배).
+   *  2단은 한 단에 글자가 11자 이상 들어갈 때만. 어느 것도 한 장에 안 되면 장 수가 가장 적은 배치(같으면 글씨가 큰 쪽, 1단과 같으면 2단).
+   *  한 줄이 칸보다 길면 그 줄만 칸 높이에서 자른다(clamp) */
+  function splitPost(body, kind, it, post) {
+    var lines = post.lines;
+    if (!lines.length) return { pages: [[[]]], clamp: 0, scale: 1 };
+    var tries = [[1, 1]];
+    if (kind === 'prayers' && lines.length >= 3) tries.push([2, 1], [2, 0.9], [2, 0.82]);
+    var best = null;
+    for (var k = 0; k < tries.length; k++) {
+      var got = measurePost(body, kind, it, post, tries[k][0], tries[k][1]);
+      if (!got) continue;
+      // 장 수가 같으면 1단보다 2단(글씨 그대로)을 — 목록은 2단으로 보기로 했다
+      if (!best || got.pages.length < best.pages.length || (got.pages.length === best.pages.length && best.pages[0].length === 1 && got.scale === 1)) best = got;
+      if (got.pages.length === 1) break;
+    }
+    body.textContent = '';
+    return best || { pages: [[lines]], clamp: 0, scale: 1 };   // 아직 그려지지 않은 화면 — 한 장에 다 넣는다(크기가 잡히면 다시 나눈다)
+  }
+  function measurePost(body, kind, it, post, ncol, scale) {
+    var lines = post.lines;
+    body.textContent = '';
+    var probe = postNode(kind, it, post.title, ncol, scale), cols = probe.cols;
+    body.appendChild(probe.list);
+    var room = cols[0].clientHeight, cs = getComputedStyle(cols[0]), fs = parseFloat(cs.fontSize) || 16, lh = parseFloat(cs.lineHeight) || fs * 1.45;
+    if (!room) return null;
+    if (ncol > 1 && cols[0].clientWidth < 11 * fs) return null;   // 단이 너무 좁다(휴대폰 등)
+    var clamp = Math.max(1, Math.floor(room / lh)), pages = [], i = 0;
+    cols.forEach(function (ul) { ul.style.setProperty('--lines', clamp); });
+    while (i < lines.length) {
+      var page = [];
+      for (var c = 0; c < ncol; c++) {
+        var ul = cols[c], col = [];
+        ul.textContent = '';
+        while (i < lines.length) {
+          var li = el('li', '', lines[i]);
+          ul.appendChild(li);
+          if (col.length && ul.scrollHeight > ul.clientHeight + 1) { ul.removeChild(li); break; }
+          col.push(lines[i]); i++;
+        }
+        page.push(col);   // 마지막 장의 빈 단도 그대로 둔다 — 장마다 2단 모양이 같게
+      }
+      pages.push(page);
+    }
+    return { pages: pages, clamp: clamp, scale: scale };
+  }
+  function paintPost(body, page) {
+    var title = page.post.title + (page.parts > 1 ? ' (' + (page.part + 1) + '/' + page.parts + ')' : '');
+    var node = postNode(page.kind, page.items[0], title, page.cols.length, page.scale);
+    page.cols.forEach(function (lines, c) {
+      var ul = node.cols[c];
+      if (page.clamp) ul.style.setProperty('--lines', page.clamp);
+      lines.forEach(function (l) { ul.appendChild(el('li', '', l)); });
+    });
+    body.appendChild(node.list);
   }
 
   /* ── 아래 줄: 동기화 상태 ── */
@@ -716,8 +787,8 @@
           { id: 'p1', title: '겨울 캠프를 위해', text: '캠퍼들이 말씀 앞에 마음을 열고, 스태프들이 끝까지 건강하게 섬길 수 있도록', name: '김하늘', tr: { lang: 'en', title: 'For the winter camps', text: 'That campers open their hearts to the Word, and staff serve in good health to the end' } },
           { id: 'p2', title: '새 학기 학교 사역', text: '내년 봄에 새로 문을 여는 학교 성경 클럽 세 곳을 위해', name: '', tr: { lang: 'en', title: 'School ministry next term', text: 'For the three new school Bible clubs opening next spring' } },
           { id: 'p3', title: '가족의 회복', text: '어머니의 수술이 잘 끝나고 빨리 회복하시도록', name: 'Grace Lee' },
-          { id: 'p4', title: '12월 9일 스태프 모임 기도제목', text: '- 겨울 캠프 등록과 스태프 모집\n- 새로 오는 캠프 크루들의 건강과 안전\n- 제주 센터 공사가 일정대로 끝나도록\n- 성경 학교 학생들의 진로\n- 지역 교회 클럽 리더 훈련\n- 선교사 가정들의 비자 갱신\n- 연말 후원자 감사 모임\n- 내년 사역 계획 회의', name: '스태프 모임', nameEn: 'Staff meeting',
-            tr: { lang: 'en', title: 'Staff meeting prayer requests · Dec 9', text: '- Winter camp registration and staff recruiting\n- Health and safety of the new camp crew\n- Jeju center construction finishing on schedule\n- Bible Institute students’ next steps\n- Club leader training for local churches\n- Visa renewals for missionary families\n- Year-end supporter thank-you gathering\n- Ministry planning meeting for next year' } },
+          { id: 'p4', title: '12월 9일 스태프 모임 기도제목', text: '- 겨울 캠프 등록과 스태프 모집\n- 새로 오는 캠프 크루들의 건강과 안전\n- 제주 센터 공사가 일정대로 끝나도록\n- 성경 학교 학생들의 진로\n- 지역 교회 클럽 리더 훈련\n- 새해 사역을 위한 스태프 수련회\n- 연말 후원자 감사 모임\n- 내년 사역 계획 회의', name: '스태프 모임', nameEn: 'Staff meeting',
+            tr: { lang: 'en', title: 'Staff meeting prayer requests · Dec 9', text: '- Winter camp registration and staff recruiting\n- Health and safety of the new camp crew\n- Jeju center construction finishing on schedule\n- Bible Institute students’ next steps\n- Club leader training for local churches\n- Staff retreat to prepare for the new year\n- Year-end supporter thank-you gathering\n- Ministry planning meeting for next year' } },
         ],
         notices: [
           { id: 'n1', title: '센터 대청소', body: '토요일 오전 10시부터 1층 강당과 식당을 함께 청소합니다. 편한 복장으로 와 주세요.', dueDate: addDays(today, 3), pinned: true, tr: { lang: 'en', title: 'Center cleaning day', text: 'Saturday from 10 AM we clean the main hall and dining room together. Please wear comfortable clothes.' } },

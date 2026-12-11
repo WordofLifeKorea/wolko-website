@@ -9,7 +9,7 @@
  * 저장값을 대시보드가 낡은 값으로 다시 채우지 않게. 여러 화면이 동시에 계산하지 않도록 board:ministry:busy 표시(2분)를 둔다.
  */
 import { aggregateOf } from './gospelAggregate.js';
-import { currentMonthKst, mergeSummaries } from './gospelStats.js';
+import { AGG_VERSION, currentMonthKst, mergeSummaries } from './gospelStats.js';
 import { REACH_GOALS, REACH_PARTIAL_YEARS, reachOf } from './gospelGoals.js';
 import { noticesForCampus, noticesForWeek, readNotices } from './portalDashboard.js';
 import { currentWeekStart } from './carDrive.js';
@@ -21,6 +21,9 @@ export const MINISTRY_FRESH_MS = 60 * 60000;
 export const MINISTRY_BUSY_KV = 'board:ministry:busy';
 export const MINISTRY_BUSY_SECONDS = 120;
 export const BOARD_NOTICES = 8;
+// 두 달 이상 지난 달의 합계는 대시보드만의 칸에 6시간 맡겨 둔다(포털의 gospel:agg 는 건드리지 않는다) — 한 시간마다 1월부터 다시 계산하지 않게
+export const BOARD_AGG_KV = month => `board:agg:${month}`;
+export const BOARD_AGG_SECONDS = 6 * 3600;
 
 const num = v => Number(v) || 0;
 
@@ -37,13 +40,25 @@ export function ministryNumbers(totals) {
   };
 }
 
+/** 한 달의 합계 — 포털이 저장해 둔 값이 있으면 그것을(aggregateOf), 없으면 새로 계산한다(저장은 하지 않는다).
+ *  지난 지 두 달이 넘은 달(old)은 대시보드 칸(board:agg:<달>)에 6시간 맡겨 두고 쓴다 */
+async function monthSummary(env, request, m, month, old) {
+  if (old) {
+    const kept = await env.CAMP_KV.get(BOARD_AGG_KV(m), 'json').catch(() => null);
+    if (kept && kept.v === AGG_VERSION && kept.summary) return kept;
+  }
+  const agg = await aggregateOf(env, request, m, month, { store: false });
+  if (old) await env.CAMP_KV.put(BOARD_AGG_KV(m), JSON.stringify({ v: AGG_VERSION, summary: agg.summary }), { expirationTtl: BOARD_AGG_SECONDS }).catch(() => {});
+  return agg;
+}
+
 /** 이번 달 · 올해 합계를 새로 계산한다 */
 export async function computeMinistry(env, request, now = Date.now()) {
   const month = currentMonthKst(now);
   const year = month.slice(0, 4);
   const last = Number(month.slice(5));
   const months = Array.from({ length: last }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
-  const memo = await Promise.all(months.map(m => aggregateOf(env, request, m, month, { store: false })));
+  const memo = await Promise.all(months.map((m, i) => monthSummary(env, request, m, month, last - 1 - i >= 2)));
   const yearTotals = mergeSummaries(memo.map(x => x.summary)).all;
   const goal = num(REACH_GOALS.mainland?.[year]) + num(REACH_GOALS.jeju?.[year]);
   return {

@@ -22,7 +22,7 @@ const TIMEOUT_MS = 12000;
  *  hint: 번역 지시문에 덧붙이는 설명 */
 export const NAME_GLOSSARY = [
   { en: 'Mrs. Han', ko: '한권사님', koAlso: ['한 여사님', '한여사님', '한 부인', '한 사모님', '한 권사님', 'Mrs. 한'] },
-  { en: 'Gracie', ko: '민온유', koAlso: ['그레이시'], enAlso: ['Min Onyu', 'Onyu Min', 'Min On-yu', 'On-yu Min', 'On-yu', 'Onyu', 'Onyou'], hint: 'a girl\'s name; Korean text may call her just "온유"' },
+  { en: 'Gracie', ko: '민온유', koAlso: ['그레이시'], enAlso: ['Min Onyu', 'Onyu Min', 'Min On-yu', 'On-yu Min', 'On-yu', 'Onyu', 'Onyou'], hint: 'a girl\'s name. "온유" alone is her name only when it clearly names a person (온유가, 온유를 위해, 온유 자매); otherwise 온유 is the ordinary word for gentleness or meekness (온유한 자) and must be translated as such' },
 ];
 /** 번역 지시문에 넣는 용어집 — "Mrs. Han" = "한권사님", "Gracie" = "민온유" (설명) */
 export const glossaryPairs = () => NAME_GLOSSARY.map(g => `"${g.en}" = "${g.ko}"${g.hint ? ` (${g.hint})` : ''}`).join(', ');

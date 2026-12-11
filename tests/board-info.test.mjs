@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { MINISTRY_BUSY_KV, MINISTRY_KV, boardMinistry, boardNotices, boardPrayers, computeMinistry, ministryNumbers } from '../functions/lib/boardInfo.js';
+import { BOARD_AGG_KV, MINISTRY_BUSY_KV, MINISTRY_KV, boardMinistry, boardNotices, boardPrayers, computeMinistry, ministryNumbers } from '../functions/lib/boardInfo.js';
 import { AGG_KEY, AGG_VERSION, currentMonthKst, emptyTotals } from '../functions/lib/gospelStats.js';
 import { applyGlossary, glossaryPairs } from '../functions/lib/prayerTranslate.js';
 import { REACH_GOALS } from '../functions/lib/gospelGoals.js';
@@ -70,7 +70,8 @@ test('사역 현황은 1시간 맡겨 두고, 지나면 지난 값을 먼저 주
   assert.equal(stale.thisYear.heard, 3, '지난 값을 먼저 준다');
   assert.equal(later.length, 1);
   await Promise.all(later);
-  assert.equal((await boardMinistry(env, request, NOW + 62 * 60000)).thisYear.heard, 6, '뒤에서 새로 계산한 값');
+  // 2월 · 3월은 새로 읽고(2+2), 두 달 넘게 지난 1월은 대시보드 칸에 6시간 맡겨 둔 값(1)
+  assert.equal((await boardMinistry(env, request, NOW + 62 * 60000)).thisYear.heard, 5, '뒤에서 새로 계산한 값');
 });
 
 test('사역 현황: 다른 화면이 계산하는 중(busy)이면 또 계산하지 않는다', async () => {
@@ -111,6 +112,23 @@ test('사역 현황 계산은 포탈의 달별 집계 저장값을 새로 쓰지
   const env = memoryEnv();
   await computeMinistry(env, request, NOW);
   assert.ok(![...env.values.keys()].some(k => k.startsWith('gospel:agg:')));
+});
+
+test('사역 현황: 두 달 넘게 지난 달만 대시보드 칸에 맡겨 두고 다음 계산에 쓴다', async () => {
+  const env = memoryEnv();
+  await seedMonths(env, m => ({ evangelism: m * 10 }));
+  await computeMinistry(env, request, NOW);   // 3월 — 1월만 지난 지 두 달
+  assert.ok(env.values.has(BOARD_AGG_KV('2027-01')));
+  assert.ok(!env.values.has(BOARD_AGG_KV('2027-02')) && !env.values.has(BOARD_AGG_KV('2027-03')), '이번 달 · 지난달은 늘 새로');
+  env.values.delete(AGG_KEY('2027-01'));   // 포털 저장값이 없어져도 맡겨 둔 값으로
+  const again = await computeMinistry(env, request, NOW);
+  assert.equal(again.thisYear.heard, 60);
+});
+
+test('이름 용어집: 온유가 "온유함"이라는 낱말일 때는 바꾸지 않는다', () => {
+  assert.match(glossaryPairs(), /gentleness or meekness/);
+  assert.equal(applyGlossary('온유한 자는 복이 있나니', 'ko'), '온유한 자는 복이 있나니');
+  assert.equal(applyGlossary('Blessed are the meek (온유한 자)', 'en'), 'Blessed are the meek (온유한 자)');
 });
 
 test('이름 용어집: 온유는 한글 민온유, 영어 Gracie', () => {
@@ -169,6 +187,10 @@ test('화면 파일: 돌아가는 칸은 5초마다 넘기고, 한 장에 기도
   assert.match(js, /function stopBoard\(\) \{[^}]*clearTimeout\(panelTimer\)/, '끄거나 열쇠를 바꾸면 돌아가는 칸의 시계도 멈춘다');
   assert.match(js, /if \(!page \|\| !board\) return;/);
   assert.match(js, /lines\[0\]\.trim\(\) === title\.trim\(\)/, '제목과 같은 첫 줄은 두 번 보이지 않는다');
+  assert.match(js, /ul\.scrollHeight > ul\.clientHeight \+ 1\) \{ ul\.removeChild\(li\); break; \}/, '줄 수가 아니라 화면에 그려 본 높이로 나눈다(긴 줄이 잘려 사라지지 않게)');
+  assert.match(js, /tries\.push\(\[2, 1\], \[2, 0\.9\], \[2, 0\.82\]\)/, '긴 기도제목 목록은 2단, 한 장에 안 들어가면 글씨를 조금 줄여 본다');
+  assert.match(js, /panelIdx = samePage\(was\)/, '언어를 바꿔 장 수가 줄어도 같은 글에 머문다');
+  assert.match(js, /panelSig = ''; renderPanel\(true\)/, '글꼴이 늦게 들어오면 다시 잰다');
   for (const k of ['ministryMonth', 'ministryYear', 'prayers', 'notices', 'anon', 'pinned']) assert.equal((js.match(new RegExp(k + ':', 'g')) || []).length >= 2, true, k + ' 한/영');
   const page = await readFile(new URL('../src/pages/dashboard.astro', import.meta.url), 'utf8');
   assert.match(page, /id="panelBody"/);
