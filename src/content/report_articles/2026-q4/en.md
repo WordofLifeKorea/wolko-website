@@ -3,6 +3,8 @@ title: Jesus Came to Us, and the News Reaches One Person at a Time
 subtitle: Stories of sharing the gospel and making disciples among Korea's next generation
 issue: Good News · Q4 2026 Christmas Issue
 date: 2026-12-31
+published: 2026-12-11
+pdf_url: /reports/2026_4qt_update.pdf?v=20261211
 hero: /images/reports/2026-q4/momentum-one-on-one.jpg
 hero_caption: "Momentum, October 31: sitting face to face to share the gospel"
 summary: From October to December, WOLKO went into schools and churches to share the gospel, and raised up the next generation through four weeks of Core Training and Momentum gatherings at two churches. Here is WOLKO's Q4 2026 Christmas issue.
@@ -14,8 +16,8 @@ prayers:
     body: Please pray that the staff and volunteers serving at camp would stay healthy and be of one mind.
   - title: Youth who finished Core Training
     body: Please pray that the young people who completed Core Training at their churches would keep sharing the gospel.
-  - title: "[Additional prayer request]"
-    body: "[Fourth prayer request: staff, finances, visas, etc.]"
+  - title: Healing for Gracie
+    body: Gracie, the daughter of WOLKO missionary Joe Min, has finished her first round of chemotherapy for leukemia and is slowly regaining her strength. Please pray that she recovers well and can go home soon, that she is carried through the second round of chemotherapy and the bone marrow transplant, and that her family is comforted and strengthened.
 signoff:
   name: Jacob Morse
   role: Director, Word of Life Korea
