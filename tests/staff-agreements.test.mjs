@@ -243,7 +243,7 @@ test('캠프 필수 규칙 초안(결정 반영): 1번은 한 문장 · 즉시 �
   const first = docSections(DOCS.rules)[0].items[0];
   assert.ok(first.ko === '아래 캠프 규칙을 반복적으로 어기면 경고를 받거나 월코 캠프에서 제명당할 수 있습니다.' && /repeatedly break the camp rules below/.test(first.en), '1번은 이 한 문장만(경고 절차 · 제외 대상 설명은 문서에 넣지 않는다)');
   assert.ok(!JSON.stringify(DOCS.rules.ko) .includes('하차') && !JSON.stringify(DOCS.rules.sections).includes('하차'), '필수 규칙 문서는 "제명"으로 통일');
-  assert.match(DOCS.rules.version, /v9$/);
+  assert.match(DOCS.rules.version, /v10$/);
   const itemsOf = (t) => docSections(DOCS.rules).find((x) => x.ko === t).items.map((i) => i.ko);
   assert.ok(itemsOf('숙소')[0].includes('캠퍼는 스태프 방에, 스태프는 캠퍼 숙소에 혼자 들어가지 않으며') && itemsOf('숙소')[0].endsWith('숙소를 깨끗하게 사용하는 것에 동의합니다.'), '숙소 문구');
   assert.ok(itemsOf('외모와 복장')[0] === '문신이 보이지 않게 가리는 것에 동의합니다.', '문신 문구');
@@ -282,13 +282,25 @@ test('결정 반영(2): 경고 절차 · 적용 제외는 필수 규칙 문서�
   assert.ok(!OPEN_QUESTIONS.some((q) => q.includes('연락처') || q.includes('보호자(법정대리인) 서명')), '해결된 질문은 목록에서 뺐다');
 });
 
+test('필수 규칙 v10: 외출 문구만 바꿨다 — v9 · v8 서명은 그대로 서명 완료, v9 보관본의 글 해시는 그때 서명에 남은 해시와 같다', async () => {
+  const { archivedDoc, versionOk, docHash } = await import('../functions/lib/staffAgreements.js');
+  const d = DOCS.rules;
+  assert.equal(d.version, '2026-12-v10');
+  assert.ok(versionOk(d, '2026-11-v9') && versionOk(d, '2026-11-v8') && !versionOk(d, '2026-11-v7'));
+  assert.equal(await docHash(archivedDoc(d, '2026-11-v9')), 'd2fad2bd9b0299182604e0197261d1f064c7aa0672ab6f8c0addf4dd4ca8e18d', 'v9 보관본 = v9 때 서명에 남은 해시');
+  const out9 = archivedDoc(d, '2026-11-v9').sections.find((x) => x.ko === '외출').items[0].ko;
+  assert.ok(out9.includes('제3자를 포함해 3인이 동행'), 'v9 보관본에는 그때 글이 남는다');
+  assert.equal(archivedDoc(d, '2026-11-v9').sections.length, d.sections.length, '외출 말고는 같은 묶음');
+});
+
 test('시간 · 외출 항목은 짧은 "동의합니다" 한 문장(지각 · 자리 비움 같은 세부 설명은 문서에 넣지 않는다)', () => {
   const time = docSections(DOCS.rules).find((x) => x.ko === '시간').items;
   assert.deepEqual(time.map((i) => i.ko), ['캠프 일정(기상, 모임, 사역, 팀 미팅, 소등)을 지키려고 노력하는 것에 동의합니다.']);
   const out = docSections(DOCS.rules).find((x) => x.ko === '외출').items;
   assert.equal(out.length, 1);
-  assert.ok(out[0].ko.includes('캠프 디렉터나 코디네이터 또는 팀 리더와 꼭 소통') && out[0].ko.includes('동일 성별 1인 이상') && out[0].ko.includes('제3자를 포함해 3인이 동행') && out[0].ko.endsWith('동의합니다.') && out[0].ko.includes('밤에는 외출을 지양'));
-  assert.ok(/Camp Director or the Coordinator/.test(out[0].en) && /third person/.test(out[0].en));
+  assert.equal(out[0].ko, '캠프 지정장소 밖으로 나갈 때는 캠프 디렉터나 코디네이터 또는 팀 리더와 꼭 소통한 후, 단독행동보다는 동일 성별 1인 이상과 함께 동행하는 것을 권장하고, 밤에는 외출을 지양하는 것에 동의합니다.', 'v10(2026-12-11) 외출 문구');
+  assert.ok(!out[0].ko.includes('제3자') && !/third person/.test(out[0].en), '이성과 나갈 때 3인 동행 문장은 뺐다');
+  assert.ok(/Camp Director or the Coordinator/.test(out[0].en) && /is recommended/.test(out[0].en));
   });
 
 /* ── 스태프·크루 필수 서약: 공개된 문서를 모두 작성해야 수락 ── */

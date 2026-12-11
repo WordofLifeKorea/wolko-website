@@ -142,9 +142,9 @@ export const CHILD_PROTECTION = {
 
 export const CAMP_RULES = {
   id: 'rules',
-  acceptVersions: ['2026-11-v8'],   // 문구만 다듬은 것이라 v8 에 서명한 분은 다시 서명하지 않아도 '서명 완료'
-  archive: { '2026-11-v8': { sections: CAMP_RULES_V8_SECTIONS } },
-  version: '2026-11-v9',   // v9: 외출 항목에 팀 리더 · '1인 이상' ·    // v8: 잘못된 신학 항목에 '즉,' 추가 · v7: 잘못된 신학 항목을 '고의로 가르치거나 전달' · '좋은 의도의 토론은 해당 안 됨'으로 · v6: 1번은 '반복적으로 어기면 경고 또는 제명' 한 문장만(경고 절차 · 예외 설명은 문서에서 뺐다) · 교제 문구 '어떠한 경우에도' · 스태프·크루 사이 문구에 '준비기간' 추가 · 외출 · 시간 · 숙소 · 문신 · 위생과 복장 · 제명 뒤 첫 항목을 새 문구로 · 보호자 본인 확인 문장 삭제 · 소제목 '경고 없이 바로 제명될 수 있는 경우' · 외출 문구에 '밤에는 외출을 지양' 추가, 휴대폰 항목을 '최대한 지양' + 사역에 필요한 사용은 예외로 · 경찰 보고 문구를 '아동보호 서약과 관련된 문제를 야기할 경우 필요에 따라 보고할 수 있습니다'로 · v5: 항목에서 '저는'을 빼고 '~에 동의합니다' 투로 · 장신구 문구 교체 · v3: 맨 앞에 '반복적으로 어기면 경고 또는 제명' 문장 · v4: '성인 스태프 귀가' 항목을 뺐고, 경고 절차를 포함해 '경고와 제명' 설명을 1번 하나로 합치고 '중도 하차'를 모두 '제명'으로 통일
+  acceptVersions: ['2026-11-v9', '2026-11-v8'],   // v9 · v8 에 서명한 분은 다시 서명하지 않아도 '서명 완료'(v10 은 외출 항목을 느슨하게 바꾼 것 — 그분들은 더 엄한 글에 이미 동의했다)
+  archive: { '2026-11-v8': { sections: CAMP_RULES_V8_SECTIONS } },   // v9 보관본은 아래에서 붙인다(외출 항목만 다르다)
+  version: '2026-12-v10',   // v10(2026-12-11): 외출 항목 — 이성과 나갈 때 3인 동행 문장을 빼고, 동일 성별 1인 이상 동행은 '권장'으로 · v9: 외출 항목에 팀 리더 · '1인 이상' ·    // v8: 잘못된 신학 항목에 '즉,' 추가 · v7: 잘못된 신학 항목을 '고의로 가르치거나 전달' · '좋은 의도의 토론은 해당 안 됨'으로 · v6: 1번은 '반복적으로 어기면 경고 또는 제명' 한 문장만(경고 절차 · 예외 설명은 문서에서 뺐다) · 교제 문구 '어떠한 경우에도' · 스태프·크루 사이 문구에 '준비기간' 추가 · 외출 · 시간 · 숙소 · 문신 · 위생과 복장 · 제명 뒤 첫 항목을 새 문구로 · 보호자 본인 확인 문장 삭제 · 소제목 '경고 없이 바로 제명될 수 있는 경우' · 외출 문구에 '밤에는 외출을 지양' 추가, 휴대폰 항목을 '최대한 지양' + 사역에 필요한 사용은 예외로 · 경찰 보고 문구를 '아동보호 서약과 관련된 문제를 야기할 경우 필요에 따라 보고할 수 있습니다'로 · v5: 항목에서 '저는'을 빼고 '~에 동의합니다' 투로 · 장신구 문구 교체 · v3: 맨 앞에 '반복적으로 어기면 경고 또는 제명' 문장 · v4: '성인 스태프 귀가' 항목을 뺐고, 경고 절차를 포함해 '경고와 제명' 설명을 1번 하나로 합치고 '중도 하차'를 모두 '제명'으로 통일
   draft: false,   // 2026-11-21 디렉터 결정으로 공개 — 스태프 · 크루가 작성해야 하는 필수 서약서
   ko: {
     title: '월코 캠프 필수 규칙',
@@ -211,8 +211,8 @@ export const CAMP_RULES = {
     {
       ko: '외출', en: 'Going out',
       items: [
-        { ko: '캠프 지정장소 밖으로 나갈 때는 캠프 디렉터나 코디네이터 또는 팀 리더와 꼭 소통한 후, 단독행동보다는 동일 성별 1인 이상과 함께 나가고, 이성과 나가야 할 경우에는 제3자를 포함해 3인이 동행하며, 밤에는 외출을 지양하는 것에 동의합니다.',
-          en: 'When going outside the designated camp area, I agree to talk with the Camp Director or the Coordinator or Team Leader first, to go out with at least one person of the same gender rather than acting alone, and, if I need to go out with someone of the opposite sex, to have a third person join so that three of us go together, and to avoid going out at night.' },
+        { ko: '캠프 지정장소 밖으로 나갈 때는 캠프 디렉터나 코디네이터 또는 팀 리더와 꼭 소통한 후, 단독행동보다는 동일 성별 1인 이상과 함께 동행하는 것을 권장하고, 밤에는 외출을 지양하는 것에 동의합니다.',
+          en: 'When going outside the designated camp area, I agree to talk with the Camp Director or the Coordinator or Team Leader first; going together with at least one person of the same gender rather than alone is recommended; and I agree to avoid going out at night.' },
       ],
     },
     {
@@ -268,6 +268,14 @@ export const CAMP_RULES = {
 
 /** 아직 정하지 못한 것 — 확정 전에 디렉터와 정해서 위 문서에 반영한다 */
 /** 나중에 아동보호 서약서 서명 칸 아래쪽에 넣을 본인 진술 체크 문구(지금은 문서에 붙어 있지 않다) */
+// v9(2026-11) 보관본: 외출 항목만 지금과 다르다 — 그때 서명한 분이 읽은 글을 그대로 볼 수 있게
+CAMP_RULES.archive['2026-11-v9'] = {
+  sections: CAMP_RULES.sections.map((sec) => (sec.ko !== '외출' ? sec : { ...sec, items: [{
+    ko: '캠프 지정장소 밖으로 나갈 때는 캠프 디렉터나 코디네이터 또는 팀 리더와 꼭 소통한 후, 단독행동보다는 동일 성별 1인 이상과 함께 나가고, 이성과 나가야 할 경우에는 제3자를 포함해 3인이 동행하며, 밤에는 외출을 지양하는 것에 동의합니다.',
+    en: 'When going outside the designated camp area, I agree to talk with the Camp Director or the Coordinator or Team Leader first, to go out with at least one person of the same gender rather than acting alone, and, if I need to go out with someone of the opposite sex, to have a third person join so that three of us go together, and to avoid going out at night.',
+  }] })),
+};
+
 export const CHILD_PROTECTION_DECLARATION_LATER = {
     ko: '저는 아동·청소년에 대한 학대나 성범죄로 유죄 판결을 받았거나 현재 수사·재판을 받고 있지 않습니다. 사실과 다르게 진술하면 제명되며 법적 책임을 질 수 있음을 이해합니다.',
     en: 'I have not been convicted of, and am not currently under investigation or on trial for, any offense involving abuse of or sexual offenses against children. I understand that a false statement will lead to removal and may result in legal responsibility.',
