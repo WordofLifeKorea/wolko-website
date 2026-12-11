@@ -82,7 +82,9 @@ export async function onRequestGet({ env, request }) {
         return Response.json(stale, { headers: H });
       }
     }
-    return fail('Notion 업무 목록을 불러오지 못했습니다.', 502, { code });
+    // 원인을 화면에서 알 수 있게 — 상태 코드와 Notion 오류 코드만(토큰 같은 비밀은 들어 있지 않다)
+    const reason = e.status ? `Notion ${e.status}${(String(e.detail || '').match(/"code":"([a-z_]+)"/) || [])[1] ? ' ' + String(e.detail).match(/"code":"([a-z_]+)"/)[1] : ''}` : String(e.message || e).slice(0, 120);
+    return fail('Notion 업무 목록을 불러오지 못했습니다.', 502, { code, reason });
   }
   const { events, calendar } = await fetchEvents(env, today);
   const payload = { ...buildPayload(tasks, events, today), calendar, updatedAt: new Date().toISOString() };

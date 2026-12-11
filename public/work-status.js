@@ -83,7 +83,7 @@
       .then(function (r) {
         if (my !== gen) return;
         if (r.res.status === 401) { sessionStorage.removeItem(TOKEN_KEY); show('login'); return; }
-        if (!r.res.ok) { showError(r.body.code); return; }
+        if (!r.res.ok) { showError(r.body.code, r.body.reason); return; }
         data = r.body;
         if (!Object.keys(open).length) (data.tree || []).forEach(function (n) { open[n.id] = n.status === '진행 중'; });
         show('app'); render();   // 화면에 보인 뒤에 그려야 그래프 폭을 제대로 잰다
@@ -93,9 +93,9 @@
     return pending;
   }
 
-  function showError(code) {
+  function showError(code, reason) {
     var k = code === 'notion_not_configured' ? 'errSetup' : code === 'notion_access' ? 'errAccess' : 'err';
-    $('errorTitle').textContent = t(k + 'T'); $('errorText').textContent = t(k);
+    $('errorTitle').textContent = t(k + 'T'); $('errorText').textContent = t(k) + (reason ? ' (' + reason + ')' : '');
     show('error');
   }
 
