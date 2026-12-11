@@ -190,7 +190,8 @@ test('화면 파일: 돌아가는 칸은 5초마다 넘기고, 한 장에 기도
   assert.match(js, /ul\.scrollHeight > ul\.clientHeight \+ 1\) \{ ul\.removeChild\(li\); break; \}/, '줄 수가 아니라 화면에 그려 본 높이로 나눈다(긴 줄이 잘려 사라지지 않게)');
   assert.match(js, /tries\.push\(\[2, 1\], \[2, 0\.9\], \[2, 0\.82\]\)/, '긴 기도제목 목록은 2단, 한 장에 안 들어가면 글씨를 조금 줄여 본다');
   assert.match(js, /panelIdx = samePage\(was\)/, '언어를 바꿔 장 수가 줄어도 같은 글에 머문다');
-  assert.match(js, /panelSig = ''; renderPanel\(true\)/, '글꼴이 늦게 들어오면 다시 잰다');
+  assert.match(js, /function refitFonts\(\) \{ panelSig = ''; refit\(\); \}/, '글꼴이 늦게 들어오면 다시 잰다');
+  assert.match(js, /function refit\(\) \{ if \(board\) \{ renderPanel\(true\);/, '창 크기 변화만으로는 sig 를 지우지 않는다(휴대폰 스크롤 때 넘기기가 멈추지 않게)');
   for (const k of ['ministryMonth', 'ministryYear', 'prayers', 'notices', 'anon', 'pinned']) assert.equal((js.match(new RegExp(k + ':', 'g')) || []).length >= 2, true, k + ' 한/영');
   const page = await readFile(new URL('../src/pages/dashboard.astro', import.meta.url), 'utf8');
   assert.match(page, /id="panelBody"/);

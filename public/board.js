@@ -324,8 +324,9 @@
   // 위아래 여백: 줄이 적어 자리가 남으면 넉넉하게, 줄이 많아 표가 밀릴 것 같으면(아침까지 열린 주 등) 여백을 줄여 한 화면에 담는다.
   // 한 번 줄이면 화면 크기가 바뀔 때까지 그대로 둔다 — 주를 바꾸거나 신청이 늘고 줄 때마다 머리줄 · 아랫줄이 위아래로 뛰지 않게.
   // fresh(화면 크기가 바뀜)일 때만 처음부터 다시 정한다. 미는 도중에는 바꾸지 않는다.
-  function refit() { if (board) { panelSig = ''; renderPanel(true);   // 글꼴 · 크기가 바뀌면 기도제목 줄 나누기를 다시 잰다
-    fitRoom(true); } if (modal) fitButtons($('modal')); if (!$('setup').hidden) fitButtons($('setup')); }
+  function refit() { if (board) { renderPanel(true); fitRoom(true); } if (modal) fitButtons($('modal')); if (!$('setup').hidden) fitButtons($('setup')); }
+  // 글꼴이 늦게 들어오면 칸 크기는 그대로여도 글자 폭이 바뀐다 — 기도제목 줄 나누기를 다시 잰다(창 크기 변화는 sig 에 칸 크기가 있어 따로 지우지 않는다)
+  function refitFonts() { panelSig = ''; refit(); }
   function fitRoom(fresh) {
     var grid = $('grid'), sheet = grid.closest('.bd-sheet');
     fitDays(grid);
@@ -587,7 +588,7 @@
   }
   /** 줄을 장 · 단으로 나눈다 — 칸에 한 줄씩 넣어 보고 넘치면 다음 단, 단이 다 차면 다음 장.
    *  한 장에 다 들어가는 배치를 차례로 찾는다: 1단 → (기도제목 세 줄 이상) 2단 → 2단 글씨 조금 작게(0.9 · 0.82배).
-   *  2단은 한 단에 글자가 11자 이상 들어갈 때만. 어느 것도 한 장에 안 되면 장 수가 가장 적은 배치(같으면 글씨가 큰 쪽, 1단과 같으면 2단).
+   *  2단은 한 단에 글자가 11자 이상 들어갈 때만. 어느 것도 한 장에 안 되면 장 수가 가장 적은 배치(같으면 글씨가 큰 쪽, 1단과 같으면 — 단이 16자 이상으로 넉넉할 때만 — 2단).
    *  한 줄이 칸보다 길면 그 줄만 칸 높이에서 자른다(clamp) */
   function splitPost(body, kind, it, post) {
     var lines = post.lines;
@@ -599,7 +600,7 @@
       var got = measurePost(body, kind, it, post, tries[k][0], tries[k][1]);
       if (!got) continue;
       // 장 수가 같으면 1단보다 2단(글씨 그대로)을 — 목록은 2단으로 보기로 했다
-      if (!best || got.pages.length < best.pages.length || (got.pages.length === best.pages.length && best.pages[0].length === 1 && got.scale === 1)) best = got;
+      if (!best || got.pages.length < best.pages.length || (got.pages.length === best.pages.length && best.pages[0].length === 1 && got.scale === 1 && got.chars >= 16)) best = got;
       if (got.pages.length === 1) break;
     }
     body.textContent = '';
@@ -621,7 +622,7 @@
         var ul = cols[c], col = [];
         ul.textContent = '';
         while (i < lines.length) {
-          var li = el('li', '', lines[i]);
+          var li = lineNode(lines[i]);
           ul.appendChild(li);
           if (col.length && ul.scrollHeight > ul.clientHeight + 1) { ul.removeChild(li); break; }
           col.push(lines[i]); i++;
@@ -630,15 +631,17 @@
       }
       pages.push(page);
     }
-    return { pages: pages, clamp: clamp, scale: scale };
+    return { pages: pages, clamp: clamp, scale: scale, chars: cols[0].clientWidth / fs };
   }
+  /** 목록 한 줄 — "- " · "• " 로 시작하면 넘친 줄이 표시 뒤에서 이어지게(내어쓰기) */
+  function lineNode(text) { return el('li', /^[-•*·]\s/.test(text) ? 'is-dash' : '', text); }
   function paintPost(body, page) {
     var title = page.post.title + (page.parts > 1 ? ' (' + (page.part + 1) + '/' + page.parts + ')' : '');
     var node = postNode(page.kind, page.items[0], title, page.cols.length, page.scale);
     page.cols.forEach(function (lines, c) {
       var ul = node.cols[c];
       if (page.clamp) ul.style.setProperty('--lines', page.clamp);
-      lines.forEach(function (l) { ul.appendChild(el('li', '', l)); });
+      lines.forEach(function (l) { ul.appendChild(lineNode(l)); });
     });
     body.appendChild(node.list);
   }
@@ -953,7 +956,7 @@
     window.addEventListener('online', function () { poll(true); });
     window.addEventListener('resize', refit);
     // 글꼴(지마켓 산스)이 늦게 들어오면 글자 폭이 바뀐다 — 그때 단추 글씨 크기 · 여백을 다시 맞춘다
-    if (document.fonts) { if (document.fonts.ready) document.fonts.ready.then(refit); if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', refit); }
+    if (document.fonts) { if (document.fonts.ready) document.fonts.ready.then(refitFonts); if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', refitFonts); }
     $('grid').addEventListener('scroll', fitGrid, { passive: true });
     $('moreBtn').addEventListener('click', function () { var g = $('grid'); g.scrollTo({ top: g.classList.contains('at-end') ? 0 : g.scrollHeight, behavior: 'smooth' }); });
     paintStatic();

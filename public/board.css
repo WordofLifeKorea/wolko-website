@@ -133,8 +133,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bd-post-body { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0 1.6rem; min-height: 0; }
 .bd-post-body.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .bd-lines { list-style: none; margin: 0; padding: 0; min-height: 0; overflow: hidden; font-size: calc(0.98rem * var(--scale, 1)); line-height: 1.45; }
-.bd-lines li { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 6); line-clamp: var(--lines, 6); }
+.bd-lines li { min-width: 0; word-break: keep-all; overflow-wrap: break-word; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 6); line-clamp: var(--lines, 6); }
 .bd-lines li + li { margin-top: 0.2rem; }
+.bd-lines li.is-dash { padding-left: 0.9em; text-indent: -0.9em; }
 .bd-post-meta { display: flex; flex-wrap: wrap; gap: 0 0.9em; font-size: 0.85rem; opacity: 0.8; }
 
 /* 일정이 2개만 들어가는 낮은 화면 — 숫자 칸을 조금 줄인다 */

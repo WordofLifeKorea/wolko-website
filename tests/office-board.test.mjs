@@ -398,7 +398,7 @@ test('대시보드 단추: 글씨가 넘치면 줄이고, 그래도 넘치면 �
   assert.match(js, /function refreshModal\(\) \{ fillModal\(\); if \(modal\) fitButtons\(\$\('modal'\)\); \}/);
   assert.match(js, /fitButtons\(box\);/, '알림 띠의 되돌리기 단추');
   assert.match(js, /fitButtons\(\$\('setup'\)\);\n  \}/, '처음 설정 화면');
-  assert.match(js, /document\.fonts\.ready\.then\(refit\)/, '글꼴이 늦게 들어오면 다시 맞춘다');
+  assert.match(js, /document\.fonts\.ready\.then\(refitFonts\)/, '글꼴이 늦게 들어오면 다시 맞춘다');
   assert.match(js, /window\.addEventListener\('resize', refit\);/);
   assert.match(css, /button\.is-wrap, a\.is-wrap, span\.is-wrap \{ white-space: normal;/, '두 줄 규칙이 단추별 nowrap 을 이긴다');
   assert.match(js, /function textWidth\(node\) \{ var r = document\.createRange\(\);/, '… 은 소수점 아래만 넘쳐도 붙으므로 글씨 폭을 소수점까지 잰다');
