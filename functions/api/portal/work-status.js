@@ -22,14 +22,18 @@ const CACHE_TTL = 300;
 const NOTION_VERSION = '2025-09-03';
 
 /** Notion 데이터 소스의 모든 페이지 (100개씩 넘겨 가며, 최대 10번) */
+/** 붙여 넣을 때 따라온 공백 · 줄바꿈 · 따옴표 · 'Bearer ' 를 걷어 낸다(그대로 두면 요청 머리글이 잘못돼 fetch 가 실패한다) */
+export const cleanNotionToken = raw => String(raw || '').trim().replace(/^["']|["']$/g, '').replace(/^Bearer\s+/i, '').trim();
+
 export async function fetchNotionTasks(env, fetchImpl = fetch) {
-  const ds = env.WORK_NOTION_DATA_SOURCE || WORK_DATA_SOURCE_ID;
+  const ds = String(env.WORK_NOTION_DATA_SOURCE || WORK_DATA_SOURCE_ID).trim();
+  const token = cleanNotionToken(env.NOTION_TOKEN);
   const pages = [];
   let cursor;
   for (let i = 0; i < 10; i++) {
     const res = await fetchImpl(`https://api.notion.com/v1/data_sources/${ds}/query`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${env.NOTION_TOKEN}`, 'Notion-Version': NOTION_VERSION, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${token}`, 'Notion-Version': NOTION_VERSION, 'Content-Type': 'application/json' },
       body: JSON.stringify({ page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) }),
     });
     if (!res.ok) throw Object.assign(new Error(`Notion ${res.status}`), { status: res.status, detail: (await res.text().catch(() => '')).slice(0, 300) });

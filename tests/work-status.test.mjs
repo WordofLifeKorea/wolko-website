@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   notionToTask, buildTree, compareNum, mondayOf, workDaysOf, busyHoursByDay, weekRows, velocityOf, alertsOf, buildPayload, DAY_HOURS,
 } from '../functions/lib/workStatus.js';
-import { fetchNotionTasks, onRequestGet } from '../functions/api/portal/work-status.js';
+import { fetchNotionTasks, onRequestGet, cleanNotionToken } from '../functions/api/portal/work-status.js';
 import { toolOfApi } from '../functions/lib/portalAccess.js';
 
 const page = (id, props) => ({ object: 'page', id, properties: props });
@@ -229,4 +229,13 @@ test('API: 다른 4xx(설정 문제)는 오래된 자료로 가리지 않고, 36
     const r = await call({ ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv({ 'work-status:last-good': fresh }) });
     assert.equal(r.status, 200); assert.equal((await r.json()).stale, true);
   });
+});
+
+test('붙여 넣은 토큰의 공백 · 줄바꿈 · 따옴표 · Bearer 를 걷어 낸다', async () => {
+  assert.equal(cleanNotionToken(' ntn_abc123\n'), 'ntn_abc123');
+  assert.equal(cleanNotionToken('"ntn_abc123"'), 'ntn_abc123');
+  assert.equal(cleanNotionToken('Bearer ntn_abc123'), 'ntn_abc123');
+  let auth = '';
+  await fetchNotionTasks({ NOTION_TOKEN: 'ntn_x\n' }, async (url, init) => { auth = init.headers.Authorization; return new Response(JSON.stringify({ results: [], has_more: false })); });
+  assert.equal(auth, 'Bearer ntn_x');
 });

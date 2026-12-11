@@ -83,7 +83,7 @@
       .then(function (r) {
         if (my !== gen) return;
         if (r.res.status === 401) { sessionStorage.removeItem(TOKEN_KEY); show('login'); return; }
-        if (!r.res.ok) { showError(r.body.code, r.body.reason); return; }
+        if (!r.res.ok) { showError(r.body.code, ['HTTP ' + r.res.status, r.body.code, r.body.reason].filter(Boolean).join(' · ')); return; }
         data = r.body;
         if (!Object.keys(open).length) (data.tree || []).forEach(function (n) { open[n.id] = n.status === '진행 중'; });
         show('app'); render();   // 화면에 보인 뒤에 그려야 그래프 폭을 제대로 잰다
