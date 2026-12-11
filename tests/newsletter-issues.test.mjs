@@ -342,7 +342,7 @@ const TRANS = {
 /** 변환 요청에는 GOOD, 번역 요청에는 tr 로 답한다 */
 const twoStep = (tr = TRANS) => body => (body.output_config.format.schema.properties.target_lang ? claudeAnswer(tr)() : claudeAnswer(GOOD)());
 
-test('변환이 되면 같은 요청에서 영어로 번역하고, 웹뷰는 한국어 · English 를 둘 다 그려 전환 단추로 바꾼다', async () => {
+test('변환이 되면 같은 요청에서 영어로 번역하고, 웹뷰는 한국어 · English 를 둘 다 그려 사이트 한/영 토글로 바꾼다 (따로 단추 · 안내는 없다)', async () => {
   const { env, tk, json } = await setup();
   const gh = fakeFetch({ claude: twoStep() });
   const { issue } = await (await upload(env, tk.me, {}, gh.fn)).json();
@@ -361,20 +361,20 @@ test('변환이 되면 같은 요청에서 영어로 번역하고, 웹뷰는 한
   const view = async q => (await View.onRequestGet({ env, request: new Request(`https://wolko.org/newsletter/aiden/${issue.id}${q}`), params: { path: ['aiden', issue.id] } })).text();
   const html = await view('');
   assert.match(html, /class="nlv nlv-bi"/);
-  assert.match(html, /data-nlv-lang="ko"[^>]*>한국어</); assert.match(html, /data-nlv-lang="en"[^>]*>English</);
+  assert.doesNotMatch(html, /data-nlv-lang|nlv-lang|nlv-trnote|AI translation|AI로 번역/, '글 위에 따로 전환 단추 · AI 번역 안내를 달지 않는다');
   assert.match(html, /<div class="nlv-v nlv-v-ko" lang="ko">[\s\S]*사랑하는 동역자 여러분께/);
-  assert.match(html, /<div class="nlv-v nlv-v-en" lang="en">[\s\S]*AI translation of the original Korean[\s\S]*Dear partners &lt;script&gt;/);
+  assert.match(html, /<div class="nlv-v nlv-v-en" lang="en">[\s\S]*Dear partners &lt;script&gt;/);
   assert.doesNotMatch(html, /Dear partners <script>/);
   // 공유 링크의 언어(?lang=en)는 링크 미리보기에도
   const v2 = renderIssue(full, null, [], 'en');
   assert.match(v2.title, /^Winter 2026 News — aiden \| WOLKO Newsletter$/); assert.equal(v2.description, 'Camp news and prayer requests'); assert.equal(v2.lang, 'en'); assert.equal(v2.langParam, true);
   const v0 = renderIssue(full, null, [], ''); assert.equal(v0.lang, 'ko'); assert.equal(v0.langParam, false, '?lang 없는 링크에는 ?lang 을 붙이지 않는다');
-  // 목록: 언어별 제목과 "한국어 · English"
+  // 목록: 언어별 제목 (언어 표시는 달지 않는다)
   const pub = await (await json(Issues, 'GET', '/api/newsletter/issues?slug=aiden')).json();
   assert.equal(pub.issues[0].lang, 'ko'); assert.equal(pub.issues[0].tr.title, 'Winter 2026 News');
   const arch = renderArchive('aiden', null, [{ ...full, tr: { lang: 'en', title: 'Winter 2026 News', summary: 'Camp news' } }]).html;
   assert.match(arch, /<span class="wl-ko">2026 겨울 소식<\/span><span class="wl-en">Winter 2026 News<\/span>/);
-  assert.match(arch, /한국어 · English/);
+  assert.doesNotMatch(arch, /한국어 · English|nlv-item-lang/);
 });
 
 test('번역이 실패해도 원문 웹뷰는 그대로이고, 포탈의 "번역하기"로 다시 번역한다', async () => {
@@ -475,7 +475,8 @@ test('변환 결과가 원문과 다르면 PDF 는 PDF 그대로, Word 는 원�
 
 test('웹뷰 스크립트 · 포탈: 언어 전환은 사이트 토글을 쓰고, 포탈은 언어를 표시하고 언어별 링크 · 번역하기를 준다', () => {
   const js = readFileSync(new URL('../public/newsletter-view.js', import.meta.url), 'utf8');
-  assert.match(js, /window\.toggleLang\(\)/);
+  assert.doesNotMatch(js, /data-nlv-lang|toggleLang\(\)/, '언어는 사이트 머리 토글로만 바꾼다');
+  assert.match(js, /lang-en/);
   assert.match(js, /searchParams\.set\('lang'/);
   const shell = readFileSync(new URL('../src/pages/newsletter-view.astro', import.meta.url), 'utf8');
   assert.match(shell, /localStorage\.setItem\('wolko-lang', l\)/);

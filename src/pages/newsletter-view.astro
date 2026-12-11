@@ -6,10 +6,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 <BaseLayout title="월코 뉴스레터" description="월코 선교사 뉴스레터" activeNav="connect" whiteNav noindex>
   <Fragment slot="head">
-    <link rel="stylesheet" href="/newsletter-view.css?v=3">
+    <link rel="stylesheet" href="/newsletter-view.css?v=4">
     <!-- 공유 링크의 언어(?lang=ko|en)를 먼저 사이트 언어로 정해 둔다 → 아래 사이트 스크립트가 화면을 그 언어로 연다 -->
     <script is:inline>(function () { try { var l = new URLSearchParams(location.search).get('lang'); if (l === 'ko' || l === 'en') localStorage.setItem('wolko-lang', l); } catch (e) {} })();</script>
   </Fragment>
   <div id="nlv-root"></div>
-  <script is:inline src="/newsletter-view.js?v=4" defer></script>
+  <script is:inline src="/newsletter-view.js?v=5" defer></script>
 </BaseLayout>
