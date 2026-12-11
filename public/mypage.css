@@ -35,3 +35,8 @@
 .mp-nl-state.is-failed { color: #9a5b00; }
 .mp-nl-state.is-converting { color: var(--blue); }
 .mp-nl-actions { gap: 6px; }
+
+/* 뉴스레터 언어 — 목록의 "한국어 · English" 표시, 결과의 언어별 링크 */
+.mp-nl-langs { color: var(--text); font-weight: 600; }
+.mp-nl-langs.is-failed { color: var(--light); font-weight: 400; }
+.mp-nl-link-lang { display: inline-block; min-width: 64px; margin-right: 8px; font-weight: 700; color: var(--text); }

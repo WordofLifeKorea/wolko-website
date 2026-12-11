@@ -2,7 +2,8 @@
  * 뉴스레터 파일(PDF · Word .docx)에서 사진(과 Word 는 글까지)을 브라우저에서 뽑는다 — 포탈 '내 페이지'의 뉴스레터 올리기가 쓴다.
  *  - PDF: pdf.js 로 쪽마다 그려지는 그림을 찾아(쪽 안의 자리도 함께) JPEG 로 만든다. 로고 · 아이콘처럼 작은 그림, 쪽 전체를 덮는 배경은 뺀다.
  *  - Word: mammoth 로 문서를 읽어 제목(#) · 목록(-) · 문단 글을 만들고, 사진 자리에 [[PHOTO n]] 을 넣는다.
- * 결과: { kind: 'pdf'|'docx', images: [{ blob, w, h, page, box:[왼,위,오른,아래](0~1) }], docText }
+ * 결과: { kind: 'pdf'|'docx', images: [{ blob, w, h, page, box:[왼,위,오른,아래](0~1) }], docText, pdfText }
+ *  pdfText: PDF 에 글자로 들어 있는 글(스캔 PDF 면 빈칸). 서버가 웹페이지 글이 원문과 같은지 맞춰 볼 때만 쓴다.
  * 사진을 못 뽑아도(오류) 빈 목록으로 돌려준다 — 올리기는 계속된다.
  */
 (function () {
@@ -66,13 +67,15 @@
       var lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
       var OPS = lib.OPS;
       return lib.getDocument({ data: bytes, isEvalSupported: false }).promise.then(function (doc) {
-        var out = [], seen = {}, pages = Math.min(doc.numPages, MAX_PAGES), p = 0;
+        var out = [], seen = {}, texts = [], pages = Math.min(doc.numPages, MAX_PAGES), p = 0;
         function nextPage() {
-          if (++p > pages || out.length >= MAX_IMAGES) return Promise.resolve(out);
+          if (++p > pages) return Promise.resolve(out);
           if (onStep) onStep(p, pages);
           return doc.getPage(p).then(function (page) {
             var vp = page.getViewport({ scale: 1 });
-            return page.getOperatorList().then(function (ops) {
+            return page.getTextContent().then(function (tc) {
+              texts.push(tc.items.map(function (it) { return (it.str || '') + (it.hasEOL ? '\n' : ' '); }).join(''));
+            }).catch(function () {}).then(function () { return page.getOperatorList(); }).then(function (ops) {
               var ctm = [1, 0, 0, 1, 0, 0], stack = [], found = [];
               for (var i = 0; i < ops.fnArray.length; i++) {
                 var fn = ops.fnArray[i], a = ops.argsArray[i];
@@ -107,7 +110,7 @@
             }).then(function () { page.cleanup(); });
           }).then(nextPage);
         }
-        return nextPage().then(function (r) { doc.destroy(); return r; });
+        return nextPage().then(function (r) { doc.destroy(); return { images: r, text: texts.join('\n\n') }; });
       });
     });
   }
@@ -162,7 +165,7 @@
     return file.arrayBuffer().then(function (buf) {
       var bytes = new Uint8Array(buf);
       var isPdf = bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
-      if (isPdf) return pdfImages(bytes.slice(), onStep).catch(function () { return []; }).then(function (images) { return { kind: 'pdf', images: images, docText: '' }; });
+      if (isPdf) return pdfImages(bytes.slice(), onStep).catch(function () { return { images: [], text: '' }; }).then(function (r) { return { kind: 'pdf', images: r.images, docText: '', pdfText: r.text }; });
       if (/\.docx$/i.test(file.name)) return docxRead(bytes).then(function (r) { return { kind: 'docx', images: r.images, docText: r.docText }; });
       return { kind: '', images: [], docText: '' };
     });

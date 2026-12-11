@@ -11,7 +11,7 @@ import { portalSession } from '../../lib/hubAccounts.js';
 import { SLUG_RE, authorFor, isLinked, profileKey, err, ok, clip } from '../../lib/newsletter.js';
 import {
   MAX_FILE, MAX_IMAGES, MAX_IMAGE_BYTES, MAX_DOC_TEXT, DAILY_UPLOADS, ID_RE,
-  readIndex, saveIssue, removeIssue, takeQuota, effectiveStatus, newId, sniffType, isJpeg,
+  readIndex, saveIssue, removeIssue, takeQuota, effectiveStatus, effectiveTrStatus, newId, sniffType, isJpeg,
   cleanImageMeta, commitFiles, filesBase, srcKey, issueKey, viewPath,
 } from '../../lib/newsletterIssues.js';
 
@@ -23,7 +23,7 @@ async function who(env, request) {
   return { s, a };
 }
 
-const withStatus = (x, now) => ({ ...x, status: effectiveStatus(x, now), url: viewPath(x.slug, x.id) });
+const withStatus = (x, now) => ({ ...x, status: effectiveStatus(x, now), trStatus: effectiveTrStatus(x, now), url: viewPath(x.slug, x.id) });
 
 export async function onRequestGet({ env, request }) {
   const now = Date.now();
@@ -33,7 +33,11 @@ export async function onRequestGet({ env, request }) {
     const list = (await isLinked(env, slug)) ? await readIndex(env, slug) : [];
     // 공개 목록: 변환 중인 호는 빼고(곧 나온다), 실패한 호는 PDF 로 보이므로 넣는다
     const issues = list.map(x => withStatus(x, now)).filter(x => x.status !== 'converting')
-      .map(({ id, slug: sl, title, subtitle, summary, dateLabel, createdAt, cover, url, srcType, original }) => ({ id, slug: sl, title, subtitle, summary, dateLabel, createdAt, cover, url, srcType, original }));
+      .map(({ id, slug: sl, title, subtitle, summary, dateLabel, createdAt, cover, url, srcType, original, lang, tr }) => ({
+        id, slug: sl, title, subtitle, summary, dateLabel, createdAt, cover, url, srcType, original,
+        // 언어마다 제목을 보여 주도록: 원문 언어와 번역본(있으면) 제목 · 요약
+        lang: lang === 'en' ? 'en' : 'ko', tr: tr && tr.lang ? { lang: tr.lang, title: tr.title, summary: tr.summary, dateLabel: tr.dateLabel } : null,
+      }));
     return Response.json({ issues }, { headers: { 'Cache-Control': 'public, max-age=60', 'Content-Type': 'application/json' } });
   }
   const w = await who(env, request); if (w.res) return w.res;
@@ -66,6 +70,7 @@ export async function onRequestPost({ env, request }, fetchImpl = fetch) {
   // 폼으로 오면 줄바꿈이 \r\n 으로 바뀌므로 \n 으로 되돌린다
   const docText = srcType === 'docx' ? String(form.get('docText') || '').replace(/\r\n?/g, '\n').slice(0, MAX_DOC_TEXT) : '';
   if (srcType === 'docx' && !docText.trim()) return err('Word 파일에서 글을 읽지 못했어요. PDF로 저장해서 올려 주세요.');
+  const pdfText = srcType === 'pdf' ? String(form.get('pdfText') || '').replace(/\r\n?/g, '\n').slice(0, MAX_DOC_TEXT) : '';
 
   const slug = w.a.slug;
   if (!(await takeQuota(env, slug, 'upload', DAILY_UPLOADS))) return err(`하루에 ${DAILY_UPLOADS}번까지 올릴 수 있어요. 내일 다시 올려 주세요.`, 429);
@@ -90,7 +95,8 @@ export async function onRequestPost({ env, request }, fetchImpl = fetch) {
     createdAt: now, updatedAt: now, createdBy: w.s.email, status: 'converting', srcType,
     original: originalPath, originalName: name, size: bytes.length, images, cover: images[0]?.src || '', blocks: [],
   };
-  if (docText) await env.CAMP_KV.put(srcKey(slug, id), docText);
+  // Word 글(변환 원문) · PDF 안의 글(원문 그대로인지 맞춰 보는 기준)
+  if (docText || pdfText) await env.CAMP_KV.put(srcKey(slug, id), docText || pdfText);
   await saveIssue(env, issue);
   // 새 호가 "최근 뉴스레터" 버튼을 차지하도록, 포탈에 직접 정해 둔 링크는 지운다 (기존 PDF 올리기와 같은 규칙)
   await env.CAMP_KV.delete(profileKey(slug));

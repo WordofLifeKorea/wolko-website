@@ -32,9 +32,12 @@ export async function page(env, request, view) {
     .on('meta[name="description"]', setContent(view.description))
     .on('meta[property="og:title"]', setContent(view.title))
     .on('meta[property="og:description"]', setContent(view.description))
-    .on('meta[property="og:url"]', setContent(url.origin + url.pathname))
-    .on('link[rel="canonical"]', { element(el) { el.setAttribute('href', url.origin + url.pathname); } })
+    .on('meta[property="og:url"]', setContent(url.origin + url.pathname + (view.lang ? `?lang=${view.lang}` : '')))
+    .on('link[rel="canonical"]', { element(el) { el.setAttribute('href', url.origin + url.pathname + (view.lang ? `?lang=${view.lang}` : '')); } })
     .on('#nlv-root', { element(el) { el.setInnerContent(view.html, { html: true }); } });
+  // 공유 링크의 언어(?lang=en)로 열면 문서 언어도 처음부터 그 언어로 (사이트 스크립트가 화면도 그 언어로 맞춘다)
+  if (view.lang) rw.on('html', { element(el) { el.setAttribute('lang', view.lang); } })
+    .on('meta[property="og:locale"]', setContent(view.lang === 'en' ? 'en_US' : 'ko_KR'));
   if (view.image) rw.on('meta[property="og:image"]', setContent(abs(view.image)))
     .on('meta[property="og:image:width"]', { element(el) { el.remove(); } })
     .on('meta[property="og:image:height"]', { element(el) { el.remove(); } });
@@ -60,5 +63,6 @@ export async function onRequestGet({ env, request, params }) {
     const blocks = blocksFromDocText(await env.CAMP_KV.get(srcKey(slug, id)), (issue.images || []).length);
     if (blocks.length) issue = { ...issue, status: 'ready', aiFailed: true, blocks };
   }
-  return page(env, request, renderIssue(issue, person, list));
+  const want = new URL(request.url).searchParams.get('lang');
+  return page(env, request, renderIssue(issue, person, list, want === 'en' || want === 'ko' ? want : ''));
 }
