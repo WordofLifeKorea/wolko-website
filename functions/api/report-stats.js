@@ -55,7 +55,7 @@ export async function onRequestGet({ env, request, waitUntil }) {
 
   let aggs;
   try {
-    aggs = await Promise.all(months.map(month => aggregateOf(env, request, month, current, { store: month <= shiftMonth(current, -2), liveCrs: false })));
+    aggs = await Promise.all(months.map(month => aggregateOf(env, request, month, current, { store: month <= shiftMonth(current, -2), liveCrs: false, readOnly: true })));
   } catch (error) {
     console.error('report stats failed:', error?.message);
     return Response.json({ error: '숫자를 불러오지 못했어요.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });

@@ -56,8 +56,8 @@ async function listKeys(env, prefix) {
   return keys;
 }
 
-/** 캠프 하나의 자동 집계(2분 동안 KV 에 담아 둔다) */
-export async function campAuto(env, campId) {
+/** 캠프 하나의 자동 집계(2분 동안 KV 에 담아 둔다). store: false 면 담아 두지 않는다(로그인 없이 부르는 /api/report-stats) */
+export async function campAuto(env, campId, { store = true } = {}) {
   const cached = await env.CAMP_KV.get(AUTO_KEY(campId), 'json');
   if (cached) return cached;
   const total = { campers: 0, staff: 0, salvations: 0, dedications: 0 };
@@ -66,16 +66,16 @@ export async function campAuto(env, campId) {
     const regs = await Promise.all(keys.slice(i, i + 40).map(key => env.CAMP_KV.get(key, 'json')));
     for (const reg of regs) { const c = countRegistration(reg); total.campers += c.campers; total.staff += c.staff; total.salvations += c.salvations; total.dedications += c.dedications; }
   }
-  await env.CAMP_KV.put(AUTO_KEY(campId), JSON.stringify(total), { expirationTtl: AUTO_TTL_SECONDS });
+  if (store) await env.CAMP_KV.put(AUTO_KEY(campId), JSON.stringify(total), { expirationTtl: AUTO_TTL_SECONDS });
   return total;
 }
 
 /** 그 달에 시작한 캠프들의 집계 — 캠퍼도 스태프도 없는 캠프(접수 전, 외부 신청서 등)는 뺀다. staff = 확정된 스태프 신청(자동) */
-export async function monthCamps(env, request, month, today = todayKst()) {
+export async function monthCamps(env, request, month, today = todayKst(), { store = true } = {}) {
   const schedules = (await loadSchedules(env, request)).filter(s => monthOfSchedule(s) === month);
   const out = [];
   for (const s of schedules) {
-    const auto = await campAuto(env, s.id);
+    const auto = await campAuto(env, s.id, { store });
     const staff = auto.staff || 0;      // 스태프도 확정된 신청에서 자동으로 센다 (직접 입력 없음)
     if (!auto.campers && !staff) continue;
     out.push({ id: s.id, titleKo: s.titleKo || s.id, titleEn: s.titleEn || s.titleKo || s.id, location: campLocation(s.id), campers: auto.campers, staff, salvations: auto.salvations, dedications: auto.dedications, endDate: s.endDate || '', counted: isCampFinished(s.endDate, today) });

@@ -61,6 +61,29 @@ test('공개 창구: 숫자만 내고, 이름·이메일·교회 이름은 내�
   assert.deepEqual(puts, body.months.map(r => r.month).filter(m => m <= older).map(m => `gospel:agg:${m}`), '두 달 넘게 지난 달만 6시간 캐시로 저장한다');
 });
 
+test('공개 창구는 읽기만 한다: 캠프 자동 집계·예전 보고 바꿔 저장을 하지 않고, 집계 저장이 막혀도 숫자는 낸다', async () => {
+  const { resetScheduleCache } = await import('../functions/lib/gospelCamps.js');
+  resetScheduleCache();
+  const kv = kvStore();
+  const writes = [];
+  const put = kv.put.bind(kv);
+  kv.put = async (k, v, o) => { writes.push(`put ${k}`); if (k.startsWith('gospel:agg:')) throw new Error('429 too many writes'); return put(k, v, o); };
+  kv.delete = async k => { writes.push(`delete ${k}`); };
+  const month = reportMonth();
+  if (month < R.FIRST_MONTH) return;
+  const q = `${month.slice(0, 4)}-q${Math.floor((Number(month.slice(5)) - 1) / 3) + 1}`;
+  await put(`gospel:rep:${month}:legacy`, JSON.stringify({ month, scope: 'individual', location: 'mainland', email: 'old@wol.org', name: '옛 이름', values: { evangelism: 4 } }));
+  await put('camp:c1:reg:1', JSON.stringify({ status: 'confirmed', registrationType: 'individual', name: '캠퍼' }));
+  const env = { CAMP_KV: kv, ADMIN_PASSWORD: 'x', ASSETS: { fetch: async () => Response.json([{ id: 'c1', startDate: `${month}-02`, endDate: `${month}-03` }]) } };
+  const res = await call(env, `?quarter=${q}`);
+  assert.equal(res.status, 200, '집계 저장이 막혀도 503 이 아니다');
+  const text = await res.text();
+  assert.ok(!text.includes('old@') && !text.includes('옛 이름'));
+  assert.ok(JSON.parse(text).months.find(r => r.month === month).reach >= 4, '예전 형식 보고도 센다');
+  assert.deepEqual(writes.filter(w => !w.startsWith('put gospel:agg:')), [], '캠프 자동 집계 저장·예전 보고 바꿔 저장·지우기가 없다');
+  resetScheduleCache();
+});
+
 test('KV 를 못 읽으면 503 (캐시하지 않는다)', async () => {
   const kv = kvStore();
   kv.list = async () => { throw new Error('kv down'); };

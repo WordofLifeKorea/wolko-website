@@ -343,6 +343,7 @@ const pdfView = `/mission-report/?view=pdf&r=${slug}#viewer`;
         li.append(month, bar, num, sub); chart.append(li);
       });
       const note = document.createElement('p'); note.className = 'rf-live-note'; note.textContent = T.note(when, Boolean(data.partial));
+      box.setAttribute('aria-label', T.title);
       box.replaceChildren(title, totals, chart, note);
       box.hidden = false;
     });

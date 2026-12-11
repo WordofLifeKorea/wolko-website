@@ -154,7 +154,8 @@ export const unitId = (env, email, scope, teamName) => anonHex(env, 'unit', `${S
 
 export const reportKey = (month, id) => `${REPORT_PREFIX}${month}:${id}`;
 
-export async function loadMonth(env, month) {
+/** migrate: false 면 예전 형식 보고를 읽기만 하고 다시 저장하지 않는다(로그인 없이 부르는 /api/report-stats) */
+export async function loadMonth(env, month, { migrate = true } = {}) {
   const keys = [];
   let cursor;
   do {
@@ -162,7 +163,7 @@ export async function loadMonth(env, month) {
     keys.push(...page.keys.map(k => k.name));
     cursor = page.list_complete ? undefined : page.cursor;
   } while (cursor);
-  const items = await Promise.all(keys.map(async key => migrateAnonymous(env, key, await env.CAMP_KV.get(key, 'json'))));
+  const items = await Promise.all(keys.map(async key => { const report = await env.CAMP_KV.get(key, 'json'); return migrate ? migrateAnonymous(env, key, report) : report; }));
   return items.filter(Boolean);
 }
 
