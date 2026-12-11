@@ -156,7 +156,7 @@ test('기도제목: 저장하면 번역이 함께 저장되고 화면에는 번�
     const ok = await t.call('POST', anna, { body: { title: '온유와 가족에게 희망을', text: '항암치료를 이겨내도록' } });
     assert.equal(ok.status, 201); assert.equal(ok.translated, true);
     const item = ok.prayers[0];
-    assert.equal(item.title, '온유와 가족에게 희망을'); assert.equal(item.trLang, 'en'); assert.equal(item.trTitle, 'Hope for Onyu and her family'); assert.equal(item.trText, 'Pray she endures chemotherapy.');
+    assert.equal(item.title, '온유와 가족에게 희망을'); assert.equal(item.trLang, 'en'); assert.equal(item.trTitle, 'Hope for Gracie and her family');   // 용어집: 온유 = Gracie(민온유) assert.equal(item.trText, 'Pray she endures chemotherapy.');
     globalThis.fetch = async () => new Response('down', { status: 503 });
     const failed = await t.call('POST', anna, { body: { title: '다른 기도제목' } });
     assert.equal(failed.status, 201); assert.equal(failed.translated, false);

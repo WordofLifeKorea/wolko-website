@@ -117,7 +117,8 @@ test('통계 표 목록: 같은 교회·이름끼리 더하고, 위치별로 나
 
 test('통계 화면: 항목 바로 아래 줄로 보인다(달·연간 응답 모두)', () => {
   const api = readFileSync(new URL('../functions/api/portal/gospel-stats.js', import.meta.url), 'utf8');
-  assert.match(api, /tagBreakdown: tagBreakdown\(list\)/);
+  const agg = readFileSync(new URL('../functions/lib/gospelAggregate.js', import.meta.url), 'utf8');   // 달별 집계는 대시보드와 함께 쓰려고 여기로 옮겼다
+  assert.match(agg, /tagBreakdown: tagBreakdown\(list\)/);
   assert.match(api, /tagBreakdown: mergeTagBreakdowns\(memo\.map/);
   assert.match(api, /tagBreakdown: selected\.tagBreakdown \|\| \[\]/);
   const js = readFileSync(new URL('../public/gospel-stats.js', import.meta.url), 'utf8');

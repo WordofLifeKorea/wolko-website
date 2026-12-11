@@ -11,7 +11,7 @@
  * 로그인 없이 부르므로 최근 두 달(캐시가 10분뿐인 달)의 집계는 KV 에 새로 저장하지 않고, 그보다 지난 달만 6시간 캐시로 저장한다.
  * 쓰지 않는 CRS 숫자는 부르지 않는다(liveCrs: false).
  */
-import { aggregateOf } from './portal/gospel-stats.js';
+import { aggregateOf } from '../lib/gospelAggregate.js';
 import { currentMonthKst, reportMonth, shiftMonth } from '../lib/gospelStats.js';
 import { reachOf } from '../lib/gospelGoals.js';
 
@@ -55,7 +55,7 @@ export async function onRequestGet({ env, request, waitUntil }) {
 
   let aggs;
   try {
-    aggs = await Promise.all(months.map(month => aggregateOf(env, request, month, current, { persist: month <= shiftMonth(current, -2), liveCrs: false })));
+    aggs = await Promise.all(months.map(month => aggregateOf(env, request, month, current, { store: month <= shiftMonth(current, -2), liveCrs: false })));
   } catch (error) {
     console.error('report stats failed:', error?.message);
     return Response.json({ error: '숫자를 불러오지 못했어요.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });

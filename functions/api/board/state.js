@@ -18,5 +18,5 @@ export async function onRequestGet(context) {
   if (have && have === rev) return Response.json({ same: true, rev, version: BOARD_VERSION, now: new Date(now).toISOString() }, { headers: H });
   // 새 일정의 번역은 응답 뒤에 한다(화면이 기다리지 않게) — waitUntil 이 없는 곳에서는 기다렸다가 붙인다
   const defer = typeof context.waitUntil === 'function' ? p => context.waitUntil(p) : undefined;
-  return Response.json({ ...(await buildBoard(env, now, { defer })), rev }, { headers: H });
+  return Response.json({ ...(await buildBoard(env, now, { defer, request })), rev }, { headers: H });
 }

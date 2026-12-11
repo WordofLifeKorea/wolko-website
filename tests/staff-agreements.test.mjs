@@ -33,7 +33,7 @@ const testPerCamp = (name, fn) => test(name, async (t) => { DOCS.childprotection
 
 async function setup() {
   const kv = fakeKV();
-  const env = { CAMP_KV: kv, ADMIN_PASSWORD: 'secret' };
+  const env = { CAMP_KV: kv, ADMIN_PASSWORD: 'secret', AGREEMENTS_SIGN_OPENS: '' };   // 서명 여는 날 제한은 따로 시험한다
   const admin = await createHubSessionToken('secret', 'admin@wolko.org', 'admin');
   const member = await createHubSessionToken('secret', 'member@wolko.org', 'counselor');
   const call = (mod, method, url, { body, token, ip = '1.2.3.4' } = {}) => {
@@ -345,7 +345,7 @@ test('연결: 서명 페이지의 필수 목록(트레이닝 위크 안내) · �
   const camp = readFileSync(new URL('../src/pages/camp-register/index.astro', import.meta.url), 'utf8');
   assert.doesNotMatch(camp, /staffAgreeLink|staff-agreements/, '서약서는 지원할 때가 아니라 캠프 트레이닝 위크에 작성한다');
   const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
-  assert.match(page, /data-need/); assert.match(page, /캠프 트레이닝 위크/); assert.match(page, /function continueWho\(/); assert.match(page, /\?name&email&role|QS\.get\('name'\)/);
+  assert.match(page, /data-need/); assert.match(page, /캠프 트레이닝 주/); assert.match(page, /function continueWho\(/); assert.match(page, /\?name&email&role|QS\.get\('name'\)/);
   const admin = readFileSync(new URL('../src/pages/portal/wolkoadmin.astro', import.meta.url), 'utf8');
   assert.match(admin, /\/api\/admin\/staff-agreements/); assert.doesNotMatch(admin, /acceptNeedsAgreements/, '수락 조건이 아니다');
   const accept = readFileSync(new URL('../functions/api/admin/staff-accept.js', import.meta.url), 'utf8');
@@ -362,8 +362,8 @@ test('서명 페이지: 서약서를 한 화면에 늘어놓지 않고, 목록�
     assert.ok(!/(^|[^가-힣])(나는|내가|나에게|나에 대한|내 문화|내 개인)/.test(ko), `${d.id}: "나는" 대신 "저는" (낱말 안의 "…나는" 은 그대로)`);
     assert.ok(/저는|제가/.test(ko), `${d.id}: 저는 / 제가 를 쓴다`);
   }
-  assert.match(DOCS.faith.version, /v9$/, '문구를 고쳤으니 문서 버전을 올렸다');
-  assert.ok(DOCS.faith.ko.pledge.startsWith('※ 위 신앙고백서는 월코의 전체 Statement of Faith에서 일부 내용을 뺀 것임을 미리 고지드립니다.\n\n저는 위 신앙고백서를') && DOCS.faith.en.pledge.startsWith('※ Please note that the Statement of Faith above leaves out part of WOLKO'), '맺음말 앞에 일부 내용을 뺀 것이라는 안내');
+  assert.match(DOCS.faith.version, /v10$/, '문구를 고쳤으니 문서 버전을 올렸다');
+  assert.ok(DOCS.faith.ko.pledge.startsWith('※ 우리 신앙고백서는 월코의 전체 Statement of Faith에서 일부만 발췌한 것임을 미리 알려드립니다.\n\n저는 위 신앙고백서를') && DOCS.faith.en.pledge.startsWith('※ Please note that this Statement of Faith is only an excerpt from WOLKO'), '맺음말 앞에 일부만 발췌했다는 안내(v10)');
   assert.ok(DOCS.faith.ko.pledge.includes('동의하지 않는 내용이 있다면') && DOCS.faith.ko.pledge.includes('camp@wolko.org') && DOCS.faith.en.pledge.includes('camp@wolko.org'), '신앙고백서 맺음말에 문의 이메일 안내');
 });
 
@@ -401,8 +401,8 @@ test('서명 페이지: 캠프 선택(아동보호 서약서) · 다른 캠프�
   const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
   assert.match(page, /data-camp-select/); assert.match(page, /name="campId"/); assert.match(page, /function fillCampSelects\(/);
   assert.match(page, /data-again/); assert.match(page, /\?camp=|QS\.get\('camp'\)/);
-  assert.match(page, /campRenderKey/, '스크롤마다 캠프 선택칸을 다시 그리지 않는다'); assert.match(page, /data-camp-none/); assert.doesNotMatch(page, /staff_application_hidden/, '지원 목록에서 숨긴 캠프도 서약은 할 수 있다'); assert.match(page, /hashchange/); assert.match(page, /h\.focus\(\{ preventScroll: true \}\)/);
-  assert.match(page, /\.sa-need \{ scroll-margin-top: 96px; \}/);
+  assert.match(page, /campRenderKey/, '스크롤마다 캠프 선택칸을 다시 그리지 않는다'); assert.match(page, /data-camp-none/); assert.doesNotMatch(page, /staff_application_hidden/, '지원 목록에서 숨긴 캠프도 서약은 할 수 있다'); assert.match(page, /hashchange/); assert.match(page, /if \(fb && document\.activeElement !== fb\) fb\.focus\(\{ preventScroll: true \}\)/, '열고 닫을 때 카드 제목 단추에 초점');
+  assert.match(page, /\.sa-card \{ margin: 0; scroll-margin-top: 96px;/, '카드로 스크롤할 때 위쪽 메뉴에 가리지 않게');
   const fix = readFileSync(new URL('../functions/lib/agreementDocsExtra.js', import.meta.url), 'utf8');
   assert.ok(!fix.includes('어긋저는') && fix.includes('어긋나는'), '"나는"→"저는" 치환이 낱말 안(어긋나는)을 건드리지 않았다');
   const admin = readFileSync(new URL('../src/pages/portal/wolkoadmin.astro', import.meta.url), 'utf8');
@@ -556,7 +556,7 @@ test('서약서 항목은 문장이 끝나는 마침표 뒤에서 줄바꿈해 �
 
 test('서명 페이지 위쪽 설명도 문장마다 한 줄(블록)로 나눈다', () => {
   const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
-  assert.match(page, /<span class="sa-ln">캠프에서 섬기는 모든 분이 읽고 동의하며 서명하는 문서예요\.<\/span><span class="sa-ln">폰에서는/);
+  assert.match(page, /<span class="sa-ln">캠프에서 섬기는 모든 분이 읽고 동의하며 서명하는 문서입니다\.<\/span><span class="sa-ln">모바일에서는/);
   assert.match(page, /\.sa-ln \{ display: block; \}/);
 });
 
@@ -603,7 +603,7 @@ test('신앙고백서 v4: 예전 11개(v3)에 서명한 분도 서명 완료로 
 test('신앙고백서 v8: 맺음말 안내는 "일부 내용을 뺀 것"(v7 은 "요약본", v6 은 "발췌문") — v7 · v6 · v5 · v4 · v3 서명은 그대로 서명 완료, 보관본의 글 해시는 그때 서명에 남은 해시와 같다', async () => {
   const { archivedDoc, versionOk, docHash } = await import('../functions/lib/staffAgreements.js');
   const d = DOCS.faith;
-  assert.ok(['2026-11-v9', '2026-11-v8', '2026-11-v7', '2026-11-v6', '2026-11-v5', '2026-11-v4', '2026-11-v3'].every((v) => versionOk(d, v)) && !versionOk(d, '2026-11-v2'));
+  assert.ok(['2026-12-v10', '2026-11-v9', '2026-11-v8', '2026-11-v7', '2026-11-v6', '2026-11-v5', '2026-11-v4', '2026-11-v3'].every((v) => versionOk(d, v)) && !versionOk(d, '2026-11-v2'));
   assert.equal(await docHash(archivedDoc(d, '2026-11-v5')), '3e2186a53ee493ff8bed6f8a3bf3d74b0e1aaf2d4433586c0d862d9cc9341da1');
   assert.equal(await docHash(archivedDoc(d, '2026-11-v4')), '7375b2d9101850029d5f04bd8b3f5a206cb6ca07842a9f6a88e928022b07e264');
   assert.equal(await docHash(archivedDoc(d, '2026-11-v3')), '4e9e84276add850ee8a3841d61609d6ce623c0c4d81f5ceac7a45f8e92f6a857');
@@ -611,8 +611,9 @@ test('신앙고백서 v8: 맺음말 안내는 "일부 내용을 뺀 것"(v7 은 
   assert.equal(await docHash(archivedDoc(d, '2026-11-v7')), '198626d8bcb6fea3bf5778f3627ad82b991488a615304dea603fe35cfa4c4b6b', 'v7 보관본 = v7 때 서명에 남은 해시');
   assert.equal(archivedDoc(d, '2026-11-v7').items.length, 7);
   assert.equal(await docHash(archivedDoc(d, '2026-11-v8')), '5b29879e84243fe55422dd17969510b3e25d23640144870f54fc050823212571', 'v8 보관본 = v8 때 서명에 남은 해시');
-  assert.equal(await docHash(d), 'c33a3f02f31dc082fb3a6b7b4b065887cbdde59e21490654c3d21888908642a2', 'v9 글 전체의 해시 — 글을 한 글자라도 고치면 version 을 올리고 이 값을 바꾼다');
-  assert.ok(!/발췌문|요약본/.test(archivedDoc(d, '2026-11-v5').ko.pledge) && archivedDoc(d, '2026-11-v6').ko.pledge.includes('일부 발췌문') && archivedDoc(d, '2026-11-v7').ko.pledge.includes('요약본') && d.ko.pledge.includes('일부 내용을 뺀 것') && !/발췌문|요약본/.test(d.ko.pledge), '안내는 v6 부터, 요약본은 v7, 일부 내용을 뺀 것은 v8 부터');
+  assert.equal(await docHash(archivedDoc(d, '2026-11-v9')), 'c33a3f02f31dc082fb3a6b7b4b065887cbdde59e21490654c3d21888908642a2', 'v9 보관본 = v9 때 서명에 남은 해시');
+  assert.equal(await docHash(d), '8e9812fd5e79d22002a0afbc192f6bc2e99e93689679318df1f84d853ffb3543', 'v10 글 전체의 해시 — 글을 한 글자라도 고치면 version 을 올리고 이 값을 바꾼다');
+  assert.ok(!/발췌문|요약본/.test(archivedDoc(d, '2026-11-v5').ko.pledge) && archivedDoc(d, '2026-11-v6').ko.pledge.includes('일부 발췌문') && archivedDoc(d, '2026-11-v7').ko.pledge.includes('요약본') && archivedDoc(d, '2026-11-v9').ko.pledge.includes('일부 내용을 뺀 것') && d.ko.pledge.includes('일부만 발췌한 것') && !/발췌문|요약본/.test(d.ko.pledge), '안내는 v6 부터, 요약본은 v7, 일부 내용을 뺀 것은 v8 · v9, 일부만 발췌한 것은 v10 부터');
 });
 
 test('신앙고백서: 예전 11개(v3) 글을 보관해 관리자 화면에서 예전 서명의 글을 보여 줄 수 있다', async () => {
@@ -663,4 +664,74 @@ test("서약서 페이지: 숨긴 묶음(스태프에게 '크루' 소제목)은 
   const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
   const a = page.indexOf('.sa-items li.sa-sec { display: block;'), b = page.indexOf('.sa-items li[hidden] { display: none; }');
   assert.ok(a > 0 && b > a);
+});
+
+test('서명 페이지: 신앙고백서 · 필수 규칙은 이름 · 이메일 없이 미리 읽고, 서명 칸은 정보를 넣은 뒤에만 · 아동보호 서약서는 정보를 넣어야 열린다', async () => {
+  const { PREVIEW_DOCS } = await import('../functions/lib/staffAgreements.js');
+  assert.deepEqual([...PREVIEW_DOCS].sort(), ['faith', 'rules'], '미리 읽기는 신앙고백서와 필수 규칙만');
+  assert.ok(!PREVIEW_DOCS.includes('childprotection'), '아동보호 서약서는 미리 읽기에서 뺀다');
+  const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /preview: PREVIEW_DOCS\.includes\(d\.id\)/, '페이지 데이터에 미리 읽기 표시');
+  assert.match(page, /if \(id && !STATE\.info && !\(DOCS\[id\] && DOCS\[id\]\.preview\)\) \{ askWho\(id\); return; \}/, '정보 없이 열 수 있는 것은 미리 읽기 서약서뿐');
+  assert.match(page, /function askWho\(id\) \{[\s\S]*?pendingOpen = id;/, '정보를 넣으면 누른 서약서를 연다');
+  assert.match(page, /if \(!STATE\.info\) \{[^}]*form\.hidden = true;[^}]*note\.hidden = false;/, '정보 전에는 서명 칸을 숨기고 안내를 보인다');
+  assert.match(page, /data-preview-note/); assert.match(page, /data-go-who/);
+  assert.match(page, /var state = n \? 'done' : \(STATE\.info \? 'todo' : \(doc\.preview \? 'read' : 'locked'\)\);/, '정보 전에는 미리 읽기 서약서만 읽기 가능, 아동보호 서약서는 잠김');
+});
+
+test('서명 페이지 구성: 위에 서명 안내 · 내 정보 한 칸, 아래에 서약서 목록 하나(카드마다 상태 · 그 자리에서 펼침) — 같은 서약서를 두 번 보여 주지 않는다', () => {
+  const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
+  const who = page.indexOf('<div class="sa-panel" data-who>'), need = page.indexOf('data-need data-total');
+  assert.ok(who > 0 && need > who, '순서: 안내 · 내 정보 → 서약서 목록');
+  assert.ok(!/data-step=|data-slot=|data-read-list|3단계|2단계|1단계/.test(page), '단계 번호와 두 번째 목록이 없다');
+  assert.equal((page.match(/data-open-doc=\{doc\.id\}/g) || []).length, 1, '서약서 단추는 목록 하나에만');
+  assert.match(page, /<li class="sa-card" data-need-doc=\{doc\.id\}[\s\S]*?<article class="sa-doc"[\s\S]*?<\/li>/, '서약서는 제 카드 안에서 펼쳐진다');
+  assert.match(page, /const signDocs = \[\.\.\.readDocs, \.\.\.docs\.filter\(\(d\) => !PREVIEW_DOCS\.includes\(d\.id\)\)\];/, '순서: 신앙고백서 · 필수 규칙 먼저, 아동보호 서약서는 뒤');
+  for (const label of ['읽기 가능', '서명 전', '서명 완료', '부터', '정보 입력 후']) assert.ok(page.includes(label), `상태 표시: ${label}`);
+  assert.match(page, /\.sa-card\[data-state="done"\] \.sa-badge/, '서명 완료는 채운 표시');
+  assert.match(page, /data-progress/, '정보를 넣으면 몇 개 서명했는지 보인다');
+  assert.match(page, /\.sa-btn\[hidden\] \{ display: none; \}/, '숨긴 단추(다음 서약서 · 다른 캠프)는 정말 숨는다');
+  assert.match(page, /needEl\.classList\.toggle\('is-before', !signOpen\(\)\)/, '여는 날 전에는 "내 정보를 입력한 뒤에 열립니다"를 숨긴다');
+  assert.match(page, /data-who-closed tabindex="-1"/, '날짜 안내는 초점을 받을 수 있다');
+  assert.match(page, /서명은 <span class="sa-nw">\{opensKo\}부터<\/span> 가능합니다\./, '여는 날 전 첫 줄');
+  assert.match(page, /lastOpener = cardBtn\(article\.dataset\.doc\); openDoc\(null, false\);/, '목록으로 단추는 카드를 접고 그 카드 제목으로 돌아간다');
+  assert.ok(!/<h2>|<h3>[^<]*서명하기/.test(page.slice(page.indexOf('<article'), page.indexOf('</article>'))), '서약서 안 제목은 카드 제목(h3) 아래 단계(h4)');
+});
+
+test('서명은 캠프 준비 주 첫날(2027-01-04, 한국 날짜)부터: 그 전에는 서버가 403 · 화면은 읽기만 · 환경 변수로 바꿀 수 있다', async () => {
+  const { SIGN_OPENS, signingOpen, signOpensFor } = await import('../functions/lib/staffAgreements.js');
+  assert.equal(SIGN_OPENS, '2027-01-04');
+  assert.equal(signingOpen({}, Date.parse('2027-01-03T14:59:59Z')), false, '1월 3일 23:59(한국)에는 닫혀 있다');
+  assert.equal(signingOpen({}, Date.parse('2027-01-03T15:00:00Z')), true, '1월 4일 0시(한국)부터 열린다');
+  assert.equal(signOpensFor({ AGREEMENTS_SIGN_OPENS: '' }), '', '빈 값이면 제한 없음');
+  assert.equal(signOpensFor({ AGREEMENTS_SIGN_OPENS: '2026-12-20' }), '2026-12-20');
+  assert.equal(signOpensFor({ AGREEMENTS_SIGN_OPENS: 'soon' }), '', '이상한 값은 제한 없음으로');
+  const t = await setup();
+  t.env.AGREEMENTS_SIGN_OPENS = '2999-01-01';
+  const r = await t.call(signApi, 'POST', '/api/agreements/sign', { body: good() });
+  assert.equal(r.status, 403); const d = await r.json();
+  assert.equal(d.field, 'form'); assert.equal(d.opens, '2999-01-01'); assert.match(d.error, /2999년 1월 1일부터/);
+  assert.equal([...t.kv.store.keys()].filter((k) => k.startsWith('agree:v1:')).length, 0, '저장하지 않는다');
+  t.env.AGREEMENTS_SIGN_OPENS = '2000-01-01';
+  assert.equal((await t.call(signApi, 'POST', '/api/agreements/sign', { body: good() })).status, 200);
+  const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /signOpens: SIGN_OPENS/, '페이지에 여는 날을 넘긴다');
+  assert.match(page, /if \(!signOpen\(\)\) \{ form\.hidden = true;/, '여는 날 전에는 서명 칸을 닫는다');
+  assert.match(page, /data-sign-later/); assert.match(page, /data-who-closed/);
+});
+
+test('내 정보 입력(2단계)도 여는 날(SIGN_OPENS)부터: 그 전에는 입력 칸 대신 날짜 안내 · 서명 여부 확인(status)도 403', async () => {
+  const t = await setup();
+  t.env.AGREEMENTS_SIGN_OPENS = '2999-01-01';
+  const r = await t.call(statusApi2, 'POST', '/api/agreements/status', { body: { name: '김섬김', email: 'serve@example.com' } });
+  assert.equal(r.status, 403); const d = await r.json();
+  assert.equal(d.opens, '2999-01-01'); assert.match(d.error, /내 정보 입력과 서명은 2999년 1월 1일부터/);
+  t.env.AGREEMENTS_SIGN_OPENS = '2000-01-01';
+  assert.equal((await t.call(statusApi2, 'POST', '/api/agreements/status', { body: { name: '김섬김', email: 'serve@example.com' } })).status, 200);
+  const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /data-who-closed/, '2단계 날짜 안내');
+  assert.match(page, /function applyWhoGate\(\) \{[\s\S]*?if \(gated\) \{ whoForm\.hidden = true;/, '여는 날 전에는 입력 칸을 숨긴다');
+  assert.match(page, /e\.preventDefault\(\); if \(!signOpen\(\)\) return;/, '여는 날 전에는 제출해도 진행하지 않는다');
+  assert.match(page, /if \(signOpen\(\) && name\.trim\(\)\.length >= 2/, '주소 · 저장된 정보로 자동 진행하지 않는다');
+  assert.match(page, /if \(!signOpen\(\)\) \{ whoEl\.scrollIntoView/, '서약서 목록을 눌러도 여는 날 전에는 내 정보 칸의 날짜 안내로만');
 });

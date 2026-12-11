@@ -13,7 +13,19 @@ import { CHILD_PROTECTION, CAMP_RULES } from './agreementDocsExtra.js';
 export const AGREEMENT_PREFIX = 'agree:v1:';
 export const ROLES = ['staff', 'crew'];
 export const ROLE_LABEL = { staff: { ko: '스태프', en: 'Staff' }, crew: { ko: '크루', en: 'Crew' } };
+// 이름 · 이메일을 넣기 전에도 미리 읽을 수 있는 서약서(2026-12-11 결정: 스태프가 미리 읽고, 캠프 트레이닝 위크에 센터에서 서명한다).
+// 서명 칸은 이름 · 이메일을 넣은 뒤에만 열린다. 아동보호 서약서는 여기에 넣지 않는다 — 이름 · 이메일을 넣은 사람에게만 보인다
+export const PREVIEW_DOCS = ['faith', 'rules'];
 export const MAX_SIGNATURE_BYTES = 240 * 1024;   // 서명 그림(PNG) 한도
+// 서명을 받기 시작하는 날(한국 날짜, 그날 0시부터). 2026-12-11 결정: 캠프 준비 주(트레이닝 위크) 첫날부터 연다 —
+// 2027 겨울 월코 캠프의 스태프 트레이닝 2027년 1월 4일(월) – 8일(금)(camp_schedules/2027-wolko-winter.json 의 staff_training_ko).
+// 그 전에는 읽기만 되고 서명 칸 · 서버 모두 막는다. Cloudflare 환경 변수 AGREEMENTS_SIGN_OPENS('YYYY-MM-DD', 빈 값이면 제한 없음)로 바꿀 수 있다.
+export const SIGN_OPENS = '2027-01-04';
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const signOpensFor = (env) => { const v = env && env.AGREEMENTS_SIGN_OPENS; return v === undefined || v === null ? SIGN_OPENS : (DATE_RE.test(String(v).trim()) ? String(v).trim() : ''); };
+export const kstDate = (now = Date.now()) => new Date(now + 9 * 3600000).toISOString().slice(0, 10);
+/* 지금 서명할 수 있나: 여는 날이 없거나(빈 값) 오늘(한국 날짜)이 그날 이후 */
+export const signingOpen = (env, now = Date.now()) => { const d = signOpensFor(env); return !d || kstDate(now) >= d; };
 
 /* 신앙고백서 — v8(2026-11-26)부터 예전 11개(예전 About 페이지 문구, 커밋 fc2a7a4c) 원문을 다시 쓰고, 3번의 '7년 대환난 전 휴거' 문장만 뺐다.
    v9(2026-11-27)에서 6번의 가운데 문장(방언 · 치유 같은 표적 은사는 초대 교회에 국한)을 뺐다 — 5번 · 6번은 다음 주 회의에서 다시 논의한다.
@@ -70,6 +82,11 @@ const FAITH_V8_PLEDGE = {
   ko: '※ 위 신앙고백서는 월코의 전체 Statement of Faith에서 일부 내용을 뺀 것임을 미리 고지드립니다.\n\n저는 위 신앙고백서를 처음부터 끝까지 읽었으며, 그 내용에 동의합니다.\n\n만약 동의하지 않는 내용이 있다면 캠프팀 이메일로 연락해 주세요.\n\ncamp@wolko.org',
   en: '※ Please note that the Statement of Faith above leaves out part of WOLKO\'s full Statement of Faith.\n\nI have read the Statement of Faith above from beginning to end and I agree with it.\n\nIf there is anything you do not agree with, please contact the camp team by email.\n\ncamp@wolko.org',
 };
+/* v10(2026-12-11) 맺음말: 안내 문장을 '일부만 발췌한 것임을 미리 알려드립니다'로(사용자 결정). 나머지는 v8 과 같다 */
+const FAITH_V10_PLEDGE = {
+  ko: '※ 우리 신앙고백서는 월코의 전체 Statement of Faith에서 일부만 발췌한 것임을 미리 알려드립니다.\n\n저는 위 신앙고백서를 처음부터 끝까지 읽었으며, 그 내용에 동의합니다.\n\n만약 동의하지 않는 내용이 있다면 캠프팀 이메일로 연락해 주세요.\n\ncamp@wolko.org',
+  en: '※ Please note that this Statement of Faith is only an excerpt from WOLKO\'s full Statement of Faith.\n\nI have read the Statement of Faith above from beginning to end and I agree with it.\n\nIf there is anything you do not agree with, please contact the camp team by email.\n\ncamp@wolko.org',
+};
 /* v7 의 맺음말('요약본' 안내) — v8 에서 '일부 내용을 뺀 것'으로 바꿨다 */
 const FAITH_V7_PLEDGE = {
   ko: '※ 위 신앙고백서는 월코의 전체 Statement of Faith가 아닌 요약본임을 미리 고지드립니다.\n\n저는 위 신앙고백서를 처음부터 끝까지 읽었으며, 그 내용에 동의합니다.\n\n만약 동의하지 않는 내용이 있다면 캠프팀 이메일로 연락해 주세요.\n\ncamp@wolko.org',
@@ -89,10 +106,11 @@ const FAITH_V5_TEXT = {
 export const DOCS = {
   faith: {
     id: 'faith',
-    version: '2026-11-v9',   // v9(2026-11-27): 6번의 가운데 문장(표적 은사 중단)을 뺐다(v8 까지 서명한 분은 그대로 인정) · v8(2026-11-26): 예전 11개 원문으로 돌아가고 3번의 휴거 문장만 뺐다 · 맺음말 안내를 '일부 내용을 뺀 것'으로(v7 까지 서명한 분은 그대로 인정 — 2026-11-26 결정) · v7(2026-11-26): 안내의 '일부 발췌문'을 '요약본'으로(7개 항목은 원문을 그대로 떼어 온 것이 아니라 간추려 쓴 글이다) · v6(2026-11-26): 맺음말 앞에 '전체 Statement of Faith 가 아닌 발췌문' 안내를 붙였다(항목은 v5 그대로) · v5: 7개 항목의 맞춤법 · 띄어쓰기 · 뜻 다듬기(지음을 받았으므로, 모든 인간 생명 등) · v4: 핵심 7개로 간추렸다(v3: 맺음말을 camp@wolko.org 연락 안내로)
-    acceptVersions: ['2026-11-v8', '2026-11-v7', '2026-11-v6', '2026-11-v5', '2026-11-v4', '2026-11-v3'],
+    version: '2026-12-v10',   // v10(2026-12-11): 맺음말 안내를 '일부만 발췌한 것임을 미리 알려드립니다'로(항목은 v9 그대로 — v9 서명은 그대로 인정) · v9(2026-11-27): 6번의 가운데 문장(표적 은사 중단)을 뺐다(v8 까지 서명한 분은 그대로 인정) · v8(2026-11-26): 예전 11개 원문으로 돌아가고 3번의 휴거 문장만 뺐다 · 맺음말 안내를 '일부 내용을 뺀 것'으로(v7 까지 서명한 분은 그대로 인정 — 2026-11-26 결정) · v7(2026-11-26): 안내의 '일부 발췌문'을 '요약본'으로(7개 항목은 원문을 그대로 떼어 온 것이 아니라 간추려 쓴 글이다) · v6(2026-11-26): 맺음말 앞에 '전체 Statement of Faith 가 아닌 발췌문' 안내를 붙였다(항목은 v5 그대로) · v5: 7개 항목의 맞춤법 · 띄어쓰기 · 뜻 다듬기(지음을 받았으므로, 모든 인간 생명 등) · v4: 핵심 7개로 간추렸다(v3: 맺음말을 camp@wolko.org 연락 안내로)
+    acceptVersions: ['2026-11-v9', '2026-11-v8', '2026-11-v7', '2026-11-v6', '2026-11-v5', '2026-11-v4', '2026-11-v3'],
     // 예전 버전의 글(관리자가 예전 서명을 열면 그때 글을 보여 주고 해시를 맞춰 본다). 제목 · 안내 · 맺음말은 v5 까지 같았다(FAITH_V5_TEXT). v7 · v6 · v5 보관본은 FAITH_SUMMARY_ITEMS 를 같이 쓴다. 지금 항목(FAITH_ITEMS)을 고치게 되면 먼저 그 글을 새 보관본으로 복사해 둔다
     archive: {
+      '2026-11-v9': { ko: { ...FAITH_V5_TEXT.ko, pledge: FAITH_V8_PLEDGE.ko }, en: { ...FAITH_V5_TEXT.en, pledge: FAITH_V8_PLEDGE.en }, items: FAITH_ITEMS },
       '2026-11-v8': { ko: { ...FAITH_V5_TEXT.ko, pledge: FAITH_V8_PLEDGE.ko }, en: { ...FAITH_V5_TEXT.en, pledge: FAITH_V8_PLEDGE.en }, items: FAITH_V8_ITEMS },
       '2026-11-v7': { ko: { ...FAITH_V5_TEXT.ko, pledge: FAITH_V7_PLEDGE.ko }, en: { ...FAITH_V5_TEXT.en, pledge: FAITH_V7_PLEDGE.en }, items: FAITH_SUMMARY_ITEMS },
       '2026-11-v6': { ko: { ...FAITH_V5_TEXT.ko, pledge: FAITH_V6_PLEDGE.ko }, en: { ...FAITH_V5_TEXT.en, pledge: FAITH_V6_PLEDGE.en }, items: FAITH_SUMMARY_ITEMS },
@@ -155,12 +173,12 @@ export const DOCS = {
     ko: {
       title: '신앙고백서',
       intro: '월코 캠프에서 스태프나 크루로 섬기는 모든 분은 아래 신앙고백을 읽고 동의하며 서명합니다.',
-      pledge: FAITH_V8_PLEDGE.ko,
+      pledge: FAITH_V10_PLEDGE.ko,
     },
     en: {
       title: 'Statement of Faith',
       intro: 'Everyone who serves at a WOLKO camp as staff or crew reads, agrees to and signs the Statement of Faith below.',
-      pledge: FAITH_V8_PLEDGE.en,
+      pledge: FAITH_V10_PLEDGE.en,
     },
     items: FAITH_ITEMS,
   },
