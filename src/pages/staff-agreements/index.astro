@@ -85,7 +85,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
   .sa-need-hint[hidden] { display: none; }
   .sa-doc[hidden] { display: none; }
   .sa-need-state:empty { display: none; }
-  .sa-need.is-locked .sa-need-btn { opacity: .55; }   /* 이름 · 이메일 전: 3단계(서명)의 목록은 흐리게 — 읽기는 1단계에서 */
+  .sa-need.is-locked .sa-need-btn { opacity: .55; }   /* 이름 · 이메일 전: 2단계 서약서 목록은 흐리게 — 읽기는 1단계에서 */
   .sa-preview { margin: 20px 28px 28px; padding: 18px 20px; border: 1px solid var(--sa-line); border-radius: var(--ws-radius-sm, 8px); background: var(--sa-soft); display: grid; gap: 12px; }
   .sa-preview[hidden] { display: none; }
   /* 미리 읽기 안내: 서명 여는 날 전(is-before)에는 '서명하기' 대신 '읽어 보시기만' */
@@ -98,6 +98,8 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
   .sa-need-list li.is-done .sa-need-state { border-color: var(--sa-deep); background: var(--sa-deep); color: #fff; }
   .sa-need-done { margin: 0; font-size: 14.5px; font-weight: 700; color: var(--sa-deep); }
   .sa-need-done[hidden] { display: none; }
+  .sa-sub { margin: 0; font-size: 15.5px; font-weight: 800; color: var(--sa-navy); }
+  .sa-who, .sa-need { display: grid; gap: 12px; min-width: 0; scroll-margin-top: 96px; }
   .sa-who-card { border: 1px solid var(--sa-line); border-radius: var(--ws-radius-sm, 8px); background: #fff; padding: 22px; display: grid; gap: 14px; }
   .sa-who form { display: grid; gap: 14px; }
   .sa-who-closed { margin: 0; font-size: 14.5px; line-height: 1.75; color: var(--sa-body); }   /* 이미 상자(sa-who-card) 안이라 상자를 겹치지 않는다 */
@@ -225,15 +227,17 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
       <div class="sa-slot" data-slot="read" hidden></div>
     </section>
 
-    <!-- 2단계: 내 정보(구분 · 이름 · 이메일) -->
-    <section class="sa-step sa-who" data-step="who" data-who aria-labelledby="sa-who-title">
+    <!-- 2단계: 내 정보 입력 및 서명 — 위에 내 정보(구분 · 이름 · 이메일), 아래에 서약서 목록. 서약서는 내 정보를 넣은 뒤에 서명할 수 있다(아동보호 서약서는 이때 처음 읽을 수 있다) -->
+    <section class="sa-step" data-step="sign" aria-labelledby="sa-sign-title">
       <div class="sa-step-head">
         <span class="sa-step-no" aria-hidden="true">2</span>
         <div class="sa-step-text">
-          <h2 class="sa-step-title" id="sa-who-title"><span class="sa-sr"><span class="wl-ko">2단계: </span><span class="wl-en">Step 2: </span></span><span class="wl-ko">내 정보 입력</span><span class="wl-en">Enter your information</span></h2>
-          <p class="sa-step-desc"><span class="wl-ko"><span class="sa-ln">서명하려면 구분 · 이름 · 이메일을 입력해 주세요.</span><span class="sa-ln">캠프 지원서에 적은 이메일과 같은 이메일을 사용해 주세요.</span></span><span class="wl-en"><span class="sa-ln">To sign, enter your role, name and email.</span><span class="sa-ln">Please use the same email as on your camp application.</span></span></p>
+          <h2 class="sa-step-title" id="sa-sign-title"><span class="sa-sr"><span class="wl-ko">2단계: </span><span class="wl-en">Step 2: </span></span><span class="wl-ko">내 정보 입력 및 서명</span><span class="wl-en">Enter your information and sign</span></h2>
+          <p class="sa-step-desc"><span class="wl-ko"><span class="sa-ln">스태프와 크루로 섬기는 모든 분은 캠프 트레이닝 주에 아래 서약서 {docs.length}개를 모두 작성합니다.</span><span class="sa-ln">내 정보를 입력한 뒤 서약서를 하나씩 열어 읽고 맨 아래에 서명합니다.</span><span class="sa-ln">이메일은 캠프 지원서에 적은 것과 같은 이메일을 사용해 주세요.</span></span><span class="wl-en"><span class="sa-ln">Everyone who serves as staff or crew completes all {docs.length} agreements below during Camp Training Week.</span><span class="sa-ln">Enter your information, then open each agreement, read it and sign at the bottom.</span><span class="sa-ln">Please use the same email as on your camp application.</span></span></p>
         </div>
       </div>
+      <div class="sa-who" data-who>
+      <h3 class="sa-sub"><span class="wl-ko">내 정보</span><span class="wl-en">Your information</span></h3>
       <div class="sa-who-card">
       {opensAt && <p class="sa-who-closed" data-who-closed hidden><span class="wl-ko"><span class="sa-ln">내 정보 입력과 서명은 <strong>{opensKo}</strong>부터 가능합니다.</span><span class="sa-ln">그 전에는 1단계의 신앙고백서와 캠프 필수 규칙을 읽을 수만 있습니다.</span></span><span class="wl-en"><span class="sa-ln">Entering your information and signing open on <strong>{opensEn}</strong>.</span><span class="sa-ln">Until then, only the Statement of Faith and the Camp Rules in step 1 can be read.</span></span></p>}
       <form data-who-form novalidate>
@@ -265,20 +269,12 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
       </div>
       <p class="sa-who-status" data-who-status role="status" aria-live="polite" hidden></p>
       </div>
-    </section>
-
-    <!-- 3단계: 서약서마다 서명 — 내 정보를 넣은 뒤에 열린다(아동보호 서약서는 이때 처음 읽을 수 있다) -->
-    <section class="sa-step sa-need is-locked" data-step="sign" data-need data-total={docs.length} aria-labelledby="sa-sign-title">
-      <div class="sa-step-head">
-        <span class="sa-step-no" aria-hidden="true">3</span>
-        <div class="sa-step-text">
-          <h2 class="sa-step-title" id="sa-sign-title"><span class="sa-sr"><span class="wl-ko">3단계: </span><span class="wl-en">Step 3: </span></span><span class="wl-ko">서약서 {docs.length}개에 서명하기</span><span class="wl-en">Sign all {docs.length} agreements</span></h2>
-          <p class="sa-step-desc"><span class="wl-ko"><span class="sa-ln">스태프와 크루로 섬기는 모든 분은 캠프 트레이닝 주에 아래 서약서를 모두 작성합니다.</span><span class="sa-ln">서약서를 하나씩 열어 읽은 뒤 맨 아래에 서명합니다.</span></span><span class="wl-en"><span class="sa-ln">Everyone who serves as staff or crew completes all of the agreements below during Camp Training Week.</span><span class="sa-ln">Open each one, read it, and sign at the bottom.</span></span></p>
-        </div>
       </div>
+
+      <div class="sa-need is-locked" data-need data-total={docs.length}>
+      <h3 class="sa-sub"><span class="wl-ko">서약서 {docs.length}개</span><span class="wl-en">{docs.length} agreements</span></h3>
       <p class="sa-lock" data-need-lock>
-        {opensAt && <span class="sa-ln" data-lock-date hidden><span class="wl-ko">내 정보 입력과 서명은 <strong>{opensKo}</strong>부터 가능합니다. 그 전에는 읽기만 가능합니다.</span><span class="wl-en">Entering your information and signing opens on <strong>{opensEn}</strong>. Until then you can read the agreements.</span></span>}
-        <span class="sa-ln" data-lock-info><span class="wl-ko">2단계에서 내 정보를 입력하면 서명할 수 있습니다. 아동보호 서약서도 이때 열립니다.</span><span class="wl-en">Enter your information in step 2 to start signing. The Child Protection agreement opens then too.</span></span>
+        <span class="sa-ln" data-lock-info><span class="wl-ko">위에 내 정보를 입력하면 서명할 수 있습니다. 아동보호 서약서도 이때 열립니다.</span><span class="wl-en">Enter your information above to start signing. The Child Protection agreement opens then too.</span></span>
       </p>
       <ol class="sa-need-list">
         {signDocs.map((doc) => (
@@ -416,6 +412,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
       </article>
     ))}
       </div>
+      </div>
     </section>
   </div>
 </section>
@@ -531,7 +528,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
   var QS = (function () { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
   var whoEl = document.querySelector('[data-who]'), whoForm = whoEl.querySelector('[data-who-form]'), whoSummary = whoEl.querySelector('[data-who-summary]');
   var needEl = document.querySelector('[data-need]');
-  // 서약서는 하나만 열고, 정보를 넣기 전에는 1단계(읽기) 아래에, 넣은 뒤에는 3단계(서명) 아래에 옮겨 보여 준다
+  // 서약서는 하나만 열고, 정보를 넣기 전에는 1단계(읽기) 아래에, 넣은 뒤에는 2단계 서약서 목록 아래에 옮겨 보여 준다
   var readSlot = document.querySelector('[data-slot="read"]'), signSlot = document.querySelector('[data-slot="sign"]');
   function slotFor() { return STATE.info ? signSlot : readSlot; }
   var articles = Array.prototype.slice.call(document.querySelectorAll('.sa-doc'));
@@ -563,17 +560,15 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
     });
     var locked = !STATE.info;
     needEl.classList.toggle('is-locked', locked);
-    var lock = needEl.querySelector('[data-need-lock]'), ld = needEl.querySelector('[data-lock-date]'), li = needEl.querySelector('[data-lock-info]');
-    if (ld) ld.hidden = signOpen(); if (li) li.hidden = !locked || !signOpen();   // 여는 날 전: 날짜 안내만(2단계도 닫혀 있다) · 연 뒤 정보 전: 2단계 안내
+    var lock = needEl.querySelector('[data-need-lock]');
+    if (lock) lock.hidden = !locked || !signOpen();   // 정보 전에만 '위에 내 정보를 입력하면…' — 여는 날 전에는 위 '내 정보' 칸의 날짜 안내로 충분하다
     applyWhoGate();
-    if (lock) lock.hidden = !locked && signOpen();
     var m = needEl.querySelector('[data-need-done]'); if (m) m.hidden = !(STATE.info && allDone());
-    whoEl.classList.toggle('is-done', !locked);                    // 단계 번호: 내 정보를 넣었으면 2단계를 채운다
-    needEl.classList.toggle('is-done', !!(STATE.info && allDone()));   // 모두 서명했으면 3단계도
+    needEl.closest('[data-step]').classList.toggle('is-done', !!(STATE.info && allDone()));   // 단계 번호: 모두 서명했으면 2단계를 채운다
     refreshHint();
     refreshNext();
   }
-  function refreshHint() {   // '서약서를 눌러 읽고 서명해 주세요': 정보를 넣었고, 아직 남았고, 3단계에 열린 서약서가 없을 때만
+  function refreshHint() {   // '서약서를 눌러 읽고 서명해 주세요': 정보를 넣었고, 아직 남았고, 서약서 목록 아래에 열린 서약서가 없을 때만
     var hint = needEl.querySelector('[data-need-hint]'); if (!hint) return;
     hint.hidden = !STATE.info || allDone() || !signOpen() || articles.some(function (a) { return !a.hidden && a.parentNode === signSlot; });
   }
@@ -644,7 +639,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
     if (gated) { whoForm.hidden = true; whoSummary.hidden = true; }
     else if (!STATE.info) whoForm.hidden = false;
   }
-  function askWho(id) {   // 정보를 넣어야 열리는 서약서(또는 3단계에서 누른 서약서): 2단계로 안내하고, 정보를 넣으면 그 서약서를 연다
+  function askWho(id) {   // 정보를 넣어야 열리는 서약서(또는 서약서 목록에서 누른 서약서): 내 정보 칸으로 안내하고, 정보를 넣으면 그 서약서를 연다
     if (!signOpen()) { whoEl.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }   // 여는 날 전: 2단계의 날짜 안내로만 데려간다
     pendingOpen = id;
     whoErr('form', T('먼저 이름과 이메일을 입력해 주세요.', 'Please enter your name and email first.'));
@@ -658,7 +653,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
     var target = null, slot = slotFor();
     articles.forEach(function (a) { var on = a.dataset.doc === id; a.hidden = !on; if (on) { target = a; if (a.parentNode !== slot) slot.appendChild(a); renderDocState(a); } });
     [readSlot, signSlot].forEach(function (sl) { sl.hidden = !(target && target.parentNode === sl); });   // 빈 자리가 단계 사이에 틈을 만들지 않게
-    // 펼침 표시: 열린 서약서를 가리키는 단추(1단계 · 3단계 모두)
+    // 펼침 표시: 열린 서약서를 가리키는 단추(1단계 · 2단계 모두)
     Array.prototype.forEach.call(document.querySelectorAll('[data-open-doc]'), function (b) { b.setAttribute('aria-expanded', String(!!target && b.dataset.openDoc === id)); });
     refreshHint();
     try { history.replaceState(null, '', location.pathname + location.search + (target ? '#doc-' + id : '')); } catch (e) {}
@@ -704,15 +699,15 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
     fillCampSelects(true); renderList();
     articles.forEach(function (a) { if (!a.hidden) renderDocState(a); });
     if (!pendingOpen && !articles.some(function (a) { return !a.hidden; }) && (!document.activeElement || document.activeElement === document.body || whoEl.contains(document.activeElement))) { var nb = needEl.querySelector('[data-open-doc]'); if (nb) nb.focus({ preventScroll: true }); }   // 키보드 · 화면 읽기 사용자: 정보를 넣으면 서약서 목록으로
-    if (pendingOpen) { var id = pendingOpen; pendingOpen = ''; openDoc(id); }   // 정보 없이 누른 서약서(아동보호 등): 3단계에 열고 처음부터 읽게 문서 맨 위로
-    else if (reading && !reading.hidden) {   // 1단계에서 읽던 서약서를 3단계로 옮겨 열고, 서명 칸(또는 '이미 작성하셨습니다')으로 스크롤하고 초점도 그리로
+    if (pendingOpen) { var id = pendingOpen; pendingOpen = ''; openDoc(id); }   // 정보 없이 누른 서약서(아동보호 등): 서약서 목록 아래에 열고 처음부터 읽게 문서 맨 위로
+    else if (reading && !reading.hidden) {   // 1단계에서 읽던 서약서를 2단계 서약서 목록 아래로 옮겨 열고, 서명 칸(또는 '이미 작성하셨습니다')으로 스크롤하고 초점도 그리로
       openDoc(reading.dataset.doc, false);
       var spot = ['[data-form]', '[data-already]', '[data-sign-later]'].map(function (q) { return reading.querySelector(q); }).filter(function (el) { return el && !el.hidden; })[0];
       var head = spot && spot.querySelector('h3, strong');
       if (spot) spot.scrollIntoView({ block: 'start', behavior: 'smooth' });
       if (head) { head.setAttribute('tabindex', '-1'); head.focus({ preventScroll: true }); }
     }
-    else if (!auto) needEl.scrollIntoView({ block: 'start', behavior: 'smooth' });   // 직접 입력했으면 3단계(서명할 서약서 목록)로 — 새로고침 · 링크로 들어올 때는 화면을 옮기지 않는다
+    else if (!auto) needEl.scrollIntoView({ block: 'start', behavior: 'smooth' });   // 직접 입력했으면 서약서 목록으로 — 새로고침 · 링크로 들어올 때는 화면을 옮기지 않는다
   }
   function editWho() {
     lookupSeq++; pendingOpen = '';
@@ -836,13 +831,13 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
       form.scrollIntoView({ block: 'start', behavior: 'smooth' });
     });
     var goWho = q('[data-go-who]');
-    if (goWho) goWho.addEventListener('click', function () {   // 미리 읽던 서약서는 열어 둔 채로 2단계(내 정보)로 — 정보를 넣으면 이 서약서를 3단계로 옮겨 서명 칸을 연다
+    if (goWho) goWho.addEventListener('click', function () {   // 미리 읽던 서약서는 열어 둔 채로 2단계(내 정보)로 — 정보를 넣으면 이 서약서를 2단계 서약서 목록 아래로 옮겨 서명 칸을 연다
       whoEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
       var first = whoForm.querySelector('input[name="who-role"]:checked') ? whoForm.elements['who-name'] : whoForm.querySelector('input[name="who-role"]');
       if (first && !whoForm.hidden) first.focus({ preventScroll: true });
     });
     Array.prototype.forEach.call(article.querySelectorAll('[data-next]'), function (btn) { btn.addEventListener('click', function (e) { var id = e.currentTarget.dataset.nextDoc; if (id) openDoc(id); }); });
-    Array.prototype.forEach.call(article.querySelectorAll('[data-back]'), function (btn) { btn.addEventListener('click', function () { var step = article.closest('[data-step]') || needEl; lastOpenerId = article.dataset.doc; lastOpener = step.querySelector('[data-open-doc="' + article.dataset.doc + '"]'); openDoc(null, false); step.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); });   // 닫고, 서약서가 있던 단계(1 읽기 · 3 서명)의 목록으로
+    Array.prototype.forEach.call(article.querySelectorAll('[data-back]'), function (btn) { btn.addEventListener('click', function () { var step = article.parentNode === signSlot ? needEl : (article.closest('[data-step]') || needEl); lastOpenerId = article.dataset.doc; lastOpener = step.querySelector('[data-open-doc="' + article.dataset.doc + '"]'); openDoc(null, false); step.scrollIntoView({ block: 'start', behavior: 'smooth' }); }); });   // 닫고, 서약서가 있던 단계(1 읽기 · 3 서명)의 목록으로
   });
 
   // 목록의 항목을 누르면 그 서약서만 열리고, 같은 항목을 다시 누르면 닫힌다(이름 · 이메일을 넣기 전에는 정보 입력으로 안내)
@@ -850,7 +845,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
     b.addEventListener('click', function () {
       var id = b.dataset.openDoc, a = articles.filter(function (x) { return x.dataset.doc === id; })[0];
       lastOpenerId = id; lastOpener = b;
-      if (!STATE.info && needEl.contains(b)) { askWho(id); return; }   // 3단계(서명)는 정보를 넣은 뒤에 — 미리 읽기는 1단계에서
+      if (!STATE.info && needEl.contains(b)) { askWho(id); return; }   // 서약서 목록(서명)은 정보를 넣은 뒤에 — 미리 읽기는 1단계에서
       openDoc(a && !a.hidden ? null : id);   // 열려 있으면 닫고, 아니면 연다
     });
   });

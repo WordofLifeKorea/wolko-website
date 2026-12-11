@@ -679,10 +679,11 @@ test('서명 페이지: 신앙고백서 · 필수 규칙은 이름 · 이메일 
   assert.match(page, /\.sa-need\.is-locked \.sa-need-btn/, '정보 전에는 3단계(서명) 목록 전체를 흐리게');
 });
 
-test('서명 페이지 흐름: 1 먼저 읽기(신앙고백서 · 필수 규칙) → 2 내 정보 → 3 서명(세 서약서, 아동보호 서약서는 맨 뒤)', () => {
+test('서명 페이지 흐름: 1 먼저 읽기(신앙고백서 · 필수 규칙) → 2 내 정보 입력 및 서명(위에 내 정보, 아래에 세 서약서 — 아동보호 서약서는 맨 뒤)', () => {
   const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
-  const read = page.indexOf('data-step="read"'), who = page.indexOf('data-step="who"'), sign = page.indexOf('data-step="sign"');
-  assert.ok(read > 0 && who > read && sign > who, '단계 순서: 읽기 · 내 정보 · 서명');
+  const read = page.indexOf('data-step="read"'), sign = page.indexOf('data-step="sign"'), who = page.indexOf('data-who>'), need = page.indexOf('data-need data-total');
+  assert.ok(read > 0 && sign > read && who > sign && need > who, '단계 순서: 1 읽기 · 2 (내 정보 → 서약서 목록)');
+  assert.ok(!page.includes('data-step="who"') && !page.includes('3단계'), '단계는 둘');
   assert.match(page, /const readDocs = docs\.filter\(\(d\) => PREVIEW_DOCS\.includes\(d\.id\)\);/, '1단계에는 미리 읽을 수 있는 서약서만');
   assert.match(page, /const signDocs = \[\.\.\.readDocs, \.\.\.docs\.filter\(\(d\) => !PREVIEW_DOCS\.includes\(d\.id\)\)\];/, '3단계 순서: 신앙고백서 · 필수 규칙 먼저, 아동보호 서약서는 뒤');
   assert.match(page, /data-slot="read"/); assert.match(page, /data-slot="sign"/);
@@ -710,7 +711,7 @@ test('서명은 캠프 준비 주 첫날(2027-01-04, 한국 날짜)부터: 그 �
   const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
   assert.match(page, /signOpens: SIGN_OPENS/, '페이지에 여는 날을 넘긴다');
   assert.match(page, /if \(!signOpen\(\)\) \{ form\.hidden = true;/, '여는 날 전에는 서명 칸을 닫는다');
-  assert.match(page, /data-sign-later/); assert.match(page, /data-lock-date/);
+  assert.match(page, /data-sign-later/); assert.match(page, /data-who-closed/);
 });
 
 test('내 정보 입력(2단계)도 여는 날(SIGN_OPENS)부터: 그 전에는 입력 칸 대신 날짜 안내 · 서명 여부 확인(status)도 403', async () => {
