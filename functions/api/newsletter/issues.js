@@ -108,9 +108,10 @@ export async function onRequestDelete({ env, request }, fetchImpl = fetch) {
   // 올린 원본 · 사진도 사이트에서 내린다 (커밋 한 번, 1~2분 뒤 반영). 실패해도 목록에서는 이미 지워졌다.
   const base = filesBase(slug, id) + '/';
   const paths = [issue?.original, ...(issue?.images || []).map(im => im.src)].filter(x => typeof x === 'string' && x.startsWith(base));
+  let filesRemoved = !paths.length;
   if (paths.length && env.GITHUB_TOKEN && env.GITHUB_REPO) {
-    try { await commitFiles(env, paths.map(x => ({ path: 'public' + x, remove: true })), `newsletter: remove ${slug} ${id}`, fetchImpl); }
+    try { await commitFiles(env, paths.map(x => ({ path: 'public' + x, remove: true })), `newsletter: remove ${slug} ${id}`, fetchImpl); filesRemoved = true; }
     catch (e) { console.error('newsletter remove commit failed', e?.message); }
   }
-  return ok();
+  return ok({ filesRemoved });
 }

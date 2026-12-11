@@ -75,7 +75,7 @@ const team = (await getCollection('team'))
         pdfTitle: '새 뉴스레터 올리기 (PDF · Word)', pdfLead: 'PDF나 Word(.docx) 파일을 올리면 휴대폰에서 읽기 좋은 웹페이지로 바꾸고 공유 링크를 만들어 드려요. 소개 페이지의 "최근 뉴스레터" 버튼도 이 뉴스레터로 바뀌어요. 바꾸지 못하면 같은 링크에서 PDF를 그대로 보여 줘요.', pdfPick: '파일 고르기', pdfBig: '파일은 24MB 이하만 올릴 수 있어요. (PDF 용량을 줄이거나, 아래 링크 칸에 다른 곳의 링크를 넣어 주세요.)', pdfType: 'PDF 또는 Word(.docx) 파일만 올릴 수 있어요.', pdfHwp: '한글(HWP) 파일은 PDF로 저장해서 올려 주세요.', pdfDoc: '옛 Word(.doc) 파일은 .docx 나 PDF로 저장해서 올려 주세요.',
         stRead: '파일을 읽는 중…', stPhotos: (p, n) => `사진을 찾는 중… (${p}/${n}쪽)`, stUp: '올리는 중…', stConv: '웹페이지로 바꾸는 중… 1~2분쯤 걸려요. 이 창을 닫지 말아 주세요.',
         doneReady: '웹페이지가 준비됐어요. 이 링크로 공유하면 돼요.', doneSimple: 'AI 변환은 안 됐지만 Word 글로 웹페이지를 만들었어요. 이 링크로 공유하면 돼요.', doneUnknown: '연결이 끊겨 결과를 받지 못했어요. 잠시 뒤 아래 목록에서 상태를 확인해 주세요.', doneFailed: '웹페이지로 바꾸지 못해서, 이 링크에서는 PDF를 그대로 보여 줘요. 아래 목록의 "다시 바꾸기"로 다시 해 볼 수 있어요.',
-        open: '열기', copy: '링크 복사', tCopied: '링크를 복사했어요.', original: '원본', reconvert: '다시 바꾸기', del: '지우기', cDel: t => `"${t}"를 지울까요? 목록과 공유 링크에서 사라지고, 올린 원본 · 사진도 1~2분 뒤 사이트에서 내려가요.`, tDel: '지웠어요.',
+        open: '열기', copy: '링크 복사', tCopied: '링크를 복사했어요.', original: '원본', reconvert: '다시 바꾸기', del: '지우기', cDel: t => `"${t}"를 지울까요? 목록과 공유 링크에서 사라지고, 올린 원본 · 사진도 1~2분 뒤 사이트에서 내려가요.`, tDel: '지웠어요.', tDelKept: '목록에서 지웠어요. 원본 파일은 사이트에서 내리지 못했으니 사무실에 알려 주세요.',
         histTitle: '지난 뉴스레터', histLead: '올린 뉴스레터가 여기에 쌓여요. 공개 소개 페이지에서도 지난 뉴스레터를 볼 수 있어요.', histEmpty: '아직 올린 뉴스레터가 없어요.', histPublic: '공개 목록',
         sReady: '웹페이지', sSimple: '웹페이지(단순)', sFailed: 'PDF로 보여 줌', sConv: '바꾸는 중', fPdf: 'PDF', fDocx: 'Word', noAi: 'AI 변환 키가 아직 설정되지 않아서, 지금은 PDF로 보여 줘요.',
         pgNow: '현재 적용 중', pgBase: '기존 설정 링크', pgNone: '없음', pgLatest: '최근 올린 뉴스레터',
@@ -100,7 +100,7 @@ const team = (await getCollection('team'))
         pdfTitle: 'Upload a new newsletter (PDF · Word)', pdfLead: 'Upload a PDF or Word (.docx) file and it becomes a mobile-friendly web page with a link to share. The "Newsletter" button on your profile page switches to it. If it cannot be converted, the same link shows the PDF.', pdfPick: 'Choose file', pdfBig: 'Files must be 24MB or smaller. (Shrink the PDF, or put a link from another site below.)', pdfType: 'Only PDF or Word (.docx) files can be uploaded.', pdfHwp: 'Please save Hangul (HWP) files as PDF first.', pdfDoc: 'Please save old Word (.doc) files as .docx or PDF first.',
         stRead: 'Reading the file…', stPhotos: (p, n) => `Finding photos… (page ${p}/${n})`, stUp: 'Uploading…', stConv: 'Turning it into a web page… this takes 1–2 minutes. Please keep this window open.',
         doneReady: 'Your web page is ready. Share this link.', doneSimple: 'AI conversion did not work, so a simple web page was made from the Word text. Share this link.', doneUnknown: 'The connection dropped before the result came back. Check the list below in a moment.', doneFailed: 'It could not be turned into a web page, so this link shows the PDF. You can try again with "Convert again" below.',
-        open: 'Open', copy: 'Copy link', tCopied: 'Link copied.', original: 'Original', reconvert: 'Convert again', del: 'Delete', cDel: t => `Delete "${t}"? It leaves the list, shared links stop working, and the uploaded file and photos come off the site in 1–2 minutes.`, tDel: 'Deleted.',
+        open: 'Open', copy: 'Copy link', tCopied: 'Link copied.', original: 'Original', reconvert: 'Convert again', del: 'Delete', cDel: t => `Delete "${t}"? It leaves the list, shared links stop working, and the uploaded file and photos come off the site in 1–2 minutes.`, tDel: 'Deleted.', tDelKept: 'Removed from the list, but the original file could not be taken off the site. Please tell the office.',
         histTitle: 'Past newsletters', histLead: 'Newsletters you upload collect here. Visitors can see them on your public profile page too.', histEmpty: 'No newsletters yet.', histPublic: 'Public list',
         sReady: 'Web page', sSimple: 'Web page (simple)', sFailed: 'Shown as PDF', sConv: 'Converting', fPdf: 'PDF', fDocx: 'Word', noAi: 'The AI conversion key is not set yet, so newsletters are shown as PDF for now.',
         pgNow: 'Currently used', pgBase: 'Existing configured link', pgNone: 'none', pgLatest: 'Latest uploaded newsletter',
@@ -195,7 +195,7 @@ const team = (await getCollection('team'))
     /* ─────────── 뉴스레터 올리기 · 웹페이지로 바꾸기 · 지난 뉴스레터 (functions/api/newsletter/issues.js · convert.js) ─────────── */
     const fullUrl = u => location.origin + u;
     const issueDate = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(lang === 'en' ? 'en-US' : 'ko-KR', { year: 'numeric', month: 'short', day: 'numeric' }); };
-    function statusLabel(x) { return x.status === 'ready' ? t(x.aiFailed ? 'sSimple' : 'sReady') : x.status === 'converting' ? t('sConv') : t('sFailed'); }
+    function statusLabel(x) { return x.status === 'ready' ? t(x.aiFailed ? 'sSimple' : 'sReady') : x.status === 'converting' ? t('sConv') : t(x.srcType === 'docx' ? 'sSimple' : 'sFailed'); }
     function renderIssueRow(x) {
       return `<div class="mp-nl-row">
         <div class="mp-nl-main"><div class="mp-nl-title">${esc(x.title)}</div>
@@ -224,7 +224,8 @@ const team = (await getCollection('team'))
       const text = (await res.text()).trim();
       let body = {}; try { body = JSON.parse(text); } catch { body = {}; }
       if (!res.ok || body.ok === false) throw new Error(body.error || t('errReq'));
-      return body;
+      // 결과 없이 끝났으면(서버가 중간에 멈춤) 아직 모른다고 본다
+      return body.status ? body : { status: 'unknown', url: '' };
     }
     async function uploadNewsletter() {
       const slug = pageSlug(); if (!slug || S.busy) return;
@@ -303,7 +304,7 @@ const team = (await getCollection('team'))
         if (el.dataset.tab) return show(el.dataset.tab);
         if (el.dataset.copy) return copyLink(el.dataset.copy);
         if (el.dataset.reconvert) return reconvert(el.dataset.reconvert);
-        if (el.dataset.nldel) { if (!confirm(t('cDel', el.dataset.title || ''))) return; await api('/api/newsletter/issues' + (slugQ() ? slugQ() + '&' : '?') + 'id=' + encodeURIComponent(el.dataset.nldel), { method: 'DELETE' }); toast(t('tDel')); return showPage(); }
+        if (el.dataset.nldel) { if (!confirm(t('cDel', el.dataset.title || ''))) return; const r = await api('/api/newsletter/issues' + (slugQ() ? slugQ() + '&' : '?') + 'id=' + encodeURIComponent(el.dataset.nldel), { method: 'DELETE' }); toast(t(r.filesRemoved === false ? 'tDelKept' : 'tDel')); return showPage(); }
         if (el.dataset.unlink) { if (!confirm(t('cUnlink', el.dataset.unlink))) return; await api('/api/newsletter/links?email=' + encodeURIComponent(el.dataset.unlink), { method: 'DELETE' }); await loadLinks(); return show('links'); }
         const act = el.dataset.act;
         if (act === 'pgsave' || act === 'pgclear') {

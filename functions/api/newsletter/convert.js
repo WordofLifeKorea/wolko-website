@@ -73,7 +73,7 @@ export async function onRequestPost(context, fetchImpl = fetch) {
   const writer = writable.getWriter();
   const beat = setInterval(() => { writer.write(enc.encode(' ')).catch(() => {}); }, 15000);
   const work = runConvert(env, request, issue, fetchImpl)
-    .then(next => ({ ok: true, status: next.status, aiFailed: !!next.aiFailed, error: next.error || '', title: next.title, url: viewPath(next.slug, next.id) }))
+    .then(next => next.deleted ? { ok: false, error: '그사이 지운 뉴스레터예요.' } : ({ ok: true, status: next.status, aiFailed: !!next.aiFailed, error: next.error || '', title: next.title, url: viewPath(next.slug, next.id) }))
     .catch(e => ({ ok: false, error: String(e?.message || '변환하지 못했어요.') }))
     .then(async result => { clearInterval(beat); try { await writer.write(enc.encode(JSON.stringify(result))); await writer.close(); } catch { /* 창을 닫았다 */ } });
   // 창을 닫아도 남은 일을 조금 더 이어 가게 한다 (그래도 끊기면 10분 뒤 실패로 보이고 "다시 바꾸기"를 누르면 된다)

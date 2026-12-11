@@ -312,3 +312,17 @@ test('PDF 를 그대로 보여 줄 때 pdf.js 의 글꼴 스크립트 실행을 
   assert.match(readFileSync(new URL('../public/newsletter-view.js', import.meta.url), 'utf8'), /isEvalSupported:\s*false/);
   assert.match(readFileSync(new URL('../public/newsletter-extract.js', import.meta.url), 'utf8'), /isEvalSupported:\s*false/);
 });
+
+test('지울 때 파일 내리기가 실패해도 목록에서는 지워지고, 그 사실을 알려 준다', async () => {
+  const { env, tk } = await setup();
+  const gh = fakeFetch();
+  const { issue } = await (await upload(env, tk.me, {}, gh.fn)).json();
+  const broken = async (url, init = {}) => (String(url).endsWith('/git/trees') ? new Response('bad', { status: 422 }) : gh.fn(url, init));
+  const res = await del(env, tk.me, issue.id, broken);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).filesRemoved, false);
+  assert.equal(await env.CAMP_KV.get(`nl:issue:aiden:${issue.id}`), null);
+  const page = readFileSync(new URL('../src/pages/portal/mypage/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /tDelKept/);
+  assert.match(page, /body\.status \? body : \{ status: 'unknown'/, '결과 없이 끝난 변환은 아직 모름으로 본다');
+});
