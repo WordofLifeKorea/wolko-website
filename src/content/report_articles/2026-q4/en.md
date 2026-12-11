@@ -4,7 +4,7 @@ subtitle: Stories of sharing the gospel and making disciples among Korea's next 
 issue: Good News · Q4 2026 Christmas Issue
 date: 2026-12-31
 published: 2026-12-11
-pdf_url: /reports/2026_4qt_update.pdf?v=2026121102
+pdf_url: /reports/2026_4qt_update.pdf?v=2026121103
 hero: /images/reports/2026-q4/momentum-one-on-one.jpg
 hero_caption: "Momentum, October 31: sitting face to face to share the gospel"
 summary: From October to December, WOLKO went into schools and churches to share the gospel, and raised up the next generation through four weeks of Core Training and Momentum gatherings at two churches. Here is WOLKO's Q4 2026 Christmas issue.
@@ -57,7 +57,7 @@ From October to December, these are the places we went with the gospel.
 
 ### A day at GGCS
 
-<p class="rf-byline">October 30 · One-day camp</p>
+<p class="rf-byline">One-day camp</p>
 
 We held a one-day camp with the students of Grace Garden Christian School. We spent the day together in worship, the Word, and small groups, and shared the gospel.
 
@@ -65,33 +65,26 @@ We held a one-day camp with the students of Grace Garden Christian School. We sp
 
 ### Four weeks of training, then Momentum
 
-<p class="rf-byline">October–November · Core Training and Momentum</p>
+<p class="rf-byline">Core Training and Momentum</p>
 
-Core Training is a four-week evangelism training held at a local church. At the end of the training, we gathered for a Momentum event.
-
-- **Grace Garden Church (GGC)**: training in October, Momentum on October 31
-- **Paengseong Baptist Church**: training in November, Momentum on November 28
+Core Training is a four-week evangelism training held at a local church. This fall we led it at Grace Garden Church (GGC) and Paengseong Baptist Church, and at the end of the training we gathered for a Momentum event.
 
 ![Preaching the Word at a Momentum gathering](/images/reports/2026-q4/momentum-message.jpg)
 ![Youth sitting together in small groups at Momentum](/images/reports/2026-q4/momentum-small-group.jpg)
 
 ### Korea Tourism High School Bible Club
 
-<p class="rf-byline">November 15</p>
-
 We visited the school's Bible club and sat in a circle with the students to share the Word.
 
 ![A staff member sitting and talking with students](/images/reports/2026-q4/bible-club.jpg)
 
-### Indo-Pacific staff camp
+### Indo-Pacific Retreat Conference
 
-<p class="rf-byline">November 9–14 · Philippines</p>
+<p class="rf-byline">Philippines</p>
 
-Co-workers from 16 nations across the Indo-Pacific gathered for camp and saw together how God is at work in each of their countries.
+Co-workers from 16 nations across the Indo-Pacific came together to see how God is at work in each of their countries.
 
 ### Thanksgiving Night
-
-<p class="rf-byline">November 26</p>
 
 We invited the volunteers, alumni, and pastors who served with us this year and gave thanks together.
 
@@ -99,9 +92,9 @@ We invited the volunteers, alumni, and pastors who served with us this year and 
 
 ### Also this season
 
-- **October 16** We went out onto the streets to share the gospel.
-- **November 13–16** The Jeju WOLBI Founders Conference was held.
-- **December** We are preparing for the January winter camps.
+- **Street evangelism** We went out onto the streets to share the gospel.
+- **Jeju WOLBI** The Jeju WOLBI Founders Conference was held.
+- **Winter camp prep** We are preparing for the winter camps.
 
 <p class="rf-kicker">WOLKO on video</p>
 
