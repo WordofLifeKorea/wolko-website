@@ -199,7 +199,7 @@ test('API: 오늘 캐시는 쓰고, 다른 날 캐시와 ?fresh=1 은 새로 읽
   });
 });
 
-test('API: Notion 접근 오류는 502 notion_access, 잠깐의 장애면 마지막 자료를 stale 로', async () => {
+test('API: Notion 접근 오류는 424 notion_access, 잠깐의 장애면 마지막 자료를 stale 로', async () => {
   const env = { ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv() };
   await withFetch(async () => new Response('no', { status: 404 }), async () => {
     const r = await call(env); assert.equal(r.status, 424); assert.equal((await r.json()).code, 'notion_access');
@@ -246,10 +246,10 @@ test('쉬는 날: Notion 기록을 읽어 종일은 근무일에서, 오전·오
   const half = notionToOffDay(page('o2', { '날짜': date('2026-12-17'), '종류': sel('오후') }));
   assert.equal(half.kind, '오후'); assert.equal(half.name, '쉬는 날');
   assert.equal(notionToOffDay(page('o3', {})), null);
-  const { full, partial } = expandOffDays([off, half, { from: '2026-12-18', to: '2026-12-18', kind: '오전', name: 'x' }]);
+  const { full, halves } = expandOffDays([off, half, { from: '2026-12-18', to: '2026-12-18', kind: '오전', name: 'x' }]);
   assert.deepEqual(full.map(f => f[0]), ['2026-12-15', '2026-12-16']);
-  assert.deepEqual(partial, { '2026-12-17': 3.5, '2026-12-18': 2 });
-  const row = weekRows([], [], '2026-12-15', { back: 0, ahead: 0, offDays: full, partial })[0];
+  assert.deepEqual(halves, [{ date: '2026-12-17', kind: '오후' }, { date: '2026-12-18', kind: '오전' }]);
+  const row = weekRows([], [], '2026-12-15', { back: 0, ahead: 0, offDays: full, halves })[0];
   assert.equal(row.workDays, 2); assert.equal(row.capacity, 11 - 5.5);
 });
 
@@ -259,4 +259,20 @@ test('API: 쉬는 날 데이터베이스를 못 읽어도 업무는 보이고 �
     const body = await (await call({ ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv() })).json();
     assert.equal(body.tree.length, 1); assert.equal(body.offDaysSource, 'error');
   });
+});
+
+test('몇 달 전에 시작한 긴 휴가도 보이는 기간에 반영된다', () => {
+  const { full } = expandOffDays([{ from: '2026-09-01', to: '2027-03-01', kind: '종일', name: '안식' }], { from: '2026-10-05', to: '2027-02-19' });
+  assert.ok(full.some(f => f[0] === '2026-12-16')); assert.equal(full[0][0], '2026-10-05');
+  assert.equal(weekRows([], [], '2026-12-11', { back: 0, ahead: 0, offDays: full })[0].workDays, 0);
+});
+
+test('반나절 쉬는 날과 같은 시간의 일정 · 겹치는 일정은 한 번만 뺀다', () => {
+  const ev = [
+    { summary: 'Hwankyu dentist', allDay: false, start: '2026-12-16T10:00:00+09:00', end: '2026-12-16T12:00:00+09:00' },
+    { summary: 'Hwankyu A', allDay: false, start: '2026-12-17T13:00:00+09:00', end: '2026-12-17T15:00:00+09:00' },
+    { summary: 'Hwankyu B', allDay: false, start: '2026-12-17T14:00:00+09:00', end: '2026-12-17T16:00:00+09:00' },
+  ];
+  const busy = busyHoursByDay(ev, ['2026-12-16', '2026-12-17'], [{ date: '2026-12-16', kind: '오전' }]);
+  assert.equal(busy['2026-12-16'], 2); assert.equal(busy['2026-12-17'], 3);
 });

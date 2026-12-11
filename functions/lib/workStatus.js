@@ -45,17 +45,19 @@ export function notionToOffDay(page) {
   return { from, to: DATE_RE.test(end) && end > from ? end : from, kind, name: name.slice(0, 60) };
 }
 
-/** 쉬는 날 기록 → 종일 목록([날짜, 이름]) 과 반나절 시간({ 날짜: 빠지는 시간 }). 기간은 최대 60일까지 펼친다 */
-export function expandOffDays(entries) {
-  const full = [], partial = {};
+/** 쉬는 날 기록 → 종일 목록([날짜, 이름]) 과 반나절 목록([{ date, kind: 오전|오후 }]).
+ *  화면에 보이는 기간(window.from–window.to)의 날만 펼친다 — 몇 달 전에 시작한 긴 휴가도 이번 주에 반영된다 */
+export function expandOffDays(entries, window = {}) {
+  const full = [], halves = [];
+  const lo = window.from || '0000-01-01', hi = window.to || '9999-12-31';
   for (const e of entries || []) {
     if (!e) continue;
-    for (let d = e.from, i = 0; d <= e.to && i < 60; d = addDays(d, 1), i++) {
-      if (e.kind === '종일') full.push([d, e.name]);
-      else partial[d] = Math.min(DAY_HOURS, (partial[d] || 0) + (e.kind === '오전' ? WORK_WINDOWS[0][1] - WORK_WINDOWS[0][0] : WORK_WINDOWS[1][1] - WORK_WINDOWS[1][0]));
+    const a = e.from > lo ? e.from : lo, b = e.to < hi ? e.to : hi;
+    for (let d = a, i = 0; d <= b && i < 400; d = addDays(d, 1), i++) {
+      if (e.kind === '종일') full.push([d, e.name]); else halves.push({ date: d, kind: e.kind });
     }
   }
-  return { full, partial };
+  return { full, halves };
 }
 
 /** 그 날이 속한 주의 월요일 */
@@ -141,23 +143,41 @@ function kstSpan(ev) {
   return { allDay: false, start: a, end: b };
 }
 
-/** 본인 일정이 근무 시간과 겹치는 시간(날짜별). 종일 본인 일정은 그 날을 통째로 */
-export function busyHoursByDay(events, days) {
-  const out = Object.fromEntries(days.map(d => [d, 0]));
+/** 본인 일정(과 반나절 쉬는 날)이 근무 시간과 겹치는 시간(날짜별). 겹치는 일정은 한 번만 센다. 종일 본인 일정은 그 날을 통째로 */
+export function busyHoursByDay(events, days, halves = []) {
+  const spans = Object.fromEntries(days.map(d => [d, []]));
+  const allDay = new Set();
+  const dayBase = d => Date.parse(d + 'T00:00:00Z') - KST_MS;   // 그 날 KST 0시
   for (const ev of events || []) {
     if (!SELF_RE.test(`${ev.summary || ''} ${ev.description || ''}`)) continue;
     const span = kstSpan(ev);
     if (!span) continue;
     for (const d of days) {
-      if (span.allDay) { if (d >= span.from && d <= span.to) out[d] = DAY_HOURS; continue; }
-      const base = Date.parse(d + 'T00:00:00Z') - KST_MS;   // 그 날 KST 0시
-      let h = 0;
-      for (const [w0, w1] of WORK_WINDOWS) {
-        const s = Math.max(span.start, base + w0 * 3600000), e = Math.min(span.end, base + w1 * 3600000);
-        if (e > s) h += (e - s) / 3600000;
-      }
-      out[d] = Math.min(DAY_HOURS, out[d] + h);
+      if (span.allDay) { if (d >= span.from && d <= span.to) allDay.add(d); continue; }
+      spans[d].push([span.start, span.end]);
     }
+  }
+  for (const h of halves) {
+    if (!spans[h.date]) continue;
+    const [w0, w1] = h.kind === '오전' ? WORK_WINDOWS[0] : WORK_WINDOWS[1];
+    spans[h.date].push([dayBase(h.date) + w0 * 3600000, dayBase(h.date) + w1 * 3600000]);
+  }
+  const out = {};
+  for (const d of days) {
+    if (allDay.has(d)) { out[d] = DAY_HOURS; continue; }
+    const base = dayBase(d);
+    let h = 0;
+    for (const [w0, w1] of WORK_WINDOWS) {
+      const ws = base + w0 * 3600000, we = base + w1 * 3600000;
+      const parts = spans[d].map(([s0, e0]) => [Math.max(s0, ws), Math.min(e0, we)]).filter(([s0, e0]) => e0 > s0).sort((x, y) => x[0] - y[0]);
+      let curS = null, curE = null;
+      for (const [s0, e0] of parts) {
+        if (curE == null || s0 > curE) { if (curE != null) h += (curE - curS) / 3600000; curS = s0; curE = e0; }
+        else curE = Math.max(curE, e0);
+      }
+      if (curE != null) h += (curE - curS) / 3600000;
+    }
+    out[d] = Math.min(DAY_HOURS, h);
   }
   return out;
 }
@@ -171,7 +191,7 @@ export function allDayEventsOn(events, date) {
 }
 
 /** ── 주별 집계 ─────────────────────────────────────────────────────── */
-export function weekRows(tasks, events, today, { back = 8, ahead = 4, offDays = OFF_DAYS, partial = {} } = {}) {
+export function weekRows(tasks, events, today, { back = 8, ahead = 4, offDays = OFF_DAYS, halves = [] } = {}) {
   const thisMon = mondayOf(today);
   const work = tasks.filter(t => t.planWeek);
   const rows = [];
@@ -179,8 +199,7 @@ export function weekRows(tasks, events, today, { back = 8, ahead = 4, offDays = 
     const mon = addDays(thisMon, i * 7), next = addDays(mon, 7);
     const planned = work.filter(t => t.planWeek === mon);
     const days = workDaysOf(mon, offDays);
-    const busy = busyHoursByDay(events, days);
-    for (const d of days) busy[d] = Math.min(DAY_HOURS, busy[d] + (partial[d] || 0));   // 반나절 쉬는 날
+    const busy = busyHoursByDay(events, days, halves);
     const busyHours = Object.values(busy).reduce((s, v) => s + v, 0);
     rows.push({
       week: mon,
