@@ -1,0 +1,77 @@
+/**
+ * POST /api/newsletter/convert[?slug=]  { id }   (로그인한 연결 계정)
+ * 올려 둔 호를 웹페이지 블록으로 바꾼다 (Claude, functions/lib/newsletterIssues.js). 올린 직후와 "다시 바꾸기"에서 부른다.
+ *  - PDF: 원본을 사이트(또는 아직 배포 전이면 깃허브)에서 읽어 Claude 에 보낸다. 실패하면 status: failed → 웹뷰 주소가 PDF 를 그대로 보여 준다.
+ *  - Word: 올릴 때 뽑아 둔 글을 보낸다. AI 가 실패해도 그 글로 단순한 웹뷰를 만든다(aiFailed: true).
+ * 변환은 1~2분 걸릴 수 있어 답을 스트림으로 보낸다: 기다리는 동안 15초마다 빈칸을 보내고, 끝에 JSON 한 덩어리를 보낸다(앞뒤 빈칸은 무시하고 읽는다).
+ */
+import { portalSession } from '../../lib/hubAccounts.js';
+import { authorFor, err } from '../../lib/newsletter.js';
+import {
+  ID_RE, DAILY_CONVERTS, issueKey, srcKey, saveIssue, takeQuota, convertWithClaude, blocksFromDocText, githubRaw, viewPath,
+} from '../../lib/newsletterIssues.js';
+
+async function readOriginal(env, request, path, fetchImpl) {
+  if (env.ASSETS) {
+    try { const r = await env.ASSETS.fetch(new URL(path, request.url)); if (r.ok && !/text\/html/.test(r.headers.get('Content-Type') || '')) return new Uint8Array(await r.arrayBuffer()); } catch { /* 아직 배포 전 */ }
+  }
+  const r = await githubRaw(env, 'public' + path, fetchImpl);
+  return r ? new Uint8Array(await r.arrayBuffer()) : null;
+}
+
+/** 실제 변환 — 결과로 바뀐 호를 돌려준다 */
+export async function runConvert(env, request, issue, fetchImpl = fetch) {
+  const images = issue.images || [];
+  const done = async (patch) => { const next = { ...issue, ...patch, updatedAt: new Date().toISOString() }; await saveIssue(env, next); return next; };
+  try {
+    let bytes = null, docText = '';
+    if (issue.srcType === 'pdf') {
+      bytes = await readOriginal(env, request, issue.original, fetchImpl);
+      if (!bytes) throw Object.assign(new Error('원본 파일을 읽지 못했어요.'), { code: 'no-source' });
+    } else {
+      docText = (await env.CAMP_KV.get(srcKey(issue.slug, issue.id))) || '';
+      if (!docText) throw Object.assign(new Error('Word 글을 찾지 못했어요. 파일을 다시 올려 주세요.'), { code: 'no-source' });
+    }
+    const c = await convertWithClaude(env, { srcType: issue.srcType, bytes, docText, images, fileName: issue.originalName }, fetchImpl);
+    return await done({
+      status: 'ready', aiFailed: false, error: '', title: c.title || issue.title, subtitle: c.subtitle, dateLabel: c.dateLabel,
+      summary: c.summary, lang: c.lang, blocks: c.blocks, cover: c.cover ? images[c.cover - 1].src : (images[0]?.src || ''),
+    });
+  } catch (e) {
+    console.error('newsletter convert failed', issue.slug, issue.id, e?.code, e?.status, e?.detail || e?.message);
+    const error = String(e?.message || '변환하지 못했어요.').slice(0, 200);
+    if (issue.srcType === 'docx') {
+      const docText = (await env.CAMP_KV.get(srcKey(issue.slug, issue.id))) || '';
+      const blocks = blocksFromDocText(docText, images.length);
+      if (blocks.length) return await done({ status: 'ready', aiFailed: true, error, blocks });
+    }
+    return await done({ status: 'failed', error });
+  }
+}
+
+export async function onRequestPost(context, fetchImpl = fetch) {
+  const { env, request } = context;
+  const s = await portalSession(request, env);
+  if (!s) return err('포탈 로그인이 필요합니다.', 401);
+  const a = await authorFor(env, s, new URL(request.url).searchParams.get('slug'));
+  if (!a) return err('본인 소개 페이지와 연결되어 있지 않아요.', 403);
+  let b; try { b = await request.json(); } catch { return err('잘못된 요청입니다.'); }
+  const id = String(b?.id || '');
+  if (!ID_RE.test(id)) return err('id 가 필요합니다.');
+  const issue = await env.CAMP_KV.get(issueKey(a.slug, id), 'json');
+  if (!issue) return err('뉴스레터를 찾지 못했어요.', 404);
+  if (!(await takeQuota(env, a.slug, 'convert', DAILY_CONVERTS))) return err(`하루에 ${DAILY_CONVERTS}번까지 바꿀 수 있어요. 내일 다시 해 주세요.`, 429);
+  await saveIssue(env, { ...issue, status: 'converting', updatedAt: new Date().toISOString() });
+
+  const enc = new TextEncoder();
+  const { readable, writable } = new TransformStream();
+  const writer = writable.getWriter();
+  const beat = setInterval(() => { writer.write(enc.encode(' ')).catch(() => {}); }, 15000);
+  const work = runConvert(env, request, issue, fetchImpl)
+    .then(next => ({ ok: true, status: next.status, aiFailed: !!next.aiFailed, error: next.error || '', title: next.title, url: viewPath(next.slug, next.id) }))
+    .catch(e => ({ ok: false, error: String(e?.message || '변환하지 못했어요.') }))
+    .then(async result => { clearInterval(beat); try { await writer.write(enc.encode(JSON.stringify(result))); await writer.close(); } catch { /* 창을 닫았다 */ } });
+  // 창을 닫아도 남은 일을 조금 더 이어 가게 한다 (그래도 끊기면 10분 뒤 실패로 보이고 "다시 바꾸기"를 누르면 된다)
+  if (typeof context.waitUntil === 'function') context.waitUntil(work);
+  return new Response(readable, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+}

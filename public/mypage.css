@@ -20,3 +20,18 @@
 .mp-edit-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; font-size: 14px; }
 .mp-edit-bar a { font-size: 12px; color: var(--blue); text-decoration: none; font-weight: 700; }
 .mp-frame { width: 100%; height: calc(100vh - 230px); min-height: 560px; border: 1px solid var(--border); border-radius: var(--ws-radius-sm, 8px); background: #f0f4f7; display: block; }
+
+/* 뉴스레터 올리기 · 지난 뉴스레터 */
+.mp-nl-status { margin-top: 12px; font-size: 13px; color: var(--mid); line-height: 1.6; }
+.mp-nl-status:empty { display: none; }
+.mp-nl-done { margin: 0 0 6px; font-weight: 600; color: var(--text); }
+.mp-nl-link { margin: 0 0 10px; padding: 9px 12px; background: #f4f8fa; border: 1px solid var(--border); border-radius: var(--ws-radius-sm, 8px); font-size: 13px; word-break: break-all; }
+.mp-nl-link a { color: var(--blue); }
+.mp-nl-list { display: grid; border-top: 1px solid #f0f4f7; }
+.mp-nl-row { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; padding: 12px 0; border-bottom: 1px solid #f0f4f7; }
+.mp-nl-main { min-width: 0; flex: 1 1 260px; }
+.mp-nl-title { font-size: 14px; font-weight: 700; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+.mp-nl-sub { margin-top: 2px; font-size: 12px; color: var(--light); }
+.mp-nl-state.is-failed { color: #9a5b00; }
+.mp-nl-state.is-converting { color: var(--blue); }
+.mp-nl-actions { gap: 6px; }
