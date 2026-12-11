@@ -5,7 +5,7 @@
    · 미리보기: ?demo (예시 데이터, 서버 안 씀) · ?season=spring|summer|autumn|winter · ?weather=clear|partly|cloudy|fog|rain|snow|storm · ?sky=17:30 */
 (function () {
   'use strict';
-  var VERSION = '1.5.0';   // functions/lib/officeBoard.js 의 BOARD_VERSION 과 같은 값 — 서버 값이 달라지면 화면이 스스로 새로고침한다
+  var VERSION = '1.6.0';   // functions/lib/officeBoard.js 의 BOARD_VERSION 과 같은 값 — 서버 값이 달라지면 화면이 스스로 새로고침한다
   var $ = function (id) { return document.getElementById(id); };
   var qs = new URLSearchParams(location.search);
   var DEMO = qs.has('demo');
@@ -32,7 +32,7 @@
       next: function (x) { return '다음 화면: ' + x; }, cont: '(이어서)', tapBack: '화면을 누르면 신청표로 · 옆으로 밀면 다음 화면',
       stat: { reach: '복음 도달', heard: '복음 들은 인원', salvations: '구원', dedications: '헌신', camp: '캠프 참석', events: '행사 참석' },
       goalOf: function (g, p) { return '/ 목표 ' + g + ' · ' + p + '%'; }, goalAria: function (p) { return '올해 복음 도달 목표의 ' + p + '%'; },
-      monthNote: '이번 달 보고는 다음 달 초에 모두 들어와요', partial: function (y) { return y + '년은 포탈 보고를 연중에 시작해 일부만 집계돼요'; },
+      monthNote: function (mo, next) { return mo + '월 보고까지 모은 숫자예요 · ' + next + '월 숫자는 다음 달 초에 보여요'; }, partial: function (y) { return y + '년은 포탈 보고를 연중에 시작해 일부만 집계돼요'; },
       anon: '익명', pinned: '고정', due: function (d) { return '마감 ' + d; },
       hint: '빈 칸을 누르고 이름을 고르면 신청돼요. 이름을 누르면 취소할 수 있어요.', moreBelow: '아래에 더 있어요', toTop: '맨 위로',
       synced: function (t) { return t + ' 확인'; }, offline: '연결이 끊겼어요. 다시 시도하고 있어요.', demo: '예시 화면 — 실제 신청표가 아니에요',
@@ -64,7 +64,7 @@
       next: function (x) { return 'Next: ' + x; }, cont: '(cont.)', tapBack: 'Tap to go back to the sign-up sheet · swipe for the next screen',
       stat: { reach: 'Gospel reach', heard: 'Heard gospel', salvations: 'Salvations', dedications: 'Dedications', camp: 'At camps', events: 'At events' },
       goalOf: function (g, p) { return '/ goal ' + g + ' · ' + p + '%'; }, goalAria: function (p) { return p + '% of this year’s gospel reach goal'; },
-      monthNote: 'Reports for this month come in early next month', partial: function (y) { return 'Partial totals: portal reports began mid-' + y; },
+      monthNote: function (mo, next) { return 'Monthly figures are for ' + this.months[mo - 1] + ' · ' + this.months[next - 1] + ' appears early next month'; }, partial: function (y) { return 'Partial totals: portal reports began mid-' + y; },
       anon: 'Anonymous', pinned: 'Pinned', due: function (d) { return 'Due ' + d; },
       hint: 'Tap an open spot and pick your name to sign up. Tap a name to cancel.', moreBelow: 'More below', toTop: 'Back to top',
       synced: function (t) { return 'Checked ' + t; }, offline: 'Connection lost. Trying again.', demo: 'Sample screen — not the real sheet',
@@ -645,20 +645,22 @@
     s.appendChild(el('span', '', t('stat')[key]));
     return s;
   }
-  /** 사역 현황 — 왼쪽 이번 달(숫자 여섯 칸), 오른쪽 올해(복음 도달 목표 막대 + 숫자 네 칸). 아래 줄에 붙일 안내 글을 돌려준다 */
+  /** 달 칸에 보일 달 — 지난달(한 달 보고는 다음 달 초에 들어온다). 예전 서버 값(lastMonth 없음)이면 이번 달 */
+  function shownMonth(m) { return m.lastMonth && m.lastMonthNums ? { mo: Number(m.lastMonth.slice(5)), nums: m.lastMonthNums } : { mo: Number(m.month.slice(5)), nums: m.thisMonth }; }
+  /** 사역 현황 — 왼쪽 지난달(숫자 여섯 칸), 오른쪽 올해(복음 도달 목표 막대 + 숫자 네 칸). 아래 줄에 붙일 안내 글을 돌려준다 */
   function paintMinistrySlide(body) {
-    var m = board.info.ministry, wrap = el('div', 'bd-ministry');
-    [['month', t('ministryMonth', Number(m.month.slice(5)))], ['year', t('ministryYear', m.year)]].forEach(function (x) {
+    var m = board.info.ministry, wrap = el('div', 'bd-ministry'), sm = shownMonth(m);
+    [['month', t('ministryMonth', sm.mo)], ['year', t('ministryYear', m.year)]].forEach(function (x) {
       var sec = el('section', 'bd-ministry-part');
       sec.appendChild(el('h3', 'bd-ministry-title', x[1]));
       paintMinistry(sec, x[0]);
       wrap.appendChild(sec);
     });
     body.appendChild(wrap);
-    return [t('monthNote'), m.partial ? t('partial', m.year) : ''].filter(Boolean).join(' · ');
+    return [t('monthNote', sm.mo, Number(m.month.slice(5))), m.partial ? t('partial', m.year) : ''].filter(Boolean).join(' · ');
   }
   function paintMinistry(body, kind) {
-    var m = board.info.ministry, nums = kind === 'month' ? m.thisMonth : m.thisYear, grid;
+    var m = board.info.ministry, nums = kind === 'month' ? shownMonth(m).nums : m.thisYear, grid;
     if (kind === 'year' && m.goal > 0) {
       var raw = nums.reach / m.goal * 100, pct = raw > 0 && raw < 1 ? Math.round(raw * 10) / 10 : Math.round(raw);   // 포탈 복음 통계와 같은 반올림(1% 아래는 소수 한 자리)
       var goal = el('div', 'bd-goal');
@@ -727,7 +729,7 @@
     var box = $('slides'), shield = 0, g = null, eatUntil = 0;
     function unshield(ms) { clearTimeout(shield); shield = setTimeout(function () { box.classList.remove('is-shield'); }, ms); }
     document.addEventListener('pointerdown', function (e) {
-      if (!e.isPrimary) { g = null; return; }   // 두 번째 손가락 — 이 터치는 넘기기로 치지 않는다
+      if (!e.isPrimary) { if (g && g.slide) unshield(400); g = null; return; }   // 두 번째 손가락 — 이 터치는 넘기기로 치지 않고, 씌운 가림막도 곧 걷는다
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (!board || $('board').hidden || modal || !$('setup').hidden) { g = null; return; }
       var onSlide = box.classList.contains('is-on');
@@ -741,11 +743,12 @@
       if (Math.abs(dx) >= swipeMin() && Math.abs(dx) > 1.5 * Math.abs(dy)) g.swipe = true;
     }, true);
     function end(e, cancel) {
-      if (!g || e.pointerId !== g.id) return;
+      if (!g) { if (box.classList.contains('is-shield')) unshield(400); return; }   // 넘기기로 치지 않은 터치(두 손가락 등)라도 가림막은 남기지 않는다
+      if (e.pointerId !== g.id) return;
       var s = g, dx = e.clientX - s.x; g = null;
       if (!cancel && s.swipe && Math.abs(dx) >= swipeMin() && slidePages.length && !modal) { eatUntil = Date.now() + 500; flip(dx < 0 ? 1 : -1); }
       else if (!cancel && s.slide && !s.moved) { if (s.button) slideLang(); else showScreen(0); }
-      if (s.slide) unshield(400);
+      if (s.slide) { box.classList.add('is-shield'); unshield(400); }   // 15초 넘게 대고 있다 떼도(안전 해제 뒤) 뒤의 단추가 눌리지 않게 다시 씌운다
     }
     window.addEventListener('pointerup', function (e) { end(e, false); }, true);
     window.addEventListener('pointercancel', function (e) { end(e, true); }, true);
@@ -896,7 +899,8 @@
       members: members,
       info: {   // 예시 — 실제 기도제목 · 공지가 아니다
         ministry: { month: today.slice(0, 7), year: Number(today.slice(0, 4)), goal: 30000, partial: true,
-          thisMonth: { reach: 1284, heard: 212, salvations: 37, dedications: 15, camp: 640, events: 318 },
+          thisMonth: { reach: 0, heard: 0, salvations: 0, dedications: 0, camp: 0, events: 0 },
+          lastMonth: addDays(today, -today.slice(8) * 1).slice(0, 7), lastMonthNums: { reach: 1284, heard: 212, salvations: 37, dedications: 15, camp: 640, events: 318 },
           thisYear: { reach: 18452, heard: 2931, salvations: 486, dedications: 203, camp: 9120, events: 4380 } },
         prayers: [
           { id: 'p1', title: '겨울 캠프를 위해', text: '캠퍼들이 말씀 앞에 마음을 열고, 스태프들이 끝까지 건강하게 섬길 수 있도록', name: '김하늘', tr: { lang: 'en', title: 'For the winter camps', text: 'That campers open their hearts to the Word, and staff serve in good health to the end' } },

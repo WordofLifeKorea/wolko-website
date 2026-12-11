@@ -149,7 +149,7 @@ function attach(events, store) {
       for (const to of ['ko', 'en']) {
         const tr = store.map[keyOf(kind, to, text)];
         if (!tr || typeof tr.text !== 'string' || !tr.text || tr.text === text) continue;
-        out[to] = { ...(out[to] || {}), [field]: tr.text };
+        out[to] = { ...(out[to] || {}), [field]: applyGlossary(tr.text, to) };   // 담아 둔 옛 번역도 지금 용어집대로(예: 직원 경건회 → 스태프 디보)
       }
     }
     return out;
