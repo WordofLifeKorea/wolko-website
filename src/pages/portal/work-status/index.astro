@@ -24,9 +24,9 @@
   <link rel="stylesheet" href="/wolko-ui.css?v=6">
   <link rel="stylesheet" href="/wolko-layout.css?v=17">
   <link rel="stylesheet" href="/wolko-site.css?v=15">
-  <link rel="stylesheet" href="/work-status.css?v=3">
+  <link rel="stylesheet" href="/work-status.css?v=4">
   <script src="/wolko-rail.js?v=62" defer></script>
-  <script src="/work-status.js?v=6" defer></script>
+  <script src="/work-status.js?v=7" defer></script>
   <meta name="theme-color" content="#004f68">
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
 </head>
@@ -81,22 +81,23 @@
       </section>
 
       <div class="ws-grid">
-        <section class="ws-card ws-span2">
+        <section class="ws-card ws-span2 ws-c-weeks">
           <div class="ws-card-head"><h2 class="ws-h2" data-t="weeksTitle">주별 계획과 실제</h2><div class="ws-legend" id="weeksLegend"></div></div>
           <div class="ws-chart" id="weeksChart"></div>
-          <p class="ws-note" data-t="weeksNote">막대: 계획 시간 · 실제로 끝낸 시간 / 선: 그 주에 쓸 수 있는 시간(근무일 × 5.5h − 일정)</p>
+          <p class="ws-note ws-desk-only" data-t="weeksNote">막대: 계획 시간 · 실제로 끝낸 시간 / 선: 그 주에 쓸 수 있는 시간(근무일 × 5.5h − 일정)</p>
         </section>
-        <section class="ws-card">
+        <section class="ws-card ws-c-areas">
           <h2 class="ws-h2" data-t="areasTitle">큰 업무별 진행률</h2>
           <div id="areaBars"></div>
         </section>
-        <section class="ws-card">
+        <section class="ws-card ws-c-status">
           <h2 class="ws-h2" data-t="statusTitle">업무 상태</h2>
           <div class="ws-donut-wrap" id="statusDonut"></div>
         </section>
-        <section class="ws-card ws-span2">
+        <section class="ws-card ws-span2 ws-c-timeline">
           <div class="ws-card-head"><h2 class="ws-h2" data-t="timelineTitle">앞으로 6주 마감과 일정</h2><div class="ws-legend" id="timelineLegend"></div></div>
-          <div class="ws-chart" id="timeline"></div>
+          <div class="ws-chart ws-tl-desk" id="timeline"></div>
+          <div class="ws-tl-mob" id="timelineList"></div>
         </section>
       </div>
 

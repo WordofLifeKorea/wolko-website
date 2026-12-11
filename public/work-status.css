@@ -109,27 +109,81 @@
 .ws-prog { display: grid; grid-template-columns: 1fr 38px; align-items: center; gap: 8px; }
 .ws-prog-n { color: #004f68; font-size: 12px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 
+.ws-waiting { margin: 14px 0 0; color: var(--wl-text-muted, #5f7681); font-size: 13px; line-height: 1.6; }
+.ws-waiting span { color: var(--wl-ink, #102936); font-weight: 600; }
+.ws-prog-none .ws-track { visibility: hidden; }
+.ws-stack, .ws-tl-mob { display: none; }
+.ws-stack { height: 12px; border-radius: 6px; overflow: hidden; gap: 2px; width: 100%; }
+.ws-stack span { display: block; height: 100%; }
+/* 휴대폰용 마감 목록 */
+.ws-dl, .ws-ev-list { margin: 0; padding: 0; list-style: none; }
+.ws-dl-item { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #eef3f5; }
+.ws-dl-item:last-child { border-bottom: 0; }
+.ws-dl-date { display: flex; flex-direction: column; gap: 2px; }
+.ws-dl-date b { color: var(--wl-ink, #102936); font-size: 13.5px; }
+.ws-dl-date small { color: var(--wl-text-muted, #5f7681); font-size: 11.5px; font-weight: 600; }
+.ws-dl-warn .ws-dl-date small { color: #9a6400; }
+.ws-dl-name { display: flex; align-items: flex-start; gap: 8px; color: var(--wl-ink, #102936); font-size: 13.5px; line-height: 1.45; }
+.ws-dl-name i { flex: none; width: 9px; height: 9px; margin-top: 5px; border-radius: 50%; }
+.ws-dl-sub { margin: 14px 0 6px; color: var(--wl-text-muted, #5f7681); font-size: 12px; font-weight: 700; }
+.ws-ev-list li { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; padding: 5px 0; color: var(--wl-ink, #102936); font-size: 13px; }
+.ws-ev-list li span { color: var(--wl-text-muted, #5f7681); font-size: 12px; font-variant-numeric: tabular-nums; }
+
 @media (max-width: 1080px) {
   .ws-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
-  .ws-grid { grid-template-columns: minmax(0, 1fr); }
-  .ws-span2 { grid-column: auto; }
-  .ws-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .ws-kpi { padding: 13px; }
-  .ws-kpi-value { font-size: 22px; }
-  .ws-title { font-size: 22px; }
-  .ws-node { grid-template-columns: 28px minmax(0, 1fr) 70px; grid-template-areas: "tog name st" "tog meta prog"; row-gap: 4px; }
-  .ws-node .ws-tog, .ws-node .ws-tog-sp { grid-area: tog; align-self: start; }
+  .ws-wrap { padding-top: 14px; }
+  /* 머리글에 이미 제목이 있으니 큰 제목은 숨기고 한 줄로 */
+  .ws-top { align-items: center; margin-bottom: 12px; }
+  .ws-title { display: none; }
+  .ws-sub { margin: 0; font-size: 12.5px; }
+  .ws-top .ws-btn { height: 32px; padding: 0 11px; font-size: 12.5px; }
+  /* 숫자: 한 장의 카드 안에 3칸 × 2줄 */
+  .ws-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; background: #fff; border: 1px solid var(--wl-line, #e1e9ee); border-radius: var(--ws-radius-sm, 8px); overflow: hidden; margin-bottom: 12px; }
+  .ws-kpi { padding: 11px 10px; gap: 3px; border: 0; border-radius: 0; border-right: 1px solid #eef3f5; border-bottom: 1px solid #eef3f5; }
+  .ws-kpi:nth-child(3n) { border-right: 0; }
+  .ws-kpi:nth-child(n+4) { border-bottom: 0; }
+  .ws-kpi-label { font-size: 11px; line-height: 1.3; }
+  .ws-kpi-value { font-size: 19px; }
+  .ws-kpi-value small { font-size: 11.5px; }
+  .ws-kpi-sub { font-size: 10.5px; }
+  .ws-kpi-warn, .ws-kpi-bad { border-color: #eef3f5; }
+  .ws-card { margin-bottom: 12px; padding: 16px; }
+  .ws-h2 { font-size: 15px; margin-bottom: 10px; }
+  .ws-card-head { margin-bottom: 8px; }
+  .ws-legend { gap: 4px 10px; font-size: 11px; }
+  .ws-desk-only { display: none; }
+  .ws-alert { flex-direction: column; gap: 3px; font-size: 13px; }
+  .ws-alert-kind { min-width: 0; align-self: flex-start; font-size: 11px; padding: 2px 7px; }
+  /* 순서: 마감 목록 → 큰 업무 → 주별 → 상태 */
+  .ws-grid { display: flex; flex-direction: column; }
+  .ws-c-timeline { order: 1; } .ws-c-areas { order: 2; } .ws-c-weeks { order: 3; } .ws-c-status { order: 4; }
+  .ws-tl-desk, #timelineLegend { display: none; }
+  .ws-tl-mob { display: block; }
+  /* 상태: 도넛 대신 한 줄 막대 */
+  .ws-donut-svg { display: none; }
+  .ws-stack { display: flex; }
+  .ws-donut-wrap { flex-direction: column; align-items: stretch; gap: 10px; }
+  .ws-donut-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; min-width: 0; }
+  .ws-donut-legend li { font-size: 12.5px; }
+  .ws-area { margin-bottom: 10px; }
+  .ws-area-top { font-size: 13px; }
+  /* 전체 업무: 한 줄에 이름 · 상태, 아래 줄에 날짜와 진행 막대 */
+  .ws-tree-tools .ws-btn-sm { height: 28px; padding: 0 9px; font-size: 11.5px; }
+  .ws-node { grid-template-columns: 26px minmax(0, 1fr) auto; grid-template-areas: "tog name st" "tog meta prog"; column-gap: 8px; row-gap: 2px; padding: 9px 2px; font-size: 13.5px; }
+  .ws-node .ws-tog, .ws-node .ws-tog-sp { grid-area: tog; align-self: start; width: 24px; height: 24px; }
+  .ws-tog { font-size: 13px; }
   .ws-node .ws-num { display: none; }
   .ws-node .ws-name { grid-area: name; }
-  .ws-node .ws-meta { grid-area: meta; white-space: normal; }
-  .ws-node .ws-st { grid-area: st; justify-self: end; }
-  .ws-node .ws-prog { grid-area: prog; grid-template-columns: 1fr; }
-  .ws-node .ws-prog-n { display: none; }
-  .ws-depth-1 .ws-name { padding-left: 8px; }
-  .ws-depth-2 .ws-name { padding-left: 16px; }
-  .ws-alert { flex-direction: column; gap: 4px; }
-  .ws-alert-kind { min-width: 0; }
-  .ws-top { align-items: flex-start; }
+  .ws-node .ws-meta { grid-area: meta; white-space: normal; font-size: 11.5px; }
+  .ws-node .ws-meta:empty { display: none; }
+  .ws-node .ws-st { grid-area: st; justify-self: end; font-size: 11px; padding: 2px 7px; }
+  .ws-node .ws-prog { grid-area: prog; grid-template-columns: 56px; justify-self: end; }
+  .ws-node .ws-prog-n, .ws-node .ws-prog-none { display: none; }
+  .ws-memo { font-size: 11.5px; }
+  .ws-depth-0 { background: #f5f9fb; }
+  .ws-depth-1 .ws-name { padding-left: 6px; }
+  .ws-depth-2 .ws-name { padding-left: 14px; }
+  .ws-foot { font-size: 11px; }
 }

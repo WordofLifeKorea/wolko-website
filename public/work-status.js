@@ -6,14 +6,14 @@
   var $ = function (id) { return document.getElementById(id); };
   var lang = 'ko';
   try { lang = localStorage.getItem('wolkoCarLang') === 'en' ? 'en' : 'ko'; } catch (e) { /* 기본 한국어 */ }
-  var data = null, open = {}, pending = null, gen = 0;
+  var data = null, open = {}, pending = null, gen = 0, alertsOpen = false;
 
   var T = {
     ko: {
       pageTitle: '업무 진행상황', loading: '불러오는 중…', loginTitle: '포탈 로그인', loginHelp: 'WOLKO 포탈 계정으로 로그인해 주세요.',
       email: '이메일', password: '비밀번호', loginBtn: '로그인하고 계속하기', loginFail: '로그인하지 못했습니다.', retry: '다시 불러오기', refresh: '새로고침',
       alertsTitle: '주의할 일', weeksTitle: '주별 계획과 실제', areasTitle: '큰 업무별 진행률', statusTitle: '업무 상태', timelineTitle: '앞으로 6주 마감과 일정',
-      treeTitle: '전체 업무', expandAll: '모두 펼치기', collapseAll: '모두 접기', expandOne: '펼치기', collapseOne: '접기', stale: 'Notion 에 잠시 연결되지 않아 마지막으로 읽은 자료를 보여 드립니다.',
+      treeTitle: '전체 업무', notStarted: '시작 전', moreAlerts: '더 보기', expandAll: '모두 펼치기', collapseAll: '모두 접기', expandOne: '펼치기', collapseOne: '접기', stale: 'Notion 에 잠시 연결되지 않아 마지막으로 읽은 자료를 보여 드립니다.',
       tlDue: '마감(색은 상태)', tlSpan: '계획 기간', tlOff: '쉬는 날', tlEvent: '종일 일정(캠프·행사)',
       weeksNote: '막대: 계획 시간 · 실제로 끝낸 시간 / 선: 그 주에 쓸 수 있는 시간(근무일 × 5.5h − 일정)',
       sub: '김환규 선교사 · 화–금 10:00–16:30', updated: '업데이트', source: '원본: Notion 「WOLKO 업무 진행상황」 · 이 페이지는 보기 전용입니다',
@@ -32,7 +32,7 @@
       pageTitle: 'Work Status', loading: 'Loading…', loginTitle: 'Portal sign-in', loginHelp: 'Sign in with your WOLKO portal account.',
       email: 'Email', password: 'Password', loginBtn: 'Sign in', loginFail: 'Could not sign in.', retry: 'Try again', refresh: 'Refresh',
       alertsTitle: 'Needs attention', weeksTitle: 'Planned vs done by week', areasTitle: 'Progress by area', statusTitle: 'Task status', timelineTitle: 'Deadlines and events, next 6 weeks',
-      treeTitle: 'All work', expandAll: 'Expand all', collapseAll: 'Collapse all', expandOne: 'Expand', collapseOne: 'Collapse', stale: 'Notion is briefly unreachable, so this shows the last data read.',
+      treeTitle: 'All work', notStarted: 'Not started:', moreAlerts: 'Show more', expandAll: 'Expand all', collapseAll: 'Collapse all', expandOne: 'Expand', collapseOne: 'Collapse', stale: 'Notion is briefly unreachable, so this shows the last data read.',
       tlDue: 'Due (colour = status)', tlSpan: 'Planned span', tlOff: 'Day off', tlEvent: 'All-day event (camp, event)',
       weeksNote: 'Bars: planned hours · hours finished / Line: hours available that week (work days × 5.5h − events)',
       sub: 'Hwankyu Kim · Tue–Fri 10:00–16:30', updated: 'Updated', source: 'Source: Notion “WOLKO 업무 진행상황” · this page is view-only',
@@ -56,6 +56,8 @@
   var md = function (d) { if (!d) return ''; var p = d.split('-'); return Number(p[1]) + '/' + Number(p[2]); };
   var dayMs = 86400000;
   var dnum = function (d) { return Date.parse(d + 'T00:00:00Z') / dayMs; };
+  var isMobile = function () { return window.matchMedia('(max-width: 760px)').matches; };
+  var WD = { ko: ['일', '월', '화', '수', '목', '금', '토'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
 
   function show(which) {
     $('loadStatus').hidden = which !== 'loading';
@@ -104,7 +106,7 @@
     applyStatic();
     if (!data) return;
     $('subLine').textContent = t('sub');
-    renderKpis(); renderAlerts(); renderWeeks(); renderAreas(); renderDonut(); renderTimeline(); renderTree();
+    renderKpis(); renderAlerts(); renderWeeks(); renderAreas(); renderDonut(); renderTimeline(); renderTimelineList(); renderTree();
     var foot = [t('updated') + ' ' + new Date(data.updatedAt).toLocaleString(lang === 'en' ? 'en-US' : 'ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }), t('source')];
     if (data.calendar === 'off') foot.push(t('calOff'));
     if (data.calendar === 'error') foot.push(t('calErr'));
@@ -132,20 +134,22 @@
   function renderAlerts() {
     var list = data.alerts || [];
     $('alertCard').hidden = !list.length;
-    $('alertList').innerHTML = list.slice(0, 12).map(function (a) {
+    var limit = isMobile() && !alertsOpen ? 3 : 12;   // 휴대폰에서는 3개만, 나머지는 '더 보기'
+    $('alertList').innerHTML = list.slice(0, limit).map(function (a) {
       var label = { overdue: t('aOverdue'), overload: t('aOverload'), offday: t('aOffday'), weekend: t('aWeekend'), event: t('aEvent') }[a.kind];
       var what = a.kind === 'overload'
         ? esc(lang === 'en' ? 'Week of ' + md(a.week) : md(a.week) + ' 주') + ' — ' + esc(fmtH(a.planHours)) + ' / ' + esc(fmtH(a.capacity))
         : '<b>' + esc(a.num ? a.num + ' ' : '') + esc(a.title) + '</b> · ' + esc(md(a.date)) + (a.note ? ' (' + esc(a.note) + ')' : '');
       return '<li class="ws-alert ws-alert-' + a.kind + '"><span class="ws-alert-kind">' + esc(label) + '</span><span class="ws-alert-what">' + what + '</span></li>';
-    }).join('');
+    }).join('') + (list.length > limit && limit === 3 ? '<li><button type="button" class="ws-btn ws-btn-sm" id="alertMore">' + esc(t('moreAlerts')) + ' (' + (Math.min(list.length, 12) - 3) + ')</button></li>' : '');
   }
 
   function width(el, min) { return Math.max(min || 280, Math.round(el.clientWidth || el.parentNode.clientWidth || 600)); }
 
   function renderWeeks() {
     var box = $('weeksChart'), rows = data.weeks || [];
-    var W = width(box, 300), H = 240, padL = 34, padR = 10, padT = 14, padB = 34;
+    if (isMobile()) { var ci = rows.findIndex(function (q) { return q.isCurrent; }); rows = rows.slice(Math.max(0, ci - 3), ci + 4); }   // 휴대폰: 지난 3주 · 이번 주 · 앞으로 3주
+    var W = width(box, 300), H = isMobile() ? 190 : 240, padL = 34, padR = 10, padT = 14, padB = 34;
     var max = Math.max(5, Math.max.apply(null, rows.map(function (r) { return Math.max(r.planHours, r.doneHours, r.capacity); })));
     max = Math.ceil(max / 5) * 5;
     var iw = W - padL - padR, ih = H - padT - padB, step = iw / rows.length, bw = Math.min(16, step * 0.32);
@@ -172,11 +176,14 @@
   }
 
   function renderAreas() {
-    $('areaBars').innerHTML = (data.tree || []).map(function (n) {
+    var started = (data.tree || []).filter(function (n) { return n.progress != null || n.status !== '예정'; });
+    var waiting = (data.tree || []).filter(function (n) { return started.indexOf(n) < 0; });
+    $('areaBars').innerHTML = started.map(function (n) {
       var p = n.progress == null ? 0 : n.progress;
       return '<div class="ws-area"><div class="ws-area-top"><span class="ws-area-name">' + esc(n.title) + '</span><span class="ws-area-pct">' + pct(n.progress) + '</span></div>'
         + '<div class="ws-track"><div class="ws-fill" style="width:' + Math.round(p * 100) + '%"></div></div></div>';
-    }).join('') || '<p class="ws-empty">' + esc(t('emptyTree')) + '</p>';
+    }).join('') + (waiting.length ? '<p class="ws-waiting"><span>' + esc(t('notStarted')) + '</span> ' + waiting.map(function (n) { return esc(n.title); }).join(' · ') + '</p>' : '')
+      || '<p class="ws-empty">' + esc(t('emptyTree')) + '</p>';
   }
 
   function renderDonut() {
@@ -191,7 +198,8 @@
     });
     s += '<text x="70" y="68" text-anchor="middle" class="ws-donut-num">' + total + '</text><text x="70" y="88" text-anchor="middle" class="ws-donut-cap">' + esc(t('total')) + '</text></svg>';
     var legend = (data.status || []).map(function (x) { return '<li><i style="background:' + STATUS_COLOR[x.status] + '"></i><span>' + esc(t('st')[x.status]) + '</span><b>' + x.count + '</b></li>'; }).join('');
-    $('statusDonut').innerHTML = s + '<ul class="ws-donut-legend">' + legend + '</ul>';
+    var bar = '<div class="ws-stack" role="img" aria-label="' + esc(t('statusTitle')) + '">' + items.map(function (x) { return '<span style="flex:' + x.count + ';background:' + STATUS_COLOR[x.status] + '"></span>'; }).join('') + '</div>';
+    $('statusDonut').innerHTML = '<div class="ws-donut-svg">' + s + '</div>' + bar + '<ul class="ws-donut-legend">' + legend + '</ul>';
   }
 
   function renderTimeline() {
@@ -238,6 +246,25 @@
     $('timelineLegend').innerHTML = '<span><i class="ws-sw ws-sw-due"></i>' + esc(t('tlDue')) + '</span><span><i class="ws-sw ws-sw-span"></i>' + esc(t('tlSpan')) + '</span><span><i class="ws-sw ws-sw-off"></i>' + esc(t('tlOff')) + '</span><span><i class="ws-sw ws-sw-ev"></i>' + esc(t('tlEvent')) + '</span>';
   }
 
+  /* 휴대폰: 타임라인 대신 날짜순 목록 — 마감 업무와 다가오는 종일 일정 */
+  function renderTimelineList() {
+    var start = data.today, end = dnum(start) + 42, items = [];
+    (function walk(list) { list.forEach(function (n) { if (n.due && n.status !== '완료' && dnum(n.due) <= end && (!n.children || !n.children.length)) items.push(n); walk(n.children || []); }); })(data.tree || []);
+    items.sort(function (a, b) { return a.due.localeCompare(b.due); });
+    var warn = {}; (data.alerts || []).forEach(function (a) { if (a.taskId) warn[a.taskId] = true; });
+    var dday = function (d) { var n = Math.round(dnum(d) - dnum(start)); return n === 0 ? 'D-day' : n > 0 ? 'D-' + n : 'D+' + (-n); };
+    var dlabel = function (d) { return md(d) + ' (' + WD[lang][new Date(d + 'T00:00:00Z').getUTCDay()] + ')'; };
+    var html = items.length ? '<ul class="ws-dl">' + items.map(function (n) {
+      return '<li class="ws-dl-item' + (warn[n.id] ? ' ws-dl-warn' : '') + '"><span class="ws-dl-date"><b>' + esc(dlabel(n.due)) + '</b><small>' + esc(dday(n.due)) + '</small></span>'
+        + '<span class="ws-dl-name"><i style="background:' + STATUS_COLOR[n.status] + '"></i>' + esc((n.num ? n.num + ' ' : '') + n.title) + '</span></li>';
+    }).join('') + '</ul>' : '<p class="ws-empty">' + esc(t('noDue')) + '</p>';
+    var evs = (data.events || []).filter(function (ev) { return !/out of office|\booo\b/i.test(ev.summary); }).sort(function (a, b) { return a.from.localeCompare(b.from); }).slice(0, 5);
+    if (evs.length) html += '<p class="ws-dl-sub">' + esc(t('tlEvent')) + '</p><ul class="ws-ev-list">' + evs.map(function (ev) {
+      return '<li><span>' + esc(md(ev.from < start ? start : ev.from) + (ev.to !== ev.from ? '–' + md(ev.to) : '')) + '</span>' + esc(ev.summary) + '</li>';
+    }).join('') + '</ul>';
+    $('timelineList').innerHTML = html;
+  }
+
   function nodeHtml(n, depth) {
     var kids = n.children || [], has = kids.length > 0, isOpen = !!open[n.id];
     var meta = [];
@@ -251,7 +278,7 @@
       + '<span class="ws-name">' + esc(n.title) + (n.memo ? '<span class="ws-memo">' + esc(n.memo) + '</span>' : '') + '</span>'
       + '<span class="ws-meta">' + esc(meta.join(' · ')) + '</span>'
       + '<span class="ws-st" style="--st:' + STATUS_COLOR[n.status] + '">' + esc(t('st')[n.status] || n.status) + '</span>'
-      + '<span class="ws-prog"><span class="ws-track ws-track-sm"><span class="ws-fill" style="width:' + Math.round((n.progress || 0) * 100) + '%"></span></span><span class="ws-prog-n">' + pct(n.progress) + '</span></span>'
+      + '<span class="ws-prog' + (n.progress == null ? ' ws-prog-none' : '') + '"><span class="ws-track ws-track-sm"><span class="ws-fill" style="width:' + Math.round((n.progress || 0) * 100) + '%"></span></span><span class="ws-prog-n">' + pct(n.progress) + '</span></span>'
       + '</div>';
     return row + (has && isOpen ? '<div class="ws-kids" role="group">' + kids.map(function (c) { return nodeHtml(c, depth + 1); }).join('') + '</div>' : '');
   }
@@ -262,6 +289,7 @@
 
   /* ── 이벤트 ── */
   $('tree').addEventListener('click', function (e) { var b = e.target.closest('.ws-tog'); if (!b) return; open[b.dataset.id] = !open[b.dataset.id]; renderTree(); });
+  $('alertList').addEventListener('click', function (e) { if (e.target.id === 'alertMore') { alertsOpen = true; renderAlerts(); } });
   $('expandAll').addEventListener('click', function () { setAll(true); });
   $('collapseAll').addEventListener('click', function () { setAll(false); });
   $('refreshBtn').addEventListener('click', function () { load(true); });
