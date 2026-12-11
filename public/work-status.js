@@ -32,7 +32,7 @@
       pageTitle: 'Work Status', loading: 'Loading…', loginTitle: 'Portal sign-in', loginHelp: 'Sign in with your WOLKO portal account.',
       email: 'Email', password: 'Password', loginBtn: 'Sign in', loginFail: 'Could not sign in.', retry: 'Try again', refresh: 'Refresh',
       alertsTitle: 'Needs attention', weeksTitle: 'Planned vs done by week', areasTitle: 'Progress by area', statusTitle: 'Task status', timelineTitle: 'Deadlines and events, next 6 weeks',
-      treeTitle: 'All work', notStarted: 'Not started:', moreAlerts: 'Show more', expandAll: 'Expand all', collapseAll: 'Collapse all', expandOne: 'Expand', collapseOne: 'Collapse', stale: 'Notion is briefly unreachable, so this shows the last data read.',
+      treeTitle: 'All work', notStarted: 'Not started', moreAlerts: 'Show more', expandAll: 'Expand all', collapseAll: 'Collapse all', expandOne: 'Expand', collapseOne: 'Collapse', stale: 'Notion is briefly unreachable, so this shows the last data read.',
       tlDue: 'Due (colour = status)', tlSpan: 'Planned span', tlOff: 'Day off', tlEvent: 'All-day event (camp, event)',
       weeksNote: 'Bars: planned hours · hours finished / Line: hours available that week (work days × 5.5h − events)',
       sub: 'Hwankyu Kim · Tue–Fri 10:00–16:30', updated: 'Updated', source: 'Source: Notion “WOLKO 업무 진행상황” · this page is view-only',
@@ -176,13 +176,15 @@
   }
 
   function renderAreas() {
-    var started = (data.tree || []).filter(function (n) { return n.progress != null || n.status !== '예정'; });
+    // 아래 업무까지 모두 '예정'이고 진행률도 없을 때만 '시작 전'으로 접는다
+    var allPlanned = function (n) { return n.status === '예정' && n.progress == null && (n.children || []).every(allPlanned); };
+    var started = (data.tree || []).filter(function (n) { return !allPlanned(n); });
     var waiting = (data.tree || []).filter(function (n) { return started.indexOf(n) < 0; });
     $('areaBars').innerHTML = started.map(function (n) {
       var p = n.progress == null ? 0 : n.progress;
       return '<div class="ws-area"><div class="ws-area-top"><span class="ws-area-name">' + esc(n.title) + '</span><span class="ws-area-pct">' + pct(n.progress) + '</span></div>'
         + '<div class="ws-track"><div class="ws-fill" style="width:' + Math.round(p * 100) + '%"></div></div></div>';
-    }).join('') + (waiting.length ? '<p class="ws-waiting"><span>' + esc(t('notStarted')) + '</span> ' + waiting.map(function (n) { return esc(n.title); }).join(' · ') + '</p>' : '')
+    }).join('') + (waiting.length ? '<p class="ws-waiting"><span>' + esc(t('notStarted')) + ':</span> ' + waiting.map(function (n) { return esc(n.title); }).join(' · ') + '</p>' : '')
       || '<p class="ws-empty">' + esc(t('emptyTree')) + '</p>';
   }
 
@@ -297,7 +299,7 @@
   function setLang(next) { if (next === lang) return; lang = next; try { localStorage.setItem('wolkoCarLang', lang); } catch (e) { /* 이 화면만 바뀐다 */ } render(); if (!data) applyStatic(); }
   $('langKoBtn').addEventListener('click', function () { setLang('ko'); });
   $('langEnBtn').addEventListener('click', function () { setLang('en'); });
-  var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (data && !$('app').hidden) { renderWeeks(); renderTimeline(); } }, 150); });
+  var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (data && !$('app').hidden) { renderWeeks(); renderTimeline(); renderAlerts(); } }, 150); });
 
   $('loginForm').addEventListener('submit', async function (event) {
     event.preventDefault(); $('loginError').textContent = '';

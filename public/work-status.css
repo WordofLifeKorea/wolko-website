@@ -134,10 +134,9 @@
 }
 @media (max-width: 760px) {
   .ws-wrap { padding-top: 14px; }
-  /* 머리글에 이미 제목이 있으니 큰 제목은 숨기고 한 줄로 */
   .ws-top { align-items: center; margin-bottom: 12px; }
-  .ws-title { display: none; }
-  .ws-sub { margin: 0; font-size: 12.5px; }
+  .ws-title { font-size: 19px; }   /* 좁은 휴대폰에서는 머리글의 이름이 잘리니 작게라도 남긴다 */
+  .ws-sub { margin: 2px 0 0; font-size: 12px; }
   .ws-top .ws-btn { height: 32px; padding: 0 11px; font-size: 12.5px; }
   /* 숫자: 한 장의 카드 안에 3칸 × 2줄 */
   .ws-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; background: #fff; border: 1px solid var(--wl-line, #e1e9ee); border-radius: var(--ws-radius-sm, 8px); overflow: hidden; margin-bottom: 12px; }
