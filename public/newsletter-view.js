@@ -1,33 +1,20 @@
-/* 사역자 개인 뉴스레터 웹뷰 — 한국어/English 전환, 공유하기 단추, 그리고 웹으로 바꾸지 못한 호는 PDF 쪽을 그림으로 보여 준다 (pdf.js) */
+/* 사역자 개인 뉴스레터 웹뷰 — 언어별 공유 주소, 공유하기 단추, 그리고 웹으로 바꾸지 못한 호는 PDF 쪽을 그림으로 보여 준다 (pdf.js) */
 (function () {
   var en = function () { return document.documentElement.classList.contains('lang-en'); };
   var bi = !!document.querySelector('.nlv-bi');
 
-  /* 한국어/English 전환 — 사이트 한/영 토글(BaseLayout 의 toggleLang)과 같은 것을 쓴다.
-     그래서 화면 단추 글까지 같은 언어로 바뀌고, 고른 언어는 사이트 다른 쪽에서도 이어진다.
-     주소에도 ?lang= 을 남겨 지금 보는 언어 그대로 공유된다. */
-  function syncSwitch() {
+  /* 언어는 사이트 머리의 한/영 토글로만 바꾼다(BaseLayout 의 toggleLang → html.lang-en).
+     번역본이 있는 호는 주소에 ?lang= 을 남겨 지금 보는 언어 그대로 공유된다. */
+  function syncLangParam() {
     if (!bi) return;
     var cur = en() ? 'en' : 'ko';
-    document.querySelectorAll('[data-nlv-lang]').forEach(function (a) {
-      var on = a.getAttribute('data-nlv-lang') === cur;
-      a.classList.toggle('is-active', on);
-      if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
-    });
     try { var u = new URL(location.href); if (u.searchParams.get('lang') !== cur) { u.searchParams.set('lang', cur); history.replaceState(history.state, '', u); } } catch (e) {}
   }
   if (bi) {
-    syncSwitch();
-    // 머리의 사이트 한/영 토글로 바꿔도 단추 · 주소를 맞춘다
-    new MutationObserver(syncSwitch).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    syncLangParam();
+    // 머리의 사이트 한/영 토글로 바꾸면 주소도 맞춘다
+    new MutationObserver(syncLangParam).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   }
-  document.addEventListener('click', function (e) {
-    var a = e.target.closest('[data-nlv-lang]'); if (!a || typeof window.toggleLang !== 'function') return;
-    e.preventDefault();
-    var want = a.getAttribute('data-nlv-lang');
-    if ((want === 'en') !== en()) window.toggleLang();
-    syncSwitch();
-  });
   function toast(msg) {
     var t = document.querySelector('.nlv-toast');
     if (!t) { t = document.createElement('div'); t.className = 'nlv-toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }

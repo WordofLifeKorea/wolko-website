@@ -3,7 +3,7 @@
  * 사이트 머리 · 바닥 · 글꼴 · 스타일(nlv-…)은 빌드된 틀(/newsletter-view/, src/pages/newsletter-view.astro)에 있고,
  * functions/newsletter/[[path]].js 가 이 HTML 을 그 틀의 #nlv-root 안에 넣는다.
  * 뉴스레터 글은 원문 그대로 보여 준다. 번역본(issue.tr)이 있으면 원문 · 번역본을 둘 다 그려 두고,
- * 사이트 한/영 토글(html.lang-en)과 글 위의 "한국어 | English" 전환 단추가 둘 중 하나만 보이게 한다(nlv-v-ko · nlv-v-en).
+ * 사이트 머리의 한/영 토글(html.lang-en)이 둘 중 하나만 보이게 한다(nlv-v-ko · nlv-v-en). 따로 단추 · 안내를 달지 않는다.
  * 화면 단추 같은 글도 같은 토글을 따르므로(wl-ko · wl-en) 한 화면에 두 언어가 섞이지 않는다.
  * 모든 글은 여기서 이스케이프한다 — 블록 안에 HTML 은 없다.
  */
@@ -54,7 +54,6 @@ export function renderBlocks(blocks, images, coverSrc = '') {
   return out.join('\n');
 }
 
-const LANG_NAME = { ko: '한국어', en: 'English' };
 const langOf = x => (x?.lang === 'en' ? 'en' : 'ko');
 /** 목록 요약에서 언어별 글 (번역본이 있으면 한국어 · 영어 각각, 없으면 원문 하나) */
 const trOf = x => (x.trStatus === 'ready' && x.tr && x.tr.lang && x.tr.lang !== langOf(x) ? x.tr : null);
@@ -64,16 +63,12 @@ function textBy(x, field) {
   const o = langOf(x) === 'ko' ? { ko: x[field], en: tr[field] } : { ko: tr[field], en: x[field] };
   return both(o.ko || o.en, o.en || o.ko);
 }
-/** 이 호가 어떤 언어로 있는지 (예: "한국어 · English") */
-function langsLabel(x) {
-  return trOf(x) ? `${LANG_NAME.ko} · ${LANG_NAME.en}` : (LANG_NAME[x.lang] || '');
-}
 
-/** 원문 · 번역본 → [{ lang, title, subtitle, dateLabel, summary, blocks, translated }] (원문이 먼저) */
+/** 원문 · 번역본 → [{ lang, title, subtitle, dateLabel, summary, blocks }] (원문이 먼저) */
 export function versionsOf(issue) {
-  const orig = { lang: langOf(issue), title: issue.title, subtitle: issue.subtitle, dateLabel: issue.dateLabel, summary: issue.summary, blocks: issue.blocks || [], translated: false };
+  const orig = { lang: langOf(issue), title: issue.title, subtitle: issue.subtitle, dateLabel: issue.dateLabel, summary: issue.summary, blocks: issue.blocks || [] };
   const tr = issue.trStatus === 'ready' && issue.tr && (issue.tr.lang === 'ko' || issue.tr.lang === 'en') && issue.tr.lang !== orig.lang && (issue.tr.blocks || []).length ? issue.tr : null;
-  return tr ? [orig, { lang: tr.lang, title: tr.title || issue.title, subtitle: tr.subtitle, dateLabel: tr.dateLabel, summary: tr.summary, blocks: tr.blocks, translated: true }] : [orig];
+  return tr ? [orig, { lang: tr.lang, title: tr.title || issue.title, subtitle: tr.subtitle, dateLabel: tr.dateLabel, summary: tr.summary, blocks: tr.blocks }] : [orig];
 }
 
 function others(list, currentId, slug) {
@@ -87,7 +82,7 @@ function others(list, currentId, slug) {
 function listItem(x, slug) {
   const thumb = local(x.cover) ? `<img src="${esc(x.cover)}" alt="" loading="lazy" decoding="async">` : '<span class="nlv-thumb-empty" aria-hidden="true"></span>';
   return `<li><a class="nlv-item" href="${esc(viewPath(slug, x.id))}"><span class="nlv-thumb">${thumb}</span><span class="nlv-item-text">
-    <span class="nlv-item-date">${x.dateLabel ? textBy(x, 'dateLabel') : whenBoth(x.createdAt)}${effectiveStatus(x) === 'ready' && langsLabel(x) ? `<span class="nlv-item-lang">${esc(langsLabel(x))}</span>` : ''}</span>
+    <span class="nlv-item-date">${x.dateLabel ? textBy(x, 'dateLabel') : whenBoth(x.createdAt)}</span>
     <span class="nlv-item-title">${textBy(x, 'title')}</span>${x.summary ? `<span class="nlv-item-sum">${textBy(x, 'summary')}</span>` : ''}</span></a></li>`;
 }
 
@@ -106,23 +101,17 @@ export function renderIssue(issue, person, list = [], want = '') {
   <p class="nlv-issue">${v.dateLabel ? esc(v.dateLabel) : whenBoth(issue.createdAt)}</p>
   <h1 lang="${v.lang}">${esc(v.title)}</h1>
   ${v.subtitle && showBlocks ? `<p class="nlv-sub">${esc(v.subtitle)}</p>` : ''}`)).join('');
-  const origName = LANG_NAME[vers[0].lang];
-  const switcher = bi ? `<div class="nlv-lang" role="group" aria-label="언어 / Language">${['ko', 'en'].map(l => `<a class="nlv-lang-btn" href="?lang=${l}" data-nlv-lang="${l}" hreflang="${l}" lang="${l}">${LANG_NAME[l]}</a>`).join('')}</div>` : '';
   const head = `
   <nav class="nlv-crumb" aria-label="Breadcrumb"><a href="/team/${esc(slug)}/">${nameBoth(person, slug)}</a><span aria-hidden="true">/</span><a href="${esc(archivePath(slug))}">${both('뉴스레터', 'Newsletters')}</a></nav>
-  ${switcher}${top}
+  ${top}
   <div class="nlv-meta">
     <div class="nlv-author">${person?.photo && local(person.photo) ? `<img src="${esc(person.photo)}" alt="">` : ''}<span><strong>${nameBoth(person, slug)}</strong><br>${whenBoth(issue.createdAt)}</span></div>
     <div class="nlv-tools"><button type="button" class="nlv-tool" data-nlv-share>${both('공유하기', 'Share')}</button>${local(issue.original) ? `<a class="nlv-tool" href="${esc(issue.original)}" target="_blank" rel="noopener">${originalLabel}</a>` : ''}</div>
   </div>`;
   let body;
   if (showBlocks) {
-    // 번역본 위에는 번역이라는 것을 그 언어로 밝힌다 (원문과 확실히 구분)
-    const trNote = v => (v.translated ? `<p class="nlv-trnote">${v.lang === 'en'
-      ? `This is an AI translation of the original ${origName === '한국어' ? 'Korean' : 'English'} newsletter. Tap “${origName}” above to read the original.`
-      : `이 글은 ${origName === 'English' ? '영어' : '한국어'} 원문을 AI로 번역한 글이에요. 원문은 위의 “${origName}”를 누르면 볼 수 있어요.`}</p>` : '');
     body = `${cover ? `<figure class="nlv-hero">${img(cover)}</figure>` : ''}
-  ${vers.map(v => wrap(v, `${trNote(v)}<div class="nlv-body" lang="${v.lang}">${renderBlocks(v.blocks, images, cover?.src || '')}</div>`)).join('\n')}`;
+  ${vers.map(v => wrap(v, `<div class="nlv-body" lang="${v.lang}">${renderBlocks(v.blocks, images, cover?.src || '')}</div>`)).join('\n')}`;
   } else if (issue.srcType === 'pdf' && local(issue.original)) {
     const note = status === 'converting'
       ? both('웹페이지로 바꾸는 중이에요. 그동안 PDF로 보여 드려요.', 'This newsletter is being prepared for the web. Here is the PDF in the meantime.')
