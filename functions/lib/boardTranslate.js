@@ -8,7 +8,7 @@
  */
 import { callClaude, DEFAULT_MODEL } from './campteamAi.js';
 import { anthropicRoute } from './anthropicRoute.js';
-import { NAME_GLOSSARY, applyGlossary, detectLang } from './prayerTranslate.js';
+import { glossaryPairs, applyGlossary, detectLang } from './prayerTranslate.js';
 import { parseTranslations } from './crsTranslate.js';
 
 export const TR_KV = 'board:event-tr';
@@ -45,7 +45,7 @@ export function buildPrompt(items) {
     '- Keep dates, times, numbers, acronyms and program names (for example SYME, WOL) exactly as written.',
     '- Personal names: Korean → English uses Revised Romanization in "Given-name Family-name" order; English → Korean is a natural phonetic transliteration.',
     '- If the text already says the same thing in both languages, return only the target-language part.',
-    `- Always use these exact names and titles: ${NAME_GLOSSARY.map(g => `"${g.en}" = "${g.ko}"`).join(', ')}.`,
+    `- Always use these exact names and titles: ${glossaryPairs()}.`,
     'Each item is translated on its own: never let one item change another. Do not add or remove information. If an item cannot be translated (only digits, a URL, an acronym), return it unchanged.',
     'Output ONE JSON array only (no markdown), one element per input item in the same order: [{"i":0,"text":"..."}, ...]',
   ].join('\n');

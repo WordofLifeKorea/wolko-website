@@ -7,7 +7,7 @@
  */
 import { callClaude, DEFAULT_MODEL } from './campteamAi.js';
 import { anthropicRoute } from './anthropicRoute.js';
-import { detectLang as detectRaw, NAME_GLOSSARY, applyGlossary } from './prayerTranslate.js';
+import { detectLang as detectRaw, glossaryPairs, applyGlossary } from './prayerTranslate.js';
 
 export const KINDS = ['church', 'person', 'address', 'note'];
 export const MAX_ITEMS = 30;
@@ -66,7 +66,7 @@ export function buildPrompt(items) {
     'Each item has an index "i", a "kind", a source language "from" and a target language "to". Translate "text" from "from" to "to".',
     ...KINDS.map(k => `- ${KIND_RULES[k]}`),
     BRACKET_RULE,
-    `Always use these exact names and titles: ${NAME_GLOSSARY.map(g => `"${g.en}" = "${g.ko}"`).join(', ')}.`,
+    `Always use these exact names and titles: ${glossaryPairs()}.`,
     'Do not add or remove information and do not explain. If an item cannot be translated (only digits, a URL, an already-correct name), return it unchanged.',
     'Output ONE JSON array only (no markdown), one element per input item in the same order: [{"i":0,"text":"..."}, ...]',
   ].join('\n');

@@ -4,7 +4,9 @@
  *   · 기도제목: 포탈 첫 화면과 같은 것(최근 1주일, 최근 10개). 익명으로 올린 것은 이름 없이.
  *   · 공지사항: 포탈 첫 화면의 이번 주 공지 중 평택(wolko)에게 보이는 것.
  * 기도제목 · 공지의 내용은 KV 에만 있고 저장소(코드)에는 들어가지 않는다.
- * 사역 현황 계산은 무거워서 board:ministry 에 15분 맡겨 두고, 지나면 화면 응답 뒤에 새로 계산한다.
+ * 사역 현황 계산은 무거워서 board:ministry 에 1시간 맡겨 두고, 지나면 화면 응답 뒤에 새로 계산한다(그동안은 지난 값).
+ * 계산할 때 달별 집계(gospel:agg:<달>)는 저장된 것이 있으면 읽기만 하고, 새로 계산한 달은 저장하지 않는다 — 포탈에서 보고를 고치며 지운
+ * 저장값을 대시보드가 낡은 값으로 다시 채우지 않게. 여러 화면이 동시에 계산하지 않도록 board:ministry:busy 표시(2분)를 둔다.
  */
 import { aggregateOf } from './gospelAggregate.js';
 import { currentMonthKst, mergeSummaries } from './gospelStats.js';
@@ -15,7 +17,9 @@ import { prayerBoard } from './prayers.js';
 import { applyGlossary, fixTranslation } from './prayerTranslate.js';
 
 export const MINISTRY_KV = 'board:ministry';
-export const MINISTRY_FRESH_MS = 15 * 60000;
+export const MINISTRY_FRESH_MS = 60 * 60000;
+export const MINISTRY_BUSY_KV = 'board:ministry:busy';
+export const MINISTRY_BUSY_SECONDS = 120;
 export const BOARD_NOTICES = 8;
 
 const num = v => Number(v) || 0;
@@ -39,7 +43,7 @@ export async function computeMinistry(env, request, now = Date.now()) {
   const year = month.slice(0, 4);
   const last = Number(month.slice(5));
   const months = Array.from({ length: last }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
-  const memo = await Promise.all(months.map(m => aggregateOf(env, request, m, month)));
+  const memo = await Promise.all(months.map(m => aggregateOf(env, request, m, month, { store: false })));
   const yearTotals = mergeSummaries(memo.map(x => x.summary)).all;
   const goal = num(REACH_GOALS.mainland?.[year]) + num(REACH_GOALS.jeju?.[year]);
   return {
@@ -50,19 +54,27 @@ export async function computeMinistry(env, request, now = Date.now()) {
   };
 }
 
-/** 맡겨 둔 사역 현황 — 15분이 지났거나 달이 바뀌었으면 새로 계산한다(defer 가 있으면 지난 값을 먼저 주고 뒤에서) */
+/** 맡겨 둔 사역 현황 — 1시간이 지났거나 달이 바뀌었으면 새로 계산한다.
+ *  defer(화면 응답 뒤에 돌리기)가 있으면 기다리지 않는다: 지난 값이 있으면 그것을, 달이 바뀌어 쓸 값이 없으면 null(사역 현황 장을 잠깐 건너뛴다).
+ *  다른 화면이 계산하는 중(busy 표시)이면 새로 계산하지 않는다. defer 가 없으면(시험 · 처음) 기다렸다가 준다. */
 export async function boardMinistry(env, request, now = Date.now(), { defer } = {}) {
   const saved = await env.CAMP_KV.get(MINISTRY_KV, 'json');
   const month = currentMonthKst(now);
-  const usable = saved && saved.data && saved.data.month === month;
-  if (usable && now - Date.parse(saved.at) < MINISTRY_FRESH_MS) return saved.data;
+  const usable = saved && saved.data && saved.data.month === month ? saved.data : null;
+  if (usable && now - Date.parse(saved.at) < MINISTRY_FRESH_MS) return usable;
   const refresh = async () => {
-    const data = await computeMinistry(env, request, now);
-    await env.CAMP_KV.put(MINISTRY_KV, JSON.stringify({ at: new Date(now).toISOString(), data }), { expirationTtl: 86400 });
-    return data;
+    await env.CAMP_KV.put(MINISTRY_BUSY_KV, '1', { expirationTtl: MINISTRY_BUSY_SECONDS });
+    try {
+      const data = await computeMinistry(env, request, now);
+      await env.CAMP_KV.put(MINISTRY_KV, JSON.stringify({ at: new Date(now).toISOString(), data }), { expirationTtl: 2 * 86400 });
+      return data;
+    } finally { await env.CAMP_KV.delete(MINISTRY_BUSY_KV).catch(() => {}); }
   };
-  if (usable && defer) { defer(refresh().catch(error => console.error('board ministry failed:', error.message))); return saved.data; }
-  try { return await refresh(); } catch (error) { if (usable) return saved.data; throw error; }
+  if (defer) {
+    if (!(await env.CAMP_KV.get(MINISTRY_BUSY_KV))) defer(refresh().catch(error => console.error('board ministry failed:', error.message)));
+    return usable;
+  }
+  try { return await refresh(); } catch (error) { if (usable) return usable; throw error; }
 }
 
 /** 평택(wolko)에게 보이는 이번 주 공지 — 올린 사람의 이메일은 내보내지 않는다 */

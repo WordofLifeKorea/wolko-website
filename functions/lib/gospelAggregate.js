@@ -29,8 +29,9 @@ export async function withLiveCrs(env, list, month, current) {
   return out;
 }
 
-/** 한 달의 집계(합계 + 끝난 캠프 + 교회 행사) — 저장해 둔 값이 있으면 그것을, 없으면 새로 계산해서 저장한다. fresh 면 저장값을 쓰지 않는다 */
-export async function aggregateOf(env, request, month, current, { fresh = false, reports = null, camps = null } = {}) {
+/** 한 달의 집계(합계 + 끝난 캠프 + 교회 행사) — 저장해 둔 값이 있으면 그것을, 없으면 새로 계산해서 저장한다. fresh 면 저장값을 쓰지 않는다.
+ *  store: false 면 새로 계산한 값을 저장하지 않는다(대시보드 — 보고를 고칠 때 지운 저장값을 낡은 값으로 다시 채우지 않게) */
+export async function aggregateOf(env, request, month, current, { fresh = false, reports = null, camps = null, store = true } = {}) {
   if (!fresh) {
     const cached = await env.CAMP_KV.get(AGG_KEY(month), 'json');
     if (cached && cached.v === AGG_VERSION) return cached;
@@ -38,7 +39,7 @@ export async function aggregateOf(env, request, month, current, { fresh = false,
   const list = reports || await loadMonth(env, month);
   const monthCampList = camps || await monthCamps(env, request, month);
   const agg = { v: AGG_VERSION, month, summary: addCampsToSummary(summarize(await withLiveCrs(env, list, month, current)), monthCampList), camps: monthCampList, churchEvents: churchEvents(list), tagBreakdown: tagBreakdown(list), at: new Date().toISOString() };
-  await env.CAMP_KV.put(AGG_KEY(month), JSON.stringify(agg), { expirationTtl: aggTtlSeconds(month, current) });
+  if (store) await env.CAMP_KV.put(AGG_KEY(month), JSON.stringify(agg), { expirationTtl: aggTtlSeconds(month, current) });
   return agg;
 }
 

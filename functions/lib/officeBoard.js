@@ -6,7 +6,7 @@
  * 데이터는 포탈과 같은 곳(KV)에 같은 모양으로 저장하므로 포탈의 주방 보조 · 운행 스케줄 화면, 알림 문자와 그대로 이어진다.
  * 이메일 · 전화번호는 화면으로 내려보내지 않는다 — 사람은 이름과 번호표(id, 이메일을 서버 비밀값으로 섞은 값)로만 가리킨다.
  *
- * KV: board:key(전용 열쇠), board:members(평택 멤버 명단, 10분), board:events(다가오는 일정, 5분), board:log(화면에서 넣고 뺀 기록, 최근 200건), board:ministry(사역 현황 숫자, 15분 — boardInfo.js)
+ * KV: board:key(전용 열쇠), board:members(평택 멤버 명단, 10분), board:events(다가오는 일정, 5분), board:log(화면에서 넣고 뺀 기록, 최근 200건), board:ministry(사역 현황 숫자, 1시간 — boardInfo.js)
  */
 import { getAccount, isMasterEmail, isValidPhone, listAccounts, normalizeEmail } from './hubAccounts.js';
 import { workCampus } from './campus.js';

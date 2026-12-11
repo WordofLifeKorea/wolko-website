@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';
-import { MINISTRY_KV, boardMinistry, boardNotices, boardPrayers, computeMinistry, ministryNumbers } from '../functions/lib/boardInfo.js';
+import { MINISTRY_BUSY_KV, MINISTRY_KV, boardMinistry, boardNotices, boardPrayers, computeMinistry, ministryNumbers } from '../functions/lib/boardInfo.js';
 import { AGG_KEY, AGG_VERSION, currentMonthKst, emptyTotals } from '../functions/lib/gospelStats.js';
+import { applyGlossary, glossaryPairs } from '../functions/lib/prayerTranslate.js';
 import { REACH_GOALS } from '../functions/lib/gospelGoals.js';
 import { NOTICES_KEY } from '../functions/lib/portalDashboard.js';
 import { PRAYERS_KEY } from '../functions/lib/prayers.js';
@@ -55,28 +56,68 @@ test('사역 현황 계산: 이번 달은 이번 달 집계, 올해는 1월부�
   assert.equal(out.partial, false);
 });
 
-test('사역 현황은 15분 맡겨 두고, 지나면 지난 값을 먼저 주고 뒤에서 새로 계산한다', async () => {
+test('사역 현황은 1시간 맡겨 두고, 지나면 지난 값을 먼저 주고 뒤에서 새로 계산한다', async () => {
   const env = memoryEnv();
   await seedMonths(env, () => ({ evangelism: 1 }));
   const first = await boardMinistry(env, request, NOW);
   assert.equal(first.thisYear.heard, 3);
   assert.ok(env.values.has(MINISTRY_KV));
+  assert.ok(!env.values.has(MINISTRY_BUSY_KV), '계산이 끝나면 busy 표시를 지운다');
   await seedMonths(env, () => ({ evangelism: 2 }));
-  assert.equal((await boardMinistry(env, request, NOW + 10 * 60000)).thisYear.heard, 3, '15분 안에는 맡겨 둔 값');
+  assert.equal((await boardMinistry(env, request, NOW + 50 * 60000)).thisYear.heard, 3, '1시간 안에는 맡겨 둔 값');
   const later = [];
-  const stale = await boardMinistry(env, request, NOW + 16 * 60000, { defer: p => later.push(p) });
+  const stale = await boardMinistry(env, request, NOW + 61 * 60000, { defer: p => later.push(p) });
   assert.equal(stale.thisYear.heard, 3, '지난 값을 먼저 준다');
   assert.equal(later.length, 1);
   await Promise.all(later);
-  assert.equal((await boardMinistry(env, request, NOW + 17 * 60000)).thisYear.heard, 6, '뒤에서 새로 계산한 값');
+  assert.equal((await boardMinistry(env, request, NOW + 62 * 60000)).thisYear.heard, 6, '뒤에서 새로 계산한 값');
 });
 
-test('사역 현황: 달이 바뀌면 맡겨 둔 값을 쓰지 않는다', async () => {
+test('사역 현황: 다른 화면이 계산하는 중(busy)이면 또 계산하지 않는다', async () => {
+  const env = memoryEnv();
+  await seedMonths(env, () => ({ evangelism: 1 }));
+  await env.CAMP_KV.put(MINISTRY_BUSY_KV, '1');
+  const later = [];
+  assert.equal(await boardMinistry(env, request, NOW, { defer: p => later.push(p) }), null);
+  assert.equal(later.length, 0);
+});
+
+test('사역 현황: 달이 바뀌면 지난달 값은 쓰지 않고, 화면 응답은 기다리지 않는다(그동안 사역 현황 장은 건너뛴다)', async () => {
   const env = memoryEnv();
   await env.CAMP_KV.put(MINISTRY_KV, JSON.stringify({ at: new Date(NOW).toISOString(), data: { month: '2027-02', thisMonth: {}, thisYear: {} } }));
   await seedMonths(env, () => ({ evangelism: 1 }));
-  const out = await boardMinistry(env, request, NOW, { defer: () => assert.fail('지난달 값을 먼저 주면 안 된다') });
-  assert.equal(out.month, '2027-03');
+  const later = [];
+  assert.equal(await boardMinistry(env, request, NOW, { defer: p => later.push(p) }), null);
+  await Promise.all(later);
+  assert.equal((await boardMinistry(env, request, NOW + 1000)).month, '2027-03');
+});
+
+test('사역 현황: 계산에 실패하면 지난 값을 쓰고, 뒤에서 실패해도 화면은 지난 값을 받는다', async () => {
+  const env = memoryEnv();
+  await seedMonths(env, () => ({ evangelism: 1 }));
+  await boardMinistry(env, request, NOW);
+  const realGet = env.CAMP_KV.get;
+  env.CAMP_KV.get = async (key, type) => { if (String(key).startsWith('gospel:agg:')) throw new Error('kv down'); return realGet(key, type); };
+  const old = await boardMinistry(env, request, NOW + 2 * 3600000);
+  assert.equal(old.thisYear.heard, 3);
+  const later = [];
+  const shown = await boardMinistry(env, request, NOW + 3 * 3600000, { defer: p => later.push(p) });
+  assert.equal(shown.thisYear.heard, 3);
+  await Promise.all(later);   // 던지지 않는다
+  assert.ok(!env.values.has(MINISTRY_BUSY_KV));
+});
+
+test('사역 현황 계산은 포탈의 달별 집계 저장값을 새로 쓰지 않는다(보고를 고칠 때 지운 값을 낡은 값으로 다시 채우지 않게)', async () => {
+  const env = memoryEnv();
+  await computeMinistry(env, request, NOW);
+  assert.ok(![...env.values.keys()].some(k => k.startsWith('gospel:agg:')));
+});
+
+test('이름 용어집: 온유는 한글 민온유, 영어 Gracie', () => {
+  assert.match(glossaryPairs(), /"Gracie" = "민온유"/);
+  assert.equal(applyGlossary('Pray for Onyu and Min Onyu', 'en'), 'Pray for Gracie and Gracie');
+  assert.equal(applyGlossary('Onyumi', 'en'), 'Onyumi', '낱말 단위로만');
+  assert.equal(applyGlossary('그레이시와 Gracie를 위해', 'ko'), '민온유와 민온유를 위해');
 });
 
 test('이번 주 공지: 평택과 전체 공지만, 올린 사람 이메일 없이, 번역도 함께', async () => {
@@ -125,6 +166,9 @@ test('화면 파일: 돌아가는 칸은 5초마다 넘기고, 한 장에 기도
   const js = await readFile(new URL('../public/board.js', import.meta.url), 'utf8');
   assert.match(js, /PANEL_MS = 5000/);
   assert.match(js, /items: \[item\]/);
+  assert.match(js, /function stopBoard\(\) \{[^}]*clearTimeout\(panelTimer\)/, '끄거나 열쇠를 바꾸면 돌아가는 칸의 시계도 멈춘다');
+  assert.match(js, /if \(!page \|\| !board\) return;/);
+  assert.match(js, /lines\[0\]\.trim\(\) === title\.trim\(\)/, '제목과 같은 첫 줄은 두 번 보이지 않는다');
   for (const k of ['ministryMonth', 'ministryYear', 'prayers', 'notices', 'anon', 'pinned']) assert.equal((js.match(new RegExp(k + ':', 'g')) || []).length >= 2, true, k + ' 한/영');
   const page = await readFile(new URL('../src/pages/dashboard.astro', import.meta.url), 'utf8');
   assert.match(page, /id="panelBody"/);

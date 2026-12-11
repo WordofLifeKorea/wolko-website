@@ -9,7 +9,7 @@
  */
 import { callClaude, DEFAULT_MODEL } from './campteamAi.js';
 import { anthropicRoute } from './anthropicRoute.js';
-import { applyGlossary, NAME_GLOSSARY } from './prayerTranslate.js';
+import { applyGlossary, glossaryPairs } from './prayerTranslate.js';
 
 export const TR_FIELDS = ['title', 'speaker', 'verseRef', 'verseText', 'body', 'notes', 'meeting'];
 export const DEVOTION_TR_TIMEOUT_MS = 20000;
@@ -48,7 +48,7 @@ function buildPrompt(fields, to) {
     `Translate every field value into ${to === 'en' ? 'English' : 'Korean'}, clearly and naturally for a ministry team. Do not add or remove information.`,
     'Keep the formatting exactly: lines starting with "## " stay headings, "- " list items stay list items, "- [ ] " and "- [x] " to-do markers stay unchanged, and keep every line break.',
     'Keep dates, times, numbers, links, names and Bible references exactly (translate only book names where natural).',
-    `Always use these exact names and titles: ${NAME_GLOSSARY.map(g => `"${g.en}" = "${g.ko}"`).join(', ')}.`,
+    `Always use these exact names and titles: ${glossaryPairs()}.`,
     'Output ONE JSON object only (no markdown) with exactly the same keys as the input "fields" object, each value the translated string.',
   ].join('\n');
   return { system, user: JSON.stringify({ to, fields }) };

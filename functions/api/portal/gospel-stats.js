@@ -9,19 +9,17 @@
  * 인증: Authorization: Bearer <포탈 세션 토큰>. 숫자 합계는 포탈 계정 모두가 보고, 이름·이메일이 있는 보고별 목록은 마스터·관리자만 본다.
  */
 import { buildGospelXlsx } from '../../lib/gospelReport.js';
-import { monthCamps, addCampsToSummary } from '../../lib/gospelCamps.js';
+import { monthCamps } from '../../lib/gospelCamps.js';
 import { reporterRoster, missingReporters, submittedEmails } from '../../lib/gospelReminder.js';
 import { getAccount, portalSession } from '../../lib/hubAccounts.js';
 import { isDesignated, loadReporters } from '../../lib/gospelReporters.js';
 import { reachGoalsPayload } from '../../lib/gospelGoals.js';
 import { aggregateOf } from '../../lib/gospelAggregate.js';
-import { ministryFromCrs } from '../../lib/crsMinistry.js';
-import { loadSlimChurches } from './gospel-ministry.js';
 import { registerNewChurches } from '../../lib/crsChurchRegister.js';
 import { CAMPUS_OVERRIDES } from '../../../src/lib/expense-config.js';
 import {
   GOSPEL_SECTIONS, LOCATIONS, SCOPES, MONTH_RE, MONTHS_BACK, currentMonthKst, reportMonth, shiftMonth, reportableMonth,
-  cleanValues, allowedFieldIds, ministryId, cleanChurchEntries, cleanSectionTags, sectionsOfFields, tagBreakdown, mergeTagBreakdowns, churchEvents, cleanText, unitId, ownerOf, reportKey, loadMonth, summarize, mergeSummaries, toCsv, AGG_KEY, AGG_VERSION, aggTtlSeconds,
+  cleanValues, allowedFieldIds, ministryId, cleanChurchEntries, cleanSectionTags, sectionsOfFields, tagBreakdown, mergeTagBreakdowns, churchEvents, cleanText, unitId, ownerOf, reportKey, loadMonth, mergeSummaries, toCsv, AGG_KEY,
 } from '../../lib/gospelStats.js';
 
 const H = { 'Cache-Control': 'no-store' };

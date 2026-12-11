@@ -130,7 +130,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .bd-post { display: grid; gap: 0.3rem; min-width: 0; animation: bd-rise 0.5s both ease-out; }
 .bd-post-title { font-size: 1.1rem; font-weight: 500; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bd-post-text { --lines: 6; margin: 0; font-size: 0.98rem; line-height: 1.45; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); line-clamp: var(--lines); }
-.bd-events[data-per="3"] .bd-post-text { --lines: 4; }
+.bd-events[data-per="3"] .bd-post-text { --lines: 3; }
 .bd-events[data-per="2"] .bd-post-text { --lines: 2; }
 .bd-post-meta { display: flex; flex-wrap: wrap; gap: 0 0.9em; font-size: 0.85rem; opacity: 0.8; }
 

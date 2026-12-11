@@ -445,10 +445,23 @@
     if (!events || !events.length) out.push({ kind: 'events', items: null, n: 0 });
     else for (var i = 0; i < events.length; i += per) out.push({ kind: 'events', items: events.slice(i, i + per), n: i / per });
     if (info.ministry) { out.push({ kind: 'month', n: 0 }); out.push({ kind: 'year', n: 0 }); }
-    ['prayers', 'notices'].forEach(function (kind) {   // 한 장에 하나씩 — 둘을 넣으면 긴 글에서 아래 것이 잘린다
-      (info[kind] || []).forEach(function (item, j) { out.push({ kind: kind, items: [item], n: j }); });
+    // 기도제목 · 공지는 한 장에 하나씩(둘을 넣으면 긴 글에서 아래 것이 잘린다). 줄이 많은 글(모임 기도제목 목록 등)은 몇 줄씩 나눠 여러 장으로
+    var room = per >= 4 ? 5 : per === 3 ? 3 : 2;
+    ['prayers', 'notices'].forEach(function (kind) {
+      (info[kind] || []).forEach(function (item, j) {
+        var post = postOf(item, kind), parts = [];
+        for (var c = 0; c < post.lines.length; c += room) parts.push(post.lines.slice(c, c + room));
+        if (!parts.length) parts.push([]);
+        parts.forEach(function (lines, c) { out.push({ kind: kind, items: [item], post: post, lines: lines, part: c, parts: parts.length, n: j + ':' + c }); });
+      });
     });
     return out;
+  }
+  /** 제목과 내용 줄 — 내용의 첫 줄이 제목과 같으면(제목 없이 올린 옛 기도제목) 빼고, 빈 줄은 뺀다 */
+  function postOf(item, kind) {
+    var title = shown(item, 'title'), lines = String(shown(item, kind === 'notices' ? 'body' : 'text')).split('\n').map(function (l) { return l.replace(/\s+$/, ''); }).filter(function (l) { return l.trim(); });
+    if (title && lines.length && lines[0].trim() === title.trim()) lines.shift();
+    return { title: title, lines: lines };
   }
   /** 고른 언어로 옮겨 둔 글이 있으면 그쪽을 — 기도제목 · 공지는 { tr: { lang, title, text } } */
   function shown(item, field) { var tr = item.tr; if (tr && tr.lang === lang && tr[field === 'body' ? 'text' : field]) return tr[field === 'body' ? 'text' : field]; return item[field] || ''; }
@@ -470,14 +483,14 @@
   function paintPanel() {
     clearTimeout(panelTimer);
     var page = panelPages[panelIdx], body = $('panelBody'), card = $('events');
-    if (!page) return;
+    if (!page || !board) return;   // 열쇠를 바꾸거나 끄는 사이(board = null)에는 그리지 않는다
     body.textContent = '';
     card.dataset.kind = page.kind;
     $('eventsTitle').textContent = panelTitle(page.kind);
     var note = '';
     if (page.kind === 'events') paintEvents(body, page.items);
     else if (page.kind === 'month' || page.kind === 'year') note = paintMinistry(body, page.kind);
-    else paintPosts(body, page.kind, page.items);
+    else paintPost(body, page);
     $('eventsNote').textContent = note;
     $('eventsPage').textContent = panelPages.length > 1 ? (panelIdx + 1) + ' / ' + panelPages.length : '';
     if (panelPages.length > 1) panelTimer = setTimeout(function () { panelIdx = (panelIdx + 1) % panelPages.length; paintPanel(); }, PANEL_MS);
@@ -523,7 +536,7 @@
   function paintMinistry(body, kind) {
     var m = board.info.ministry, nums = kind === 'month' ? m.thisMonth : m.thisYear, grid;
     if (kind === 'year' && m.goal > 0) {
-      var pct = Math.round(nums.reach / m.goal * 100);
+      var raw = nums.reach / m.goal * 100, pct = raw > 0 && raw < 1 ? Math.round(raw * 10) / 10 : Math.round(raw);   // 포탈 복음 통계와 같은 반올림(1% 아래는 소수 한 자리)
       var goal = el('div', 'bd-goal');
       var head = el('div', 'bd-goal-head');
       head.appendChild(el('span', 'bd-goal-label', t('stat').reach));
@@ -541,23 +554,21 @@
     body.appendChild(grid);
     return kind === 'year' && m.partial ? t('partial', m.year) : kind === 'month' ? t('monthNote') : '';
   }
-  /** 기도제목 · 공지 — 제목, 내용(몇 줄까지만), 아래에 이름 또는 고정 · 마감일 */
-  function paintPosts(body, kind, items) {
-    var list = el('ul', 'bd-posts');
-    items.forEach(function (it) {
-      var li = el('li', 'bd-post');
-      var title = shown(it, 'title'), text = shown(it, kind === 'notices' ? 'body' : 'text');
-      if (title) li.appendChild(el('strong', 'bd-post-title', title));
-      if (text && text !== title) li.appendChild(el('p', 'bd-post-text', text));
-      var meta = [];
-      if (kind === 'prayers') meta.push(it.name ? (lang === 'en' && it.nameEn ? it.nameEn : it.name) : t('anon'));
-      else {
-        if (it.pinned) meta.push(t('pinned'));
-        if (it.dueDate) meta.push(t('due', md(it.dueDate) + ' (' + t('days')[weekdayOf(it.dueDate)] + ')'));
-      }
-      if (meta.length) { var mm = el('span', 'bd-post-meta'); meta.forEach(function (x) { mm.appendChild(el('span', '', x)); }); li.appendChild(mm); }
-      list.appendChild(li);
-    });
+  /** 기도제목 · 공지 한 장 — 제목(나눈 글이면 「(2/3)」), 내용 몇 줄, 아래에 이름 또는 고정 · 마감일 */
+  function paintPost(body, page) {
+    var it = page.items[0], kind = page.kind, post = page.post;
+    var list = el('ul', 'bd-posts'), li = el('li', 'bd-post');
+    var title = post.title + (page.parts > 1 ? ' (' + (page.part + 1) + '/' + page.parts + ')' : '');
+    if (title) li.appendChild(el('strong', 'bd-post-title', title));
+    if (page.lines.length) li.appendChild(el('p', 'bd-post-text', page.lines.join('\n')));
+    var meta = [];
+    if (kind === 'prayers') meta.push(it.name ? (lang === 'en' && it.nameEn ? it.nameEn : it.name) : t('anon'));
+    else {
+      if (it.pinned) meta.push(t('pinned'));
+      if (it.dueDate) meta.push(t('due', md(it.dueDate) + ' (' + t('days')[weekdayOf(it.dueDate)] + ')'));
+    }
+    if (meta.length) { var mm = el('span', 'bd-post-meta'); meta.forEach(function (x) { mm.appendChild(el('span', '', x)); }); li.appendChild(mm); }
+    list.appendChild(li);
     body.appendChild(list);
   }
 
@@ -705,6 +716,8 @@
           { id: 'p1', title: '겨울 캠프를 위해', text: '캠퍼들이 말씀 앞에 마음을 열고, 스태프들이 끝까지 건강하게 섬길 수 있도록', name: '김하늘', tr: { lang: 'en', title: 'For the winter camps', text: 'That campers open their hearts to the Word, and staff serve in good health to the end' } },
           { id: 'p2', title: '새 학기 학교 사역', text: '내년 봄에 새로 문을 여는 학교 성경 클럽 세 곳을 위해', name: '', tr: { lang: 'en', title: 'School ministry next term', text: 'For the three new school Bible clubs opening next spring' } },
           { id: 'p3', title: '가족의 회복', text: '어머니의 수술이 잘 끝나고 빨리 회복하시도록', name: 'Grace Lee' },
+          { id: 'p4', title: '12월 9일 스태프 모임 기도제목', text: '- 겨울 캠프 등록과 스태프 모집\n- 새로 오는 캠프 크루들의 건강과 안전\n- 제주 센터 공사가 일정대로 끝나도록\n- 성경 학교 학생들의 진로\n- 지역 교회 클럽 리더 훈련\n- 선교사 가정들의 비자 갱신\n- 연말 후원자 감사 모임\n- 내년 사역 계획 회의', name: '스태프 모임', nameEn: 'Staff meeting',
+            tr: { lang: 'en', title: 'Staff meeting prayer requests · Dec 9', text: '- Winter camp registration and staff recruiting\n- Health and safety of the new camp crew\n- Jeju center construction finishing on schedule\n- Bible Institute students’ next steps\n- Club leader training for local churches\n- Visa renewals for missionary families\n- Year-end supporter thank-you gathering\n- Ministry planning meeting for next year' } },
         ],
         notices: [
           { id: 'n1', title: '센터 대청소', body: '토요일 오전 10시부터 1층 강당과 식당을 함께 청소합니다. 편한 복장으로 와 주세요.', dueDate: addDays(today, 3), pinned: true, tr: { lang: 'en', title: 'Center cleaning day', text: 'Saturday from 10 AM we clean the main hall and dining room together. Please wear comfortable clothes.' } },
@@ -731,7 +744,7 @@
     return fetch(path, { method: method, cache: 'no-store', headers: Object.assign({ Authorization: 'Bearer ' + adminToken }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined })
       .then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { return { status: res.status, ok: res.ok, data: data }; }); });
   }
-  function stopBoard() { gen++; polling = false; clearTimeout(pollTimer); clearSettle(); closeModal(); }
+  function stopBoard() { gen++; polling = false; clearTimeout(pollTimer); clearTimeout(panelTimer); clearSettle(); closeModal(); }
   // 공용 화면이라 관리자 로그인은 남기지 않는다: 켜기를 누르거나 관리 화면을 닫으면 바로 지운다(다음에 "관리"를 누르면 다시 로그인)
   function endAdmin() {
     adminToken = '';
