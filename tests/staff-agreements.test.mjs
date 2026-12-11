@@ -671,8 +671,21 @@ test('서명 페이지: 신앙고백서 · 필수 규칙은 이름 · 이메일 
   assert.ok(!PREVIEW_DOCS.includes('childprotection'), '아동보호 서약서는 미리 읽기에서 뺀다');
   const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
   assert.match(page, /preview: PREVIEW_DOCS\.includes\(d\.id\)/, '페이지 데이터에 미리 읽기 표시');
-  assert.match(page, /if \(id && !STATE\.info && !\(DOCS\[id\] && DOCS\[id\]\.preview\)\) \{ pendingOpen = id;/, '정보 없이 열 수 있는 것은 미리 읽기 서약서뿐');
+  assert.match(page, /if \(id && !STATE\.info && !\(DOCS\[id\] && DOCS\[id\]\.preview\)\) \{ askWho\(id\); return; \}/, '정보 없이 열 수 있는 것은 미리 읽기 서약서뿐');
+  assert.match(page, /function askWho\(id\) \{[\s\S]*?pendingOpen = id;/, '정보를 넣으면 누른 서약서를 연다');
   assert.match(page, /if \(!STATE\.info\) \{[^}]*form\.hidden = true;[^}]*note\.hidden = false;/, '정보 전에는 서명 칸을 숨기고 안내를 보인다');
   assert.match(page, /data-preview-note/); assert.match(page, /data-go-who/);
-  assert.match(page, /\.sa-need\.is-locked li:not\(\[data-preview\]\) \.sa-need-btn/, '잠금 표시는 미리 읽기가 아닌 서약서에만');
+  assert.match(page, /\.sa-need\.is-locked \.sa-need-btn/, '정보 전에는 3단계(서명) 목록 전체를 흐리게');
+});
+
+test('서명 페이지 흐름: 1 먼저 읽기(신앙고백서 · 필수 규칙) → 2 내 정보 → 3 서명(세 서약서, 아동보호 서약서는 맨 뒤)', () => {
+  const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
+  const read = page.indexOf('data-step="read"'), who = page.indexOf('data-step="who"'), sign = page.indexOf('data-step="sign"');
+  assert.ok(read > 0 && who > read && sign > who, '단계 순서: 읽기 · 내 정보 · 서명');
+  assert.match(page, /const readDocs = docs\.filter\(\(d\) => PREVIEW_DOCS\.includes\(d\.id\)\);/, '1단계에는 미리 읽을 수 있는 서약서만');
+  assert.match(page, /const signDocs = \[\.\.\.readDocs, \.\.\.docs\.filter\(\(d\) => !PREVIEW_DOCS\.includes\(d\.id\)\)\];/, '3단계 순서: 신앙고백서 · 필수 규칙 먼저, 아동보호 서약서는 뒤');
+  assert.match(page, /data-slot="read"/); assert.match(page, /data-slot="sign"/);
+  assert.match(page, /function slotFor\(\) \{ return STATE\.info \? signSlot : readSlot; \}/, '정보 전에는 1단계 아래, 넣은 뒤에는 3단계 아래에 연다');
+  assert.match(page, /if \(!STATE\.info && needEl\.contains\(b\)\) \{ askWho\(id\); return; \}/, '3단계 목록은 정보를 넣은 뒤에 열린다');
+  assert.match(page, /data-need-lock/, '3단계 잠금 안내');
 });
