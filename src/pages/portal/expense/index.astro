@@ -18,7 +18,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/expense.css?v=163">
+  <link rel="stylesheet" href="/expense.css?v=164">
   <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=19">
@@ -112,7 +112,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
         tCopied: '지난 리포트를 복사했어요. 금액·날짜를 확인해 주세요.', cWithdraw: '이 리포트를 철회(삭제)할까요?', tWithdrawn: '철회되었습니다.',
         tApproved: '승인했습니다. 회계 담당자에게 알림이 전송됩니다.', pReject: '반려 사유를 입력해 주세요.', tRejected: '반려했습니다.',
         cProcess: '송금을 마쳤나요? "송금 처리 완료"로 처리합니다.', tProcessed: '송금 처리 완료로 처리했습니다.',
-        btnTrash: '삭제', btnRestore: '복구', btnReturn: '승인자에게 반려', btnRecover: '빠진 영수증 찾기', rcTitle: '빠진 영수증 찾기', rcLead: '제출자가 올렸지만 어느 리포트에도 붙지 않은 영수증입니다. 사진을 보고 맞는 항목을 골라 붙이세요. 붙인 기록은 리포트에 남습니다.', rcNone: '붙일 수 있는 영수증이 없습니다.', rcAttach: '붙이기', rcRow: '항목 고르기', rcAttached: '붙였습니다.', rcUploaded: d => '올린 때 ' + d, rcFrom: '저장되지 못한 제출 시도', rcDraft: '임시 저장', rcClose: '닫기', rcLoading: '찾는 중…', pReturn: '승인자에게 되돌리는 사유를 입력하세요 (관리자가 다시 승인해야 합니다)', tReturned: '승인자에게 되돌렸어요.', noteReturned: (n, note) => '회계 담당(' + n + ')이 되돌렸어요 — ' + note, lockedNote: '* 승인된 리포트는 내용을 수정할 수 없어요.', recatTitle: '카테고리(코드) 수정 — 회계 담당', recatSave: '코드 확인·노트 저장', tRecat: n => n ? n + '개 항목의 카테고리를 수정했어요.' : '바뀐 항목이 없어요.', pLabel: '제출일', pTo: '~', pThis: '이번 달', pLast: '지난 달', pAll: '전체 기간', fTrash: '삭제됨', emptyTrash: '삭제된 리포트가 없습니다.',
+        btnTrash: '삭제', btnRestore: '복구', btnReturn: '승인자에게 반려', btnRecover: '빠진 영수증 찾기', rcTitle: '빠진 영수증 찾기', rcLead: '제출자가 올렸지만 어느 리포트에도 붙지 않은 영수증입니다. 사진을 보고 맞는 항목을 골라 붙이세요. 붙인 기록은 리포트에 남습니다.', rcNone: '붙일 수 있는 영수증이 없습니다.', rcAttach: '붙이기', rcRow: '항목 고르기', rcAttached: '붙였습니다.', rcUploaded: d => '올린 때 ' + d, rcFrom: '저장되지 못한 제출 시도', rcDraft: '임시 저장', rcClose: '닫기', rcLoading: '찾는 중…', rcAuto: '금액·날짜로 자동 맞추기', rcAutoHint: '영수증마다 날짜와 금액을 읽어, 영수증이 없는 항목과 대조합니다. 붙이기 전에 결과를 보여 드립니다.', rcReading: (a, b) => `영수증 읽는 중 (${a}/${b})`, rcRead: '읽은 값', rcReadFail: '읽지 못함 — 직접 고르세요', rcSure: n => `날짜·금액 일치: ${n}번 항목`, rcMaybe: n => `비슷함(확인 필요): ${n}번 항목`, rcNoMatch: '맞는 항목 없음 — 직접 고르세요', rcApplyAll: n => `일치한 ${n}건 모두 붙이기`, rcApplied: n => `${n}건을 붙였습니다.`, rcNoSure: '확실히 일치하는 영수증이 없습니다. 추천을 보고 직접 붙여 주세요.', pReturn: '승인자에게 되돌리는 사유를 입력하세요 (관리자가 다시 승인해야 합니다)', tReturned: '승인자에게 되돌렸어요.', noteReturned: (n, note) => '회계 담당(' + n + ')이 되돌렸어요 — ' + note, lockedNote: '* 승인된 리포트는 내용을 수정할 수 없어요.', recatTitle: '카테고리(코드) 수정 — 회계 담당', recatSave: '코드 확인·노트 저장', tRecat: n => n ? n + '개 항목의 카테고리를 수정했어요.' : '바뀐 항목이 없어요.', pLabel: '제출일', pTo: '~', pThis: '이번 달', pLast: '지난 달', pAll: '전체 기간', fTrash: '삭제됨', emptyTrash: '삭제된 리포트가 없습니다.',
         cTrash: '이 리포트를 삭제할까요?\n영수증까지 통째로 백업되어 "삭제됨"에서 언제든 복구할 수 있어요.', tTrashed: '삭제했습니다. "삭제됨"에서 복구할 수 있어요.',
         cRestore: '이 리포트를 복구할까요?', tRestored: '복구했습니다.',
         noteTrashed: (n, d) => '삭제됨 — ' + n + ' · ' + d,
@@ -172,7 +172,7 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
         tCopied: 'Copied the previous report. Please check the amounts and dates.', cWithdraw: 'Withdraw (delete) this report?', tWithdrawn: 'Withdrawn.',
         tApproved: 'Approved. Accountants have been notified.', pReject: 'Enter the reason for rejection.', tRejected: 'Rejected.',
         cProcess: 'Have you finished sending the payment? It will be marked as payment completed.', tProcessed: 'Marked as payment completed.',
-        btnTrash: 'Delete', btnRestore: 'Restore', btnReturn: 'Send back to approver', btnRecover: 'Find missing receipts', rcTitle: 'Find missing receipts', rcLead: 'Receipts the submitter uploaded that are not attached to any report. Check each photo and attach it to the matching item. Each attachment is recorded on the report.', rcNone: 'No receipts left to attach.', rcAttach: 'Attach', rcRow: 'Choose item', rcAttached: 'Attached.', rcUploaded: d => 'Uploaded ' + d, rcFrom: 'Unsaved submit attempt', rcDraft: 'Temporary upload', rcClose: 'Close', rcLoading: 'Searching…', pReturn: 'Reason for sending it back (an approver must approve again)', tReturned: 'Sent back to the approver.', noteReturned: (n, note) => 'Sent back by accounting (' + n + ') — ' + note, lockedNote: '* Approved reports can no longer be edited.', recatTitle: 'Edit category (code) — Accounting', recatSave: 'Confirm codes & save notes', tRecat: n => n ? n + ' item(s) updated.' : 'Nothing changed.', pLabel: 'Submitted', pTo: '–', pThis: 'This month', pLast: 'Last month', pAll: 'All time', fTrash: 'Deleted', emptyTrash: 'No deleted reports.',
+        btnTrash: 'Delete', btnRestore: 'Restore', btnReturn: 'Send back to approver', btnRecover: 'Find missing receipts', rcTitle: 'Find missing receipts', rcLead: 'Receipts the submitter uploaded that are not attached to any report. Check each photo and attach it to the matching item. Each attachment is recorded on the report.', rcNone: 'No receipts left to attach.', rcAttach: 'Attach', rcRow: 'Choose item', rcAttached: 'Attached.', rcUploaded: d => 'Uploaded ' + d, rcFrom: 'Unsaved submit attempt', rcDraft: 'Temporary upload', rcClose: 'Close', rcLoading: 'Searching…', rcAuto: 'Auto-match by amount and date', rcAutoHint: 'Reads the date and amount on each receipt and compares them with the items that have no receipt. You see the result before anything is attached.', rcReading: (a, b) => `Reading receipts (${a}/${b})`, rcRead: 'Read', rcReadFail: 'Could not read — choose manually', rcSure: n => `Date and amount match: item ${n}`, rcMaybe: n => `Similar (please check): item ${n}`, rcNoMatch: 'No matching item — choose manually', rcApplyAll: n => `Attach all ${n} matches`, rcApplied: n => `Attached ${n}.`, rcNoSure: 'No receipt matches for certain. Check the suggestions and attach them yourself.', pReturn: 'Reason for sending it back (an approver must approve again)', tReturned: 'Sent back to the approver.', noteReturned: (n, note) => 'Sent back by accounting (' + n + ') — ' + note, lockedNote: '* Approved reports can no longer be edited.', recatTitle: 'Edit category (code) — Accounting', recatSave: 'Confirm codes & save notes', tRecat: n => n ? n + ' item(s) updated.' : 'Nothing changed.', pLabel: 'Submitted', pTo: '–', pThis: 'This month', pLast: 'Last month', pAll: 'All time', fTrash: 'Deleted', emptyTrash: 'No deleted reports.',
         cTrash: 'Delete this report?\nIt is backed up with its receipts and can be restored from "Deleted" anytime.', tTrashed: 'Deleted. You can restore it from "Deleted".',
         cRestore: 'Restore this report?', tRestored: 'Restored.',
         noteTrashed: (n, d) => 'Deleted — ' + n + ' · ' + d,
@@ -1516,12 +1516,14 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
       const firstEmpty = Math.max(0, out.report.rows.findIndex(r => !r.receipts));
       const options = out.report.rows.map((r, i) => `<option value="${i}" ${i === firstEmpty ? 'selected' : ''}>${i + 1}. ${esc(r.when)} · ${esc(r.item)} · ${krw(r.amountKrw)}${r.receipts ? ' · 📎' + r.receipts : ''}</option>`).join('');
       if (!out.candidates.length) { list.textContent = t('rcNone'); return; }
+      if (out.canScan) list.insertAdjacentHTML('beforebegin', `<div class="ex-rc-auto"><button class="ex-btn primary sm" data-rc="auto">${esc(t('rcAuto'))}</button><span class="ex-meta" data-rc-status>${esc(t('rcAutoHint'))}</span></div>`);
       list.innerHTML = out.candidates.map((c, k) => `
         <div class="ex-rc-item" data-k="${k}">
           <a class="ex-rc-thumb" target="_blank" rel="noopener">${/pdf/i.test(c.type) ? 'PDF' : ''}</a>
           <div class="ex-rc-body">
             <div class="ex-rc-name">${esc(c.name || 'receipt')}</div>
             <div class="ex-meta">${esc(c.src === 'orphan' ? t('rcFrom') : t('rcDraft'))}${c.at ? ' · ' + esc(t('rcUploaded', fmtDate(c.at))) : ''}</div>
+            <div class="ex-meta ex-rc-scan" hidden></div>
             <div class="ex-rc-act"><select class="ex-select-plain" aria-label="${esc(t('rcRow'))}">${options}</select><button class="ex-btn green sm" data-rc="attach">${esc(t('rcAttach'))}</button></div>
           </div>
         </div>`).join('');
@@ -1536,6 +1538,56 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
           if ((c.type || '').startsWith('image/')) { a.style.backgroundImage = 'url("' + u + '")'; a.classList.add('has-img'); }
         } catch { a.textContent = '📎'; }
       });
+      // 자동 맞추기: 영수증을 하나씩 읽고(이미 읽은 것은 서버가 보관한 결과) → 대조 결과를 각 영수증에 보여 주고 → 「모두 붙이기」로 확실한 짝만 붙인다
+      const itemOf = fid => list.querySelector(`.ex-rc-item[data-k="${out.candidates.findIndex(c => c.fid === fid)}"]`);
+      const setScan = (fid, html, cls = '') => { const el = itemOf(fid)?.querySelector('.ex-rc-scan'); if (el) { el.hidden = false; el.className = 'ex-meta ex-rc-scan ' + cls; el.innerHTML = html; } };
+      const money = r => r.amount ? (r.currency && r.currency !== 'KRW' ? r.currency + ' ' + r.amount : krw(r.amount)) : '?';
+      let sure = [];
+      box.querySelector('[data-rc="auto"]')?.addEventListener('click', async ev => {
+        const btn = ev.currentTarget, status = box.querySelector('[data-rc-status]');
+        btn.disabled = true;
+        const todo = out.candidates.filter(c => !itemOf(c.fid)?.classList.contains('done'));
+        for (let k = 0; k < todo.length; k++) {
+          const c = todo[k];
+          status.textContent = t('rcReading', k + 1, todo.length);
+          try {
+            const r = await api('/api/expense/receipt-recover', { method: 'POST', body: JSON.stringify({ action: 'scan', reportId, src: c.src, srcReport: c.srcReport || '', fid: c.fid }) });
+            setScan(c.fid, esc(t('rcRead')) + ': ' + ((r.readings || []).map(x => esc(x.date || '?') + ' · ' + esc(money(x))).join(' / ') || '—'));
+          } catch (er) { setScan(c.fid, esc(t('rcReadFail')), 'warn'); }
+        }
+        let m;
+        try { m = await api('/api/expense/receipt-recover', { method: 'POST', body: JSON.stringify({ action: 'match', reportId }) }); }
+        catch (er) { status.textContent = er.message; btn.disabled = false; return; }
+        const rowsOf = (arr, fid) => arr.filter(x => x.fid === fid).map(x => x.row);
+        for (const c of todo) {
+          const el = itemOf(c.fid), sel = el?.querySelector('select'), s1 = rowsOf(m.sure, c.fid), s2 = rowsOf(m.maybe, c.fid);
+          if (!el) continue;
+          const tag = s1.length ? `<b class="ex-rc-tag ok">${esc(t('rcSure', s1.map(i => i + 1).join(', ')))}</b>` : s2.length ? `<b class="ex-rc-tag maybe">${esc(t('rcMaybe', s2.map(i => i + 1).join(', ')))}</b>` : m.unmatched.some(x => x.fid === c.fid) ? `<b class="ex-rc-tag none">${esc(t('rcNoMatch'))}</b>` : '';
+          const scanEl = el.querySelector('.ex-rc-scan');
+          if (tag && scanEl && !scanEl.hidden) scanEl.insertAdjacentHTML('beforeend', '<br>' + tag);
+          if (sel && (s1[0] ?? s2[0]) != null) sel.value = String(s1[0] ?? s2[0]);
+        }
+        sure = m.sure;
+        status.innerHTML = sure.length ? `<button class="ex-btn green sm" data-rc="apply">${esc(t('rcApplyAll', sure.length))}</button>` : esc(t('rcNoSure'));
+      });
+      box.addEventListener('click', async ev => {
+        const btn = ev.target.closest('[data-rc="apply"]'); if (!btn) return;
+        btn.disabled = true;
+        let n = 0;
+        for (const x of sure) {
+          try {
+            await api('/api/expense/receipt-recover', { method: 'POST', body: JSON.stringify({ reportId, row: x.row, src: x.src, srcReport: x.srcReport || '', fid: x.fid, auto: true }) });
+            n++; changed = true;
+            const el = itemOf(x.fid);
+            if (el) { el.classList.add('done'); el.querySelector('.ex-rc-act').innerHTML = `<span class="ex-meta">✓ ${rowsDone(x.fid, x.row)}</span>`; }
+          } catch (er) { toast(er.message, true); }
+        }
+        sure = [];
+        btn.replaceWith(Object.assign(document.createElement('span'), { textContent: t('rcApplied', n) }));
+        toast(t('rcApplied', n));
+      });
+      const done = new Map();   // fid → 붙인 항목 번호들
+      const rowsDone = (fid, row) => { const a = done.get(fid) || []; if (row != null && !a.includes(row)) a.push(row); done.set(fid, a); return a.map(i => `${i + 1}. ${esc(out.report.rows[i].item)}`).join(', '); };
       list.addEventListener('click', async e => {
         const btn = e.target.closest('[data-rc="attach"]'); if (!btn) return;
         const item = btn.closest('.ex-rc-item'), c = out.candidates[+item.dataset.k];
