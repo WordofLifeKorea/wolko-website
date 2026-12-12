@@ -74,7 +74,7 @@ test('경비 리포트: 제출 → 반려 → 재제출 → 승인 → 장부 �
   assert.equal(sent[0].reply_to, 'wolkorea1@gmail.com', '답장은 wolkorea1로');
   assert.deepEqual(DEFAULT_NOTIFY, ['samuelsong@wol.org', 'jacobmorse@wol.org', 'jeremyrodgers@wol.org']);
   assert.ok(store.has(`expense:receipt:${id}:${fid}`), '영수증이 영구 키로 이동');
-  assert.ok(![...store.keys()].some(k => k.includes(':tmp:')), '임시 키 정리됨');
+  assert.ok(store.has(`expense:receipt:tmp:cyn@wol.org:${fid}`), '임시 키는 지우지 않는다(60일 뒤 만료) — 제출을 다시 해도 영수증을 찾을 수 있게');
 
   assert.equal((await call(R.onRequestPatch, 'PATCH', '/api/expense/reports', cyn, { id, action: 'approve', categories: ['Car Gas (8400)'], withdrawals: ['wolko'] })).status, 403, '본인 승인 불가');
   assert.equal((await call(R.onRequestGet, 'GET', '/api/expense/reports?scope=approve', cyn)).status, 403);

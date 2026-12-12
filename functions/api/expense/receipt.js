@@ -10,7 +10,7 @@ import { fileKV } from '../../lib/nasFileKV.js';
  */
 import {
   RECEIPT_PREFIX, REPORT_PREFIX, MAX_RECEIPT_BYTES, ALLOWED_RECEIPT_TYPES,
-  err, clip, expenseSession,
+  err, clip, expenseSession, copyReceiptEntry,
 } from '../../lib/expenses.js';
 
 const tempKey = (email, id) => `${RECEIPT_PREFIX}tmp:${email}:${id}`;
@@ -49,19 +49,15 @@ export async function onRequestPost({ env, request }) {
 }
 
 /**
- * 리포트 제출 직후 호출되는 내부용이 아니라, GET 시점에 임시 → 확정 이동을 지연 처리한다:
- * 리포트가 생성된 뒤 처음 열람할 때 임시 키(업로더 소유)에 있으면 확정 키로 복사한다.
+ * 리포트 영구 키에서 읽고, 없으면(아주 예전 리포트) 제출자의 임시 키에 남아 있는지 보고 영구 키로 참조를 복사해 둔다.
+ * 임시 키는 지우지 않는다 — 60일 뒤 저절로 만료된다.
  */
 async function loadReceipt(env, report, fileId) {
   const final = await fileKV(env).getWithMetadata(finalKey(report.id, fileId), 'arrayBuffer');
   if (final.value) return final;
-
-  const tmp = await fileKV(env).getWithMetadata(tempKey(report.submitterEmail, fileId), 'arrayBuffer');
-  if (!tmp.value) return null;
-  // 확정 키로 이동(영구 보관)
-  await fileKV(env).put(finalKey(report.id, fileId), tmp.value, { metadata: tmp.metadata });
-  await fileKV(env).delete(tempKey(report.submitterEmail, fileId));
-  return tmp;
+  if (!await copyReceiptEntry(env, tempKey(report.submitterEmail, fileId), finalKey(report.id, fileId))) return null;
+  const moved = await fileKV(env).getWithMetadata(finalKey(report.id, fileId), 'arrayBuffer');
+  return moved.value ? moved : null;
 }
 
 export async function onRequestGet({ env, request }) {
