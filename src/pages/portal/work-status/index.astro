@@ -24,9 +24,9 @@
   <link rel="stylesheet" href="/wolko-ui.css?v=6">
   <link rel="stylesheet" href="/wolko-layout.css?v=17">
   <link rel="stylesheet" href="/wolko-site.css?v=15">
-  <link rel="stylesheet" href="/work-status.css?v=7">
-  <script src="/wolko-rail.js?v=62" defer></script>
-  <script src="/work-status.js?v=11" defer></script>
+  <link rel="stylesheet" href="/work-status.css?v=8">
+  <script src="/wolko-rail.js?v=63" defer></script>
+  <script src="/work-status.js?v=12" defer></script>
   <meta name="theme-color" content="#004f68">
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
 </head>
@@ -81,10 +81,6 @@
             <p class="ws-summary" id="calSummary"></p>
           </div>
           <div class="ws-cal-tools">
-            <div class="ws-seg" role="group" aria-label="보기 / View">
-              <button type="button" class="ws-seg-btn" id="viewWeek" data-t="viewWeek">주간</button>
-              <button type="button" class="ws-seg-btn" id="viewMonth" data-t="viewMonth">월간</button>
-            </div>
             <button type="button" class="ws-btn ws-btn-sm" id="todayBtn" data-t="today">오늘</button>
             <button type="button" class="ws-btn ws-btn-sm" id="prevBtn" data-t="prev">이전</button>
             <button type="button" class="ws-btn ws-btn-sm" id="nextBtn" data-t="next">다음</button>
@@ -100,15 +96,9 @@
         <div id="todoList"></div>
       </section>
 
-      <section class="ws-card ws-all">
-        <button type="button" class="ws-all-toggle" id="allToggle" aria-expanded="false"><span data-t="treeTitle">전체 업무</span><span class="ws-all-sign" aria-hidden="true">+</span></button>
-        <div id="allBody" hidden>
-          <div class="ws-tree-tools">
-            <button type="button" class="ws-btn ws-btn-sm" id="expandAll" data-t="expandAll">모두 펼치기</button>
-            <button type="button" class="ws-btn ws-btn-sm" id="collapseAll" data-t="collapseAll">모두 접기</button>
-          </div>
-          <div class="ws-tree" id="tree" role="tree"></div>
-        </div>
+      <section class="ws-all" aria-labelledby="allTitle">
+        <h2 class="ws-h2 ws-all-title" id="allTitle" data-t="treeTitle">전체 업무</h2>
+        <div class="ws-areas" id="areas"></div>
       </section>
       <p class="ws-foot" id="footLine"></p>
     </div>

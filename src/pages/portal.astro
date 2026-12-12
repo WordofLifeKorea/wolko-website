@@ -41,7 +41,7 @@
   </style>
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
   <script src="/wolko-customize.js?v=6" defer></script>
-  <script src="/wolko-rail.js?v=62" defer></script>
+  <script src="/wolko-rail.js?v=63" defer></script>
   <script src="/portal-teams.js?v=3" defer></script>
   <link rel="manifest" href="/portal-manifest.json">
   <meta name="theme-color" content="#004f68">
@@ -564,7 +564,9 @@
     let dashData = null, dashFailed = false;
     // 제주팀 일반 멤버는 쓸 수 있는 도구가 정해져 있다 — 서버(/api/hub/me, /api/portal/dashboard)가 알려 주는 tools. null 이면 전체 메뉴
     let accessTools = (() => { try { const tk = sessionStorage.getItem('wolko-hub-token'); const me = tk && JSON.parse(sessionStorage.getItem('wolko-hub-me:' + tk.slice(-16)) || 'null'); return me && me.tools !== undefined ? me.tools : null; } catch (e) { return null; } })();
-    const toolOpen = href => !accessTools || accessTools.includes(href);
+    // 정해진 사람만 보는 도구 중 이 계정이 볼 수 없는 것(서버의 deniedTools) — 저장된 내 정보로 먼저 맞추고 대시보드 응답으로 고친다
+    let deniedTools = (() => { try { const tk = sessionStorage.getItem('wolko-hub-token'); const me = tk && JSON.parse(sessionStorage.getItem('wolko-hub-me:' + tk.slice(-16)) || 'null'); return me && Array.isArray(me.deniedTools) ? me.deniedTools : []; } catch (e) { return []; } })();
+    const toolOpen = href => (!accessTools || accessTools.includes(href)) && !deniedTools.includes(href);
     const KST = 'Asia/Seoul';
     // Tabler Icons(v3.56.0, © Paweł Kuna, MIT) 외곽선 아이콘 — 허가서: third_party/tabler-icons/LICENSE
     const DI = {
@@ -1175,6 +1177,7 @@
         dashData = await res.json();
         dashFailed = false;
         if (dashData.tools !== undefined && JSON.stringify(dashData.tools) !== JSON.stringify(accessTools)) { accessTools = dashData.tools; renderNav(); }
+        if (Array.isArray(dashData.deniedTools) && JSON.stringify(dashData.deniedTools) !== JSON.stringify(deniedTools)) { deniedTools = dashData.deniedTools; renderNav(); }
       } catch (e) { dashFailed = !dashData; }
       renderDash();
       if (!weatherCampus || (dashData && wxCampusOf(dashData) !== weatherCampus)) loadWeather(wxCampusOf(dashData));

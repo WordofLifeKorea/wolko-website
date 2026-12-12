@@ -169,9 +169,11 @@ function fakeKv(seed = {}) {
   const store = new Map(Object.entries(seed).map(([k, v]) => [k, JSON.stringify(v)]));
   return { store, async get(k, type) { const v = store.get(k); return v == null ? null : type === 'json' ? JSON.parse(v) : v; }, async put(k, v) { store.set(k, v); } };
 }
-async function call(env, query = '') {
+async function call(env, query = '', email = 'hkim3@wol.org') {
   const { createHubSessionToken } = await import('../functions/lib/hubAccounts.js');
-  const token = await createHubSessionToken(env.ADMIN_PASSWORD, 'admin@wolko.org', 'master');
+  // 정해진 사람만 보는 페이지라 볼 수 있는 계정(승인된 포탈 계정)으로 부른다
+  if (env.CAMP_KV?.store && !email.endsWith('@wolko.org')) env.CAMP_KV.store.set(`hub:account:${email}`, JSON.stringify({ email, role: 'admin', status: 'approved' }));
+  const token = await createHubSessionToken(env.ADMIN_PASSWORD, email, 'admin');
   return onRequestGet({ env, request: new Request(`https://wolko.org/api/portal/work-status${query}`, { headers: { Authorization: `Bearer ${token}` } }) });
 }
 async function withFetch(fake, fn) {
@@ -300,4 +302,19 @@ test('캘린더 일정: 본인 시간 일정과 종일 행사만, 다른 사람�
   const p = buildPayload([], [], '2026-12-11');
   assert.ok(p.window.from < '2026-12-11' && p.window.to > '2027-03-01');
   assert.ok(p.weeks.some(w => w.week === '2027-03-01'));
+});
+
+test('API: 정해진 세 사람(김환규 · Jacob Morse · 사무엘)만 본다 — 다른 계정은 마스터여도 403', async () => {
+  const { TOOL_VIEWERS, deniedTools } = await import('../functions/lib/portalAccess.js');
+  assert.deepEqual(TOOL_VIEWERS['/portal/work-status'], ['hkim3@wol.org', 'jacobmorse@wol.org', 'samuelsong@wol.org']);
+  for (const e of ['hkim3@wol.org', 'JacobMorse@WOL.org', 'samuelsong@wol.org']) assert.deepEqual(deniedTools(e), [], e);
+  for (const e of ['peterchae@wol.org', 'joemin@wol.org', 'admin@wolko.org', '']) assert.deepEqual(deniedTools(e), ['/portal/work-status'], e);
+  await withFetch(notionOk([]), async () => {
+    const env = () => ({ ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv() });
+    for (const e of ['peterchae@wol.org', 'admin@wolko.org']) {
+      const r = await call(env(), '', e);
+      assert.equal(r.status, 403, e); assert.equal((await r.json()).code, 'tool_viewers_only');
+    }
+    for (const e of ['jacobmorse@wol.org', 'samuelsong@wol.org', 'hkim3@wol.org']) assert.equal((await call(env(), '', e)).status, 200, e);
+  });
 });

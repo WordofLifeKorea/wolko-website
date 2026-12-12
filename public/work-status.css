@@ -1,4 +1,4 @@
-/* 업무 진행상황(/portal/work-status) — 캘린더(주간 · 월간) + 할 일 목록. 공용 토큰(wolko-layout.css 의 --wl-*)을 쓴다. */
+/* 업무 진행상황(/portal/work-status) — 월간 캘린더 + 이 달의 할 일 + 큰 업무별 카드. 공용 토큰(wolko-layout.css 의 --wl-*)을 쓴다. */
 .ws-wrap { max-width: var(--wl-page-max, 1280px); margin: 0 auto; padding: var(--wl-page-top, 32px) var(--wl-page-x, 28px) var(--wl-page-bottom, 88px); }
 .ws-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .ws-title { margin: 0; color: var(--wl-ink, #102936); font: 800 26px/1.2 'Noto Sans KR', sans-serif; letter-spacing: -.03em; }
@@ -26,12 +26,6 @@
 .ws-summary { margin: 5px 0 0; color: var(--wl-text-muted, #5f7681); font-size: 13.5px; word-break: keep-all; }
 .ws-over { margin-left: 6px; color: #9a6400; font-weight: 700; }
 .ws-cal-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.ws-seg { display: inline-flex; margin-right: 4px; }
-.ws-seg-btn { box-sizing: border-box; height: 36px; padding: 0 12px; border: 1px solid var(--wl-field-line, #c9d9e0); border-radius: 0; background: #fff; color: var(--wl-ink, #102936); font: 600 12.5px/1 'Noto Sans KR', sans-serif; cursor: pointer; }
-.ws-seg-btn:first-child { border-radius: var(--ws-radius-sm, 8px) 0 0 var(--ws-radius-sm, 8px); }
-.ws-seg-btn:last-child { border-radius: 0 var(--ws-radius-sm, 8px) var(--ws-radius-sm, 8px) 0; }
-.ws-seg-btn + .ws-seg-btn { border-left: 0; }
-.ws-seg-btn.active { border-color: #004f68; background: #004f68; color: #fff; }
 
 /* 칸 안의 표시 */
 .ws-chip { margin-top: 5px; padding: 5px 7px; border-radius: 6px; font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
@@ -48,14 +42,7 @@
 .ws-sw-due { background: #f2b6bc; }
 .ws-sw-off { background: #d9cdeb; }
 
-/* 주간: 화–금 네 칸 */
-.ws-week { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.ws-day { min-height: 190px; padding: 10px; border: 1px solid #e6edf1; border-radius: var(--ws-radius-sm, 8px); background: #fff; min-width: 0; }
-.ws-day-head { display: flex; align-items: baseline; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid #eef3f5; }
-.ws-day-wd { color: var(--wl-text-muted, #5f7681); font-size: 13px; font-weight: 600; }
-.ws-day-num { color: var(--wl-ink, #102936); font: 700 18px/1 'Montserrat', sans-serif; }
 .ws-today { border-color: #007ea1; background: #f6fbfd; }
-.ws-today .ws-day-num, .ws-today .ws-day-wd { color: #007ea1; }
 .ws-off { background: #f6f1fc; }
 
 /* 월간: 월–일 일곱 칸 */
@@ -77,8 +64,6 @@
 .ws-dot-event { background: #9fb0ba; }
 .ws-dot-task { background: #007ea1; }
 .ws-dot-due { background: #c42a36; }
-.ws-day-detail { margin-top: 12px; padding: 12px; border: 1px solid #e6edf1; border-radius: var(--ws-radius-sm, 8px); background: #fbfdfe; }
-.ws-day-detail[hidden] { display: none; }
 .ws-dd-title { margin: 0 0 4px; color: var(--wl-ink, #102936); font-size: 14px; font-weight: 700; }
 
 /* 할 일 목록 */
@@ -97,30 +82,31 @@
 .ws-box-on { border-color: #22a06b; background: #22a06b; }
 .ws-box-on::after { content: ''; position: absolute; left: 4px; top: 0; width: 5px; height: 9px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 
-/* 전체 업무(접어 둔다) */
-.ws-card.ws-all { padding: 0; }
-.ws-all-toggle { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 16px var(--wl-card-pad, 22px); border: 0; background: none; color: var(--wl-ink, #102936); font: 700 15px/1.3 'Noto Sans KR', sans-serif; cursor: pointer; }
-.ws-all-sign { color: #004f68; font: 700 18px/1 'Montserrat', sans-serif; }
-#allBody { padding: 0 var(--wl-card-pad, 22px) var(--wl-card-pad, 22px); }
-.ws-tree-tools { display: flex; gap: 8px; margin-bottom: 8px; }
-.ws-node { display: grid; grid-template-columns: 28px 52px minmax(0, 1fr) auto 76px 120px; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px solid #eef3f5; font-size: 14px; }
-.ws-depth-0 { background: #f5f9fb; font-weight: 700; }
-.ws-depth-1 .ws-num { padding-left: 10px; }
-.ws-depth-2 .ws-num { padding-left: 20px; }
-.ws-depth-2 { font-size: 13.5px; }
-.ws-tog, .ws-tog-sp { width: 26px; height: 26px; }
-.ws-tog { border: 1px solid var(--wl-field-line, #c9d9e0); border-radius: var(--ws-radius-sm, 8px); background: #fff; color: #004f68; font: 700 15px/1 'Montserrat', sans-serif; cursor: pointer; }
-.ws-tog:hover { background: #f1f6f8; }
 .ws-num { color: var(--wl-text-muted, #5f7681); font: 600 12.5px 'Montserrat', sans-serif; font-variant-numeric: tabular-nums; }
-.ws-name { min-width: 0; color: var(--wl-ink, #102936); }
 .ws-memo { display: block; margin-top: 2px; color: var(--wl-text-muted, #5f7681); font-size: 12px; font-weight: 400; }
-.ws-meta { color: var(--wl-text-muted, #5f7681); font-size: 12px; font-weight: 400; white-space: nowrap; }
-.ws-st { justify-self: start; padding: 4px 8px; border-radius: var(--ws-radius-sm, 8px); background: color-mix(in srgb, var(--st) 14%, #fff); color: color-mix(in srgb, var(--st) 80%, #000); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .ws-prog { display: grid; grid-template-columns: 1fr 38px; align-items: center; gap: 8px; }
-.ws-prog-none .ws-track { visibility: hidden; }
 .ws-prog-n { color: #004f68; font-size: 12px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 .ws-track { display: block; height: 6px; border-radius: 3px; background: #edf2f4; overflow: hidden; }
 .ws-fill { display: block; height: 100%; border-radius: inherit; background: #007ea1; }
+
+/* 전체 업무 — 큰 업무마다 카드 하나 */
+.ws-all { margin-bottom: 16px; }
+.ws-all-title { margin: 6px 0 10px; }
+.ws-areas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.ws-area { padding: var(--wl-card-pad, 22px); background: #fff; border: 1px solid var(--wl-line, #e1e9ee); border-radius: var(--ws-radius-sm, 8px); min-width: 0; }
+.ws-area-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 12px; margin-bottom: 8px; }
+.ws-area-name { margin: 0; color: var(--wl-ink, #102936); font: 700 16px/1.35 'Noto Sans KR', sans-serif; letter-spacing: -.02em; min-width: 0; }
+.ws-area-name .ws-num { margin-right: 8px; }
+.ws-area > .ws-prog { margin-bottom: 6px; }
+.ws-area > .ws-todos { margin-top: 4px; }
+.ws-subarea { margin-top: 14px; }
+.ws-area-note { margin: 0; color: var(--wl-text-muted, #5f7681); font-size: 13px; line-height: 1.6; }
+.ws-subhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 2px; padding-bottom: 6px; border-bottom: 1px solid #eef3f5; }
+.ws-subname { min-width: 0; color: var(--wl-ink, #102936); font-size: 13.5px; font-weight: 700; }
+.ws-subname .ws-num { margin-right: 6px; }
+.ws-prog-sm { flex: 0 0 120px; }
+.ws-area .ws-todo { grid-template-columns: 20px minmax(0, 1fr); row-gap: 3px; font-size: 14px; }
+.ws-area .ws-todo-meta { grid-column: 2; text-align: left; white-space: normal; font-size: 12px; }
 
 @media (max-width: 760px) {
   .ws-wrap { padding-top: 14px; }
@@ -129,23 +115,16 @@
   .ws-sub { margin: 2px 0 0; font-size: 12px; }
   .ws-top .ws-btn { height: 36px; padding: 0 12px; font-size: 12.5px; }
   .ws-card { margin-bottom: 12px; padding: 14px; }
-  .ws-card.ws-all { padding: 0; }
   .ws-h2 { font-size: 16px; }
   .ws-cal-head { flex-direction: column; gap: 10px; margin-bottom: 10px; }
   .ws-cal-tools { width: 100%; }
-  /* 휴대폰: 주간/월간 전환은 한 줄을 다 쓰고, 오늘·이전·다음은 아랫줄 */
-  .ws-cal-tools .ws-seg { flex: 1 0 100%; margin-right: 0; }
-  .ws-cal-tools .ws-seg-btn { flex: 1 1 0; }
   .ws-cal-tools .ws-btn-sm { flex: 1 1 0; }
+  .ws-areas { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .ws-area { padding: 14px; }
+  .ws-area-name { font-size: 15px; }
+  .ws-prog-sm { flex-basis: 96px; }
   .ws-off { background: #efe7f9; }
   .ws-summary { font-size: 12.5px; }
-  /* 주간: 네 칸을 세로로 쌓는다(날짜는 왼쪽) */
-  .ws-week { grid-template-columns: minmax(0, 1fr); gap: 0; border: 1px solid #e6edf1; border-radius: var(--ws-radius-sm, 8px); overflow: hidden; }
-  .ws-day { display: grid; grid-template-columns: 46px minmax(0, 1fr); column-gap: 10px; min-height: 0; padding: 10px; border: 0; border-bottom: 1px solid #eef3f5; border-radius: 0; }
-  .ws-day:last-child { border-bottom: 0; }
-  .ws-day-head { grid-row: 1 / span 20; flex-direction: column; align-items: center; gap: 3px; padding: 0; border: 0; }
-  .ws-day > .ws-chip { grid-column: 2; margin-top: 0; margin-bottom: 5px; }
-  .ws-day > .ws-chip:last-child { margin-bottom: 0; }
   .ws-today { background: #f6fbfd; }
   /* 월간: 점으로만, 누르면 아래에 그날 */
   .ws-mhead, .ws-mgrid { gap: 2px; }
@@ -156,18 +135,5 @@
   .ws-dot { width: 6px; height: 6px; }
   .ws-todo { grid-template-columns: 20px minmax(0, 1fr); row-gap: 3px; font-size: 14px; }
   .ws-todo-meta { grid-column: 2; text-align: left; white-space: normal; font-size: 12px; }
-  .ws-all-toggle { padding: 14px; }
-  #allBody { padding: 0 14px 14px; }
-  .ws-node { grid-template-columns: 26px minmax(0, 1fr) auto; grid-template-areas: "tog name st" "tog meta prog"; column-gap: 8px; row-gap: 2px; padding: 9px 2px; font-size: 13.5px; }
-  .ws-node .ws-tog, .ws-node .ws-tog-sp { grid-area: tog; align-self: start; width: 24px; height: 24px; }
-  .ws-node .ws-num { display: none; }
-  .ws-node .ws-name { grid-area: name; }
-  .ws-node .ws-meta { grid-area: meta; white-space: normal; font-size: 11.5px; }
-  .ws-node .ws-meta:empty { display: none; }
-  .ws-node .ws-st { grid-area: st; justify-self: end; font-size: 11px; padding: 2px 7px; }
-  .ws-node .ws-prog { grid-area: prog; grid-template-columns: 56px; justify-self: end; }
-  .ws-node .ws-prog-n, .ws-node .ws-prog-none { display: none; }
-  .ws-depth-1 .ws-name { padding-left: 6px; }
-  .ws-depth-2 .ws-name { padding-left: 14px; }
   .ws-foot { font-size: 11px; }
 }

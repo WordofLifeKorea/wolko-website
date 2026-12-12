@@ -6,7 +6,7 @@
 import { portalSession } from '../../lib/hubAccounts.js';
 import { buildDashboard, translateMissingNotices } from '../../lib/portalDashboard.js';
 import { campusOf, CAMPUSES } from '../../lib/campus.js';
-import { toolsFor } from '../../lib/portalAccess.js';
+import { deniedTools, toolsFor } from '../../lib/portalAccess.js';
 import { translateMissingPrayers } from '../../lib/prayers.js';
 import { needsTranslation, fixTranslation, applyGlossary } from '../../lib/prayerTranslate.js';
 import { backfillMeetingSync } from '../../lib/devotions.js';
@@ -22,6 +22,7 @@ export async function onRequestGet({ env, request, waitUntil }) {
   // 반영 기능 전에 올린 모임 기록, 반영 규칙이 바뀌기 전에 반영한 기록을 한 번 다시 반영한다(끝나면 「끝남」 표시 키 하나만 읽는다)
   await backfillMeetingSync(env).catch(error => console.error('meeting backfill failed:', error.message));
   const body = await buildDashboard(env, session, Date.now(), { campus, canSwitchCampus: isAdmin, tools: await toolsFor(env, session) });
+  body.deniedTools = deniedTools(session.email);   // 정해진 사람만 보는 도구 중 이 계정이 볼 수 없는 것
   if (waitUntil) {   // 번역이 없거나 잘못 저장된 공지·기도제목은 뒤에서 번역해 둔다(다음에 열 때 보인다)
     if ((body.notices || []).some(n => needsTranslation(n.title || '', n.body || '', n.tr?.lang))) waitUntil(translateMissingNotices(env).catch(() => 0));
     if ((body.prayers || []).some(p => needsTranslation(p.title || '', p.text || '', p.trLang))) waitUntil(translateMissingPrayers(env).catch(() => 0));

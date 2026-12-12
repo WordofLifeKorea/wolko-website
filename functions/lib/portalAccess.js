@@ -31,6 +31,22 @@ export async function toolsFor(env, session) {
 
 export const canUseTool = (tools, href) => !tools || tools.includes(href);
 
+/** 정해진 사람만 보는 도구 — 주소: 볼 수 있는 계정 이메일. 목록에 없는 계정은 역할(마스터·관리자 포함)과 상관없이
+ *  메뉴에서 빠지고 페이지·API 가 막힌다. 위 소속별 제한(allowedTools)과 함께 적용된다. */
+export const TOOL_VIEWERS = {
+  // 업무 진행상황 — 김환규 선교사 · Jacob Morse · 사무엘(송승현) (2026-12-12 요청)
+  '/portal/work-status': ['hkim3@wol.org', 'jacobmorse@wol.org', 'samuelsong@wol.org'],
+};
+
+/** 이 계정이 볼 수 없는 도구 주소 목록(정해진 사람만 보는 도구 중 목록에 없는 것) */
+export function deniedTools(email) {
+  const me = normalizeEmail(email);
+  return Object.keys(TOOL_VIEWERS).filter(href => !TOOL_VIEWERS[href].map(normalizeEmail).includes(me));
+}
+
+/** 소속 제한과 정해진 사람 제한을 함께 본 결과 */
+export const canOpenTool = ({ tools = null, denied = [] } = {}, href) => canUseTool(tools, href) && !denied.includes(href);
+
 /** API 주소 앞부분 → 그 API 를 쓰는 도구 */
 export const API_TOOLS = [
   ['/api/schedule/', '/portal/schedule'],

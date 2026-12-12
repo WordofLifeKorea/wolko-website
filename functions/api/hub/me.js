@@ -7,7 +7,7 @@ import { getAccount, isMasterEmail, isValidPhone, normalizeEmail, parseHubSessio
 import { ACCOUNTANT_EMAILS, pickName } from '../../lib/expenses.js';
 import { workCampus } from '../../lib/campus.js';
 import { normalizePhone } from '../../lib/phone.js';
-import { allowedTools } from '../../lib/portalAccess.js';
+import { allowedTools, deniedTools } from '../../lib/portalAccess.js';
 import { isCampRegistrationEditor } from '../../lib/campRegistrationAccess.js';
 
 const H = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' };
@@ -32,6 +32,8 @@ const view = (email, account, session) => ({
   campus: workCampus(email, account?.campus),   // 잠시 평택에서 지내는 제주팀(STAYING_IN_PYEONGTAEK)은 평택
   // 쓸 수 있는 도구 주소 목록 — null 이면 전체 메뉴 (제주팀 일반 멤버만 목록이 내려간다)
   tools: allowedTools({ role: session.role, campus: workCampus(email, account?.campus), email }),
+  // 정해진 사람만 보는 도구 중 이 계정이 볼 수 없는 것 — 메뉴에서 빼고 페이지를 막는다
+  deniedTools: deniedTools(email),
   mustChangePassword: !!account?.mustChangePassword,
   isAccountant: ACCOUNTANT_EMAILS.includes(email),
   // 캠프 스태프 · 크루 지원서 수락(functions/api/admin/staff-accept.js)과 같은 범위

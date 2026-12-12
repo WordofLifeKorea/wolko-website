@@ -163,3 +163,34 @@ test('Joe Chapman(제주팀)은 제주로 내려가기 전까지 평택에서 �
   assert.doesNotMatch(gs, /campusOf\(/, '복음 통계(전도·교회 행사 기록)는 원래 소속(제주) 기준 — 평택 체류로 줄어들면 안 된다');
   assert.match(gs, /ownCampus\(env, session\) === 'jeju'/);
 });
+
+test('정해진 사람만 보는 도구(업무 진행상황): 세 사람 말고는 관리자·마스터도 메뉴에서 빠지고 API 가 막힌다', async () => {
+  const t = setup();
+  await t.acc('hkim3@wol.org', 'wolko', 'admin'); await t.acc('jacobmorse@wol.org', 'jeju', 'admin'); await t.acc('samuelsong@wol.org', 'jeju', 'admin');
+  await t.acc('jeremyrodgers@wol.org', 'wolko', 'admin'); await t.acc('pt@wol.org', 'wolko');
+  const me = async email => (await (await Me.onRequestGet({ env: t.env, request: new Request('https://t.co/api/hub/me', { headers: await t.bearer(email) }) })).json());
+  for (const e of ['hkim3@wol.org', 'jacobmorse@wol.org', 'samuelsong@wol.org']) assert.deepEqual((await me(e)).deniedTools, [], e);
+  for (const e of ['jeremyrodgers@wol.org', 'pt@wol.org']) assert.deepEqual((await me(e)).deniedTools, ['/portal/work-status'], e);
+  const dash = async email => (await (await Dash.onRequestGet({ env: t.env, request: new Request('https://t.co/api/portal/dashboard', { headers: await t.bearer(email) }) })).json());
+  assert.deepEqual((await dash('pt@wol.org')).deniedTools, ['/portal/work-status']);
+  assert.deepEqual((await dash('samuelsong@wol.org')).deniedTools, []);
+  const run = async (email, role = 'admin') => {
+    let passed = false;
+    const res = await middleware({ env: t.env, request: new Request('https://t.co/api/portal/work-status', { headers: await t.bearer(email, role) }), next: async () => { passed = true; return new Response('ok'); } });
+    return { passed, status: res.status, code: passed ? '' : (await res.json()).code };
+  };
+  for (const e of ['hkim3@wol.org', 'jacobmorse@wol.org', 'samuelsong@wol.org']) assert.equal((await run(e)).passed, true, e);
+  for (const [e, role] of [['jeremyrodgers@wol.org', 'admin'], ['pt@wol.org', 'counselor'], ['admin@wolko.org', 'master']]) assert.deepEqual(await run(e, role), { passed: false, status: 403, code: 'tool_viewers_only' }, e);
+});
+
+test('화면 스크립트: deniedTools 의 도구는 전체 메뉴 계정에서도 막는다', async () => {
+  const vm = await import('node:vm');
+  const src = readFileSync(new URL('../public/wolko-access.js', import.meta.url), 'utf8');
+  const tok = 'tok-1234567890abcdefgh';
+  const window = {};
+  const document = { documentElement: { lang: 'ko' }, body: null, querySelectorAll: () => [], getElementById: () => null, addEventListener() {} };
+  const store = { 'wolko-hub-token': tok, ['wolko-hub-me:' + tok.slice(-16)]: JSON.stringify({ tools: null, deniedTools: ['/portal/work-status'] }) };
+  vm.runInNewContext(src, { window, document, sessionStorage: { getItem: k => store[k] ?? null, setItem() {} }, location: { pathname: '/portal/crs' }, fetch: async () => ({ ok: false }), setTimeout });
+  for (const no of ['/portal/work-status', '/portal/work-status/']) assert.equal(window.WolkoAccess.allows(no), false, no);
+  for (const ok of ['/portal/kitchen', '/portal', '/portal/work-statusx']) assert.equal(window.WolkoAccess.allows(ok), true, ok);
+});

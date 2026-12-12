@@ -12,6 +12,7 @@
  * Notion 이 잠시 안 되면(429 · 5xx · 연결 실패) 36시간 안의 마지막 결과를 stale: true 와 함께 보낸다.
  */
 import { portalSession } from '../../lib/hubAccounts.js';
+import { deniedTools } from '../../lib/portalAccess.js';
 import { listMergedEvents } from '../../lib/extraCalendars.js';
 import { OFF_DAYS, OFFDAYS_DATA_SOURCE_ID, WORK_DATA_SOURCE_ID, addDays, buildPayload, expandOffDays, mondayOf, notionToOffDay, notionToTask, todayKst } from '../../lib/workStatus.js';
 
@@ -77,6 +78,8 @@ async function fetchEvents(env, today) {
 export async function onRequestGet({ env, request }) {
   const session = await portalSession(request, env);
   if (!session) return fail('포탈 로그인이 필요합니다.', 401);
+  // 정해진 사람만 본다(앞단 _middleware 도 같은 기준으로 막지만, 이 API 혼자서도 지킨다)
+  if (deniedTools(session.email).includes('/portal/work-status')) return fail('이 메뉴는 정해진 분만 볼 수 있습니다.', 403, { code: 'tool_viewers_only' });
   if (!env.NOTION_TOKEN) return fail('Notion 연결이 아직 설정되지 않았습니다.', 503, { code: 'notion_not_configured' });
 
   const fresh = new URL(request.url).searchParams.get('fresh') === '1';
