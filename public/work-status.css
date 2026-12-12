@@ -5,7 +5,9 @@
 .ws-sub { margin: 6px 0 0; color: var(--wl-text-muted, #5f7681); font-size: 13.5px; }
 .ws-btn { height: 38px; padding: 0 14px; border: 1px solid var(--wl-field-line, #c9d9e0); border-radius: var(--ws-radius-sm, 8px); background: #fff; color: var(--wl-ink, #102936); font: 600 13.5px/1 'Noto Sans KR', sans-serif; cursor: pointer; white-space: nowrap; }
 .ws-btn:hover { background: #f1f6f8; }
-.ws-btn-sm { box-sizing: border-box; height: 32px; padding: 0 11px; font-size: 12.5px; }
+/* 사이트 공통 규칙이 단추를 36px 이상으로 잡으므로(wolko-ui.css), 작은 단추와 전환 단추도 36px 로 맞춘다 */
+.ws-btn-sm { box-sizing: border-box; height: 36px; padding: 0 12px; font-size: 12.5px; }
+.ws-btn:disabled { opacity: .45; cursor: default; background: #fff; }
 .ws-card { margin-bottom: 16px; padding: var(--wl-card-pad, 22px); background: #fff; border: 1px solid var(--wl-line, #e1e9ee); border-radius: var(--ws-radius-sm, 8px); min-width: 0; }
 .ws-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 14px; margin-bottom: 10px; }
 .ws-h2 { margin: 0; color: var(--wl-ink, #102936); font: 700 17px/1.3 'Noto Sans KR', sans-serif; letter-spacing: -.02em; }
@@ -21,13 +23,15 @@
 
 /* 캘린더 머리 */
 .ws-cal-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; margin-bottom: 14px; }
-.ws-summary { margin: 5px 0 0; color: var(--wl-text-muted, #5f7681); font-size: 13.5px; }
+.ws-summary { margin: 5px 0 0; color: var(--wl-text-muted, #5f7681); font-size: 13.5px; word-break: keep-all; }
 .ws-over { margin-left: 6px; color: #9a6400; font-weight: 700; }
 .ws-cal-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.ws-seg { display: inline-flex; box-sizing: border-box; height: 32px; border: 1px solid var(--wl-field-line, #c9d9e0); border-radius: var(--ws-radius-sm, 8px); overflow: hidden; margin-right: 4px; }
-.ws-seg-btn { padding: 0 12px; border: 0; background: #fff; color: var(--wl-ink, #102936); font: 600 12.5px/1 'Noto Sans KR', sans-serif; cursor: pointer; }
-.ws-seg-btn + .ws-seg-btn { border-left: 1px solid var(--wl-field-line, #c9d9e0); }
-.ws-seg-btn.active { background: #004f68; color: #fff; }
+.ws-seg { display: inline-flex; margin-right: 4px; }
+.ws-seg-btn { box-sizing: border-box; height: 36px; padding: 0 12px; border: 1px solid var(--wl-field-line, #c9d9e0); border-radius: 0; background: #fff; color: var(--wl-ink, #102936); font: 600 12.5px/1 'Noto Sans KR', sans-serif; cursor: pointer; }
+.ws-seg-btn:first-child { border-radius: var(--ws-radius-sm, 8px) 0 0 var(--ws-radius-sm, 8px); }
+.ws-seg-btn:last-child { border-radius: 0 var(--ws-radius-sm, 8px) var(--ws-radius-sm, 8px) 0; }
+.ws-seg-btn + .ws-seg-btn { border-left: 0; }
+.ws-seg-btn.active { border-color: #004f68; background: #004f68; color: #fff; }
 
 /* 칸 안의 표시 */
 .ws-chip { margin-top: 5px; padding: 5px 7px; border-radius: 6px; font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
@@ -52,7 +56,7 @@
 .ws-day-num { color: var(--wl-ink, #102936); font: 700 18px/1 'Montserrat', sans-serif; }
 .ws-today { border-color: #007ea1; background: #f6fbfd; }
 .ws-today .ws-day-num, .ws-today .ws-day-wd { color: #007ea1; }
-.ws-off { background: #faf7fd; }
+.ws-off { background: #f6f1fc; }
 
 /* 월간: 월–일 일곱 칸 */
 .ws-mhead, .ws-mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
@@ -69,6 +73,7 @@
 .ws-mmore { color: var(--wl-text-muted, #5f7681); font-size: 11px; font-weight: 600; padding-left: 2px; }
 .ws-dots { display: flex; gap: 3px; flex-wrap: wrap; }
 .ws-dot { width: 7px; height: 7px; border-radius: 50%; }
+.ws-dot-off { background: #8a6fb5; }
 .ws-dot-event { background: #9fb0ba; }
 .ws-dot-task { background: #007ea1; }
 .ws-dot-due { background: #c42a36; }
@@ -122,13 +127,17 @@
   .ws-top { align-items: center; margin-bottom: 12px; }
   .ws-title { font-size: 19px; }
   .ws-sub { margin: 2px 0 0; font-size: 12px; }
-  .ws-top .ws-btn { height: 32px; padding: 0 11px; font-size: 12.5px; }
+  .ws-top .ws-btn { height: 36px; padding: 0 12px; font-size: 12.5px; }
   .ws-card { margin-bottom: 12px; padding: 14px; }
   .ws-card.ws-all { padding: 0; }
   .ws-h2 { font-size: 16px; }
   .ws-cal-head { flex-direction: column; gap: 10px; margin-bottom: 10px; }
   .ws-cal-tools { width: 100%; }
-  .ws-cal-tools .ws-seg { margin-right: auto; }
+  /* 휴대폰: 주간/월간 전환은 한 줄을 다 쓰고, 오늘·이전·다음은 아랫줄 */
+  .ws-cal-tools .ws-seg { flex: 1 0 100%; margin-right: 0; }
+  .ws-cal-tools .ws-seg-btn { flex: 1 1 0; }
+  .ws-cal-tools .ws-btn-sm { flex: 1 1 0; }
+  .ws-off { background: #efe7f9; }
   .ws-summary { font-size: 12.5px; }
   /* 주간: 네 칸을 세로로 쌓는다(날짜는 왼쪽) */
   .ws-week { grid-template-columns: minmax(0, 1fr); gap: 0; border: 1px solid #e6edf1; border-radius: var(--ws-radius-sm, 8px); overflow: hidden; }

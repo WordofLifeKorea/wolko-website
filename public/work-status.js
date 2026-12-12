@@ -161,6 +161,7 @@
     $('viewMonth').classList.toggle('active', view === 'month'); $('viewMonth').setAttribute('aria-pressed', String(view === 'month'));
     var leaves = leavesWithPath();
     if (view === 'week') renderWeek(leaves); else renderMonth(leaves);
+    $('prevBtn').disabled = !canMove(-1); $('nextBtn').disabled = !canMove(1);
     renderTodo(leaves);
     $('calKey').innerHTML = [['event', 'keyEvent'], ['task', 'keyTask'], ['due', 'keyDue'], ['off', 'keyOff']].map(function (k) { return '<span><i class="ws-sw ws-sw-' + k[0] + '"></i>' + esc(t(k[1])) + '</span>'; }).join('');
     $('allBody').hidden = !allOpen; $('allToggle').setAttribute('aria-expanded', String(allOpen)); $('allToggle').querySelector('.ws-all-sign').textContent = allOpen ? '−' : '+';
@@ -214,7 +215,7 @@
       var cls = 'ws-mcell' + (d.slice(0, 7) !== ym ? ' ws-mout' : '') + (rest ? ' ws-mrest' : '') + (off ? ' ws-off' : '') + (d === data.today ? ' ws-today' : '') + (d === selectedDay ? ' ws-msel' : '');
       var maxShow = isMobile() ? 0 : 2;
       var marks = isMobile()
-        ? '<span class="ws-dots">' + ['event', 'task', 'due'].filter(function (k) { return items.some(function (x) { return x.kind === k; }); }).map(function (k) { return '<i class="ws-dot ws-dot-' + k + '"></i>'; }).join('') + '</span>'
+        ? '<span class="ws-dots">' + ['off', 'event', 'task', 'due'].filter(function (k) { return items.some(function (x) { return x.kind === k; }); }).map(function (k) { return '<i class="ws-dot ws-dot-' + k + '"></i>'; }).join('') + '</span>'
         : items.slice(0, maxShow).map(function (x) { return '<span class="ws-mchip ws-chip-' + x.kind + (x.done ? ' ws-chip-done' : '') + '">' + esc(x.text) + '</span>'; }).join('') + (items.length > maxShow ? '<span class="ws-mmore">' + esc(t('more')(items.length - maxShow)) + '</span>' : '');
       cells += '<button type="button" class="' + cls + '" data-day="' + d + '" aria-pressed="' + (d === selectedDay) + '" aria-label="' + esc(md(d) + ' (' + wd(d) + ')' + (off ? ', ' + off : '') + (items.length ? ', ' + items.map(function (x) { return x.text; }).join(', ') : '')) + '"><span class="ws-mnum">' + Number(d.slice(8)) + '</span>' + marks + '</button>';
     }
@@ -295,15 +296,18 @@
     if (!data || !data.window) return d;
     return d < data.window.from ? data.window.from : d > data.window.to ? data.window.to : d;
   }
+  function stepped(step) {
+    if (view === 'week') return clampCursor(addDays(mondayOf(cursor), 7 * step + 1));
+    var y = Number(cursor.slice(0, 4)), m = Number(cursor.slice(5, 7)) + step;
+    if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
+    return clampCursor(y + '-' + String(m).padStart(2, '0') + '-15');
+  }
+  function periodOf(d) { return view === 'week' ? mondayOf(d) : d.slice(0, 7); }
+  /** 자료 끝에 닿아 더 넘길 수 없으면 false */
+  function canMove(step) { return !!data && periodOf(stepped(step)) !== periodOf(cursor); }
   function move(step) {
-    if (!data) return;
-    if (view === 'week') cursor = clampCursor(addDays(mondayOf(cursor), 7 * step + 1));
-    else {
-      var y = Number(cursor.slice(0, 4)), m = Number(cursor.slice(5, 7)) + step;
-      if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; }
-      cursor = clampCursor(y + '-' + String(m).padStart(2, '0') + '-15');
-    }
-    selectedDay = ''; render();
+    if (!canMove(step)) return;
+    cursor = stepped(step); selectedDay = ''; render();
   }
   function setView(v) { view = v; try { localStorage.setItem('wolkoWorkView', v); } catch (e) { /* 이번만 */ } selectedDay = ''; render(); }
 

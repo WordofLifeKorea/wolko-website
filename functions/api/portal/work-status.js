@@ -17,7 +17,7 @@ import { OFF_DAYS, OFFDAYS_DATA_SOURCE_ID, WORK_DATA_SOURCE_ID, addDays, buildPa
 
 const H = { 'Cache-Control': 'no-store' };
 const fail = (error, status = 400, extra = {}) => Response.json({ error, ...extra }, { status, headers: H });
-const CACHE_KEY = 'work-status:v1';
+const CACHE_KEY = 'work-status:v2';
 const LAST_GOOD_KEY = 'work-status:last-good';
 const STALE_MAX_MS = 36 * 3600000;   // Notion 이 잠시 안 될 때 보여 줄 마지막 결과(기한 없음)
 const CACHE_TTL = 300;
@@ -107,7 +107,7 @@ export async function onRequestGet({ env, request }) {
     return fail('Notion 업무 목록을 불러오지 못했습니다.', 424, { code, reason });   // 502 는 Cloudflare 가 본문을 바꿔 버릴 수 있어서 424(바깥 서비스 실패)로
   }
   const [{ events, calendar }, offEntries] = await Promise.all([fetchEvents(env, today), fetchOffDays(env)]);
-  const { full, halves } = expandOffDays(offEntries || [], { from: addDays(mondayOf(today), -63), to: addDays(today, 70) });   // 화면에 보이는 기간만
+  const { full, halves } = expandOffDays(offEntries || [], { from: addDays(mondayOf(today), -63), to: addDays(today, 91) });   // 화면에 보이는 기간만(buildPayload 의 window 와 같게)
   const payload = {
     ...buildPayload(tasks, events, today, { offDays: [...OFF_DAYS, ...full], halves }),
     calendar, offDaysSource: offEntries ? 'ok' : 'error', updatedAt: new Date().toISOString(),

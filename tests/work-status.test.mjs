@@ -190,10 +190,10 @@ test('API: 오늘 캐시는 쓰고, 다른 날 캐시와 ?fresh=1 은 새로 읽
   let calls = 0;
   const fake = async () => { calls++; return new Response(JSON.stringify({ results: [page('n1', {})], has_more: false }), { status: 200 }); };
   await withFetch(fake, async () => {
-    const env = { ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv({ 'work-status:v1': { today: todayKst(), cached: true } }) };
+    const env = { ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv({ 'work-status:v2': { today: todayKst(), cached: true } }) };
     assert.equal((await (await call(env)).json()).cached, true); assert.equal(calls, 0);
     await call(env, '?fresh=1'); assert.equal(calls, 2);   // 업무 + 쉬는 날
-    const old = { ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv({ 'work-status:v1': { today: '2000-01-01', cached: true } }) };
+    const old = { ADMIN_PASSWORD: 'pw', NOTION_TOKEN: 't', CAMP_KV: fakeKv({ 'work-status:v2': { today: '2000-01-01', cached: true } }) };
     const body = await (await call(old)).json();
     assert.equal(body.cached, undefined); assert.equal(calls, 4); assert.equal(body.tree.length, 1);
   });
