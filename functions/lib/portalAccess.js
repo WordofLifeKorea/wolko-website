@@ -20,7 +20,9 @@ export function allowedTools({ role, campus, email } = {}) {
   if (normalizeCampus(campus) !== 'jeju') return null;
   if (role === 'master' || role === 'admin') return null;
   if (FULL_ACCESS_EMAILS.map(normalizeEmail).includes(normalizeEmail(email))) return null;
-  return [...JEJU_MEMBER_TOOLS];
+  // 정해진 사람만 보는 도구(TOOL_VIEWERS)에 이름이 있으면 제주팀 일반 멤버라도 그 도구는 연다
+  const named = Object.keys(TOOL_VIEWERS).filter(href => TOOL_VIEWERS[href].map(normalizeEmail).includes(normalizeEmail(email)));
+  return [...JEJU_MEMBER_TOOLS, ...named];
 }
 
 /** 로그인한 계정(session: { email, role })의 쓸 수 있는 도구 */

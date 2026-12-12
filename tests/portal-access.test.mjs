@@ -194,3 +194,15 @@ test('화면 스크립트: deniedTools 의 도구는 전체 메뉴 계정에서�
   for (const no of ['/portal/work-status', '/portal/work-status/']) assert.equal(window.WolkoAccess.allows(no), false, no);
   for (const ok of ['/portal/kitchen', '/portal', '/portal/work-statusx']) assert.equal(window.WolkoAccess.allows(ok), true, ok);
 });
+
+test('업무 진행상황에 이름이 있는 계정은 제주팀 일반 멤버여도 그 도구를 연다(다른 제주 제한은 그대로)', async () => {
+  const t = setup();
+  await t.acc('jacobmorse@wol.org', 'jeju', 'counselor');
+  const tools = allowedTools({ role: 'counselor', campus: 'jeju', email: 'JacobMorse@wol.org' });
+  assert.deepEqual(tools, [...JEJU_MEMBER_TOOLS, '/portal/work-status']);
+  assert.ok(!tools.includes('/portal/kitchen'));
+  assert.deepEqual(allowedTools({ role: 'counselor', campus: 'jeju', email: 'jj@wol.org' }), JEJU_MEMBER_TOOLS);
+  let passed = false;
+  await middleware({ env: t.env, request: new Request('https://t.co/api/portal/work-status', { headers: await t.bearer('jacobmorse@wol.org', 'counselor') }), next: async () => { passed = true; return new Response('ok'); } });
+  assert.equal(passed, true);
+});

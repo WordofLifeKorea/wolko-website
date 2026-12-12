@@ -258,18 +258,19 @@
   /** 전체 업무 — 큰 업무마다 카드 하나: 진행 막대, 그 아래 하위 업무별 세부 업무 목록(늘 펼쳐 둔다) */
   function areaCard(n, alerts) {
     var leaves = leavesUnder(n), done = leaves.filter(function (x) { return x.status === '완료'; }).length;
-    var body = '', loose = [];
-    var flush = function () { if (loose.length) { body += '<ul class="ws-todos">' + loose.map(function (x) { return todoRow(x, alerts); }).join('') + '</ul>'; loose = []; } };
-    (n.children && n.children.length ? n.children : []).forEach(function (c) {
-      if (!(c.children && c.children.length)) { loose.push(c); return; }
-      flush();
-      body += '<div class="ws-subarea"><p class="ws-subhead"><span class="ws-subname"><span class="ws-num">' + esc(c.num) + '</span>' + esc(c.title) + '</span>' + progHtml(c.progress, true) + '</p>'
-        + '<ul class="ws-todos">' + leavesUnder(c).map(function (x) { return todoRow(x, alerts); }).join('') + '</ul></div>';
-    });
-    flush();
+    var kids = n.children || [], hasKids = function (c) { return !!(c.children && c.children.length); };
+    // 하위 업무 중 세부 업무가 있는 것이 하나라도 있으면 하위 업무마다 제목을 단다(세부 업무가 없는 하위 업무가 앞 목록에 섞여 보이지 않게).
+    // 모두 세부 업무가 없으면 하위 업무 자체를 체크 목록으로 보여 준다.
+    var body = kids.some(hasKids)
+      ? kids.map(function (c) {
+        var sub = '<div class="ws-subarea"><p class="ws-subhead"><span class="ws-subname"><span class="ws-num">' + esc(c.num) + '</span>' + esc(c.title) + '</span>' + progHtml(c.progress, true) + '</p>';
+        if (hasKids(c)) return sub + '<ul class="ws-todos">' + leavesUnder(c).map(function (x) { return todoRow(x, alerts); }).join('') + '</ul></div>';
+        return sub + '<p class="ws-area-note">' + esc([t('st')[c.status] || c.status, c.memo, c.due ? t('dueDate')(c.due) : '', t('noSub')].filter(Boolean).join(' · ')) + '</p></div>';
+      }).join('')
+      : '<ul class="ws-todos">' + kids.map(function (x) { return todoRow(x, alerts); }).join('') + '</ul>';
     var head = '<article class="ws-area"><div class="ws-area-head"><h3 class="ws-area-name"><span class="ws-num">' + esc(n.num) + '</span>' + esc(n.title) + '</h3>';
-    if (!(n.children && n.children.length)) {   // 아직 세부 업무가 없는 큰 업무: 이름을 되풀이하지 않고 상태 · 메모만
-      return head + '<span class="ws-count">' + esc(t('st')[n.status] || n.status) + '</span></div>'
+    if (!kids.length) {   // 아직 세부 업무가 없는 큰 업무: 이름을 되풀이하지 않고 상태 · 메모만(막대는 늘 둔다)
+      return head + '<span class="ws-count">' + esc(t('st')[n.status] || n.status) + '</span></div>' + progHtml(n.progress, false)
         + '<p class="ws-area-note">' + esc([n.memo, n.due ? t('dueDate')(n.due) : '', t('noSub')].filter(Boolean).join(' · ')) + '</p></article>';
     }
     return head + '<span class="ws-count">' + esc(lang === 'en' ? done + ' / ' + leaves.length + ' ' + t('done') : leaves.length + '개 중 ' + done + '개 ' + t('done')) + '</span></div>'
