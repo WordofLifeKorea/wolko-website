@@ -42,7 +42,7 @@
       sub: 'Hwankyu Kim · Tue–Fri 10:00–16:30', updated: 'Updated', source: 'Source: Notion “WOLKO 업무 관리” · this page is view-only',
       stale: 'Notion is briefly unreachable, so this shows the last data read.',
       calOff: 'Calendar is not connected, so events are not shown.', calErr: 'Could not read the calendar, so events are not shown.', offErr: 'Could not read the Notion days-off list.',
-      weekTitle: function (mon) { return 'Week of ' + md(addDays(mon, 1)); },
+      weekTitle: function (mon) { var tue = addDays(mon, 1); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(tue.slice(5, 7)) - 1] + ' week ' + weekOfMonth(mon); },
       monthTitle: function (y, m) { return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1] + ' ' + y; },
       available: 'available', planned: 'planned', done: 'done', of: 'of', offWeek: 'Week off',
       overload: 'More planned than available',
@@ -70,7 +70,8 @@
   var wd = function (d) { return t('wd')[dow(d)]; };
   var mondayOf = function (d) { return addDays(d, -((dow(d) + 6) % 7)); };
   /** 그 주(화요일 기준)가 그 달의 몇째 주인지 */
-  function weekOfMonth(mon) { var tue = addDays(mon, 1), first = tue.slice(0, 8) + '01'; return Math.floor((Number(tue.slice(8)) - 1 + (dow(first) + 6) % 7) / 7) + 1; }
+  /** 몇째 주인지: 제목의 달을 화요일로 정하므로 번호도 화요일 날짜로 센다(그 달의 첫 화요일이 있는 주 = 1주차) */
+  function weekOfMonth(mon) { var tue = addDays(mon, 1); return Math.floor((Number(tue.slice(8)) - 1) / 7) + 1; }
   var isMobile = function () { return window.matchMedia('(max-width: 760px)').matches; };
   var WORK_DOW = [2, 3, 4, 5];
 
