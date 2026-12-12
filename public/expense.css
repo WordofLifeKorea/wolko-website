@@ -1560,3 +1560,10 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 .ex-rc-act { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
 .ex-rc-act select { flex: 1 1 220px; min-width: 0; max-width: 100%; }
 @media (max-width: 640px) { .ex-rc-thumb { width: 72px; height: 72px; } }
+.ex-rc-auto { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #f4f8fa; }
+.ex-rc-scan { margin-top: 4px; }
+.ex-rc-scan.warn { color: #a05a00; }
+.ex-rc-tag { display: inline-block; margin-top: 4px; font-weight: 600; }
+.ex-rc-tag.ok { color: #1a7f45; }
+.ex-rc-tag.maybe { color: #a05a00; }
+.ex-rc-tag.none { color: #8a9aa3; font-weight: 400; }
