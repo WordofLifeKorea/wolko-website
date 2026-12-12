@@ -17,7 +17,8 @@ import { fileKV } from './nasFileKV.js';
  *
  * 저장소(CAMP_KV):
  *  - expense:report:{id}            리포트 JSON
- *  - expense:receipt:{id}:{fileId}  영수증 바이너리 (메타데이터에 파일명/타입)
+ *  - expense:receipt:{id}:{fileId}  영수증 (NAS 파일 참조 또는 예전 바이너리, 메타데이터에 파일명/타입/올린 사람)
+ *  - expense:receipt:tmp:{email}:{fileId}  제출 전 임시 영수증 (60일 뒤 자동 만료)
  */
 import {
   parseHubSessionToken, getAccount, normalizeEmail,
@@ -180,30 +181,52 @@ export function reportEmailHtml({ heading, intro, report, url, ctaLabel }) {
 }
 
 /**
- * 제출/수정 시점에 임시 영수증(3일 만료)을 리포트 소유의 영구 키로 옮긴다.
- * 이미 영구 키에 있는 파일은 그대로 두고, 어디에도 없는 id는 목록에서 제거한다.
+ * KV 에 있는 영수증 항목을 그대로(값 + 메타데이터) 다른 키로 복사한다.
+ * NAS 에 있는 파일은 KV 값이 작은 참조({ nasKey })라서 참조만 복사되고 NAS 를 다시 부르지 않는다.
+ * (예전처럼 파일을 내려받아 다시 올리면 영수증이 많은 리포트에서 요청 하나가 NAS 를 수십 번 불러야 했고, 중간에 끊기기 쉬웠다)
+ * 예전 방식으로 KV 에 바로 들어 있던 파일은 바이트가 그대로 복사된다. 원본이 없으면 false.
+ */
+export async function copyReceiptEntry(env, fromKey, toKey) {
+  const src = await env.CAMP_KV.getWithMetadata(fromKey, 'arrayBuffer');
+  if (src.value == null) return false;
+  await env.CAMP_KV.put(toKey, src.value, src.metadata ? { metadata: src.metadata } : {});
+  return true;
+}
+async function hasEntry(env, key) {
+  const got = await env.CAMP_KV.getWithMetadata(key, 'stream');
+  if (got.value == null) return false;
+  await got.value?.cancel?.();
+  return true;
+}
+
+/**
+ * 제출/수정 시점에 임시 영수증을 리포트 소유의 영구 키로 옮긴다(참조 복사).
+ * - 임시 키는 지우지 않는다(60일 뒤 자동 만료). 제출 요청이 중간에 끊겨 다시 제출해도 같은 영수증을 다시 찾을 수 있다.
+ *   (예전에는 첫 시도가 임시 키를 지운 뒤 실패하면, 다시 낸 리포트에서 영수증이 말없이 모두 빠졌다)
+ * - 찾지 못한 영수증은 빼지 않고 missing 으로 돌려준다. 부르는 쪽이 제출을 막고 알린다.
+ * 돌려주는 값: { missing: [{ row(1부터), id, name }], created: [이번에 새로 만든 영구 키] }
  */
 export async function finalizeReceipts(env, report) {
-  // 한 사진에 영수증이 여러 장 찍혀 여러 항목이 같은 파일을 쓰면, 이미 옮긴 파일은 다시 찾지 않는다
-  // (KV 가 방금 쓴 키를 잠시 "없음"으로 보여 줄 수 있어, 두 번째 항목의 영수증이 빠지는 것을 막는다)
-  const moved = new Set();
-  for (const row of report.rows) {
-    const kept = [];
-    for (const f of row.receipts) {
-      if (moved.has(f.id)) { kept.push(f); continue; }
+  const missing = [], created = [];
+  const done = new Set();   // 한 사진을 여러 항목이 같이 쓰면 한 번만 옮긴다
+  for (const [i, row] of report.rows.entries()) {
+    for (const f of row.receipts || []) {
+      if (done.has(f.id)) continue;
       const finalKey = `${RECEIPT_PREFIX}${report.id}:${f.id}`;
-      const tmpKey = `${RECEIPT_PREFIX}tmp:${report.submitterEmail}:${f.id}`;
-      const already = await fileKV(env).getWithMetadata(finalKey, 'arrayBuffer');
-      if (already.value) { moved.add(f.id); kept.push(f); continue; }
-      const tmp = await fileKV(env).getWithMetadata(tmpKey, 'arrayBuffer');
-      if (!tmp.value) continue;
-      await fileKV(env).put(finalKey, tmp.value, { metadata: tmp.metadata });
-      await fileKV(env).delete(tmpKey);
-      moved.add(f.id);
-      kept.push(f);
+      if (await hasEntry(env, finalKey)) { done.add(f.id); continue; }
+      if (await copyReceiptEntry(env, `${RECEIPT_PREFIX}tmp:${report.submitterEmail}:${f.id}`, finalKey)) {
+        done.add(f.id); created.push(finalKey); continue;
+      }
+      missing.push({ row: i + 1, id: f.id, name: f.name || '' });
     }
-    row.receipts = kept;
   }
+  return { missing, created };
+}
+
+/** 영수증을 찾지 못해 제출을 막을 때의 안내 — 몇 번째 항목인지 알려 준다 */
+export function missingReceiptsError(missing) {
+  const rows = [...new Set(missing.map(m => m.row))].join(', ');
+  return err(`영수증 ${missing.length}장을 서버에서 찾지 못해 제출하지 않았습니다 (${rows}번째 항목). 그 항목의 영수증을 지우고 다시 첨부해 주세요. · ${missing.length} receipt(s) could not be found on the server (item ${rows}). Please remove and re-attach them.`, 409);
 }
 
 /**
@@ -214,9 +237,8 @@ export async function trashReport(env, report, by) {
   const files = [];
   for (const row of report.rows) {
     for (const f of row.receipts || []) {
-      const src = await fileKV(env).getWithMetadata(`${RECEIPT_PREFIX}${report.id}:${f.id}`, 'arrayBuffer');
-      if (!src.value) continue;
-      await fileKV(env).put(`${TRASH_FILE_PREFIX}${report.id}:${f.id}`, src.value, { metadata: src.metadata });
+      if (files.includes(f.id)) continue;
+      if (!await copyReceiptEntry(env, `${RECEIPT_PREFIX}${report.id}:${f.id}`, `${TRASH_FILE_PREFIX}${report.id}:${f.id}`)) continue;
       files.push(f.id);
     }
   }
@@ -233,8 +255,7 @@ export async function restoreReport(env, id, by) {
   if (!record) return { error: 'notfound' };
   if (await fileKV(env).get(`${REPORT_PREFIX}${id}`)) return { error: 'exists' };
   for (const fid of record.files || []) {
-    const src = await fileKV(env).getWithMetadata(`${TRASH_FILE_PREFIX}${id}:${fid}`, 'arrayBuffer');
-    if (src.value) await fileKV(env).put(`${RECEIPT_PREFIX}${id}:${fid}`, src.value, { metadata: src.metadata });
+    await copyReceiptEntry(env, `${TRASH_FILE_PREFIX}${id}:${fid}`, `${RECEIPT_PREFIX}${id}:${fid}`);
   }
   const report = record.report;
   report.log = [...(report.log || []), { at: new Date().toISOString(), by: by.email, action: 'restore' }];

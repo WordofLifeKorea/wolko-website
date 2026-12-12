@@ -18,7 +18,7 @@ import { DEFAULT_CODE_FOR, isWithdrawId, withAccountNumbers } from '../../lib/ex
 import {
   CORS, REPORT_PREFIX, RECEIPT_PREFIX, MAX_ROWS, MAX_RECEIPTS_PER_ROW,
   EXPENSE_REPLY_TO, EXPENSE_EMAIL_ENABLED, NEW_REPORT_EMAIL_ENABLED, SUBMITTER_EMAIL_ENABLED, err, clip, expenseSession, approverEmails, accountantEmails, listReports,
-  bustReportCache, totalOf, reportEmailHtml, formatKrw, finalizeReceipts, trashReport, restoreReport, listTrash,
+  bustReportCache, totalOf, reportEmailHtml, formatKrw, finalizeReceipts, missingReceiptsError, trashReport, restoreReport, listTrash,
 } from '../../lib/expenses.js';
 
 const reportKey = id => `${REPORT_PREFIX}${id}`;
@@ -178,7 +178,11 @@ async function handlePost(context) {
     submittedAt: new Date().toISOString(),
     log: [{ at: new Date().toISOString(), by: session.email, action: 'submit' }],
   };
-  await finalizeReceipts(env, report);
+  const fin = await finalizeReceipts(env, report);
+  if (fin.missing.length) {   // 영수증이 하나라도 없으면 빼고 내지 않는다 — 이번에 만든 영구 키는 되돌린다(임시 키는 그대로 있다)
+    await Promise.all(fin.created.map(k => env.CAMP_KV.delete(k)));
+    return missingReceiptsError(fin.missing);
+  }
   await env.CAMP_KV.put(reportKey(id), JSON.stringify(report));
 
   const origin = new URL(request.url).origin;
@@ -446,7 +450,11 @@ async function handlePut(context) {
     reviewedBy: null, reviewedByName: null, reviewedAt: null, reviewNote: '',
   });
   report.log.push({ at: now, by: session.email, action: wasRejected ? 'resubmit' : 'edit' });
-  await finalizeReceipts(env, report);
+  const fin = await finalizeReceipts(env, report);
+  if (fin.missing.length) {   // 영수증이 하나라도 없으면 빼고 내지 않는다 — 이번에 만든 영구 키는 되돌린다(임시 키는 그대로 있다)
+    await Promise.all(fin.created.map(k => env.CAMP_KV.delete(k)));
+    return missingReceiptsError(fin.missing);
+  }
   await env.CAMP_KV.put(reportKey(id), JSON.stringify(report));
 
   if (wasRejected) {
