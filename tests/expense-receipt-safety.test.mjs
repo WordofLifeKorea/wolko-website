@@ -8,6 +8,7 @@ import * as F from '../functions/api/expense/receipt.js';
 import * as X from '../functions/api/expense/receipt-recover.js';
 import { ACCOUNTANT_EMAILS, bustReportCache, finalizeReceipts } from '../functions/lib/expenses.js';
 import { fileKV } from '../functions/lib/nasFileKV.js';
+import { matchReceipts, amountMatches, dateScore } from '../functions/lib/receiptMatch.js';
 
 const NAS = { TEACH_NAS_URL: 'https://files.example.com', TEACH_NAS_TOKEN: 'a'.repeat(64) };
 
@@ -38,9 +39,9 @@ function setup({ nas = false } = {}) {
   };
   const env = { CAMP_KV: kv, ADMIN_PASSWORD: 'secret', ...(nas ? NAS : {}) };
   const acc = (email, name, role) => store.set(`hub:account:${email}`, { value: JSON.stringify({ email, name, role, status: 'approved' }) });
-  const call = async (fn, method, path, [email, role], body) => {
+  const call = async (fn, method, path, [email, role], body, fetchImpl) => {
     const request = new Request('https://t.co' + path, { method, headers: { Authorization: 'Bearer ' + await H.createHubSessionToken('secret', email, role), 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
-    const res = await fn({ env, request, waitUntil: p => p });
+    const res = await fn({ env, request, waitUntil: p => p, fetchImpl });
     const isJson = (res.headers.get('Content-Type') || '').includes('json');
     return { status: res.status, res, ...(isJson ? await res.json() : {}) };
   };
@@ -140,7 +141,7 @@ test('빠진 영수증 찾기: 회계 담당만, 제출자 본인 파일 중 어
 
   const att = await call(X.onRequestPost, 'POST', '/api/expense/receipt-recover', ann, { reportId: id, row: 1, ...orphan });
   assert.equal(att.status, 200);
-  assert.equal((await call(X.onRequestPost, 'POST', '/api/expense/receipt-recover', ann, { reportId: id, row: 0, ...orphan })).status, 409, '같은 영수증 두 번 붙이기 막기');
+  assert.equal((await call(X.onRequestPost, 'POST', '/api/expense/receipt-recover', ann, { reportId: id, row: 1, ...orphan })).status, 409, '같은 항목에 같은 영수증 두 번 붙이기 막기');
   const saved = JSON.parse(store.get(`expense:report:${id}`).value);
   assert.deepEqual(saved.rows.map(r => r.receipts.length), [0, 1]);
   assert.equal(saved.log.at(-1).action, 'attach-receipt'); assert.equal(saved.log.at(-1).by, 'acct@wol.org'); assert.equal(saved.log.at(-1).row, 2);
@@ -148,4 +149,73 @@ test('빠진 영수증 찾기: 회계 담당만, 제출자 본인 파일 중 어
   assert.equal(view.status, 200, '제출자 화면에서도 보인다'); assert.equal(await view.res.text(), 'img-b.jpg');
   const after = await call(X.onRequestGet, 'GET', `/api/expense/receipt-recover?reportId=${id}`, ann);
   assert.deepEqual(after.candidates.map(c => c.name), ['a.jpg'], '붙인 것은 후보에서 빠진다');
+});
+
+test('자동 맞추기 규칙: 금액이 같고 날짜가 하루 안이며 짝이 하나뿐일 때만 확실, 겹치면 추천, 영수증 있는 항목은 대상 아님', () => {
+  const R = (when, amount, o = {}) => ({ when, amount, amountKrw: amount, currency: 'KRW', receipts: [], ...o });
+  const rows = [
+    R('2026-11-26', 26400),                                   // 0
+    R('2026-12-02', 42000),                                   // 1
+    R('2026-11-17', 14000), R('2026-11-17', 14000),           // 2, 3 같은 날 같은 금액 두 건 → 확실하지 않다
+    R('2026-11-20', 118320, { receipts: [{ id: 'x' }] }),     // 4 이미 영수증 있음 → 대상 아님
+    R('2026-11-23', 50, { currency: 'USD', amountKrw: 69000 }), // 5 외화
+    R('2026-11-21', 120000), R('2026-11-22', 80000),          // 6, 7 사진 한 장에 영수증 두 장
+  ];
+  const files = [
+    { key: 'a', readings: [{ date: '2026-11-26', amount: 26400, currency: 'KRW' }] },
+    { key: 'b', readings: [{ date: '2026-12-03', amount: 42000, currency: null }] },     // 하루 차이, 통화 못 읽음 → 항목 통화
+    { key: 'c', readings: [{ date: '2026-11-17', amount: 14000, currency: 'KRW' }] },
+    { key: 'd', readings: [{ date: '2026-11-20', amount: 118320, currency: 'KRW' }] },  // 영수증 있는 항목뿐 → 맞는 것 없음
+    { key: 'e', readings: [{ date: '2026-11-23', amount: 69300, currency: 'KRW' }] },   // 외화 항목의 원화 환산액 1% 안
+    { key: 'f', readings: [{ date: '2026-10-01', amount: 26400, currency: 'KRW' }] },   // 날짜가 너무 멀다
+    { key: 'g', readings: [{ date: '2026-11-21', amount: 120000, currency: 'KRW' }, { date: '2026-11-22', amount: 80000, currency: 'KRW' }] },
+  ];
+  const m = matchReceipts(rows, files);
+  assert.deepEqual(m.sure.map(x => [x.key, x.row]), [['a', 0], ['b', 1], ['e', 5], ['g', 6], ['g', 7]]);
+  assert.deepEqual(m.maybe.map(x => [x.key, x.row]), [['c', 2]], '같은 날 같은 금액이 둘이면 추천만');
+  assert.deepEqual(m.unmatched.map(x => x.key).sort(), ['d', 'f']);
+  assert.equal(amountMatches({ amount: 70000, currency: 'KRW' }, rows[5]), false);
+  assert.equal(dateScore({ date: '' }, rows[0]), 1); assert.equal(dateScore({ date: '2026-12-04' }, rows[0]), 0);
+});
+
+test('자동 맞추기 API: 회계 담당만 · 읽은 결과는 보관해 다시 읽지 않음 · HEIC 는 건너뜀 · 대조 결과대로 붙이면 기록에 auto 로 남음', async () => {
+  const { call, store, env } = setup();
+  const a = await upload(call, cyn, 'adobe.jpg'), k = await upload(call, cyn, 'keyboard.jpg');
+  await call(F.onRequestPost, 'POST', '/api/expense/receipt', cyn, { name: 'x.heic', type: 'image/heic', data: 'data:image/heic;base64,' + btoa('h') });
+  const sub = await call(R.onRequestPost, 'POST', '/api/expense/reports', cyn, { description: 'Dec', rows: [
+    { ...row('Adobe', []), amount: 26400, when: '2026-11-26' }, { ...row('트랙패드', []), amount: 42000, when: '2026-12-02' }, { ...row('키보드', []), amount: 79050, when: '2026-11-30' }] });
+  const id = sub.report.id;
+  const list = await call(X.onRequestGet, 'GET', `/api/expense/receipt-recover?reportId=${id}`, ann);
+  assert.equal(list.candidates.length, 3);
+  const read = { [a.id]: '{"receipts":[{"date":"2026-11-26","amount":26400,"currency":"KRW","item":"Adobe","box":{"left":0,"top":0,"right":0,"bottom":0}}]}',
+    [k.id]: '{"receipts":[{"date":"2026-11-30","amount":79050,"currency":"KRW","item":"키보드","box":{"left":0,"top":0,"right":0,"bottom":0}}]}' };
+  let calls = 0, current = '';
+  const model = async () => { calls++; return { ok: true, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: read[current] }] }) }; };
+  const scan = (c, who = ann) => { current = c.fid; return call(X.onRequestPost, 'POST', '/api/expense/receipt-recover', who, { action: 'scan', reportId: id, src: c.src, srcReport: c.srcReport, fid: c.fid }, model); };
+
+  assert.equal((await scan(list.candidates[0], cyn)).status, 403, '제출자는 못 쓴다');
+  assert.equal((await scan(list.candidates[0])).status, 503, '인식 키가 없으면 읽지 않는다');
+  env.ANTHROPIC_API_KEY = 'test-key';
+  for (const c of list.candidates) {
+    const res = await scan(c);
+    if (c.name === 'x.heic') assert.equal(res.status, 415);
+    else { assert.equal(res.status, 200); assert.equal(res.readings.length, 1); }
+  }
+  assert.equal(calls, 2);
+  await scan(list.candidates.find(c => c.fid === a.id));
+  assert.equal(calls, 2, '두 번째는 보관한 결과');
+
+  const m = await call(X.onRequestPost, 'POST', '/api/expense/receipt-recover', ann, { action: 'match', reportId: id });
+  assert.equal(m.status, 200);
+  assert.deepEqual(m.sure.map(x => [x.name, x.row]), [['adobe.jpg', 0], ['keyboard.jpg', 2]]);
+  assert.equal(m.unscanned.length, 1, 'HEIC 는 읽지 못한 채로 남는다(직접 고른다)');
+  for (const x of m.sure) assert.equal((await call(X.onRequestPost, 'POST', '/api/expense/receipt-recover', ann, { reportId: id, row: x.row, src: x.src, srcReport: x.srcReport, fid: x.fid, auto: true })).status, 200);
+  const saved = JSON.parse(store.get(`expense:report:${id}`).value);
+  assert.deepEqual(saved.rows.map(r => r.receipts.map(f => f.id)), [[a.id], [], [k.id]]);
+  assert.deepEqual(saved.log.filter(l => l.action === 'attach-receipt').map(l => [l.row, l.auto]), [[1, true], [3, true]]);
+  const day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  store.set(`expense:recover-quota:acct@wol.org:${day}`, { value: String(X.DAILY_RECOVER_SCANS) });
+  const fresh = await upload(call, cyn, 'late.jpg');
+  const c2 = (await call(X.onRequestGet, 'GET', `/api/expense/receipt-recover?reportId=${id}`, ann)).candidates.find(c => c.fid === fresh.id);
+  assert.equal((await scan(c2)).status, 429, '하루 한도');
 });
