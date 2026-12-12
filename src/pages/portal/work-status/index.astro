@@ -1,6 +1,6 @@
 ---
-// 업무 진행상황: 김환규 선교사의 업무 계획(큰 업무 → 하위 업무 → 세부 업무)과 주별 달성률 · 업무 속도 · 가용 시간 · 일정 충돌 경고를
-// 그래프와 함께 한 화면에서 본다. 원본은 Notion 데이터베이스이고 이 페이지는 보기 전용. (API: /api/portal/work-status)
+// 업무 진행상황: 김환규 선교사의 업무를 캘린더(주간 기본 · 월간 전환)와 할 일 목록으로 본다.
+// 일정 · 할 일(작업일) · 마감 · 쉬는 날을 한 달력에, 가용 · 계획 · 완료는 한 줄 요약으로. 원본은 Notion 데이터베이스이고 이 페이지는 보기 전용. (API: /api/portal/work-status)
 ---
 <!DOCTYPE html>
 <html lang="ko">
@@ -24,9 +24,9 @@
   <link rel="stylesheet" href="/wolko-ui.css?v=6">
   <link rel="stylesheet" href="/wolko-layout.css?v=17">
   <link rel="stylesheet" href="/wolko-site.css?v=15">
-  <link rel="stylesheet" href="/work-status.css?v=5">
+  <link rel="stylesheet" href="/work-status.css?v=6">
   <script src="/wolko-rail.js?v=62" defer></script>
-  <script src="/work-status.js?v=8" defer></script>
+  <script src="/work-status.js?v=9" defer></script>
   <meta name="theme-color" content="#004f68">
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
 </head>
@@ -72,44 +72,43 @@
         </div>
         <button type="button" class="ws-btn" id="refreshBtn" data-t="refresh">새로고침</button>
       </div>
-
       <p class="ws-stale" id="staleNote" role="status" hidden></p>
-      <div class="ws-kpis" id="kpis"></div>
-      <section class="ws-card ws-alerts" id="alertCard" hidden>
-        <h2 class="ws-h2" data-t="alertsTitle">주의할 일</h2>
-        <ul class="ws-alert-list" id="alertList"></ul>
+
+      <section class="ws-card ws-cal">
+        <div class="ws-cal-head">
+          <div class="ws-cal-title">
+            <h2 class="ws-h2" id="calTitle"></h2>
+            <p class="ws-summary" id="calSummary"></p>
+          </div>
+          <div class="ws-cal-tools">
+            <div class="ws-seg" role="group" aria-label="보기 / View">
+              <button type="button" class="ws-seg-btn" id="viewWeek" data-t="viewWeek">주간</button>
+              <button type="button" class="ws-seg-btn" id="viewMonth" data-t="viewMonth">월간</button>
+            </div>
+            <button type="button" class="ws-btn ws-btn-sm" id="todayBtn" data-t="today">오늘</button>
+            <button type="button" class="ws-btn ws-btn-sm" id="prevBtn" data-t="prev">이전</button>
+            <button type="button" class="ws-btn ws-btn-sm" id="nextBtn" data-t="next">다음</button>
+          </div>
+        </div>
+        <div id="calBody"></div>
+        <div class="ws-day-detail" id="dayDetail" hidden></div>
+        <p class="ws-key" id="calKey"></p>
       </section>
 
-      <div class="ws-grid">
-        <section class="ws-card ws-span2 ws-c-weeks">
-          <div class="ws-card-head"><h2 class="ws-h2" data-t="weeksTitle">주별 계획과 실제</h2><div class="ws-legend" id="weeksLegend"></div></div>
-          <div class="ws-chart" id="weeksChart"></div>
-          <p class="ws-note ws-desk-only" data-t="weeksNote">막대: 계획 시간 · 실제로 끝낸 시간 / 선: 그 주에 쓸 수 있는 시간(근무일 × 5.5h − 일정)</p>
-        </section>
-        <section class="ws-card ws-c-areas">
-          <h2 class="ws-h2" data-t="areasTitle">큰 업무별 진행률</h2>
-          <div id="areaBars"></div>
-        </section>
-        <section class="ws-card ws-c-status">
-          <h2 class="ws-h2" data-t="statusTitle">업무 상태</h2>
-          <div class="ws-donut-wrap" id="statusDonut"></div>
-        </section>
-        <section class="ws-card ws-span2 ws-c-timeline">
-          <div class="ws-card-head"><h2 class="ws-h2" data-t="timelineTitle">앞으로 6주 마감과 일정</h2><div class="ws-legend" id="timelineLegend"></div></div>
-          <div class="ws-chart ws-tl-desk" id="timeline"></div>
-          <div class="ws-tl-mob" id="timelineList"></div>
-        </section>
-      </div>
-
       <section class="ws-card">
-        <div class="ws-card-head">
-          <h2 class="ws-h2" data-t="treeTitle">전체 업무</h2>
+        <div class="ws-card-head"><h2 class="ws-h2" id="todoTitle"></h2><span class="ws-count" id="todoCount"></span></div>
+        <div id="todoList"></div>
+      </section>
+
+      <section class="ws-card ws-all">
+        <button type="button" class="ws-all-toggle" id="allToggle" aria-expanded="false"><span data-t="treeTitle">전체 업무</span><span class="ws-all-sign" aria-hidden="true">+</span></button>
+        <div id="allBody" hidden>
           <div class="ws-tree-tools">
             <button type="button" class="ws-btn ws-btn-sm" id="expandAll" data-t="expandAll">모두 펼치기</button>
             <button type="button" class="ws-btn ws-btn-sm" id="collapseAll" data-t="collapseAll">모두 접기</button>
           </div>
+          <div class="ws-tree" id="tree" role="tree"></div>
         </div>
-        <div class="ws-tree" id="tree" role="tree"></div>
       </section>
       <p class="ws-foot" id="footLine"></p>
     </div>

@@ -83,6 +83,8 @@ export function notionToTask(page) {
     planWeek: dateOf(p['계획 주차']) ? mondayOf(dateOf(p['계획 주차'])) : '',
     due: dateOf(p['마감일']),
     doneAt: dateOf(p['완료일']),
+    workFrom: dateOf(p['작업일']),
+    workTo: (() => { const a = dateOf(p['작업일']), b = String(p['작업일']?.date?.end || '').slice(0, 10); return a ? (DATE_RE.test(b) && b > a ? b : a) : ''; })(),
     memo: plain(p['메모']).slice(0, 300),
     parentId: (p['상위 업무']?.relation || [])[0]?.id || '',
   };
@@ -251,15 +253,39 @@ export function alertsOf(tasks, rows, events, today, { offDays = OFF_DAYS } = {}
   return out.sort((a, b) => (rank[a.kind] - rank[b.kind]) || String(a.date).localeCompare(String(b.date)));
 }
 
+/** 캘린더에 보일 일정 — 본인 일정(시간 포함)과 종일 행사(다른 사람의 휴가는 뺀다). KST 날짜와 HH:MM */
+export function calendarItemsOf(events, win) {
+  const hm = ms => new Date(ms + KST_MS).toISOString().slice(11, 16);
+  const day = ms => new Date(ms + KST_MS).toISOString().slice(0, 10);
+  const out = [];
+  for (const ev of events || []) {
+    const span = kstSpan(ev);
+    if (!span) continue;
+    const self = SELF_RE.test(`${ev.summary || ''} ${ev.description || ''}`);
+    const summary = String(ev.summary || '').slice(0, 80);
+    if (span.allDay) {
+      if (!self && OTHERS_AWAY_RE.test(summary)) continue;
+      if (span.to < win.from || span.from > win.to) continue;
+      out.push({ allDay: true, from: span.from, to: span.to, summary, self });
+    } else if (self) {
+      const d = day(span.start);
+      if (d < win.from || d > win.to) continue;
+      out.push({ allDay: false, from: d, to: day(span.end - 1), start: hm(span.start), end: hm(span.end), summary, self });
+    }
+  }
+  return out.sort((a, b) => a.from.localeCompare(b.from) || String(a.start || '').localeCompare(String(b.start || ''))).slice(0, 300);
+}
+
 /** ── 화면에 보낼 한 덩어리 ─────────────────────────────────────────── */
 export function buildPayload(tasks, events, today, opts = {}) {
-  const rows = weekRows(tasks, events, today, opts);
+  const rows = weekRows(tasks, events, today, { back: 6, ahead: 13, ...opts });
   const current = rows.find(r => r.isCurrent);
   const velocity = velocityOf(rows);
   const tree = buildTree(tasks);
   const leaves = leavesOf(tasks);
   const strip = n => ({ id: n.id, num: n.num, title: n.title, level: n.level, status: n.status, progress: n.rollProgress, hours: n.rollHours,
-    planWeek: n.planWeek, due: n.due, doneAt: n.doneAt, memo: n.memo, children: n.children.map(strip) });
+    planWeek: n.planWeek, due: n.due, doneAt: n.doneAt, workFrom: n.workFrom || '', workTo: n.workTo || '', memo: n.memo, children: n.children.map(strip) });
+  const win = { from: addDays(mondayOf(today), -42), to: addDays(today, 91) };   // 캘린더에서 넘겨 볼 수 있는 기간
   return {
     today,
     rule: { workWeekdays: WORK_WEEKDAYS, dayHours: DAY_HOURS },
@@ -275,9 +301,10 @@ export function buildPayload(tasks, events, today, opts = {}) {
     tree: tree.map(strip),
     status: ['예정', '진행 중', '보류', '완료'].map(s => ({ status: s, count: leaves.filter(t => t.status === s).length })),
     alerts: alertsOf(tasks, rows, events, today, opts),
-    offDays: (opts.offDays || OFF_DAYS).filter(([d]) => d >= addDays(today, -7) && d <= addDays(today, 56)).map(([date, name]) => ({ date, name })),
-    events: (events || []).map(ev => ({ ...kstSpan(ev), summary: ev.summary || '' }))
-      .filter(s => s.allDay && s.to >= today && s.from <= addDays(today, 42)).map(s => ({ from: s.from, to: s.to, summary: s.summary })).slice(0, 30),
+    offDays: (opts.offDays || OFF_DAYS).filter(([d]) => d >= win.from && d <= win.to).map(([date, name]) => ({ date, name })),
+    halves: (opts.halves || []).filter(h => h.date >= win.from && h.date <= win.to),
+    calendarItems: calendarItemsOf(events, win),
+    window: win,
   };
 }
 

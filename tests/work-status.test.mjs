@@ -276,3 +276,28 @@ test('반나절 쉬는 날과 같은 시간의 일정 · 겹치는 일정은 한
   const busy = busyHoursByDay(ev, ['2026-12-16', '2026-12-17'], [{ date: '2026-12-16', kind: '오전' }]);
   assert.equal(busy['2026-12-16'], 2); assert.equal(busy['2026-12-17'], 3);
 });
+
+test('작업일(하루 또는 기간)을 읽는다', () => {
+  const a = notionToTask(page('w1', { '작업일': { date: { start: '2026-12-16', end: '2026-12-17' } } }));
+  assert.equal(a.workFrom, '2026-12-16'); assert.equal(a.workTo, '2026-12-17');
+  const b = notionToTask(page('w2', { '작업일': date('2026-12-15') }));
+  assert.equal(b.workFrom, '2026-12-15'); assert.equal(b.workTo, '2026-12-15');
+  assert.equal(notionToTask(page('w3', {})).workFrom, '');
+});
+
+test('캘린더 일정: 본인 시간 일정과 종일 행사만, 다른 사람의 휴가 · 다른 사람 회의는 뺀다', async () => {
+  const { calendarItemsOf } = await import('../functions/lib/workStatus.js');
+  const items = calendarItemsOf([
+    { summary: 'Jason, Hwankyu & Jacob Meeting', allDay: false, start: '2026-12-18T12:30:00+09:00', end: '2026-12-18T14:00:00+09:00' },
+    { summary: 'Youth Ministry Huddle', allDay: false, start: '2026-12-16T10:30:00+09:00', end: '2026-12-16T11:30:00+09:00' },
+    { summary: 'Estelle Out of Office', allDay: true, start: '2026-12-14', end: '2026-12-19' },
+    { summary: 'Christmas breaktime', allDay: true, start: '2026-12-21', end: '2027-01-02' },
+  ], { from: '2026-11-01', to: '2027-03-01' });
+  assert.deepEqual(items.map(i => [i.summary, i.from, i.to, i.start || '']), [
+    ['Jason, Hwankyu & Jacob Meeting', '2026-12-18', '2026-12-18', '12:30'],
+    ['Christmas breaktime', '2026-12-21', '2027-01-01', ''],
+  ]);
+  const p = buildPayload([], [], '2026-12-11');
+  assert.ok(p.window.from < '2026-12-11' && p.window.to > '2027-03-01');
+  assert.ok(p.weeks.some(w => w.week === '2027-03-01'));
+});

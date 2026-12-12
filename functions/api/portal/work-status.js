@@ -64,7 +64,7 @@ export async function fetchOffDays(env, fetchImpl = fetch) {
 async function fetchEvents(env, today) {
   if (!env.GOOGLE_SERVICE_ACCOUNT_JSON || !env.GOOGLE_STAFF_CALENDAR_ID) return { events: [], calendar: 'off' };
   try {
-    const from = addDays(mondayOf(today), -56), to = addDays(mondayOf(today), 49);
+    const from = addDays(mondayOf(today), -56), to = addDays(today, 92);   // 캘린더에서 앞으로 약 3달까지 넘겨 본다
     const result = await listMergedEvents(env, { mainCalendarId: env.GOOGLE_STAFF_CALENDAR_ID, timeMin: `${from}T00:00:00+09:00`, timeMax: `${to}T00:00:00+09:00` });
     const events = Array.isArray(result) ? result : (result?.events || []);
     return { events, calendar: 'ok' };
