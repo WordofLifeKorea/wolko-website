@@ -439,6 +439,8 @@ async function handlePut(context) {
 
   const wasRejected = report.status === 'rejected';
   const now = new Date().toISOString();
+  const keptIds = new Set(cleaned.rows.flatMap(r => (r.receipts || []).map(f => f.id)));
+  const removedReceipts = [...new Set(report.rows.flatMap(r => (r.receipts || []).map(f => f.id)))].filter(fid => !keptIds.has(fid));
   Object.assign(report, {
     status: 'submitted',
     description: clip(body.description, 200),
@@ -449,7 +451,8 @@ async function handlePut(context) {
     submittedAt: now,
     reviewedBy: null, reviewedByName: null, reviewedAt: null, reviewNote: '',
   });
-  report.log.push({ at: now, by: session.email, action: wasRejected ? 'resubmit' : 'edit' });
+  // 수정으로 뺀 영수증도 기록에 남긴다(파일 참조는 지우지 않아 빠진 영수증 찾기로 되돌릴 수 있다)
+  report.log.push({ at: now, by: session.email, action: wasRejected ? 'resubmit' : 'edit', ...(removedReceipts.length ? { removedReceipts } : {}) });
   const fin = await finalizeReceipts(env, report);
   if (fin.missing.length) {   // 영수증이 하나라도 없으면 빼고 내지 않는다 — 이번에 만든 영구 키는 되돌린다(임시 키는 그대로 있다)
     await Promise.all(fin.created.map(k => env.CAMP_KV.delete(k)));
@@ -485,11 +488,9 @@ async function handleDelete(context) {
     return err('승인된 리포트는 철회할 수 없습니다. 회계 담당자에게 문의해 주세요.', 409);
   }
 
-  const receiptIds = report.rows.flatMap(r => r.receipts.map(f => f.id));
-  await Promise.all([
-    env.CAMP_KV.delete(reportKey(id)),
-    ...receiptIds.map(fid => env.CAMP_KV.delete(`${RECEIPT_PREFIX}${id}:${fid}`)),
-  ]);
+  // 철회해도 영수증을 잃지 않게: 리포트와 영수증 참조를 삭제됨(백업)으로 옮긴다 — 회계 담당이 되살릴 수 있다
+  report.log = [...(report.log || []), { at: new Date().toISOString(), by: session.email, action: 'withdraw' }];
+  await trashReport(env, report, { ...session, withdraw: true });
   return Response.json({ ok: true }, { headers: CORS });
 }
 

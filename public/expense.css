@@ -1560,10 +1560,19 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 .ex-rc-act { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
 .ex-rc-act select { flex: 1 1 220px; min-width: 0; max-width: 100%; }
 @media (max-width: 640px) { .ex-rc-thumb { width: 72px; height: 72px; } }
-.ex-rc-auto { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #f4f8fa; }
-.ex-rc-scan { margin-top: 4px; }
-.ex-rc-scan.warn { color: #a05a00; }
+.ex-rc-status { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #f4f8fa; font-size: 15px; }
+.ex-rc-status .ok { color: #1a7f45; }
+.ex-rc-bar { height: 6px; border-radius: 3px; background: #e1ebf0; margin-top: 8px; overflow: hidden; }
+.ex-rc-bar i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .3s; }
+.ex-rc-sec { margin-top: 16px; }
+.ex-rc-sec h4 { margin: 0 0 4px; font-size: 14px; }
+.ex-rc-sec .ex-rc-list { margin-top: 8px; }
+.ex-rc-to { font-weight: 600; color: #1a7f45; line-height: 1.5; }
 .ex-rc-tag { display: inline-block; margin-top: 4px; font-weight: 600; }
-.ex-rc-tag.ok { color: #1a7f45; }
 .ex-rc-tag.maybe { color: #a05a00; }
-.ex-rc-tag.none { color: #8a9aa3; font-weight: 400; }
+
+/* ══ 영수증 정기 점검 알림 (회계 담당) ══ */
+.ex-check { margin: 12px 0; padding: 12px 14px; border-radius: 10px; background: #fff6e8; border: 1px solid #f1d6a8; }
+.ex-check summary { cursor: pointer; color: #8a4b00; }
+.ex-check ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.ex-check li .ex-btn { margin: 0 6px; }

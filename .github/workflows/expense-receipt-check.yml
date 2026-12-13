@@ -1,0 +1,34 @@
+name: Expense receipt check
+
+# 경비 리포트 영수증 정기 점검 — 영수증마다 서버 기록과 NAS 파일이 있는지 확인한다(아무것도 지우지 않는다).
+# 결과는 포탈 경비 화면의 회계 담당 알림에 보인다.
+# 켜려면 같은 값(32자 이상)을 Cloudflare Pages 환경변수 EXPENSE_CHECK_TOKEN 과 GitHub 저장소 Secret EXPENSE_CHECK_TOKEN 에 넣는다.
+# 넣지 않으면 이 작업은 아무것도 하지 않고 끝난다(회계 담당이 포탈을 열 때의 점검은 그대로 돈다).
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: expense-receipt-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run receipt check
+        env:
+          TOKEN: ${{ secrets.EXPENSE_CHECK_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "EXPENSE_CHECK_TOKEN is not set; skipping."; exit 0; fi
+          for i in $(seq 1 60); do
+            out=$(curl -fsS -X POST https://wolko.org/api/expense/receipt-check -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{}') || exit 1
+            echo "$out" | jq -c '{checked: .progress, problems: (.problems | length), nasUnreachable, more}'
+            [ "$(echo "$out" | jq -r '.more')" = "true" ] || break
+            sleep 2
+          done

@@ -10,10 +10,10 @@ import { fileKV } from '../../lib/nasFileKV.js';
  */
 import {
   RECEIPT_PREFIX, REPORT_PREFIX, MAX_RECEIPT_BYTES, ALLOWED_RECEIPT_TYPES,
-  err, clip, expenseSession, copyReceiptEntry,
+  err, clip, expenseSession, copyReceiptEntry, tempReceiptKey, keepReceiptKey,
 } from '../../lib/expenses.js';
 
-const tempKey = (email, id) => `${RECEIPT_PREFIX}tmp:${email}:${id}`;
+const tempKey = tempReceiptKey;
 const finalKey = (reportId, id) => `${RECEIPT_PREFIX}${reportId}:${id}`;
 const TEMP_TTL = 60 * 60 * 24 * 60; // 제출되지 못한 임시 파일은 60일 뒤 자동 삭제 (임시저장 초안 보관 기간과 같다)
 
@@ -43,8 +43,10 @@ export async function onRequestPost({ env, request }) {
   const id = crypto.randomUUID();
   await fileKV(env).put(tempKey(session.email, id), bytes, {
     expirationTtl: TEMP_TTL,
-    metadata: { name, type, owner: session.email },
+    metadata: { name, type, owner: session.email, at: new Date().toISOString() },
   });
+  // 영구 사본(참조만 복사, 만료 없음) — 임시 키가 60일 뒤 만료되거나 리포트에서 빠져도 파일을 다시 찾을 수 있다
+  await copyReceiptEntry(env, tempKey(session.email, id), keepReceiptKey(session.email, id));
   return Response.json({ ok: true, id, name, type }, { headers: { 'Access-Control-Allow-Origin': '*' } });
 }
 
@@ -55,7 +57,8 @@ export async function onRequestPost({ env, request }) {
 async function loadReceipt(env, report, fileId) {
   const final = await fileKV(env).getWithMetadata(finalKey(report.id, fileId), 'arrayBuffer');
   if (final.value) return final;
-  if (!await copyReceiptEntry(env, tempKey(report.submitterEmail, fileId), finalKey(report.id, fileId))) return null;
+  if (!await copyReceiptEntry(env, tempKey(report.submitterEmail, fileId), finalKey(report.id, fileId))
+    && !await copyReceiptEntry(env, keepReceiptKey(report.submitterEmail, fileId), finalKey(report.id, fileId))) return null;
   const moved = await fileKV(env).getWithMetadata(finalKey(report.id, fileId), 'arrayBuffer');
   return moved.value ? moved : null;
 }
@@ -70,7 +73,8 @@ export async function onRequestGet({ env, request }) {
 
   if (url.searchParams.get('draft') === '1') {
     // 내가 올린 임시 파일만 — 키에 내 이메일이 들어 있어 남의 것은 읽을 수 없다
-    const tmp = fileId ? await fileKV(env).getWithMetadata(tempKey(session.email, fileId), 'arrayBuffer') : { value: null };
+    let tmp = fileId ? await fileKV(env).getWithMetadata(tempKey(session.email, fileId), 'arrayBuffer') : { value: null };
+    if (!tmp.value && fileId) tmp = await fileKV(env).getWithMetadata(keepReceiptKey(session.email, fileId), 'arrayBuffer');   // 임시 키가 만료됐어도 영구 사본으로
     if (!tmp.value) return err('임시 저장 기간(60일)이 지나 파일이 사라졌습니다. 다시 첨부해 주세요.', 404);
     const meta = tmp.metadata || {};
     return new Response(tmp.value, { headers: {

@@ -6,6 +6,7 @@ import * as H from '../functions/lib/hubAccounts.js';
 import * as R from '../functions/api/expense/reports.js';
 import * as F from '../functions/api/expense/receipt.js';
 import * as X from '../functions/api/expense/receipt-recover.js';
+import * as C from '../functions/api/expense/receipt-check.js';
 import { ACCOUNTANT_EMAILS, bustReportCache, finalizeReceipts } from '../functions/lib/expenses.js';
 import { fileKV } from '../functions/lib/nasFileKV.js';
 import { matchReceipts, amountMatches, dateScore } from '../functions/lib/receiptMatch.js';
@@ -46,7 +47,7 @@ function setup({ nas = false } = {}) {
     return { status: res.status, res, ...(isJson ? await res.json() : {}) };
   };
   acc('cyn@wol.org', 'Cynthia', 'counselor'); acc('acct@wol.org', 'Ann', 'counselor'); acc('eve@wol.org', 'Eve', 'counselor');
-  return { env, store, call, nasCalls, failAfter: n => { failPutsAfter = n; } };
+  return { env, store, files, call, nasCalls, failAfter: n => { failPutsAfter = n; } };
 }
 const cyn = ['cyn@wol.org', 'counselor'], ann = ['acct@wol.org', 'counselor'], eve = ['eve@wol.org', 'counselor'];
 if (!ACCOUNTANT_EMAILS.includes('acct@wol.org')) ACCOUNTANT_EMAILS.push('acct@wol.org');
@@ -118,7 +119,7 @@ test('빠진 영수증 찾기: 회계 담당만, 제출자 본인 파일 중 어
   // 예전 코드로 빠진 경우를 흉내: b 는 저장되지 못한 리포트 번호 아래로 옮겨지고 임시 키는 지워졌다
   const lost = store.get(`expense:receipt:tmp:cyn@wol.org:${b.id}`);
   store.set(`expense:receipt:exp-1765300000000-zzzzzz:${b.id}`, { value: lost.value, metadata: lost.metadata });
-  store.delete(`expense:receipt:tmp:cyn@wol.org:${b.id}`);
+  store.delete(`expense:receipt:tmp:cyn@wol.org:${b.id}`); store.delete(`expense:receipt:keep:cyn@wol.org:${b.id}`);   // 예전에는 영구 사본도 없었다
   const sub = await call(R.onRequestPost, 'POST', '/api/expense/reports', cyn, { description: 'Dec', rows: [row('x', []), row('y', [])] });
   const id = sub.report.id;
   // 이미 다른 리포트에 붙은 파일은 후보가 아니다
@@ -218,4 +219,123 @@ test('자동 맞추기 API: 회계 담당만 · 읽은 결과는 보관해 다�
   const fresh = await upload(call, cyn, 'late.jpg');
   const c2 = (await call(X.onRequestGet, 'GET', `/api/expense/receipt-recover?reportId=${id}`, ann)).candidates.find(c => c.fid === fresh.id);
   assert.equal((await scan(c2)).status, 429, '하루 한도');
+});
+
+test('한 번에 자동으로 맞추기: 확실한 것은 바로 붙이고(리포트 한 번 저장), 되돌리면 항목에서만 빠지고 파일은 다시 후보로 남는다', async () => {
+  const { call, store, env } = setup();
+  env.ANTHROPIC_API_KEY = 'test-key';
+  const a = await upload(call, cyn, 'adobe.jpg'), c = await upload(call, cyn, 'card.jpg');
+  const sub = await call(R.onRequestPost, 'POST', '/api/expense/reports', cyn, { description: 'Dec', rows: [
+    { ...row('Adobe', []), amount: 26400, when: '2026-11-26' }, { ...row('카드1', []), amount: 14000, when: '2026-11-17' },
+    { ...row('카드2', []), amount: 14000, when: '2026-11-17' }, { ...row('이미 있음', [await upload(call, cyn, 'has.jpg')]), amount: 26400, when: '2026-11-26' }] });
+  const id = sub.report.id;
+  const read = { [a.id]: { date: '2026-11-26', amount: 26400 }, [c.id]: { date: '2026-11-17', amount: 14000 } };
+  let current = '';
+  const model = async () => ({ ok: true, json: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ receipts: [{ ...read[current], currency: 'KRW', item: '', box: { left: 0, top: 0, right: 0, bottom: 0 } }] }) }] }) });
+  const P = (who, body, f) => call(X.onRequestPost, 'POST', '/api/expense/receipt-recover', who, { reportId: id, ...body }, f);
+  for (const k of (await call(X.onRequestGet, 'GET', `/api/expense/receipt-recover?reportId=${id}`, ann)).candidates) {
+    current = k.fid; assert.equal((await P(ann, { action: 'scan', src: k.src, srcReport: k.srcReport, fid: k.fid }, model)).status, 200);
+  }
+  assert.equal((await P(cyn, { action: 'auto' })).status, 403, '회계 담당만');
+  const auto = await P(ann, { action: 'auto' });
+  assert.equal(auto.status, 200);
+  assert.deepEqual(auto.attached.map(x => [x.name, x.row]), [['adobe.jpg', 0]], '영수증이 있는 4번 항목은 건드리지 않는다');
+  assert.deepEqual(auto.maybe.map(x => x.name), ['card.jpg'], '같은 금액·날짜 두 건은 확인할 것으로');
+  let saved = JSON.parse(store.get(`expense:report:${id}`).value);
+  assert.deepEqual(saved.rows.map(r => r.receipts.length), [1, 0, 0, 1]);
+  assert.deepEqual(saved.log.filter(l => l.action === 'attach-receipt').map(l => [l.row, l.auto]), [[1, true]]);
+
+  // 되돌리기
+  assert.equal((await P(ann, { action: 'detach', row: 3, fid: saved.rows[3].receipts[0].id })).status, 409, '제출자가 붙인 영수증은 뗄 수 없다');
+  assert.equal((await P(cyn, { action: 'detach', row: 0, fid: a.id })).status, 403);
+  const undo = await P(ann, { action: 'detach', row: 0, fid: a.id });
+  assert.equal(undo.status, 200);
+  saved = JSON.parse(store.get(`expense:report:${id}`).value);
+  assert.deepEqual(saved.rows.map(r => r.receipts.length), [0, 0, 0, 1]);
+  assert.equal(saved.log.at(-1).action, 'detach-receipt');
+  assert.ok(store.has(`expense:receipt:${id}:${a.id}`) && store.has(`expense:receipt:tmp:cyn@wol.org:${a.id}`), '파일은 지우지 않는다');
+  assert.equal((await P(ann, { action: 'detach', row: 0, fid: a.id })).status, 409, '두 번 되돌리기 막기');
+  const again = await call(X.onRequestGet, 'GET', `/api/expense/receipt-recover?reportId=${id}`, ann);
+  assert.ok(again.candidates.some(k => k.fid === a.id), '뗀 영수증은 다시 후보로 보인다');
+  // 임시 키가 만료돼도 영구 사본으로, 영구 사본도 없으면 이 리포트 아래 파일로 다시 붙일 수 있다
+  store.delete(`expense:receipt:tmp:cyn@wol.org:${a.id}`);
+  assert.equal((await call(X.onRequestGet, 'GET', `/api/expense/receipt-recover?reportId=${id}`, ann)).candidates.find(k => k.fid === a.id).src, 'keep');
+  store.delete(`expense:receipt:keep:cyn@wol.org:${a.id}`);
+  const self = (await call(X.onRequestGet, 'GET', `/api/expense/receipt-recover?reportId=${id}`, ann)).candidates.find(k => k.fid === a.id);
+  assert.equal(self.src, 'orphan'); assert.equal(self.srcReport, id);
+  assert.equal((await P(ann, { row: 0, src: self.src, srcReport: self.srcReport, fid: a.id })).status, 200);
+  assert.deepEqual(JSON.parse(store.get(`expense:report:${id}`).value).rows[0].receipts.map(f => f.id), [a.id]);
+});
+
+test('영수증을 잃지 않게: 올리면 만료 없는 영구 사본이 생기고, 임시 키가 만료돼도 제출·보기가 되며, 철회·수정해도 참조가 남고 기록된다', async () => {
+  const { call, store } = setup();
+  const a = await upload(call, cyn, 'a.jpg'), b = await upload(call, cyn, 'b.jpg');
+  const keep = store.get(`expense:receipt:keep:cyn@wol.org:${a.id}`);
+  assert.ok(keep, '영구 사본'); assert.equal(keep.expiration, undefined, '만료 없음'); assert.equal(keep.metadata.owner, 'cyn@wol.org');
+  assert.ok(store.get(`expense:receipt:tmp:cyn@wol.org:${a.id}`).expiration, '임시 키는 그대로 60일');
+  // 임시 키가 만료된 뒤 제출해도 영구 사본에서 붙는다
+  store.delete(`expense:receipt:tmp:cyn@wol.org:${a.id}`);
+  const draft = await call(F.onRequestGet, 'GET', `/api/expense/receipt?draft=1&fileId=${a.id}`, cyn);
+  assert.equal(draft.status, 200, '작성 중 미리보기도 영구 사본으로');
+  const sub = await call(R.onRequestPost, 'POST', '/api/expense/reports', cyn, { description: 'Dec', rows: [row('x', [a]), row('y', [b])] });
+  assert.equal(sub.status, 200);
+  const id = sub.report.id;
+  assert.ok(store.has(`expense:receipt:${id}:${a.id}`));
+  // 수정으로 영수증을 빼면 기록에 남고, 참조는 지우지 않는다
+  const ed = await call(R.onRequestPut, 'PUT', '/api/expense/reports', cyn, { id, description: 'Dec', rows: [row('x', [a]), row('y', [])] });
+  assert.equal(ed.status, 200, ed.error);
+  const saved = JSON.parse(store.get(`expense:report:${id}`).value);
+  assert.deepEqual(saved.log.at(-1).removedReceipts, [b.id]);
+  assert.ok(store.has(`expense:receipt:${id}:${b.id}`), '뺀 영수증 참조도 남는다');
+  // 철회하면 지우지 않고 삭제됨(백업)으로 옮긴다 — 회계 담당이 되살릴 수 있다
+  const del = await call(R.onRequestDelete, 'DELETE', `/api/expense/reports?id=${id}`, cyn);
+  assert.equal(del.status, 200);
+  assert.ok(!store.has(`expense:report:${id}`));
+  const trash = JSON.parse(store.get(`expense:trash:${id}`).value);
+  assert.equal(trash.withdrawn, true); assert.deepEqual(trash.files, [a.id]); assert.equal(trash.report.log.at(-1).action, 'withdraw');
+  assert.ok(store.has(`expense:trashfile:${id}:${a.id}`));
+  assert.ok(store.has(`expense:receipt:keep:cyn@wol.org:${a.id}`) && store.has(`expense:receipt:keep:cyn@wol.org:${b.id}`), '영구 사본은 그대로');
+  const back = await call(R.onRequestPatch, 'PATCH', '/api/expense/reports', ann, { action: 'restore', id });
+  assert.equal(back.status, 200);
+  const view = await call(F.onRequestGet, 'GET', `/api/expense/receipt?reportId=${id}&fileId=${a.id}`, cyn);
+  assert.equal(view.status, 200); assert.equal(await view.res.text(), 'img-a.jpg');
+});
+
+test('영수증 정기 점검: 서버 기록·NAS 파일이 없는 영수증을 찾고, 남은 사본으로 고칠 수 있는 것은 고치며, 아무것도 지우지 않는다', async () => {
+  const { call, store, files, env } = setup({ nas: true });
+  const ups = [];
+  for (const n of ['ok', 'nasgone', 'reffix', 'refgone']) ups.push(await upload(call, cyn, n + '.jpg'));
+  const sub = await call(R.onRequestPost, 'POST', '/api/expense/reports', cyn, { description: 'Dec', rows: ups.map(u => row(u.name, [u])) });
+  const id = sub.report.id;
+  const [ok, nasgone, reffix, refgone] = ups;
+  const nasKeyOf = k => { const v = store.get(k).value; return JSON.parse(typeof v === 'string' ? v : new TextDecoder().decode(v)).nasKey; };
+  files.delete(`${NAS.TEACH_NAS_URL}/files/${nasKeyOf(`expense:receipt:${id}:${nasgone.id}`)}`);   // NAS 에서 파일이 사라짐
+  store.delete(`expense:receipt:${id}:${reffix.id}`); store.delete(`expense:receipt:tmp:cyn@wol.org:${reffix.id}`);   // 서버 기록만 빠짐(영구 사본은 있음)
+  for (const k of [`expense:receipt:${id}:${refgone.id}`, `expense:receipt:tmp:cyn@wol.org:${refgone.id}`, `expense:receipt:keep:cyn@wol.org:${refgone.id}`]) store.delete(k);
+  const before = store.size;
+
+  assert.equal((await call(C.onRequestPost, 'POST', '/api/expense/receipt-check', cyn, {})).status, 403, '회계 담당만');
+  const r = await call(C.onRequestPost, 'POST', '/api/expense/receipt-check', ann, { force: true });
+  assert.equal(r.status, 200); assert.equal(r.ran, true);
+  assert.deepEqual(r.problems.map(p => [p.name, p.kind, p.rows]).sort(), [['nasgone.jpg', 'nas-missing', [2]], ['refgone.jpg', 'ref-missing', [4]]]);
+  assert.equal(r.repaired, 1);
+  assert.ok(store.has(`expense:receipt:${id}:${reffix.id}`), '영구 사본에서 고쳐 둔다');
+  assert.ok(store.size >= before, '아무것도 지우지 않는다');
+  const again = await call(C.onRequestPost, 'POST', '/api/expense/receipt-check', ann, {});
+  assert.equal(again.ran, false, '30분 안에는 다시 보지 않는다');
+  assert.equal((await call(C.onRequestGet, 'GET', '/api/expense/receipt-check', ann)).problems.length, 2);
+  // NAS 가 응답하지 않으면 문제로 적지 않는다
+  store.delete('expense:receipt-check:state');
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, o) => String(url).startsWith(NAS.TEACH_NAS_URL) ? new Response('', { status: 502 }) : realFetch(url, o);
+  const down = await call(C.onRequestPost, 'POST', '/api/expense/receipt-check', ann, { force: true });
+  assert.equal(down.nasUnreachable, true);
+  assert.ok(!down.problems.some(p => p.kind === 'nas-missing'));
+  globalThis.fetch = realFetch;
+  // 예약 작업용 토큰
+  env.EXPENSE_CHECK_TOKEN = 'k'.repeat(40);
+  const sched = await C.onRequestPost({ env, request: new Request('https://t.co/api/expense/receipt-check', { method: 'POST', headers: { Authorization: 'Bearer ' + 'k'.repeat(40) } }) });
+  assert.equal(sched.status, 200);
+  const bad = await C.onRequestPost({ env, request: new Request('https://t.co/api/expense/receipt-check', { method: 'POST', headers: { Authorization: 'Bearer ' + 'x'.repeat(40) } }) });
+  assert.equal(bad.status, 401);
 });
