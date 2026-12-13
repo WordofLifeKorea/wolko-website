@@ -900,7 +900,7 @@ test('승인 표 열 순서: 날짜 | 품목·목적과 출금 계좌 | 승인 �
 test('승인 대기·회계 업무: 항목마다 아주 옅은 배경', async () => {
   const { readFileSync } = await import('node:fs');
   const css = readFileSync(new URL('../public/expense.css', import.meta.url), 'utf8');
-  assert.match(css, /\.ex-card \.ex-table tbody td \{ background: #f7fafc;/);
+  assert.match(css, /\.ex-card \.ex-table tbody td, \.ex-appr-detail \.ex-table tbody td \{ background: #f7fafc;/); // 승인 대기는 사람별 목록 안(.ex-appr-detail)에 표가 있다
   assert.match(css, /\.ex-d-item \{ background: #f7fafc; border-radius: var\(--ws-radius-sm, 8px\);/); // 포탈: 살짝 둥근 모서리
 });
 
