@@ -11,11 +11,17 @@
  * POST { action: 'scan', reportId, src, srcReport, fid } → 그 영수증의 날짜·금액을 읽는다(영수증 자동 인식과 같은 기능, 결과는 30일 보관)
  * POST { action: 'match', reportId } → 읽어 둔 결과로 후보 영수증과 영수증이 없는 항목을 날짜·금액으로 대조한다(붙이지는 않는다)
  *       → { sure: [{ src, srcReport, fid, row, reading }], maybe: [...], unmatched: [...], unscanned: [fid...] }
- *   화면은 대조 결과를 보여 주고, 「일치한 것 모두 붙이기」를 누르면 확실한 짝만 하나씩 붙인다.
+ * POST { action: 'auto', reportId } → match 와 같이 대조하고, 확실한 짝은 바로 붙인다(리포트를 한 번만 저장, 기록에 auto)
+ *       → { attached: [...], maybe: [...], unmatched: [...], unscanned: [...] }
+ * POST { action: 'detach', reportId, row, fid } → 이 도구로 붙인 영수증을 그 항목에서 뗀다(되돌리기). 파일은 지우지 않는다.
+ *   화면: 「영수증 자동으로 맞추기」 한 번 → 읽기 → 확실한 것은 붙이고 → 붙인 것(되돌리기 가능)과 확인할 것만 보여 준다.
  *
  * src: 'tmp'    = 제출자의 임시 영수증  expense:receipt:tmp:{email}:{fid}
+ *      'keep'   = 올릴 때 만든 영구 사본(임시 키가 만료된 뒤에도 남는다)  expense:receipt:keep:{email}:{fid}
  *      'orphan' = 저장되지 않은 리포트 번호 아래의 영수증  expense:receipt:{srcReport}:{fid}
+ *      (이 리포트 번호 아래에 있지만 어느 항목에도 붙어 있지 않은 영수증 — 되돌리기로 뗀 것 — 도 'orphan' 으로 다시 보인다)
  * 후보는 메타데이터의 올린 사람(owner)이 그 리포트의 제출자인 것만 — 다른 사람의 파일은 보이지도 붙지도 않는다.
+ * 이 도구는 파일을 지우지 않는다. 붙이기는 참조를 복사하고, 떼기는 항목에서 참조만 뺀다.
  */
 import { fileKV } from '../../lib/nasFileKV.js';
 import { scanReceipt, scanConfigured, scannable } from '../../lib/receiptScan.js';
@@ -46,6 +52,7 @@ async function listAll(env, prefix) {
 function sourceKey(src, srcReport, fid, owner) {
   if (!FID.test(fid || '')) return null;
   if (src === 'tmp') return `${RECEIPT_PREFIX}tmp:${owner}:${fid}`;
+  if (src === 'keep') return `${RECEIPT_PREFIX}keep:${owner}:${fid}`;
   if (src === 'orphan' && REPORT_ID.test(srcReport || '')) return `${RECEIPT_PREFIX}${srcReport}:${fid}`;
   return null;
 }
@@ -64,10 +71,16 @@ async function candidatesFor(env, report) {
     out.push({ src: 'tmp', srcReport: '', fid, name: k.metadata?.name || '', type: k.metadata?.type || '',
       at: k.expiration ? new Date((k.expiration - TEMP_TTL) * 1000).toISOString() : '' });
   }
+  for (const k of await listAll(env, `${RECEIPT_PREFIX}keep:${owner}:`)) {   // 임시 키가 만료된 것은 영구 사본으로
+    const fid = k.name.slice(k.name.lastIndexOf(':') + 1);
+    if (!FID.test(fid) || attached.has(fid) || seen.has(fid)) continue;
+    seen.add(fid);
+    out.push({ src: 'keep', srcReport: '', fid, name: k.metadata?.name || '', type: k.metadata?.type || '', at: k.metadata?.at || '' });
+  }
   for (const k of await listAll(env, `${RECEIPT_PREFIX}exp-`)) {
     const rest = k.name.slice(RECEIPT_PREFIX.length), cut = rest.lastIndexOf(':');
     const srcReport = rest.slice(0, cut), fid = rest.slice(cut + 1);
-    if (liveIds.has(srcReport) || !REPORT_ID.test(srcReport) || !FID.test(fid)) continue;
+    if ((liveIds.has(srcReport) && srcReport !== report.id) || !REPORT_ID.test(srcReport) || !FID.test(fid)) continue;
     if ((k.metadata?.owner || '') !== owner || attached.has(fid) || seen.has(fid)) continue;
     seen.add(fid);
     const ts = Number(srcReport.split('-')[1]);
@@ -157,6 +170,71 @@ async function handleMatch(env, report) {
   return Response.json({ sure: res.sure.map(flat), maybe: res.maybe.map(flat), unmatched: res.unmatched.map(flat), unscanned }, { headers: H });
 }
 
+/** 영수증 하나를 항목에 붙인다(리포트는 저장하지 않는다). 실패하면 { error } */
+async function attachOne(env, session, report, i, body, auto) {
+  const row = Number.isInteger(i) ? report.rows[i] : null;
+  if (!row) return { error: err('항목을 고르세요.') };
+  row.receipts = row.receipts || [];
+  if (row.receipts.length >= MAX_RECEIPTS_PER_ROW) return { error: err(`한 항목에는 영수증을 ${MAX_RECEIPTS_PER_ROW}장까지 붙일 수 있습니다.`) };
+  const src = await sourceEntry(env, report, body);
+  if (src.error) return src;
+  const { fid, metadata } = src;
+  // 영수증 여러 장이 찍힌 사진 한 장은 여러 항목에 붙을 수 있다 — 같은 항목에 두 번만 막는다
+  if (row.receipts.some(f => f.id === fid)) return { error: err('이미 이 항목에 붙어 있는 영수증입니다.', 409) };
+  const finalKey = `${RECEIPT_PREFIX}${report.id}:${fid}`;
+  if (finalKey !== src.key) {
+    const already = await env.CAMP_KV.getWithMetadata(finalKey, 'stream');
+    await already.value?.cancel?.();
+    if (already.value == null && !await copyReceiptEntry(env, src.key, finalKey)) return { error: err('파일을 찾을 수 없습니다.', 404) };
+  }
+  row.receipts.push({ id: fid, name: clip(metadata?.name, 160) || 'receipt', type: clip(metadata?.type, 60) });
+  report.log = [...(report.log || []), { at: new Date().toISOString(), by: session.email, action: 'attach-receipt', row: i + 1, fid, ...(auto ? { auto: true } : {}) }];
+  return { ok: true };
+}
+
+async function saveReport(env, report) {
+  await env.CAMP_KV.put(`${REPORT_PREFIX}${report.id}`, JSON.stringify(report));
+  bustReportCache();
+}
+
+/** 대조하고 확실한 짝은 바로 붙인다 */
+async function handleAuto(env, session, report) {
+  const candidates = await candidatesFor(env, report);
+  const files = [], unscanned = [];
+  for (const c of candidates) {
+    const got = await env.CAMP_KV.get(scanKey(c.fid), 'json');
+    if (!got) { unscanned.push(c.fid); continue; }
+    files.push({ key: c, readings: got.readings || [] });
+  }
+  const res = matchReceipts(report.rows, files);
+  const flat = x => ({ src: x.key.src, srcReport: x.key.srcReport, fid: x.key.fid, name: x.key.name, type: x.key.type, reading: x.reading, ...(x.row != null ? { row: x.row } : {}) });
+  const attached = [], maybe = res.maybe.map(flat);
+  for (const x of res.sure) {
+    const r = await attachOne(env, session, report, x.row, x.key, true);
+    if (r.ok) attached.push(flat(x));
+    else maybe.push(flat(x));   // 붙이지 못했으면 확인할 것으로 돌린다
+  }
+  if (attached.length) await saveReport(env, report);
+  return Response.json({ attached, maybe, unmatched: res.unmatched.map(flat), unscanned }, { headers: H });
+}
+
+/** 되돌리기: 이 도구로 붙인 영수증만 뗀다. 파일(참조)은 그대로 두어 다시 후보로 보인다 */
+async function handleDetach(env, session, report, body) {
+  const i = Number(body?.row), fid = clip(body?.fid, 64);
+  const row = Number.isInteger(i) ? report.rows[i] : null;
+  if (!row || !FID.test(fid || '')) return err('잘못된 요청입니다.');
+  const log = report.log || [];
+  const lastAttach = log.map((e, n) => ({ e, n })).filter(({ e }) => e.action === 'attach-receipt' && e.row === i + 1 && e.fid === fid).pop();
+  const detachedAfter = lastAttach && log.slice(lastAttach.n + 1).some(e => e.action === 'detach-receipt' && e.row === i + 1 && e.fid === fid);
+  if (!lastAttach || detachedAfter) return err('빠진 영수증 찾기로 붙인 영수증만 되돌릴 수 있습니다.', 409);
+  const before = (row.receipts || []).length;
+  row.receipts = (row.receipts || []).filter(f => f.id !== fid);
+  if (row.receipts.length === before) return err('이 항목에 붙어 있지 않은 영수증입니다.', 409);
+  report.log = [...log, { at: new Date().toISOString(), by: session.email, action: 'detach-receipt', row: i + 1, fid }];
+  await saveReport(env, report);
+  return Response.json({ ok: true, row: i, receipts: row.receipts }, { headers: H });
+}
+
 export async function onRequestPost({ env, request, fetchImpl }) {
   let body;
   try { body = await request.json(); } catch { return err('잘못된 요청입니다.'); }
@@ -164,24 +242,12 @@ export async function onRequestPost({ env, request, fetchImpl }) {
   if (error) return error;
   if (body?.action === 'scan') return handleScan(env, session, report, body, fetchImpl);
   if (body?.action === 'match') return handleMatch(env, report);
+  if (body?.action === 'auto') return handleAuto(env, session, report);
+  if (body?.action === 'detach') return handleDetach(env, session, report, body);
 
   const i = Number(body?.row);
-  const row = Number.isInteger(i) ? report.rows[i] : null;
-  if (!row) return err('항목을 고르세요.');
-  row.receipts = row.receipts || [];
-  if (row.receipts.length >= MAX_RECEIPTS_PER_ROW) return err(`한 항목에는 영수증을 ${MAX_RECEIPTS_PER_ROW}장까지 붙일 수 있습니다.`);
-  const src = await sourceEntry(env, report, body);
-  if (src.error) return src.error;
-  const { fid, metadata } = src;
-  // 영수증 여러 장이 찍힌 사진 한 장은 여러 항목에 붙을 수 있다 — 같은 항목에 두 번만 막는다
-  if (row.receipts.some(f => f.id === fid)) return err('이미 이 항목에 붙어 있는 영수증입니다.', 409);
-  const finalKey = `${RECEIPT_PREFIX}${report.id}:${fid}`;
-  const already = await env.CAMP_KV.getWithMetadata(finalKey, 'stream');
-  await already.value?.cancel?.();
-  if (already.value == null && !await copyReceiptEntry(env, src.key, finalKey)) return err('파일을 찾을 수 없습니다.', 404);
-  row.receipts.push({ id: fid, name: clip(metadata?.name, 160) || 'receipt', type: clip(metadata?.type, 60) });
-  report.log = [...(report.log || []), { at: new Date().toISOString(), by: session.email, action: 'attach-receipt', row: i + 1, fid, ...(body?.auto ? { auto: true } : {}) }];
-  await env.CAMP_KV.put(`${REPORT_PREFIX}${report.id}`, JSON.stringify(report));
-  bustReportCache();
-  return Response.json({ ok: true, row: i, receipts: row.receipts }, { headers: H });
+  const r = await attachOne(env, session, report, i, body, !!body?.auto);
+  if (r.error) return r.error;
+  await saveReport(env, report);
+  return Response.json({ ok: true, row: i, receipts: report.rows[i].receipts }, { headers: H });
 }

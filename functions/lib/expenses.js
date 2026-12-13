@@ -19,6 +19,8 @@ import { fileKV } from './nasFileKV.js';
  *  - expense:report:{id}            리포트 JSON
  *  - expense:receipt:{id}:{fileId}  영수증 (NAS 파일 참조 또는 예전 바이너리, 메타데이터에 파일명/타입/올린 사람)
  *  - expense:receipt:tmp:{email}:{fileId}  제출 전 임시 영수증 (60일 뒤 자동 만료)
+ *  - expense:receipt:keep:{email}:{fileId} 올린 영수증의 영구 사본(참조) — 만료되지 않는다. 임시 키가 만료되거나
+ *    리포트에서 빠져도 NAS 파일을 다시 찾을 수 있게 한다. 영수증 참조는 이 앱이 자동으로 지우지 않고, NAS 파일은 절대 지우지 않는다.
  */
 import {
   parseHubSessionToken, getAccount, normalizeEmail,
@@ -50,6 +52,8 @@ export const REPORT_PREFIX = 'expense:report:';
 export const RECEIPT_PREFIX = 'expense:receipt:';
 export const TRASH_PREFIX = 'expense:trash:';          // 회계 담당이 삭제한 리포트의 백업(복구 가능, 만료 없음)
 export const TRASH_FILE_PREFIX = 'expense:trashfile:'; // 삭제된 리포트의 영수증 파일 백업
+export const tempReceiptKey = (email, fid) => `${RECEIPT_PREFIX}tmp:${email}:${fid}`;
+export const keepReceiptKey = (email, fid) => `${RECEIPT_PREFIX}keep:${email}:${fid}`;
 export const CORS = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' };
 
 export const MAX_ROWS = 30;
@@ -214,7 +218,8 @@ export async function finalizeReceipts(env, report) {
       if (done.has(f.id)) continue;
       const finalKey = `${RECEIPT_PREFIX}${report.id}:${f.id}`;
       if (await hasEntry(env, finalKey)) { done.add(f.id); continue; }
-      if (await copyReceiptEntry(env, `${RECEIPT_PREFIX}tmp:${report.submitterEmail}:${f.id}`, finalKey)) {
+      if (await copyReceiptEntry(env, tempReceiptKey(report.submitterEmail, f.id), finalKey)
+        || await copyReceiptEntry(env, keepReceiptKey(report.submitterEmail, f.id), finalKey)) {   // 임시 키가 만료됐으면 영구 사본에서
         done.add(f.id); created.push(finalKey); continue;
       }
       missing.push({ row: i + 1, id: f.id, name: f.name || '' });
@@ -234,15 +239,15 @@ export function missingReceiptsError(missing) {
  * 순서: 백업 기록·영수증 복사 → 원본 영수증 삭제 → 원본 리포트 삭제 (중간에 실패해도 데이터가 사라지지 않게)
  */
 export async function trashReport(env, report, by) {
-  const files = [];
+  const files = [], missingFiles = [];
   for (const row of report.rows) {
     for (const f of row.receipts || []) {
-      if (files.includes(f.id)) continue;
-      if (!await copyReceiptEntry(env, `${RECEIPT_PREFIX}${report.id}:${f.id}`, `${TRASH_FILE_PREFIX}${report.id}:${f.id}`)) continue;
+      if (files.includes(f.id) || missingFiles.includes(f.id)) continue;
+      if (!await copyReceiptEntry(env, `${RECEIPT_PREFIX}${report.id}:${f.id}`, `${TRASH_FILE_PREFIX}${report.id}:${f.id}`)) { missingFiles.push(f.id); continue; }
       files.push(f.id);
     }
   }
-  const record = { report, files, deletedAt: new Date().toISOString(), deletedBy: by.email, deletedByName: by.name };
+  const record = { report, files, ...(missingFiles.length ? { missingFiles } : {}), deletedAt: new Date().toISOString(), deletedBy: by.email, deletedByName: by.name, ...(by.withdraw ? { withdrawn: true } : {}) };
   await fileKV(env).put(`${TRASH_PREFIX}${report.id}`, JSON.stringify(record));
   await Promise.all(files.map(fid => fileKV(env).delete(`${RECEIPT_PREFIX}${report.id}:${fid}`)));
   await fileKV(env).delete(`${REPORT_PREFIX}${report.id}`);
@@ -254,15 +259,16 @@ export async function restoreReport(env, id, by) {
   const record = await fileKV(env).get(`${TRASH_PREFIX}${id}`, 'json');
   if (!record) return { error: 'notfound' };
   if (await fileKV(env).get(`${REPORT_PREFIX}${id}`)) return { error: 'exists' };
+  const restored = [];   // 되살린 영수증의 백업만 지운다 — 못 되살린 백업은 남겨 둔다
   for (const fid of record.files || []) {
-    await copyReceiptEntry(env, `${TRASH_FILE_PREFIX}${id}:${fid}`, `${RECEIPT_PREFIX}${id}:${fid}`);
+    if (await copyReceiptEntry(env, `${TRASH_FILE_PREFIX}${id}:${fid}`, `${RECEIPT_PREFIX}${id}:${fid}`)) restored.push(fid);
   }
   const report = record.report;
   report.log = [...(report.log || []), { at: new Date().toISOString(), by: by.email, action: 'restore' }];
   await fileKV(env).put(`${REPORT_PREFIX}${id}`, JSON.stringify(report));
   await Promise.all([
     fileKV(env).delete(`${TRASH_PREFIX}${id}`),
-    ...(record.files || []).map(fid => fileKV(env).delete(`${TRASH_FILE_PREFIX}${id}:${fid}`)),
+    ...restored.map(fid => fileKV(env).delete(`${TRASH_FILE_PREFIX}${id}:${fid}`)),
   ]);
   return { report };
 }
