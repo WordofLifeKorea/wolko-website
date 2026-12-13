@@ -1,0 +1,139 @@
+/* ══ 포탈 첫 화면(/portal) 카드 정리 — 2026-12 재구성 ══
+   hub.css · wolko-site.css 다음에 읽는다. 하늘 배너 · 키친/차량 장면 · 공지판의 시간대 색은 그대로 두고,
+   카드 배치 · 여백 · 글자 위계 · 카드 안 목록 모양만 한 가지 체계로 맞춘다.
+
+   배치 (화면 꾸미기를 안 한 기본 모양 — 꾸민 화면은 wolko-customize.js 가 칸을 직접 정한다)
+     컴퓨터(1280px~)  : 공지 8칸 + 다가오는 일정 4칸 / 키친 · 차량 · 교회 4칸씩 / 기도제목 한 줄 전체
+     태블릿(768~1279px): 공지 한 줄 / 키친 · 차량 반씩 / 일정 · 교회 반씩 / 기도제목 한 줄
+     휴대폰(~767px)    : 한 줄에 하나 — 공지 · 키친 · 차량 · 일정 · 기도제목 · 교회 */
+
+/* ── 배치 ── */
+.hub-wrap .hub-dash { gap: 20px; margin-bottom: 48px; grid-template-rows: none; grid-auto-rows: auto; align-items: stretch; }
+.hub-dash > .hub-dcard { grid-row: auto; order: 0; align-self: stretch; min-height: 0; }
+.hub-dash > .hub-dcard-notice { grid-column: span 8; }
+.hub-dash > .hub-dcard-events { grid-column: span 4; }
+.hub-dash > :is(.hub-dcard-kitchen, .hub-dcard-car, .hub-dcard-churches) { grid-column: span 4; }
+.hub-dash > .hub-dcard-prayer, .hub-dash > .hub-dcard-wide { grid-column: 1 / -1; }
+/* 한 줄의 짝이 없을 때(제주: 일정 · 키친 · 차량이 없는 소속) 남은 카드가 줄을 다 쓴다 */
+@media (min-width: 1280px) {
+  .hub-dash:not(:has(> .hub-dcard-events)) > .hub-dcard-notice { grid-column: 1 / -1; }
+  .hub-dash:not(:has(> .hub-dcard-notice)) > .hub-dcard-events { grid-column: 1 / -1; }
+  .hub-dash:not(:has(> .hub-dcard-kitchen)):not(:has(> .hub-dcard-car)) > .hub-dcard-churches { grid-column: 1 / -1; }
+  .hub-dash:not(:has(> .hub-dcard-kitchen)):not(:has(> .hub-dcard-car)) > .hub-dcard-churches .hub-churches { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 20px; }
+  .hub-dash:not(:has(> .hub-dcard-kitchen)):has(> .hub-dcard-car) > :is(.hub-dcard-car, .hub-dcard-churches),
+  .hub-dash:has(> .hub-dcard-kitchen):not(:has(> .hub-dcard-car)) > :is(.hub-dcard-kitchen, .hub-dcard-churches) { grid-column: span 6; }
+}
+
+@media (max-width: 1279px) {
+  .hub-wrap .hub-dash { gap: 16px; }
+  .hub-dash > .hub-dcard, .hub-dash > .hub-dcard-notice { grid-column: 1 / -1; }
+  .hub-dash > :is(.hub-dcard-kitchen, .hub-dcard-car, .hub-dcard-events, .hub-dcard-churches) { grid-column: span 6; }
+  .hub-dash > .hub-dcard-notice { order: 1; } .hub-dash > .hub-dcard-kitchen { order: 2; } .hub-dash > .hub-dcard-car { order: 3; }
+  .hub-dash > .hub-dcard-events { order: 4; } .hub-dash > .hub-dcard-churches { order: 5; } .hub-dash > .hub-dcard-prayer { order: 6; }
+  /* 짝이 없는 카드는 한 줄 전체 */
+  .hub-dash:not(:has(> .hub-dcard-car)) > .hub-dcard-kitchen, .hub-dash:not(:has(> .hub-dcard-kitchen)) > .hub-dcard-car,
+  .hub-dash:not(:has(> .hub-dcard-churches)) > .hub-dcard-events, .hub-dash:not(:has(> .hub-dcard-events)) > .hub-dcard-churches { grid-column: 1 / -1; }
+}
+@media (max-width: 767px) {
+  .hub-wrap .hub-dash { gap: 12px; }
+  .hub-dash > .hub-dcard, .hub-dash > :is(.hub-dcard-kitchen, .hub-dcard-car, .hub-dcard-events, .hub-dcard-churches) { grid-column: 1 / -1; }
+  .hub-dash > .hub-dcard-prayer { order: 5; } .hub-dash > .hub-dcard-churches { order: 6; }
+}
+
+/* ── 카드 틀: 흰 바탕 · 옅은 테두리 · 머리 아래 가는 선 ── */
+:root .hub-dash > .hub-dcard { padding: 22px 24px 24px; border-color: #e1e8eb !important; }
+:root .hub-dash > .hub-dcard:hover { border-color: #cfdade !important; }
+.hub-dash .hub-dcard-head { flex-wrap: nowrap; gap: 10px; min-height: 32px; margin: 0 -24px 18px; padding: 0 24px 16px; border-bottom: 1px solid #edf1f3; }
+.hub-dash .hub-dicon { width: 30px; height: 30px; }
+:root .hub-dash .hub-dcard-head h2 { flex: 1 1 auto; font-size: 16.5px !important; line-height: 1.3; }
+.hub-dcount { display: inline-block; margin-left: 4px; color: #7f939d; font: 600 13px/1 var(--f-sans); letter-spacing: 0; vertical-align: 1px; font-variant-numeric: tabular-nums; }
+.hub-dash .hub-dcard-more { height: 30px; padding: 0 11px; font-size: 12.5px; color: #4a5d66; }
+.hub-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.hub-dash .hub-dempty { padding: 22px 8px; }
+.hub-dash .hub-dempty-ic { width: 40px; height: 40px; border-radius: var(--ws-radius-sm, 8px); }
+
+/* ── 공지(시간대 색 바탕 그대로): 칸마다 상자 대신 가는 줄로 나눈 목록 ── */
+.hub-dash .hub-dcard-notice .hub-dcard-head { border-bottom-color: rgba(255, 255, 255, .14); }
+.hub-dash .hub-dcard-notice .hub-dcount { color: rgba(255, 255, 255, .62); }
+.hub-dash .hub-notices { gap: 0; }
+:root .hub-dash .hub-dcard-notice .hub-notices li { padding: 16px 0; border-radius: 0 !important; background: none !important; border-top: 1px solid rgba(255, 255, 255, .12); }
+:root .hub-dash .hub-dcard-notice .hub-notices li:first-child { padding-top: 2px; border-top: 0; }
+:root .hub-dash .hub-dcard-notice .hub-notices li:last-child { padding-bottom: 4px; }
+:root .hub-dash .hub-dcard-notice .hub-notices li.is-pinned { margin: 0 -12px; padding: 14px 12px; border-radius: var(--ws-radius-sm, 8px) !important; background: rgba(255, 255, 255, .09) !important; border-top-color: transparent; }
+:root .hub-dash .hub-dcard-notice .hub-notices li.is-pinned + li { border-top-color: transparent; }
+.hub-dash .hub-notice-top { gap: 6px 10px; margin-bottom: 6px; }
+.hub-dash .hub-notice-top b { font-size: 15.5px; letter-spacing: -.01em; }
+.hub-dash .hub-notices p { font-size: 14.5px; line-height: 1.7; }
+.hub-dash .hub-dcard-notice .hub-notices p { color: rgba(255, 255, 255, .9); }
+.hub-dash .hub-due { margin-left: auto; }
+.hub-dash .hub-notice-tools { margin-top: 12px; }
+.hub-dash .hub-notice-foot { margin-top: 12px; }
+.hub-dash .hub-notice-form { margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .12); }
+
+/* ── 다가오는 일정: 날짜 칸 + 제목 · 시간, 줄 사이 가는 선 ── */
+.hub-dash .hub-events { gap: 0; }
+.hub-dash .hub-events li { grid-template-columns: 52px minmax(0, 1fr); gap: 14px; padding: 11px 0; border-radius: 0; border-top: 1px solid #edf1f3; }
+.hub-dash .hub-events li:first-child { padding-top: 0; border-top: 0; }
+.hub-dash .hub-events li.is-today { margin: 0 -10px; padding: 10px; border-radius: var(--ws-radius-sm, 8px); border-top-color: transparent; background: color-mix(in srgb, var(--dc) 7%, #fff); }
+.hub-dash .hub-events li.is-today:first-child { margin-top: -4px; }
+.hub-dash .hub-events li.is-today + li { border-top-color: transparent; }
+.hub-dash .hub-datetile { width: 52px; height: 52px; background: #f3f6f8; }
+.hub-dash .is-today .hub-datetile { background: var(--dc); }
+.hub-dash .hub-datetile b { margin-bottom: 5px; font-size: 15px; }
+.hub-dash .hub-datetile i { font-size: 10.5px; }
+.hub-dash .hub-event-text > b { font-size: 14.5px; }
+.hub-dash .hub-event-text > small { margin-top: 4px; font-size: 12.5px; }
+
+/* ── 오늘 키친 듀티: 식사 × 준비 · 클린업 작은 표 ── */
+.hub-duty { width: 100%; border-collapse: collapse; font-size: 14px; }
+.hub-duty th, .hub-duty td { padding: 10px 8px; vertical-align: top; text-align: left; border-top: 1px solid #edf1f3; }
+.hub-duty thead th { padding: 0 8px 8px; border-top: 0; color: #7f939d; font: 700 12px/1.3 var(--f-body); letter-spacing: .02em; }
+.hub-duty thead th.is-prep { color: #137352; }
+.hub-duty thead th.is-clean { color: #2459a8; }
+.hub-duty th:first-child { width: 1%; padding-left: 0; padding-right: 14px; white-space: nowrap; }
+.hub-duty td, .hub-duty thead th:not(:first-child) { width: 49%; }
+.hub-duty td:last-child, .hub-duty thead th:last-child { padding-right: 0; }
+.hub-duty tbody th .hub-meal { display: inline-flex; padding: 3px 8px; border-radius: 6px; font: 700 12px/1.4 var(--f-body); letter-spacing: 0; background: #fdf1e1; color: #a85f10; }
+.hub-duty tbody th .hub-meal-am { background: #fff5d1; color: #8a6a00; }
+.hub-duty tbody th .hub-meal-dinner { background: #efedfb; color: #5a4cc0; }
+.hub-duty-name { display: block; color: var(--text); font: 700 14.5px/1.55 var(--f-body); overflow-wrap: anywhere; }
+.hub-duty-none { color: #b3c2c9; font-weight: 600; }
+
+/* ── 오늘 차량 운행: 줄 두 개(픽업 · 드롭오프) ── */
+.hub-dash .hub-runs { gap: 0; grid-template-columns: minmax(0, 1fr); }
+.hub-dash .hub-runs li, .hub-dash .hub-dcard-compact .hub-runs li { padding: 12px 0; border-radius: 0; background: none; border-top: 1px solid #edf1f3; }
+.hub-dash .hub-runs li:first-child { padding-top: 0; border-top: 0; }
+.hub-dash .hub-runs li:hover { background: none; box-shadow: none; }
+.hub-dash .hub-run-label { color: #4a5d66; font: 600 14px/1.4 var(--f-body); }
+.hub-dash .hub-runs .hub-chip { color: var(--text); font: 700 15px/1.4 var(--f-body); }
+
+/* ── 최근 업데이트된 교회: 한 단 목록 ── */
+.hub-dash .hub-dcard-churches .hub-churches { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.hub-dash .hub-church-btn { margin: 0 -10px; width: calc(100% + 20px); padding: 10px; }
+.hub-dash .hub-church-btn + .hub-church-detail + .hub-church-btn, .hub-dash .hub-church-detail.is-open + .hub-church-btn { margin-top: 2px; }
+.hub-dash .hub-avatar { width: 34px; height: 34px; border-radius: var(--ws-radius-sm, 8px); font-size: 14px; }
+.hub-dash .hub-church-text b { font-size: 14.5px; }
+.hub-dash .hub-church-text small { font-size: 12.5px; }
+.hub-dash .hub-church-detail { max-width: none; }
+
+/* ── 기도제목: 흰 칸 + 같은 테두리, 넓은 화면은 세 단 ── */
+.hub-dash .hub-prayers { column-width: 300px; column-gap: 16px; }
+.hub-dash .hub-prayer-item { margin-bottom: 16px; border: 1px solid #e6ecef; background: #fff; }
+.hub-dash .hub-prayer-item[open] { background: #fff; border-color: #dfe6ea; }
+.hub-dash .hub-prayer-item > summary { padding: 14px 16px; }
+.hub-dash .hub-prayer-item > summary::after { border-color: #9aaeb8; }
+.hub-dash .hub-prayer-title { font-size: 14.5px; }
+.hub-dash .hub-prayer-count { background: #fbe9ef; color: #b8416a; }
+.hub-dash .hub-prayer-body { padding: 0 16px 16px; }
+.hub-dash .hub-prayer-text { font-size: 14px; line-height: 1.7; color: #33474f; }
+.hub-dash .hub-prayer-form { margin-top: 4px; }
+@media (min-width: 1280px) { .hub-dash > .hub-dcard-prayer .hub-prayers { column-count: 3; column-width: auto; } }
+
+/* ── 첫 화면 바깥 여백: 배너와 카드 사이를 카드 간격과 맞춘다 ── */
+.hub-wrap .hub-sky { margin-bottom: 20px; }
+@media (max-width: 1279px) { .hub-wrap .hub-sky { margin-bottom: 16px; } }
+@media (max-width: 767px) {
+  .hub-wrap .hub-sky { margin-bottom: 12px; }
+  :root .hub-dash > .hub-dcard { padding: 18px 18px 20px; }
+  .hub-dash .hub-dcard-head { margin: 0 -18px 16px; padding: 0 18px 14px; }
+}

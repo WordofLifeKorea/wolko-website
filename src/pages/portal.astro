@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/hub.css?v=98">
+  <link rel="stylesheet" href="/hub.css?v=99">
   <link rel="stylesheet" href="/hub-sky.css?v=15">
   <script src="/hub-sky.js?v=6" defer></script>
   <link rel="stylesheet" href="/wolko-datepicker.css?v=6">
@@ -54,6 +54,8 @@
 <link rel="stylesheet" href="/phone-input.css?v=5">
 <script is:inline src="/phone-input.js?v=3" defer></script>
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
+  <!-- 첫 화면 카드 배치 · 모양(2026-12 재구성) — 위의 모든 스타일 다음에 -->
+  <link rel="stylesheet" href="/portal-home.css?v=1">
 </head>
 <body>
 
@@ -596,8 +598,9 @@
       const n = daysBetween(kstParts(ms).ymd, today);
       return n <= 0 ? t('relToday') : n === 1 ? t('relYesterday') : t('relDaysAgo', n);
     }
-    function dashCard(cls, color, icon, title, bodyHtml, href) {
-      return '<section class="hub-dcard ' + cls + '" style="--dc:' + color + '"><div class="hub-dcard-head"><span class="hub-dicon">' + svgi(icon, 17) + '</span><h2>' + esc(title) + '</h2>'
+    /** 카드 한 장 — count(숫자)를 주면 제목 옆에 작게 개수를 붙인다. 꾸미기 패널의 카드 이름은 숫자 없는 제목(data-wl-card-title) */
+    function dashCard(cls, color, icon, title, bodyHtml, href, count) {
+      return '<section class="hub-dcard ' + cls + '" style="--dc:' + color + '" data-wl-card-title="' + esc(title) + '"><div class="hub-dcard-head"><span class="hub-dicon">' + svgi(icon, 17) + '</span><h2>' + esc(title) + (count ? ' <span class="hub-dcount">' + count + '</span>' : '') + '</h2>'
         + (href ? '<a class="hub-dcard-more" href="' + href + '" aria-label="' + esc(t('dashMoreAria', title)) + '">' + esc(t('dashMore')) + '</a>' : '') + '</div><div class="hub-dbody">' + bodyHtml + '</div></section>';
     }
     function dashEmpty(icon, text, sub) {
@@ -683,7 +686,7 @@
           + (n.canDelete ? '<div class="hub-notice-foot"><span class="hub-notice-aud">' + esc(campusLabel(n.campus)) + '</span><button type="button" class="hub-notice-edit" data-nedit="' + esc(n.id) + '">' + esc(t('noticeEdit')) + '</button></div>' : '')
           + '</li>';
       }).join('') + '</ul>';
-      return dashCard('hub-dcard-notice', '#f0a020', 'bell', t('dashNotices'), body + form);
+      return dashCard('hub-dcard-notice', '#f0a020', 'bell', t('dashNotices'), body + form, '', list && list.length);
     }
     /** 카드 맨 아래에 쭉 깔리는 작은 장면 — 키친: 도마 위에서 당근을 써는 칼 + 김이 나는 냄비, 차량: 나무와 집이 스쳐 지나가는 길 위를 달리는 차.
      *  CSS 애니메이션만 쓰고, 움직임 줄이기 설정이면 멈춘다 */
@@ -899,9 +902,12 @@
       let body;
       if (d.kitchen === null) body = dashEmpty('utensils', t('dashLoadFail'));
       else if (!d.kitchen.length) body = dashEmpty('utensils', t('dashKitchenEmpty'));
-      else body = '<ul class="hub-meals">' + d.kitchen.map(m => '<li><span class="hub-meal hub-meal-' + m.meal + '">' + esc(t(m.meal === 'am' ? 'mealAm' : m.meal === 'lunch' ? 'mealLunch' : 'mealDinner')) + '</span><div class="hub-meal-rows">'
-        + (m.prep.length ? '<div><em class="is-prep">' + esc(t('slotPrep')) + '</em><span class="hub-names">' + chips(m.prep) + '</span></div>' : '')
-        + (m.clean.length ? '<div><em class="is-clean">' + esc(t('slotClean')) + '</em><span class="hub-names">' + chips(m.clean) + '</span></div>' : '') + '</div></li>').join('') + '</ul>';
+      else {   // 식사(아침 · 점심 · 저녁)마다 한 줄, 준비 · 클린업 두 칸 — 한눈에 읽히는 작은 표
+        const who = list => list.length ? list.map(n => '<span class="hub-duty-name">' + esc(n) + '</span>').join('') : '<span class="hub-duty-none" aria-label="' + esc(t('dashUnset')) + '">—</span>';
+        body = '<table class="hub-duty"><thead><tr><th scope="col"><span class="hub-sr">' + esc(t('dashKitchen')) + '</span></th><th scope="col" class="is-prep">' + esc(t('slotPrep')) + '</th><th scope="col" class="is-clean">' + esc(t('slotClean')) + '</th></tr></thead><tbody>'
+          + d.kitchen.map(m => '<tr><th scope="row"><span class="hub-meal hub-meal-' + m.meal + '">' + esc(t(m.meal === 'am' ? 'mealAm' : m.meal === 'lunch' ? 'mealLunch' : 'mealDinner')) + '</span></th>'
+            + '<td>' + who(m.prep) + '</td><td>' + who(m.clean) + '</td></tr>').join('') + '</tbody></table>';
+      }
       return dashCard('hub-dcard-kitchen hub-dcard-compact', '#e8913a', 'utensils', t('dashKitchen'), body + KITCHEN_DECO, '/portal/kitchen');
     }
     function renderCar(d) {
@@ -929,7 +935,7 @@
           + '<span class="hub-event-text"><b>' + esc(e.title) + '' + '</b>'
           + '<small>' + when + (e.location ? '<span class="hub-loc">' + esc(e.location) + '</span>' : '') + (e.cal ? '<span class="hub-loc" style="color:' + esc(e.cal.color) + ';font-weight:700">● ' + esc(hubLang === 'en' ? e.cal.en : e.cal.ko) + '</span>' : '') + '</small></span></li>';
       }).join('') + '</ul>';
-      return dashCard('hub-dcard-events', '#3b8ff0', 'calendar', t('dashEvents'), body, '/portal/schedule');
+      return dashCard('hub-dcard-events', '#3b8ff0', 'calendar', t('dashEvents'), body, '/portal/schedule', d.events && d.events.length);
     }
     /** CRS 12단계 이름 — src/pages/portal/crs/index.astro 의 STEPS / STEPS_KO 와 같은 순서 (카드에서 보기 좋게 줄였다) */
     const CRS_STEPS = {
@@ -1000,7 +1006,7 @@
         body = '<div class="hub-prayers">' + list.map(item).join('') + '</div>'
           ;   // 「기도제목 나누기」 페이지를 뺐으므로 지난 기도제목 보기 링크는 두지 않는다 — 모임 기도제목은 「디보션 · 모임 기록」
       }
-      return dashCard('hub-dcard-prayer', '#d6567a', 'heart', t('dashPrayers'), body + form);   // 이 기도제목만 모아 보는 페이지는 없다 — 디보션 · 모임 기록과는 다른 저장소라 링크를 두지 않는다
+      return dashCard('hub-dcard-prayer', '#d6567a', 'heart', t('dashPrayers'), body + form, '', list && list.length);   // 이 기도제목만 모아 보는 페이지는 없다 — 디보션 · 모임 기록과는 다른 저장소라 링크를 두지 않는다
     }
     const churchOpen = new Set();   // 펼친 교회(이름) — 다시 그려도 유지
     function renderChurches(d) {
@@ -1158,7 +1164,7 @@
       const keep = { title: $('noticeTitle')?.value || '', body: $('noticeBody')?.value || '', due: $('noticeDue')?.value || '', open: $('hubDash').querySelector('.hub-notice-form')?.open };
       $('hubSkyBody').innerHTML = renderDashHead(dashData);
       el.dataset.campus = dashData.campus || 'wolko';
-      el.innerHTML = renderNotices(dashData) + renderEvents(dashData) + renderKitchen(dashData) + renderCar(dashData) + renderPrayers(dashData) + renderChurches(dashData);
+      el.innerHTML = renderNotices(dashData) + renderEvents(dashData) + renderKitchen(dashData) + renderCar(dashData) + renderChurches(dashData) + renderPrayers(dashData);   // 배치는 portal-home.css
       setGreeting(dashData.me ? t('dashHello', dashData.me.name) : '');
       if (!bellPanel().hidden) { fillBellPanel(); placeBellPanel(); }
       el.dataset.notice = el.querySelector('.hub-dcard-notice') ? '1' : '0';   // 공지 칸이 없으면(제주에서 내용이 없을 때) 기도제목이 한 줄을 다 쓴다
