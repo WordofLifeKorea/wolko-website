@@ -21,9 +21,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/hub.css?v=100">
+  <link rel="stylesheet" href="/hub.css?v=101">
   <link rel="stylesheet" href="/hub-sky.css?v=15">
-  <script src="/hub-sky.js?v=6" defer></script>
+  <script src="/hub-sky.js?v=7" defer></script>
   <link rel="stylesheet" href="/wolko-datepicker.css?v=6">
   <script src="/wolko-datepicker.js?v=5" defer></script>
   <link rel="stylesheet" href="/portal-remember.css?v=1">
@@ -55,7 +55,7 @@
 <script is:inline src="/phone-input.js?v=3" defer></script>
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
   <!-- 첫 화면 카드 배치 · 모양(2026-12 재구성) — 위의 모든 스타일 다음에 -->
-  <link rel="stylesheet" href="/portal-home.css?v=3">
+  <link rel="stylesheet" href="/portal-home.css?v=4">
 </head>
 <body>
 
@@ -244,7 +244,7 @@
       </header>
       <div class="hub-wrap ph">
         <!-- 맨 위: 오늘의 하늘(날씨 · 해 시각, hub-sky.js) 위에 날짜 · 인사 · 오늘 한눈에 보기 -->
-        <section class="hub-sky ph-hero" id="hubSky" data-kind="none" data-day="1" aria-label="오늘">
+        <section class="hub-sky ph-hero" id="hubSky" data-kind="none" data-day="1">
           <canvas class="hub-sky-canvas" id="hubSkyCanvas" aria-hidden="true"></canvas>
           <div class="hub-sky-art" aria-hidden="true"><i class="sk-sun"></i><i class="sk-moon"></i><i class="sk-fog f1"></i><i class="sk-fog f2"></i><i class="sk-cloud c1"></i><i class="sk-cloud c2"></i><i class="sk-cloud c3"></i><i class="sk-flash"></i></div>
           <div class="hub-sky-content ph-hero-main">
@@ -306,17 +306,13 @@
     // Tabler Icons(v3.56.0, © Paweł Kuna, MIT) 외곽선 아이콘 — 허가서: third_party/tabler-icons/LICENSE
     const ICONS = {
       book: '<path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0"/><path d="M3 6l0 13"/><path d="M12 6l0 13"/><path d="M21 6l0 13"/>',
-      heart: '<path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/>',
       stats: '<path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -6"/><path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -10"/><path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -14"/><path d="M4 20h14"/>',
       clipboard: '<path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><path d="M9 5a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2"/><path d="M9 14l2 2l4 -4"/>',
       users: '<path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"/>',
-      car: '<path d="M5 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15m-6 0v-5"/>',
       landmark: '<path d="M3 21l18 0"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/><path d="M10 5l4 0"/><path d="M12 3l0 5"/><path d="M6 21v-7m-2 2l8 -8l8 8m-2 -2v7"/>',
-      calendar: '<path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12"/><path d="M16 3l0 4"/><path d="M8 3l0 4"/><path d="M4 11l16 0"/><path d="M8 15h2v2h-2l0 -2"/>',
       chart: '<path d="M4 19l16 0"/><path d="M4 15l4 -6l4 2l4 -5l4 4"/>',
       receipt: '<path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2m4 -14h6m-6 4h6m-2 4h2"/>',
       mail: '<path d="M3 7a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-10"/><path d="M3 7l9 6l9 -6"/>',
-      utensils: '<path d="M19 3v12h-5c-.023 -3.681 .184 -7.406 5 -12m0 12v6h-1v-3m-10 -14v17m-3 -17v3a3 3 0 1 0 6 0v-3"/>',
       folder: '<path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2"/>',
       branches: '<path d="M10 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M3 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M17 19a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M6.5 17.5l5.5 -4.5l5.5 4.5"/><path d="M12 7l0 6"/>',
       checklist: '<path d="M11.5 21h-5.5a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v6"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/><path d="M15 19l2 2l4 -4"/>',
@@ -386,17 +382,17 @@
         kicker: 'WOLKO 내부용',
         pageTitle: '이번 주 월코',
         toolsHeading: '도구 바로가기',
-        dashNotices: '이번 주 공지', dashNoticeEmpty: '이번 주 공지가 아직 없어요.', noticeAdd: '공지 올리기', noticeTitlePh: '제목 (선택)', noticeBodyPh: '이번 주에 꼭 알려야 할 내용',
+        dashNoticeEmpty: '이번 주 공지가 아직 없어요.', noticeAdd: '공지 올리기', noticeTitlePh: '제목 (선택)', noticeBodyPh: '이번 주에 꼭 알려야 할 내용',
         noticeOpenTool: function (name) { return name + ' 열기'; }, noticeEdit: '편집', noticeDone: '완료', noticeSave: '저장', noticeCancel: '취소', noticeEdited: '공지를 고쳤어요.', noticeThisWeek: '이번 주', noticeNextWeek: '다음 주', noticePin: '맨 위에 고정', noticePost: '올리기', noticeDelete: '삭제', noticeDeleteConfirm: '이 공지를 지울까요?', noticeNeedBody: '공지 내용을 입력해 주세요.', noticePosted: '공지를 올렸어요.', noticeDeleted: '공지를 지웠어요.', noticePinned: '고정', noticeDue: '마감일 (선택)', noticeDueHint: '날짜를 고르면 D-day가 표시돼요', dueToday: 'D-Day', dueUntil: function (md) { return md + '까지'; },
         dashKitchen: '오늘 키친 듀티', dashKitchenEmpty: '오늘 신청한 사람이 없어요.', mealAm: '아침', mealLunch: '점심', mealDinner: '저녁', slotPrep: '준비', slotClean: '클린업',
-        dashCar: '오늘 차량 운행', dashCarEmpty: '오늘 운행 담당이 정해지지 않았어요.', carPickup: '픽업', carDropoff: '드롭오프',
+        dashCarEmpty: '오늘 운행 담당이 정해지지 않았어요.', carPickup: '픽업', carDropoff: '드롭오프',
         dashEvents: '다가오는 일정', dashEventsEmpty: '앞으로 2주 안에 등록된 일정이 없어요.', dashEventsOff: '캘린더가 아직 연결되지 않았어요.', allDay: '종일',
         dashChurches: '최근 업데이트된 교회', dashChurchesEmpty: '최근 업데이트된 교회가 없어요.', dashChurchesOff: '교회 목록(CRS)이 아직 연결되지 않았어요.', churchUpdated: '업데이트', churchVisited: '방문', churchPastor: '담임', churchPastorTitle: '담임목사', churchDone: '완료한 단계', churchNext: '다음 추천 단계', churchMore: function (n) { return '외 ' + n + '개 더'; }, churchAllDone: '12단계를 모두 마쳤어요', churchNoneYet: '아직 완료한 단계가 없어요', churchProgress: '진행', churchStepsOf: function (n) { return n + ' / 12 단계'; }, churchLastVisit: '마지막 방문', churchNoDetail: '아직 입력된 세부 정보가 없어요.',
         secToday: '오늘', secWeek: '이번 주', secCommunity: '공동체', myTasks: '나의 할 일', myTasksSub: '오늘 맡은 당번과 보고할 일', myTasksEmpty: '오늘 맡은 일이 없어요.', myTasksHint: '키친 · 차량 당번이나 보고할 일이 생기면 여기에 모여요.', taskOpen: '열기',
         kitchenTitle: '키친 듀티', kitchenSub: '식사별 준비 · 클린업', carTitle: '차량 운행', carSub: '오늘 픽업 · 드롭오프', noticesTitle: '공지', noticesSub: '모두가 알아야 할 이번 주 소식', eventsSub: '앞으로 2주', prayersSub: '최근 1주일 동안 나눈 기도제목', churchesSub: 'CRS에서 최근에 바뀐 교회',
         statTasks: '오늘 할 일', statNotices: '이번 주 공지', statEvents: '다가오는 일정', statPrayers: '기도제목',
         dashLoadFail: '불러오지 못했어요.', dashMore: '더 보기', dashMoreAria: function (title) { return title + ' 더 보기'; },
-        dashHello: function (n) { return n + '님, 안녕하세요'; }, campusWolko: '평택', campusJeju: '제주', campusAll: '전체', noticeTo: '대상', campusView: '보기', bellTitle: '알림', bellNone: '새 알림이 없어요', bellLabel: function (n) { return n ? '알림 ' + n + '개' : '알림'; }, wxKind: { clear: '맑음', partly: '구름 조금', cloudy: '흐림', fog: '안개', rain: '비', snow: '눈', storm: '천둥번개' }, wxNight: '맑은 밤', wxTip: { clear: '하늘이 맑아요. 기분 좋은 하루 보내세요', clearNight: '맑은 밤하늘이에요', partly: '구름이 조금 꼈어요', cloudy: '흐린 하루예요', fog: '안개가 꼈어요. 운전 조심하세요', rain: '비가 와요. 우산 챙기세요', snow: '눈이 와요. 길 조심하세요', storm: '천둥 번개가 쳐요. 야외 활동은 조심하세요' }, wxCold: ' · 쌀쌀해요, 따뜻하게 입으세요', wxHot: ' · 무더워요, 물 많이 드세요', wxFeels: '체감', wxHiLo: function (hi, lo) { return '최고 ' + hi + '° / 최저 ' + lo + '°'; }, wxRain: '강수확률', todayKitchen: function (meal, slot) { return '오늘 ' + meal + ' ' + slot + ' 담당이에요'; }, todayCar: function (what) { return '오늘 ' + what + ' 운행 담당이에요'; }, todayGospel: '지난달 복음 통계 보고를 아직 안 했어요', todayGospelGo: '보고하기', todayCampGo: '확인하기', todayNothing: '오늘 맡은 일은 없어요',
+        dashHello: function (n) { return n + '님, 안녕하세요'; }, campusWolko: '평택', campusJeju: '제주', campusAll: '전체', noticeTo: '대상', campusView: '보기', bellTitle: '알림', bellNone: '새 알림이 없어요', bellLabel: function (n) { return n ? '알림 ' + n + '개' : '알림'; }, wxKind: { clear: '맑음', partly: '구름 조금', cloudy: '흐림', fog: '안개', rain: '비', snow: '눈', storm: '천둥번개' }, wxNight: '맑은 밤', wxTip: { clear: '하늘이 맑아요. 기분 좋은 하루 보내세요', clearNight: '맑은 밤하늘이에요', partly: '구름이 조금 꼈어요', cloudy: '흐린 하루예요', fog: '안개가 꼈어요. 운전 조심하세요', rain: '비가 와요. 우산 챙기세요', snow: '눈이 와요. 길 조심하세요', storm: '천둥 번개가 쳐요. 야외 활동은 조심하세요' }, wxCold: ' · 쌀쌀해요, 따뜻하게 입으세요', wxHot: ' · 무더워요, 물 많이 드세요', wxFeels: '체감', wxHiLo: function (hi, lo) { return '최고 ' + hi + '° / 최저 ' + lo + '°'; }, wxRain: '강수확률', todayKitchen: function (meal, slot) { return '오늘 ' + meal + ' ' + slot + ' 담당이에요'; }, todayCar: function (what) { return '오늘 ' + what + ' 운행 담당이에요'; }, todayGospel: '지난달 복음 통계 보고를 아직 안 했어요', todayGospelGo: '보고하기', todayCampGo: '확인하기',
         dashPrayers: '기도제목', dashPrayerEmpty: '아직 나눈 기도제목이 없어요.', dashPrayerWeekEmpty: '최근 1주일 동안 나눈 기도제목이 없어요.', dashPrayerWeekHint: '올린 지 1주일이 지난 기도제목은 첫 화면에서 숨겨져요. 모임 기도제목은 「디보션 · 모임 기록」에 있어요.', dashPrayerHint: '첫 기도제목을 나눠 보세요. 포탈에 로그인한 사람에게만 보여요.', prayerShare: '기도제목 나누기', prayerTitlePh: '제목 (예: 이번 주 캠프를 위해)', prayerPh: '내용 (선택) — 함께 기도해 주었으면 하는 일을 적어 주세요.', prayerNoBody: '제목만 나눈 기도제목이에요.', prayerOrig: '원문', prayerTr: '자동 번역', prayerEdit: '수정', prayerSave: '저장', prayerCancel: '취소', prayerEdited: '기도제목을 고쳤어요.', prayerAnon: '익명으로 올리기', prayerPost: '올리기', prayerPray: '함께 기도해요', prayerMore: function (n) { return n + '개 더 보기'; }, prayerLess: '접기', prayerAnonName: '익명', prayerDelete: '삭제', prayerDeleteConfirm: '이 기도제목을 지울까요?', prayerPosted: '기도제목을 나눴어요.', prayerDeleted: '기도제목을 지웠어요.', prayerNeedText: '기도제목의 제목을 입력해 주세요.', prayerNote: '한글로 쓰면 영어로, 영어로 쓰면 한글로 자동 번역돼요. 언어를 바꾸면 번역으로 보여요. 첫 화면에는 올린 지 1주일이 안 된 기도제목만 보여요.',
         dashTodayChip: '오늘', dashUnset: '미정', dashClosed: '닫힘', dashWeekOf: function (a, b) { return '이번 주 ' + a + ' – ' + b; }, relToday: '오늘', relYesterday: '어제', relDaysAgo: function (n) { return n + '일 전'; }, dashNoticeHint: '관리자가 이번 주에 꼭 필요한 소식을 여기에 올려요.',
         recentBadge: '최근 사용',
@@ -477,17 +473,17 @@
         kicker: 'WOLKO Internal',
         pageTitle: 'This Week at WOLKO',
         toolsHeading: 'Tools',
-        dashNotices: "This week's notices", dashNoticeEmpty: 'No notices for this week yet.', noticeAdd: 'Post a notice', noticeTitlePh: 'Title (optional)', noticeBodyPh: 'What everyone needs to know this week',
+        dashNoticeEmpty: 'No notices for this week yet.', noticeAdd: 'Post a notice', noticeTitlePh: 'Title (optional)', noticeBodyPh: 'What everyone needs to know this week',
         noticeOpenTool: function (name) { return 'Open ' + name; }, noticeEdit: 'Edit', noticeDone: 'Done', noticeSave: 'Save', noticeCancel: 'Cancel', noticeEdited: 'Notice updated.', noticeThisWeek: 'This week', noticeNextWeek: 'Next week', noticePin: 'Pin to top', noticePost: 'Post', noticeDelete: 'Delete', noticeDeleteConfirm: 'Delete this notice?', noticeNeedBody: 'Please enter the notice.', noticePosted: 'Notice posted.', noticeDeleted: 'Notice deleted.', noticePinned: 'Pinned', noticeDue: 'Due date (optional)', noticeDueHint: 'A D-day countdown is shown', dueToday: 'D-Day', dueUntil: function (md) { return 'by ' + md; },
         dashKitchen: "Today's Kitchen Duty", dashKitchenEmpty: 'Nobody has signed up for today.', mealAm: 'Breakfast', mealLunch: 'Lunch', mealDinner: 'Dinner', slotPrep: 'Prep', slotClean: 'Clean-up',
-        dashCar: "Today's Vehicle Runs", dashCarEmpty: 'No driver is set for today.', carPickup: 'Pick-up', carDropoff: 'Drop-off',
-        dashEvents: 'Upcoming Events', dashEventsEmpty: 'No events in the next two weeks.', dashEventsOff: 'The calendar is not connected yet.', allDay: 'All day',
-        dashChurches: 'Recently Updated Churches', dashChurchesEmpty: 'No recently updated churches.', dashChurchesOff: 'The church list (CRS) is not connected yet.', churchUpdated: 'Updated', churchVisited: 'Visited', churchPastor: 'Pastor', churchPastorTitle: 'Senior Pastor', churchDone: 'Completed steps', churchNext: 'Recommended next step', churchMore: function (n) { return '+' + n + ' more'; }, churchAllDone: 'All 12 steps completed', churchNoneYet: 'No steps completed yet', churchProgress: 'Progress', churchStepsOf: function (n) { return n + ' / 12 steps'; }, churchLastVisit: 'Last visit', churchNoDetail: 'No details entered yet.',
+        dashCarEmpty: 'No driver is set for today.', carPickup: 'Pick-up', carDropoff: 'Drop-off',
+        dashEvents: 'Upcoming events', dashEventsEmpty: 'No events in the next two weeks.', dashEventsOff: 'The calendar is not connected yet.', allDay: 'All day',
+        dashChurches: 'Recently updated churches', dashChurchesEmpty: 'No recently updated churches.', dashChurchesOff: 'The church list (CRS) is not connected yet.', churchUpdated: 'Updated', churchVisited: 'Visited', churchPastor: 'Pastor', churchPastorTitle: 'Senior Pastor', churchDone: 'Completed steps', churchNext: 'Recommended next step', churchMore: function (n) { return '+' + n + ' more'; }, churchAllDone: 'All 12 steps completed', churchNoneYet: 'No steps completed yet', churchProgress: 'Progress', churchStepsOf: function (n) { return n + ' / 12 steps'; }, churchLastVisit: 'Last visit', churchNoDetail: 'No details entered yet.',
         secToday: 'Today', secWeek: 'This week', secCommunity: 'Community', myTasks: 'My tasks', myTasksSub: 'Your duties and reports for today', myTasksEmpty: 'Nothing assigned to you today.', myTasksHint: 'Kitchen and vehicle duties and reports you owe show up here.', taskOpen: 'Open',
         kitchenTitle: 'Kitchen duty', kitchenSub: 'Prep and clean-up by meal', carTitle: 'Vehicle runs', carSub: 'Pick-up and drop-off today', noticesTitle: 'Notices', noticesSub: 'What everyone needs to know this week', eventsSub: 'Next two weeks', prayersSub: 'Shared in the past week', churchesSub: 'Recently changed in CRS',
         statTasks: 'Tasks today', statNotices: 'Notices this week', statEvents: 'Upcoming events', statPrayers: 'Prayer requests',
         dashLoadFail: 'Could not load.', dashMore: 'More', dashMoreAria: function (title) { return 'More: ' + title; },
-        dashHello: function (n) { return 'Hello, ' + n; }, campusWolko: 'Pyeongtaek', campusJeju: 'Jeju', campusAll: 'Everyone', noticeTo: 'For', campusView: 'View', bellTitle: 'Notifications', bellNone: 'No new notifications', bellLabel: function (n) { return n ? n + ' notification' + (n === 1 ? '' : 's') : 'Notifications'; }, wxKind: { clear: 'Clear', partly: 'Partly cloudy', cloudy: 'Cloudy', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Thunderstorm' }, wxNight: 'Clear night', wxTip: { clear: 'Clear skies. Have a lovely day', clearNight: 'A clear night sky', partly: 'A few clouds today', cloudy: 'A cloudy day', fog: 'Foggy. Drive carefully', rain: "It's raining. Take an umbrella", snow: "It's snowing. Watch your step", storm: 'Thunderstorms. Be careful outdoors' }, wxCold: ' · Chilly, dress warmly', wxHot: ' · Hot, drink plenty of water', wxFeels: 'Feels', wxHiLo: function (hi, lo) { return 'High ' + hi + '° / Low ' + lo + '°'; }, wxRain: 'Rain', todayKitchen: function (meal, slot) { return "You're on " + meal + ' ' + slot + ' today'; }, todayCar: function (what) { return "You're driving the " + what + ' today'; }, todayGospel: "You haven't submitted last month's Gospel report", todayGospelGo: 'Report now', todayCampGo: 'Check', todayNothing: 'Nothing assigned to you today',
+        dashHello: function (n) { return 'Hello, ' + n; }, campusWolko: 'Pyeongtaek', campusJeju: 'Jeju', campusAll: 'Everyone', noticeTo: 'For', campusView: 'View', bellTitle: 'Notifications', bellNone: 'No new notifications', bellLabel: function (n) { return n ? n + ' notification' + (n === 1 ? '' : 's') : 'Notifications'; }, wxKind: { clear: 'Clear', partly: 'Partly cloudy', cloudy: 'Cloudy', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Thunderstorm' }, wxNight: 'Clear night', wxTip: { clear: 'Clear skies. Have a lovely day', clearNight: 'A clear night sky', partly: 'A few clouds today', cloudy: 'A cloudy day', fog: 'Foggy. Drive carefully', rain: "It's raining. Take an umbrella", snow: "It's snowing. Watch your step", storm: 'Thunderstorms. Be careful outdoors' }, wxCold: ' · Chilly, dress warmly', wxHot: ' · Hot, drink plenty of water', wxFeels: 'Feels', wxHiLo: function (hi, lo) { return 'High ' + hi + '° / Low ' + lo + '°'; }, wxRain: 'Rain', todayKitchen: function (meal, slot) { return "You're on " + meal + ' ' + slot + ' today'; }, todayCar: function (what) { return "You're driving the " + what + ' today'; }, todayGospel: "You haven't submitted last month's Gospel report", todayGospelGo: 'Report now', todayCampGo: 'Check',
         dashPrayers: 'Prayer requests', dashPrayerEmpty: 'No prayer requests shared yet.', dashPrayerWeekEmpty: 'No prayer requests shared in the past week.', dashPrayerWeekHint: 'Requests older than a week are hidden here. Meeting prayer requests are in Devotions & Notes.', dashPrayerHint: 'Share the first one. Only people signed in to the portal can see them.', prayerShare: 'Share a prayer request', prayerTitlePh: 'Title (e.g. For this week’s camp)', prayerPh: 'Details (optional) — what would you like us to pray for?', prayerNoBody: 'Shared as a title only.', prayerOrig: 'Original', prayerTr: 'Auto-translated', prayerEdit: 'Edit', prayerSave: 'Save', prayerCancel: 'Cancel', prayerEdited: 'Prayer request updated.', prayerAnon: 'Post anonymously', prayerPost: 'Post', prayerPray: 'Praying together', prayerMore: function (n) { return 'Show ' + n + ' more'; }, prayerLess: 'Show less', prayerAnonName: 'Anonymous', prayerDelete: 'Delete', prayerDeleteConfirm: 'Delete this prayer request?', prayerPosted: 'Prayer request shared.', prayerDeleted: 'Prayer request deleted.', prayerNeedText: 'Please enter a title for your request.', prayerNote: 'Korean is translated to English and English to Korean automatically; switch the language to read it. This page shows requests from the past week.',
         dashTodayChip: 'Today', dashUnset: 'Not set', dashClosed: 'CLOSED', dashWeekOf: function (a, b) { return 'This week ' + a + ' – ' + b; }, relToday: 'today', relYesterday: 'yesterday', relDaysAgo: function (n) { return n + ' days ago'; }, dashNoticeHint: 'Admins post what everyone needs to know this week.',
         recentBadge: 'Recent',
@@ -593,11 +589,9 @@
     const KST = 'Asia/Seoul';
     // Tabler Icons(v3.56.0, © Paweł Kuna, MIT) 외곽선 아이콘 — 허가서: third_party/tabler-icons/LICENSE
     const DI = {
-      bell: '<path d="M10 5a2 2 0 1 1 4 0a7 7 0 0 1 4 6v3a4 4 0 0 0 2 3h-16a4 4 0 0 0 2 -3v-3a7 7 0 0 1 4 -6"/><path d="M9 17v1a3 3 0 0 0 6 0v-1"/>',
       calendar: '<path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12"/><path d="M16 3v4"/><path d="M8 3v4"/><path d="M4 11h16"/>',
       utensils: '<path d="M19 3v12h-5c-.023 -3.681 .184 -7.406 5 -12m0 12v6h-1v-3m-10 -14v17m-3 -17v3a3 3 0 1 0 6 0v-3"/>',
       car: '<path d="M5 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M15 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15m-6 0v-5"/>',
-      church: '<path d="M3 21l18 0"/><path d="M10 21v-4a2 2 0 0 1 4 0v4"/><path d="M10 5l4 0"/><path d="M12 3l0 5"/><path d="M6 21v-7m-2 2l8 -8l8 8m-2 -2v7"/>',
       pin: '<path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4"/><path d="M9 15l-4.5 4.5"/><path d="M14.5 4l5.5 5.5"/>',
       heart: '<path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/>',
     };
@@ -622,7 +616,7 @@
     /** 카드 한 장 — key 는 화면 꾸미기의 저장 이름(data-wl-card), count(숫자)를 주면 제목 옆에 작게 개수를 붙인다 */
     function dashCard(key, title, sub, bodyHtml, href, count) {
       return '<article class="ph-card ph-card--' + key + '" data-wl-card="' + key + '" data-wl-card-title="' + esc(title) + '">'
-        + '<header class="ph-card-head"><div class="ph-card-titles"><h3>' + esc(title) + (count ? '<span class="ph-count">' + count + '</span>' : '') + '</h3>' + (sub ? '<p>' + esc(sub) + '</p>' : '') + '</div>'
+        + '<header class="ph-card-head"><div class="ph-card-titles"><h3>' + esc(title) + (count ? ' <span class="ph-count">' + count + '</span>' : '') + '</h3>' + (sub ? '<p>' + esc(sub) + '</p>' : '') + '</div>'
         + (href ? '<a class="ph-more" href="' + href + '" aria-label="' + esc(t('dashMoreAria', title)) + '">' + esc(t('dashMore')) + '</a>' : '') + '</header>'
         + '<div class="ph-card-body">' + bodyHtml + '</div></article>';
     }
@@ -868,9 +862,9 @@
       const switcher = d.canSwitchCampus ? '<div class="hub-campus-switch" role="group" aria-label="' + esc(t('campusView')) + '">' + ['wolko', 'jeju'].map(c => '<button type="button" data-campus-view="' + c + '" class="' + (d.campus === c ? 'is-on' : '') + '" aria-pressed="' + (d.campus === c) + '">' + esc(campusLabel(c)) + '</button>').join('') + '</div>' : '';
       renderBell(bell);
       // 오늘 한눈에: 내 할 일 · 이번 주 공지 · 다가오는 일정 · 기도제목 — 보이는 카드가 있는 것만
-      const stats = [[t('statTasks'), d.me ? n : null, 'phSecToday'], [t('statNotices'), Array.isArray(d.notices) ? d.notices.length : null, 'phSecWeek'],
-        [t('statEvents'), !(d.hidden || []).includes('events') && Array.isArray(d.events) && (d.campus !== 'jeju' || d.events.length) ? d.events.length : null, 'phSecWeek'],
-        [t('statPrayers'), Array.isArray(d.prayers) ? d.prayers.length : null, 'phSecComm']].filter(x => x[1] != null);
+      const stats = [[t('statTasks'), d.me ? n : null], [t('statNotices'), Array.isArray(d.notices) && !(d.campus === 'jeju' && !d.notices.length && !d.canEditNotices) ? d.notices.length : null],
+        [t('statEvents'), !(d.hidden || []).includes('events') && Array.isArray(d.events) && (d.campus !== 'jeju' || d.events.length) ? d.events.length : null],
+        [t('statPrayers'), Array.isArray(d.prayers) ? d.prayers.length : null]].filter(x => x[1] != null);
       return '<div class="ph-hero-top"><span class="ph-hero-date">' + esc(full) + '</span>' + switcher + '</div>'
         + (stats.length ? '<dl class="ph-stats">' + stats.map(x => '<div><dt>' + esc(x[0]) + '</dt><dd>' + x[1] + '</dd></div>').join('') + '</dl>' : '');
     }

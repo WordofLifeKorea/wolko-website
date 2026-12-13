@@ -639,30 +639,7 @@ body.hub-modal-open { overflow: hidden; }
   .hub-lang-btn { padding: 5px 6px; }
 }
 
-/* ── 첫 화면 대시보드 ── */
-.hub-dash { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin: 0 0 40px; }
-.hub-dash:empty { display: none; }
-.hub-dash-date { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: -10px 0 2px; color: var(--mid); font-size: 14px; }
-.hub-dash-date b { color: var(--text); font-weight: 800; }
-.hub-dash-date-ic { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; border-radius: var(--ws-radius-sm, 8px); background: #e6f1f6; color: var(--blue-lt); }
-.hub-dcard { --dc: var(--blue-lt); grid-column: span 4; min-width: 0; min-height: 188px; display: flex; flex-direction: column; padding: 24px; border: 1px solid rgba(16,42,56,.06); border-radius: var(--ws-radius-sm, 8px); background: var(--card); box-shadow: none; transition: box-shadow .2s ease, transform .2s ease; }
-.hub-dcard:hover { box-shadow: none; }
-.hub-dcard-notice { grid-column: span 8; }
-.hub-dcard-wide { grid-column: 1 / -1; }
-.hub-dcard-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 32px; margin-bottom: 16px; }   /* 좁은 카드에서는 '더 보기'가 제목을 쪼개지 않고 다음 줄 오른쪽으로 내려간다 */
-.hub-dcard-head h2 { margin: 0; flex: 1 1 6em; min-width: 0; word-break: keep-all; overflow-wrap: break-word; font: 700 16px/1.3 var(--f-body); letter-spacing: -.02em; color: #5b7380; }
-.hub-dicon { flex: 0 0 auto; display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: var(--ws-radius-sm, 8px); background: color-mix(in srgb, var(--dc) 14%, #fff); color: var(--dc); }
-/* 카드 머리의 '더 보기' — 화살표 대신 글자, 눌리는 곳임을 얇은 테두리 상자로 보인다(옆 아이콘 칸과 같은 32px 높이) */
-.hub-dcard-more { flex-shrink: 0; margin-left: auto; display: inline-flex; box-sizing: border-box; height: 32px; padding: 0 12px; align-items: center; justify-content: center; border: 1px solid #d7e2e8; border-radius: var(--ws-radius-sm, 8px); background: #fff; color: var(--mid); font: 600 13px/1 var(--f-body); white-space: nowrap; text-decoration: none; transition: background .15s, color .15s, border-color .15s; }
-.hub-dcard-more:hover { background: color-mix(in srgb, var(--dc) 10%, #fff); border-color: color-mix(in srgb, var(--dc) 40%, #fff); color: var(--dc); }
-.hub-dbody { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.hub-dbody > ul { margin: 0; padding: 0; list-style: none; }
 
-/* 비어 있을 때 */
-.hub-dempty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 18px 8px; text-align: center; }
-.hub-dempty-ic { display: inline-flex; width: 46px; height: 46px; align-items: center; justify-content: center; border-radius: 50%; background: color-mix(in srgb, var(--dc) 10%, #fff); color: color-mix(in srgb, var(--dc) 70%, #fff); }
-.hub-dempty p { margin: 4px 0 0; color: var(--text); font: 700 14px/1.5 var(--f-body); }
-.hub-dempty small { color: var(--mid); font-size: 13px; line-height: 1.5; }
 
 /* 칩 */
 .hub-chip { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: var(--ws-radius-sm, 8px); background: #eef4f7; color: var(--text); font: 700 13px/1.4 var(--f-body); }
@@ -738,13 +715,6 @@ body.hub-modal-open { overflow: hidden; }
 .hub-church-text small { display: block; margin-top: 1px; color: var(--mid); font-size: 13px; }
 
 .hub-section-title { margin: 0 0 14px; font: 800 13px/1 var(--f-body); letter-spacing: .12em; text-transform: uppercase; color: var(--mid); }
-@media (max-width: 1279px) {
-  .hub-dcard { grid-column: span 6; }
-  .hub-dcard-notice, .hub-dcard-events, .hub-dcard-prayer, .hub-dcard-churches { grid-column: 1 / -1; }
-  .hub-dcard-notice { order: 1; } .hub-dcard-kitchen { order: 2; } .hub-dcard-car { order: 3; } .hub-dcard-events { order: 4; } .hub-dcard-prayer { order: 5; } .hub-dcard-churches { order: 6; }
-}
-@media (max-width: 640px) { .hub-dash { gap: 12px; } .hub-dcard, .hub-dcard-notice, .hub-dcard-events, .hub-dcard-prayer, .hub-dcard-churches { grid-column: 1 / -1; min-height: 0; padding: 20px; border-radius: var(--ws-radius-sm, 8px); } }
-@media (prefers-reduced-motion: reduce) { .hub-dcard { transition: none; } }
 
 /* 교회 행에 마우스를 올리거나 포커스하면 세부 카드가 뜬다 */
 .hub-churches li { position: relative; outline: none; cursor: default; }
@@ -763,40 +733,11 @@ body.hub-modal-open { overflow: hidden; }
 .hub-church-pop dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { .hub-church-pop { transition: none; } }
 
-/* 키친 듀티 · 차량 운행은 내용이 적으니 작게 — 데스크톱에서는 일정 카드를 오른쪽에 길게 두고, 교회는 아래 한 줄로 넓게 */
-.hub-dcard-compact { min-height: 0; }
-.hub-dcard-compact .hub-dcard-head { margin-bottom: 12px; }
-.hub-dcard-compact .hub-dempty { padding: 4px 4px 2px; gap: 4px; }
-.hub-dcard-compact .hub-dempty-ic { width: 34px; height: 34px; }
-.hub-dcard-compact .hub-dempty p { margin-top: 2px; font-size: 14px; }
-.hub-dcard-compact .hub-meals { gap: 10px; }
-.hub-dcard-compact .hub-runs { gap: 8px; }
-.hub-dcard-compact .hub-runs li { padding: 8px 10px; }
-.hub-dcard-churches .hub-churches { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 14px; }
 
-/* ── 정돈된 카드: 대시보드와 도구 카드를 같은 모양(둥근 24px · 같은 안쪽 여백 · 같은 간격)으로 ── */
-/* 이번 주 공지는 화면에서 가장 먼저 읽히도록 브랜드 색 카드로 */
-.hub-dcard-notice { --dc: #fff; border-color: transparent; background: linear-gradient(160deg, #0b86b4 0%, #005a78 100%); box-shadow: none; }
-.hub-dcard-notice:hover { box-shadow: none; }
-.hub-dcard-notice .hub-dcard-head h2 { color: rgba(255,255,255,.88); }
-.hub-dcard-notice .hub-dicon { background: rgba(255,255,255,.18); color: #fff; }
-.hub-dcard-notice .hub-dempty-ic { background: rgba(255,255,255,.16); color: #fff; }
-.hub-dcard-notice .hub-dempty p { color: #fff; }
-.hub-dcard-notice .hub-dempty small { color: rgba(255,255,255,.78); }
-.hub-dcard-notice .hub-notices li { background: rgba(255,255,255,.14); }
-.hub-dcard-notice .hub-notices li.is-pinned { background: rgba(255,255,255,.26); }
-.hub-dcard-notice .hub-notices p, .hub-dcard-notice .hub-notice-top b { color: #fff; }
-.hub-dcard-notice .hub-notice-del { background: rgba(255,255,255,.18); color: #fff; }
-.hub-dcard-notice .hub-notice-del:hover { background: rgba(255,255,255,.3); }
-.hub-dcard-notice .hub-notice-form summary { background: rgba(255,255,255,.18); color: #fff; }
-.hub-dcard-notice .hub-notice-form[open] summary { background: #fff; color: #005a78; }
-.hub-dcard-notice .hub-notice-form input:focus, .hub-dcard-notice .hub-notice-form textarea:focus, .hub-dcard-notice .hub-notice-form select:focus { outline-color: rgba(255,255,255,.55); border-color: #fff; }
-.hub-dcard-notice .hub-notice-opts label { color: rgba(255,255,255,.88); }
 /* 공지 속 포탈 도구 바로가기 (「복음 통계 열기 →」) — 공지판의 색 바탕 위 반투명 흰 칸, 사방 같은 얇은 테두리 */
 .hub-notice-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .hub-notice-tool { display: inline-flex; align-items: center; min-height: 30px; padding: 5px 11px; border: 1px solid rgba(255,255,255,.42); border-radius: var(--ws-radius-sm, 8px); background: rgba(255,255,255,.16); color: #fff; font: 700 12.5px/1.2 var(--f-body); text-decoration: none; word-break: keep-all; }
 .hub-notice-tool:hover, .hub-notice-tool:focus-visible { background: rgba(255,255,255,.3); }
-.hub-dcard-notice .hub-notice-opts button { background: #fff; color: #005a78; }
 
 /* 도구 바로가기 — 제목 위계를 분명히, 카드는 대시보드와 같은 모양, 마지막 줄 빈칸은 남은 카드가 채움 */
 .hub-section-title { margin: 0 0 18px; font: 800 16.5px/1.2 var(--f-body); letter-spacing: -.03em; text-transform: none; color: #102936; }
@@ -858,18 +799,9 @@ body.hub-modal-open { overflow: hidden; }
 .hub-due.is-soon b { background: #c42a36; }
 .hub-due.is-over b { background: #8a9aa3; }
 .hub-notices p .hub-link { color: var(--blue-lt); text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
-.hub-dcard-notice .hub-due { background: rgba(255,255,255,.16); color: rgba(255,255,255,.92); }
-.hub-dcard-notice .hub-due b { background: #fff; color: #005a78; }
-.hub-dcard-notice .hub-due.is-soon b { background: #ffd08a; color: #5b2b00; }
-.hub-dcard-notice .hub-due.is-over b { background: rgba(255,255,255,.55); color: #123; }
-.hub-dcard-notice .hub-notices p .hub-link { color: #fff; }
 .hub-notice-form .hub-notice-due { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; color: var(--mid); font-size: 13px; }
-.hub-dcard-notice .hub-notice-due { color: rgba(255,255,255,.88); }
 .hub-notice-form .hub-notice-due input[type="text"] { width: 160px; margin: 0; cursor: pointer; }
 
-/* ── 아이콘 정리: 카드 머리의 아이콘 하나만 남기고, 비어 있을 때 나오던 큰 동그라미 아이콘은 뺀다 ── */
-.hub-dempty-ic { display: none; }
-.hub-dempty { padding-top: 10px; }
 
 /* ── 기도제목 나눔: 제목만 한 줄씩, 누르면 내용이 열린다 ── */
 /* 콜라주처럼 — 높이가 제각각인 카드를 세로로 차곡차곡 쌓아 빈틈 없이 채운다 */
@@ -919,9 +851,6 @@ body.hub-modal-open { overflow: hidden; }
 .hub-prayer-note { margin: 8px 0 0; color: var(--light); font-size: 12px; }
 
 /* ── 첫 화면 맨 위: 날짜 · 도구 찾기 · 내 오늘 ── */
-.hub-dash-top { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
-.hub-dash-top .hub-dash-date { margin: 0; grid-row: auto; }
-@media (min-width: 1280px) { .hub-dash-top { grid-row: 1; } }
 .hub-today-bar { flex: 0 0 100%; display: flex; flex-wrap: wrap; gap: 8px; }
 .hub-today-chip { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: var(--ws-radius-sm, 8px); font: 700 13.5px/1.3 var(--f-body); text-decoration: none; transition: transform .15s, box-shadow .15s; }
 .hub-today-chip:hover { transform: translateY(-1px); box-shadow: none; }
@@ -931,7 +860,7 @@ body.hub-modal-open { overflow: hidden; }
 .hub-today-chip.is-gospel { background: #fde8ee; color: #b3304c; }
 
 /* ── 키친 듀티 · 차량 운행: 한눈에 보이도록 — 식사별 색 블록 + 준비/클린업 색 배지 + 큰 이름 ── */
-.hub-meals, .hub-dcard-compact .hub-meals { gap: 12px; }
+.hub-meals { gap: 12px; }
 .hub-meals li { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 14px 16px 15px; border-radius: var(--ws-radius-sm, 8px); background: #fdf4e6; }
 .hub-meals li:has(.hub-meal-dinner) { background: #f1effc; }
 .hub-meals li:has(.hub-meal-am) { background: #fff8d8; }
@@ -947,7 +876,6 @@ body.hub-modal-open { overflow: hidden; }
 .hub-meal-rows .hub-chip { padding: 6px 14px; border: 1px solid rgba(16, 42, 56, .08); background: #fff; font: 800 15px/1.3 var(--f-body); box-shadow: none; }
 .hub-runs .hub-chip { padding: 6px 14px; font: 800 15px/1.3 var(--f-body); }
 .hub-run-label { color: var(--text); font: 800 14px/1.3 var(--f-body); }
-.hub-dcard-compact .hub-runs li { padding: 11px 12px; }
 
 /* ── 두 번째 정리: 준비/클린업과 이름의 동그라미 박스를 없애고, "라벨 | 이름" 목록으로 — 좁은 카드에서도 이름이 한 줄로 읽힌다 ── */
 .hub-meal-rows { gap: 0; }
@@ -965,15 +893,12 @@ body.hub-modal-open { overflow: hidden; }
 
 /* 데스크톱보다 좁은 화면(태블릿·휴대폰 가로): 키친 듀티·차량 운행 카드를 한 줄 가득 쓰고, 안의 칸들(점심·저녁 / 픽업·드롭오프)을 가로로 나란히 둔다 — 좁은 카드 안에서 이름이 세로로 쪼개지지 않게 */
 @media (max-width: 1279px) {
-  .hub-dcard-kitchen, .hub-dcard-car { grid-column: 1 / -1; }
   .hub-meals { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: stretch; }
   .hub-runs { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 }
 
 /* 첫 화면 맨 위: 이름 인사가 곧 제목, 그 밑에 날짜(아이콘 없이) */
 .hub-greeting { margin: 0 0 10px; color: #102936; font: 800 clamp(24px, 3vw, 32px)/1.25 var(--f-body); letter-spacing: -.03em; min-height: 1.25em; }
-.hub-dash-top .hub-dash-date { gap: 4px 12px; font-size: 15px; }
-.hub-dash-top .hub-dash-date b { font-size: 16px; }
 
 /* ── 좁은 화면(휴대폰): 상단 바 맨 오른쪽에 햄버거 버튼, 누르면 도구 사이드바가 오른쪽에서 밀려 나온다 ── */
 .hub-burger, .hub-drawer-head, .hub-nav-backdrop { display: none; }
@@ -1027,7 +952,6 @@ body.hub-modal-open { overflow: hidden; }
 
 /* ── 최근 업데이트된 교회: 마우스 올리기 대신 버튼을 눌러 아래로 펼치고 접는다 ── */
 .hub-churches { display: grid; gap: 4px 14px; grid-auto-flow: row dense; }
-.hub-dcard-churches .hub-churches { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
 .hub-church-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px; border: 0; border-radius: var(--ws-radius-sm, 8px); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .15s; }
 .hub-church-btn:hover { background: #f5f9fb; }
 .hub-church-btn.is-open { background: #f1edfd; }
@@ -1048,11 +972,6 @@ body.hub-modal-open { overflow: hidden; }
 .hub-notice-edit { padding: 6px 12px; border: 0; border-radius: var(--ws-radius-sm, 8px); background: rgba(16, 42, 56, .08); color: var(--mid); font: 700 12px/1.2 var(--f-body); cursor: pointer; }
 .hub-notice-edit:hover { background: rgba(16, 42, 56, .15); }
 .hub-notice-edit.is-on { background: var(--blue); color: #fff; }
-.hub-dcard-notice .hub-notice-edit { background: rgba(255, 255, 255, .16); color: rgba(255, 255, 255, .9); }
-.hub-dcard-notice .hub-notice-edit:hover { background: rgba(255, 255, 255, .28); }
-.hub-dcard-notice .hub-notice-edit.is-on { background: #fff; color: #005a78; }
-.hub-dcard-notice .hub-notice-del { background: rgba(224, 70, 82, .85); color: #fff; }
-.hub-dcard-notice .hub-notice-del:hover { background: #e04652; }
 
 /* 공지 고치기 */
 .hub-notice-editform { display: grid; gap: 8px; }
@@ -1111,9 +1030,6 @@ body.hub-modal-open { overflow: hidden; }
 
 /* ── 태블릿(641–1279px): 카드를 한 줄 가득 대신 반씩 두 단으로 (2026-11) — 공지·키친 / 차량·일정 / 기도·교회 ── */
 @media (min-width: 641px) and (max-width: 1279px) {
-  .hub-dash .hub-dcard, .hub-dash .hub-dcard-notice, .hub-dash .hub-dcard-events, .hub-dash .hub-dcard-prayer, .hub-dash .hub-dcard-churches,
-  .hub-dash .hub-dcard-kitchen, .hub-dash .hub-dcard-car { grid-column: span 6; }
-  .hub-dash .hub-dcard-wide { grid-column: 1 / -1; }
   .hub-meals, .hub-runs { grid-template-columns: minmax(0, 1fr); }
 }
 

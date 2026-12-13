@@ -23,7 +23,7 @@
 }
 
 /* ── 맨 위 하늘 배너 ── */
-.ph .ph-hero { display: flex; align-items: stretch; min-height: 232px; margin: 0 0 40px; padding: 30px 36px; border-radius: var(--ph-r); box-shadow: 0 24px 48px -32px rgba(0, 40, 70, .55); }
+.ph .ph-hero { display: flex; align-items: stretch; min-height: 232px; margin: 0 0 40px; padding: 30px 36px; border-radius: var(--ph-r); }
 .ph .ph-hero-main { display: flex; flex-direction: column; justify-content: flex-start; flex: 1 1 auto; min-width: 0; }
 .ph .ph-hero-body { display: contents; }
 .ph .ph-hero-top { order: -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 14px; }
@@ -70,6 +70,7 @@
 .ph .ph-card--events { grid-column: span 4; }
 .ph .ph-card--prayers { grid-column: span 8; }
 .ph .ph-card--churches { grid-column: span 4; }
+@media (min-width: 1280px) {
 /* 짝이 빠진 구역(제주: 키친 · 차량 · 일정이 없음)에서는 남은 카드가 넓게 */
 .ph .ph-grid--today:not(:has(> .ph-card--kitchen)) > .ph-card--car { grid-column: span 8; }
 .ph .ph-grid--today:not(:has(> .ph-card--car)) > .ph-card--kitchen { grid-column: span 8; }
@@ -81,6 +82,7 @@
 .ph .ph-grid--week:not(:has(> .ph-card--notices)) > .ph-card--events,
 .ph .ph-grid--comm:not(:has(> .ph-card--churches)) > .ph-card--prayers,
 .ph .ph-grid--comm:not(:has(> .ph-card--prayers)) > .ph-card--churches { grid-column: span 12; }
+}
 
 /* 태블릿(768~1279px): 나의 할 일 · 기도제목 · 교회는 한 줄, 키친 · 차량은 반씩, 공지 · 일정은 7 : 5 */
 @media (max-width: 1279px) {
