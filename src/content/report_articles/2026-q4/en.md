@@ -4,7 +4,7 @@ subtitle: Stories of sharing the gospel and making disciples among Korea's next 
 issue: Good News · Q4 2026 Christmas Issue
 date: 2026-12-31
 published: 2026-12-11
-pdf_url: /reports/2026_4qt_update.pdf?v=2026121108
+pdf_url: /reports/2026_4qt_update.pdf?v=2026121301
 hero: /images/reports/2026-q4/momentum-one-on-one.jpg
 hero_caption: "Momentum, October 31: sitting face to face to share the gospel"
 summary: From October to December, WOLKO went into schools and churches to share the gospel, and raised up the next generation through four weeks of Core Training and Momentum gatherings at two churches. Here is WOLKO's Q4 2026 Christmas issue.
@@ -81,15 +81,31 @@ We invited the volunteers, alumni, and pastors who served with us this year and 
 
 These are the stories of people who heard the gospel and were changed this fall.
 
+<div class="rf-person">
+
+<p class="rf-person-tag">Story 1</p>
+
 ### Ha-yul joins his church family
 
 At the Momentum gathering at Grace Garden Church, Ha-yul heard the gospel and received Jesus. We heard that he then came to worship faithfully for four weeks and registered as a member of the church. When someone registers, the church celebrates with a dinner among friends, and they sent us a photo.
 
 ![A dinner with friends celebrating a new church member](/images/reports/2026-q4/momentum-welcome-dinner.jpg)
 
+</div>
+
+<div class="rf-person">
+
+<p class="rf-person-tag">Story 2</p>
+
 ### A friend who reached out to seven friends
 
 At Paengseong Baptist Church, one student eagerly reached out to seven friends to share the gospel and invite them to church. One of those friends did not receive Jesus, but by God's grace heard the gospel for the first time in 20 years.
+
+</div>
+
+<div class="rf-person">
+
+<p class="rf-person-tag">Story 3</p>
 
 ### Eun-taek's Story: From Not Wanting to Go to Camp to Sharing the Gospel
 
@@ -109,6 +125,12 @@ I went on to serve as a WOLKO intern for a year and a half, sharing the gospel w
 
 </div>
 
+</div>
+
+<div class="rf-person">
+
+<p class="rf-person-tag">Story 4</p>
+
 ### Eun-ah's Story: Not by My Own Effort, but by God's Grace
 
 <p class="rf-byline">Lee Eun-ah</p>
@@ -126,6 +148,8 @@ For me, WOLKO became a major turning point in my faith. Through camp I realized 
 But when camp ended and I went back to everyday life, I found that I was a little different from before. The sin and shortcomings in me that I used to brush off began to show, one by one. Then, as I kept reading and meditating on the Word, I realized one thing. In the end, what I needed to hold on to was not myself, but Jesus.
 
 I am still in the process of getting to know God, and I have much to learn in faith. But I hope to remember the love I have received, to live out the love Jesus showed me, and that through me others will experience God's love too.
+
+</div>
 
 </div>
 
