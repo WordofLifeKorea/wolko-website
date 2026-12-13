@@ -55,7 +55,7 @@
 <script is:inline src="/phone-input.js?v=3" defer></script>
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
   <!-- 첫 화면 카드 배치 · 모양(2026-12 재구성) — 위의 모든 스타일 다음에 -->
-  <link rel="stylesheet" href="/portal-home.css?v=1">
+  <link rel="stylesheet" href="/portal-home.css?v=2">
 </head>
 <body>
 
@@ -903,7 +903,7 @@
       if (d.kitchen === null) body = dashEmpty('utensils', t('dashLoadFail'));
       else if (!d.kitchen.length) body = dashEmpty('utensils', t('dashKitchenEmpty'));
       else {   // 식사(아침 · 점심 · 저녁)마다 한 줄, 준비 · 클린업 두 칸 — 한눈에 읽히는 작은 표
-        const who = list => list.length ? list.map(n => '<span class="hub-duty-name">' + esc(n) + '</span>').join('') : '<span class="hub-duty-none" aria-label="' + esc(t('dashUnset')) + '">—</span>';
+        const who = list => list.length ? list.map(n => '<span class="hub-duty-name">' + esc(n) + '</span>').join('') : '<span class="hub-duty-none"><span aria-hidden="true">—</span><span class="hub-sr">' + esc(t('dashUnset')) + '</span></span>';
         body = '<table class="hub-duty"><thead><tr><th scope="col"><span class="hub-sr">' + esc(t('dashKitchen')) + '</span></th><th scope="col" class="is-prep">' + esc(t('slotPrep')) + '</th><th scope="col" class="is-clean">' + esc(t('slotClean')) + '</th></tr></thead><tbody>'
           + d.kitchen.map(m => '<tr><th scope="row"><span class="hub-meal hub-meal-' + m.meal + '">' + esc(t(m.meal === 'am' ? 'mealAm' : m.meal === 'lunch' ? 'mealLunch' : 'mealDinner')) + '</span></th>'
             + '<td>' + who(m.prep) + '</td><td>' + who(m.clean) + '</td></tr>').join('') + '</tbody></table>';
@@ -1167,7 +1167,6 @@
       el.innerHTML = renderNotices(dashData) + renderEvents(dashData) + renderKitchen(dashData) + renderCar(dashData) + renderChurches(dashData) + renderPrayers(dashData);   // 배치는 portal-home.css
       setGreeting(dashData.me ? t('dashHello', dashData.me.name) : '');
       if (!bellPanel().hidden) { fillBellPanel(); placeBellPanel(); }
-      el.dataset.notice = el.querySelector('.hub-dcard-notice') ? '1' : '0';   // 공지 칸이 없으면(제주에서 내용이 없을 때) 기도제목이 한 줄을 다 쓴다
       renderWx();
       applyCardScene();
       if ($('prayerText')) { $('prayerTitle').value = keepPrayer.title; $('prayerText').value = keepPrayer.text; $('prayerAnon').checked = keepPrayer.anon; if (keepPrayer.open) el.querySelector('.hub-prayer-form').open = true; }

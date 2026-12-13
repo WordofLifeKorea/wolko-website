@@ -1131,7 +1131,6 @@ body.hub-modal-open { overflow: hidden; }
 .hub-notice-aud { margin-right: auto; padding: 3px 10px; border-radius: var(--ws-radius-sm, 8px); background: rgba(255, 255, 255, .2); color: #fff; font: 800 11px/1.3 var(--f-body); }
 .hub-notice-opts select, .hub-notice-editform select { max-width: 100%; }
 .hub-notice-editform .ne-campus { margin-top: 6px; }
-/* 제주: 주방·차량·일정이 없으니 공지와 기도제목을 나란히 (≥1280px) */
 /* 소속별 카드 배치는 portal-home.css 가 맡는다 */
 
 /* 모바일 안전장치 — 포탈 홈도 옆으로 끌려다니지 않게 */
