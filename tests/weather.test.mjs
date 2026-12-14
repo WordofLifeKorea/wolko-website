@@ -74,6 +74,6 @@ test('포탈 첫 화면: 평택 · 제주를 바꾸면 그곳 날씨를 다시 �
   assert.match(src, /fetch\('\/api\/portal\/weather\?campus=' \+ campus/);
   assert.match(src, /loadWeather\(b\.dataset\.campusView === 'jeju' \? 'jeju' : 'wolko'\)/);
   // 하늘 배너는 2026-12 런처 화면에서 빠졌다 — 날씨는 맨 위 날짜 줄에 '평택 맑은 밤 3°' 처럼 그곳 이름과 함께
-  assert.match(src, /hubWeather = w; hubWeatherCampus = campus;\s*renderDash\(\)/);
+  assert.match(src, /hubWeather = w; hubWeatherCampus = campus;\s*(?:if \(window\.WolkoSkyTime\) window\.WolkoSkyTime\.setPlace\(campus\);[^\n]*\s*)?renderDash\(\)/);
   assert.match(src, /campusLabel\(hubWeatherCampus\) \+ ' ' \+ wxLabel\(w\)/);
 });

@@ -63,14 +63,16 @@
   var LOGOS = MENU_LOGOS.concat(HEADER_LOGOS);
   /** 지금 보이는 메뉴 로고가 있으면(컴퓨터) 머리글 로고는 꾸미지 않는다 — 한 화면에 장식 하나 */
   function menuLogoShown() {
-    return MENU_LOGOS.some(function (sel) { var img = document.querySelector(sel + ' img'); return img && img.offsetWidth > 0; });
+    return MENU_LOGOS.some(function (sel) { var img = document.querySelector(sel + ' img'); return img && shown(img); });
   }
+  // 접힌 왼쪽 패널(포탈 첫 화면 「모든 도구」)처럼 폭은 있어도 숨겨진 로고는 보이지 않는 것으로 친다
+  function shown(img) { return img.offsetWidth > 0 && getComputedStyle(img).visibility !== 'hidden'; }
   var hollies = [];
   function placeHolly(item) {
     var img = item.img, s = item.el;
     // 숨겨진 로고(다른 화면 크기용)는 장식도 숨긴다. 머리글 로고는 메뉴 로고가 보이면 숨긴다
     var header = HEADER_LOGOS.some(function (sel) { return item.host.matches(sel); });
-    if (!img.offsetWidth || (header && menuLogoShown())) { s.style.display = 'none'; return; }
+    if (!shown(img) || (header && menuLogoShown())) { s.style.display = 'none'; return; }
     s.style.display = '';
     var size = Math.max(16, Math.min(24, img.offsetHeight * 0.62));
     s.style.width = size + 'px'; s.style.height = Math.round(size * 0.82) + 'px';
