@@ -1,4 +1,5 @@
-/* 업무 진행상황(/portal/work-status) — 월간 캘린더 + 이 달의 할 일 + 큰 업무별 카드. 공용 토큰(wolko-layout.css 의 --wl-*)을 쓴다. */
+/* 업무 진행상황 — 업무관리(/portal/tasks)의 '진행상황' 탭: 월간 캘린더 + 이 달의 할 일 + 큰 업무별 카드. 공용 토큰(wolko-layout.css 의 --wl-*)을 쓴다.
+   탭 안에서만 달라지는 것(배경 · 글꼴 · 여백)은 tasks.css 의 '진행상황 탭' 부분에 있다. */
 .ws-wrap { max-width: var(--wl-page-max, 1280px); margin: 0 auto; padding: var(--wl-page-top, 32px) var(--wl-page-x, 28px) var(--wl-page-bottom, 88px); }
 .ws-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .ws-title { margin: 0; color: var(--wl-ink, #102936); font: 800 26px/1.2 'Noto Sans KR', sans-serif; letter-spacing: -.03em; }

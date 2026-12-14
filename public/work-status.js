@@ -1,22 +1,22 @@
-/* 업무 진행상황(/portal/work-status) — 김환규 선교사의 업무를 월간 캘린더 · 이 달의 할 일 · 큰 업무별 카드로 보여 준다. 보기 전용(원본은 Notion).
+/* 업무 진행상황 — 업무관리(/portal/tasks)의 '진행상황' 탭. 김환규 선교사의 업무를 월간 캘린더 · 이 달의 할 일 · 큰 업무별 카드로 보여 준다. 보기 전용(원본은 Notion).
    API: GET /api/portal/work-status. 캘린더에는 일정(회색) · 할 일(작업일, 파랑) · 마감(빨강) · 쉬는 날을 함께 그린다.
-   볼 수 있는 사람은 functions/lib/portalAccess.js 의 TOOL_VIEWERS 에서 정한다. */
+   볼 수 있는 사람은 functions/lib/portalAccess.js 의 TOOL_VIEWERS['/portal/work-status'] 에서 정한다(옛 주소 /portal/work-status 는 이 탭으로 넘어온다).
+   tasks.js 가 window.WolkoWorkStatus.allowed() 로 탭을 보일지 정하고, 탭을 열 때 open() 을 부른다. 로그인 · 언어 바꾸기는 업무관리 화면이 맡는다. */
 (function () {
   'use strict';
-  var TOKEN_KEY = 'wolko-hub-token';
+  var TOKEN_KEY = 'wolko-hub-token', TOOL = '/portal/work-status';
   var $ = function (id) { return document.getElementById(id); };
   var lang = 'ko';
   try { lang = localStorage.getItem('wolkoCarLang') === 'en' ? 'en' : 'ko'; } catch (e) { /* 기본 한국어 */ }
-  var data = null, pending = null, gen = 0;
+  var data = null, pending = null, gen = 0, opened = false;
   var cursor = '', selectedDay = '';
 
   var T = {
     ko: {
-      pageTitle: '업무 진행상황', loading: '불러오는 중…', loginTitle: '포탈 로그인', loginHelp: 'WOLKO 포탈 계정으로 로그인해 주세요.',
-      email: '이메일', password: '비밀번호', loginBtn: '로그인하고 계속하기', loginFail: '로그인하지 못했습니다.', retry: '다시 불러오기', refresh: '새로고침',
+      pageTitle: '업무 진행상황', loading: '불러오는 중…', retry: '다시 불러오기', refresh: '새로고침',
       today: '오늘', prev: '이전', next: '다음',
       treeTitle: '전체 업무',
-      sub: '김환규 선교사 · 화–금 10:00–16:30', updated: '업데이트', source: '원본: Notion 「WOLKO 업무 관리」 · 이 페이지는 보기 전용입니다',
+      sub: '김환규 선교사 · 화–금 10:00–16:30', updated: '업데이트', source: '원본: Notion 「WOLKO 업무 관리」 · 이 화면은 보기 전용입니다',
       stale: 'Notion 에 잠시 연결되지 않아 마지막으로 읽은 자료를 보여 드립니다.',
       calOff: '캘린더가 연결되지 않아 일정은 보이지 않습니다.', calErr: '캘린더를 읽지 못해 일정은 보이지 않습니다.', offErr: 'Notion 「업무 쉬는 날」을 읽지 못했습니다.',
       monthTitle: function (y, m) { return y + '년 ' + m + '월'; },
@@ -30,16 +30,16 @@
       emptyTree: '아직 업무가 없습니다.', noSub: '세부 업무는 아직 없어요', due: '마감', doneAt: '완료', h: 'h',
       st: { '예정': '예정', '진행 중': '진행 중', '보류': '보류', '완료': '완료' },
       errSetupT: 'Notion 연결을 기다리는 중', errSetup: '포탈에 Notion 토큰(NOTION_TOKEN)이 아직 설정되지 않았습니다. 설정되면 바로 보입니다.',
-      errViewersT: '정해진 분만 볼 수 있는 페이지예요', errViewers: '이 페이지는 김환규 선교사 · Jacob Morse · 사무엘 선교사만 볼 수 있습니다.',
+      errViewersT: '정해진 분만 볼 수 있는 화면이에요', errViewers: '진행상황은 김환규 선교사 · Jacob Morse · 사무엘 선교사만 볼 수 있습니다.',
       errAccessT: 'Notion 데이터베이스에 접근할 수 없습니다', errAccess: 'Notion 「WOLKO 업무 관리」 페이지에 포탈용 통합이 연결되어 있는지 확인해 주세요.',
+      errAuthT: '다시 로그인해 주세요', errAuth: '포탈 로그인이 끝났습니다. 페이지를 다시 열어 로그인해 주세요.',
       errT: '불러오지 못했습니다', err: '잠시 뒤 다시 시도해 주세요.', wd: ['일', '월', '화', '수', '목', '금', '토'],
     },
     en: {
-      pageTitle: 'Work Status', loading: 'Loading…', loginTitle: 'Portal sign-in', loginHelp: 'Sign in with your WOLKO portal account.',
-      email: 'Email', password: 'Password', loginBtn: 'Sign in', loginFail: 'Could not sign in.', retry: 'Try again', refresh: 'Refresh',
+      pageTitle: 'Work Status', loading: 'Loading…', retry: 'Try again', refresh: 'Refresh',
       today: 'Today', prev: 'Prev', next: 'Next',
       treeTitle: 'All work',
-      sub: 'Hwankyu Kim · Tue–Fri 10:00–16:30', updated: 'Updated', source: 'Source: Notion “WOLKO 업무 관리” · this page is view-only',
+      sub: 'Hwankyu Kim · Tue–Fri 10:00–16:30', updated: 'Updated', source: 'Source: Notion “WOLKO 업무 관리” · this view is read-only',
       stale: 'Notion is briefly unreachable, so this shows the last data read.',
       calOff: 'Calendar is not connected, so events are not shown.', calErr: 'Could not read the calendar, so events are not shown.', offErr: 'Could not read the Notion days-off list.',
       monthTitle: function (y, m) { return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m - 1] + ' ' + y; },
@@ -53,8 +53,9 @@
       emptyTree: 'No work yet.', noSub: 'No detailed tasks yet', due: 'Due', doneAt: 'Done', h: 'h',
       st: { '예정': 'Planned', '진행 중': 'In progress', '보류': 'On hold', '완료': 'Done' },
       errSetupT: 'Waiting for Notion', errSetup: 'The portal does not have a Notion token (NOTION_TOKEN) yet. It will show as soon as it is set.',
-      errViewersT: 'This page is for selected people', errViewers: 'Only Hwankyu Kim, Jacob Morse and Samuel Song can see this page.',
+      errViewersT: 'This view is for selected people', errViewers: 'Only Hwankyu Kim, Jacob Morse and Samuel Song can see Work Status.',
       errAccessT: 'Cannot reach the Notion database', errAccess: 'Check that the portal integration is connected to the Notion page “WOLKO 업무 관리”.',
+      errAuthT: 'Please sign in again', errAuth: 'Your portal sign-in has ended. Reopen the page and sign in.',
       errT: 'Could not load', err: 'Please try again in a moment.', wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
     },
   };
@@ -70,33 +71,50 @@
   var mondayOf = function (d) { return addDays(d, -((dow(d) + 6) % 7)); };
   var isMobile = function () { return window.matchMedia('(max-width: 760px)').matches; };
   var WORK_DOW = [2, 3, 4, 5];
+  var token = function () { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } };
+  var shown = function () { var p = $('statusPane'); return !!p && !p.hidden; };
+
+  /** 이 계정이 진행상황을 볼 수 있는지 — /api/hub/me 의 tools · deniedTools(wolko-access.js 와 같은 기준, 같은 저장 값) */
+  var canSee = function (me) {
+    if (!me || typeof me !== 'object') return false;
+    if (Array.isArray(me.deniedTools) && me.deniedTools.indexOf(TOOL) >= 0) return false;
+    return !Array.isArray(me.tools) || me.tools.indexOf(TOOL) >= 0;
+  };
+  function allowed() {
+    var tok = token();
+    if (!tok) return Promise.resolve(false);
+    var key = 'wolko-hub-me:' + tok.slice(-16), cached = null;
+    try { cached = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (e) { cached = null; }
+    return fetch('/api/hub/me', { headers: { Authorization: 'Bearer ' + tok } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (me) {
+        if (!me) return canSee(cached);
+        try { sessionStorage.setItem(key, JSON.stringify(me)); } catch (e) { /* 저장 안 돼도 괜찮다 */ }
+        return canSee(me);
+      })
+      .catch(function () { return canSee(cached); });   // 서버에 못 물으면 저장된 값으로(자료는 서버가 따로 막는다)
+  }
 
   function show(which) {
-    $('loadStatus').hidden = which !== 'loading';
-    $('loginPanel').hidden = which !== 'login';
-    $('errorPanel').hidden = which !== 'error';
-    $('app').hidden = which !== 'app';
+    $('wsLoad').hidden = which !== 'loading';
+    $('wsError').hidden = which !== 'error';
+    $('wsApp').hidden = which !== 'app';
   }
   function applyStatic() {
-    document.documentElement.lang = lang;
-    document.querySelectorAll('[data-t]').forEach(function (el) { var v = t(el.dataset.t); if (typeof v === 'string') el.textContent = v; });
-    document.title = t('pageTitle') + ' — WOLKO';
-    $('langKoBtn').classList.toggle('active', lang === 'ko');
-    $('langEnBtn').classList.toggle('active', lang === 'en');
-    $('prevBtn').textContent = t('prev'); $('nextBtn').textContent = t('next');
+    document.querySelectorAll('#statusPane [data-t]').forEach(function (el) { var v = t(el.dataset.t); if (typeof v === 'string') el.textContent = v; });
   }
 
   /* ── 불러오기: 한 번에 하나만, 오래된 응답은 버린다 ── */
   function load(fresh) {
     if (pending) return pending;
     var my = ++gen;
-    var token = sessionStorage.getItem(TOKEN_KEY);
-    if (!token) { show('login'); return Promise.resolve(); }
-    var mine = pending = fetch('/api/portal/work-status' + (fresh ? '?fresh=1' : ''), { headers: { Authorization: 'Bearer ' + token } })
+    var tok = token();
+    if (!tok) { showError('auth'); return Promise.resolve(); }
+    var mine = pending = fetch('/api/portal/work-status' + (fresh ? '?fresh=1' : ''), { headers: { Authorization: 'Bearer ' + tok } })
       .then(function (res) { return res.json().catch(function () { return {}; }).then(function (body) { return { res: res, body: body }; }); })
       .then(function (r) {
         if (my !== gen) return;
-        if (r.res.status === 401) { sessionStorage.removeItem(TOKEN_KEY); show('login'); return; }
+        if (r.res.status === 401) { showError('auth'); return; }   // 다시 로그인은 업무관리 화면이 맡는다(여기서 다시 부르지 않는다)
         if (!r.res.ok) { showError(r.body.code, r.body.code === 'tool_viewers_only' ? '' : ['HTTP ' + r.res.status, r.body.code, r.body.reason].filter(Boolean).join(' · ')); return; }
         data = r.body;
         if (!cursor) cursor = data.today;
@@ -107,8 +125,9 @@
     return pending;
   }
   function showError(code, reason) {
-    var k = code === 'notion_not_configured' ? 'errSetup' : code === 'notion_access' ? 'errAccess' : code === 'tool_viewers_only' ? 'errViewers' : 'err';
-    $('errorTitle').textContent = t(k + 'T'); $('errorText').textContent = t(k) + (reason ? ' (' + reason + ')' : '');
+    var k = code === 'auth' ? 'errAuth' : code === 'notion_not_configured' ? 'errSetup' : code === 'notion_access' ? 'errAccess' : code === 'tool_viewers_only' ? 'errViewers' : 'err';
+    $('wsErrorTitle').textContent = t(k + 'T'); $('wsErrorText').textContent = t(k) + (reason ? ' (' + reason + ')' : '');
+    $('wsRetry').hidden = code === 'auth' || code === 'tool_viewers_only';
     show('error');
   }
 
@@ -152,19 +171,19 @@
   function render() {
     applyStatic();
     if (!data) return;
-    $('subLine').textContent = t('sub');
-    $('staleNote').hidden = !data.stale; $('staleNote').textContent = data.stale ? t('stale') : '';
+    $('wsSub').textContent = t('sub');
+    $('wsStale').hidden = !data.stale; $('wsStale').textContent = data.stale ? t('stale') : '';
     var leaves = leavesWithPath();
     renderMonth(leaves);
-    $('prevBtn').disabled = !canMove(-1); $('nextBtn').disabled = !canMove(1);
+    $('wsPrev').disabled = !canMove(-1); $('wsNext').disabled = !canMove(1);
     renderTodo(leaves);
-    $('calKey').innerHTML = [['event', 'keyEvent'], ['task', 'keyTask'], ['due', 'keyDue'], ['off', 'keyOff']].map(function (k) { return '<span><i class="ws-sw ws-sw-' + k[0] + '"></i>' + esc(t(k[1])) + '</span>'; }).join('');
+    $('wsKey').innerHTML = [['event', 'keyEvent'], ['task', 'keyTask'], ['due', 'keyDue'], ['off', 'keyOff']].map(function (k) { return '<span><i class="ws-sw ws-sw-' + k[0] + '"></i>' + esc(t(k[1])) + '</span>'; }).join('');
     renderAreas();
     var foot = [t('updated') + ' ' + new Date(data.updatedAt).toLocaleString(lang === 'en' ? 'en-US' : 'ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }), t('source')];
     if (data.calendar === 'off') foot.push(t('calOff'));
     if (data.calendar === 'error') foot.push(t('calErr'));
     if (data.offDaysSource === 'error') foot.push(t('offErr'));
-    $('footLine').textContent = foot.join(' · ');
+    $('wsFoot').textContent = foot.join(' · ');
   }
 
   /** 이번 주 한 줄 요약: 가용 · 계획 · 완료 */
@@ -180,9 +199,9 @@
 
   function renderMonth(leaves) {
     var y = Number(cursor.slice(0, 4)), m = Number(cursor.slice(5, 7)), first = cursor.slice(0, 8) + '01', ym = cursor.slice(0, 7);
-    $('calTitle').textContent = t('monthTitle')(y, m);
+    $('wsCalTitle').textContent = t('monthTitle')(y, m);
     var sum = weekSummary(mondayOf(data.today));
-    $('calSummary').innerHTML = sum.text ? esc(t('thisWeek')) + ' · ' + esc(sum.text) + (sum.over ? ' <b class="ws-over">' + esc(t('overload')) + '</b>' : '') : '';
+    $('wsCalSummary').innerHTML = sum.text ? esc(t('thisWeek')) + ' · ' + esc(sum.text) + (sum.over ? ' <b class="ws-over">' + esc(t('overload')) + '</b>' : '') : '';
     var start = mondayOf(first), cells = '', wdh = '';
     [1, 2, 3, 4, 5, 6, 0].forEach(function (w) { wdh += '<span class="ws-mh' + (WORK_DOW.indexOf(w) < 0 ? ' ws-mh-rest' : '') + '">' + esc(t('wd')[w]) + '</span>'; });
     for (var i = 0; i < 42; i++) {
@@ -198,12 +217,12 @@
         : items.slice(0, maxShow).map(function (x) { return '<span class="ws-mchip ws-chip-' + x.kind + (x.done ? ' ws-chip-done' : '') + '">' + esc(x.text) + '</span>'; }).join('') + (items.length > maxShow ? '<span class="ws-mmore">' + esc(t('more')(items.length - maxShow)) + '</span>' : '');
       cells += '<button type="button" class="' + cls + '" data-day="' + d + '" aria-pressed="' + (d === selectedDay) + '" aria-label="' + esc(md(d) + ' (' + wd(d) + ')' + (off ? ', ' + off : '') + (items.length ? ', ' + items.map(function (x) { return x.text; }).join(', ') : '')) + '"><span class="ws-mnum">' + Number(d.slice(8)) + '</span>' + marks + '</button>';
     }
-    $('calBody').innerHTML = '<div class="ws-month"><div class="ws-mhead">' + wdh + '</div><div class="ws-mgrid">' + cells + '</div></div>';
+    $('wsCalBody').innerHTML = '<div class="ws-month"><div class="ws-mhead">' + wdh + '</div><div class="ws-mgrid">' + cells + '</div></div>';
     renderDayDetail(leaves);
   }
 
   function renderDayDetail(leaves) {
-    var box = $('dayDetail');
+    var box = $('wsDayDetail');
     if (!selectedDay) { box.hidden = true; return; }
     var items = itemsOn(selectedDay, leaves, selectedDay), off = offName(selectedDay);
     halfOf(selectedDay).forEach(function (h) { items.unshift({ kind: 'off', text: t('offHalf')[h] }); });
@@ -223,8 +242,8 @@
     var showOverdue = a <= data.today && data.today <= b;   // 오늘이 든 달에서만 지난 마감을 위에 모은다
     var overdue = showOverdue ? leaves.filter(function (l) { return l.n.due && l.n.due < data.today && l.n.status !== '완료' && pick.indexOf(l) < 0; }) : [];
     var done = pick.filter(function (l) { return l.n.status === '완료'; }).length;
-    $('todoTitle').textContent = title;
-    $('todoCount').textContent = pick.length ? (lang === 'en' ? done + ' / ' + pick.length + ' ' + t('done') : pick.length + '개 중 ' + done + '개 ' + t('done')) : '';
+    $('wsTodoTitle').textContent = title;
+    $('wsTodoCount').textContent = pick.length ? (lang === 'en' ? done + ' / ' + pick.length + ' ' + t('done') : pick.length + '개 중 ' + done + '개 ' + t('done')) : '';
     pick.sort(function (x, y) { return String(x.n.due || x.n.workFrom || '9').localeCompare(String(y.n.due || y.n.workFrom || '9')); });
     var groups = [], byArea = {};
     pick.forEach(function (l) { var key = l.path.join(' · ') || l.area; if (!byArea[key]) { byArea[key] = []; groups.push(key); } byArea[key].push(l); });
@@ -234,7 +253,7 @@
     html += groups.map(function (g) { return '<p class="ws-group">' + esc(g) + '</p><ul class="ws-todos">' + byArea[g].map(row).join('') + '</ul>'; }).join('');
     if (!pick.length && !overdue.length) html = '<p class="ws-empty">' + esc(t('noTodo')) + '</p>';
     if (pick.some(function (l) { return !l.n.workFrom; })) html += '<p class="ws-note">' + esc(t('noDateHint')) + '</p>';
-    $('todoList').innerHTML = html;
+    $('wsTodoList').innerHTML = html;
   }
 
   /** 할 일 한 줄 — 상태 칸 · 이름 · 마감/작업일/시간/경고 (이 달의 할 일과 전체 업무 카드가 같이 쓴다) */
@@ -278,7 +297,7 @@
   }
   function renderAreas() {
     var alerts = alertMap(), tree = data.tree || [];
-    $('areas').innerHTML = tree.map(function (n) { return areaCard(n, alerts); }).join('') || '<p class="ws-empty">' + esc(t('emptyTree')) + '</p>';
+    $('wsAreas').innerHTML = tree.map(function (n) { return areaCard(n, alerts); }).join('') || '<p class="ws-empty">' + esc(t('emptyTree')) + '</p>';
   }
 
   /* ── 이동: 자료가 있는 기간(data.window) 안에서만 ── */
@@ -300,33 +319,26 @@
   }
 
   /* ── 이벤트 ── */
-  $('prevBtn').addEventListener('click', function () { move(-1); });
-  $('nextBtn').addEventListener('click', function () { move(1); });
-  $('todayBtn').addEventListener('click', function () { if (!data) return; cursor = data.today; selectedDay = ''; render(); });
-  $('calBody').addEventListener('click', function (e) {
-    var c = e.target.closest('.ws-mcell'); if (!c) return;
-    selectedDay = selectedDay === c.dataset.day ? '' : c.dataset.day; render();
-  });
-  $('refreshBtn').addEventListener('click', function () { load(true); });
-  $('retryBtn').addEventListener('click', function () { show('loading'); load(true); });
-  function setLang(next) { if (next === lang) return; lang = next; try { localStorage.setItem('wolkoCarLang', lang); } catch (e) { /* 이 화면만 바뀐다 */ } render(); if (!data) applyStatic(); }
-  $('langKoBtn').addEventListener('click', function () { setLang('ko'); });
-  $('langEnBtn').addEventListener('click', function () { setLang('en'); });
-  var rz, wasMobile = isMobile();
-  window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { var now = isMobile(); if (now !== wasMobile) { wasMobile = now; if (data && !$('app').hidden) render(); } }, 150); });
+  function bind() {
+    $('wsPrev').addEventListener('click', function () { move(-1); });
+    $('wsNext').addEventListener('click', function () { move(1); });
+    $('wsToday').addEventListener('click', function () { if (!data) return; cursor = data.today; selectedDay = ''; render(); });
+    $('wsCalBody').addEventListener('click', function (e) {
+      var c = e.target.closest('.ws-mcell'); if (!c) return;
+      selectedDay = selectedDay === c.dataset.day ? '' : c.dataset.day; render();
+    });
+    $('wsRefresh').addEventListener('click', function () { load(true); });
+    $('wsRetry').addEventListener('click', function () { show('loading'); load(true); });
+    var rz, wasMobile = isMobile();
+    window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { var now = isMobile(); if (now !== wasMobile) { wasMobile = now; if (data && shown()) render(); } }, 150); });
+  }
 
-  $('loginForm').addEventListener('submit', async function (event) {
-    event.preventDefault(); $('loginError').textContent = '';
-    try {
-      var res = await fetch('/api/hub/account-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: $('loginEmail').value, password: $('loginPassword').value }) });
-      var body = await res.json().catch(function () { return {}; });
-      if (!res.ok) throw new Error(body.error || t('loginFail'));
-      sessionStorage.setItem(TOKEN_KEY, body.hubToken); $('loginPassword').value = '';
-      gen++; pending = null; data = null; cursor = ''; selectedDay = '';
-      show('loading'); await load(false);
-    } catch (error) { $('loginError').textContent = error.message; }
-  });
+  /** 탭을 열 때 — 처음 한 번은 불러오고, 그 뒤로는 그대로 둔다(새로고침 단추로 새로 읽는다) */
+  function open() {
+    if (!$('statusPane')) return;
+    if (!opened) { opened = true; bind(); applyStatic(); show('loading'); load(false); return; }
+    if (!data && !pending) { show('loading'); load(false); } else if (data) render();   // 앞서 못 불러왔으면(다시 로그인한 뒤 등) 다시 읽는다
+  }
 
-  applyStatic();
-  if (sessionStorage.getItem(TOKEN_KEY)) { show('loading'); load(false); } else { show('login'); }
+  window.WolkoWorkStatus = { allowed: allowed, open: open, canSee: canSee };
 })();

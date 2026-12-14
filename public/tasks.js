@@ -34,7 +34,7 @@
 
   const stage = $('#stage'), world = $('#world'), wires = $('#wires'), nodesLayer = $('#nodes');
   const panel = $('#panel'), panelIn = $('#panelIn'), kanban = $('#kanban'), menu = $('#menu');
-  const outlinePane = $('#outlinePane'), boardPane = $('#boardPane'), schedPane = $('#schedPane');
+  const outlinePane = $('#outlinePane'), boardPane = $('#boardPane'), schedPane = $('#schedPane'), statusPane = $('#statusPane');
 
   // ───────────────── 상태
   let board = null;               // 지금 보는 보드
@@ -1210,6 +1210,7 @@
     if (mode === 'outline') renderOutline(tops && tops[0] ? tops[0].id : undefined);
   }
   document.addEventListener('paste', (e) => {
+    if (mode === 'status') return;
     const t = e.target;
     if (t.closest && t.closest('input, textarea, [contenteditable="true"], [contenteditable="plaintext-only"]')) return;
     if (!board) return;
@@ -1544,6 +1545,7 @@
 
   // ───────────────── 키보드
   document.addEventListener('keydown', (e) => {
+    if (mode === 'status') return;   // 진행상황(보기 전용)에서는 보드 단축키를 쓰지 않는다(보이지 않는 노드가 바뀌지 않게)
     const t = e.target;
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); openSearch(); return; }
@@ -1656,6 +1658,10 @@
     outlinePane.hidden = m !== 'outline';
     boardPane.hidden = m !== 'board';
     schedPane.hidden = m !== 'schedule';
+    statusPane.hidden = m !== 'status';
+    $('#tkApp .app').classList.toggle('is-status', m === 'status');   // 진행상황(Notion 업무)에서는 보드 도구 · 상세 패널을 감춘다(tasks.css)
+    if (m === 'status') { closeMenu(); closeSearch(); if (window.WolkoWorkStatus) window.WolkoWorkStatus.open(); }
+    syncViewParam(m);
     $('#toolbar').classList.toggle('is-lite', m !== 'canvas');
     $('#help').hidden = true;
     $('#banner').hidden = !board.preview || m !== 'canvas';
@@ -1668,6 +1674,28 @@
     }
   }
   document.querySelectorAll('.tabs [data-mode]').forEach((b) => { b.onclick = () => setMode(b.dataset.mode); });
+  // 주소의 ?view=status 는 진행상황 탭(옛 /portal/work-status 가 여기로 넘어온다). 다른 보기로 옮기면 주소에서 뺀다
+  const wantStatus = new URLSearchParams(location.search).get('view') === 'status';
+  function syncViewParam(m) {
+    try {
+      const u = new URL(location.href);
+      if (m === 'status') u.searchParams.set('view', 'status'); else u.searchParams.delete('view');
+      if (u.href !== location.href) history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    } catch (e) { /* 주소는 못 바꿔도 화면은 바뀐다 */ }
+  }
+  // 진행상황 탭은 정해진 분(functions/lib/portalAccess.js 의 TOOL_VIEWERS)에게만 보인다. 자료는 서버(/api/portal/work-status)가 따로 막는다
+  let statusChecked = false;
+  function initStatusTab() {
+    const tab = $('#statusTab');
+    if (!tab || !window.WolkoWorkStatus || statusChecked) return;
+    statusChecked = true;
+    window.WolkoWorkStatus.allowed().then((ok) => {
+      tab.hidden = !ok;
+      if (ok && wantStatus && mode !== 'status') setMode('status');
+      if (!ok && mode === 'status') setMode('canvas');
+      if (!ok && wantStatus) syncViewParam('canvas');
+    }, () => { statusChecked = false; });
+  }
   $('#summaryBtn').onclick = () => { multi.clear(); sel = null; mobileSummary = true; refreshSelectionMarks(); renderPanel(true); };
   $('#addBtn').onclick = () => {
     if (sel && sel.type === 'node' && multi.size < 2) return addChild(sel.id);
@@ -2106,7 +2134,8 @@
       if (window.wolkoCheckPasswordReset) window.wolkoCheckPasswordReset();
       $('#tkLoginPassword').value = '';
       saveError = '';
-      if (store.ready) { hideLogin(); await pull(false); flush(); } else { await initStore(); }
+      statusChecked = false;
+      if (store.ready) { hideLogin(); await pull(false); flush(); initStatusTab(); } else { await initStore(); }
     } catch (err) { $('#tkLoginError').textContent = err.message || L('로그인하지 못했습니다.', 'Could not log in.'); }
     finally { btn.disabled = false; }
   });
@@ -2147,4 +2176,5 @@
   document.documentElement.lang = LANG;   // 레일 · 서랍 메뉴가 이 값을 보고 언어를 맞춘다
   { const ht = document.getElementById('tkHeaderTitle'); if (ht) ht.textContent = L('업무관리', 'Tasks'); }
   initStore();
+  initStatusTab();
 })();
