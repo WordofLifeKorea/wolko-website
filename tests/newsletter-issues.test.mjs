@@ -481,12 +481,46 @@ test('웹뷰 스크립트 · 포탈: 언어 전환은 사이트 토글을 쓰고
   const shell = readFileSync(new URL('../src/pages/newsletter-view.astro', import.meta.url), 'utf8');
   assert.match(shell, /localStorage\.setItem\('wolko-lang', l\)/);
   const page = readFileSync(new URL('../src/pages/portal/mypage/index.astro', import.meta.url), 'utf8');
-  for (const k of ['copyKo', 'copyEn', 'translate', 'lBoth', 'stTr', 'doneBi', 'doneTrFailed', 'trAll', 'trAllLead', 'stTrAll', 'trAllDone']) assert.equal((page.match(new RegExp(`\\b${k}:`, 'g')) || []).length, 2, k + ' 한/영');
+  for (const k of ['copyKo', 'copyEn', 'translate', 'lBoth', 'stTr', 'doneBi', 'doneTrFailed', 'trAll', 'trAllLead', 'stTrAll', 'trAllDone', 'trAllLost']) assert.equal((page.match(new RegExp(`\\b${k}:`, 'g')) || []).length, 2, k + ' 한/영');
   assert.match(page, /action: 'translate'|\{ id, action \}/);
   assert.match(page, /fd\.append\('pdfText'/);
   // 번역 안 된 예전 호를 한 번에 번역하는 단추 — 하나씩 차례로 번역하기를 부른다
   assert.match(page, /data-act="trall"/);
-  assert.match(page, /async function translateAll\(\)[\s\S]*?convertIssue\(ids\[i\], 'translate'\)/);
+  assert.match(page, /async function translateAll\(\)[\s\S]*?convertIssue\(ids\[i\], 'translate', q\)/);
+});
+
+test('번역 안 된 호 모두 번역하기: 한 호의 문제는 건너뛰고, 하루 한도에서 멈추며 그 이유를 보여 준다', async () => {
+  const page = readFileSync(new URL('../src/pages/portal/mypage/index.astro', import.meta.url), 'utf8');
+  const src = page.slice(page.indexOf('async function translateAll()'), page.indexOf('async function copyLink('));
+  const run = async results => {
+    const calls = [], toasts = [];
+    const S = { busy: false, view: 'page', lastResult: 1 };
+    const convertIssue = async (id, action, q) => {
+      calls.push([id, action, q]);
+      const r = results[calls.length - 1];
+      if (r instanceof Error) throw r;
+      return r;
+    };
+    const fn = new Function('S', 'untranslated', 'pageSlug', 'slugQ', 'setBusy', 't', 'toast', 'showPage', 'convertIssue',
+      `${src}; return translateAll;`);
+    const t = (k, ...a) => `${k}(${a.join(',')})`;
+    const all = fn(S, () => ['a', 'b', 'c', 'd'].map(id => ({ id })), () => 'kim', () => '?slug=kim', () => {}, t,
+      (m, e) => toasts.push([m, e]), () => 'shown', convertIssue);
+    const shown = await all();
+    return { calls, toasts, shown };
+  };
+  const http = (status, msg) => Object.assign(new Error(msg), { status });
+  // 404(지운 호)는 건너뛰고 계속, 연결 끊김은 따로 센다
+  let r = await run([{ trStatus: 'ready' }, http(404, '없음'), new TypeError('net'), { trStatus: 'ready' }]);
+  assert.equal(r.calls.length, 4);
+  assert.ok(r.calls.every(c => c[1] === 'translate' && c[2] === '?slug=kim'));
+  assert.equal(r.toasts.at(-1)[0], 'trAllDone(2,1) trAllLost(1)');
+  assert.equal(r.shown, 'shown');
+  // 하루 한도(429)면 멈추고 서버가 준 이유를 함께 보여 준다
+  r = await run([{ trStatus: 'ready' }, http(429, '하루 한도')]);
+  assert.equal(r.calls.length, 2);
+  assert.equal(r.toasts.at(-1)[0], 'trAllDone(1,3) 하루 한도');
+  assert.equal(r.toasts.at(-1)[1], true);
 });
 
 test('번역하는 사이 다시 바꾸면 끝난 번역이 새 글을 덮지 않고, 번역 중에는 다시 바꾸기 · 번역하기를 받지 않는다', async () => {
