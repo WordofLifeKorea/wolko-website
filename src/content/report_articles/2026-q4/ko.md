@@ -4,7 +4,7 @@ subtitle: 한국의 다음 세대에게 복음을 전하고 제자를 세우는 
 issue: 굿 뉴스 · 2026년 4분기 성탄 특집
 date: 2026-12-31
 published: 2026-12-11
-pdf_url: /reports/2026_4qt_update.pdf?v=2026121108
+pdf_url: /reports/2026_4qt_update.pdf?v=2026121302
 hero: /images/reports/2026-q4/momentum-one-on-one.jpg
 hero_caption: 10월 31일 모멘텀, 한 사람과 마주 앉아 복음을 나누는 시간
 summary: 10월부터 12월까지 월코는 학교와 교회로 찾아가 복음을 전하고, 두 교회에서 4주 코어 트레이닝과 모멘텀 집회로 다음 세대를 세웠습니다. 월코의 2026년 4분기 성탄 특집 소식입니다.
@@ -34,6 +34,8 @@ signoff:
 
 10월부터 12월까지, 복음을 들고 찾아간 자리들입니다.
 
+<div class="rf-card">
+
 ### GGCS에서 보낸 하루
 
 <p class="rf-byline">원데이 캠프</p>
@@ -41,6 +43,10 @@ signoff:
 Grace Garden Christian School(은혜의동산기독교학교) 학생들과 하루 캠프를 열었습니다. 찬양과 말씀, 소그룹 시간으로 하루를 함께 보내며 복음을 나눴습니다.
 
 ![원데이 캠프를 마치고 강당에 모인 GGCS 학생들과 스태프](/images/reports/2026-q4/ggcs-one-day-camp.jpg)
+
+</div>
+
+<div class="rf-card">
 
 ### 4주의 훈련, 그리고 모멘텀
 
@@ -51,11 +57,19 @@ Grace Garden Christian School(은혜의동산기독교학교) 학생들과 하�
 ![모멘텀 집회에서 말씀을 전하는 시간](/images/reports/2026-q4/momentum-message.jpg)
 ![모멘텀에서 소그룹으로 둘러앉은 청소년들](/images/reports/2026-q4/momentum-small-group.jpg)
 
+</div>
+
+<div class="rf-card">
+
 ### 한국관광고등학교 바이블클럽
 
 학교에서 바이블클럽을 통해 말씀을 전하고 나누는 시간을 가졌습니다.
 
 ![학생들과 둘러앉아 이야기하는 스태프](/images/reports/2026-q4/bible-club.jpg)
+
+</div>
+
+<div class="rf-card">
 
 ### Indo-Pacific Retreat 컨퍼런스
 
@@ -63,16 +77,26 @@ Grace Garden Christian School(은혜의동산기독교학교) 학생들과 하�
 
 Indo-Pacific 지역 16개 나라의 동역자가 한자리에 모여, 각 나라에서 일하시는 하나님을 함께 보았습니다.
 
+</div>
+
+<div class="rf-card">
+
 ### 감사의 밤
 
 한 해 동안 함께한 봉사자, 졸업생, 목사님들을 모시고 감사를 나눴습니다.
 
 ![감사의 밤에 모인 봉사자, 졸업생, 목회자와 스태프](/images/reports/2026-q4/thanksgiving-night.jpg)
 
+</div>
+
+<div class="rf-card">
+
 ### 이 밖에도
 
 - **거리 전도** 거리로 나가 복음을 전했습니다.
 - **제주월비** 제주월비 파운더스 콘퍼런스가 열렸습니다.
+
+</div>
 
 <p class="rf-kicker">복음이 닿은 사람들</p>
 
@@ -80,15 +104,31 @@ Indo-Pacific 지역 16개 나라의 동역자가 한자리에 모여, 각 나라
 
 이번 가을 복음을 듣고 변화된 사람들의 이야기입니다.
 
+<div class="rf-person rf-tone-1">
+
+<p class="rf-person-tag">이야기 1</p>
+
 ### 교회의 지체가 된 하율이
 
 은혜의동산교회 모멘텀에서 복음을 듣고 예수님을 영접했던 하율이가 4주간 꾸준히 예배에 출석해서 교회 지체로 등록했다는 이야기를 들었습니다. 교회에서는 등록을 하면 친구들과 함께 만찬을 즐기는데, 그 사진을 보내 주었습니다.
 
 ![교회 등록을 축하하며 친구들과 함께한 만찬](/images/reports/2026-q4/momentum-welcome-dinner.jpg)
 
+</div>
+
+<div class="rf-person rf-tone-2">
+
+<p class="rf-person-tag">이야기 2</p>
+
 ### 일곱 친구에게 다가간 친구
 
 팽성침례교회에서는 친구에게 복음을 전하고 교회로 초대하기 위해 7명의 친구에게 접촉하며 열심을 낸 친구가 있었습니다. 비록 예수님을 영접하지는 않았지만, 20년 동안 한 번도 복음을 듣지 못했던 친구가 복음을 듣는 은혜가 있었습니다.
+
+</div>
+
+<div class="rf-person rf-tone-3">
+
+<p class="rf-person-tag">이야기 3</p>
 
 ### 오은택의 이야기: 캠프에 가기 싫었던 청년이 복음을 전하기까지
 
@@ -107,6 +147,12 @@ Indo-Pacific 지역 16개 나라의 동역자가 한자리에 모여, 각 나라
 그 뒤 1년 반 동안 월코 인턴으로 섬기며 캠프 때마다 아이들에게 복음을 전했습니다. 올해는 사역자가 되기를 소망하며 백석대학교에서 신학 공부를 시작했습니다. 캠프에 가기 싫어하던 제가 이제는 그리스도 안에 뿌리를 내리고 세워져 가며, 다른 사람들이 예수님께 한 걸음 더 나아가도록 돕고 있습니다.
 
 </div>
+
+</div>
+
+<div class="rf-person rf-tone-4">
+
+<p class="rf-person-tag">이야기 4</p>
 
 ### 이은아의 이야기: 내 노력이 아닌 하나님의 은혜로
 
@@ -128,13 +174,21 @@ Indo-Pacific 지역 16개 나라의 동역자가 한자리에 모여, 각 나라
 
 </div>
 
+</div>
+
 <p class="rf-kicker">영상으로 만나는 월코</p>
 
 ## 함께 심은 한 해
 
+<div class="rf-card">
+
 2026년 한 해 동안 월코가 함께 걸어온 이야기를 영상에 담았습니다.
 
 <div style="position:relative;aspect-ratio:16/9;margin:20px 0 28px;background:#0b2430"><iframe src="https://www.youtube-nocookie.com/embed/4RT941QL8_0?rel=0" title="함께 심은 한 해" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>
+
+</div>
+
+<div class="rf-card">
 
 ### 월코 사역 미리보기
 
@@ -142,9 +196,13 @@ Indo-Pacific 지역 16개 나라의 동역자가 한자리에 모여, 각 나라
 
 <div style="position:relative;aspect-ratio:16/9;margin:20px 0 28px;background:#0b2430"><iframe src="https://www.youtube-nocookie.com/embed/2nMi06PSppk?rel=0" title="월코 사역 미리보기" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>
 
+</div>
+
 <p class="rf-kicker">다가오는 겨울</p>
 
 ## 2027년 겨울, 이렇게 섬깁니다
+
+<div class="rf-card">
 
 - **1월 4–8일** 스태프 캠프 트레이닝 (평택 월코센터)
 - **1월 9일** 은혜의동산교회 교사 대상 1일 코어 트레이닝
@@ -153,6 +211,8 @@ Indo-Pacific 지역 16개 나라의 동역자가 한자리에 모여, 각 나라
 - **1월 28–30일** 겨울 연합 캠프
 - **2월 2–5일** 우리학교 캠프
 - **2월 14–19일** 성민교회 청소년 필리핀 단기 선교 with 월코
+
+</div>
 
 ![원데이 캠프에서 손을 들고 찬양하는 학생들](/images/reports/2026-q4/one-day-camp-worship.jpg)
 

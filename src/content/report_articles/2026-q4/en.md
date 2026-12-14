@@ -4,7 +4,7 @@ subtitle: Stories of sharing the gospel and making disciples among Korea's next 
 issue: Good News · Q4 2026 Christmas Issue
 date: 2026-12-31
 published: 2026-12-11
-pdf_url: /reports/2026_4qt_update.pdf?v=2026121108
+pdf_url: /reports/2026_4qt_update.pdf?v=2026121302
 hero: /images/reports/2026-q4/momentum-one-on-one.jpg
 hero_caption: "Momentum, October 31: sitting face to face to share the gospel"
 summary: From October to December, WOLKO went into schools and churches to share the gospel, and raised up the next generation through four weeks of Core Training and Momentum gatherings at two churches. Here is WOLKO's Q4 2026 Christmas issue.
@@ -35,6 +35,8 @@ As we wait for Christmas this December, we want to share the story of the past t
 
 From October to December, these are the places we went with the gospel.
 
+<div class="rf-card">
+
 ### A day at GGCS
 
 <p class="rf-byline">One-day camp</p>
@@ -42,6 +44,10 @@ From October to December, these are the places we went with the gospel.
 We held a one-day camp with the students of Grace Garden Christian School. We spent the day together in worship, the Word, and small groups, and shared the gospel.
 
 ![GGCS students and staff gathered in the hall after the one-day camp](/images/reports/2026-q4/ggcs-one-day-camp.jpg)
+
+</div>
+
+<div class="rf-card">
 
 ### Four weeks of training, then Momentum
 
@@ -52,11 +58,19 @@ Core Training is a four-week evangelism training held at a local church. This fa
 ![Preaching the Word at a Momentum gathering](/images/reports/2026-q4/momentum-message.jpg)
 ![Youth sitting together in small groups at Momentum](/images/reports/2026-q4/momentum-small-group.jpg)
 
+</div>
+
+<div class="rf-card">
+
 ### Korea Tourism High School Bible Club
 
 Through the school's Bible club, we had a time of sharing and talking about God's Word with the students.
 
 ![A staff member sitting and talking with students](/images/reports/2026-q4/bible-club.jpg)
+
+</div>
+
+<div class="rf-card">
 
 ### Indo-Pacific Retreat Conference
 
@@ -64,16 +78,26 @@ Through the school's Bible club, we had a time of sharing and talking about God'
 
 Co-workers from 16 nations across the Indo-Pacific came together to see how God is at work in each of their countries.
 
+</div>
+
+<div class="rf-card">
+
 ### Thanksgiving Night
 
 We invited the volunteers, alumni, and pastors who served with us this year and gave thanks together.
 
 ![Volunteers, alumni, pastors, and staff at Thanksgiving Night](/images/reports/2026-q4/thanksgiving-night.jpg)
 
+</div>
+
+<div class="rf-card">
+
 ### Also this season
 
 - **Street evangelism** We went out onto the streets to share the gospel.
 - **Jeju WOLBI** The Jeju WOLBI Founders Conference was held.
+
+</div>
 
 <p class="rf-kicker">Lives the gospel reached</p>
 
@@ -81,15 +105,31 @@ We invited the volunteers, alumni, and pastors who served with us this year and 
 
 These are the stories of people who heard the gospel and were changed this fall.
 
+<div class="rf-person rf-tone-1">
+
+<p class="rf-person-tag">Story 1</p>
+
 ### Ha-yul joins his church family
 
 At the Momentum gathering at Grace Garden Church, Ha-yul heard the gospel and received Jesus. We heard that he then came to worship faithfully for four weeks and registered as a member of the church. When someone registers, the church celebrates with a dinner among friends, and they sent us a photo.
 
 ![A dinner with friends celebrating a new church member](/images/reports/2026-q4/momentum-welcome-dinner.jpg)
 
+</div>
+
+<div class="rf-person rf-tone-2">
+
+<p class="rf-person-tag">Story 2</p>
+
 ### A friend who reached out to seven friends
 
 At Paengseong Baptist Church, one student eagerly reached out to seven friends to share the gospel and invite them to church. One of those friends did not receive Jesus, but by God's grace heard the gospel for the first time in 20 years.
+
+</div>
+
+<div class="rf-person rf-tone-3">
+
+<p class="rf-person-tag">Story 3</p>
 
 ### Eun-taek's Story: From Not Wanting to Go to Camp to Sharing the Gospel
 
@@ -108,6 +148,12 @@ I received Jesus as my Lord and my God. I was set free from the guilt that had t
 I went on to serve as a WOLKO intern for a year and a half, sharing the gospel with kids every camp season. This year I began studying theology at Baekseok University, with the hope of serving in ministry. I once didn't want to go to camp; now I am being rooted and built up in Christ, and helping others take their next step with Jesus.
 
 </div>
+
+</div>
+
+<div class="rf-person rf-tone-4">
+
+<p class="rf-person-tag">Story 4</p>
 
 ### Eun-ah's Story: Not by My Own Effort, but by God's Grace
 
@@ -129,13 +175,21 @@ I am still in the process of getting to know God, and I have much to learn in fa
 
 </div>
 
+</div>
+
 <p class="rf-kicker">WOLKO on video</p>
 
 ## “A Year We Planted Together”
 
+<div class="rf-card">
+
 A look back at the road WOLKO has walked together through 2026.
 
 <div style="position:relative;aspect-ratio:16/9;margin:20px 0 28px;background:#0b2430"><iframe src="https://www.youtube-nocookie.com/embed/4RT941QL8_0?rel=0" title="A Year We Planted Together" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>
+
+</div>
+
+<div class="rf-card">
 
 ### A preview of WOLKO's ministry
 
@@ -143,9 +197,13 @@ A short introduction to how WOLKO serves Korea's next generation.
 
 <div style="position:relative;aspect-ratio:16/9;margin:20px 0 28px;background:#0b2430"><iframe src="https://www.youtube-nocookie.com/embed/2nMi06PSppk?rel=0" title="A preview of WOLKO's ministry" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>
 
+</div>
+
 <p class="rf-kicker">The coming winter</p>
 
 ## How We'll Serve This Winter (2027)
+
+<div class="rf-card">
 
 - **January 4–8** Staff camp training (WOLKO Center, Pyeongtaek)
 - **January 9** One-day Core Training for teachers at Grace Garden Church
@@ -154,6 +212,8 @@ A short introduction to how WOLKO serves Korea's next generation.
 - **January 28–30** Winter joint camp
 - **February 2–5** Urihakgyo camp
 - **February 14–19** Sungmin Church youth short-term mission trip to the Philippines with WOLKO
+
+</div>
 
 ![Students raising their hands in worship at the one-day camp](/images/reports/2026-q4/one-day-camp-worship.jpg)
 
