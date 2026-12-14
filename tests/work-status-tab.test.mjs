@@ -28,6 +28,9 @@ test('진행상황: 업무관리 화면에 탭(처음엔 숨김)과 화면이 �
   const js = read('public/tasks.js');
   assert.match(js, /if \(mode === 'status'\) return;   \/\/ 진행상황/, '진행상황에서는 보드 단축키를 막는다');
   assert.match(js, /document\.addEventListener\('paste', \(e\) => \{\n    if \(mode === 'status'\) return;/, '진행상황에서 붙여넣기로 노드가 생기지 않는다');
+  // 로그인 전에 옛 주소로 들어와도: ?view=status 를 지우지 않고, 로그인한 뒤(어느 길로든) 탭을 다시 확인한다
+  assert.match(js, /if \(!ok && wantStatus && signedIn\) syncViewParam\('canvas'\);/);
+  assert.match(js, /else \{ await initStore\(\); \}\n      initStatusTab\(\);\n      if \(mode === 'status' && window\.WolkoWorkStatus\) window\.WolkoWorkStatus\.open\(\);/);
 });
 
 test('진행상황: 탭은 /api/hub/me 가 막지 않은 계정에게만 보인다', () => {

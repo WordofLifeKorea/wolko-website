@@ -1688,12 +1688,14 @@
   function initStatusTab() {
     const tab = $('#statusTab');
     if (!tab || !window.WolkoWorkStatus || statusChecked) return;
-    statusChecked = true;
+    let signedIn = false;
+    try { signedIn = !!sessionStorage.getItem('wolko-hub-token'); } catch (e) { signedIn = false; }
+    statusChecked = signedIn;   // 로그인 전이면 로그인한 뒤에 다시 물어본다(옛 주소로 새 탭에서 들어온 경우 — ?view=status 도 그때까지 둔다)
     window.WolkoWorkStatus.allowed().then((ok) => {
       tab.hidden = !ok;
       if (ok && wantStatus && mode !== 'status') setMode('status');
       if (!ok && mode === 'status') setMode('canvas');
-      if (!ok && wantStatus) syncViewParam('canvas');
+      if (!ok && wantStatus && signedIn) syncViewParam('canvas');
     }, () => { statusChecked = false; });
   }
   $('#summaryBtn').onclick = () => { multi.clear(); sel = null; mobileSummary = true; refreshSelectionMarks(); renderPanel(true); };
@@ -2135,7 +2137,9 @@
       $('#tkLoginPassword').value = '';
       saveError = '';
       statusChecked = false;
-      if (store.ready) { hideLogin(); await pull(false); flush(); initStatusTab(); } else { await initStore(); }
+      if (store.ready) { hideLogin(); await pull(false); flush(); } else { await initStore(); }
+      initStatusTab();
+      if (mode === 'status' && window.WolkoWorkStatus) window.WolkoWorkStatus.open();   // 로그인이 끝나 못 불러왔던 진행상황을 다시 읽는다
     } catch (err) { $('#tkLoginError').textContent = err.message || L('로그인하지 못했습니다.', 'Could not log in.'); }
     finally { btn.disabled = false; }
   });
