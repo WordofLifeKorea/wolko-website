@@ -521,6 +521,10 @@ test('번역 안 된 호 모두 번역하기: 한 호의 문제는 건너뛰고,
   assert.equal(r.calls.length, 2);
   assert.equal(r.toasts.at(-1)[0], 'trAllDone(1,3) 하루 한도');
   assert.equal(r.toasts.at(-1)[1], true);
+  // 로그인이 끊기면(401) 멈춘다 — convertIssue 가 401 에 status 를 붙여 던진다
+  assert.match(page, /throw Object\.assign\(new Error\(t\('errLogin'\)\), \{ status: 401 \}\)/);
+  r = await run([http(401, '로그인')]);
+  assert.equal(r.calls.length, 1);
 });
 
 test('번역하는 사이 다시 바꾸면 끝난 번역이 새 글을 덮지 않고, 번역 중에는 다시 바꾸기 · 번역하기를 받지 않는다', async () => {

@@ -232,6 +232,7 @@ const team = (await getCollection('team'))
     }
     function renderResult() {
       const r = S.lastResult; if (!r || r.slug !== pageSlug()) return '';
+      if (r.trAllMsg) return `<p class="mp-nl-done">${esc(r.trAllMsg)}</p>`;
       const bi = r.status === 'ready' && r.trStatus === 'ready' && r.trLang && r.trLang !== r.lang;
       const msg = r.status === 'ready'
         ? (bi ? t(r.onlyTr ? 'doneTr' : 'doneBi') : r.trStatus === 'failed' ? t('doneTrFailed') : t(r.aiFailed ? 'doneSimple' : 'doneReady'))
@@ -249,7 +250,7 @@ const team = (await getCollection('team'))
     /** 웹페이지로 바꾸기 — 서버가 기다리는 동안 빈칸을 보내다가 끝에 JSON 을 보낸다 */
     async function convertIssue(id, action, q = slugQ()) {
       const res = await fetch('/api/newsletter/convert' + q, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token() }, body: JSON.stringify(action ? { id, action } : { id }) });
-      if (res.status === 401) { sessionStorage.removeItem('wolko-hub-token'); location.replace('/portal'); throw new Error(t('errLogin')); }
+      if (res.status === 401) { sessionStorage.removeItem('wolko-hub-token'); location.replace('/portal'); throw Object.assign(new Error(t('errLogin')), { status: 401 }); }
       const text = (await res.text()).trim();
       let body = {}; try { body = JSON.parse(text); } catch { body = {}; }
       if (!res.ok || body.ok === false) throw Object.assign(new Error(body.error || t('errReq')), { status: res.status });
@@ -332,7 +333,10 @@ const team = (await getCollection('team'))
         }
       }
       setBusy('');
-      toast([t('trAllDone', ok, bad), lost ? t('trAllLost', lost) : '', stop].filter(Boolean).join(' '), bad > 0 || !!stop);
+      const msg = [t('trAllDone', ok, bad), lost ? t('trAllLost', lost) : '', stop].filter(Boolean).join(' ');
+      // 몇 분 기다린 끝의 결과라 잠깐 뜨는 알림만으로는 놓치기 쉬워, 올리기 칸 아래 상태 줄에도 남겨 둔다
+      S.lastResult = { slug: startSlug, trAllMsg: msg };
+      toast(msg, bad > 0 || !!stop);
       // 다른 탭(편집 등)이나 다른 페이지로 옮겼으면 화면을 덮지 않는다
       if (S.view === 'page' && pageSlug() === startSlug) return showPage();
     }
