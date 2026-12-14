@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/hub.css?v=101">
-  <link rel="stylesheet" href="/hub-sky.css?v=15">
+  <!-- 하늘 배너는 2026-12 런처 화면에서 뺐다. 이 파일은 시간대 하늘 계산(WolkoSkyTime — 왼쪽 메뉴 색)만 쓴다 -->
   <script src="/hub-sky.js?v=7" defer></script>
   <link rel="stylesheet" href="/wolko-datepicker.css?v=6">
   <script src="/wolko-datepicker.js?v=5" defer></script>
@@ -41,7 +41,7 @@
   </style>
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
   <script src="/wolko-customize.js?v=6" defer></script>
-  <script src="/wolko-rail.js?v=63" defer></script>
+  <script src="/wolko-rail.js?v=64" defer></script>
   <script src="/portal-teams.js?v=3" defer></script>
   <link rel="manifest" href="/portal-manifest.json">
   <meta name="theme-color" content="#004f68">
@@ -54,8 +54,8 @@
 <link rel="stylesheet" href="/phone-input.css?v=5">
 <script is:inline src="/phone-input.js?v=3" defer></script>
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
-  <!-- 첫 화면 카드 배치 · 모양(2026-12 재구성) — 위의 모든 스타일 다음에 -->
-  <link rel="stylesheet" href="/portal-home.css?v=4">
+  <!-- 첫 화면(2026-12 런처: 검색 · 할 일 · 오늘/이번 주/공동체 세 단) — 위의 모든 스타일 다음에 -->
+  <link rel="stylesheet" href="/portal-home.css?v=5">
 </head>
 <body>
 
@@ -191,7 +191,7 @@
   </div>
 
   <div class="hub-shell" id="hubShell" hidden>
-    <nav class="hub-sidebar">
+    <nav class="hub-sidebar" id="hubSidebar">
       <button type="button" class="hub-burger" id="hubBurger" aria-label="메뉴 열기" aria-expanded="false" aria-controls="hubNav" onclick="toggleHubNav()"><span></span><span></span><span></span></button>
       <a class="hub-sidebar-brand" href="/">
         <img src="/images/WOLKO Circle.png" alt="WOLKO">
@@ -232,6 +232,11 @@
     <main class="hub-main">
       <!-- 컴퓨터 화면: 다른 포탈 페이지와 같은 위쪽 머리글(오른쪽에 계정 · 언어 · 로그아웃). 폰에서는 위의 가로 바가 대신한다 -->
       <header class="app-header hub-topbar">
+        <!-- 모든 도구: 왼쪽 도구 패널(사이드바)을 열고 닫는다 — 고른 상태는 이 기기에 기억(wolko-portal-tools) -->
+        <button type="button" class="ph-tools-btn" id="phToolsBtn" aria-controls="hubSidebar" aria-expanded="false" onclick="setToolsPanel()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/></svg>
+          <span data-t="toolsAll">모든 도구</span>
+        </button>
         <a class="app-brand hub-topbar-brand" href="/portal"><img src="/images/WOLKO Circle.png" alt="WOLKO"><span data-t="homeTitle">포탈 홈</span></a>
         <div class="hub-topbar-right">
           <span class="hub-bell-slot" data-bell-slot="top"></span>
@@ -243,18 +248,20 @@
         </div>
       </header>
       <div class="hub-wrap ph">
-        <!-- 맨 위: 오늘의 하늘(날씨 · 해 시각, hub-sky.js) 위에 날짜 · 인사 · 오늘 한눈에 보기 -->
-        <section class="hub-sky ph-hero" id="hubSky" data-kind="none" data-day="1">
-          <canvas class="hub-sky-canvas" id="hubSkyCanvas" aria-hidden="true"></canvas>
-          <div class="hub-sky-art" aria-hidden="true"><i class="sk-sun"></i><i class="sk-moon"></i><i class="sk-fog f1"></i><i class="sk-fog f2"></i><i class="sk-cloud c1"></i><i class="sk-cloud c2"></i><i class="sk-cloud c3"></i><i class="sk-flash"></i></div>
-          <div class="hub-sky-content ph-hero-main">
-            <h1 class="hub-greeting" id="hubKicker"></h1>
-            <div class="ph-hero-body" id="hubSkyBody"></div>
+        <!-- 맨 위(런처): 날짜 · 소속 · 날씨 · 성탄 / 인사 / 검색(도구 · 공지 · 일정 · 기도제목 · 교회) / 할 일과 바로가기 단추 -->
+        <section class="ph-launch" id="phLaunch" aria-labelledby="hubKicker">
+          <p class="ph-meta"><span class="ph-meta-campus" id="phCampus"></span><span class="ph-meta-text" id="phMeta"></span><span class="ph-meta-wx" id="hubWx" hidden></span><span class="ph-meta-xmas" data-xmas-slot hidden></span></p>
+          <h1 class="ph-title" id="hubKicker"></h1>
+          <div class="ph-search" id="phSearchBox">
+            <svg class="ph-search-icon" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="M14 14l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <input type="search" id="phSearch" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="phSearchList" autocomplete="off" spellcheck="false" enterkeyhint="go" data-t-aria="searchLabel" aria-label="포탈 검색" placeholder="도구, 공지, 일정, 기도제목, 교회 검색">
+            <kbd class="ph-search-key" aria-hidden="true">/</kbd>
+            <ul class="ph-search-list" id="phSearchList" role="listbox" data-t-aria="searchLabel" aria-label="포탈 검색" hidden></ul>
           </div>
-          <div class="hub-wx" id="hubWx" hidden></div>
+          <div class="ph-quick" id="phQuick"></div>
         </section>
 
-        <!-- 카드는 세 구역으로 — 오늘(내 할 일 · 키친 · 차량) / 이번 주(공지 · 일정) / 공동체(기도제목 · 교회). 구역마다 화면 꾸미기 묶음 -->
+        <!-- 카드는 세 단으로 — 오늘(내 할 일 · 키친 · 차량) / 이번 주(공지 · 일정) / 공동체(기도제목 · 교회). 단마다 화면 꾸미기 묶음 -->
         <div class="ph-body" id="hubDash" aria-live="polite">
           <section class="ph-sec" id="phSecToday" aria-labelledby="phSecTodayTitle" hidden>
             <h2 class="ph-sec-title" id="phSecTodayTitle" data-t="secToday">오늘</h2>
@@ -390,9 +397,11 @@
         dashChurches: '최근 업데이트된 교회', dashChurchesEmpty: '최근 업데이트된 교회가 없어요.', dashChurchesOff: '교회 목록(CRS)이 아직 연결되지 않았어요.', churchUpdated: '업데이트', churchVisited: '방문', churchPastor: '담임', churchPastorTitle: '담임목사', churchDone: '완료한 단계', churchNext: '다음 추천 단계', churchMore: function (n) { return '외 ' + n + '개 더'; }, churchAllDone: '12단계를 모두 마쳤어요', churchNoneYet: '아직 완료한 단계가 없어요', churchProgress: '진행', churchStepsOf: function (n) { return n + ' / 12 단계'; }, churchLastVisit: '마지막 방문', churchNoDetail: '아직 입력된 세부 정보가 없어요.',
         secToday: '오늘', secWeek: '이번 주', secCommunity: '공동체', myTasks: '나의 할 일', myTasksSub: '오늘 맡은 당번과 보고할 일', myTasksEmpty: '오늘 맡은 일이 없어요.', myTasksHint: '키친 · 차량 당번이나 보고할 일이 생기면 여기에 모여요.', taskOpen: '열기',
         kitchenTitle: '키친 듀티', kitchenSub: '식사별 준비 · 클린업', carTitle: '차량 운행', carSub: '오늘 픽업 · 드롭오프', noticesTitle: '공지', noticesSub: '모두가 알아야 할 이번 주 소식', eventsSub: '앞으로 2주', prayersSub: '최근 1주일 동안 나눈 기도제목', churchesSub: 'CRS에서 최근에 바뀐 교회',
-        statTasks: '오늘 할 일', statNotices: '이번 주 공지', statEvents: '다가오는 일정', statPrayers: '기도제목',
         dashLoadFail: '불러오지 못했어요.', dashMore: '더 보기', dashMoreAria: function (title) { return title + ' 더 보기'; },
-        dashHello: function (n) { return n + '님, 안녕하세요'; }, campusWolko: '평택', campusJeju: '제주', campusAll: '전체', noticeTo: '대상', campusView: '보기', bellTitle: '알림', bellNone: '새 알림이 없어요', bellLabel: function (n) { return n ? '알림 ' + n + '개' : '알림'; }, wxKind: { clear: '맑음', partly: '구름 조금', cloudy: '흐림', fog: '안개', rain: '비', snow: '눈', storm: '천둥번개' }, wxNight: '맑은 밤', wxTip: { clear: '하늘이 맑아요. 기분 좋은 하루 보내세요', clearNight: '맑은 밤하늘이에요', partly: '구름이 조금 꼈어요', cloudy: '흐린 하루예요', fog: '안개가 꼈어요. 운전 조심하세요', rain: '비가 와요. 우산 챙기세요', snow: '눈이 와요. 길 조심하세요', storm: '천둥 번개가 쳐요. 야외 활동은 조심하세요' }, wxCold: ' · 쌀쌀해요, 따뜻하게 입으세요', wxHot: ' · 무더워요, 물 많이 드세요', wxFeels: '체감', wxHiLo: function (hi, lo) { return '최고 ' + hi + '° / 최저 ' + lo + '°'; }, wxRain: '강수확률', todayKitchen: function (meal, slot) { return '오늘 ' + meal + ' ' + slot + ' 담당이에요'; }, todayCar: function (what) { return '오늘 ' + what + ' 운행 담당이에요'; }, todayGospel: '지난달 복음 통계 보고를 아직 안 했어요', todayGospelGo: '보고하기', todayCampGo: '확인하기',
+        dashHello: function (n) { return n + '님, 안녕하세요'; }, dashAsk: function (n) { return n + '님, 무엇을 할까요?'; }, dashAskNoName: '무엇을 할까요?',
+        toolsAll: '모든 도구', toolsOpenAria: '도구 패널 열기', toolsCloseAria: '도구 패널 닫기', searchLabel: '포탈 검색', searchPh: '도구, 공지, 일정, 기도제목, 교회 검색', searchNone: function (q) { return '"' + q + '"에 맞는 결과가 없어요'; }, searchCount: function (n) { return n + '개 찾음'; },
+        kindTool: '도구', kindNotice: '공지', kindEvent: '일정', kindPrayer: '기도제목', kindChurch: '교회', kindTask: '할 일',
+        quickExpense: '경비 리포트 쓰기', quickCalendar: '월코 캘린더', quickPrayer: '기도제목 나누기', quickNotice: '공지 올리기', quickLabel: '할 일과 바로가기', campusWolko: '평택', campusJeju: '제주', campusAll: '전체', noticeTo: '대상', campusView: '보기', bellTitle: '알림', bellNone: '새 알림이 없어요', bellLabel: function (n) { return n ? '알림 ' + n + '개' : '알림'; }, wxKind: { clear: '맑음', partly: '구름 조금', cloudy: '흐림', fog: '안개', rain: '비', snow: '눈', storm: '천둥번개' }, wxNight: '맑은 밤', wxTip: { clear: '하늘이 맑아요. 기분 좋은 하루 보내세요', clearNight: '맑은 밤하늘이에요', partly: '구름이 조금 꼈어요', cloudy: '흐린 하루예요', fog: '안개가 꼈어요. 운전 조심하세요', rain: '비가 와요. 우산 챙기세요', snow: '눈이 와요. 길 조심하세요', storm: '천둥 번개가 쳐요. 야외 활동은 조심하세요' }, wxCold: ' · 쌀쌀해요, 따뜻하게 입으세요', wxHot: ' · 무더워요, 물 많이 드세요', wxFeels: '체감', wxHiLo: function (hi, lo) { return '최고 ' + hi + '° / 최저 ' + lo + '°'; }, wxRain: '강수확률', todayKitchen: function (meal, slot) { return '오늘 ' + meal + ' ' + slot + ' 담당이에요'; }, todayCar: function (what) { return '오늘 ' + what + ' 운행 담당이에요'; }, todayGospel: '지난달 복음 통계 보고를 아직 안 했어요', todayGospelGo: '보고하기', todayCampGo: '확인하기',
         dashPrayers: '기도제목', dashPrayerEmpty: '아직 나눈 기도제목이 없어요.', dashPrayerWeekEmpty: '최근 1주일 동안 나눈 기도제목이 없어요.', dashPrayerWeekHint: '올린 지 1주일이 지난 기도제목은 첫 화면에서 숨겨져요. 모임 기도제목은 「디보션 · 모임 기록」에 있어요.', dashPrayerHint: '첫 기도제목을 나눠 보세요. 포탈에 로그인한 사람에게만 보여요.', prayerShare: '기도제목 나누기', prayerTitlePh: '제목 (예: 이번 주 캠프를 위해)', prayerPh: '내용 (선택) — 함께 기도해 주었으면 하는 일을 적어 주세요.', prayerNoBody: '제목만 나눈 기도제목이에요.', prayerOrig: '원문', prayerTr: '자동 번역', prayerEdit: '수정', prayerSave: '저장', prayerCancel: '취소', prayerEdited: '기도제목을 고쳤어요.', prayerAnon: '익명으로 올리기', prayerPost: '올리기', prayerPray: '함께 기도해요', prayerMore: function (n) { return n + '개 더 보기'; }, prayerLess: '접기', prayerAnonName: '익명', prayerDelete: '삭제', prayerDeleteConfirm: '이 기도제목을 지울까요?', prayerPosted: '기도제목을 나눴어요.', prayerDeleted: '기도제목을 지웠어요.', prayerNeedText: '기도제목의 제목을 입력해 주세요.', prayerNote: '한글로 쓰면 영어로, 영어로 쓰면 한글로 자동 번역돼요. 언어를 바꾸면 번역으로 보여요. 첫 화면에는 올린 지 1주일이 안 된 기도제목만 보여요.',
         dashTodayChip: '오늘', dashUnset: '미정', dashClosed: '닫힘', dashWeekOf: function (a, b) { return '이번 주 ' + a + ' – ' + b; }, relToday: '오늘', relYesterday: '어제', relDaysAgo: function (n) { return n + '일 전'; }, dashNoticeHint: '관리자가 이번 주에 꼭 필요한 소식을 여기에 올려요.',
         recentBadge: '최근 사용',
@@ -481,9 +490,11 @@
         dashChurches: 'Recently updated churches', dashChurchesEmpty: 'No recently updated churches.', dashChurchesOff: 'The church list (CRS) is not connected yet.', churchUpdated: 'Updated', churchVisited: 'Visited', churchPastor: 'Pastor', churchPastorTitle: 'Senior Pastor', churchDone: 'Completed steps', churchNext: 'Recommended next step', churchMore: function (n) { return '+' + n + ' more'; }, churchAllDone: 'All 12 steps completed', churchNoneYet: 'No steps completed yet', churchProgress: 'Progress', churchStepsOf: function (n) { return n + ' / 12 steps'; }, churchLastVisit: 'Last visit', churchNoDetail: 'No details entered yet.',
         secToday: 'Today', secWeek: 'This week', secCommunity: 'Community', myTasks: 'My tasks', myTasksSub: 'Your duties and reports for today', myTasksEmpty: 'Nothing assigned to you today.', myTasksHint: 'Kitchen and vehicle duties and reports you owe show up here.', taskOpen: 'Open',
         kitchenTitle: 'Kitchen duty', kitchenSub: 'Prep and clean-up by meal', carTitle: 'Vehicle runs', carSub: 'Pick-up and drop-off today', noticesTitle: 'Notices', noticesSub: 'What everyone needs to know this week', eventsSub: 'Next two weeks', prayersSub: 'Shared in the past week', churchesSub: 'Recently changed in CRS',
-        statTasks: 'Tasks today', statNotices: 'Notices this week', statEvents: 'Upcoming events', statPrayers: 'Prayer requests',
         dashLoadFail: 'Could not load.', dashMore: 'More', dashMoreAria: function (title) { return 'More: ' + title; },
-        dashHello: function (n) { return 'Hello, ' + n; }, campusWolko: 'Pyeongtaek', campusJeju: 'Jeju', campusAll: 'Everyone', noticeTo: 'For', campusView: 'View', bellTitle: 'Notifications', bellNone: 'No new notifications', bellLabel: function (n) { return n ? n + ' notification' + (n === 1 ? '' : 's') : 'Notifications'; }, wxKind: { clear: 'Clear', partly: 'Partly cloudy', cloudy: 'Cloudy', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Thunderstorm' }, wxNight: 'Clear night', wxTip: { clear: 'Clear skies. Have a lovely day', clearNight: 'A clear night sky', partly: 'A few clouds today', cloudy: 'A cloudy day', fog: 'Foggy. Drive carefully', rain: "It's raining. Take an umbrella", snow: "It's snowing. Watch your step", storm: 'Thunderstorms. Be careful outdoors' }, wxCold: ' · Chilly, dress warmly', wxHot: ' · Hot, drink plenty of water', wxFeels: 'Feels', wxHiLo: function (hi, lo) { return 'High ' + hi + '° / Low ' + lo + '°'; }, wxRain: 'Rain', todayKitchen: function (meal, slot) { return "You're on " + meal + ' ' + slot + ' today'; }, todayCar: function (what) { return "You're driving the " + what + ' today'; }, todayGospel: "You haven't submitted last month's Gospel report", todayGospelGo: 'Report now', todayCampGo: 'Check',
+        dashHello: function (n) { return 'Hello, ' + n; }, dashAsk: function (n) { return 'Hi ' + n + ', what would you like to do?'; }, dashAskNoName: 'What would you like to do?',
+        toolsAll: 'All tools', toolsOpenAria: 'Open the tools panel', toolsCloseAria: 'Close the tools panel', searchLabel: 'Search the portal', searchPh: 'Search tools, notices, events, prayers, churches', searchNone: function (q) { return 'Nothing matches "' + q + '"'; }, searchCount: function (n) { return n + (n === 1 ? ' result' : ' results'); },
+        kindTool: 'Tool', kindNotice: 'Notice', kindEvent: 'Event', kindPrayer: 'Prayer', kindChurch: 'Church', kindTask: 'To do',
+        quickExpense: 'New expense report', quickCalendar: 'WOLKO Calendar', quickPrayer: 'Share a prayer request', quickNotice: 'Post a notice', quickLabel: 'To-dos and shortcuts', campusWolko: 'Pyeongtaek', campusJeju: 'Jeju', campusAll: 'Everyone', noticeTo: 'For', campusView: 'View', bellTitle: 'Notifications', bellNone: 'No new notifications', bellLabel: function (n) { return n ? n + ' notification' + (n === 1 ? '' : 's') : 'Notifications'; }, wxKind: { clear: 'Clear', partly: 'Partly cloudy', cloudy: 'Cloudy', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Thunderstorm' }, wxNight: 'Clear night', wxTip: { clear: 'Clear skies. Have a lovely day', clearNight: 'A clear night sky', partly: 'A few clouds today', cloudy: 'A cloudy day', fog: 'Foggy. Drive carefully', rain: "It's raining. Take an umbrella", snow: "It's snowing. Watch your step", storm: 'Thunderstorms. Be careful outdoors' }, wxCold: ' · Chilly, dress warmly', wxHot: ' · Hot, drink plenty of water', wxFeels: 'Feels', wxHiLo: function (hi, lo) { return 'High ' + hi + '° / Low ' + lo + '°'; }, wxRain: 'Rain', todayKitchen: function (meal, slot) { return "You're on " + meal + ' ' + slot + ' today'; }, todayCar: function (what) { return "You're driving the " + what + ' today'; }, todayGospel: "You haven't submitted last month's Gospel report", todayGospelGo: 'Report now', todayCampGo: 'Check',
         dashPrayers: 'Prayer requests', dashPrayerEmpty: 'No prayer requests shared yet.', dashPrayerWeekEmpty: 'No prayer requests shared in the past week.', dashPrayerWeekHint: 'Requests older than a week are hidden here. Meeting prayer requests are in Devotions & Notes.', dashPrayerHint: 'Share the first one. Only people signed in to the portal can see them.', prayerShare: 'Share a prayer request', prayerTitlePh: 'Title (e.g. For this week’s camp)', prayerPh: 'Details (optional) — what would you like us to pray for?', prayerNoBody: 'Shared as a title only.', prayerOrig: 'Original', prayerTr: 'Auto-translated', prayerEdit: 'Edit', prayerSave: 'Save', prayerCancel: 'Cancel', prayerEdited: 'Prayer request updated.', prayerAnon: 'Post anonymously', prayerPost: 'Post', prayerPray: 'Praying together', prayerMore: function (n) { return 'Show ' + n + ' more'; }, prayerLess: 'Show less', prayerAnonName: 'Anonymous', prayerDelete: 'Delete', prayerDeleteConfirm: 'Delete this prayer request?', prayerPosted: 'Prayer request shared.', prayerDeleted: 'Prayer request deleted.', prayerNeedText: 'Please enter a title for your request.', prayerNote: 'Korean is translated to English and English to Korean automatically; switch the language to read it. This page shows requests from the past week.',
         dashTodayChip: 'Today', dashUnset: 'Not set', dashClosed: 'CLOSED', dashWeekOf: function (a, b) { return 'This week ' + a + ' – ' + b; }, relToday: 'today', relYesterday: 'yesterday', relDaysAgo: function (n) { return n + ' days ago'; }, dashNoticeHint: 'Admins post what everyone needs to know this week.',
         recentBadge: 'Recent',
@@ -853,20 +864,22 @@
       + '<rect x="4.5" y="37" width="39" height="5.4" rx="2.7" fill="url(#bellRim)" stroke="#b97100" stroke-width="1"/>'
       + '<path d="M9 38.6h30" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".55"/>'
       + '<circle cx="24" cy="46.6" r="4.2" fill="url(#bellClap)" stroke="#b97100" stroke-width=".9"/></svg>';
-    function renderDashHead(d) {
-      const full = new Intl.DateTimeFormat(dashLocale(), { timeZone: KST, year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date(d.today + 'T12:00:00+09:00'));
-      const n = todayItems(d).length;
-      const bell = '<button type="button" class="hub-bell' + (n ? ' has-new' : '') + '" id="hubBell" aria-haspopup="true" aria-expanded="false" aria-label="' + esc(t('bellLabel', n)) + '">'
-        + BELL_SVG
-        + (n ? '<span class="hub-bell-badge">' + n + '</span>' : '') + '</button>';
-      const switcher = d.canSwitchCampus ? '<div class="hub-campus-switch" role="group" aria-label="' + esc(t('campusView')) + '">' + ['wolko', 'jeju'].map(c => '<button type="button" data-campus-view="' + c + '" class="' + (d.campus === c ? 'is-on' : '') + '" aria-pressed="' + (d.campus === c) + '">' + esc(campusLabel(c)) + '</button>').join('') + '</div>' : '';
-      renderBell(bell);
-      // 오늘 한눈에: 내 할 일 · 이번 주 공지 · 다가오는 일정 · 기도제목 — 보이는 카드가 있는 것만
-      const stats = [[t('statTasks'), d.me ? n : null], [t('statNotices'), Array.isArray(d.notices) && !(d.campus === 'jeju' && !d.notices.length && !d.canEditNotices) ? d.notices.length : null],
-        [t('statEvents'), !(d.hidden || []).includes('events') && Array.isArray(d.events) && (d.campus !== 'jeju' || d.events.length) ? d.events.length : null],
-        [t('statPrayers'), Array.isArray(d.prayers) ? d.prayers.length : null]].filter(x => x[1] != null);
-      return '<div class="ph-hero-top"><span class="ph-hero-date">' + esc(full) + '</span>' + switcher + '</div>'
-        + (stats.length ? '<dl class="ph-stats">' + stats.map(x => '<div><dt>' + esc(x[0]) + '</dt><dd>' + x[1] + '</dd></div>').join('') + '</dl>' : '');
+    /** 맨 위 런처 — 알림 종(머리줄), 날짜 · 소속 바꾸기, 할 일과 바로가기 단추 */
+    function renderLaunch(d) {
+      const full = new Intl.DateTimeFormat(dashLocale(), { timeZone: KST, month: 'long', day: 'numeric', weekday: 'long' }).format(new Date(d.today + 'T12:00:00+09:00'));
+      const items = todayItems(d), n = items.length;
+      renderBell('<button type="button" class="hub-bell' + (n ? ' has-new' : '') + '" id="hubBell" aria-haspopup="true" aria-expanded="false" aria-label="' + esc(t('bellLabel', n)) + '">'
+        + BELL_SVG + (n ? '<span class="hub-bell-badge">' + n + '</span>' : '') + '</button>');
+      $('phCampus').innerHTML = d.canSwitchCampus ? '<span class="hub-campus-switch" role="group" aria-label="' + esc(t('campusView')) + '">' + ['wolko', 'jeju'].map(c => '<button type="button" data-campus-view="' + c + '" class="' + (d.campus === c ? 'is-on' : '') + '" aria-pressed="' + (d.campus === c) + '">' + esc(campusLabel(c)) + '</button>').join('') + '</span>' : '';
+      $('phMeta').textContent = full;
+      // 할 일(나의 할 일과 같은 목록)을 먼저, 그다음 자주 쓰는 바로가기 — 그 사람이 쓸 수 있는 것만
+      const quick = items.map(it => '<a class="ph-chip is-task" href="' + esc(it.href) + '"><b>' + esc(t('kindTask')) + '</b><span>' + esc(it.text) + '</span></a>');
+      if (toolOpen('/portal/expense')) quick.push('<a class="ph-chip" href="/portal/expense">' + esc(t('quickExpense')) + '</a>');
+      if (toolOpen('/portal/schedule') && !(d.hidden || []).includes('events')) quick.push('<a class="ph-chip" href="/portal/schedule">' + esc(t('quickCalendar')) + '</a>');
+      if (Array.isArray(d.prayers)) quick.push('<button type="button" class="ph-chip" data-quick="prayer">' + esc(t('quickPrayer')) + '</button>');
+      if (d.canEditNotices) quick.push('<button type="button" class="ph-chip" data-quick="notice">' + esc(t('quickNotice')) + '</button>');
+      quick.push('<button type="button" class="ph-chip ph-chip--tools" data-quick="tools">' + esc(t('toolsAll')) + '</button>');   // 휴대폰에서만 보인다(컴퓨터는 머리글의 「모든 도구」)
+      $('phQuick').innerHTML = '<span class="hub-sr">' + esc(t('quickLabel')) + '</span>' + quick.join('');
     }
     /** 알림 종은 맨 위 머리줄에 — 컴퓨터·태블릿은 오른쪽 머리글(언어 단추 앞), 폰은 위 가로 바(로고 오른쪽). 보이는 자리 한 곳에만 그린다 */
     const bellWide = window.matchMedia('(min-width: 768px)');
@@ -943,7 +956,7 @@
       kick.dataset.text = text; kick.setAttribute('aria-label', text);
       kick.innerHTML = Array.from(text).map((ch, i) => '<span class="gl" aria-hidden="true" style="--i:' + i + '">' + esc(ch) + '</span>').join('');
     }
-    /** 오늘 날씨(보고 있는 곳: 평택 · 제주) — 하늘 배경·애니메이션은 hub-sky.js, 숫자와 안내 글은 여기서 */
+    /** 오늘 날씨(보고 있는 곳: 평택 · 제주) — 맨 위 날짜 줄에 한 마디로 */
     let hubWeather = null, hubWeatherCampus = 'wolko', weatherCampus = '';
     const wxCampusOf = d => (d && d.campus === 'jeju' ? 'jeju' : 'wolko');
     function wxLabel(w) { return !w.isDay && w.kind === 'clear' ? t('wxNight') : t('wxKind')[w.kind]; }
@@ -955,11 +968,10 @@
     function renderWx() {
       const box = $('hubWx'); if (!box) return;
       const w = hubWeather;
-      if (!w) { box.hidden = true; return; }
+      if (!w) { box.hidden = true; box.textContent = ''; return; }
       box.hidden = false;
-      box.innerHTML = '<div class="hub-wx-card"><div class="hub-wx-temp">' + w.temp + '<sup>°</sup></div><div class="hub-wx-label">' + esc(campusLabel(hubWeatherCampus) + ' · ' + wxLabel(w)) + '</div>'
-        + '<div class="hub-wx-sub">' + esc(w.hi != null && w.lo != null ? t('wxHiLo', w.hi, w.lo) : t('wxFeels') + ' ' + w.feels + '°') + '</div></div>';
-      box.title = wxTip(w) + ' · ' + t('wxFeels') + ' ' + w.feels + '°' + (w.rain != null ? ' · ' + t('wxRain') + ' ' + w.rain + '%' : '');   // 긴 안내 글은 마우스를 올렸을 때만
+      box.textContent = campusLabel(hubWeatherCampus) + ' ' + wxLabel(w) + ' ' + w.temp + '°';
+      box.title = wxTip(w) + (w.hi != null && w.lo != null ? ' · ' + t('wxHiLo', w.hi, w.lo) : '') + ' · ' + t('wxFeels') + ' ' + w.feels + '°' + (w.rain != null ? ' · ' + t('wxRain') + ' ' + w.rain + '%' : '');   // 긴 안내 글은 마우스를 올렸을 때만
     }
     /** 평택 · 제주를 바꾸면 그곳 날씨로 — 곳마다 10분씩 따로 기억한다. 늦게 온 다른 곳 응답은 버린다 */
     async function loadWeather(campus) {
@@ -976,7 +988,6 @@
       }
       if (campus !== weatherCampus) return;
       hubWeather = w; hubWeatherCampus = campus;
-      if (window.HubSky) window.HubSky.setWeather(w, campus); else document.addEventListener('DOMContentLoaded', () => window.HubSky && window.HubSky.setWeather(hubWeather, hubWeatherCampus));
       renderDash();
     }
     function renderDash() {
@@ -992,18 +1003,119 @@
       // 공지 · 기도제목을 쓰다가 언어를 바꿔도 입력한 내용은 남긴다
       const keepPrayer = { title: $('prayerTitle')?.value || '', text: $('prayerText')?.value || '', anon: !!$('prayerAnon')?.checked, open: !!document.querySelector('#hubDash .hub-prayer-form')?.open };
       const keep = { title: $('noticeTitle')?.value || '', body: $('noticeBody')?.value || '', due: $('noticeDue')?.value || '', open: document.querySelector('#hubDash .hub-notice-form')?.open };
-      $('hubSkyBody').innerHTML = renderDashHead(dashData);
+      renderLaunch(dashData);
       $('hubDash').dataset.campus = dashData.campus || 'wolko';
       boxes.phToday.innerHTML = renderMyTasks(dashData) + renderKitchen(dashData) + renderCar(dashData);
       boxes.phWeek.innerHTML = renderNotices(dashData) + renderEvents(dashData);
       boxes.phComm.innerHTML = renderPrayers(dashData) + renderChurches(dashData);
       Object.keys(boxes).forEach(k => { $(secs[k]).hidden = !boxes[k].children.length; });   // 카드가 하나도 없는 구역(제주 등)은 제목까지 숨긴다
-      setGreeting(dashData.me ? t('dashHello', dashData.me.name) : '');
+      $('hubDash').style.setProperty('--ph-cols', String(Math.max(1, Object.keys(boxes).filter(k => !$(secs[k]).hidden).length)));   // 컴퓨터에서 나란히 놓을 단 수
+      setGreeting(dashData.me ? t('dashAsk', dashData.me.name) : t('dashAskNoName'));
+      if (searchOpen()) renderSearch();
       if (!bellPanel().hidden) { fillBellPanel(); placeBellPanel(); }
       renderWx();
       if ($('prayerText')) { $('prayerTitle').value = keepPrayer.title; $('prayerText').value = keepPrayer.text; $('prayerAnon').checked = keepPrayer.anon; if (keepPrayer.open) document.querySelector('#hubDash .hub-prayer-form').open = true; }
       if ($('noticeTitle')) { $('noticeTitle').value = keep.title; $('noticeBody').value = keep.body; if ($('noticeDue')) $('noticeDue').value = keep.due; if (keep.open) document.querySelector('#hubDash .hub-notice-form').open = true; }
     }
+    /* ── 맨 위 검색 — 도구(쓸 수 있는 것) · 이번 주 공지 · 다가오는 일정 · 기도제목 · 교회를 한 번에 찾는다.
+       글자는 한/영 이름과 설명, 원문과 번역을 함께 본다. 위·아래 화살표로 고르고 Enter, Esc 는 닫기, 다른 곳에서 '/' 를 누르면 검색창으로 ── */
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const norm = v => String(v || '').toLowerCase().replace(/\s+/g, '');
+    let searchHits = [], searchActive = -1;
+    function searchIndex() {
+      const d = dashData || {}, L = (ko, en) => hubLang === 'en' ? (en || ko) : (ko || en), out = [];
+      TOOLS.filter(x => toolOpen(x.href)).forEach(x => out.push({ kind: 'tool', title: L(x.title_ko, x.title_en), sub: L(x.desc_ko, x.desc_en), hay: [x.title_ko, x.title_en, x.desc_ko, x.desc_en].concat(TOOL_ALIASES[x.href] || []).join(' '), href: x.href }));
+      (d.notices || []).forEach(n => { const v = noticeText(n); out.push({ kind: 'notice', title: v.title || v.body.split('\n')[0], sub: v.title ? v.body.split('\n')[0] : '', hay: [n.title, n.body, n.tr && n.tr.title, n.tr && n.tr.text].join(' '), card: 'notices' }); });
+      (d.events || []).forEach(e => { const p = kstParts(e.start, e.allDay); out.push({ kind: 'event', title: e.title, sub: p.ymd.slice(5, 7) + '.' + p.ymd.slice(8, 10) + ' ' + p.weekday + ' · ' + (e.allDay ? t('allDay') : fmtTime(e.start)) + (e.location ? ' · ' + e.location : ''), hay: [e.title, e.location].join(' '), href: '/portal/schedule' }); });
+      (d.prayers || []).forEach(p => { const v = prayerLang(p); out.push({ kind: 'prayer', title: v.main.title, sub: (p.anonymous ? t('prayerAnonName') : (hubLang === 'en' && p.nameEn ? p.nameEn : p.name)), hay: [p.title, p.text, p.trTitle, p.trText, p.anonymous ? '' : p.name + ' ' + (p.nameEn || '')].join(' '), card: 'prayers', id: p.id }); });
+      (d.churches || []).forEach(c => out.push({ kind: 'church', title: c.name, sub: t('churchUpdated') + ' ' + relDay(c.updatedAt, d.today), hay: c.name, card: 'churches', id: c.name }));
+      return out;
+    }
+    const KIND_LABEL = { tool: 'kindTool', notice: 'kindNotice', event: 'kindEvent', prayer: 'kindPrayer', church: 'kindChurch' };
+    const searchOpen = () => !!$('phSearchList') && !$('phSearchList').hidden;
+    function closeSearch() { const list = $('phSearchList'); if (!list) return; list.hidden = true; $('phSearch').setAttribute('aria-expanded', 'false'); $('phSearch').removeAttribute('aria-activedescendant'); searchActive = -1; }
+    function renderSearch() {
+      const input = $('phSearch'), list = $('phSearchList'), q = norm(input.value);
+      if (!q) { closeSearch(); return; }
+      searchHits = searchIndex().map(it => {
+        const tt = norm(it.title), score = tt.indexOf(q) === 0 ? 0 : tt.indexOf(q) > 0 ? 1 : norm(it.hay + ' ' + it.sub).indexOf(q) >= 0 ? 2 : -1;
+        return { it, score };
+      }).filter(x => x.score >= 0).sort((a, b) => a.score - b.score).slice(0, 8).map(x => x.it);
+      searchActive = searchHits.length ? 0 : -1;
+      list.innerHTML = searchHits.length
+        ? searchHits.map((it, i) => '<li role="option" id="phOpt' + i + '" data-i="' + i + '" aria-selected="' + (i === searchActive) + '"><span class="ph-opt-kind">' + esc(t(KIND_LABEL[it.kind])) + '</span><span class="ph-opt-main"><b>' + esc(it.title) + '</b>' + (it.sub ? '<small>' + esc(it.sub) + '</small>' : '') + '</span></li>').join('')
+        : '<li class="ph-opt-none" role="option" aria-disabled="true">' + esc(t('searchNone', input.value.trim())) + '</li>';
+      list.hidden = false; input.setAttribute('aria-expanded', 'true');
+      syncActive();
+    }
+    function syncActive() {
+      const input = $('phSearch');
+      document.querySelectorAll('#phSearchList [data-i]').forEach(li => li.setAttribute('aria-selected', String(+li.dataset.i === searchActive)));
+      if (searchActive >= 0) { input.setAttribute('aria-activedescendant', 'phOpt' + searchActive); const li = $('phOpt' + searchActive); if (li && li.scrollIntoView) li.scrollIntoView({ block: 'nearest' }); }
+      else input.removeAttribute('aria-activedescendant');
+    }
+    /** 첫 화면의 카드로 내려가 잠깐 표시한다 — then 은 카드에 닿은 뒤 할 일(기도제목 펼치기, 쓰기 폼 열기 등) */
+    function goToCard(key, then) {
+      const card = document.querySelector('#hubDash [data-wl-card="' + key + '"]'); if (!card) return;
+      if (then) then(card);
+      card.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+      card.classList.remove('ph-flash'); void card.offsetWidth; card.classList.add('ph-flash');
+      setTimeout(() => card.classList.remove('ph-flash'), 1600);
+    }
+    function openHit(it) {
+      if (!it) return;
+      closeSearch();
+      if (it.href) { if (it.kind === 'tool') markVisited(it.href); location.href = it.href; return; }
+      goToCard(it.card, card => {
+        if (it.kind === 'prayer') { const el = card.querySelector('.hub-prayer-item[data-id="' + CSS.escape(it.id) + '"]'); if (el) { el.open = true; prayerClosed.delete(it.id); } }
+        if (it.kind === 'church') { const b = card.querySelector('[data-church="' + CSS.escape(it.id) + '"]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }
+      });
+    }
+    document.addEventListener('input', e => { if (e.target.id === 'phSearch') renderSearch(); });
+    document.addEventListener('focusin', e => { if (e.target.id === 'phSearch' && e.target.value.trim()) renderSearch(); });
+    document.addEventListener('keydown', e => {
+      if (e.target.id === 'phSearch') {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          if (!searchOpen()) { renderSearch(); return; }
+          if (!searchHits.length) return;
+          e.preventDefault();
+          searchActive = (searchActive + (e.key === 'ArrowDown' ? 1 : -1) + searchHits.length) % searchHits.length; syncActive();
+        } else if (e.key === 'Enter') { if (searchOpen() && searchHits[searchActive]) { e.preventDefault(); openHit(searchHits[searchActive]); } }
+        else if (e.key === 'Escape') { if (searchOpen()) { e.preventDefault(); e.stopPropagation(); closeSearch(); } else if (e.target.value) e.target.value = ''; }
+        return;
+      }
+      // 다른 곳에서 '/' — 글을 쓰는 중이 아니면 검색창으로
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) && $('phSearch') && $('phSearch').offsetParent) { e.preventDefault(); $('phSearch').focus(); }
+    });
+    document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('#phSearchList [data-i]')) e.preventDefault(); });   // 고르는 동안 검색창이 초점을 잃지 않게
+    document.addEventListener('click', e => {
+      const opt = e.target.closest && e.target.closest('#phSearchList [data-i]');
+      if (opt) { openHit(searchHits[+opt.dataset.i]); return; }
+      if (searchOpen() && !(e.target.closest && e.target.closest('#phSearchBox'))) closeSearch();
+      const q = e.target.closest && e.target.closest('[data-quick]'); if (!q) return;
+      if (q.dataset.quick === 'tools') { toggleHubNav(true); return; }
+      if (q.dataset.quick === 'prayer') goToCard('prayers', card => { const f = card.querySelector('.hub-prayer-form'); if (f) { f.open = true; setTimeout(() => $('prayerTitle') && $('prayerTitle').focus({ preventScroll: true }), reduceMotion ? 0 : 450); } });
+      if (q.dataset.quick === 'notice') goToCard('notices', card => { const f = card.querySelector('.hub-notice-form'); if (f) { f.open = true; setTimeout(() => $('noticeTitle') && $('noticeTitle').focus({ preventScroll: true }), reduceMotion ? 0 : 450); } });
+    });
+
+    /* ── 모든 도구 — 컴퓨터 · 태블릿(768px~)에서 왼쪽 도구 패널을 열고 닫는다. 처음에는 닫힌 채로, 고른 상태는 이 기기에 기억한다.
+       휴대폰은 지금처럼 위 가로 바의 메뉴 단추(서랍)를 쓴다 ── */
+    const TOOLS_KEY = 'wolko-portal-tools';
+    function syncToolsBtn() {
+      const b = $('phToolsBtn'); if (!b) return;
+      const open = !document.body.classList.contains('ph-tools-closed');
+      b.setAttribute('aria-expanded', String(open)); b.classList.toggle('is-on', open);
+      b.title = t(open ? 'toolsCloseAria' : 'toolsOpenAria');
+    }
+    function setToolsPanel(force) {
+      const open = typeof force === 'boolean' ? force : document.body.classList.contains('ph-tools-closed');
+      document.body.classList.add('ph-tools-anim');
+      document.body.classList.toggle('ph-tools-closed', !open);
+      try { localStorage.setItem(TOOLS_KEY, open ? 'open' : 'closed'); } catch (e) { /* 기억 못 해도 이번에는 바뀐다 */ }
+      syncToolsBtn();
+    }
+    (function () { let v = null; try { v = localStorage.getItem(TOOLS_KEY); } catch (e) {} document.body.classList.toggle('ph-tools-closed', v !== 'open'); syncToolsBtn(); })();
+
     async function loadDashboard() {
       const token = sessionStorage.getItem('wolko-hub-token');
       if (!token) return;
@@ -1181,6 +1293,7 @@
       });
       document.querySelectorAll('[data-t-title]').forEach(el => { el.title = t(el.dataset.tTitle); });
       document.querySelectorAll('[data-t-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.tAria)); });
+      $('phSearch').placeholder = t('searchPh'); syncToolsBtn();
       $('signupNameInput').placeholder = t('namePlaceholder');
       $('signupPhoneInput').placeholder = t('phonePlaceholder');
       $('signupPwInput').placeholder = t('signupPwPlaceholder');

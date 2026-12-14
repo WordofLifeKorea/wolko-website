@@ -162,18 +162,22 @@
     return en ? 'Merry Christmas!' : '메리 크리스마스!';
   }
   function decorateHub() {
+    // 포탈 첫 화면: 자리(data-xmas-slot)가 있으면 그 안에 글만 넣는다(2026-12 런처 화면 — 밝은 바탕이라 눈은 그리지 않는다).
+    // 자리가 없으면 예전처럼 하늘 배너(#hubSky)의 인사 아래에 한 줄을 넣고 눈을 그린다
+    var slot = document.querySelector('[data-xmas-slot]');
     var sky = document.getElementById('hubSky'), kick = document.getElementById('hubKicker');
-    if (!sky || !kick) return;
+    if (!slot && (!sky || !kick)) return;
     var line = document.getElementById('wsXmasLine');
     if (!line) {
-      line = document.createElement('p'); line.id = 'wsXmasLine'; line.className = 'ws-xmas';
-      kick.parentNode.insertBefore(line, kick.nextSibling);
+      line = document.createElement(slot ? 'span' : 'p'); line.id = 'wsXmasLine'; line.className = slot ? 'ws-xmas-text' : 'ws-xmas';
+      if (slot) { slot.appendChild(line); slot.hidden = false; } else kick.parentNode.insertBefore(line, kick.nextSibling);
       // 화면 언어를 바꾸면(문서 lang 이 바뀌면) 글도 바꾼다
       new MutationObserver(function () { paint(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     }
-    function paint() { if (alive) line.innerHTML = STAR + '<span>' + xmasText() + '</span>'; }
+    function paint() { if (alive) line.innerHTML = slot ? '<span>' + xmasText() + '</span>' : STAR + '<span>' + xmasText() + '</span>'; }
     repaintLine = paint;
     paint();
+    if (slot) return;
     // 날씨가 '눈'이면 카드가 이미 눈을 그리므로 겹쳐 그리지 않는다
     snow(sky, { below: '.hub-sky-content', max: 55, density: 6000, skip: function () { return sky.dataset.kind === 'snow'; } });
   }
@@ -187,6 +191,7 @@
     alive = false;   // 눈 캔버스는 다음 프레임에 스스로 지운다
     watcher.disconnect();
     document.querySelectorAll('.ws-holly, #wsXmasLine, .ws-snow').forEach(function (el) { el.remove(); });
+    document.querySelectorAll('[data-xmas-slot]').forEach(function (el) { el.hidden = true; });
     style.remove();
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) recheck(); });
