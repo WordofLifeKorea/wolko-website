@@ -63,14 +63,16 @@
   var LOGOS = MENU_LOGOS.concat(HEADER_LOGOS);
   /** 지금 보이는 메뉴 로고가 있으면(컴퓨터) 머리글 로고는 꾸미지 않는다 — 한 화면에 장식 하나 */
   function menuLogoShown() {
-    return MENU_LOGOS.some(function (sel) { var img = document.querySelector(sel + ' img'); return img && img.offsetWidth > 0; });
+    return MENU_LOGOS.some(function (sel) { var img = document.querySelector(sel + ' img'); return img && shown(img); });
   }
+  // 접힌 왼쪽 패널(포탈 첫 화면 「모든 도구」)처럼 폭은 있어도 숨겨진 로고는 보이지 않는 것으로 친다
+  function shown(img) { return img.offsetWidth > 0 && getComputedStyle(img).visibility !== 'hidden'; }
   var hollies = [];
   function placeHolly(item) {
     var img = item.img, s = item.el;
     // 숨겨진 로고(다른 화면 크기용)는 장식도 숨긴다. 머리글 로고는 메뉴 로고가 보이면 숨긴다
     var header = HEADER_LOGOS.some(function (sel) { return item.host.matches(sel); });
-    if (!img.offsetWidth || (header && menuLogoShown())) { s.style.display = 'none'; return; }
+    if (!shown(img) || (header && menuLogoShown())) { s.style.display = 'none'; return; }
     s.style.display = '';
     var size = Math.max(16, Math.min(24, img.offsetHeight * 0.62));
     s.style.width = size + 'px'; s.style.height = Math.round(size * 0.82) + 'px';
@@ -162,18 +164,22 @@
     return en ? 'Merry Christmas!' : '메리 크리스마스!';
   }
   function decorateHub() {
+    // 포탈 첫 화면: 자리(data-xmas-slot)가 있으면 그 안에 글만 넣는다(2026-12 런처 화면 — 밝은 바탕이라 눈은 그리지 않는다).
+    // 자리가 없으면 예전처럼 하늘 배너(#hubSky)의 인사 아래에 한 줄을 넣고 눈을 그린다
+    var slot = document.querySelector('[data-xmas-slot]');
     var sky = document.getElementById('hubSky'), kick = document.getElementById('hubKicker');
-    if (!sky || !kick) return;
+    if (!slot && (!sky || !kick)) return;
     var line = document.getElementById('wsXmasLine');
     if (!line) {
-      line = document.createElement('p'); line.id = 'wsXmasLine'; line.className = 'ws-xmas';
-      kick.parentNode.insertBefore(line, kick.nextSibling);
+      line = document.createElement(slot ? 'span' : 'p'); line.id = 'wsXmasLine'; line.className = slot ? 'ws-xmas-text' : 'ws-xmas';
+      if (slot) { slot.appendChild(line); slot.hidden = false; } else kick.parentNode.insertBefore(line, kick.nextSibling);
       // 화면 언어를 바꾸면(문서 lang 이 바뀌면) 글도 바꾼다
       new MutationObserver(function () { paint(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     }
-    function paint() { if (alive) line.innerHTML = STAR + '<span>' + xmasText() + '</span>'; }
+    function paint() { if (alive) line.innerHTML = slot ? '<span>' + xmasText() + '</span>' : STAR + '<span>' + xmasText() + '</span>'; }
     repaintLine = paint;
     paint();
+    if (slot) return;
     // 날씨가 '눈'이면 카드가 이미 눈을 그리므로 겹쳐 그리지 않는다
     snow(sky, { below: '.hub-sky-content', max: 55, density: 6000, skip: function () { return sky.dataset.kind === 'snow'; } });
   }
@@ -187,6 +193,7 @@
     alive = false;   // 눈 캔버스는 다음 프레임에 스스로 지운다
     watcher.disconnect();
     document.querySelectorAll('.ws-holly, #wsXmasLine, .ws-snow').forEach(function (el) { el.remove(); });
+    document.querySelectorAll('[data-xmas-slot]').forEach(function (el) { el.hidden = true; });
     style.remove();
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) recheck(); });

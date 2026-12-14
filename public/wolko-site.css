@@ -146,29 +146,38 @@ html body :is(h1, .wl-page-head h1, .sc-title, .car-title, .events-heading h1, .
   :root:root:root .wolko-burger span { background: var(--ws-navy) !important; }
 }
 
-/* ── 왼쪽 메뉴(PC) · 서랍(폰): 그라데이션 없이 평평한 한 가지 색 — 밤에는 바닥글과 같은 남색이고,
-      낮·새벽·해 질 녘에는 wolko-rail.js가 시간에 맞는 색(--ws-rail-bg)을 넣는다 ── */
+/* ── 왼쪽 메뉴(PC) · 서랍(폰): 포탈 첫 화면(런처)과 같은 흰 메뉴 (2026-12) — 흰 바탕 · 가는 선 · 검은 글자,
+      지금 페이지는 연한 파란 칸. 예전의 시간대 색(--ws-rail-bg)은 메뉴에 쓰지 않는다 ── */
 .wolko-rail, .wolko-drawer {
-  background: var(--ws-rail-bg, var(--ws-navy)) !important;
+  background: #fff !important;
   background-image: none !important;
-  transition: background-color 2s ease;
+  color: #1c1c1a;
+  scrollbar-color: #d6d6d0 transparent !important;
 }
-.wolko-rail-logo-link { border-bottom-color: rgba(255, 255, 255, .10) !important; }
+.wolko-rail { border-right: 1px solid #ecece7; }
+.wolko-rail::-webkit-scrollbar-thumb { background: #d6d6d0; }
+.wolko-drawer { box-shadow: -12px 0 32px -12px rgba(20, 20, 18, .25) !important; }
+.wolko-drawer-backdrop { background: rgba(20, 20, 18, .32) !important; }
+.wolko-rail-logo-link { color: #1c1c1a !important; border-bottom-color: #ecece7 !important; }
 .wolko-rail-logo { border-radius: 50% !important; box-shadow: none !important; }
-.wolko-rail-logo-name { font-family: var(--ws-serif) !important; font-weight: 700 !important; letter-spacing: 0 !important; }
-.wolko-rail-logo-sub { letter-spacing: .14em !important; color: rgba(255, 255, 255, .45) !important; }
+.wolko-rail-logo-name { font-family: 'Noto Sans KR', sans-serif !important; font-weight: 700 !important; letter-spacing: -.01em !important; }
+.wolko-rail-logo-sub { letter-spacing: .09em !important; color: #73736b !important; }
+.wolko-drawer-head { color: #1c1c1a !important; border-bottom-color: #ecece7 !important; }
+.wolko-drawer-close { border-radius: var(--ws-radius-sm) !important; background: #f3f3f0 !important; color: #1c1c1a !important; }
 .wolko-rail-group, .wolko-drawer-group {
-  display: flex; align-items: center; gap: 10px;
-  font-weight: 700 !important; letter-spacing: .12em !important; color: rgba(255, 255, 255, .6) !important;
+  font-weight: 600 !important; letter-spacing: .08em !important; color: #73736b !important;
 }
-.wolko-rail-group::before, .wolko-drawer-group::before { content: ''; width: 16px; height: 1px; background: currentColor; flex: none; }
-.wolko-rail-item, .wolko-drawer-item { border-radius: var(--ws-radius-sm) !important; font-weight: 600 !important; }
+.wolko-rail-item, .wolko-drawer-item { border-radius: var(--ws-radius-sm) !important; font-weight: 500 !important; color: #3d3d39 !important; }
 .wolko-rail-item-icon, .wolko-drawer-icon { border-radius: var(--ws-radius-sm) !important; }
-.wolko-rail-item:hover, .wolko-drawer-item:hover { background: rgba(255, 255, 255, .06) !important; }
-.wolko-rail-item.is-active, .wolko-drawer-item.is-active { background: rgba(255, 255, 255, .10) !important; color: #fff !important; font-weight: 700 !important; }
-.wolko-rail-item.is-active .wolko-rail-item-icon, .wolko-drawer-item.is-active .wolko-drawer-icon { background: #fff !important; box-shadow: none !important; }
-.wolko-rail-hub { border-top-color: rgba(255, 255, 255, .10) !important; }
-.wolko-drawer-close { border-radius: var(--ws-radius-sm) !important; }
+:is(.wolko-rail-item, .wolko-drawer-item) :is(.wolko-rail-item-icon, .wolko-drawer-icon) { background: #f3f3f0 !important; color: #3d3d39 !important; }
+:is(.wolko-rail-item, .wolko-drawer-item) svg.wolko-art { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .12)) !important; }
+.wolko-rail-item:hover, .wolko-drawer-item:hover, .wolko-drawer-item:focus-visible { background: #f3f3f0 !important; color: #1c1c1a !important; }
+:is(.wolko-rail-item, .wolko-drawer-item):hover :is(.wolko-rail-item-icon, .wolko-drawer-icon) { background: #ecece7 !important; color: #1c1c1a !important; }
+:is(.wolko-rail-item, .wolko-drawer-item):focus-visible { outline: 2px solid #2f5bea; outline-offset: -2px; }
+.wolko-rail-item.is-active, .wolko-drawer-item.is-active { background: #eef2ff !important; color: #1f43c4 !important; font-weight: 700 !important; }
+.wolko-rail-item.is-active .wolko-rail-item-icon, .wolko-drawer-item.is-active .wolko-drawer-icon { background: #fff !important; box-shadow: 0 0 0 1px #c9d4fb !important; }
+.wolko-rail-hub, .wolko-drawer-hub { border-top-color: #ecece7 !important; color: #73736b !important; }
+
 
 /* ── 페이지 제목 블록: 앞에 가는 선이 붙은 작은 표시 + 남색 제목 ── */
 html body :is(.wl-eyebrow, .events-eyebrow, .log-kicker) {
@@ -215,7 +224,7 @@ html body .wl-prof-card h3 { font-family: var(--ws-serif) !important; color: var
 html body .wl-prof-field input { border-radius: var(--ws-radius-sm) !important; border-color: var(--ws-field) !important; }
 
 /* ══ 포탈 첫 화면(/portal) — 자체 사이드바 · 하늘 배너 · 대시보드 카드 ══ */
-.hub-sidebar { background: var(--ws-rail-bg, var(--ws-navy)) !important; background-image: none !important; transition: background-color 2s ease; }
+.hub-sidebar { background: #fff !important; background-image: none !important; }   /* 흰 메뉴 — 자세한 모양은 portal-home.css */
 .hub-sidebar-brand { border-bottom-color: rgba(255, 255, 255, .10) !important; }
 .hub-sidebar-brand img { border-radius: 50% !important; box-shadow: none !important; }
 .hub-sidebar-brand-name { font-family: var(--ws-serif) !important; font-weight: 700 !important; letter-spacing: 0 !important; }
@@ -272,30 +281,7 @@ html body .hub-sky .hub-greeting { color: #fff !important; }
 html body .hub-sky[data-day="1"]:is([data-kind="fog"], [data-kind="snow"], [data-kind="cloudy"]) .hub-greeting { text-shadow: 0 2px 16px rgba(10, 30, 50, .55) !important; }
 
 
-/* ── 해가 지면 메뉴 아이콘도 밤 모드 (--ws-night: 0 낮 ~ 1 깊은 밤, wolko-rail.js 가 해 시각으로 정한다) ──
-   아이콘 칸 둘레에 창가 불빛 같은 따뜻한 빛이 은은하게 번지고, 그림은 조금 차분해지며, 칸 오른쪽 위에 작은 별이 천천히 반짝인다.
-   낮에는 값이 0 이라 아무것도 보이지 않는다. 지금 고른 메뉴(흰 칸)는 그대로 둔다. */
-:is(.wolko-rail-item, .wolko-drawer-item, .hub-nav-item):not(.is-active) :is(.wolko-rail-item-icon, .wolko-drawer-icon, .hub-nav-item-icon) {
-  position: relative;
-  box-shadow: inset 0 0 0 1px rgba(255, 214, 150, calc(.26 * var(--ws-night, 0))), 0 0 calc(14px * var(--ws-night, 0)) rgba(255, 190, 110, calc(.2 * var(--ws-night, 0)));
-  transition: background-color .15s, color .15s, box-shadow 2s ease;
-}
-:is(.wolko-rail-item, .wolko-drawer-item, .hub-nav-item):not(.is-active) svg.wolko-art {
-  filter: drop-shadow(0 1px 1.5px rgba(0, 20, 30, .35)) saturate(calc(1 - .18 * var(--ws-night, 0))) brightness(calc(1 + .05 * var(--ws-night, 0)));
-}
-:is(.wolko-rail-item, .wolko-drawer-item, .hub-nav-item):not(.is-active) :is(.wolko-rail-item-icon, .wolko-drawer-icon, .hub-nav-item-icon)::after {
-  content: ''; position: absolute; top: -2px; right: -2px; width: 4px; height: 4px; border-radius: 50%;
-  background: #fff7dc; box-shadow: 0 0 5px 1px rgba(255, 232, 160, .85);
-  opacity: var(--ws-night, 0); pointer-events: none;
-  animation: ws-night-twinkle 4.2s ease-in-out infinite; transition: opacity 2s ease;
-}
-:is(.wolko-rail-item, .wolko-drawer-item, .hub-nav-item):nth-child(3n+1) :is(.wolko-rail-item-icon, .wolko-drawer-icon, .hub-nav-item-icon)::after { animation-delay: -1.4s; }
-:is(.wolko-rail-item, .wolko-drawer-item, .hub-nav-item):nth-child(3n+2) :is(.wolko-rail-item-icon, .wolko-drawer-icon, .hub-nav-item-icon)::after { animation-delay: -2.8s; top: auto; bottom: -1px; right: -3px; }
-:is(.wolko-rail-item, .wolko-drawer-item, .hub-nav-item):hover :is(.wolko-rail-item-icon, .wolko-drawer-icon, .hub-nav-item-icon)::after { opacity: 0; }
-@keyframes ws-night-twinkle { 0%, 100% { transform: scale(.35); } 45% { transform: scale(1); } 60% { transform: scale(.7); } }
-@media (prefers-reduced-motion: reduce) {
-  :is(.wolko-rail-item, .wolko-drawer-item, .hub-nav-item) :is(.wolko-rail-item-icon, .wolko-drawer-icon, .hub-nav-item-icon)::after { animation: none; transform: scale(.7); }
-}
+/* (예전 "해가 지면 메뉴 아이콘 밤 모드" 빛 · 별은 흰 메뉴로 바꾸며 뺐다 — 2026-12) */
 
 /* ── 상단 바 왼쪽: 월코 마크 + 페이지 제목(조금 크게) — 포탈 모든 페이지 · 포탈 첫 화면 같은 모양 ── */
 :root:root:root:root body > header > :first-child > img,
