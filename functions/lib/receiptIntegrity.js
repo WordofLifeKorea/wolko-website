@@ -13,6 +13,8 @@ import { RECEIPT_PREFIX, listReports, copyReceiptEntry, tempReceiptKey, keepRece
 
 export const STATE_KEY = 'expense:receipt-check:state';
 export const BATCH = 25;
+/** 영수증 분실 알림을 보는 계정(사용자 결정 2026-12-15: admin@wolko.org 만) */
+export const CHECK_VIEWERS = ['admin@wolko.org'];
 export const DUE_MS = 30 * 60 * 1000;   // 화면에서 부를 때는 30분에 한 번만 새로 본다
 
 /** 점검할 영수증 목록(리포트·파일마다 한 줄, 같은 사진을 여러 항목이 쓰면 항목 번호를 모은다) */
