@@ -33,7 +33,7 @@
   /* 처리할 일 숫자(승인 대기 · 경비 리포트) — 왼쪽 메뉴의 빨간 숫자와 같은 모양 */
   .hub-topbar .ph-tools-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #e5484d; color: #fff; font: 700 11px/1 var(--f-body); box-sizing: border-box; }
   .hub-topbar .ph-tools-badge[hidden] { display: none; }
-  :root:root:root:root .hub-topbar .ph-tools-btn.is-on { border-color: var(--ws-deep, #004f68) !important; background: var(--ws-fill, #eef6f9) !important; color: var(--ws-deep, #004f68) !important; }
+  :root:root:root:root .hub-topbar .ph-tools-btn.is-on { border-color: #c9d4fb !important; background: #eef2ff !important; color: #1f43c4 !important; }
   .hub-topbar { justify-content: flex-start; }
   .hub-topbar-right { margin-left: auto; }
   body.ph-tools-closed .hub-sidebar { margin-left: calc(-1 * var(--wolko-sidebar-width, 252px)); visibility: hidden; }
@@ -43,6 +43,47 @@
   body.ph-tools-anim.ph-tools-closed .hub-sidebar { transition: margin-left .26s cubic-bezier(.2, .8, .3, 1), visibility 0s linear .26s, background-color 2s ease; }
 }
 @media (prefers-reduced-motion: reduce) { .hub-sidebar, body.ph-tools-closed .hub-sidebar { transition: none !important; } }
+
+/* ── 왼쪽 메뉴(도구 패널)도 런처와 같은 모양: 흰 바탕 · 가는 선 · 검은 글자 · 파란 강조 (2026-12)
+   다른 포탈 페이지의 왼쪽 메뉴(wolko-rail)는 그대로 두고, 첫 화면의 메뉴(.hub-sidebar)만 바꾼다.
+   wolko-site.css 의 시간대 색(--ws-rail-bg) · 밤 아이콘 빛보다 앞서도록 html body 로 시작한다. ── */
+html body .hub-sidebar { background: #fff !important; background-image: none !important; border-right: 1px solid #ecece7; transition: none; scrollbar-color: #d6d6d0 transparent; }
+html body .hub-sidebar::-webkit-scrollbar-thumb { background: #d6d6d0; }
+html body .hub-sidebar-brand { color: #1c1c1a; border-bottom-color: #ecece7 !important; }
+/* 메뉴가 화면보다 길면 세로 flex 가 로고 칸(60px)을 33px 로 눌러 머리글 선과 어긋났다 — 줄지 않게 */
+@media (min-width: 768px) { html body :is(.hub-sidebar-brand, .hub-sidebar-foot) { flex-shrink: 0; } }
+html body .hub-sidebar-brand-name { font-family: var(--f-body) !important; font-weight: 700 !important; letter-spacing: -.01em !important; }
+html body .hub-sidebar-brand-sub { color: #73736b; }
+html body .hub-nav-label { color: #73736b !important; font-weight: 600 !important; letter-spacing: .08em !important; }
+html body .hub-nav-label::before { display: none; }
+html body .hub-nav-item { color: #3d3d39; font-weight: 500 !important; }
+html body .hub-nav-item:hover { background: #f3f3f0 !important; color: #1c1c1a; }
+html body .hub-nav-item:focus-visible { outline: 2px solid #2f5bea; outline-offset: -2px; background: #eef2ff; color: #1c1c1a; }
+/* 밤 아이콘 빛(wolko-site.css, :is(...):not(.is-active) = 0,3,0)보다 앞서도록 .hub-sidebar 와 :not(.is-active) 를 붙인다 */
+html body .hub-sidebar .hub-nav-item:not(.is-active) .hub-nav-item-icon,
+html body .hub-sidebar .hub-nav-item:not(.is-active):hover .hub-nav-item-icon { background: #f3f3f0; color: #3d3d39; box-shadow: none; }
+html body .hub-nav-item .hub-nav-item-icon::after { display: none; }
+html body .hub-sidebar .hub-nav-item:not(.is-active) svg.wolko-art { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .12)); }
+html body .hub-sidebar-foot { border-top-color: #ecece7; }
+html body .hub-sidebar-lang { border-color: #e1e1dc; background: #fff; color: #1c1c1a; }
+html body .hub-sidebar-lang:hover { border-color: #c9c9c2; background: #f3f3f0; }
+html body .hub-sidebar-lang:focus-visible { outline-color: #2f5bea; }
+html body .hub-bell:focus-visible { outline-color: #2f5bea; }
+@media (max-width: 767px) {
+  /* 폰: 위 가로 바도 흰 바탕 + 아래 가는 선 */
+  html body .hub-sidebar { border-right: 0; border-bottom: 1px solid #ecece7; }
+  :root:root body .hub-bell-slot--m .hub-bell { border-color: #e1e1dc; background: #fff; }
+  :root:root body .hub-bell-slot--m .hub-bell:hover { background: #f3f3f0; }
+  html body .hub-burger { box-sizing: border-box; border: 1px solid #e1e1dc; background: #fff; }   /* 옆 단추들과 같은 테두리 */
+  html body .hub-burger:hover { background: #f3f3f0; }
+  html body .hub-burger:focus-visible { outline-color: #2f5bea; }
+  html body .hub-burger span { background: #1c1c1a; }
+  /* 서랍 */
+  html body .hub-nav { background: #fff; box-shadow: -12px 0 32px -12px rgba(20, 20, 18, .25); scrollbar-color: #d6d6d0 transparent; }
+  html body .hub-drawer-head { color: #1c1c1a; border-bottom-color: #ecece7; }
+  html body .hub-drawer-close { background: #f3f3f0; color: #1c1c1a; }
+  html body .hub-nav-backdrop { background: rgba(20, 20, 18, .32); }
+}
 
 /* ── 맨 위 런처 ── */
 .ph .ph-launch { max-width: 760px; margin: 0 auto; padding: 64px 0 44px; text-align: center; }
