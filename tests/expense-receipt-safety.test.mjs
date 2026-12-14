@@ -314,21 +314,25 @@ test('영수증 정기 점검: 서버 기록·NAS 파일이 없는 영수증을 
   for (const k of [`expense:receipt:${id}:${refgone.id}`, `expense:receipt:tmp:cyn@wol.org:${refgone.id}`, `expense:receipt:keep:cyn@wol.org:${refgone.id}`]) store.delete(k);
   const before = store.size;
 
-  assert.equal((await call(C.onRequestPost, 'POST', '/api/expense/receipt-check', cyn, {})).status, 403, '회계 담당만');
-  const r = await call(C.onRequestPost, 'POST', '/api/expense/receipt-check', ann, { force: true });
+  assert.equal((await call(C.onRequestPost, 'POST', '/api/expense/receipt-check', cyn, {})).status, 403);
+  assert.equal((await call(C.onRequestPost, 'POST', '/api/expense/receipt-check', ann, {})).status, 403, '다른 회계 담당에게도 안 보인다(관리자 계정만)');
+  assert.equal((await call(C.onRequestGet, 'GET', '/api/expense/receipt-check', ann)).status, 403);
+  const adm = ['admin@wolko.org', 'counselor'];
+  store.set('hub:account:admin@wolko.org', { value: JSON.stringify({ email: 'admin@wolko.org', name: 'Admin', role: 'counselor', status: 'approved' }) });
+  const r = await call(C.onRequestPost, 'POST', '/api/expense/receipt-check', adm, { force: true });
   assert.equal(r.status, 200); assert.equal(r.ran, true);
   assert.deepEqual(r.problems.map(p => [p.name, p.kind, p.rows]).sort(), [['nasgone.jpg', 'nas-missing', [2]], ['refgone.jpg', 'ref-missing', [4]]]);
   assert.equal(r.repaired, 1);
   assert.ok(store.has(`expense:receipt:${id}:${reffix.id}`), '영구 사본에서 고쳐 둔다');
   assert.ok(store.size >= before, '아무것도 지우지 않는다');
-  const again = await call(C.onRequestPost, 'POST', '/api/expense/receipt-check', ann, {});
+  const again = await call(C.onRequestPost, 'POST', '/api/expense/receipt-check', adm, {});
   assert.equal(again.ran, false, '30분 안에는 다시 보지 않는다');
-  assert.equal((await call(C.onRequestGet, 'GET', '/api/expense/receipt-check', ann)).problems.length, 2);
+  assert.equal((await call(C.onRequestGet, 'GET', '/api/expense/receipt-check', adm)).problems.length, 2);
   // NAS 가 응답하지 않으면 문제로 적지 않는다
   store.delete('expense:receipt-check:state');
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, o) => String(url).startsWith(NAS.TEACH_NAS_URL) ? new Response('', { status: 502 }) : realFetch(url, o);
-  const down = await call(C.onRequestPost, 'POST', '/api/expense/receipt-check', ann, { force: true });
+  const down = await call(C.onRequestPost, 'POST', '/api/expense/receipt-check', adm, { force: true });
   assert.equal(down.nasUnreachable, true);
   assert.ok(!down.problems.some(p => p.kind === 'nas-missing'));
   globalThis.fetch = realFetch;
