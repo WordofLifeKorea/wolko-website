@@ -8,7 +8,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var lang = 'ko';
   try { lang = localStorage.getItem('wolkoCarLang') === 'en' ? 'en' : 'ko'; } catch (e) { /* 기본 한국어 */ }
-  var data = null, pending = null, gen = 0, opened = false;
+  var data = null, pending = null, gen = 0, opened = false, failed = false;   // failed: 마지막으로 읽기에 실패해 오류 안내를 보이는 중
   var cursor = '', selectedDay = '';
 
   var T = {
@@ -116,7 +116,7 @@
         if (my !== gen) return;
         if (r.res.status === 401) { showError('auth'); return; }   // 다시 로그인은 업무관리 화면이 맡는다(여기서 다시 부르지 않는다)
         if (!r.res.ok) { showError(r.body.code, r.body.code === 'tool_viewers_only' ? '' : ['HTTP ' + r.res.status, r.body.code, r.body.reason].filter(Boolean).join(' · ')); return; }
-        data = r.body;
+        data = r.body; failed = false;
         if (!cursor) cursor = data.today;
         show('app'); render();
       })
@@ -128,6 +128,7 @@
     var k = code === 'auth' ? 'errAuth' : code === 'notion_not_configured' ? 'errSetup' : code === 'notion_access' ? 'errAccess' : code === 'tool_viewers_only' ? 'errViewers' : 'err';
     $('wsErrorTitle').textContent = t(k + 'T'); $('wsErrorText').textContent = t(k) + (reason ? ' (' + reason + ')' : '');
     $('wsRetry').hidden = code === 'auth' || code === 'tool_viewers_only';
+    failed = true;
     show('error');
   }
 
@@ -337,7 +338,9 @@
   function open() {
     if (!$('statusPane')) return;
     if (!opened) { opened = true; bind(); applyStatic(); show('loading'); load(false); return; }
-    if (!data && !pending) { show('loading'); load(false); } else if (data) render();   // 앞서 못 불러왔으면(다시 로그인한 뒤 등) 다시 읽는다
+    if (pending) return;
+    if (!data || failed) { show('loading'); load(!!data); return; }   // 앞서 못 불러왔으면(다시 로그인한 뒤 등) 다시 읽는다
+    show('app'); render();
   }
 
   window.WolkoWorkStatus = { allowed: allowed, open: open, canSee: canSee };
