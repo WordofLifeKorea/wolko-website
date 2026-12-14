@@ -481,9 +481,12 @@ test('웹뷰 스크립트 · 포탈: 언어 전환은 사이트 토글을 쓰고
   const shell = readFileSync(new URL('../src/pages/newsletter-view.astro', import.meta.url), 'utf8');
   assert.match(shell, /localStorage\.setItem\('wolko-lang', l\)/);
   const page = readFileSync(new URL('../src/pages/portal/mypage/index.astro', import.meta.url), 'utf8');
-  for (const k of ['copyKo', 'copyEn', 'translate', 'lBoth', 'stTr', 'doneBi', 'doneTrFailed']) assert.equal((page.match(new RegExp(`\\b${k}:`, 'g')) || []).length, 2, k + ' 한/영');
+  for (const k of ['copyKo', 'copyEn', 'translate', 'lBoth', 'stTr', 'doneBi', 'doneTrFailed', 'trAll', 'trAllLead', 'stTrAll', 'trAllDone']) assert.equal((page.match(new RegExp(`\\b${k}:`, 'g')) || []).length, 2, k + ' 한/영');
   assert.match(page, /action: 'translate'|\{ id, action \}/);
   assert.match(page, /fd\.append\('pdfText'/);
+  // 번역 안 된 예전 호를 한 번에 번역하는 단추 — 하나씩 차례로 번역하기를 부른다
+  assert.match(page, /data-act="trall"/);
+  assert.match(page, /async function translateAll\(\)[\s\S]*?convertIssue\(ids\[i\], 'translate'\)/);
 });
 
 test('번역하는 사이 다시 바꾸면 끝난 번역이 새 글을 덮지 않고, 번역 중에는 다시 바꾸기 · 번역하기를 받지 않는다', async () => {

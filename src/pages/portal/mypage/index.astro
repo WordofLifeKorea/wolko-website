@@ -23,7 +23,7 @@ const team = (await getCollection('team'))
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/expense.css?v=162">
-  <link rel="stylesheet" href="/mypage.css?v=5">
+  <link rel="stylesheet" href="/mypage.css?v=6">
   <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=19">
@@ -76,7 +76,7 @@ const team = (await getCollection('team'))
         stRead: '파일을 읽는 중…', stPhotos: (p, n) => `사진을 찾는 중… (${p}/${n}쪽)`, stUp: '올리는 중…', stConv: '웹페이지로 바꾸고 영어로 번역하는 중… 2~3분쯤 걸려요. 이 창을 닫지 말아 주세요.', stTr: '번역하는 중… 1~2분쯤 걸려요. 이 창을 닫지 말아 주세요.',
         doneReady: '웹페이지가 준비됐어요. 이 링크로 공유하면 돼요.', doneBi: '웹페이지와 번역본이 준비됐어요. 읽는 사람이 사이트 위쪽의 한국어/English 토글로 바꿔 볼 수 있어요. 언어별 링크로 공유하면 그 언어로 먼저 열려요.', doneTrFailed: '웹페이지는 준비됐지만 번역은 하지 못했어요. 아래 목록의 "번역하기"로 다시 해 볼 수 있어요.', doneTr: '번역본이 준비됐어요.', doneSimple: 'AI 변환은 안 됐지만 Word 글로 웹페이지를 만들었어요. 이 링크로 공유하면 돼요.', doneUnknown: '연결이 끊겨 결과를 받지 못했어요. 잠시 뒤 아래 목록에서 상태를 확인해 주세요.', doneFailed: '웹페이지로 바꾸지 못해서, 이 링크에서는 PDF를 그대로 보여 줘요. 아래 목록의 "다시 바꾸기"로 다시 해 볼 수 있어요.',
         open: '열기', copy: '링크 복사', copyKo: '한국어 링크 복사', copyEn: 'English 링크 복사', translate: '번역하기', lKo: '한국어', lEn: 'English', lBoth: '한국어 · English', trFailed: '번역 안 됨', trBusy: '번역 중', linkKo: '한국어', linkEn: 'English', tCopied: '링크를 복사했어요.', original: '원본', reconvert: '다시 바꾸기', del: '지우기', cDel: t => `"${t}"를 지울까요? 목록과 공유 링크에서 사라지고, 올린 원본 · 사진도 1~2분 뒤 사이트에서 내려가요.`, tDel: '지웠어요.', tDelKept: '목록에서 지웠어요. 원본 파일은 사이트에서 내리지 못했으니 사무실에 알려 주세요.',
-        histTitle: '지난 뉴스레터', histLead: '올린 뉴스레터가 여기에 쌓여요. 공개 소개 페이지에서도 지난 뉴스레터를 볼 수 있어요.', histEmpty: '아직 올린 뉴스레터가 없어요.', histPublic: '공개 목록',
+        histTitle: '지난 뉴스레터', trAll: n => `번역 안 된 ${n}개 모두 번역하기`, trAllLead: '번역 기능이 생기기 전에 올렸거나 번역이 안 된 뉴스레터예요. 한 번에 번역해 두면 읽는 사람이 사이트 위쪽 한국어/English 토글로 바꿔 볼 수 있어요.', stTrAll: (i, n) => `번역하는 중… (${i}/${n}) 하나에 1~2분쯤 걸려요. 이 창을 닫지 말아 주세요.`, trAllDone: (ok, bad) => bad ? `${ok}개를 번역했어요. ${bad}개는 번역하지 못했어요(목록의 "번역하기"로 다시 해 볼 수 있어요).` : `${ok}개를 모두 번역했어요.`, histLead: '올린 뉴스레터가 여기에 쌓여요. 공개 소개 페이지에서도 지난 뉴스레터를 볼 수 있어요.', histEmpty: '아직 올린 뉴스레터가 없어요.', histPublic: '공개 목록',
         sReady: '웹페이지', sSimple: '웹페이지(단순)', sFailed: 'PDF로 보여 줌', sConv: '바꾸는 중', fPdf: 'PDF', fDocx: 'Word', noAi: 'AI 변환 키가 아직 설정되지 않아서, 지금은 PDF로 보여 줘요.',
         pgNow: '현재 적용 중', pgBase: '기존 설정 링크', pgNone: '없음', pgLatest: '최근 올린 뉴스레터',
         tPgSaved: '링크를 저장했어요. 소개 페이지에는 1분 안에 반영돼요.', tPgCleared: '직접 정한 링크를 지웠어요. 올린 뉴스레터 중 가장 최근 것이 쓰여요(없으면 기존 링크).',
@@ -99,9 +99,9 @@ const team = (await getCollection('team'))
         pgPh: 'https://… (newsletter, blog or sign-up page)', pgSave: 'Save', pgClear: 'Clear link',
         pdfTitle: 'Upload a new newsletter (PDF · Word)', pdfLead: 'Upload a PDF or Word (.docx) file and it becomes a mobile-friendly web page, translated into English (or Korean for English letters), with a link to share. The text is kept exactly as written. The "Newsletter" button on your profile page switches to it. If it cannot be converted, the same link shows the PDF.', pdfPick: 'Choose file', pdfBig: 'Files must be 24MB or smaller. (Shrink the PDF, or put a link from another site below.)', pdfType: 'Only PDF or Word (.docx) files can be uploaded.', pdfHwp: 'Please save Hangul (HWP) files as PDF first.', pdfDoc: 'Please save old Word (.doc) files as .docx or PDF first.',
         stRead: 'Reading the file…', stPhotos: (p, n) => `Finding photos… (page ${p}/${n})`, stUp: 'Uploading…', stConv: 'Turning it into a web page and translating it… this takes 2–3 minutes. Please keep this window open.', stTr: 'Translating… this takes 1–2 minutes. Please keep this window open.',
-        doneReady: 'Your web page is ready. Share this link.', doneBi: 'The web page and its translation are ready. Readers can switch with the site's Korean/English toggle at the top. A language link opens in that language first.', doneTrFailed: 'The web page is ready, but it could not be translated. Try again with "Translate" in the list below.', doneTr: 'The translation is ready.', doneSimple: 'AI conversion did not work, so a simple web page was made from the Word text. Share this link.', doneUnknown: 'The connection dropped before the result came back. Check the list below in a moment.', doneFailed: 'It could not be turned into a web page, so this link shows the PDF. You can try again with "Convert again" below.',
+        doneReady: 'Your web page is ready. Share this link.', doneBi: 'The web page and its translation are ready. Readers can switch with the site\'s Korean/English toggle at the top. A language link opens in that language first.', doneTrFailed: 'The web page is ready, but it could not be translated. Try again with "Translate" in the list below.', doneTr: 'The translation is ready.', doneSimple: 'AI conversion did not work, so a simple web page was made from the Word text. Share this link.', doneUnknown: 'The connection dropped before the result came back. Check the list below in a moment.', doneFailed: 'It could not be turned into a web page, so this link shows the PDF. You can try again with "Convert again" below.',
         open: 'Open', copy: 'Copy link', copyKo: 'Copy Korean link', copyEn: 'Copy English link', translate: 'Translate', lKo: 'Korean', lEn: 'English', lBoth: 'Korean · English', trFailed: 'not translated', trBusy: 'translating', linkKo: 'Korean', linkEn: 'English', tCopied: 'Link copied.', original: 'Original', reconvert: 'Convert again', del: 'Delete', cDel: t => `Delete "${t}"? It leaves the list, shared links stop working, and the uploaded file and photos come off the site in 1–2 minutes.`, tDel: 'Deleted.', tDelKept: 'Removed from the list, but the original file could not be taken off the site. Please tell the office.',
-        histTitle: 'Past newsletters', histLead: 'Newsletters you upload collect here. Visitors can see them on your public profile page too.', histEmpty: 'No newsletters yet.', histPublic: 'Public list',
+        histTitle: 'Past newsletters', trAll: n => `Translate all ${n} untranslated`, trAllLead: 'These were uploaded before translation existed, or could not be translated. Translate them once and readers can switch with the site\'s Korean/English toggle at the top.', stTrAll: (i, n) => `Translating… (${i}/${n}) About 1–2 minutes each. Please keep this window open.`, trAllDone: (ok, bad) => bad ? `Translated ${ok}. ${bad} could not be translated (try "Translate" in the list).` : `Translated all ${ok}.`, histLead: 'Newsletters you upload collect here. Visitors can see them on your public profile page too.', histEmpty: 'No newsletters yet.', histPublic: 'Public list',
         sReady: 'Web page', sSimple: 'Web page (simple)', sFailed: 'Shown as PDF', sConv: 'Converting', fPdf: 'PDF', fDocx: 'Word', noAi: 'The AI conversion key is not set yet, so newsletters are shown as PDF for now.',
         pgNow: 'Currently used', pgBase: 'Existing configured link', pgNone: 'none', pgLatest: 'Latest uploaded newsletter',
         tPgSaved: 'Saved. Your profile page updates within a minute.', tPgCleared: 'Your own link was cleared. The latest uploaded newsletter is used (or the earlier link if there is none).',
@@ -182,6 +182,7 @@ const team = (await getCollection('team'))
           <div id="nlStatus" class="mp-nl-status" role="status" aria-live="polite">${S.busy ? esc(S.busyText || '') : renderResult()}</div>
         </div>
         <div class="ex-card"><h2>${esc(t('histTitle'))}</h2><p class="mp-lead" style="margin:4px 0 14px">${esc(t('histLead'))}</p>
+          ${untranslated().length >= 2 ? `<div class="mp-nl-trall"><p class="mp-hint">${esc(t('trAllLead'))}</p><div class="mp-actions"><button class="ex-btn sm" data-act="trall" ${S.busy ? 'disabled' : ''}>${esc(t('trAll', untranslated().length))}</button></div></div>` : ''}
           ${S.issues.length ? `<div class="mp-nl-list">${S.issues.map(renderIssueRow).join('')}</div>` : `<p class="mp-hint">${esc(t('histEmpty'))}</p>`}
           <p class="mp-hint" style="margin:12px 0 0">${esc(t('histPublic'))}: <a href="/newsletter/${esc(slug)}/" target="_blank" rel="noopener">${esc(location.origin)}/newsletter/${esc(slug)}/</a></p>
         </div>
@@ -211,9 +212,12 @@ const team = (await getCollection('team'))
     const copyButtons = (u, x) => (hasTr(x)
       ? `<button class="ex-btn sm" data-copy="${esc(langLink(u, 'ko'))}">${t('copyKo')}</button><button class="ex-btn sm" data-copy="${esc(langLink(u, 'en'))}">${t('copyEn')}</button>`
       : `<button class="ex-btn sm" data-copy="${esc(u)}">${t('copy')}</button>`);
+    /** 번역할 수 있는 호 — 웹페이지로 바뀌었고 번역본이 없으며 지금 번역 중이 아닌 것 */
+    const canTranslate = x => x.status === 'ready' && !hasTr(x) && x.trStatus !== 'translating';
+    const untranslated = () => S.issues.filter(canTranslate);
     function renderIssueRow(x) {
       const ll = langLabel(x);
-      const canTr = x.status === 'ready' && !hasTr(x) && x.trStatus !== 'translating';
+      const canTr = canTranslate(x);
       return `<div class="mp-nl-row">
         <div class="mp-nl-main"><div class="mp-nl-title">${esc(x.title)}</div>
           <div class="mp-nl-sub">${esc(issueDate(x.createdAt))} · ${t(x.srcType === 'docx' ? 'fDocx' : 'fPdf')} · <span class="mp-nl-state is-${esc(x.status)}">${esc(statusLabel(x))}</span>${ll ? ` · <span class="mp-nl-langs${x.trStatus === 'failed' ? ' is-failed' : ''}">${esc(ll)}</span>` : ''}</div></div>
@@ -240,7 +244,7 @@ const team = (await getCollection('team'))
       return `<p class="mp-nl-done">${esc(msg)}</p>${links}
         <div class="mp-actions">${copyButtons(r.url, bi ? { trStatus: 'ready', tr: { lang: r.trLang }, lang: r.lang } : {})}<a class="ex-btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">${t('open')}</a></div>`;
     }
-    function setBusy(text) { S.busy = !!text; S.busyText = text || ''; const el = $('nlStatus'); if (el) el.textContent = S.busyText; document.querySelectorAll('[data-act="pdfpick"],[data-reconvert],[data-translate]').forEach(b => { b.disabled = S.busy; }); }
+    function setBusy(text) { S.busy = !!text; S.busyText = text || ''; const el = $('nlStatus'); if (el) el.textContent = S.busyText; document.querySelectorAll('[data-act="pdfpick"],[data-act="trall"],[data-reconvert],[data-translate]').forEach(b => { b.disabled = S.busy; }); }
     function pickPdf() { return new Promise(res => { const f = $('mpPdf'); f.value = ''; f.onchange = () => res(f.files[0] || null); f.click(); }); }
     /** 웹페이지로 바꾸기 — 서버가 기다리는 동안 빈칸을 보내다가 끝에 JSON 을 보낸다 */
     async function convertIssue(id, action) {
@@ -308,6 +312,22 @@ const team = (await getCollection('team'))
       setBusy('');
       return showPage();
     }
+    /** 번역 안 된 호를 하나씩 차례로 번역한다 (번역 기능 전에 올린 호 등). 서버가 거절하면(하루 한도 등) 멈춘다 */
+    async function translateAll() {
+      if (S.busy) return;
+      const ids = untranslated().map(x => x.id), n = ids.length;
+      if (!n) return;
+      let ok = 0, bad = 0;
+      S.lastResult = null;
+      for (let i = 0; i < n; i++) {
+        setBusy(t('stTrAll', i + 1, n));
+        try { const r = await convertIssue(ids[i], 'translate'); if (r.trStatus === 'ready') ok++; else bad++; }
+        catch (e) { if (e instanceof TypeError) { bad++; continue; } toast(e.message, true); bad += n - i; break; }
+      }
+      setBusy('');
+      toast(t('trAllDone', ok, bad), bad > 0);
+      return showPage();
+    }
     async function copyLink(u) {
       const url = fullUrl(u);
       try { await navigator.clipboard.writeText(url); toast(t('tCopied')); } catch { window.prompt(t('copy'), url); }
@@ -352,6 +372,7 @@ const team = (await getCollection('team'))
           toast(t(url ? 'tPgSaved' : 'tPgCleared')); return showPage();
         }
         if (act === 'pdfpick') return uploadNewsletter();
+        if (act === 'trall') return translateAll();
         if (act === 'link') {
           const email = $('lkEmail').value, slug = $('lkSlug').value;
           if (!email || !slug) return;
