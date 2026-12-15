@@ -419,7 +419,7 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
   html body .hub-drawer-foot-n { min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: #e5484d; color: #fff; font: 700 12px/20px var(--f-body); text-align: center; }
   .wl-cz-fab { display: none !important; }   /* 화면 꾸미기는 서랍 맨 아래에서 */
 
-  .hub-wrap.ph { padding-top: 0; padding-bottom: calc(118px + var(--hub-safe-bottom, 0px)); }
+  .hub-wrap.ph { padding-top: 0; padding-bottom: 0; }
   .ph .ph-launch { padding: 14px 0 0; }
   .ph .ph-head { display: block; margin: 0 0 18px; }
   .ph .ph-meta { margin: 0 0 4px; color: rgba(255, 255, 255, .72); font-size: 13px; }
@@ -470,7 +470,7 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
   .ph .ph-wid-none { margin: auto 0 0; color: var(--ph-sub); font: 500 13px/1.5 var(--f-body); }
 
   /* 도구 앱 아이콘 — 네 칸씩, 색 사각형에 흰 그림 */
-  .ph .ph-apps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 6px; margin: 0 0 8px; }
+  .ph .ph-apps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 6px; margin: 0; }
   .ph .ph-app { display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; color: #fff; text-decoration: none; -webkit-tap-highlight-color: transparent; }
   .ph .ph-app-ico { position: relative; display: flex; align-items: center; justify-content: center; width: 60px; height: 60px; border-radius: 17px; background: linear-gradient(150deg, color-mix(in srgb, var(--app) 78%, #fff), var(--app) 55%, color-mix(in srgb, var(--app) 82%, #000)); color: #fff; box-shadow: 0 8px 16px -8px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .3); transition: transform .15s; }
   .ph .ph-app:active .ph-app-ico { transform: scale(.92); }
@@ -480,35 +480,42 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
   .ph .ph-app-badge { position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border: 2px solid var(--ph-teal); border-radius: 10px; background: #f0465b; color: #fff; font: 700 11px/16px var(--f-body); text-align: center; }
   .ph .ph-app-name { display: -webkit-box; max-width: 100%; overflow: hidden; color: #fff; font: 500 12px/1.3 var(--f-body); text-align: center; word-break: keep-all; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
 
-  /* 아래 카드들 — 청록 위 흰 카드, 단 이름은 흰 글자 */
-  .ph .ph-body { gap: 26px; padding-top: 26px; }
-  .ph .ph-sec-title { position: static; width: auto; height: auto; margin: 0 0 10px 4px; overflow: visible; clip: auto; color: #fff; font: 700 16px/1.3 var(--f-body); }
-  .ph .ph-grid { gap: 12px; }
-  .ph .ph-card { grid-column: span 12; border: 0; box-shadow: 0 10px 24px -16px rgba(0, 0, 0, .5); scroll-margin-top: 72px; }
+  /* 아래 카드들 — 청록(위젯 · 앱) 아래로 밝은 판이 올라오고, 그 위에 가는 테두리의 흰 카드 */
+  .ph .ph-body { gap: 24px; margin: 28px -16px 0; padding: 24px 16px calc(92px + var(--hub-safe-bottom, 0px)); min-height: 55vh; border-radius: 26px 26px 0 0; background: #f2f4f3; box-sizing: border-box; }
+  .ph .ph-sec-title { position: static; width: auto; height: auto; margin: 0 0 10px 2px; overflow: visible; clip: auto; color: var(--ph-ink); font: 700 15px/1.3 var(--f-body); }
+  .ph .ph-grid { gap: 10px; }
+  .ph .ph-card { grid-column: span 12; border: 1px solid #e2e7e6; border-radius: 16px; box-shadow: none; scroll-margin-top: 72px; }
   .ph .ph-card--tasks { display: none; }   /* 할 일은 맨 위 위젯이 보여 준다 */
   /* 그래서 할 일 카드만 있는 구역(제주의 「오늘」 등)은 제목까지 숨긴다 */
   .ph .ph-sec:not(:has(.ph-card:not(.ph-card--tasks):not(.wl-cz-off))) { display: none; }
-  .ph .ph-card-head { min-height: 0; padding: 16px 16px 8px; border-bottom: 0; }
+  .ph .ph-card-head { min-height: 0; padding: 13px 14px 4px 16px; border-bottom: 0; }
+  .ph .ph-card-titles h3 { font-size: 15.5px; }
+  /* 「더 보기」는 작고 옅게 — 카드마다 있어도 눈에 덜 걸리게 */
+  :root:root .ph .ph-more { height: 28px; padding: 0 10px; border-color: #d8e3e6; color: var(--ph-accent); font-size: 12px; }
   .ph .ph-card-titles p { display: none; }
   .ph .ph-act { display: none !important; }
-  .ph .ph-card-body { padding: 4px 16px 16px; }
+  .ph .ph-card-body { padding: 2px 16px 12px; }
+  /* 마지막 줄 아래 여백을 줄인다(키친 · 차량 · 일정 목록의 끝줄) */
+  .ph .ph-card-body > :last-child > :last-child { padding-bottom: 0; border-bottom: 0; }
+  .ph .hub-duty tbody tr:last-child td { padding-bottom: 2px; }
   .ph .ph-fail { border: 0; }
 
-  /* 아래 독 — 검색 · 일정 · 알림 · 나 */
-  .ph-dock { position: fixed; z-index: 60; left: 50%; bottom: calc(12px + var(--hub-safe-bottom, 0px)); display: flex; gap: 8px; width: min(calc(100% - 24px), 400px); padding: 8px; transform: translateX(-50%); border: 1px solid rgba(255, 255, 255, .16); border-radius: 26px; background: rgba(18, 52, 63, .74); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); box-shadow: 0 16px 36px -14px rgba(0, 0, 0, .55); box-sizing: border-box; }
-  .ph-dock-btn { position: relative; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: 58px; margin: 0; padding: 0; border: 0; border-radius: 18px; background: #fff; color: var(--ph-teal, #1d4b59); font: 600 11px/1 var(--f-body); text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  /* 아래 탭 바 — 검색 · 일정 · 알림 · 나. 화면 폭 그대로 흰 바, 위에 가는 선 */
+  .ph-dock { position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; display: flex; gap: 0; padding: 4px 8px calc(4px + var(--hub-safe-bottom, 0px)); border-top: 1px solid #e2e7e6; background: rgba(255, 255, 255, .94); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); box-sizing: border-box; }
+  .ph-dock-btn { position: relative; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; height: 54px; margin: 0; padding: 0; border: 0; border-radius: 12px; background: transparent; color: #4b5d64; font: 600 11px/1 var(--f-body); text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .ph-dock-btn svg { color: var(--ph-teal, #1d4b59); }
   .ph-dock-btn[hidden] { display: none; }
-  body.hub-nav-open .ph-dock { display: none; }   /* 메뉴 서랍이 열리면 독은 숨긴다 */
-  .ph-dock-btn:active { transform: scale(.95); }
-  .ph-dock-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-  .ph-dock-btn[aria-expanded="true"] { background: #e7f2f5; }
-  .ph-dock-bell > span[data-t] { pointer-events: none; margin-top: 30px; }
+  body.hub-nav-open .ph-dock { display: none; }   /* 메뉴 서랍이 열리면 탭 바는 숨긴다 */
+  .ph-dock-btn:active { background: #eef3f4; }
+  .ph-dock-btn:focus-visible { outline: 2px solid var(--ph-accent); outline-offset: -2px; }
+  .ph-dock-btn[aria-expanded="true"] { background: #e7f2f5; color: var(--ph-teal, #1d4b59); }
+  .ph-dock-bell > span[data-t] { pointer-events: none; margin-top: 27px; }
   .ph-dock-bell .hub-bell-slot--m { position: absolute; inset: 0; display: block; }
-  :root:root body .ph-dock-bell .hub-bell { position: absolute; inset: 0; width: 100%; height: 100%; padding-bottom: 16px; border: 0; border-radius: 18px; background: transparent; transform: none; }
-  :root:root body .ph-dock-bell .hub-bell:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-  .ph-dock-bell .hub-bell-badge { top: 5px; right: calc(50% - 22px); border-color: #fff; }
+  :root:root body .ph-dock-bell .hub-bell { position: absolute; inset: 0; width: 100%; height: 100%; padding-bottom: 16px; border: 0; border-radius: 12px; background: transparent; box-shadow: none; transform: none; }
+  :root:root body .ph-dock-bell .hub-bell:focus-visible { outline: 2px solid var(--ph-accent); outline-offset: -2px; }
+  .ph-dock-bell .hub-bell-badge { top: 4px; right: calc(50% - 22px); border-color: #fff; }
   /* 알림 목록은 독 위로 펼친다 — 꼭지를 아래로 */
   .hub-bell-panel.is-up::before { top: auto; bottom: -8px; border-top: 8px solid #dbe6ec; border-bottom: 0; }
   .hub-bell-panel.is-up::after { top: auto; bottom: -7px; border-top: 8px solid #fff; border-bottom: 0; }
 }
-@media (max-width: 767px) and (prefers-reduced-motion: reduce) { .ph .ph-app-ico, .ph-dock-btn { transition: none; } .ph-dock-btn:active, .ph .ph-app:active .ph-app-ico { transform: none; } }
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) { .ph .ph-app-ico { transition: none; } .ph .ph-app:active .ph-app-ico { transform: none; } }
