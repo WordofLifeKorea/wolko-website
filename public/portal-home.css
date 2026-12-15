@@ -430,9 +430,9 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
   .ph .ph-title { margin-bottom: 22px; font-size: 27px; }
   /* 바로가기: 같은 폭 두 칸 격자. 할 일 묶음 단추와 (꾸미기로 카드를 숨겼을 때의) 할 일 단추, 홀수의 마지막 칸은 한 줄을 다 쓴다 */
   .ph .ph-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
-  :root:root .ph .ph-quick .ph-chip { justify-content: center; width: 100%; height: 48px; padding: 0 12px; border-radius: 12px; text-align: center; }
+  :root:root .ph .ph-quick .ph-chip { justify-content: center; width: 100%; height: auto; min-height: 48px !important; padding: 6px 10px; border-radius: 12px; white-space: normal; line-height: 1.3; text-align: center; word-break: keep-all; }   /* 영어 이름이 칸보다 길면 두 줄로 */
   :root:root .ph .ph-quick .ph-chip:is(.is-task, .ph-chip--wide) { grid-column: 1 / -1; }
-  :root:root .ph .ph-quick .ph-chip.is-task { justify-content: flex-start; text-align: left; }
+  :root:root .ph .ph-quick .ph-chip.is-task { justify-content: flex-start; padding: 0 14px; white-space: nowrap; text-align: left; }
 
   /* 단: 위 구분선 대신 단 제목마다 굵은 글 + 오른쪽으로 이어지는 가는 선 */
   .ph .ph-body { gap: 32px; padding-top: 4px; border-top: 0; }

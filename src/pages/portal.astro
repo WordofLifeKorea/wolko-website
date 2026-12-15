@@ -56,7 +56,7 @@
 <script is:inline src="/phone-input.js?v=3" defer></script>
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
   <!-- 첫 화면(2026-12 런처: 검색 · 할 일 · 오늘/이번 주/공동체 세 단) — 위의 모든 스타일 다음에 -->
-  <link rel="stylesheet" href="/portal-home.css?v=8">
+  <link rel="stylesheet" href="/portal-home.css?v=9">
 </head>
 <body>
 
@@ -1317,12 +1317,11 @@
       let foot = nav.querySelector('.hub-drawer-foot');
       if (!foot) { foot = document.createElement('div'); foot.className = 'hub-drawer-foot'; }
       nav.appendChild(foot);   // 도구 목록을 다시 그려도 맨 아래에
-      const shown = el => el && !el.hidden && getComputedStyle(el).display !== 'none';
       const btns = [];
       const pend = $('pendingBtn'), cnt = $('pendingCount');
       if (pend && !pend.hidden) btns.push(['pendingBtn', t('pendingLabel'), cnt && !cnt.classList.contains('hidden') ? cnt.textContent : '']);
       if ($('teamsBtn') && !$('teamsBtn').hidden) btns.push(['teamsBtn', t('teamsLabel'), '']);
-      if (shown($('installAppBtn'))) btns.push(['installAppBtn', t('installApp'), '']);
+      if ($('installAppBtn') && !$('installAppBtn').hidden) btns.push(['installAppBtn', t('installApp'), '']);
       const fab = document.querySelector('.wl-cz-fab');
       if (fab && !fab.hidden) btns.push(['customize', hubLang === 'en' ? 'Customize this page' : '화면 꾸미기', '']);
       btns.push(['logout', t('logout'), '']);
@@ -1332,10 +1331,19 @@
       const b = e.target.closest && e.target.closest('[data-drawer-act]'); if (!b) return;
       const k = b.dataset.drawerAct;
       toggleHubNav(false);
+      if ($('hubBurger')) $('hubBurger').focus();   // 누른 서랍 단추는 곧 숨는다 — 초점이 화면 밖으로 사라지지 않게
       if (k === 'logout') doLogout();
       else if (k === 'customize') { const fab = document.querySelector('.wl-cz-fab'); if (fab) fab.click(); }
       else if ($(k)) $(k).click();
     });
+    (function watchCustomizeFab(tries) {
+      const fab = document.querySelector('.wl-cz-fab');
+      if (!fab) { if (tries < 40) setTimeout(() => watchCustomizeFab(tries + 1), 500); return; }
+      new MutationObserver(() => {
+        if (fab.getAttribute('aria-expanded') !== 'false' || fab.getClientRects().length) return;
+        setTimeout(() => { if ((document.activeElement === document.body || !document.activeElement) && $('hubBurger')) $('hubBurger').focus(); }, 0);
+      }).observe(fab, { attributes: true, attributeFilter: ['aria-expanded'] });
+    })(0);
     function toggleHubNav(force) {
       const open = typeof force === 'boolean' ? force : !document.body.classList.contains('hub-nav-open');
       if (open) renderDrawerFoot();
@@ -1404,7 +1412,8 @@
     function closeInstallHelp() {
       $('installHelpModal').classList.add('hidden');
       document.body.classList.remove('hub-modal-open');
-      $('installAppBtn')?.focus();
+      const ib = $('installAppBtn');
+      (ib && ib.getClientRects().length ? ib : $('hubBurger'))?.focus();   // 폰에서는 앱 설치 단추가 서랍 안에 있다
     }
     async function installPortalApp() {
       if (isPortalStandalone()) return;
@@ -1743,6 +1752,7 @@
       $('authLang').hidden = true;
       loadDashboard();
       $('pendingBtn').hidden = currentSession?.role !== 'master';
+      if ($('pendingBtn').hidden && $('hubBurger')) $('hubBurger').dataset.badge = '';
       $('teamsBtn').hidden = !['master', 'admin'].includes(currentSession?.role);
       if (currentSession?.role === 'master') refreshPendingCount();
       syncRole();
@@ -1762,6 +1772,7 @@
         sessionStorage.setItem('wolko-hub-role', me.role);
         try { if (localStorage.getItem('wolko-hub-role') !== null) localStorage.setItem('wolko-hub-role', me.role); } catch (e) {}
         $('pendingBtn').hidden = me.role !== 'master';
+        if ($('pendingBtn').hidden && $('hubBurger')) $('hubBurger').dataset.badge = '';
         $('teamsBtn').hidden = !['master', 'admin'].includes(me.role);
         if (me.role === 'master') refreshPendingCount();
       } catch (e) {}
@@ -1805,6 +1816,7 @@
         // 확인되기 전과 실패했을 때는 빨간 점을 숨겨 둔다 — 대기 건수가 실제로 1건 이상일 때만 숫자와 함께 보인다.
         const badge = $('pendingCount');
         const res = await fetch('/api/hub/pending', { headers: authHeaders() });
+        if (!res.ok && $('hubBurger')) $('hubBurger').dataset.badge = '';
         if (!res.ok) { badge.textContent = ''; badge.classList.add('hidden'); return; }
         const data = await res.json();
         const pendingCount = (data.accounts || []).filter(a => a.status === 'pending').length;
