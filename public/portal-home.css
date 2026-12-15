@@ -335,8 +335,6 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
   html body .hub-sidebar-brand-name { display: none; }
   /* 서랍: 묶음 이름(월코 · 캠프 · 개인업무)이 10px 옅은 글이라 잘 안 보였다 */
   html body .hub-nav .hub-nav-label { font-size: 12.5px !important; color: #5f5f58 !important; }
-  /* 서랍이 열리면 화면 꾸미기 단추가 메뉴를 가리지 않게 */
-  body.hub-nav-open .wl-cz-fab { visibility: hidden; }
 
   /* 맨 위 */
   .ph .ph-meta { font-size: 14px; }
@@ -344,14 +342,11 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
   .ph:has(.ph-card--tasks:not(.wl-cz-off):not([hidden])) .ph-chip.is-task:not(.ph-chip--tasksum) { display: none; }
   .ph:has(.ph-card--tasks:not(.wl-cz-off):not([hidden])) .ph-chip--tasksum { display: inline-flex !important; }
 
-  /* 단 제목(오늘 · 이번 주 · 공동체) */
-  .ph .ph-sec-title { margin-bottom: 14px; color: var(--ph-ink); font: 700 16px/1.3 var(--f-body); letter-spacing: -.01em; }
 
   /* 카드 머리 */
   .ph .ph-card-titles h3 { font-size: 17.5px; }
   .ph .ph-card-titles p { margin-top: 4px; font-size: 14px; }
   .ph .ph-count { font-size: 15px; }
-  .ph .ph-more { height: 32px; font-size: 14.5px; }
   .ph .ph-empty p { font-size: 15.5px; }
   .ph .ph-empty small { font-size: 14px; }
 
@@ -404,4 +399,62 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
   .ph .hub-avatar { width: 38px; height: 38px; font-size: 15px; }
   .ph .hub-church-text b { font-size: 16px; }
   .ph .hub-church-text small { font-size: 14px; }
+}
+
+/* ── 폰 레이아웃 다듬기(2026-12-15) ──
+   컴퓨터 시안(F 런처)의 정돈된 느낌이 폰에서도 나도록: 위 바는 로고 · 언어 · 종 · 메뉴만, 바로가기는 같은 폭 두 칸 격자,
+   단 제목은 굵은 글 + 가는 선, 카드 머리는 제목 한 줄 + 테두리 「더 보기」, 카드 안의 상자 속 상자는 줄 목록으로. */
+.hub-drawer-foot { display: none; }
+@media (max-width: 767px) {
+  /* 위 바: 승인 대기 · 팀 관리 · 앱 설치 · 로그아웃은 메뉴 서랍 맨 아래로(renderDrawerFoot) */
+  html body .hub-sidebar-foot > :is(#pendingBtn, #teamsBtn, #installAppBtn, .hub-foot-logout) { display: none !important; }
+  html body .hub-sidebar-foot { gap: 8px; }
+  :root:root body .hub-bell-slot--m:not(:empty) { margin: 0 8px 0 0; }
+  html body .hub-burger { position: relative; margin: 0 -2px 0 8px; border-radius: var(--ws-radius-sm, 8px); }
+  /* 승인 대기 숫자는 메뉴 단추 오른쪽 위에(종의 숫자와 같은 모양) */
+  html body .hub-burger:not([data-badge=""])[data-badge]::after { content: attr(data-badge); position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: #e5484d; color: #fff; font: 700 11px/18px var(--f-body); text-align: center; }
+  /* 서랍 맨 아래 단추 묶음 */
+  html body .hub-drawer-foot { display: flex; flex-direction: column; gap: 2px; margin-top: auto; padding: 14px 0 0; border-top: 1px solid #ecece7; }
+  html body .hub-nav .hub-nav-item:last-of-type { margin-bottom: 18px; }
+  html body .hub-drawer-foot-btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--ws-radius-sm, 8px); background: none; color: #3d3d39; font: 500 15px/1.3 var(--f-body); text-align: left; cursor: pointer; }
+  html body .hub-drawer-foot-btn:hover { background: #f3f3f0; }
+  html body .hub-drawer-foot-btn:focus-visible { outline: 2px solid #2f5bea; outline-offset: -2px; }
+  html body .hub-drawer-foot-btn.is-logout { color: #b42a37; }
+  html body .hub-drawer-foot-n { min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: #e5484d; color: #fff; font: 700 12px/20px var(--f-body); text-align: center; }
+  /* 화면 꾸미기 둥근 단추는 카드 글을 가리므로 폰에서는 서랍의 「화면 꾸미기」로 */
+  .wl-cz-fab { display: none !important; }
+
+  /* 맨 위 런처: 위아래 간격을 한 단계씩 */
+  .ph .ph-launch { padding: 28px 0 32px; }
+  .ph .ph-meta { margin-bottom: 10px; }
+  .ph .ph-title { margin-bottom: 22px; font-size: 27px; }
+  /* 바로가기: 같은 폭 두 칸 격자. 할 일 묶음 단추와 (꾸미기로 카드를 숨겼을 때의) 할 일 단추, 홀수의 마지막 칸은 한 줄을 다 쓴다 */
+  .ph .ph-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  :root:root .ph .ph-quick .ph-chip { justify-content: center; width: 100%; height: 48px; padding: 0 12px; border-radius: 12px; text-align: center; }
+  :root:root .ph .ph-quick .ph-chip:is(.is-task, .ph-chip--wide) { grid-column: 1 / -1; }
+  :root:root .ph .ph-quick .ph-chip.is-task { justify-content: flex-start; text-align: left; }
+
+  /* 단: 위 구분선 대신 단 제목마다 굵은 글 + 오른쪽으로 이어지는 가는 선 */
+  .ph .ph-body { gap: 32px; padding-top: 4px; border-top: 0; }
+  .ph .ph-sec-title { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; color: var(--ph-ink); font: 700 17px/1.3 var(--f-body); letter-spacing: -.01em; }
+  .ph .ph-sec-title::after { content: ''; flex: 1 1 auto; height: 1px; background: var(--ph-edge); }
+
+  /* 카드 머리: 설명 줄은 빼고 제목 한 줄, 「더 보기」는 제목 줄 가운데에 맞춘 테두리 단추 */
+  .ph .ph-card-head { align-items: center; padding: 16px 16px 10px; }
+  .ph .ph-card-titles p { display: none; }
+  .ph .ph-more { height: 30px; margin: -4px 0; padding: 0 10px; border: 1px solid var(--ph-edge); border-radius: var(--ph-rs); font-size: 13.5px; font-weight: 600; }
+  .ph .ph-more:hover, .ph .ph-more:focus-visible { border-color: var(--ph-accent); background: var(--ph-accent-soft); text-decoration: none; }
+
+  /* 차량: 픽업 · 드롭오프를 한 줄에 나란히(칸 사이 가는 선) */
+  .ph .hub-runs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ph .hub-runs > li, .ph .hub-runs > li:first-child { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; padding: 2px 0 4px; border-top: 0; }
+  .ph .hub-runs > li + li { padding-left: 16px; border-left: 1px solid var(--ph-line); }
+
+  /* 기도제목: 테두리 상자 대신 가는 선으로 나눈 목록 */
+  .ph .hub-prayers { gap: 0; }
+  .ph .hub-prayer-item, .ph .hub-prayer-item[open] { border: 0; border-top: 1px solid var(--ph-line); border-radius: 0; background: none; }
+  .ph .hub-prayer-item:first-child { border-top: 0; }
+  .ph .hub-prayer-item > summary { padding: 12px 0; }
+  .ph .hub-prayer-item:first-child > summary { padding-top: 2px; }
+  .ph .hub-prayer-body { padding: 0 0 14px; }
 }

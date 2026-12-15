@@ -877,11 +877,13 @@
       const quick = items.map(it => '<a class="ph-chip is-task" href="' + esc(it.href) + '"><b>' + esc(t('kindTask')) + '</b><span>' + esc(it.text) + '</span></a>');
       // 폰: 할 일 단추를 줄마다 늘어놓으면 바로 아래 「나의 할 일」 카드와 같은 글이 두 번 보인다 — 한 단추로 묶어 카드로 내려가게(portal-home.css 가 폰에서만 바꿔 보인다)
       if (n) quick.unshift('<button type="button" class="ph-chip is-task ph-chip--tasksum" data-quick="tasks"><b>' + esc(t('kindTask')) + '</b><span>' + esc(t('taskSum', n)) + '</span></button>');
-      if (toolOpen('/portal/expense')) quick.push('<a class="ph-chip" href="/portal/expense">' + esc(t('quickExpense')) + '</a>');
-      if (toolOpen('/portal/schedule') && !(d.hidden || []).includes('events')) quick.push('<a class="ph-chip" href="/portal/schedule">' + esc(t('quickCalendar')) + '</a>');
-      if (Array.isArray(d.prayers)) quick.push('<button type="button" class="ph-chip" data-quick="prayer">' + esc(t('quickPrayer')) + '</button>');
-      if (d.canEditNotices) quick.push('<button type="button" class="ph-chip" data-quick="notice">' + esc(t('quickNotice')) + '</button>');
-      quick.push('<button type="button" class="ph-chip ph-chip--tools" data-quick="tools">' + esc(t('toolsAll')) + '</button>');   // 휴대폰에서만 보인다(컴퓨터는 머리글의 「모든 도구」)
+      // 바로가기 — 폰에서는 같은 폭의 두 칸 격자로 놓인다. 개수가 홀수면 마지막 칸이 한 줄을 다 쓴다(ph-chip--wide). 「모든 도구」는 폰 위 바의 메뉴 단추가 맡는다
+      const sc = [];
+      if (toolOpen('/portal/expense')) sc.push(['a', 'href="/portal/expense"', t('quickExpense')]);
+      if (toolOpen('/portal/schedule') && !(d.hidden || []).includes('events')) sc.push(['a', 'href="/portal/schedule"', t('quickCalendar')]);
+      if (Array.isArray(d.prayers)) sc.push(['button', 'type="button" data-quick="prayer"', t('quickPrayer')]);
+      if (d.canEditNotices) sc.push(['button', 'type="button" data-quick="notice"', t('quickNotice')]);
+      sc.forEach(([tag, attrs, label], i) => quick.push('<' + tag + ' class="ph-chip' + (sc.length % 2 && i === sc.length - 1 ? ' ph-chip--wide' : '') + '" ' + attrs + '>' + esc(label) + '</' + tag + '>'));
       $('phQuick').innerHTML = '<span class="hub-sr">' + esc(t('quickLabel')) + '</span>' + quick.join('');
     }
     /** 알림 종은 맨 위 머리줄에 — 컴퓨터·태블릿은 오른쪽 머리글(언어 단추 앞), 폰은 위 가로 바(로고 오른쪽). 보이는 자리 한 곳에만 그린다 */
@@ -1301,14 +1303,42 @@
         ${open.map(item).join('')}
       ` : '';
       }).join('');
+      if (document.body.classList.contains('hub-nav-open')) renderDrawerFoot();   // 서랍이 열린 채로 다시 그리면(언어 바꾸기) 아래 단추도 다시
     }
 
     // 메뉴 아이콘 일러스트는 지연 로드되는 wolko-rail.js(window.WolkoArt)에서 오므로, 문서가 다 읽힌 뒤 한 번 더 그린다
     document.addEventListener('DOMContentLoaded', () => { if (window.WolkoArt) { renderNav(); loadExpenseBadge(); } });
 
     /** 좁은 화면의 햄버거 메뉴 — 왼쪽에서 도구 목록(사이드바)이 밀려 나온다. 바깥을 누르거나 Esc, 메뉴를 고르면 닫힌다 */
+    /** 폰 메뉴 서랍 맨 아래 — 위 가로 바에서 뺀 단추들(승인 대기 · 팀 관리 · 앱 설치 · 화면 꾸미기 · 로그아웃).
+     *  원래 단추(#pendingBtn 등)는 그대로 두고, 서랍을 열 때마다 지금 보이는 것만 같은 일을 하는 단추로 다시 그린다 */
+    function renderDrawerFoot() {
+      const nav = $('hubNav'); if (!nav) return;
+      let foot = nav.querySelector('.hub-drawer-foot');
+      if (!foot) { foot = document.createElement('div'); foot.className = 'hub-drawer-foot'; }
+      nav.appendChild(foot);   // 도구 목록을 다시 그려도 맨 아래에
+      const shown = el => el && !el.hidden && getComputedStyle(el).display !== 'none';
+      const btns = [];
+      const pend = $('pendingBtn'), cnt = $('pendingCount');
+      if (pend && !pend.hidden) btns.push(['pendingBtn', t('pendingLabel'), cnt && !cnt.classList.contains('hidden') ? cnt.textContent : '']);
+      if ($('teamsBtn') && !$('teamsBtn').hidden) btns.push(['teamsBtn', t('teamsLabel'), '']);
+      if (shown($('installAppBtn'))) btns.push(['installAppBtn', t('installApp'), '']);
+      const fab = document.querySelector('.wl-cz-fab');
+      if (fab && !fab.hidden) btns.push(['customize', hubLang === 'en' ? 'Customize this page' : '화면 꾸미기', '']);
+      btns.push(['logout', t('logout'), '']);
+      foot.innerHTML = btns.map(([k, label, n]) => '<button type="button" class="hub-drawer-foot-btn' + (k === 'logout' ? ' is-logout' : '') + '" data-drawer-act="' + k + '"><span>' + esc(label) + '</span>' + (n ? '<b class="hub-drawer-foot-n">' + esc(n) + '</b>' : '') + '</button>').join('');
+    }
+    document.addEventListener('click', e => {
+      const b = e.target.closest && e.target.closest('[data-drawer-act]'); if (!b) return;
+      const k = b.dataset.drawerAct;
+      toggleHubNav(false);
+      if (k === 'logout') doLogout();
+      else if (k === 'customize') { const fab = document.querySelector('.wl-cz-fab'); if (fab) fab.click(); }
+      else if ($(k)) $(k).click();
+    });
     function toggleHubNav(force) {
       const open = typeof force === 'boolean' ? force : !document.body.classList.contains('hub-nav-open');
+      if (open) renderDrawerFoot();
       document.body.classList.toggle('hub-nav-open', open);
       const b = $('hubBurger'); if (b) { b.setAttribute('aria-expanded', open ? 'true' : 'false'); b.setAttribute('aria-label', hubLang === 'en' ? (open ? 'Close menu' : 'Open menu') : (open ? '메뉴 닫기' : '메뉴 열기')); }
     }
@@ -1780,8 +1810,9 @@
         const pendingCount = (data.accounts || []).filter(a => a.status === 'pending').length;
         badge.textContent = pendingCount || '';
         badge.classList.toggle('hidden', !pendingCount);
+        if ($('hubBurger')) $('hubBurger').dataset.badge = pendingCount || '';   // 폰: 승인 대기 단추가 서랍 안에 있으므로 메뉴 단추에 숫자를 단다
         syncToolsBadge();
-      } catch (e) { const badge = $('pendingCount'); if (badge) { badge.textContent = ''; badge.classList.add('hidden'); } }
+      } catch (e) { const badge = $('pendingCount'); if (badge) { badge.textContent = ''; badge.classList.add('hidden'); } if ($('hubBurger')) $('hubBurger').dataset.badge = ''; }
     }
     function renderPendingItem(a, rejected) {
       if (rejected && !a.requestedRole && a.role) a = { ...a, requestedRole: a.role }; // 다시 활성화할 때 기존 등급을 미리 골라 둔다
