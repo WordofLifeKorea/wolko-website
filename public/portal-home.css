@@ -329,7 +329,7 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
    할 일은 바로 아래 「나의 할 일」 카드와 같은 글이 단추로 한 번 더 보이므로, 카드가 보이면 한 단추로 묶는다. */
 .ph .ph-chip--tasksum { display: none !important; }
 @media (max-width: 767px) {
-  .ph { --ph-sub: #5f5f58; --ph-faint: #86867e; }
+  .ph { --ph-sub: #5f5f58; --ph-faint: #6f6f67; }
 
   /* 위 가로 바: 잘린 「WOLK…」 글자는 빼고 로고만 */
   html body .hub-sidebar-brand-name { display: none; }
