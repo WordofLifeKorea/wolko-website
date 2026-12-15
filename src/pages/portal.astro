@@ -42,7 +42,7 @@
   </style>
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
   <script src="/wolko-customize.js?v=6" defer></script>
-  <script src="/wolko-rail.js?v=64" defer></script>
+  <script src="/wolko-rail.js?v=65" defer></script>
   <script src="/portal-teams.js?v=3" defer></script>
   <link rel="manifest" href="/portal-manifest.json">
   <meta name="theme-color" content="#ffffff">
@@ -342,9 +342,6 @@
       { group: 'wolko', href: '/portal/gospel-stats', color: '#e0566c', icon: 'stats',
         title_ko: '복음 통계', title_en: 'Gospel Stats',
         desc_ko: '월간 복음 전도 보고 · 월코/제주 통계', desc_en: 'Monthly Gospel outreach report · WOLKO & Jeju stats' },
-      { group: 'wolko', href: '/portal/work-status', color: '#007ea1', icon: 'chart',
-        title_ko: '업무 진행상황', title_en: 'Work Status',
-        desc_ko: '업무 계획 · 주간 달성률 · 일정 충돌 경고', desc_en: 'Work plan, weekly progress & schedule alerts' },
       { group: 'wolko', href: '/portal/devotion', color: '#b5651d', icon: 'book',
         title_ko: '디보션 · 모임 기록', title_en: 'Devotions & Notes',
         desc_ko: '스태프 모임 디보션 · 광고 · 기도제목 기록', desc_en: 'Staff meeting devotions, announcements & prayer notes' },
@@ -668,7 +665,7 @@
     /** 공지 속 포탈 도구 바로가기 — 공지에 도구 이름(왼쪽 메뉴의 한/영 이름 + 아래 다른 이름)이 나오면 「… 열기 →」 버튼을 단다.
      *  글에 나온 순서대로, 같은 도구는 한 번, 최대 3개. 그 사람이 쓸 수 없는 도구(메뉴에 안 보이는 것)와 「내 페이지」는 달지 않는다.
      *  한글 이름은 글 속 어디서든, 영어 이름은 낱말 단위(대소문자 그대로)로 찾는다. 새 다른 이름은 TOOL_ALIASES 에 한 줄 더한다. */
-    const TOOL_ALIASES = { '/portal/kitchen': ['키친 듀티'], '/portal/expense': ['경비'], '/portal/tasks': ['업무'] };
+    const TOOL_ALIASES = { '/portal/kitchen': ['키친 듀티'], '/portal/expense': ['경비'], '/portal/tasks': ['업무', '진행상황', 'Work Status'] };   // 업무 진행상황은 업무관리의 '진행상황' 탭으로 합쳤다(2026-12)
     function noticeToolLinks(text) {
       const s = String(text || ''), seen = new Map();
       for (const tool of TOOLS) {
