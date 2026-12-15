@@ -322,3 +322,86 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
 /* 교회 카드가 한 줄을 다 쓰면(태블릿 · 제주) 목록을 여러 단으로 */
 .ph .ph-grid--comm:not(:has(> .ph-card--prayers)) .hub-churches { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); column-gap: 24px; }
 @media (max-width: 1279px) { .ph .ph-grid--comm .hub-churches { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); column-gap: 24px; } }
+
+/* ── 폰 글 읽기 쉽게(2026-12-15) ──
+   폰에서는 컴퓨터와 같은 12~13px 회색 글이 작고 흐려 읽기 어려웠다. 폰(~767px)에서만
+   보조 글 색을 한 단계 진하게, 글자를 1~1.5px 키우고, 누르는 단추를 손가락 크기(32~36px)로 맞춘다.
+   할 일은 바로 아래 「나의 할 일」 카드와 같은 글이 단추로 한 번 더 보이므로, 카드가 보이면 한 단추로 묶는다. */
+.ph .ph-chip--tasksum { display: none !important; }
+@media (max-width: 767px) {
+  .ph { --ph-sub: #5f5f58; --ph-faint: #86867e; }
+
+  /* 위 가로 바: 잘린 「WOLK…」 글자는 빼고 로고만 */
+  html body .hub-sidebar-brand-name { display: none; }
+  /* 서랍: 묶음 이름(월코 · 캠프 · 개인업무)이 10px 옅은 글이라 잘 안 보였다 */
+  html body .hub-nav .hub-nav-label { font-size: 12.5px !important; color: #5f5f58 !important; }
+  /* 서랍이 열리면 화면 꾸미기 단추가 메뉴를 가리지 않게 */
+  body.hub-nav-open .wl-cz-fab { visibility: hidden; }
+
+  /* 맨 위 */
+  .ph .ph-meta { font-size: 14px; }
+  :root:root .ph .ph-chip { height: 42px; font-size: 15px; }
+  .ph:has(.ph-card--tasks:not(.wl-cz-off):not([hidden])) .ph-chip.is-task:not(.ph-chip--tasksum) { display: none; }
+  .ph:has(.ph-card--tasks:not(.wl-cz-off):not([hidden])) .ph-chip--tasksum { display: inline-flex !important; }
+
+  /* 단 제목(오늘 · 이번 주 · 공동체) */
+  .ph .ph-sec-title { margin-bottom: 14px; color: var(--ph-ink); font: 700 16px/1.3 var(--f-body); letter-spacing: -.01em; }
+
+  /* 카드 머리 */
+  .ph .ph-card-titles h3 { font-size: 17.5px; }
+  .ph .ph-card-titles p { margin-top: 4px; font-size: 14px; }
+  .ph .ph-count { font-size: 15px; }
+  .ph .ph-more { height: 32px; font-size: 14.5px; }
+  .ph .ph-empty p { font-size: 15.5px; }
+  .ph .ph-empty small { font-size: 14px; }
+
+  /* 나의 할 일 */
+  .ph .ph-tasks > li { padding: 14px 0; }
+  .ph .ph-task-text small { margin-bottom: 3px; font-size: 13.5px; }
+  .ph .ph-task-text span { font-size: 16px; line-height: 1.45; }
+  .ph .ph-task-go { height: 36px; padding: 0 14px; font-size: 14.5px; }
+
+  /* 키친 · 차량 */
+  .ph .hub-duty { font-size: 15.5px; }
+  .ph .hub-duty thead th { font-size: 13.5px; }
+  .ph .hub-duty tbody th .hub-meal { font-size: 15px; }
+  .ph .hub-duty-name { font-size: 16px; }
+  .ph .hub-run-label { font-size: 15px; }
+  .ph .hub-runs .hub-chip { font-size: 17px; }
+  .ph .hub-runs .hub-unset { font-size: 15px; }
+
+  /* 공지 */
+  .ph .hub-notice-top b { font-size: 16.5px; }
+  .ph .hub-notices p { font-size: 16px; line-height: 1.7; }
+  .ph :is(.hub-pin, .hub-due) { height: 26px; font-size: 13px; }
+  .ph .hub-due b { font-size: 13px; }
+  .ph .hub-notice-tr { font-size: 13.5px; }
+  .ph .hub-notice-tool { height: 34px; padding: 0 12px; font-size: 14px; }
+  .ph .hub-notice-aud { font-size: 14px; }
+  .ph :is(.hub-notice-edit, .hub-notice-del) { height: 34px; padding: 0 14px; font-size: 14px; }
+  .ph :is(.hub-notice-form, .hub-prayer-form) summary { height: 38px; padding: 0 14px; font-size: 14.5px; }
+  .ph :is(.hub-notice-opts, .hub-prayer-opts) button { height: 38px; font-size: 14.5px; }
+
+  /* 다가오는 일정 */
+  .ph .hub-events > li { grid-template-columns: 52px minmax(0, 1fr); padding: 13px 0; }
+  .ph .hub-datetile { width: 52px; height: 52px; }
+  .ph .hub-datetile b { font-size: 14.5px; }
+  .ph .hub-datetile i { font-size: 12px; }
+  .ph .hub-event-text > b { font-size: 16px; }
+  .ph .hub-event-text > small { margin-top: 3px; font-size: 14px; }
+  .ph .hub-tag { font-size: 12.5px; }
+
+  /* 기도제목 */
+  .ph .hub-prayer-item > summary { padding: 14px; }
+  .ph .hub-prayer-title { font-size: 16px; }
+  .ph .hub-prayer-when { font-size: 13.5px; }
+  .ph .hub-prayer-count { font-size: 14px; }
+  .ph .hub-prayer-text { font-size: 15.5px; line-height: 1.7; }
+  .ph :is(.hub-pray-btn, .hub-prayer-edit, .hub-prayer-cancel, .hub-prayer-del, .hub-prayer-save) { height: 34px; padding: 0 13px; font-size: 14px; }
+  .ph .hub-prayer-note { font-size: 13.5px; }
+
+  /* 교회 */
+  .ph .hub-avatar { width: 38px; height: 38px; font-size: 15px; }
+  .ph .hub-church-text b { font-size: 16px; }
+  .ph .hub-church-text small { font-size: 14px; }
+}
