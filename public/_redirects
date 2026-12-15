@@ -8,6 +8,9 @@
 # 포탈 주소 이동 (옛 주소 → /portal/…)
 /portal/prayers /portal/devotion 301
 /portal/prayers/ /portal/devotion/ 301
+# 업무 진행상황 → 업무관리의 '진행상황' 탭 (2026-12)
+/portal/work-status /portal/tasks/?view=status 301
+/portal/work-status/ /portal/tasks/?view=status 301
 /campteam /portal/campteam 301
 /campteam/ /portal/campteam/ 301
 /camp-resources /portal/camp-resources 301

@@ -427,3 +427,25 @@ body.sheet-open #tkApp .banner, body.sheet-open #tkApp .store-note { display: no
 }
 #tkApp .proj-team { max-width: 38%; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 22px; }
 @media (max-width: 760px) { #tkApp .proj-team { max-width: 96px; } }
+
+/* 진행상황 탭(옛 '업무 진행상황' 페이지, 정해진 분만) — 보드 도구 · 상세 패널을 감추고 화면 전체를 쓴다. 안쪽 모양은 work-status.css.
+   배경과 선은 포탈 첫 화면(portal-home.css)의 흰 런처 톤에 맞춘다. */
+#tkApp .app.is-status .main { grid-template-columns: 1fr; }
+#tkApp .app.is-status .panel, #tkApp .app.is-status .tk-toolbar, #tkApp .app.is-status .overall, #tkApp .app.is-status .help,
+#tkApp .app.is-status .banner, #tkApp .app.is-status .store-note, #tkApp .app.is-status .menu, #tkApp .app.is-status .search { display: none; }
+#tkApp .app.is-status .proj, #tkApp .app.is-status #searchBtn, #tkApp .app.is-status .summary-btn, #tkApp .app.is-status .save-state { visibility: hidden; }
+#tkApp .ws-pane { background: #f7f7f5; color: #102936; font-family: 'Noto Sans KR', system-ui, sans-serif; }
+#tkApp .ws-pane .ws-wrap { padding-top: 24px; }
+#tkApp .ws-pane .ws-title { font-size: 22px; }
+#tkApp .ws-pane .ws-card, #tkApp .ws-pane .ws-area { border-color: #ecece7; }
+#tkApp .ws-pane .ws-btn { font: 600 13.5px/1 'Noto Sans KR', system-ui, sans-serif; color: #102936; border-color: #e1e1dc; }
+#tkApp .ws-pane .ws-btn:hover { background: #f3f3f0; }
+#tkApp .ws-pane .ws-btn:disabled { background: #fff; }
+#tkApp .ws-pane .ws-btn-sm { font-size: 12.5px; }
+#tkApp .ws-loading { margin: 0; padding: 48px 0; text-align: center; color: #5f7681; font-size: 14px; }
+@media (max-width: 760px) {
+  #tkApp .app.is-status .proj, #tkApp .app.is-status #searchBtn, #tkApp .app.is-status .summary-btn, #tkApp .app.is-status .save-state { display: none; }
+  #tkApp .ws-pane .ws-wrap { padding: 14px max(14px, env(safe-area-inset-right, 0px)) 88px max(14px, env(safe-area-inset-left, 0px)); }
+  #tkApp .ws-pane .ws-title { font-size: 19px; }
+  #tkApp .ws-pane .ws-btn-sm { font-size: 12.5px; }
+}
