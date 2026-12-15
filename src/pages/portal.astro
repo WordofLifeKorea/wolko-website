@@ -1193,12 +1193,16 @@
     function openHit(it) {
       if (!it) return;
       closeSearch();
-      if (document.body.classList.contains('ph-msearch')) setMobileSearch(false);
+      const fromPhone = document.body.classList.contains('ph-msearch');
+      if (fromPhone) setMobileSearch(false);
       if (it.href) { if (it.kind === 'tool') markVisited(it.href); location.href = it.href; return; }
-      goToCard(it.card, card => {
+      const go = () => goToCard(it.card, card => {
         if (it.kind === 'prayer') { const el = card.querySelector('.hub-prayer-item[data-id="' + CSS.escape(it.id) + '"]'); if (el) { el.open = true; prayerClosed.delete(it.id); } }
         if (it.kind === 'church') { const b = card.querySelector('[data-church="' + CSS.escape(it.id) + '"]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }
       });
+      // 폰 검색창을 막 닫았으면 공용 스크립트가 일을 마친 다음에 내려간다 — 스크롤 잠금(wolko-scroll-lock.js)이 풀리고,
+      // 뒤로가기로 창을 닫는 공용 스크립트가 기록을 치우며 스크롤 자리를 되돌려 놓기(120ms 동안)를 끝낸 뒤
+      if (fromPhone) setTimeout(go, 180); else go();
     }
     document.addEventListener('input', e => { if (e.target.id === 'phSearch') renderSearch(); });
     document.addEventListener('focusin', e => { if (e.target.id === 'phSearch' && e.target.value.trim()) renderSearch(); });
