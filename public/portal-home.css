@@ -481,7 +481,7 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
   .ph .ph-app-name { display: -webkit-box; max-width: 100%; overflow: hidden; color: #fff; font: 500 12px/1.3 var(--f-body); text-align: center; word-break: keep-all; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
 
   /* 아래 카드들 — 청록(위젯 · 앱) 아래로 밝은 판이 올라오고, 그 위에 가는 테두리의 흰 카드 */
-  .ph .ph-body { gap: 24px; margin: 28px -16px 0; padding: 24px 16px calc(92px + var(--hub-safe-bottom, 0px)); min-height: 55vh; border-radius: 26px 26px 0 0; background: #f2f4f3; box-sizing: border-box; }
+  .ph .ph-body { align-content: start; gap: 24px; margin: 28px -16px 0; padding: 24px 16px calc(92px + var(--hub-safe-bottom, 0px)); min-height: 55vh; border-radius: 26px 26px 0 0; background: #f2f4f3; box-sizing: border-box; }
   .ph .ph-sec-title { position: static; width: auto; height: auto; margin: 0 0 10px 2px; overflow: visible; clip: auto; color: var(--ph-ink); font: 700 15px/1.3 var(--f-body); }
   .ph .ph-grid { gap: 10px; }
   .ph .ph-card { grid-column: span 12; border: 1px solid #e2e7e6; border-radius: 16px; box-shadow: none; scroll-margin-top: 72px; }
@@ -496,7 +496,7 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
   .ph .ph-act { display: none !important; }
   .ph .ph-card-body { padding: 2px 16px 12px; }
   /* 마지막 줄 아래 여백을 줄인다(키친 · 차량 · 일정 목록의 끝줄) */
-  .ph .ph-card-body > :last-child > :last-child { padding-bottom: 0; border-bottom: 0; }
+  .ph :is(.hub-runs, .hub-events, .hub-notices) > li:last-child:not(.is-pinned) { padding-bottom: 0; border-bottom: 0; }
   .ph .hub-duty tbody tr:last-child td { padding-bottom: 2px; }
   .ph .ph-fail { border: 0; }
 
@@ -507,12 +507,12 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
   .ph-dock-btn[hidden] { display: none; }
   body.hub-nav-open .ph-dock { display: none; }   /* 메뉴 서랍이 열리면 탭 바는 숨긴다 */
   .ph-dock-btn:active { background: #eef3f4; }
-  .ph-dock-btn:focus-visible { outline: 2px solid var(--ph-accent); outline-offset: -2px; }
+  .ph-dock-btn:focus-visible { outline: 2px solid #0f6e86; outline-offset: -2px; }   /* 독은 .ph 밖이라 --ph-accent 를 못 쓴다 */
   .ph-dock-btn[aria-expanded="true"] { background: #e7f2f5; color: var(--ph-teal, #1d4b59); }
   .ph-dock-bell > span[data-t] { pointer-events: none; margin-top: 27px; }
   .ph-dock-bell .hub-bell-slot--m { position: absolute; inset: 0; display: block; }
   :root:root body .ph-dock-bell .hub-bell { position: absolute; inset: 0; width: 100%; height: 100%; padding-bottom: 16px; border: 0; border-radius: 12px; background: transparent; box-shadow: none; transform: none; }
-  :root:root body .ph-dock-bell .hub-bell:focus-visible { outline: 2px solid var(--ph-accent); outline-offset: -2px; }
+  :root:root body .ph-dock-bell .hub-bell:focus-visible { outline: 2px solid #0f6e86; outline-offset: -2px; }
   .ph-dock-bell .hub-bell-badge { top: 4px; right: calc(50% - 22px); border-color: #fff; }
   /* 알림 목록은 독 위로 펼친다 — 꼭지를 아래로 */
   .hub-bell-panel.is-up::before { top: auto; bottom: -8px; border-top: 8px solid #dbe6ec; border-bottom: 0; }
