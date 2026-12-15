@@ -847,10 +847,14 @@
           const v = vehicleById(item.r.vehicleId);
           const color = v ? v.color : 'var(--blue)';
           const title = esc(item.r.purpose || '');
+          // 막대를 누르면 그 막대가 이번 달 안에서 처음 걸친 날을 고른다(앞 달 회색 날짜로 넘어가지 않게)
+          let pickCol = item.startCol;
+          while (pickCol < item.endCol && weekDates[pickCol].getMonth() !== month) pickCol++;
+          const pickStr = weekDates[pickCol].getMonth() === month ? weekDateStrs[pickCol] : weekDateStrs[item.startCol];
           if (item.type === 'bar') {
-            itemsHtml += `<div class="cal-bar" style="${gridArea};--card-color:${color}" onclick="selectCalendarDate('${weekDateStrs[item.startCol]}')" title="${title}">${title}</div>`;
+            itemsHtml += `<div class="cal-bar" style="${gridArea};--card-color:${color}" onclick="selectCalendarDate('${pickStr}')" title="${title}">${title}</div>`;
           } else {
-            itemsHtml += `<div class="cal-timed" style="${gridArea};--card-color:${color}" onclick="selectCalendarDate('${weekDateStrs[item.startCol]}')" title="${title}">
+            itemsHtml += `<div class="cal-timed" style="${gridArea};--card-color:${color}" onclick="selectCalendarDate('${pickStr}')" title="${title}">
               <span class="cal-timed-dot"></span>
               <span class="cal-timed-time">${esc(item.r.startTime)}</span><span>${title}</span>
             </div>`;

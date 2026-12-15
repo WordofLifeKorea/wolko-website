@@ -666,7 +666,7 @@ html, body {
   .cal-today-btn { white-space: nowrap; }
   .cal-weekdays span { font-size: 10.5px; padding: 6px 0; white-space: nowrap; }
   .cal-week { --cal-num-row: 25px; }
-  .cal-daynum-cell { min-height: 66px !important; padding: 4px 2px 2px; justify-content: center; }
+  .cal-daynum-cell { padding: 4px 2px 2px; justify-content: center; }
   .cal-daynum { font-size: 11.5px; }
   .cal-daynum-cell.is-today .cal-daynum { width: 20px; height: 20px; }
   .cal-week > :not(.cal-daynum-cell) { position: relative; z-index: 1; }
@@ -690,5 +690,5 @@ html, body {
 /* ══ 주 줄 높이는 칸(버튼)이 아니라 주 줄(.cal-week)에 준다 — 그래야 남는 높이가 맨 아래 줄로만 가고,
    예약 막대가 날짜 숫자 바로 밑에 붙는다 ══ */
 .cal-week { min-height: 96px; }
-.cal-daynum-cell { min-height: 0 !important; }
+.cal-daynum-cell, .cal-more-cell { min-height: 0 !important; } /* 전역 버튼 최소 높이(36·44px)가 주 줄을 늘리지 않게 */
 @media (max-width: 640px) { .cal-week { min-height: 66px; } }
