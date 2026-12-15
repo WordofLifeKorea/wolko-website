@@ -58,7 +58,7 @@
 <script is:inline src="/phone-input.js?v=3" defer></script>
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
   <!-- 첫 화면(2026-12: 컴퓨터는 밝은 현황판 — 시안 A, 폰은 앱 홈 화면 — 시안 J) — 위의 모든 스타일 다음에 -->
-  <link rel="stylesheet" href="/portal-home.css?v=10">
+  <link rel="stylesheet" href="/portal-home.css?v=11">
 </head>
 <body>
 
@@ -234,7 +234,7 @@
     <main class="hub-main">
       <!-- 컴퓨터 화면: 다른 포탈 페이지와 같은 위쪽 머리글(오른쪽에 계정 · 언어 · 로그아웃). 폰에서는 위의 가로 바가 대신한다 -->
       <header class="app-header hub-topbar">
-        <!-- 모든 도구: 왼쪽 도구 패널(사이드바)을 열고 닫는다 — 고른 상태는 이 기기에 기억(wolko-portal-tools) -->
+        <!-- 모든 도구: 왼쪽 도구 패널(사이드바)을 열고 닫는다 — 고른 상태는 이 기기에 기억(wolko-portal-tools-a) -->
         <button type="button" class="ph-tools-btn" id="phToolsBtn" aria-controls="hubSidebar" aria-expanded="false" onclick="setToolsPanel()">
           <span data-t="toolsAll">모든 도구</span><span class="ph-tools-badge" id="phToolsBadge" hidden></span>
         </button>
@@ -906,9 +906,9 @@
       $('phKpis').innerHTML = kpi('tasks', t('kpiTasks'), n, n ? 'hot' : '') + kpi('notices', t('kpiNotices'), (d.notices || []).length) + kpi('events', t('kpiEvents'), (d.events || []).length) + kpi('prayers', t('kpiPrayers'), (d.prayers || []).length)
         + '<div class="ph-kpi ph-kpi--wx" id="phWxTile"></div>';
       // 폰: 위젯 두 개 — 움직이는 날씨(renderWx 가 채운다)와 할 일(처음 세 건, 나머지는 알림 목록으로)
-      const list = items.slice(0, 3).map(it => '<li><a href="' + esc(it.href) + '"><span class="ph-wid-check" aria-hidden="true"></span><span>' + esc(it.text) + '</span></a></li>').join('');
+      const list = items.slice(0, 3).map(it => '<li><a href="' + esc(it.href) + '"><span>' + esc(it.text) + '</span></a></li>').join('');
       $('phWidgets').innerHTML = '<div class="ph-wid ph-wid--wx" id="phWxWidget"></div>'
-        + '<section class="ph-wid ph-wid--tasks" aria-labelledby="phWidTasks"><h2 class="ph-wid-title" id="phWidTasks"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5l10 -10"/></svg>' + esc(t('kindTask')) + (n ? ' <b>' + n + '</b>' : '') + '</h2>'
+        + '<section class="ph-wid ph-wid--tasks" aria-labelledby="phWidTasks"><h2 class="ph-wid-title" id="phWidTasks">' + esc(t('kindTask')) + (n ? ' <b>' + n + '</b>' : '') + '</h2>'
         + (n ? '<ul>' + list + '</ul>' + (n > 3 ? '<button type="button" class="ph-wid-more" data-open-bell>' + esc(t('tasksMore', n - 3)) + '</button>' : '') : '<p class="ph-wid-none">' + esc(t('tasksNone')) + '</p>') + '</section>';
       renderApps(d);
       const cal = $('phDockCal'), me = $('phDockMe');
@@ -1047,7 +1047,10 @@
       if (T) { const sk = T.skyAt(T.nowMs()); a = sk.a; b = sk.b; }
       const grey = { partly: .12, cloudy: .5, fog: .55, rain: .55, snow: .38, storm: .7 }[w.kind] || 0;
       const g = w.isDay ? [118, 130, 144] : [40, 47, 60], mixc = c => c.map((v, i) => Math.round(v + (g[i] - v) * grey));
-      return '--wx-a:rgb(' + mixc(a).join(',') + ');--wx-b:rgb(' + mixc(b).join(',') + ')';
+      // 흰 글자가 읽히도록(대비 4.5:1 이상) 밝은 낮 하늘은 짙은 남색 쪽으로 조금씩 눌러 준다
+      const lum = c => c.reduce((s, v, i) => { v /= 255; return s + [.2126, .7152, .0722][i] * (v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4)); }, 0);
+      const deepen = c => { const n = [11, 48, 78]; let k = 0, r = c; while (lum(r) > .175 && k < 1) { k += .05; r = c.map((v, i) => Math.round(v + (n[i] - v) * k)); } return r; };
+      return '--wx-a:rgb(' + deepen(mixc(a)).join(',') + ');--wx-b:rgb(' + deepen(mixc(b)).join(',') + ')';
     }
     function renderWx() {
       const box = $('hubWx'); if (!box) return;
@@ -1059,16 +1062,22 @@
         slots.forEach(el => {
           el.setAttribute('style', wxSky(w)); el.classList.add('has-wx');
           el.title = wxTip(w);
-          el.innerHTML = wxScene(w) + '<span class="ph-wx-text"><span class="ph-wx-place">' + place + '</span><b class="ph-wx-temp">' + esc(String(w.temp)) + '°</b>' + hilo
+          const html = wxScene(w) + '<span class="ph-wx-text"><span class="ph-wx-place">' + place + '</span><b class="ph-wx-temp">' + esc(String(w.temp)) + '°</b>' + hilo
             + (el.id === 'phWxWidget' ? '<span class="ph-wx-tip">' + esc(wxTip(w)) + '</span>' : '') + '</span>';
+          if (el.__wxHtml !== html || !el.querySelector('.wx-scene')) { el.innerHTML = html; el.__wxHtml = html; }   // 같은 날씨면 그림을 다시 그리지 않는다 — 비 · 눈 움직임이 처음부터 다시 시작되지 않게
         });
-      } else slots.forEach(el => { el.classList.remove('has-wx'); el.removeAttribute('style'); el.title = ''; el.innerHTML = '<span class="ph-wx-text"><span class="ph-wx-place">' + esc(dashData ? new Intl.DateTimeFormat(dashLocale(), { timeZone: KST, month: 'long', day: 'numeric' }).format(new Date(dashData.today + 'T12:00:00+09:00')) : '') + '</span><span class="ph-wx-hilo">' + esc(weatherCampus ? t('wxNone') : '') + '</span></span>'; });
+      } else slots.forEach(el => { el.classList.remove('has-wx'); el.removeAttribute('style'); el.title = ''; el.__wxHtml = ''; el.innerHTML = '<span class="ph-wx-text"><span class="ph-wx-place">' + esc(dashData ? new Intl.DateTimeFormat(dashLocale(), { timeZone: KST, month: 'long', day: 'numeric' }).format(new Date(dashData.today + 'T12:00:00+09:00')) : '') + '</span><span class="ph-wx-hilo">' + esc(weatherCampus ? t('wxNone') : '') + '</span></span>'; });
       if (!w) { box.hidden = true; box.textContent = ''; return; }
       box.hidden = false;
       box.textContent = campusLabel(hubWeatherCampus) + ' ' + wxLabel(w) + ' ' + w.temp + '°';
       box.title = wxTip(w) + (w.hi != null && w.lo != null ? ' · ' + t('wxHiLo', w.hi, w.lo) : '') + ' · ' + t('wxFeels') + ' ' + w.feels + '°' + (w.rain != null ? ' · ' + t('wxRain') + ' ' + w.rain + '%' : '');   // 긴 안내 글은 마우스를 올렸을 때만
     }
-    setInterval(() => { if (hubWeather && !document.hidden) renderWx(); }, 300000);   // 하늘색은 시각을 따라 천천히 바뀐다
+    // 하늘색 · 인사(아침 · 오후 · 저녁 · 밤)는 시각을 따라 천천히 바뀐다
+    setInterval(() => {
+      if (document.hidden) return;
+      if (hubWeather) renderWx();
+      if (dashData) setGreeting(t('greet', dayPart(), dashData.me ? dashData.me.name : ''));
+    }, 300000);
     /** 평택 · 제주를 바꾸면 그곳 날씨로 — 곳마다 10분씩 따로 기억한다. 늦게 온 다른 곳 응답은 버린다 */
     async function loadWeather(campus) {
       const token = sessionStorage.getItem('wolko-hub-token'); if (!token) return;
@@ -1170,6 +1179,17 @@
       if (open) $('phSearch').focus();   // 누른 그 순간에 — 아이폰은 그래야 자판이 올라온다
       else { closeSearch(); if (document.activeElement === $('phSearch') || document.activeElement === $('phSearchClose')) $('phDockSearch').focus({ preventScroll: true }); }
     }
+    // 폰 검색창이 떠 있는 동안: Esc 는 창 안 어디서든 닫고, Tab 은 검색칸 · 닫기 사이만 오간다(뒤에 가린 앱 아이콘으로 빠지지 않게)
+    document.addEventListener('keydown', e => {
+      if (!document.body.classList.contains('ph-msearch')) return;
+      const box = $('phSearchBox'); if (!box || !box.contains(e.target)) return;
+      if (e.key === 'Escape' && e.target.id !== 'phSearch') { e.preventDefault(); setMobileSearch(false); }
+      else if (e.key === 'Tab') {
+        const ring = [$('phSearch'), $('phSearchClose')].filter(Boolean), i = ring.indexOf(document.activeElement);
+        if (i < 0) return;
+        e.preventDefault(); ring[(i + (e.shiftKey ? -1 : 1) + ring.length) % ring.length].focus();
+      }
+    });
     function openHit(it) {
       if (!it) return;
       closeSearch();

@@ -129,6 +129,15 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
 .ph .ph-kpi--wx .ph-wx-text { justify-content: space-between; height: 100%; }
 .ph .ph-kpi--wx .ph-wx-place { color: inherit; }
 .ph .ph-kpi--wx .ph-wx-text { max-width: 64%; }   /* 오른쪽은 움직이는 그림 자리 */
+.ph .ph-kpi--wx { container: wxtile / inline-size; }
+/* 좁은 날씨 칸(태블릿): 그림을 작게 위 오른쪽으로, 글은 아래로 내려 겹치지 않게 */
+@container wxtile (max-width: 180px) {
+  .ph .ph-kpi--wx .wx-sun { transform: scale(.5); }
+  .ph .ph-kpi--wx .wx-moon { transform: scale(.6); }
+  .ph .ph-kpi--wx .wx-cloud { scale: .55; }
+  .ph .ph-kpi--wx .ph-wx-text { max-width: 100%; justify-content: flex-end; }
+  .ph .ph-kpi--wx .ph-wx-place { padding-top: 34px; }
+}
 
 /* 폰에서만 보이는 것 */
 .ph .ph-widgets, .ph .ph-apps, .ph-dock, .ph-msearch-backdrop { display: none; }
@@ -167,6 +176,11 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
   .ph .ph-grid--week:not(:has(> .ph-card--events:not(.wl-cz-off))) > .ph-card--notices, .ph .ph-grid--week:not(:has(> .ph-card--notices:not(.wl-cz-off))) > .ph-card--events,
   .ph .ph-grid--comm:not(:has(> .ph-card--churches:not(.wl-cz-off))) > .ph-card--prayers, .ph .ph-grid--comm:not(:has(> .ph-card--prayers:not(.wl-cz-off))) > .ph-card--churches { grid-column: span 12; }
 }
+/* 꾸미기에서 숨긴 카드의 숫자 칸도 숨긴다(눌러도 갈 곳이 없다) */
+.hub-wrap.ph:has([data-wl-card="tasks"].wl-cz-off) .ph-kpi[data-goto="tasks"],
+.hub-wrap.ph:has([data-wl-card="notices"].wl-cz-off) .ph-kpi[data-goto="notices"],
+.hub-wrap.ph:has([data-wl-card="events"].wl-cz-off) .ph-kpi[data-goto="events"],
+.hub-wrap.ph:has([data-wl-card="prayers"].wl-cz-off) .ph-kpi[data-goto="prayers"] { display: none; }
 /* 숫자 칸은 본문이 넓으면 한 줄에 모두 */
 @container ph (min-width: 700px) { .ph .ph-kpis { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); } }
 
@@ -448,10 +462,10 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
   .ph .ph-wid--tasks { display: flex; flex-direction: column; background: #fff; color: var(--ph-ink); }
   .ph .ph-wid-title { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; color: var(--ph-accent); font: 700 13.5px/1.2 var(--f-body); }
   .ph .ph-wid-title b { color: var(--ph-ink); }
-  .ph .ph-wid--tasks ul { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 0; list-style: none; }
+  .ph .ph-wid--tasks ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+  .ph .ph-wid--tasks li + li { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--ph-line); }   /* 줄 사이는 가는 선 — 앞에 점 · 동그라미는 두지 않는다 */
   .ph .ph-wid--tasks a { display: flex; align-items: flex-start; gap: 8px; color: var(--ph-ink); font: 600 13px/1.4 var(--f-body); text-decoration: none; word-break: keep-all; }
   .ph .ph-wid--tasks a > span:last-child { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  .ph .ph-wid-check { flex: none; width: 15px; height: 15px; margin-top: 1px; border: 2px solid #c3ccd3; border-radius: 50%; box-sizing: border-box; }
   .ph .ph-wid-more { margin: auto 0 0; padding: 8px 0 0; border: 0; background: none; color: var(--ph-accent); font: 600 12.5px/1 var(--f-body); text-align: left; cursor: pointer; }
   .ph .ph-wid-none { margin: auto 0 0; color: var(--ph-sub); font: 500 13px/1.5 var(--f-body); }
 
@@ -472,6 +486,8 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
   .ph .ph-grid { gap: 12px; }
   .ph .ph-card { grid-column: span 12; border: 0; box-shadow: 0 10px 24px -16px rgba(0, 0, 0, .5); scroll-margin-top: 72px; }
   .ph .ph-card--tasks { display: none; }   /* 할 일은 맨 위 위젯이 보여 준다 */
+  /* 그래서 할 일 카드만 있는 구역(제주의 「오늘」 등)은 제목까지 숨긴다 */
+  .ph .ph-sec:not(:has(.ph-card:not(.ph-card--tasks):not(.wl-cz-off))) { display: none; }
   .ph .ph-card-head { min-height: 0; padding: 16px 16px 8px; border-bottom: 0; }
   .ph .ph-card-titles p { display: none; }
   .ph .ph-act { display: none !important; }
