@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/car.css?v=16">
+  <link rel="stylesheet" href="/car.css?v=17">
   <link rel="stylesheet" href="/wolko-auth.css?v=2">
   <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
@@ -750,11 +750,9 @@
     /* ── CALENDAR ── */
     // 좁은 화면에서는 한 주에 3줄씩 욱여넣으면 너무 빽빽해져서 2줄로 줄인다 —
     // 넘치는 건 어차피 "+N"으로 묶이고 탭하면 아래 상세 패널에서 다 보이므로 정보 손실은 없다.
-    // 폰(≤640px)에서는 한 번에 한 주만 보여준다 — 한 주 단위로 이동하고, 그 주의 날짜를 누르면 아래에 세부 예약이 나온다
-    const isMobileWeek = () => window.innerWidth <= 640;
-    let weekAnchor = '';
-    const dateFromStr = str => { const [y, m, d] = str.split('-').map(Number); return new Date(y, m - 1, d); };
-    const anchorDate = () => dateFromStr(weekAnchor || selectedDate || todayStr());
+    // 폰도 PC처럼 한 달을 한눈에 본다. 폰(≤640px)에서는 날짜를 다시 눌러도 선택이 풀리지 않게 해서
+    // 아래 세부 예약 칸이 늘 그 날을 보여주게 한다.
+    const isPhone = () => window.innerWidth <= 640;
     function maxLanesForViewport() { return window.innerWidth <= 680 ? 2 : 3; }
 
     /** 한 주에 표시할 항목(막대/시간지정 한 줄)을 겹치지 않게 줄(lane)에 배치. 못 들어가면 overflow로 뺀다. */
@@ -796,29 +794,23 @@
       const startOffset = firstOfMonth.getDay();
       const daysInMonth = new Date(year, month + 1, 0).getDate();
       const totalCells = Math.ceil((startOffset + daysInMonth) / 7) * 7;
-      const mobileWeek = isMobileWeek();
-      const weekSunday = (() => { const a = anchorDate(); return new Date(a.getFullYear(), a.getMonth(), a.getDate() - a.getDay()); })();
-      const totalWeeks = mobileWeek ? 1 : totalCells / 7;
+      const totalWeeks = totalCells / 7;
       const maxLanes = maxLanesForViewport();
       const todayStr_ = todayStr();
       const wkKo = ['일', '월', '화', '수', '목', '금', '토'];
       const wkEn = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
       const wk = carLang === 'en' ? wkEn : wkKo;
 
-      const weekSaturday = new Date(weekSunday.getFullYear(), weekSunday.getMonth(), weekSunday.getDate() + 6);
-      const short = d => carLang === 'en' ? d.toLocaleString('en-US', { month: 'short', day: 'numeric' }) : `${d.getMonth() + 1}/${d.getDate()}`;
-      $('calMonthLabel').textContent = mobileWeek
-        ? `${short(weekSunday)} – ${short(weekSaturday)}`
-        : carLang === 'en'
-          ? calendarMonth.toLocaleString('en-US', { month: 'long', year: 'numeric' })
-          : `${year}년 ${month + 1}월`;
+      $('calMonthLabel').textContent = carLang === 'en'
+        ? calendarMonth.toLocaleString('en-US', { month: 'long', year: 'numeric' })
+        : `${year}년 ${month + 1}월`;
 
       const filteredReservations = reservations.filter(r => activeVehicle === 'all' || r.vehicleId === activeVehicle);
 
       let weeksHtml = '';
       for (let w = 0; w < totalWeeks; w++) {
         const weekDates = [];
-        for (let d = 0; d < 7; d++) weekDates.push(mobileWeek ? new Date(weekSunday.getFullYear(), weekSunday.getMonth(), weekSunday.getDate() + d) : new Date(year, month, w * 7 - startOffset + 1 + d));
+        for (let d = 0; d < 7; d++) weekDates.push(new Date(year, month, w * 7 - startOffset + 1 + d));
         const weekDateStrs = weekDates.map(toDateStr);
         const weekStartStr = weekDateStrs[0];
         const weekEndStr = weekDateStrs[6];
@@ -838,7 +830,7 @@
         let dayCellsHtml = '';
         weekDates.forEach((d, col) => {
           const cellStr = weekDateStrs[col];
-          const inMonth = mobileWeek || d.getMonth() === month;
+          const inMonth = d.getMonth() === month;
           const isToday = cellStr === todayStr_;
           const isSelected = cellStr === selectedDate;
           dayCellsHtml += `
@@ -855,10 +847,14 @@
           const v = vehicleById(item.r.vehicleId);
           const color = v ? v.color : 'var(--blue)';
           const title = esc(item.r.purpose || '');
+          // 막대를 누르면 그 막대가 이번 달 안에서 처음 걸친 날을 고른다(앞 달 회색 날짜로 넘어가지 않게)
+          let pickCol = item.startCol;
+          while (pickCol < item.endCol && weekDates[pickCol].getMonth() !== month) pickCol++;
+          const pickStr = weekDates[pickCol].getMonth() === month ? weekDateStrs[pickCol] : weekDateStrs[item.startCol];
           if (item.type === 'bar') {
-            itemsHtml += `<div class="cal-bar" style="${gridArea};--card-color:${color}" onclick="selectCalendarDate('${weekDateStrs[item.startCol]}')" title="${title}">${title}</div>`;
+            itemsHtml += `<div class="cal-bar" style="${gridArea};--card-color:${color}" onclick="selectCalendarDate('${pickStr}')" title="${title}">${title}</div>`;
           } else {
-            itemsHtml += `<div class="cal-timed" style="${gridArea};--card-color:${color}" onclick="selectCalendarDate('${weekDateStrs[item.startCol]}')" title="${title}">
+            itemsHtml += `<div class="cal-timed" style="${gridArea};--card-color:${color}" onclick="selectCalendarDate('${pickStr}')" title="${title}">
               <span class="cal-timed-dot"></span>
               <span class="cal-timed-time">${esc(item.r.startTime)}</span><span>${title}</span>
             </div>`;
@@ -872,7 +868,7 @@
           moreHtml += `<button type="button" class="cal-more-cell" style="grid-column:${col + 1};grid-row:${row}" onclick="selectCalendarDate('${weekDateStrs[col]}')">+${overflowByCol[col]}</button>`;
         });
 
-        weeksHtml += `<div class="cal-week" style="grid-template-rows:auto repeat(${maxLanes}, auto) auto">${dayCellsHtml}${itemsHtml}${moreHtml}</div>`;
+        weeksHtml += `<div class="cal-week" style="grid-template-rows:var(--cal-num-row, auto) repeat(${maxLanes}, auto) var(--cal-more-row, auto)">${dayCellsHtml}${itemsHtml}${moreHtml}</div>`;
       }
 
       $('calGrid').innerHTML = `
@@ -905,27 +901,22 @@
       const month = parseInt($('pickerMonth').value, 10);
       if (!Number.isFinite(year) || !Number.isFinite(month)) return;
       calendarMonth = new Date(year, month, 1);
-      selectedDate = null;
-      if (isMobileWeek()) { selectedDate = toDateStr(calendarMonth); setWeekAnchor(selectedDate); }
+      selectedDate = monthDefaultDate();
       $('monthPicker').classList.add('hidden');
       renderCalendar();
       renderAgenda();
     }
 
-    // 폰에서는 한 주씩 이동하고 그 주의 같은 요일을 선택해 둔다 (세부 예약이 바로 보이도록)
-    function setWeekAnchor(dateStr_) {
-      weekAnchor = dateStr_;
-      const a = dateFromStr(dateStr_);
-      calendarMonth = new Date(a.getFullYear(), a.getMonth(), 1);
+    // 달을 옮기면: 이번 달이면 오늘을, 폰에서 다른 달이면 1일을 골라 둔다(아래 세부 예약 칸이 비지 않게).
+    // PC는 오른쪽 칸에 '날짜를 고르세요' 안내가 보이므로 선택 없이 둔다.
+    function monthDefaultDate() {
+      const today_ = todayStr();
+      if (today_.slice(0, 7) === toDateStr(calendarMonth).slice(0, 7)) return today_;
+      return isPhone() ? toDateStr(calendarMonth) : null;
     }
     function shiftCalendarMonth(delta) {
-      if (isMobileWeek()) {
-        const a = anchorDate(); a.setDate(a.getDate() + delta * 7);
-        setWeekAnchor(toDateStr(a)); selectedDate = weekAnchor;
-      } else {
-        calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + delta, 1);
-        selectedDate = null;
-      }
+      calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + delta, 1);
+      selectedDate = monthDefaultDate();
       $('monthPicker').classList.add('hidden');
       renderCalendar();
       renderAgenda();
@@ -934,14 +925,17 @@
       const now = new Date();
       calendarMonth = new Date(now.getFullYear(), now.getMonth(), 1);
       selectedDate = todayStr();
-      weekAnchor = selectedDate;
       $('monthPicker').classList.add('hidden');
       renderCalendar();
       renderAgenda();
     }
     function selectCalendarDate(dateStr_) {
-      if (isMobileWeek()) { selectedDate = dateStr_; setWeekAnchor(dateStr_); }
-      else selectedDate = (selectedDate === dateStr_) ? null : dateStr_;
+      if (isPhone()) {
+        // 폰: 앞뒤 회색 날짜를 누르면 그 달로 넘어간다
+        const [y_, m_] = dateStr_.split('-').map(Number);
+        if (y_ !== calendarMonth.getFullYear() || m_ - 1 !== calendarMonth.getMonth()) calendarMonth = new Date(y_, m_ - 1, 1);
+        selectedDate = dateStr_;
+      } else selectedDate = (selectedDate === dateStr_) ? null : dateStr_;
       renderCalendar();
       renderAgenda();
     }

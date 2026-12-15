@@ -47,14 +47,15 @@ test('예약현황: 좌우 이전/다음 달 미리보기는 없고, 달력 옆(
   assert.match(css, /\.cal-daynum-cell \{ min-height: 96px !important; \}/, '달력 세로 길이를 줄인다');
 });
 
-test('예약현황 폰 화면: 한 주만 보이고 한 주씩 이동하며, 좁은 칸의 글자는 줄여서 줄바꿈 없이 한 줄로', async () => {
+test('예약현황 폰 화면도 한 달 달력: 한 달씩 이동하고, 예약은 얇은 막대 두 줄 + 넘치면 +N', async () => {
   const { readFileSync } = await import('node:fs');
   const page = readFileSync(new URL('../src/pages/portal/car/index.astro', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../public/car.css', import.meta.url), 'utf8');
-  assert.match(page, /const isMobileWeek = \(\) => window\.innerWidth <= 640;/);
-  assert.match(page, /const totalWeeks = mobileWeek \? 1 : totalCells \/ 7;/, '폰에서는 한 주만 그린다');
-  assert.match(page, /if \(isMobileWeek\(\)\) \{\s*const a = anchorDate\(\); a\.setDate\(a\.getDate\(\) \+ delta \* 7\);/, '이전/다음은 한 주씩');
-  assert.match(css, /\.cal-timed, \.cal-bar \{ font-size: 9\.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; \}/);
+  assert.doesNotMatch(page, /isMobileWeek|weekAnchor|delta \* 7/, '한 주 보기는 없앤다');
+  assert.match(page, /const totalWeeks = totalCells \/ 7;/, '폰도 한 달 전체를 그린다');
+  assert.match(page, /calendarMonth = new Date\(calendarMonth\.getFullYear\(\), calendarMonth\.getMonth\(\) \+ delta, 1\);\s*selectedDate = monthDefaultDate\(\);/, '이전/다음은 한 달씩');
+  assert.match(page, /function maxLanesForViewport\(\) \{ return window\.innerWidth <= 680 \? 2 : 3; \}/, '폰은 두 줄, 넘치면 +N');
+  assert.match(css, /\.cal-timed \{ background: color-mix\(in srgb, var\(--card-color, var\(--blue\)\) 18%, #fff\)/, '하루 예약은 차량 색을 옅게');
   assert.match(css, /\.car-tabs::-webkit-scrollbar \{ display: none; \}/);
 });
 
