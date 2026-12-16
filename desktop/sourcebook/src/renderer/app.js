@@ -284,9 +284,9 @@ function renderReview() {
     row.classList.add('unsaved');
   }
   for (const c of clashes.values()) {
-    if (c.bookId !== p.id) continue;
+    if (c.bookId !== p.id || c.email !== myEmail()) continue;
     const row = document.querySelector(`#review .row[data-id="${CSS.escape(c.id)}"]`);
-    if (row) drawClash(row, c.mine);
+    if (row) drawClash(row, c.items);
   }
 }
 $('#onlyOpen').addEventListener('change', renderReview);
@@ -319,23 +319,38 @@ async function patch(body, bookId = state.current && state.current.id) {
 // 고치는 사이 다른 곳(전체 다듬기, 다른 분)에서 같은 문단이 바뀌었을 때: 새 글을 보여 주고, 내가 쓴 글은 옆에 남겨 고를 수 있게 한다.
 // 남긴 글은 「내 글로 바꾸기」나 「이 글 버리기」를 누를 때까지 화면을 다시 그려도, 프로그램을 껐다 켜도 남는다
 const CLASH_STORE = 'sourcebook.clashes';
-const clashes = new Map((() => { try { return JSON.parse(localStorage.getItem(CLASH_STORE) || '[]'); } catch { return []; } })());
+// 계정마다 따로 (다른 분이 이 컴퓨터로 로그인해도 내 글이 그분 이름으로 저장되지 않게), 한 문단에 여러 번 부딪쳐도 글마다 남긴다
+const clashes = new Map((() => { try { return JSON.parse(localStorage.getItem(CLASH_STORE) || '[]').filter(([, v]) => v && Array.isArray(v.items)); } catch { return []; } })());
+const myEmail = () => (state.auth && state.auth.email) || '';
+const clashKey = (bookId, id) => `${myEmail()}|${rowKey(bookId, id)}`;
 function saveClashes() { try { localStorage.setItem(CLASH_STORE, JSON.stringify([...clashes].slice(-200))); } catch { /* */ } }
+/** 남긴 글 하나를 지운다 (바꾸었거나 버렸을 때). 남은 글이 없으면 상자도 지운다 */
+function removeClash(bookId, id, text) {
+  const key = clashKey(bookId, id);
+  const c = clashes.get(key);
+  if (c) { c.items = c.items.filter(t => t !== text); if (!c.items.length) clashes.delete(key); }
+  saveClashes();
+  const row = state.current && state.current.id === bookId && document.querySelector(`#review .row[data-id="${CSS.escape(id)}"]`);
+  if (row) { const left = clashes.get(key); if (left) drawClash(row, left.items); else { const box = $('.conflict', row); if (box) box.remove(); } }
+}
 function showConflict(c, bookId, here = true) {
-  clashes.set(rowKey(bookId, c.id), { bookId, id: c.id, mine: c.mine });
+  const key = clashKey(bookId, c.id);
+  const cur = clashes.get(key);
+  const items = [...(cur ? cur.items.filter(t => t !== c.mine) : []), c.mine].slice(-10);
+  clashes.set(key, { bookId, id: c.id, email: myEmail(), items });
   saveClashes();
   toast('이 문단이 그사이 다른 곳에서 바뀌어서, 쓰신 글은 저장하지 않고 옆에 남겨 뒀어요.', 6000);
   const row = here && document.querySelector(`#review .row[data-id="${CSS.escape(c.id)}"]`);
   if (!row) return;
   const ta = $('textarea', row);
   ta.value = ta.defaultValue = c.theirs;
-  drawClash(row, c.mine);
+  drawClash(row, items);
 }
-function drawClash(row, mine) {
+function drawClash(row, items) {
   let box = $('.conflict', row);
   if (!box) { box = document.createElement('div'); box.className = 'conflict'; $('.dst', row).appendChild(box); }
-  box.innerHTML = `<small>내가 쓴 글 (그사이 다른 곳에서 바뀌어 넣지 않았어요)</small><p>${esc(mine)}</p><button class="btn sm keep-mine">내 글로 바꾸기</button> <button class="btn sm ghost drop-mine">이 글 버리기</button>`;
-  box.dataset.mine = mine;
+  box.innerHTML = `<small>내가 쓴 글 (그사이 다른 곳에서 바뀌어 넣지 않았어요)</small>${items.map((t, i) => `<div class="mine" data-i="${i}"><p>${esc(t)}</p><button class="btn sm keep-mine">내 글로 바꾸기</button> <button class="btn sm ghost drop-mine">이 글 버리기</button></div>`).join('')}`;
+  box._items = items.slice();
 }
 
 // 번역 고침 — 입력이 멈추면 저장
@@ -397,7 +412,7 @@ $('#review').addEventListener('input', (e) => {
 function dropEdits(bookId) {
   for (const [k, j] of pending) if (k.startsWith(`${bookId}:`)) { clearTimeout(j.t); pending.delete(k); }
   for (const k of [...drafts.keys()]) if (k.startsWith(`${bookId}:`)) drafts.delete(k);
-  for (const k of [...clashes.keys()]) if (k.startsWith(`${bookId}:`)) clashes.delete(k);
+  for (const [k, c] of [...clashes]) if (c.bookId === bookId) clashes.delete(k);
   saveClashes();
 }
 /** 저장하지 못하고 남은 칸을 다시 저장한다 (로그인한 뒤) */
@@ -435,16 +450,15 @@ $('#review').addEventListener('click', async (e) => {
   } else if (e.target.matches('.keep-mine') && row) {
     const box = e.target.closest('.conflict');
     const ta = $('textarea', row);
-    const mine = box.dataset.mine;
+    const mine = box._items[Number(e.target.closest('.mine').dataset.i)];
     const bookId = state.current.id;
-    const key = rowKey(bookId, row.dataset.id);
-    const bad = await inRow(key, () => patch({ blocks: [{ id: row.dataset.id, ko: mine, base: ta.defaultValue, status: 'translated' }] }, bookId));
-    if (!bad.length) { clashes.delete(key); saveClashes(); ta.value = ta.defaultValue = mine; box.remove(); }
+    const id = row.dataset.id;
+    const bad = await inRow(rowKey(bookId, id), () => patch({ blocks: [{ id, ko: mine, base: ta.defaultValue, status: 'translated' }] }, bookId));
+    if (!bad.length) { ta.value = ta.defaultValue = mine; removeClash(bookId, id, mine); }
   } else if (e.target.matches('.drop-mine') && row) {
-    if (!confirm('옆에 남겨 둔 내 글을 버릴까요? 되돌릴 수 없어요.')) return;
-    clashes.delete(rowKey(state.current.id, row.dataset.id));
-    saveClashes();
-    e.target.closest('.conflict').remove();
+    if (!confirm('옆에 남겨 둔 이 글을 버릴까요? 되돌릴 수 없어요.')) return;
+    const box = e.target.closest('.conflict');
+    removeClash(state.current.id, row.dataset.id, box._items[Number(e.target.closest('.mine').dataset.i)]);
   } else if (e.target.matches('.approve-all')) {
     const sec = state.current.sections.find(s => s.id === e.target.closest('.sec').dataset.sec);
     const blocks = sec.blocks.filter(b => b.ko.trim()).map(b => ({ id: b.id, status: 'approved' }));
