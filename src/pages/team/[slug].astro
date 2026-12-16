@@ -1045,6 +1045,8 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
       var counter = document.getElementById('reportCounter');
       // External links (Mailchimp etc.) are rendered as <a> tags — no modal needed
       if (!modal || !openBtn || !reportUrl.endsWith('.pdf')) return;
+      // 웹뷰 확인 답이 먼저 와서 단추가 이미 웹뷰 링크로 바뀌었으면 PDF 창은 쓰지 않는다
+      if (openBtn.tagName !== 'BUTTON') return;
 
       var pdfDoc = null, curPage = 1, totalPages = 0, rendering = false;
       var canvasOuter = document.getElementById('reportCanvasOuter');
@@ -1104,10 +1106,16 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
         loadPDF();
       }
       // 포탈에서 올린 뉴스레터 웹뷰가 있으면(위 스크립트가 묻는 중일 수 있다) 그 웹뷰로, 없으면 이 PDF 창을 연다
+      // 답을 기다리는 동안 여러 번 눌러도 한 번만, 3초 안에 답이 없으면 PDF 창을 연다
+      var waiting = false;
       openBtn.addEventListener('click', function() {
         var pending = window.__wolkoNewsletter;
         if (!pending) return openModal();
-        pending.then(function (d) {
+        if (waiting) return;
+        waiting = true;
+        var late = new Promise(function (res) { setTimeout(function () { res(null); }, 3000); });
+        Promise.race([pending, late]).then(function (d) {
+          waiting = false;
           if (d && d.enabled && d.url) location.href = d.url; else openModal();
         });
       });
