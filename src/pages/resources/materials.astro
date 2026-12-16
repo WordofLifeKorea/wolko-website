@@ -10,6 +10,7 @@ import PageHero from '../../components/PageHero.astro';
   description="월코가 만든 교재를 교회와 개인이 내려받을 수 있습니다. Download WOLKO teaching materials for your church or personal use."
   activeNav="resources"
 >
+<div class="mt-page">
   <PageHero variant="plain">
     <Fragment slot="eyebrow"><span class="wl-ko">자료실</span><span class="wl-en">Resources</span></Fragment>
     <Fragment slot="title">
@@ -27,30 +28,58 @@ import PageHero from '../../components/PageHero.astro';
   .mt, .mt-overlay {
     --mt-deep:#004f68; --mt-deep-dk:#003d52; --mt-navy:#0b2430; --mt-ink:#10252e; --mt-body:#3e535d; --mt-muted:#587383;
     --mt-line:#d6dee2; --mt-field:#cdd7dc; --mt-soft:#f6f9fb; --mt-error:#a3262f;
+    --mt-cream:#f8f4ec; --mt-cream-line:#e9e1d1; --mt-paper:#fffdf9;
     font-family: var(--ff-sans); word-break: keep-all;
   }
+  /* 쪽 전체를 따뜻한 크림 바탕으로 — 위 제목 띠(PageHero plain)도 같은 바탕으로 맞춘다(이 쪽에서만) */
+  .mt-page .ph--plain { background: #f8f4ec; border-bottom-color: #e9e1d1; }
   .mt {
-    padding: 56px 0 96px; background: #fff; color: var(--mt-ink); font-family: var(--ff-sans); word-break: keep-all;
+    padding: 48px 0 104px; background: var(--mt-cream); color: var(--mt-ink); font-family: var(--ff-sans); word-break: keep-all;
   }
-  .mt-shell { width: min(960px, calc(100% - 48px)); margin: 0 auto; }
-  .mt-note { margin: 0 0 32px; padding: 16px 20px; background: var(--mt-soft); border: 1px solid var(--mt-line); border-radius: var(--ws-radius-sm, 8px); font-size: 14.5px; line-height: 1.8; color: var(--mt-body); }
-  .mt-note strong { color: var(--mt-navy); }
-  .mt-state { padding: 48px 0; text-align: center; font-size: 15px; color: var(--mt-muted); }
+  .mt-shell { width: min(1200px, calc(100% - 48px)); margin: 0 auto; }   /* 위 제목 띠(PageHero, 1248px − 좌우 24px)와 왼쪽 줄을 맞춘다 */
+
+  /* 받는 방법 세 단계 */
+  .mt-steps { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0 0 40px; padding: 0; border-top: 1px solid var(--mt-cream-line); border-bottom: 1px solid var(--mt-cream-line); counter-reset: mtstep; }
+  .mt-step { position: relative; padding: 20px 24px 22px 0; counter-increment: mtstep; }
+  .mt-step + .mt-step { padding-left: 24px; border-left: 1px solid var(--mt-cream-line); }
+  .mt-step::before { content: counter(mtstep, decimal-leading-zero); display: block; margin-bottom: 8px; font-family: var(--ff-serif); font-size: 13px; font-weight: 700; letter-spacing: .08em; color: var(--mt-deep); }
+  .mt-step b { display: block; font-size: 16px; font-weight: 700; color: var(--mt-navy); letter-spacing: -.01em; }
+  .mt-step span.mt-step-d { display: block; margin-top: 4px; font-size: 14px; line-height: 1.65; color: var(--mt-body); }
+
+  .mt-list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 16px; }
+  .mt-list-title { margin: 0; font-family: var(--ff-serif); font-size: 20px; font-weight: 700; letter-spacing: -.02em; color: var(--mt-navy); }
+  .mt-count { font-size: 14px; font-weight: 600; color: var(--mt-muted); }
+  .mt-list-head[hidden] { display: none; }
+
+  .mt-state { padding: 56px 24px; text-align: center; font-size: 15px; line-height: 1.7; color: var(--mt-muted); background: var(--mt-paper); border: 1px solid var(--mt-cream-line); border-radius: var(--ws-radius-sm, 8px); }
   .mt-groups { display: grid; gap: 20px; }
-  .mt-group { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 24px; padding: 24px; border: 1px solid var(--mt-line); border-radius: var(--ws-radius-sm, 8px); background: #fff; }
-  .mt-group.no-thumb { grid-template-columns: minmax(0, 1fr); }
-  .mt-thumb { width: 132px; aspect-ratio: 3 / 4; object-fit: cover; border: 1px solid var(--mt-line); background: var(--mt-soft); display: block; }
-  .mt-title { margin: 0; font-family: var(--ff-serif); font-size: 21px; line-height: 1.35; letter-spacing: -.02em; color: var(--mt-navy); }
-  .mt-desc { margin: 6px 0 0; font-size: 14.5px; line-height: 1.7; color: var(--mt-muted); }
-  .mt-files { list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--mt-line); }
-  .mt-file { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--mt-line); }
+  .mt-groups:empty { display: none; }
+
+  /* 교재 한 권 — 왼쪽 표지(3:4), 오른쪽 제목과 파일 */
+  .mt-group { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 36px; padding: 28px; background: #fff; border: 1px solid var(--mt-cream-line); border-radius: 12px; box-shadow: 0 1px 2px rgba(60,45,20,.04), 0 8px 24px rgba(60,45,20,.05); }
+  .mt-cover { position: relative; width: 200px; aspect-ratio: 3 / 4; border-radius: 6px; overflow: hidden; background: var(--mt-cream); box-shadow: 0 1px 2px rgba(11,36,48,.12), 0 10px 24px rgba(11,36,48,.14); }
+  .mt-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  /* 대표 그림이 없을 때: 제목만 얹은 차분한 표지 */
+  .mt-cover--blank { display: flex; align-items: flex-start; padding: 18px; box-sizing: border-box; background: linear-gradient(160deg, #0b3a4b, #004f68); color: #fff; }
+  .mt-cover--blank span { font-family: var(--ff-serif); font-size: 19px; font-weight: 700; line-height: 1.3; letter-spacing: -.02em; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; }   /* 제목이 길면(포탈은 120자까지) 위에서부터 보이고 끝을 줄인다 */
+  .mt-info { min-width: 0; display: flex; flex-direction: column; }
+  .mt-kicker { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .06em; color: var(--mt-deep); }
+  .mt-title { margin: 0; font-family: var(--ff-serif); font-size: clamp(24px, 2.6vw, 30px); font-weight: 700; line-height: 1.25; letter-spacing: -.03em; color: var(--mt-navy); overflow-wrap: anywhere; }
+  .mt-files { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 10px; }
+  .mt-file { display: flex; align-items: center; gap: 16px; padding: 16px 16px 16px 18px; background: var(--mt-paper); border: 1px solid var(--mt-cream-line); border-radius: var(--ws-radius-sm, 8px); transition: border-color .2s, background-color .2s; }
+  .mt-file:hover { border-color: #d8ccb4; background: #fffaf1; }
   .mt-file-info { flex: 1; min-width: 0; }
-  .mt-file-name { display: block; font-size: 15px; font-weight: 600; color: var(--mt-ink); overflow-wrap: anywhere; }
-  .mt-file-meta { display: block; margin-top: 2px; font-size: 13px; color: var(--mt-muted); }
-  .mt-tag { display: inline-block; padding: 0 6px; margin-right: 6px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; color: var(--mt-deep); border: 1px solid var(--mt-deep); border-radius: 4px; line-height: 18px; }
+  .mt-file-name { display: block; font-size: 16px; font-weight: 600; line-height: 1.5; color: var(--mt-ink); overflow-wrap: anywhere; }
+  .mt-file-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; font-size: 13.5px; color: var(--mt-muted); }
+  .mt-file-meta > span + span::before { content: ''; display: inline-block; width: 1px; height: 11px; margin-right: 10px; background: #cfc6b4; vertical-align: -1px; }
+  .mt-tag { display: inline-block; padding: 0 7px; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; color: var(--mt-deep); background: #e6f0f3; border-radius: 4px; line-height: 20px; }
+  .mt-file-meta > .mt-tag + span::before { display: none; }
+  .mt-stamp-note { margin: 14px 0 0; font-size: 13.5px; line-height: 1.7; color: var(--mt-muted); }
+
   .mt-btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; min-height: 44px !important; padding: 0 20px; flex: none;
-    border: 1px solid var(--mt-deep); border-radius: var(--ws-radius-sm, 8px); background: var(--mt-deep); color: #fff; font: inherit; font-size: 14.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; min-height: 46px !important; padding: 0 22px; flex: none;
+    border: 1px solid var(--mt-deep); border-radius: var(--ws-radius-sm, 8px); background: var(--mt-deep); color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; white-space: nowrap;
     transition: background-color .2s;
   }
   .mt-btn:hover { background: var(--mt-deep-dk); }
@@ -58,6 +87,14 @@ import PageHero from '../../components/PageHero.astro';
   .mt-btn.ghost { background: #fff; color: var(--mt-navy); border-color: #b9c7ce; }
   .mt-btn.ghost:hover { background: var(--mt-soft); }
   .mt-btn[disabled] { opacity: .6; cursor: default; }
+
+  /* 아래 안내 — 사용 범위 · 이름 표시 · 문의 */
+  .mt-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  .mt-guide { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 48px 0 0; }
+  .mt-guide-item { padding: 20px 22px; background: var(--mt-paper); border: 1px solid var(--mt-cream-line); border-radius: var(--ws-radius-sm, 8px); }
+  .mt-guide-item h3 { margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--mt-navy); }
+  .mt-guide-item p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--mt-body); }
+  .mt-guide-item a { color: var(--mt-deep); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
   /* 신청 창 */
   .mt-overlay { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(11,36,48,.62); }
@@ -90,7 +127,7 @@ import PageHero from '../../components/PageHero.astro';
   .mt-kinds.is-invalid .mt-kind > span { border-color: var(--mt-error); }
   .mt-err { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.55; color: var(--mt-error); }
   .mt-err[hidden] { display: none; }
-  .mt-terms { margin: 4px 0 14px; padding: 14px 16px; background: var(--mt-soft); border: 1px solid var(--mt-line); border-radius: var(--ws-radius-sm, 8px); font-size: 13.5px; line-height: 1.75; color: var(--mt-body); }
+  .mt-terms { margin: 4px 0 14px; padding: 14px 16px; background: var(--mt-paper); border: 1px solid var(--mt-cream-line); border-radius: var(--ws-radius-sm, 8px); font-size: 13.5px; line-height: 1.75; color: var(--mt-body); }
   .mt-terms strong { color: var(--mt-navy); }
   .mt-agree { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 6px; cursor: pointer; font-size: 14px; line-height: 1.65; color: var(--mt-body); }
   .mt-agree input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--mt-deep); }
@@ -106,13 +143,31 @@ import PageHero from '../../components/PageHero.astro';
   .mt-code { display: inline-block; padding: 6px 14px; margin: 2px 0 12px; border: 1px solid var(--mt-line); border-radius: var(--ws-radius-sm, 8px); background: var(--mt-soft); font: 700 18px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; color: var(--mt-navy); }
   .mt-done a { color: var(--mt-deep); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
+  @media (max-width: 860px) {
+    .mt-group { grid-template-columns: 156px minmax(0, 1fr); gap: 24px; padding: 22px; }
+    .mt-cover { width: 156px; }
+    .mt-guide { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  }
   @media (max-width: 640px) {
-    .mt { padding: 36px 0 72px; }
+    .mt { padding: 28px 0 72px; }
     .mt-shell { width: calc(100% - 32px); }
-    .mt-group { grid-template-columns: minmax(0, 1fr); padding: 18px; gap: 16px; }
-    .mt-thumb { width: 96px; }
-    .mt-file { flex-wrap: wrap; }
-    .mt-file .mt-btn { width: 100%; }
+    .mt-steps { grid-template-columns: minmax(0, 1fr); margin-bottom: 32px; }
+    .mt-step { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 8px; padding: 14px 0; }
+    .mt-step + .mt-step { padding-left: 0; border-left: 0; border-top: 1px solid var(--mt-cream-line); }
+    .mt-step::before { grid-row: span 2; margin: 2px 0 0; }
+    /* 휴대폰: 표지와 제목을 나란히, 파일은 아래로 넓게 */
+    .mt-group { grid-template-columns: 104px minmax(0, 1fr); gap: 16px; padding: 16px; border-radius: 10px; }
+    .mt-cover { width: 104px; border-radius: 4px; }
+    .mt-cover--blank { padding: 10px; }
+    .mt-cover--blank span { font-size: 14px; -webkit-line-clamp: 6; }
+    .mt-info { display: contents; }
+    .mt-head { align-self: center; }
+    .mt-title { font-size: 21px; }
+    .mt-files, .mt-stamp-note { grid-column: 1 / -1; }
+    .mt-files { margin-top: 4px; }
+    .mt-stamp-note { margin-top: 2px; }
+    .mt-file { flex-wrap: wrap; padding: 14px; }
+    .mt-file .mt-btn { width: 100%; height: 48px; min-height: 48px !important; }
     .mt-card-head { padding: 18px 60px 12px 18px; }
     .mt-body { padding: 16px 18px 20px; }
     .mt-overlay { padding: 0; align-items: flex-end; }
@@ -127,14 +182,37 @@ import PageHero from '../../components/PageHero.astro';
 
 <main class="mt" id="mt">
   <div class="mt-shell">
-    <p class="mt-note">
-      <span class="wl-ko"><strong>교회 · 단체 · 개인</strong> 누구나 받을 수 있어요. 교회와 단체는 이름과 이메일을 꼭 적어 주세요(교재 소식과 문의 연락용). 받으신 파일은 <strong>교회·단체 안에서 비영리로</strong> 사용해 주세요. 판매하거나 인터넷에 다시 올리는 것은 안 돼요.</span>
-      <span class="wl-en"><strong>Churches, organizations and individuals</strong> are all welcome. Churches and organizations, please give your name and email (for updates and questions). Please use the files <strong>non-commercially within your church or organization</strong>; selling or re-posting them online is not allowed.</span>
-    </p>
+    <ol class="mt-steps" aria-label="받는 방법 / How it works">
+      <li class="mt-step"><b><span class="wl-ko">교재 고르기</span><span class="wl-en">Choose a material</span></b><span class="mt-step-d"><span class="wl-ko">아래 목록에서 필요한 파일의 「내려받기」를 눌러 주세요.</span><span class="wl-en">Press “Download” next to the file you need.</span></span></li>
+      <li class="mt-step"><b><span class="wl-ko">간단한 정보 적기</span><span class="wl-en">Tell us who you are</span></b><span class="mt-step-d"><span class="wl-ko">교회·단체는 교회(단체) 이름 · 신청자 이름 · 이메일을, 개인은 이름만 적으면 돼요(이메일은 선택).</span><span class="wl-en">Churches and organizations give their name, your name and an email; individuals only a name (email optional).</span></span></li>
+      <li class="mt-step"><b><span class="wl-ko">바로 내려받기</span><span class="wl-en">Download right away</span></b><span class="mt-step-d"><span class="wl-ko">PDF 쪽마다 아래에 받으신 곳(교회·단체 또는 개인) 이름 · 날짜 · 확인번호가 작게 찍혀요.</span><span class="wl-en">Each PDF page carries your church, organization or personal name, the date and a reference code in small print.</span></span></li>
+    </ol>
+
+    <div class="mt-list-head" id="mtListHead" hidden>
+      <h2 class="mt-list-title"><span class="wl-ko">교재 목록</span><span class="wl-en">Materials</span></h2>
+      <span class="mt-count" id="mtCount"></span>
+    </div>
     <div id="mtState" class="mt-state" role="status"><span class="wl-ko">교재를 불러오는 중이에요…</span><span class="wl-en">Loading materials…</span></div>
     <div id="mtGroups" class="mt-groups"></div>
+
+    <section class="mt-guide" aria-labelledby="mtGuideTitle">
+      <h2 class="mt-sr" id="mtGuideTitle"><span class="wl-ko">이용 안내</span><span class="wl-en">Good to know</span></h2>
+      <div class="mt-guide-item">
+        <h3><span class="wl-ko">사용 범위</span><span class="wl-en">How you may use them</span></h3>
+        <p><span class="wl-ko">교회·단체 안에서 비영리로 자유롭게 쓰실 수 있어요. 판매하거나 인터넷에 다시 올리는 것은 안 돼요.</span><span class="wl-en">Free for non-commercial use within your church or organization. Please do not sell or re-post them online.</span></p>
+      </div>
+      <div class="mt-guide-item">
+        <h3><span class="wl-ko">이메일은 왜 받나요</span><span class="wl-en">Why we ask for an email</span></h3>
+        <p><span class="wl-ko">교회·단체는 꼭 적어 주시고, 개인은 선택이에요. 배포 기록과 교재 소식 · 문의 답변에만 쓰고, 요청하시면 언제든 지워 드려요.</span><span class="wl-en">Required for churches and organizations, optional for individuals. We use it only for distribution records, material updates and replies, and delete it whenever you ask.</span></p>
+      </div>
+      <div class="mt-guide-item">
+        <h3><span class="wl-ko">문의</span><span class="wl-en">Questions</span></h3>
+        <p><span class="wl-ko">교재 사용이나 교사 교육이 궁금하시면 <a href="/contact">문의 페이지</a>로 연락해 주세요.</span><span class="wl-en">For questions about the materials or teacher training, please use the <a href="/contact">contact page</a>.</span></p>
+      </div>
+    </section>
   </div>
 </main>
+</div>
 
 <div id="mtOverlay" class="mt-overlay" hidden>
   <div class="mt-card" role="dialog" aria-modal="true" aria-labelledby="mtCardTitle" id="mtCard">
@@ -228,24 +306,40 @@ import PageHero from '../../components/PageHero.astro';
   }
   function dateText(iso) { return iso ? String(iso).slice(0, 10) : ''; }
 
+  function dotDate(iso) { var d = dateText(iso); return d ? d.replace(/-/g, '.') : ''; }
+
   function render() {
     var box = $('mtGroups'), state = $('mtState');
     if (!items.length) {
-      state.hidden = false;
+      state.hidden = false; $('mtListHead').hidden = true;
       state.innerHTML = '<span class="wl-ko">아직 공개된 교재가 없어요. 곧 올라올 예정이에요.</span><span class="wl-en">No materials are available yet. Please check back soon.</span>';
       box.innerHTML = ''; return;
     }
     state.hidden = true;
+    $('mtListHead').hidden = false;
+    $('mtCount').innerHTML = '<span class="wl-ko">' + items.length + '개</span><span class="wl-en">' + items.length + (items.length === 1 ? ' title' : ' titles') + '</span>';
     box.innerHTML = items.map(function (g, gi) {
-      var thumb = g.hasThumb ? '<img class="mt-thumb" src="/api/materials?thumb=' + encodeURIComponent(g.id) + '" alt="" loading="lazy">' : '';
-      var titleEn = g.title;   // 공개 목록은 제목만 낸다(포탈의 내부 메모는 내지 않는다)
+      // 표지와 제목은 포탈 자료의 값 그대로(공개 목록은 제목만 낸다 — 포탈의 내부 메모는 내지 않는다)
+      var cover = g.hasThumb
+        ? '<div class="mt-cover"><img src="/api/materials?thumb=' + encodeURIComponent(g.id) + '" alt="" loading="lazy" decoding="async"></div>'
+        : '<div class="mt-cover mt-cover--blank" aria-hidden="true"><span>' + esc(g.title) + '</span></div>';
+      var anyStamp = false;
       var files = g.files.map(function (f, fi) {
-        var meta = [f.ext ? '<span class="mt-tag">' + esc(f.ext.toUpperCase()) + '</span>' : '', sizeText(f.size), dateText(f.updatedAt)].filter(Boolean).join(' ');
-        return '<li class="mt-file"><span class="mt-file-info"><span class="mt-file-name">' + esc(f.fileName) + '</span><span class="mt-file-meta">' + meta + '</span></span>'
+        if (f.stamp) anyStamp = true;
+        var meta = [
+          f.ext ? '<span class="mt-tag">' + esc(f.ext.toUpperCase()) + '</span>' : '',
+          f.size ? '<span>' + sizeText(f.size) + '</span>' : '',
+          f.updatedAt ? '<span><span class="wl-ko">' + esc(dotDate(f.updatedAt)) + ' 올림</span><span class="wl-en">Updated ' + esc(dotDate(f.updatedAt)) + '</span></span>' : '',
+        ].filter(Boolean).join('');
+        return '<li class="mt-file"><span class="mt-file-info"><span class="mt-file-name">' + esc(f.fileName) + '</span>' + (meta ? '<span class="mt-file-meta">' + meta + '</span>' : '') + '</span>'
           + '<button type="button" class="mt-btn" data-g="' + gi + '" data-f="' + fi + '"><span class="wl-ko">내려받기</span><span class="wl-en">Download</span></button></li>';
       }).join('');
-      return '<section class="mt-group' + (thumb ? '' : ' no-thumb') + '">' + thumb + '<div><h2 class="mt-title"><span class="wl-ko">' + esc(g.title) + '</span><span class="wl-en">' + esc(titleEn) + '</span></h2>'
-        + '<ul class="mt-files">' + files + '</ul></div></section>';
+      var count = '<span class="wl-ko">파일 ' + g.files.length + '개</span><span class="wl-en">' + g.files.length + (g.files.length === 1 ? ' file' : ' files') + '</span>';
+      return '<section class="mt-group" aria-labelledby="mtG' + gi + '">' + cover
+        + '<div class="mt-info"><div class="mt-head"><p class="mt-kicker">' + count + '</p><h3 class="mt-title" id="mtG' + gi + '">' + esc(g.title) + '</h3></div>'
+        + '<ul class="mt-files">' + files + '</ul>'
+        + (anyStamp ? '<p class="mt-stamp-note"><span class="wl-ko">PDF에는 받으신 곳(교회·단체 또는 개인) 이름 · 날짜 · 확인번호가 쪽마다 아래에 작게 찍혀요.</span><span class="wl-en">Your church, organization or personal name, the date and a reference code are printed small at the foot of each PDF page.</span></p>' : '')
+        + '</div></section>';
     }).join('');
   }
 
