@@ -54,6 +54,7 @@ async function refreshList() {
   state.loggedOut = !!r.loggedOut;
   state.offline = !!r.offline;
   state.projects = r.books || [];
+  refreshModules(); // NAS 모듈은 1분에 한 번만 새로 받는다
   // 바뀐 것이 없으면 다시 그리지 않는다 (15초마다 새로 받는다)
   const key = JSON.stringify([state.loggedOut, state.offline, state.projects, state.progress, [...picked]]);
   if (key === lastListKey) return;
@@ -97,6 +98,132 @@ async function refreshList() {
   $('.pick-all').hidden = !state.projects.length;
   renderPicks();
 }
+// ── NAS 모듈 (Translations 폴더) ───────────────────────────
+// 홈페이지 서버를 거쳐 NAS 모듈 서비스가 읽은 목록을 본다. 서비스가 아직 연결되지 않았으면 칸을 숨긴다.
+const mods = { data: null, at: 0, loading: null, open: null, getting: new Set(), making: false };
+const fmtSize = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1e3))}KB`);
+const fmtDay = (iso) => { try { return new Date(iso).toLocaleDateString('ko-KR', { year: 'numeric', month: 'numeric', day: 'numeric' }); } catch { return ''; } };
+/** 1분에 한 번만 새로 받는다 (force 면 바로) */
+function refreshModules({ force = false } = {}) {
+  if (!state.auth.loggedIn || state.loggedOut) { mods.data = null; renderModules(); return Promise.resolve(); }
+  if (mods.loading) return mods.loading;
+  if (!force && mods.data && Date.now() - mods.at < 60000) { renderModules(); return Promise.resolve(); }
+  mods.loading = sb.modules.list().then((r) => { mods.data = r; mods.at = Date.now(); }).catch(() => {}).finally(() => { mods.loading = null; renderModules(); });
+  return mods.loading;
+}
+// 모듈이 많으면 책장이 밀려나지 않도록 칸을 접어 둘 수 있다 (컴퓨터마다 기억)
+function setModsOpen(open) {
+  $('#nasMods').classList.toggle('closed', !open);
+  $('#modules').hidden = !open;
+  $('#nasToggle').textContent = open ? '접기' : '펼치기';
+  $('#nasToggle').setAttribute('aria-expanded', String(open));
+}
+setModsOpen(localStorage.getItem('sb.nasModsClosed') !== '1');
+$('#nasToggle').addEventListener('click', () => {
+  const open = $('#modules').hidden;
+  try { localStorage.setItem('sb.nasModsClosed', open ? '0' : '1'); } catch { /* */ }
+  setModsOpen(open);
+});
+/** 이 파일로 만든 책 (책장에 있으면) */
+const bookFrom = (p) => state.projects.find(b => b.fromPath === p);
+let lastModKey = '';
+function renderModules() {
+  const d = mods.data;
+  const show = !!(d && d.configured && !state.loggedOut);
+  $('#nasMods').hidden = !show;
+  if (!show) { lastModKey = ''; return; }
+  // 읽은 시각(scannedAt)은 받을 때마다 바뀌므로 빼고, 목록이 바뀌었을 때만 다시 그린다
+  const key = JSON.stringify([d.modules, d.stale, d.error]);
+  if (key === lastModKey) return;
+  lastModKey = key;
+  const list = d.modules || [];
+  const files = list.reduce((n, m) => n + m.files.length, 0);
+  $('#nasSummary').textContent = d.error && !list.length ? d.error
+    : `Translations 폴더 · 모듈 ${list.length}개, 문서 ${files}개${d.stale ? ` · NAS에 닿지 못해 마지막으로 받은 목록이에요` : ''}`;
+  $('#modules').innerHTML = list.map((m, i) => `<li><button type="button" class="mod-card" data-i="${i}">
+      <span class="mod-name">${esc(m.name)}</span>
+      <span class="mod-meta">${m.file ? '문서 1개' : `문서 ${m.files.length}개`} · ${esc(fmtSize(m.bytes || 0))}</span>
+      ${m.mtime ? `<span class="mod-meta">${esc(fmtDay(m.mtime))} 고침</span>` : ''}
+    </button></li>`).join('');
+  if (mods.open && $('#moduleDlg').open) renderModuleFiles();
+}
+$('#modules').addEventListener('click', (e) => {
+  const btn = e.target.closest('.mod-card');
+  if (!btn || !mods.data) return;
+  const m = mods.data.modules[Number(btn.dataset.i)];
+  if (!m) return;
+  mods.open = m.path;
+  renderModuleFiles();
+  $('#moduleDlg').showModal();
+});
+function renderModuleFiles() {
+  const m = mods.data && mods.data.modules.find(x => x.path === mods.open);
+  if (!m) { $('#moduleDlg').close(); return; }
+  // 다시 그려도 누르던 버튼에 초점이 남게
+  const had = document.activeElement && document.activeElement.closest && document.activeElement.closest('#modFiles button[data-act]');
+  const focus = had ? { path: had.closest('li').dataset.path, act: had.dataset.act } : null;
+  $('#modTitle').textContent = m.name;
+  $('#modWhere').textContent = `NAS · Translations / ${m.path}`;
+  // 모듈 폴더 안의 하위 폴더별로 묶는다
+  const groups = new Map([['', []]]); // 모듈 폴더 바로 아래 문서가 먼저
+  for (const f of m.files) {
+    const parts = f.path.split('/');
+    const folder = m.file ? '' : parts.slice(1, -1).join(' / ');
+    if (!groups.has(folder)) groups.set(folder, []);
+    groups.get(folder).push(f);
+  }
+  $('#modFiles').innerHTML = [...groups].filter(([, list]) => list.length).map(([folder, list]) => `${folder ? `<h3>${esc(folder)}</h3>` : '<h3>모듈 폴더</h3>'}<ul>${list.map((f) => {
+    const have = bookFrom(f.path);
+    return `<li data-path="${esc(f.path)}"><span class="mf-text"><span class="mf-name" title="${esc(f.name)}">${esc(f.name)}</span>
+      <span class="mf-meta">${esc(fmtSize(f.size))}${f.mtime ? ` · ${esc(fmtDay(f.mtime))}` : ''}${have ? ` · <span class="mf-have">책장에 있음</span>` : ''}</span></span>
+      <button type="button" class="btn ghost sm" data-act="get" aria-label="${esc(f.name)} 받기" aria-disabled="${mods.getting.has(f.path)}">받기</button><button type="button" class="btn sm" data-act="book" aria-label="${esc(f.name)}로 책 만들기" aria-disabled="${mods.making}">책 만들기</button></li>`;
+  }).join('')}</ul>`).join('');
+  if (focus) {
+    const li = [...$('#modFiles').querySelectorAll('li')].find(x => x.dataset.path === focus.path);
+    const btn = li && li.querySelector(`button[data-act="${focus.act}"]`);
+    if (btn) btn.focus();
+  }
+}
+/** 한국어 원고로 만든 책이면 알림 글 (영어 문단만 번역하는지, 바로 두 판으로 엮는지) */
+function koreanNote(project) {
+  if (!project || project.sourceLang !== 'ko') return '';
+  const left = (project.sections || []).reduce((n, s) => n + s.blocks.filter(b => b.status === 'pending').length, 0);
+  return left ? `한국어 문단은 그대로 두고 영어 문단 ${left}개만 번역해요.` : '한국어 문서라 번역하지 않고 그대로 옮겼어요. 이어서 두 판으로 엮어요.';
+}
+$('#modClose').addEventListener('click', () => { $('#moduleDlg').close(); });
+$('#moduleDlg').addEventListener('close', () => { mods.open = null; });
+$('#modFiles').addEventListener('click', async (e) => {
+  // 하는 중인 버튼은 aria-disabled 로 막는다 (disabled 로 하면 다시 그릴 때 초점이 빠진다)
+  const btn = e.target.closest('button[data-act]');
+  if (!btn || btn.getAttribute('aria-disabled') === 'true') return;
+  const p = btn.closest('li').dataset.path;
+  const m = mods.data && mods.data.modules.find(x => x.path === mods.open);
+  const setBusy = () => { if (mods.open && $('#moduleDlg').open) renderModuleFiles(); };
+  if (btn.dataset.act === 'get') {
+    mods.getting.add(p); setBusy();
+    toast('NAS에서 받는 중이에요…', 20000);
+    let r;
+    try { r = await sb.modules.download(p); } catch (err) { r = { ok: false, error: err.message }; }
+    finally { mods.getting.delete(p); setBusy(); }
+    toast(r.ok ? '내려받기 폴더에 저장했어요.' : r.error, 5000);
+    return;
+  }
+  const name = p.split('/').pop();
+  const have = bookFrom(p);
+  if (!confirm(have ? `「${name}」로 만든 책 「${have.bookTitle || have.title}」이 이미 책장에 있어요. 새 책을 하나 더 만들까요?` : `「${name}」로 책장에 새 책을 만들까요?`)) return;
+  // 만드는 동안은 (목록을 새로 그려도) 책 만들기를 다시 누를 수 없다
+  mods.making = true; setBusy();
+  toast('NAS에서 받아 책을 만드는 중이에요…', 60000);
+  let r;
+  try { r = await sb.modules.makeBook(p, m ? m.name : ''); } catch (err) { r = { ok: false, error: err.message }; }
+  finally { mods.making = false; setBusy(); }
+  if (!r.ok) { toast(r.error || '책을 만들지 못했어요.', 6000); return; }
+  $('#moduleDlg').close();
+  const note = koreanNote(r.project);
+  if (await startTranslate(r.project.id, { quiet: !!note }) && note) toast(note, 6000);
+  await refreshList();
+});
+
 // 팀원이 올리거나 고친 책이 보이도록 책장을 15초마다 새로 받는다
 setInterval(() => { if (!$('#library').hidden && !document.hidden && state.auth.loggedIn) refreshList().catch(() => {}); }, 15000);
 
@@ -622,7 +749,10 @@ async function doImport(file) {
   for (const r of results) if (!r.ok) toast(`${r.file}: ${r.error}`, 6000);
   // 올린 문서는 책장에 회색 표지로 두고 번역한다. 100% 끝나면 색이 들어오고 열 수 있다
   if (ok.length && state.current) showLibrary();
-  for (const r of ok) await startTranslate(r.project.id);
+  for (const r of ok) {
+    const note = koreanNote(r.project);
+    if (await startTranslate(r.project.id, { quiet: !!note }) && note) toast(note, 6000);
+  }
   refreshList();
 }
 $('#importBtn').addEventListener('click', () => doImport());
@@ -634,8 +764,8 @@ document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => e.preventDefault());
 
 // 올린 문서는 바로 번역을 시작한다. 로그인 전이면 로그인 창을 띄우고, 로그인하면 이어서 시작한다
-async function startTranslate(id) {
-  if (!state.auth.loggedIn) { if (!pendingTranslate.includes(id)) pendingTranslate.push(id); toast('번역하려면 월코 포탈 계정으로 로그인해 주세요.'); if (!$('#loginDlg').open) openLogin(); return; }
+async function startTranslate(id, { quiet = false } = {}) {
+  if (!state.auth.loggedIn) { if (!pendingTranslate.includes(id)) pendingTranslate.push(id); toast('번역하려면 월코 포탈 계정으로 로그인해 주세요.'); if (!$('#loginDlg').open) openLogin(); return false; }
   state.progress[id] = { state: 'running', done: 0, batches: 0 };
   if (state.current && state.current.id === id) renderProgress();
   const r = await sb.translate.start(id);
@@ -643,9 +773,10 @@ async function startTranslate(id) {
     delete state.progress[id];
     if (state.current && state.current.id === id) renderProgress();
     toast(r.error || '번역을 시작하지 못했어요.', 6000);
-    return;
+    return false;
   }
-  toast('번역을 시작했어요. 다 끝나면 표지에 색이 들어와요.', 5000);
+  if (!quiet) toast('번역을 시작했어요. 다 끝나면 표지에 색이 들어와요.', 5000);
+  return true;
 }
 $('#translateBtn').addEventListener('click', async () => {
   const p = state.current;

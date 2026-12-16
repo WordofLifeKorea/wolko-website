@@ -180,6 +180,9 @@ test('표가 아직 없으면 처음 쓸 때 만든다', async () => {
 test('summarize / cleanBody', () => {
   assert.deepEqual(summarize(book()), { title: 'Dare to Share', sourceName: 'dts.docx', stage: 'organized', theme: 'dawn', series: '', bookTitle: '', total: 2, translated: 1, approved: 1 });
   assert.deepEqual(Object.keys(cleanBody({ id: 'a', _meta: 1, conflicts: [], undoRefused: true, sections: [] })), ['id', 'sections']);
+  // NAS 모듈 파일로 만든 책은 그 경로를 목록에 함께 적는다
+  assert.equal(summarize({ ...book(), from: { module: 'Missing Piece', path: 'Missing Piece/노트.docx' } }).fromPath, 'Missing Piece/노트.docx');
+  assert.equal('fromPath' in summarize(book()), false);
 });
 
 // ── 큰 파일(원본·책자 PDF)은 홈페이지 NAS 통로로 NAS 에 ─────────────

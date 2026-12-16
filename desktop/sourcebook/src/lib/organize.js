@@ -63,4 +63,39 @@ function stats(project) {
   return { total, translated, approved, words };
 }
 
-module.exports = { organize, classify, stats };
+const HANGUL = /[\uAC00-\uD7A3\u3131-\u318E]/g;
+const letters = (text) => ({ h: (String(text).match(HANGUL) || []).length, l: (String(text).match(/[A-Za-z]/g) || []).length });
+/** 한글 없이 영어로만 된 낱말이 이어지는 가장 긴 줄 (숫자·기호만 있는 낱말은 세지도 끊지도 않는다) */
+function englishRun(text) {
+  let run = 0, best = 0;
+  for (const w of String(text).split(/\s+/)) {
+    if (/[\uAC00-\uD7A3\u3131-\u318E]/.test(w)) run = 0;
+    else if (/[A-Za-z]/.test(w)) best = Math.max(best, ++run);
+  }
+  return best;
+}
+/**
+ * 이미 한국어로 된 문서인지 (NAS 모듈에는 손으로 옮긴 한국어 원고가 많다).
+ * 한글 한 글자는 영문자 서너 개 몫이라 세 배로 세고, 그렇게 센 글자 중 한글이 60% 를 넘으면 한국어로 본다
+ */
+function isKoreanDoc(sections) {
+  let hangul = 0, latin = 0;
+  for (const s of sections) for (const b of s.blocks) { const { h, l } = letters(b.src); hangul += 3 * h; latin += l; }
+  return hangul + latin > 0 && hangul / (hangul + latin) > 0.6;
+}
+/**
+ * 한국어 문서에서 한국어 문단은 번역문 칸에 그대로 옮겨 「번역됨」으로 두고, 영어 문단만 번역하도록 남긴다
+ * (sections 를 바꾼다). { kept, left } 를 돌려준다. 한글을 세 배로 세어 20% 는 되고 영어 낱말이 다섯 개 넘게
+ * 이어지지 않으면 한국어 문단으로 본다 — 「① 기도 (Prayer)」, 「Word of Life의 Quiet Time」처럼 섞어 쓴 영어는 그대로 두고,
+ * 영어 문단이나 「(미번역) Go and make disciples…」처럼 영어 문장이 든 문단은 번역한다
+ */
+function keepKorean(sections) {
+  let kept = 0, left = 0;
+  for (const s of sections) for (const b of s.blocks) {
+    const { h, l } = letters(b.src);
+    if (l === 0 || (12 * h >= l && englishRun(b.src) < 5)) { b.ko = b.src; b.status = 'translated'; kept++; } else left++;
+  }
+  return { kept, left };
+}
+
+module.exports = { organize, classify, stats, isKoreanDoc, keepKorean };

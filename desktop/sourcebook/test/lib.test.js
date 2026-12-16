@@ -5,7 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { parseFile, parseText } = require('../src/lib/parse');
-const { organize, classify, stats } = require('../src/lib/organize');
+const { organize, classify, stats, isKoreanDoc, keepKorean } = require('../src/lib/organize');
 const { batches, previousContext } = require('../src/lib/chunk');
 const { buildBookletHtml, splitReference, inline } = require('../src/lib/booklet');
 const { createStore } = require('../src/lib/store');
@@ -99,4 +99,33 @@ test('API: 너무 길면 반으로 나눠 다시, 429 는 기다렸다 다시', 
   await api2.translateBatch({ segments: [{ id: 'a', text: 'a' }] }, { onWait: (ms) => waits.push(ms) });
   assert.equal(waits.length, 1);
   await assert.rejects(createApi({ getServer: () => '', getToken: () => '' }).getGlossary(), /로그인/);
+});
+
+test('이미 한국어인 문서는 알아보고 번역문 칸에 그대로 옮긴다', () => {
+  const ko = organize([{ tag: 'h1', text: '놓치고 있는 한 조각' }, { tag: 'p', text: '예수님은 친구들을 보셨어요. (요한복음 3:16, NIV)' }, { tag: 'p', text: 'Dare to Share 모임에서 함께 나눠요.' }], '노트');
+  assert.equal(isKoreanDoc(ko.sections), true);
+  keepKorean(ko.sections);
+  const blocks = ko.sections.flatMap(s => s.blocks);
+  assert.ok(blocks.every(b => b.ko === b.src && b.status === 'translated'));
+  assert.equal(stats({ sections: ko.sections }).translated, blocks.length);
+  const en = organize([{ tag: 'h1', text: 'The Missing Piece' }, { tag: 'p', text: 'Jesus saw his friends. 예수님' }], 'notes');
+  assert.equal(isKoreanDoc(en.sections), false);
+  assert.equal(isKoreanDoc([{ blocks: [{ src: '1 2 3' }] }]), false);
+  // 한국어 원고에 섞인 영어 문단은 번역하도록 남긴다 (숫자·기호뿐인 문단은 그대로)
+  const mixed = [{ blocks: [
+    { src: '예수님은 잃어버린 한 사람을 찾으셨어요. 우리도 친구를 찾아가요. 오늘은 우리 반 친구 가운데 아직 교회에 와 보지 않은 친구를 떠올리고, 그 친구를 위해 함께 기도하는 시간을 가져요. 다음 주에는 그 친구에게 초대 카드를 건네요.', status: 'pending' },
+    { src: 'Read Luke 15:1-7 together and ask what the shepherd felt. 목자', status: 'pending' },
+    { src: '요한복음 3:16 (NIV)', status: 'pending' },
+    { src: '1.', status: 'pending' },
+    { src: '**① 기도 (Prayer)**', status: 'pending' },
+    { src: '**추천** Word of Life의 Quiet Time(QT)', status: 'pending' },
+    { src: 'Dare to Share 모임에서 함께 나눠요.', status: 'pending' },
+    { src: '(미번역) Go and make disciples of all nations.', status: 'pending' },
+    { src: 'TIP 리더에게: Ask each student to share one thing they learned today.', status: 'pending' },
+  ] }];
+  assert.equal(isKoreanDoc(mixed), true);
+  assert.deepEqual(keepKorean(mixed), { kept: 6, left: 3 });
+  assert.deepEqual(mixed[0].blocks.map(b => b.status), ['translated', 'pending', 'translated', 'translated', 'translated', 'translated', 'translated', 'pending', 'pending']);
+  assert.equal(mixed[0].blocks[1].ko, undefined);
+  assert.equal(stats({ sections: mixed }).translated, 6);
 });

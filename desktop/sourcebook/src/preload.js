@@ -16,6 +16,11 @@ contextBridge.exposeInMainWorld('sourcebook', {
     onNotice: on('shelf:notice'),
   },
   files: { download: (id, key) => ipcRenderer.invoke('file:download', { id, key }) },
+  modules: {
+    list: () => ipcRenderer.invoke('modules:list'),
+    download: (p) => ipcRenderer.invoke('modules:download', { path: p }),
+    makeBook: (p, module) => ipcRenderer.invoke('modules:makeBook', { path: p, module }),
+  },
   auth: {
     status: () => ipcRenderer.invoke('auth:status'),
     login: (email, password) => ipcRenderer.invoke('auth:login', { email, password }),

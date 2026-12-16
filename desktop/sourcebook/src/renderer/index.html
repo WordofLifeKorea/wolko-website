@@ -37,6 +37,11 @@
       <button id="importBtn" class="btn primary">문서 올리기</button>
     </div>
   </div>
+  <!-- NAS 의 Translations 폴더 (NAS 모듈 서비스가 연결돼 있을 때만 보인다) -->
+  <section id="nasMods" class="nas-mods" aria-labelledby="nasModsH" hidden>
+    <div class="nas-head"><h2 id="nasModsH">NAS 모듈</h2><p id="nasSummary" class="muted small"></p><button type="button" id="nasToggle" class="btn ghost sm" aria-controls="modules" aria-expanded="true">접기</button></div>
+    <ul id="modules" class="mod-list"></ul>
+  </section>
   <ul id="projects" class="shelf"></ul>
   <footer class="lib-steps">
     <div><b>01 올리기</b><span>Word·PDF를 끌어다 놓으면 바로 번역을 시작해요</span></div>
@@ -181,6 +186,15 @@
     <p id="glossErr" class="err" hidden></p>
     <div class="dlg-actions"><button type="button" id="glossClose" class="btn ghost">닫기</button><button type="button" id="glossSave" class="btn primary">저장</button></div>
   </form>
+</dialog>
+
+<dialog id="moduleDlg" class="dlg wide-dlg mod-dlg" aria-labelledby="modTitle">
+  <div class="mod-dlg-head">
+    <div><h2 id="modTitle"></h2><p id="modWhere" class="muted small"></p></div>
+    <button type="button" id="modClose" class="btn ghost sm">닫기</button>
+  </div>
+  <p class="muted small mod-help">「책 만들기」를 누르면 그 파일로 책장에 새 책을 만들어요. 영어 문서는 번역을 시작하고, 이미 한국어인 문서는 그대로 옮겨 두 판으로 엮어요.</p>
+  <div id="modFiles" class="mod-files"></div>
 </dialog>
 
 <div id="toast" class="toast" hidden></div>

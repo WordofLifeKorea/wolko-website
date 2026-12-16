@@ -10,7 +10,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 const { parseFile } = require('./lib/parse');
-const { organize, stats } = require('./lib/organize');
+const { organize, stats, isKoreanDoc, keepKorean } = require('./lib/organize');
 const { batches, reviseBatches, previousContext } = require('./lib/chunk');
 const { createShelf } = require('./lib/shelf');
 const { findBlock, newCid, patchFn, commentFn, applyCommentFn } = require('./lib/edits');
@@ -87,16 +87,25 @@ function flushRenderer(w, limitMs = 5000) {
 }
 
 // ── 공유 책장 (책 글은 홈페이지 서버, 원본·책자 PDF 는 서버를 거쳐 NAS) ─────────────
-async function importFile(file) {
+/**
+ * 문서 하나를 읽어 팀 책장에 새 책으로 올린다. from = NAS 모듈에서 가져왔으면 { module, path }.
+ * 이미 한국어로 된 문서는 한국어 문단을 그대로 옮겨 둔다 (영어 문단만 번역하고, 남은 것이 없으면 바로 두 판 엮기로 넘어간다)
+ */
+async function importFile(file, { from } = {}) {
   const { blocks, images, scanned } = await parseFile(file);
   if (scanned || !blocks.length) throw new Error('이 파일에서 글자를 찾지 못했어요. 스캔한 PDF 라면 Word 파일이나 글자가 있는 PDF 로 올려 주세요.');
   const base = path.basename(file, path.extname(file));
   const { docTitle, sections } = organize(blocks, base);
+  const korean = isKoreanDoc(sections);
+  const kept = korean ? keepKorean(sections) : null;
+  const count = `장 ${sections.length}개, 문단 ${sections.reduce((n, s) => n + s.blocks.length, 0)}개로 정리`;
   const project = {
     id: shelf.newId(), title: docTitle || base, sourceName: path.basename(file), createdAt: new Date().toISOString(),
     stage: 'organized', images, sections, notes: [], files: [], booklet: { theme: await pickTheme(), title: '', subtitle: '', series: '', originalCredit: 'Word of Life Fellowship', team: '월코 미디어·소스 팀' },
-    log: [{ at: new Date().toISOString(), text: `${path.basename(file)} 올림 · 장 ${sections.length}개, 문단 ${sections.reduce((n, s) => n + s.blocks.length, 0)}개로 정리` }],
+    log: [{ at: new Date().toISOString(), text: `${path.basename(file)} 올림${from ? ` (NAS 모듈 ${from.module})` : ''} · ${count}${!kept ? '' : kept.left ? ` · 한국어 문단 ${kept.kept}개는 그대로 옮기고 영어 문단 ${kept.left}개만 번역` : ' · 한국어 문서라 번역하지 않고 그대로 옮김'}` }],
   };
+  if (korean) { project.sourceLang = 'ko'; project.titleKo = project.title; }
+  if (from) project.from = { module: String(from.module || ''), path: String(from.path || '') };
   const saved = await shelf.create(project);
   // 원본 문서는 NAS 에 둔다 (못 올려도 책은 그대로 쓸 수 있다)
   shelf.uploadFile(project.id, file, 'source')
@@ -172,6 +181,62 @@ ipcMain.handle('project:import', async (_e, filePath) => {
   }
   return out;
 });
+// ── NAS 모듈 (Translations 폴더): 홈페이지 서버를 거쳐 목록을 보고, 파일을 받거나 그 파일로 책을 만든다 ─────────────
+const modulesCacheFile = () => path.join(userDir(), 'modules-cache.json');
+ipcMain.handle('modules:list', async () => {
+  if (!getToken()) return { configured: false, modules: [], loggedOut: true };
+  try {
+    const r = await api.listModules();
+    try { fs.writeFileSync(modulesCacheFile(), JSON.stringify({ server: readSettings().server, ...r })); } catch { /* */ }
+    return r;
+  } catch (e) {
+    // 끊겼거나 NAS 가 꺼져 있으면 마지막으로 받은 목록을 보여 준다 (받기·책 만들기는 연결되면)
+    let cached = null;
+    try { cached = JSON.parse(fs.readFileSync(modulesCacheFile(), 'utf8')); } catch { /* 없음 */ }
+    // 로그인이 풀렸으면 칸을 숨긴다 (책장이 다시 로그인하라고 알린다)
+    if (e.status === 401) return { configured: false, modules: [], loggedOut: true };
+    if (cached && cached.server === readSettings().server && cached.configured) return { ...cached, stale: true, error: e.message };
+    // 서버가 「NAS 에 닿지 못함」이라고 답했으면 칸은 보이고 오류를 알린다. 끊김·옛 서버(길 없음)면 칸을 숨긴다
+    return { configured: [500, 502, 503].includes(e.status), modules: [], error: e.message };
+  }
+});
+/** 같은 이름이 있으면 (2), (3)… 을 붙인 경로 */
+function freeName(dir, name) {
+  const safe = String(name || 'file').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'file';
+  const ext = path.extname(safe);
+  const stem = safe.slice(0, safe.length - ext.length);
+  let target = path.join(dir, safe);
+  for (let i = 2; fs.existsSync(target); i++) target = path.join(dir, `${stem} (${i})${ext}`);
+  return target;
+}
+const moduleFileName = (p) => String(p || '').split('/').pop();
+ipcMain.handle('modules:download', async (_e, { path: p }) => {
+  needLogin();
+  try {
+    const bytes = await api.downloadModuleFile(p);
+    const file = freeName(app.getPath('downloads'), moduleFileName(p));
+    fs.writeFileSync(file, bytes);
+    shell.showItemInFolder(file);
+    return { ok: true, file };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('modules:makeBook', async (_e, { path: p, module }) => {
+  needLogin();
+  const dir = fs.mkdtempSync(path.join(app.getPath('temp'), 'sourcebook-module-'));
+  try {
+    const bytes = await api.downloadModuleFile(p);
+    const file = path.join(dir, moduleFileName(p).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'module.pdf');
+    fs.writeFileSync(file, bytes);
+    // importFile 은 돌아오기 전에 원본 파일을 다 읽어 둔다 (NAS 에 올리는 것은 그 뒤에 읽어 둔 것으로)
+    const project = await importFile(file, { from: { module, path: p } });
+    return { ok: true, project };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  } finally {
+    fs.rm(dir, { recursive: true, force: true }, () => {});
+  }
+});
+
 // NAS 에 둔 원본·책자 PDF 를 받아 내려받기 폴더에 저장하고 보여 준다
 ipcMain.handle('file:download', async (_e, { id, key }) => {
   needLogin();
