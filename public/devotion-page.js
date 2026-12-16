@@ -124,10 +124,12 @@
   // 「01 …」 · 「1. …」 · 「- 01 …」 · 「## 01 …」 — 들여 쓰지 않은 줄만. 「1 Corinthians 13:4」 처럼 한 자리 숫자만 있는 줄은 요점이 아니다
   var POINT_RE = /^(?:#{1,6}\s*|[-*•]\s*)?(\d{2}|\d{1,2}[.)])\s+(.+)$/;
   // 요점 제목 다음 줄이 구절만 있는 줄(「야고보서 1:2」 · 「벧전 4:12 · 4:10」 · 「(약 1:3–4, 히 12:2)」)이면 구절 칸으로
-  var REF_CHUNK = /^(?:(?:[1-3]\s*)?[가-힣A-Za-z.]+\s*)?\d+\s*:\s*\d+(?:\s*[-–~]\s*\d+)?$/;
+  // 첫 덩이는 책 이름 + 장:절(「야고보서 1:2」 · 「요한1서 1:9」 · 「Song of Songs 2:1」), 그다음 덩이는 「4:10」 · 「5」 도 된다
+  var REF_FIRST = /^(?:[1-3]\s*)?(?:[가-힣]+\d?[가-힣]*|[A-Za-z.]+(?:\s+(?:of\s+)?[A-Za-z.]+){0,2})\s*\d+\s*:\s*\d+(?:\s*[-–—~]\s*\d+)?$/;
+  var REF_MORE = /^(?:(?:[1-3]\s*)?(?:[가-힣]+\d?[가-힣]*|[A-Za-z.]+(?:\s+(?:of\s+)?[A-Za-z.]+){0,2})\s*)?\d+(?:\s*:\s*\d+)?(?:\s*[-–—~]\s*\d+)?$/;
   function refsLine(line) {
     var bare = line.replace(/^[(（]\s*|\s*[)）]$/g, ''), chunks = bare.split(/\s*[·,，;]\s*/);
-    return bare.length <= 80 && chunks.every(function (c) { return REF_CHUNK.test(c); }) ? chunks.join(' · ') : '';
+    return bare.length <= 80 && REF_FIRST.test(chunks[0]) && chunks.slice(1).every(function (c) { return REF_MORE.test(c); }) ? chunks.join(' · ') : '';
   }
   var CLOSE_RE = /^\s*(?:[-*•]\s*)?(?:정리|요약|결론|맺음|(?:in\s+)?summary|to\s+sum\s+up|in\s+short|takeaway|conclusion|in\s+conclusion)\s*[:：]\s*(.+)$/i;
   function splitPoint(rest) {
@@ -136,29 +138,48 @@
     if (m) { head = m[1]; refs = m[2].trim().replace(/\s*[,，;]\s*/g, ' · '); }
     return { title: head.trim(), refs: refs, text: text.trim() };
   }
+  var CLOSE_HEAD = /^(?:정리|요약|결론|맺음|(?:in\s+)?summary|takeaway|conclusion)\s*[:：]?$/i;   // 「## 정리」 소제목도 맺음 칸
   function devBody(text) {
-    var lines = String(text || '').replace(/\u2060/g, '').split('\n'), intro = [], points = [], closing = '', after = [], gap = false;
-    lines.forEach(function (raw) {
-      var line = raw.trim(), indented = /^\s/.test(raw), m;
-      if (after.length) { after.push(raw); return; }
-      if (!line) { if (points.length) gap = true; else intro.push(raw); return; }
-      if ((m = CLOSE_RE.exec(line)) && (points.length || !intro.length)) { closing = closing ? closing + ' ' + m[1].trim() : m[1].trim(); gap = true; return; }
-      if (!indented && (m = POINT_RE.exec(raw)) && parseInt(m[1], 10) === points.length + 1 && !closing) { points.push(splitPoint(m[2])); gap = false; return; }
-      // 요점 아래 이어지는 줄만 그 요점 설명으로 — 빈 줄 뒤 · 맺음 뒤 · 소제목 · 들여 쓰지 않은 목록은 요점을 끝내고 나머지를 rich() 로
-      if (points.length && !gap && !closing && (indented || (!SUB_RE.test(raw) && !/^[-*•]\s/.test(line)))) {
-        var last = points[points.length - 1], add = line.replace(/^[-*•]\s+/, ''), refs = !last.refs && !last.text ? refsLine(add) : '';
-        if (refs) last.refs = refs; else last.text = last.text ? last.text + ' ' + add : add;
-        return;
-      }
-      if (points.length || closing) { after.push(raw); return; }
-      intro.push(raw);
+    var lines = String(text || '').replace(/\u2060/g, '').split('\n'), at = [], n = 0, closeAt = -1, m;
+    // 1) 요점 줄(들여 쓰지 않고 01 · 02 … 차례대로)과 맺음 줄을 먼저 찾는다
+    lines.forEach(function (raw, i) {
+      if (closeAt >= 0) return;
+      var line = raw.trim(), sub = SUB_RE.exec(raw);
+      if (CLOSE_RE.test(line) && n) { closeAt = i; return; }
+      if (sub && CLOSE_HEAD.test(sub[1].trim()) && n) { closeAt = i; return; }
+      if (!/^\s/.test(raw) && (m = POINT_RE.exec(raw)) && parseInt(m[1], 10) === n + 1) { at.push(i); n++; }
     });
-    if (points.length < 2) return rich(text);
+    if (at.length < 2) return rich(text);
+    var points = at.map(function (i) { return splitPoint(POINT_RE.exec(lines[i])[2]); }), after = [], closing = '';
+    // 2) 요점 사이 줄은 그 요점 설명(빈 줄은 새 문단). 마지막 요점은 빈 줄 · 소제목 · 목록까지만, 나머지는 rich()
+    points.forEach(function (p, k) {
+      var end = k + 1 < at.length ? at[k + 1] : (closeAt >= 0 ? closeAt : lines.length), paras = p.text ? [p.text] : [], open = !!p.text, stop = false;
+      lines.slice(at[k] + 1, end).forEach(function (raw) {
+        var line = raw.trim(), last = k + 1 === at.length;
+        if (stop) { after.push(raw); return; }
+        if (!line) { open = false; return; }
+        if (last && (!open && paras.length || SUB_RE.test(raw) || (!/^\s/.test(raw) && /^[-*•]\s/.test(line)))) { stop = true; after.push(raw); return; }
+        var add = line.replace(/^(?:#{1,6}|[-*•])\s+/, ''), refs = !p.refs && !paras.length ? refsLine(add) : '';
+        if (refs) { p.refs = refs; return; }
+        if (open) paras[paras.length - 1] += ' ' + add; else { paras.push(add); open = true; }
+      });
+      p.paras = paras;
+    });
+    if (closeAt >= 0) {
+      var cl = lines[closeAt].trim(), cm = CLOSE_RE.exec(cl), rest = lines.slice(closeAt + 1), i = 0, parts = cm ? [cm[1].trim()] : [];
+      if (!cm) while (i < rest.length && !rest[i].trim()) i++;   // 「## 정리」 아래 빈 줄은 건너뛴다
+      // 맺음 줄 바로 아래 이어지는 줄(빈 줄 전까지)은 맺음에, 그 뒤는 rich()
+      while (i < rest.length && rest[i].trim()) { if (SUB_RE.test(rest[i]) || /^[-*•]\s/.test(rest[i].trim())) break; parts.push(rest[i].trim()); i++; }
+      closing = parts.join(' ');
+      after = after.concat(rest.slice(i));
+    }
+    var intro = lines.slice(0, at[0]).join('\n');
     function txt(v) { return glue(linkify(esc(v))); }
-    return (intro.join('').trim() ? rich(intro.join('\n')) : '')
+    return (intro.trim() ? rich(intro) : '')
       + '<ol class="dv-points">' + points.map(function (p, i) {
         return '<li><span class="dv-num">' + String(i + 1).padStart(2, '0') + '</span><div><p class="dv-ptitle">' + glue(esc(p.title)) + '</p>'
-          + (p.refs ? '<p class="dv-refs">' + esc(p.refs) + '</p>' : '') + (p.text ? '<p class="dv-ptext">' + txt(p.text) + '</p>' : '') + '</div></li>';
+          + (p.refs ? '<p class="dv-refs">' + esc(p.refs) + '</p>' : '')
+          + p.paras.map(function (x) { return '<p class="dv-ptext">' + txt(x) + '</p>'; }).join('') + '</div></li>';
       }).join('') + '</ol>'
       + (closing ? '<p class="dv-closing">' + txt(closing) + '</p>' : '') + (after.join('').trim() ? rich(after.join('\n')) : '');
   }

@@ -245,3 +245,23 @@ test('번호 요점 경계 — 영어 책 이름 숫자 · 요점 뒤 소제목/
   assert.match(d('01 <img src=x onerror=alert(1)> — a\n02 b — <b>c</b>'), /&lt;img src=x onerror=alert[\s\S]*&lt;b&gt;c&lt;\/b&gt;/, '이스케이프');
   assert.match(d('01 A — 링크 https://wolko.org 참고\n02 B — y'), /<p class="dv-ptext">링크 <a /, '요점 설명 안 링크');
 });
+
+test('「## 01」 꼴 — 요점 안 여러 문단, 「## 정리」 맺음, 구절 줄 변형, 영어 책 이름 소제목', () => {
+  const d = load().devBody, r = load().rich;
+  const multi = d('## 01 A\n## 02 B\n약 1:3\n첫 문단.\n\n둘째 문단.\n\n## 03 C\n설명 셋\n\n정리: 끝');
+  assert.equal((multi.match(/<li>/g) || []).length, 3, '요점 안 빈 줄은 요점을 끝내지 않는다');
+  assert.match(multi, /<p class="dv-ptext">첫 문단.<\/p><p class="dv-ptext">둘째 문단.<\/p>/);
+  assert.match(multi, /<p class="dv-closing">끝<\/p>$/);
+  const head = d('## 01 선택\n약 1:2\n설명\n## 02 시련\n벧전 4:12\n설명 둘\n## 정리\n기쁨이 됨.');
+  assert.match(head, /<p class="dv-ptext">설명 둘<\/p><\/div><\/li><\/ol><p class="dv-closing">기쁨이 됨.<\/p>$/);
+  const peter = '## 1 Peter 5:7\n염려를 맡기라\n## 2 Peter 1:3\n경건';
+  assert.equal(d(peter), r(peter), '「## 1 Peter」 는 요점이 아니다');
+  const refs = s => (/<p class="dv-refs">([^<]*)<\/p>/.exec(d('01 A\n' + s + '\n설명\n02 B — y')) || [])[1];
+  assert.equal(refs('요한1서 1:9'), '요한1서 1:9');
+  assert.equal(refs('약 1:2, 5'), '약 1:2 · 5');
+  assert.equal(refs('Song of Songs 2:1'), 'Song of Songs 2:1');
+  assert.equal(refs('약 1:2—4'), '약 1:2—4');
+  assert.equal(refs('10:30'), undefined, '책 이름 없는 숫자만은 구절이 아니다');
+  const tail = d('01 A — x\n02 B — y\n추가 줄\n\n마무리 문단');
+  assert.match(tail, /<p class="dv-ptext">y 추가 줄<\/p><\/div><\/li><\/ol><p/, '마지막 요점 뒤 빈 줄 다음 문단은 요점 밖');
+});
