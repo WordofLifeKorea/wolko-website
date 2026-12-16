@@ -1,21 +1,25 @@
 'use strict';
 /**
  * 월코 소스북 — 메인 프로세스.
- * 파일 읽기·저장, 서버 통신(로그인 토큰은 운영체제 보안 저장소로 암호화), 번역 진행, 책자 PDF, 자동 업데이트.
+ * 파일 읽기, 서버 통신(로그인 토큰은 운영체제 보안 저장소로 암호화), 공유 책장(책 글은 홈페이지 서버, 원본·PDF 는 NAS),
+ * 번역 진행, 책자 PDF, 자동 업데이트.
  */
 const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 const { parseFile } = require('./lib/parse');
 const { organize, stats } = require('./lib/organize');
 const { batches, reviseBatches, previousContext } = require('./lib/chunk');
-const { createStore } = require('./lib/store');
+const { createShelf } = require('./lib/shelf');
+const { findBlock, newCid, patchFn, commentFn, applyCommentFn } = require('./lib/edits');
 const { createApi } = require('./lib/api');
 const { buildBookletHtml, THEMES } = require('./lib/booklet');
 
 let win;
-let store;
+let shelf;
+let device = '';
 // 앱 안쪽 이름(실행 파일·번들)은 영문으로 두고(맥에서 한글 파일 이름의 글자 형태가 달라 실행이 깨지는 것을 피함),
 // 사용자 폴더와 화면에 보이는 이름은 예전처럼 '월코 소스북'으로 둔다 — 윈도우에서 쓰던 작업도 그대로 이어진다
 app.setName('월코 소스북');
@@ -57,54 +61,101 @@ function createWindow() {
   // 처음부터 화면 크기에 맞춰 크게 연다
   if (!process.env.SOURCEBOOK_USER_DATA) win.maximize();
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  // 닫기 전에 화면에 남은 입력을 저장한다 (최대 3초 기다림)
+  let flushed = false;
+  win.on('close', (e) => {
+    if (flushed || win.webContents.isDestroyed()) return;
+    e.preventDefault();
+    // 창 닫기를 막으면 진행 중이던 종료도 멈추므로, 끄던 중이었으면 저장한 뒤 다시 끈다
+    flushRenderer(win).finally(() => { flushed = true; if (quitRequested) app.quit(); else if (!win.isDestroyed()) win.close(); });
+  });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
 }
 
-// ── 프로젝트 ────────────────────────────────────────────────
+/** 화면에 「아직 저장하지 않은 입력을 저장해 달라」고 하고 끝나기를 기다린다 */
+function flushRenderer(w, limitMs = 5000) {
+  return new Promise((resolve) => {
+    const token = crypto.randomUUID();
+    const done = (_e, t) => { if (t !== token) return; ipcMain.removeListener('app:flushed', done); clearTimeout(timer); resolve(); };
+    const timer = setTimeout(() => { ipcMain.removeListener('app:flushed', done); resolve(); }, limitMs);
+    ipcMain.on('app:flushed', done);
+    w.webContents.send('app:flush', token);
+  });
+}
+
+// ── 공유 책장 (책 글은 홈페이지 서버, 원본·책자 PDF 는 서버를 거쳐 NAS) ─────────────
 async function importFile(file) {
   const { blocks, images, scanned } = await parseFile(file);
   if (scanned || !blocks.length) throw new Error('이 파일에서 글자를 찾지 못했어요. 스캔한 PDF 라면 Word 파일이나 글자가 있는 PDF 로 올려 주세요.');
   const base = path.basename(file, path.extname(file));
   const { docTitle, sections } = organize(blocks, base);
   const project = {
-    id: store.newId(), title: docTitle || base, sourceName: path.basename(file), createdAt: new Date().toISOString(),
-    stage: 'organized', images, sections, notes: [], booklet: { theme: pickTheme(), title: '', subtitle: '', series: '', originalCredit: 'Word of Life Fellowship', team: '월코 미디어·소스 팀' },
+    id: shelf.newId(), title: docTitle || base, sourceName: path.basename(file), createdAt: new Date().toISOString(),
+    stage: 'organized', images, sections, notes: [], files: [], booklet: { theme: await pickTheme(), title: '', subtitle: '', series: '', originalCredit: 'Word of Life Fellowship', team: '월코 미디어·소스 팀' },
     log: [{ at: new Date().toISOString(), text: `${path.basename(file)} 올림 · 장 ${sections.length}개, 문단 ${sections.reduce((n, s) => n + s.blocks.length, 0)}개로 정리` }],
   };
-  return store.save(project);
+  const saved = await shelf.create(project);
+  // 원본 문서는 NAS 에 둔다 (못 올려도 책은 그대로 쓸 수 있다)
+  shelf.uploadFile(project.id, file, 'source')
+    .then((p) => send('shelf:changed', { id: project.id, rev: p._meta.rev }))
+    .catch((e) => send('shelf:notice', { message: `원본 파일은 NAS 에 올리지 못했어요: ${e.message}` }));
+  return saved;
 }
 
-ipcMain.handle('project:list', () => store.list());
-ipcMain.handle('project:load', (_e, id) => store.load(id));
-// 화면에서 고친 것만 합친다 — 번역이 도는 중에도 서로 덮어쓰지 않게
-// base 는 화면이 고치기 시작할 때 본 글이다. 그사이 다른 곳(전체 다듬기 등)에서 바뀌었으면 덮어쓰지 않고 알려 준다
-ipcMain.handle('project:patch', (_e, { id, blocks = [], sections = [], booklet, instruction }) => {
-  const project = store.load(id);
+/** 로그인해야 공유 책장을 쓸 수 있다 */
+function needLogin() { if (!getToken()) throw Object.assign(new Error('월코 포탈 계정으로 로그인하면 팀 책장이 보여요.'), { status: 401 }); }
+
+ipcMain.handle('project:list', async () => {
+  if (!getToken()) return { books: [], loggedOut: true, device };
+  const r = await shelf.list();
+  return { ...r, device };
+});
+ipcMain.handle('project:load', (_e, id) => { needLogin(); return shelf.load(id); });
+// 다른 분이 고쳤는지 확인 (편집 화면이 몇 초마다 부른다)
+ipcMain.handle('project:poll', (_e, { id, rev }) => { needLogin(); return shelf.poll(id, rev); });
+// 지금 보고 있는 책을 알린다 (책장 표지와 편집 화면에 "함께 보는 중"으로 보인다)
+let openBook = null;
+function sendPresence() { if (shelf && getToken()) shelf.presence(openBook).catch(() => {}); }
+ipcMain.handle('project:presence', (_e, id) => { openBook = id || null; sendPresence(); return true; });
+setInterval(sendPresence, 30 * 1000);
+// 끊긴 동안 고친 것이 있으면 15초마다 보내 본다 (연결되면 저절로 올라간다)
+let flushing = false;
+async function flushOutbox() {
+  if (!shelf || flushing || !getToken() || !shelf.pending()) return;
+  flushing = true;
+  try {
+    const r = await shelf.flush();
+    if (r.sent) send('shelf:notice', { message: `다시 연결돼, 끊긴 동안 고친 내용 ${r.sent}건을 팀 책장에 올렸어요.`, refresh: true });
+    if (r.dropped) send('shelf:notice', { message: `끊긴 동안 고친 내용 ${r.dropped}건은 책이 지워졌거나 서버가 받지 않아 올리지 못했어요. 쓴 글은 이 컴퓨터에 따로 남겨 두었어요 (shelf-cache/_dropped.json).`, refresh: true });
+    for (const id of r.ids) send('shelf:changed', { id });
+  } catch { /* 다음에 다시 */ } finally { flushing = false; }
+}
+setInterval(flushOutbox, 15 * 1000);
+
+// 화면에서 고친 것만 합친다 — 번역이 도는 중이거나 다른 분이 고치는 중에도 서로 덮어쓰지 않게 (lib/edits.js)
+/** 끊긴 동안 적어 둔 고침을 연결된 뒤 다시 만드는 법 */
+const MUTATIONS = {
+  patch: (payload) => patchFn(payload, [], { replay: true }),
+  comment: (payload) => commentFn(payload),
+};
+
+ipcMain.handle('project:patch', async (_e, { id, blocks = [], sections = [], booklet, instruction }) => {
+  needLogin();
+  const payload = { blocks, sections, booklet, instruction };
   const conflicts = [];
-  for (const p of blocks) {
-    const b = findBlock(project, p.id);
-    if (!b) continue;
-    if (typeof p.ko === 'string') {
-      if (typeof p.base === 'string' && (b.ko || '') !== p.base && (b.ko || '') !== p.ko) { conflicts.push({ id: b.id, mine: p.ko, theirs: b.ko || '' }); continue; }
-      b.ko = p.ko;
-    }
-    if (['pending', 'translated', 'approved', 'failed'].includes(p.status)) b.status = p.status;
-    if (['heading', 'subheading', 'paragraph', 'list', 'quote', 'scripture', 'question', 'note'].includes(p.type)) b.type = p.type;
-  }
-  for (const p of sections) { const s = project.sections.find(x => x.id === p.id); if (s && typeof p.title === 'string') s.title = p.title; }
-  if (booklet && typeof booklet === 'object') {
-    project.booklet = project.booklet || {};
-    for (const k of ['title', 'subtitle', 'series', 'originalCredit', 'team', 'edition', 'theme']) if (typeof booklet[k] === 'string') project.booklet[k] = booklet[k].slice(0, 200);
-  }
-  if (typeof instruction === 'string') project.instruction = instruction.slice(0, 2000);
-  const st = stats(project);
-  if (st.total && st.approved === st.total && project.stage !== 'done') project.stage = 'approved';
-  const saved = store.save(project);
+  const saved = await shelf.update(id, patchFn(payload, conflicts), { op: 'patch', payload });
   return conflicts.length ? Object.assign(saved, { conflicts }) : saved;
 });
-ipcMain.handle('project:remove', (_e, id) => { store.remove(id); return true; });
+ipcMain.handle('project:remove', async (_e, id) => {
+  needLogin();
+  const c = running.get(id);
+  if (c) c.abort();
+  await shelf.remove(id);
+  return true;
+});
 ipcMain.handle('project:import', async (_e, filePath) => {
+  needLogin();
   let files = filePath ? [filePath] : null;
   if (!files) {
     const r = await dialog.showOpenDialog(win, { title: '번역할 문서 올리기', properties: ['openFile', 'multiSelections'], filters: [{ name: '문서', extensions: ['docx', 'pdf', 'txt', 'md'] }] });
@@ -118,6 +169,52 @@ ipcMain.handle('project:import', async (_e, filePath) => {
   }
   return out;
 });
+// NAS 에 둔 원본·책자 PDF 를 받아 내려받기 폴더에 저장하고 보여 준다
+ipcMain.handle('file:download', async (_e, { id, key }) => {
+  needLogin();
+  const project = await shelf.current(id);
+  const entry = (project.files || []).find(f => f.key === key);
+  if (!entry) return { ok: false, error: '파일을 찾지 못했어요.' };
+  try {
+    const file = await shelf.downloadFile(id, entry, app.getPath('downloads'));
+    shell.showItemInFolder(file);
+    return { ok: true, file };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+
+/**
+ * 예전(0.1.4 까지) 이 컴퓨터에만 있던 책을 공유 책장으로 옮긴다. 옮긴 파일은 projects-moved 에 남겨 둔다(지우지 않음)
+ * @returns {Promise<number>} 옮긴 권수
+ */
+let migrating = null;
+function migrateLocal() {
+  if (migrating) return migrating;
+  migrating = (async () => {
+    const dir = path.join(userDir(), 'projects');
+    let names = [];
+    try { names = fs.readdirSync(dir).filter(f => f.endsWith('.json')); } catch { return 0; }
+    if (!names.length || !getToken()) return 0;
+    const moved = path.join(userDir(), 'projects-moved');
+    fs.mkdirSync(moved, { recursive: true });
+    let n = 0;
+    for (const f of names) {
+      try {
+        const project = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+        project.files = Array.isArray(project.files) ? project.files : [];
+        await shelf.create(project);
+        fs.renameSync(path.join(dir, f), path.join(moved, f));
+        n++;
+      } catch (e) {
+        if (e.status === 401 || e.status === 0) break; // 로그인·연결 문제면 다음에 다시
+        // 팀 책장에서 지운 책이면 다시 올리지 않는다 (파일은 projects-moved 에 남김)
+        if (e.status === 409) { try { fs.renameSync(path.join(dir, f), path.join(moved, f)); } catch { /* */ } }
+      }
+    }
+    if (n) send('shelf:notice', { message: `이 컴퓨터에만 있던 책 ${n}권을 팀 책장에 올렸어요.`, refresh: true });
+    return n;
+  })().finally(() => { migrating = null; });
+  return migrating;
+}
 
 // ── 로그인 · 설정 · 용어집 ────────────────────────────────────
 ipcMain.handle('auth:status', () => { const s = readSettings(); return { loggedIn: !!getToken(), email: s.email || '', role: s.role || '', server: s.server || '' }; });
@@ -127,9 +224,12 @@ ipcMain.handle('auth:login', async (_e, { email, password }) => {
   await writeToken(r.hubToken);
   tokenCache = r.hubToken;
   writeSettings({ ...readSettings(), email: r.email, role: r.role });
+  migrateLocal().catch(() => {});
+  flushOutbox();
   return { ok: true, email: r.email, role: r.role };
 });
-ipcMain.handle('auth:logout', async () => { await writeToken(''); tokenCache = ''; return true; });
+// 로그아웃 전에 번역을 멈추고 자리를 내놓는다 (토큰이 없으면 서버에 알릴 수 없어 2분 동안 자리가 남는다)
+ipcMain.handle('auth:logout', async () => { await stopAll(5000); await writeToken(''); tokenCache = ''; return true; });
 /** 서버 주소는 https 만(시험용 내 컴퓨터 주소는 예외). 주소가 바뀌면 로그인 토큰을 지워 다른 곳으로 보내지 않는다. */
 function cleanServer(v) {
   const raw = String(v || '').trim().replace(/\/+$/, '');
@@ -144,7 +244,7 @@ ipcMain.handle('settings:server', async (_e, server) => {
   const s = readSettings();
   let next;
   try { next = cleanServer(server); } catch (e) { return { ok: false, error: e.message }; }
-  if ((s.server || '') !== next) { await writeToken(''); tokenCache = ''; }
+  if ((s.server || '') !== next) { await stopAll(5000); await writeToken(''); tokenCache = ''; }
   s.server = next;
   writeSettings(s);
   return { ok: true, server: next };
@@ -154,27 +254,65 @@ ipcMain.handle('glossary:save', (_e, body) => api.saveGlossary(body).catch(e => 
 
 // ── 번역 진행 ───────────────────────────────────────────────
 // 책자마다 모양이 다르도록, 새 문서는 바로 앞 작업과 다른 테마로 시작한다 (책자 탭에서 바꿀 수 있음)
-function pickTheme() {
+async function pickTheme() {
   const keys = Object.keys(THEMES);
   let last = '';
-  try { const recent = store.list()[0]; if (recent) last = (store.load(recent.id).booklet || {}).theme || ''; } catch {}
+  try { const r = await shelf.list(); last = (r.books[0] && r.books[0].theme) || ''; } catch { /* */ }
   const pool = keys.filter(k => k !== last);
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
 const running = new Map(); // projectId → AbortController
 
+/**
+ * 한 책은 한 컴퓨터만 번역·다듬는다. 서버에 자리를 잡고 30초마다 알린다(2분 넘게 소식이 없으면 다른 컴퓨터가 넘겨받을 수 있다).
+ * @returns {Promise<{ ok: true, release: () => void } | { ok: false, error }>}
+ */
+async function claimRun(id, kind) {
+  let r;
+  try { r = await shelf.runLock(id, 'start', kind); }
+  catch (e) { return { ok: false, error: e.message }; }
+  if (r.busy) return { ok: false, error: r.error || `${r.busy.name || '다른 분'} 님 컴퓨터에서 이 책을 번역하고 있어요.` };
+  const beat = setInterval(() => shelf.runLock(id, 'beat', kind).catch(() => {}), 30 * 1000);
+  return {
+    ok: true,
+    release: () => {
+      clearInterval(beat);
+      const end = shelf.runLock(id, 'end', kind).catch(() => {});
+      ending.add(end);
+      end.finally(() => ending.delete(end));
+    },
+  };
+}
+const ending = new Set(); // 자리를 내놓는 중인 요청 (앱을 끄기 전에 기다린다)
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+/**
+ * 돌고 있는 번역·다듬기를 모두 멈추고, 서버의 자리도 내놓을 때까지(최대 limitMs) 기다린다.
+ * 번역은 묶음마다 저장되므로, 다음에 「번역 시작」을 누르면 멈춘 자리부터 이어진다
+ */
+async function stopAll(limitMs = 8000) {
+  for (const c of running.values()) c.abort();
+  const until = Date.now() + limitMs;
+  while (running.size && Date.now() < until) await wait(100);
+  await Promise.race([Promise.all([...ending]), wait(Math.max(0, until - Date.now()))]);
+}
+
 ipcMain.handle('translate:start', async (_e, id) => {
+  needLogin();
   if (running.has(id)) return { ok: true, already: true };
   const ctl = new AbortController();
-  running.set(id, ctl);
+  running.set(id, ctl); // 자리를 잡는 사이 두 번 눌려도 한 번만 돌게 먼저 적어 둔다
+  const claim = await claimRun(id, 'translate');
+  if (!claim.ok) { running.delete(id); return claim; }
   (async () => {
-    let project = store.load(id);
-    project.stage = 'translating';
-    const todo = batches(project);
+    let project;
     let done = 0;
-    send('translate:progress', { id, state: 'running', done, batches: todo.length, stats: stats(project) });
+    let todo = [];
     try {
+      project = await shelf.update(id, (p) => { p.stage = 'translating'; });
+      todo = batches(project);
+      send('translate:progress', { id, state: 'running', done, batches: todo.length, stats: stats(project) });
       for (const batch of todo) {
         if (ctl.signal.aborted) break;
         const segs = batch.blocks.map(b => ({ id: b.id, type: b.type, text: b.src }));
@@ -188,55 +326,62 @@ ipcMain.handle('translate:start', async (_e, id) => {
           });
         } catch (e) {
           if (e.status === -1) break;
-          project = store.load(id);
-          for (const b of batch.blocks) { const t = findBlock(project, b.id); if (t && t.status === 'pending') t.status = 'failed'; }
-          project.log.push({ at: new Date().toISOString(), text: `번역 실패: ${e.message}` });
-          store.save(project);
+          project = await shelf.update(id, (p) => {
+            for (const b of batch.blocks) { const t = findBlock(p, b.id); if (t && t.status === 'pending') t.status = 'failed'; }
+            p.log.push({ at: new Date().toISOString(), text: `번역 실패: ${e.message}` });
+          });
           if (e.status === 401) throw e;
           continue;
         }
-        // 화면에서 그사이 고친 내용을 덮어쓰지 않도록 저장본을 다시 읽어 합친다
-        project = store.load(id);
-        for (const seg of r.segments) {
-          if (seg.id === '__title') { project.titleKo = seg.text; continue; }
-          const t = findBlock(project, seg.id);
-          if (t && (t.status === 'pending' || t.status === 'failed')) { t.ko = seg.text; t.status = 'translated'; }
-        }
-        for (const n of r.notes || []) project.notes.push({ section: batch.sectionId, text: n });
-        store.save(project);
+        // 그사이 화면이나 다른 분이 고친 내용을 덮어쓰지 않도록 지금 판에 합친다 (빈 문단만 채운다)
+        project = await shelf.update(id, (p) => {
+          for (const seg of r.segments) {
+            if (seg.id === '__title') { p.titleKo = seg.text; continue; }
+            const t = findBlock(p, seg.id);
+            if (t && (t.status === 'pending' || t.status === 'failed')) { t.ko = seg.text; t.status = 'translated'; }
+          }
+          for (const n of r.notes || []) p.notes.push({ section: batch.sectionId, text: n });
+        });
         done++;
         send('translate:progress', { id, state: 'running', done, batches: todo.length, stats: stats(project) });
       }
-      project = store.load(id);
-      const st = stats(project);
-      project.stage = st.translated === st.total ? 'reviewing' : 'organized';
-      project.log.push({ at: new Date().toISOString(), text: ctl.signal.aborted ? '번역을 멈춤' : `번역 끝 · ${st.translated}/${st.total} 문단` });
-      store.save(project);
-      send('translate:progress', { id, state: ctl.signal.aborted ? 'stopped' : 'finished', done, batches: todo.length, stats: st });
+      project = await shelf.update(id, (p) => {
+        const st = stats(p);
+        p.stage = st.translated === st.total ? 'reviewing' : 'organized';
+        p.log.push({ at: new Date().toISOString(), text: ctl.signal.aborted ? '번역을 멈춤' : `번역 끝 · ${st.translated}/${st.total} 문단` });
+      });
+      send('translate:progress', { id, state: ctl.signal.aborted ? 'stopped' : 'finished', done, batches: todo.length, stats: stats(project) });
     } catch (e) {
-      send('translate:progress', { id, state: 'error', message: e.message, done, batches: todo.length, stats: stats(store.load(id)) });
+      send('translate:progress', { id, state: 'error', message: e.message, done, batches: todo.length, stats: project ? stats(project) : null });
     } finally {
       running.delete(id);
+      claim.release();
     }
   })();
   return { ok: true };
 });
 // ── 책 전체 지시로 이미 번역된 문단을 한꺼번에 다듬기 (되돌릴 수 있게 문단마다 기록) ─────
 ipcMain.handle('revise:all', async (_e, { id, instruction }) => {
+  needLogin();
   if (running.has(id)) return { ok: false, error: '번역이나 다듬기가 이미 진행 중이에요.' };
   const text = String(instruction || '').trim().slice(0, 2000);
   if (!text) return { ok: false, error: '지시를 써 주세요.' };
-  let project = store.load(id);
-  project.instruction = text;
-  store.save(project);
-  const todo = reviseBatches(project);
-  if (!todo.length) return { ok: false, error: '다듬을 번역이 아직 없어요.' };
   const ctl = new AbortController();
   running.set(id, ctl);
+  // 다른 컴퓨터에서 번역·다듬기 중이면 지시도 바꾸지 않고 돌려보낸다
+  const claim = await claimRun(id, 'revise');
+  if (!claim.ok) { running.delete(id); return claim; }
+  const giveUp = (error) => { running.delete(id); claim.release(); return { ok: false, error }; };
+  let project;
+  try {
+    project = await shelf.update(id, (p) => { p.instruction = text; });
+  } catch (e) { return giveUp(e.message); }
+  const todo = reviseBatches(project);
+  if (!todo.length) return giveUp('다듬을 번역이 아직 없어요.');
   const runAt = new Date().toISOString();
   (async () => {
     let done = 0, changed = 0;
-    const ev = (state, extra = {}) => send('translate:progress', { id, kind: 'revise', state, done, batches: todo.length, changed, stats: stats(store.load(id)), ...extra });
+    const ev = (state, extra = {}) => send('translate:progress', { id, kind: 'revise', state, done, batches: todo.length, changed, stats: stats(project), ...extra });
     ev('running');
     try {
       for (const batch of todo) {
@@ -248,69 +393,74 @@ ipcMain.handle('revise:all', async (_e, { id, instruction }) => {
         } catch (e) {
           if (e.status === -1) break;
           if (e.status === 401) throw e;
-          project = store.load(id);
-          project.log.push({ at: new Date().toISOString(), text: `전체 다듬기 일부 실패: ${e.message}` });
-          store.save(project);
+          project = await shelf.update(id, (p) => { p.log.push({ at: new Date().toISOString(), text: `전체 다듬기 일부 실패: ${e.message}` }); });
           continue;
         }
-        project = store.load(id);
-        for (const seg of r.segments) {
-          const b = findBlock(project, seg.id);
-          const before = segs.find(x => x.id === seg.id);
-          // 그사이 손으로 고친 문단은 건드리지 않는다
-          if (!b || !before || b.ko !== before.current || !seg.text.trim() || seg.text === b.ko) continue;
-          b.history = b.history || [];
-          b.history.push({ at: new Date().toISOString(), before: b.ko, after: seg.text, status: b.status, note: `전체 지시: ${text.slice(0, 80)}`, runAt });
-          b.ko = seg.text;
-          if (b.status === 'approved') b.status = 'translated';
-          changed++;
-        }
-        // 도중에 꺼지거나 로그인이 풀려도 이번에 바꾼 문단을 되돌릴 수 있게, 바꿀 때마다 적어 둔다
-        if (changed) project.lastRevise = { at: runAt, instruction: text, changed };
-        store.save(project);
+        let now = 0;
+        project = await shelf.update(id, (p) => {
+          now = 0;
+          for (const seg of r.segments) {
+            const b = findBlock(p, seg.id);
+            const before = segs.find(x => x.id === seg.id);
+            // 그사이 손으로(또는 다른 분이) 고친 문단은 건드리지 않는다
+            if (!b || !before || b.ko !== before.current || !seg.text.trim() || seg.text === b.ko) continue;
+            b.history = b.history || [];
+            b.history.push({ at: new Date().toISOString(), before: b.ko, after: seg.text, status: b.status, note: `전체 지시: ${text.slice(0, 80)}`, runAt });
+            b.ko = seg.text;
+            if (b.status === 'approved') b.status = 'translated';
+            now++;
+          }
+          // 도중에 꺼지거나 로그인이 풀려도 이번에 바꾼 문단을 되돌릴 수 있게, 바꿀 때마다 적어 둔다
+          if (changed + now) p.lastRevise = { at: runAt, instruction: text, changed: changed + now };
+          if (!now) return false;
+        });
+        changed += now;
         done++;
         ev('running');
       }
-      project = store.load(id);
-      // 하나도 바꾸지 않았으면 앞선 다듬기의 되돌리기를 그대로 남겨 둔다
-      if (changed) project.lastRevise = { at: runAt, instruction: text, changed };
-      project.log.push({ at: new Date().toISOString(), text: `${ctl.signal.aborted ? '전체 다듬기 멈춤' : '전체 다듬기 끝'} · ${changed}문단 고침 · 지시: ${text.slice(0, 60)}` });
-      store.save(project);
+      project = await shelf.update(id, (p) => {
+        // 하나도 바꾸지 않았으면 앞선 다듬기의 되돌리기를 그대로 남겨 둔다
+        if (changed) p.lastRevise = { at: runAt, instruction: text, changed };
+        p.log.push({ at: new Date().toISOString(), text: `${ctl.signal.aborted ? '전체 다듬기 멈춤' : '전체 다듬기 끝'} · ${changed}문단 고침 · 지시: ${text.slice(0, 60)}` });
+      });
       ev(ctl.signal.aborted ? 'stopped' : 'finished');
     } catch (e) {
       ev('error', { message: e.message });
     } finally {
       running.delete(id);
+      claim.release();
     }
   })();
   return { ok: true };
 });
-ipcMain.handle('revise:undoAll', (_e, { id }) => {
+ipcMain.handle('revise:undoAll', async (_e, { id }) => {
+  needLogin();
   if (running.has(id)) return { ok: false, error: '다듬기가 끝난 뒤에 되돌릴 수 있어요.' };
-  const project = store.load(id);
-  const runAt = project.lastRevise && project.lastRevise.at;
-  if (!runAt) return { ok: false, error: '되돌릴 전체 다듬기가 없어요.' };
-  let undone = 0, kept = 0;
-  for (const s of project.sections) for (const b of s.blocks) {
-    const h = b.history && b.history[b.history.length - 1];
-    if (!h || h.runAt !== runAt) continue;
-    if (b.ko !== h.after) { kept++; continue; } // 그 뒤 손으로 고친 문단은 그대로 둔다
-    b.history.pop(); b.ko = h.before; undone++;
-    if (h.status) b.status = h.status; // 감수 완료였던 문단은 감수 완료로 돌린다
-  }
-  project.lastRevise = null;
-  const st = stats(project);
-  if (st.total && st.approved === st.total && project.stage !== 'done') project.stage = 'approved';
-  project.log.push({ at: new Date().toISOString(), text: `전체 다듬기 되돌림 · ${undone}문단${kept ? ` (손으로 더 고친 ${kept}문단은 그대로)` : ''}` });
-  return { ok: true, undone, kept, project: store.save(project) };
+  const cur = await shelf.load(id);
+  if (cur._meta.run) return { ok: false, error: `${cur._meta.run.name || '다른 분'} 님 컴퓨터에서 다듬는 중이에요. 끝난 뒤에 되돌릴 수 있어요.` };
+  let undone = 0, kept = 0, none = false;
+  const project = await shelf.update(id, (p) => {
+    undone = 0; kept = 0; none = false;
+    const runAt = p.lastRevise && p.lastRevise.at;
+    if (!runAt) { none = true; return false; }
+    for (const s of p.sections) for (const b of s.blocks) {
+      const h = b.history && b.history[b.history.length - 1];
+      if (!h || h.runAt !== runAt) continue;
+      if (b.ko !== h.after) { kept++; continue; } // 그 뒤 손으로 고친 문단은 그대로 둔다
+      b.history.pop(); b.ko = h.before; undone++;
+      if (h.status) b.status = h.status; // 감수 완료였던 문단은 감수 완료로 돌린다
+    }
+    p.lastRevise = null;
+    const st = stats(p);
+    if (st.total && st.approved === st.total && p.stage !== 'done') p.stage = 'approved';
+    p.log.push({ at: new Date().toISOString(), text: `전체 다듬기 되돌림 · ${undone}문단${kept ? ` (손으로 더 고친 ${kept}문단은 그대로)` : ''}` });
+  });
+  if (none) return { ok: false, error: '되돌릴 전체 다듬기가 없어요.' };
+  return { ok: true, undone, kept, project };
 });
 
 ipcMain.handle('translate:stop', (_e, id) => { const c = running.get(id); if (c) c.abort(); return true; });
 
-function findBlock(project, blockId) {
-  for (const s of project.sections) for (const b of s.blocks) if (b.id === blockId) return b;
-  return null;
-}
 
 // ── 책자 메모 → Claude 가 고친 안 → 사람이 반영 ─────────────────
 function neighbours(project, blockId) {
@@ -318,72 +468,65 @@ function neighbours(project, blockId) {
   const i = all.findIndex(b => b.id === blockId);
   return { before: i > 0 ? (all[i - 1].ko || all[i - 1].src) : '', after: i >= 0 && i < all.length - 1 ? (all[i + 1].ko || all[i + 1].src) : '' };
 }
-const newCid = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 ipcMain.handle('comment:add', (_e, { id, blockId, note }) => {
-  const project = store.load(id);
-  const b = findBlock(project, blockId);
-  if (!b || !String(note || '').trim()) return project;
-  b.comments = b.comments || [];
-  b.comments.push({ id: newCid(), note: String(note).trim().slice(0, 2000), at: new Date().toISOString(), state: 'open' });
-  return store.save(project);
+  needLogin();
+  const payload = { blockId, note: String(note || '').trim().slice(0, 2000), cid: newCid(), at: new Date().toISOString() };
+  return shelf.update(id, commentFn(payload), { op: 'comment', payload });
 });
 ipcMain.handle('comment:revise', async (_e, { id, blockId, commentId }) => {
-  let project = store.load(id);
+  needLogin();
+  const project = await shelf.current(id);
   const b = findBlock(project, blockId);
   const c = b && (b.comments || []).find(x => x.id === commentId);
   if (!c) return { ok: false, error: '메모를 찾지 못했어요.' };
   const base = b.ko || '';
   try {
     const r = await api.revise({ docTitle: project.title, type: b.type, source: b.src, current: base, note: c.note, ...neighbours(project, blockId) });
-    project = store.load(id); // 기다리는 사이 바뀐 것과 합친다
-    const b2 = findBlock(project, blockId);
-    const c2 = (b2.comments || []).find(x => x.id === commentId);
-    if (!c2 || c2.state === 'dismissed' || c2.state === 'applied') return { ok: true, project };
-    Object.assign(c2, { state: 'proposed', proposal: r.text, explanation: r.explanation, base });
-    return { ok: true, project: store.save(project) };
+    // 기다리는 사이 바뀐 것과 합친다
+    const saved = await shelf.update(id, (p) => {
+      const b2 = findBlock(p, blockId);
+      const c2 = b2 && (b2.comments || []).find(x => x.id === commentId);
+      if (!c2 || c2.state === 'dismissed' || c2.state === 'applied') return false;
+      Object.assign(c2, { state: 'proposed', proposal: r.text, explanation: r.explanation, base });
+    });
+    return { ok: true, project: saved };
   } catch (e) {
     return { ok: false, error: e.message };
   }
 });
-ipcMain.handle('comment:apply', (_e, { id, blockId, commentId, text }) => {
-  const project = store.load(id);
-  const b = findBlock(project, blockId);
-  const c = b && (b.comments || []).find(x => x.id === commentId);
-  if (!c) return project;
-  const next = typeof text === 'string' ? text : c.proposal;
-  if (!String(next || '').trim()) return project;
-  b.history = b.history || [];
-  b.history.push({ at: new Date().toISOString(), before: b.ko || '', after: next, note: c.note });
-  b.ko = next;
-  // 글이 바뀌었으니 감수 완료였어도 다시 감수할 문단으로 돌린다
-  b.status = 'translated';
-  c.state = 'applied';
-  c.historyAt = b.history[b.history.length - 1].at;
-  c.appliedAt = new Date().toISOString();
-  project.log.push({ at: c.appliedAt, text: `책자 메모 반영: ${c.note.slice(0, 40)}` });
-  return store.save(project);
+ipcMain.handle('comment:apply', async (_e, { id, blockId, commentId, text }) => {
+  needLogin();
+  const out = {};
+  const saved = await shelf.update(id, applyCommentFn({ blockId, commentId, text, at: new Date().toISOString() }, out));
+  return out.conflict ? Object.assign(saved, { applyConflict: true }) : saved;
 });
 ipcMain.handle('comment:dismiss', (_e, { id, blockId, commentId }) => {
-  const project = store.load(id);
-  const b = findBlock(project, blockId);
-  const c = b && (b.comments || []).find(x => x.id === commentId);
-  if (c) c.state = 'dismissed';
-  return store.save(project);
+  needLogin();
+  return shelf.update(id, (p) => {
+    const b = findBlock(p, blockId);
+    const c = b && (b.comments || []).find(x => x.id === commentId);
+    if (!c) return false;
+    c.state = 'dismissed';
+  });
 });
-ipcMain.handle('block:undo', (_e, { id, blockId }) => {
-  const project = store.load(id);
-  const b = findBlock(project, blockId);
-  const h = b && b.history && b.history[b.history.length - 1];
-  if (!h) return project;
-  // 반영한 뒤 손으로 또 고쳤다면 되돌리지 않는다(그 고침을 잃지 않게)
-  if ((b.ko || '') !== h.after) return Object.assign(project, { undoRefused: true });
-  b.history.pop();
-  b.ko = h.before;
-  const c = (b.comments || []).find(x => x.historyAt === h.at);
-  if (c) { c.state = 'proposed'; delete c.historyAt; }
-  project.log.push({ at: new Date().toISOString(), text: '고친 문장을 되돌림' });
-  return store.save(project);
+ipcMain.handle('block:undo', async (_e, { id, blockId }) => {
+  needLogin();
+  let refused = false;
+  const saved = await shelf.update(id, (p) => {
+    refused = false;
+    const b = findBlock(p, blockId);
+    const h = b && b.history && b.history[b.history.length - 1];
+    if (!h) return false;
+    // 반영한 뒤 손으로 또 고쳤다면 되돌리지 않는다(그 고침을 잃지 않게)
+    if ((b.ko || '') !== h.after) { refused = true; return false; }
+    b.history.pop();
+    b.ko = h.before;
+    const c = (b.comments || []).find(x => x.historyAt === h.at);
+    if (c) { c.state = 'proposed'; delete c.historyAt; }
+    p.log.push({ at: new Date().toISOString(), text: '고친 문장을 되돌림' });
+  });
+  return refused ? Object.assign(saved, { undoRefused: true }) : saved;
 });
 
 // ── 책자 PDF ────────────────────────────────────────────────
@@ -409,91 +552,160 @@ async function renderPdf(project) {
 }
 
 ipcMain.handle('booklet:pdf', async (_e, id) => {
-  const project = store.load(id);
+  needLogin();
+  const project = await shelf.load(id); // 다른 분이 고친 것까지 넣는다
   const st = stats(project);
   const r = await dialog.showSaveDialog(win, { title: '책자 PDF 저장', defaultPath: `${(project.booklet && project.booklet.title) || project.title}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }] });
   if (r.canceled) return { ok: false };
-  fs.writeFileSync(r.filePath, await renderPdf(store.load(id)));
-  // 저장 창이 열려 있던 사이 번역 등이 저장됐을 수 있으니 다시 읽어 합친다
-  const fresh = store.load(id);
-  if (st.approved === st.total && stats(fresh).approved === stats(fresh).total) fresh.stage = 'done';
-  fresh.log.push({ at: new Date().toISOString(), text: `책자 PDF 만듦 · ${path.basename(r.filePath)}` });
-  store.save(fresh);
+  fs.writeFileSync(r.filePath, await renderPdf(await shelf.load(id)));
+  // 저장 창이 열려 있던 사이 번역 등이 저장됐을 수 있으니 지금 판에 합친다
+  await shelf.update(id, (p) => {
+    if (st.approved === st.total && stats(p).approved === stats(p).total) p.stage = 'done';
+    p.log.push({ at: new Date().toISOString(), text: `책자 PDF 만듦 · ${path.basename(r.filePath)}` });
+  });
+  shareSoon(id, r.filePath);
   shell.showItemInFolder(r.filePath);
   return { ok: true, file: r.filePath };
 });
+/** 만든 책자 PDF 도 NAS 에 올려 팀원이 받을 수 있게 한다 (못 올려도 내 컴퓨터 파일은 그대로) */
+function shareSoon(id, file) {
+  shelf.uploadFile(id, file, 'pdf')
+    .then((p) => send('shelf:changed', { id, rev: p._meta.rev }))
+    .catch((e) => send('shelf:notice', { message: `책자 PDF 는 NAS 에 올리지 못했어요: ${e.message}` }));
+}
 // 목록에서 고른 여러 문서를 한 폴더에 한꺼번에 저장
 ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
+  needLogin();
   if (!Array.isArray(ids) || !ids.length) return { ok: false, error: '고른 문서가 없어요.' };
   const r = await dialog.showOpenDialog(win, { title: '책자 PDF 를 저장할 폴더', properties: ['openDirectory', 'createDirectory'] });
   if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
   const dir = r.filePaths[0];
   const files = [];
   for (const id of ids) {
-    const project = store.load(id);
+    const project = await shelf.load(id);
     const base = String((project.booklet && project.booklet.title) || project.titleKo || project.title).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'booklet';
     let file = path.join(dir, `${base}.pdf`);
     for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `${base} (${i}).pdf`);
     fs.writeFileSync(file, await renderPdf(project));
-    const fresh = store.load(id);
-    fresh.log.push({ at: new Date().toISOString(), text: `책자 PDF 만듦 · ${path.basename(file)}` });
-    store.save(fresh);
+    await shelf.update(id, (p) => { p.log.push({ at: new Date().toISOString(), text: `책자 PDF 만듦 · ${path.basename(file)}` }); });
+    shareSoon(id, file);
     files.push(file);
   }
   shell.openPath(dir);
   return { ok: true, files };
 });
-ipcMain.handle('booklet:preview', (_e, id) => bookletHtml(store.load(id)));
+ipcMain.handle('booklet:preview', async (_e, id) => { needLogin(); return bookletHtml(await shelf.current(id)); });
 
 // ── 업데이트 (확인할 때마다 NAS 에서 받아 설치하고 다시 연다) ─────────────
-const { createUpdater, createFolderUpdater, readUpdateUrl } = require('./lib/update');
+const { createUpdater, createFolderUpdater, readUpdateUrl, resolveUpdateDir, findUpdateDir, probeDirs } = require('./lib/update');
 const { installUpdate } = require('./lib/install');
 let lastFound = null;
-// NAS 가 맥에 연결돼 있으면 보통 이 자리에 보인다. 윈도우나 다른 자리면 처음 한 번 폴더를 골라 둔다
-const NAS_DEFAULTS = ['/Volumes/wolko/Media & Resources/Translations/월코 소스북 설치파일'];
-function updateDir() {
+// NAS 가 연결돼 있으면 보통 보이는 자리(맥 /Volumes/wolko, 윈도우 NAS 드라이브)에서 찾고, 못 찾으면 처음 한 번 폴더를 골라 둔다.
+// 고른 폴더가 버전 폴더나 그 위 폴더여도 그 안의 「월코 소스북 설치파일」을 찾아 쓴다
+// 끊긴 네트워크 드라이브에서 앱이 굳지 않도록, 폴더가 열리는지 다른 프로세스에서 먼저 본다 (잠자던 NAS 가 깨어날 시간까지 기다리고, 안 열리면 offline)
+async function updateDir() {
   const s = readSettings();
-  if (s.updateDir) return s.updateDir;
-  return NAS_DEFAULTS.find(d => { try { return fs.statSync(d).isDirectory(); } catch { return false; } }) || '';
+  if (s.updateDir) return (await probeDirs([s.updateDir], 10000))[0] ? { dir: resolveUpdateDir(s.updateDir) } : { dir: s.updateDir, offline: true };
+  return { dir: await findUpdateDir(process.platform) };
 }
-function getUpdater() {
+async function getUpdater() {
   const base = { currentVersion: app.getVersion(), platform: process.platform, downloadsDir: app.getPath('downloads') };
   const url = process.env.SOURCEBOOK_UPDATE_URL || readUpdateUrl(process.resourcesPath);
-  const dir = updateDir();
+  const { dir, offline } = await updateDir();
+  if (offline) return { check: async () => ({ state: 'offline', dir }), download: async () => { throw new Error('NAS 폴더를 열지 못했어요. NAS 연결을 확인해 주세요.'); } };
   if (dir || !url) return createFolderUpdater({ ...base, dir });
   return createUpdater({ ...base, baseUrl: url });
 }
 ipcMain.handle('update:pickFolder', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'NAS 의 「월코 소스북 설치파일」 폴더를 골라 주세요', properties: ['openDirectory'] });
   if (r.canceled || !r.filePaths[0]) return { ok: false };
-  writeSettings({ ...readSettings(), updateDir: r.filePaths[0] });
-  return { ok: true, dir: r.filePaths[0] };
+  const dir = resolveUpdateDir(r.filePaths[0]);
+  writeSettings({ ...readSettings(), updateDir: dir });
+  return { ok: true, dir };
 });
 ipcMain.handle('update:check', async () => {
-  const r = await getUpdater().check();
+  const r = await (await getUpdater()).check();
   lastFound = r.state === 'available' ? r.file : null;
   return { ...r, current: app.getVersion() };
 });
+let readyFile = null; // 받아 두었지만 번역 때문에 아직 설치하지 않은 파일
+/** 번역 중이면 멈출지 먼저 묻는다. 멈추면 true */
+async function okToStop() {
+  if (!running.size) return true;
+  const r = await dialog.showMessageBox(win, {
+    type: 'question', buttons: ['멈추고 업데이트', '나중에'], defaultId: 0, cancelId: 1,
+    message: `번역·다듬기 중인 책이 ${running.size}권 있어요. 멈추고 업데이트할까요?`,
+    detail: '번역한 곳까지는 저장돼 있어요. 업데이트한 뒤 「번역 시작」을 누르면 멈춘 자리부터 이어서 번역해요.',
+  });
+  if (r.response !== 0) return false;
+  await stopAll();
+  return true;
+}
 ipcMain.handle('update:download', async () => {
-  if (!lastFound) return { ok: false, error: '먼저 업데이트를 확인해 주세요.' };
+  if (!lastFound && !readyFile) return { ok: false, error: '먼저 업데이트를 확인해 주세요.' };
   try {
-    const file = await getUpdater().download(lastFound, (pct) => send('update:progress', pct));
+    const file = (readyFile && fs.existsSync(readyFile)) ? readyFile : await (await getUpdater()).download(lastFound, (pct) => send('update:progress', pct));
+    readyFile = file;
+    if (!(await okToStop())) return { ok: false, later: true, error: '번역이 끝난 뒤 「업데이트 확인」을 다시 눌러 주세요.' };
     // 받은 파일로 바로 설치하고 다시 연다. 그럴 수 없는 자리면 예전처럼 설치 창을 열어 준다
     const r = installUpdate(file, { logDir: app.getPath('logs') });
-    if (r.mode === 'auto') { setTimeout(() => app.quit(), 800); return { ok: true, file, mode: 'auto' }; }
+    if (r.mode === 'auto') { readyFile = null; quitting = true; setTimeout(() => app.quit(), 800); return { ok: true, file, mode: 'auto' }; }
     const err = await shell.openPath(file); // 맥: 디스크 이미지 열림, 윈도우: 설치 프로그램 실행
     if (err) { shell.showItemInFolder(file); }
     return { ok: true, file, mode: 'manual' };
   } catch (e) { return { ok: false, error: e.message }; }
 });
 ipcMain.handle('app:version', () => app.getVersion());
+// 새 버전으로 처음 켜졌으면 그 앞 버전을 알려 준다 (화면에 「0.1.5로 업데이트했어요」)
+let updatedFrom = '';
+ipcMain.handle('app:launchInfo', () => ({ version: app.getVersion(), updatedFrom, device }));
+
+/** 켤 때마다 버전·pid 를 적어 둔다 (업데이트 뒤 다시 켜졌는지 확인할 때 본다, 마지막 30줄만) */
+function noteLaunch() {
+  const s = readSettings();
+  if (s.lastVersion && s.lastVersion !== app.getVersion()) updatedFrom = s.lastVersion;
+  if (!s.device) s.device = crypto.randomUUID();
+  device = s.device;
+  s.lastVersion = app.getVersion();
+  writeSettings(s);
+  try {
+    const f = path.join(userDir(), 'launch.log');
+    const prev = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).slice(-29) : [];
+    fs.writeFileSync(f, [...prev, `${new Date().toISOString()} ${app.getVersion()} pid=${process.pid} ${process.argv.slice(1).filter(a => a.startsWith('--')).join(' ')}`].join('\n') + '\n');
+  } catch { /* */ }
+}
+
+// 앱을 끌 때 번역 중이던 책의 자리를 내놓는다 (안 그러면 2분 동안 다른 컴퓨터가 이어서 번역하지 못한다)
+let quitting = false;
+let quitRequested = false;
+app.on('before-quit', (e) => {
+  quitRequested = true;
+  if (quitting || !running.size) return;
+  e.preventDefault();
+  quitting = true;
+  stopAll(5000).finally(() => app.quit());
+});
 
 app.whenReady().then(async () => {
   // 기본 메뉴의 화면 확대(⌘+/−)를 빼서, 그 키가 책자 확대로 가게 한다. 복사·붙여넣기 메뉴는 남긴다
   Menu.setApplicationMenu(Menu.buildFromTemplate([...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []), { role: 'editMenu' }, { role: 'windowMenu' }]));
-  store = createStore(userDir());
+  fs.mkdirSync(userDir(), { recursive: true });
+  noteLaunch();
+  // 끊긴 동안 고친 것은 고친 사람이 로그인해 있을 때만 보낸다
+  shelf = createShelf({ api, cacheDir: path.join(userDir(), 'shelf-cache'), device, mutations: MUTATIONS, user: () => (getToken() ? readSettings().email || '' : '') });
   tokenCache = await readToken();
   createWindow();
+  if (getToken()) win.webContents.once('did-finish-load', () => migrateLocal().catch(() => {}));
+  // 빌드 시험용: 켜지자마자 주어진 설치 파일로 업데이트해 본다 (설치 → 앱이 꺼졌다 다시 켜지는지)
+  if (process.env.SOURCEBOOK_TEST_INSTALL) {
+    const file = process.env.SOURCEBOOK_TEST_INSTALL;
+    delete process.env.SOURCEBOOK_TEST_INSTALL; // 다시 켜진 앱이 또 설치하지 않게
+    setTimeout(() => {
+      const r = installUpdate(file, { logDir: app.getPath('logs') });
+      console.log(`test install: ${r.mode} ${r.reason || ''}`);
+      if (r.mode === 'auto') { quitting = true; setTimeout(() => app.quit(), 800); }
+    }, 3000);
+  }
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

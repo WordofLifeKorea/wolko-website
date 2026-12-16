@@ -1,12 +1,13 @@
 'use strict';
 /**
  * 업데이트 — 서명 없이 쓰는 방식. 사람이 「업데이트 확인」을 누르면 NAS 의 latest.yml(윈도우) / latest-mac.yml(맥)을 읽어
- * 새 버전이 있으면 설치 파일을 내려받기 폴더에 받고(sha512 확인) 연다. 설치는 사람이 설치 창에서 마친다.
- * NAS 주소는 빌드 때 electron-builder 가 넣는 resources/app-update.yml 의 url 을 쓴다.
+ * 새 버전이 있으면 설치 파일을 내려받기 폴더에 받는다(sha512 확인). 설치는 install.js 가 한다.
+ * 보통은 NAS 폴더(…/월코 소스북 설치파일/<버전>/)를 바로 읽는다(createFolderUpdater). 주소(URL) 방식은 선택 사항.
  */
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { spawn } = require('child_process');
 
 /** electron-builder 의 latest*.yml 에서 필요한 것만 읽는다 (version, files[].url/sha512/size) */
 function parseLatestYml(text) {
@@ -88,14 +89,91 @@ function createUpdater({ baseUrl, currentVersion, platform, downloadsDir, fetchI
 
 // NAS 폴더에서 찾기: <폴더>/<버전>/ 안의 설치 파일(맥 .dmg, 윈도우 .exe). latest*.yml 이 같이 있으면 sha512 도 확인한다
 const VERSION_DIR = /^\d+\.\d+\.\d+$/;
+const SETUP_FOLDER = '월코 소스북 설치파일';
+const nfc = (s) => String(s).normalize('NFC');
+const hasVersions = (d) => { try { return fs.readdirSync(d).some(n => VERSION_DIR.test(n)); } catch { return false; } };
+/** d 안에서 이름이 name 인 폴더 (NAS 에서는 한글 이름의 글자 형태가 다를 수 있어 NFC 로 맞춰 비교) */
+function childDir(d, name) {
+  try { const hit = fs.readdirSync(d).find(n => nfc(n) === nfc(name)); return hit ? path.join(d, hit) : ''; } catch { return ''; }
+}
+/**
+ * 사람이 고른 폴더에서 실제 설치파일 폴더를 찾는다 — 버전 폴더(0.1.4)나 그 위(Translations, 드라이브 맨 위)를 골라도 된다.
+ * 못 찾으면 고른 폴더 그대로 돌려준다.
+ */
+function resolveUpdateDir(dir) {
+  if (!dir) return '';
+  if (hasVersions(dir)) return dir;
+  if (VERSION_DIR.test(path.basename(dir)) && hasVersions(path.dirname(dir))) return path.dirname(dir);
+  for (const rel of [[SETUP_FOLDER], ['Translations', SETUP_FOLDER], ['Media & Resources', 'Translations', SETUP_FOLDER], ['wolko', 'Media & Resources', 'Translations', SETUP_FOLDER]]) {
+    let d = dir;
+    for (const part of rel) { d = childDir(d, part); if (!d) break; }
+    if (d && hasVersions(d)) return d;
+  }
+  return dir;
+}
+/** NAS 가 연결돼 있으면 보통 보이는 자리 — 맥은 /Volumes/wolko, 윈도우는 NAS 를 드라이브 문자로 연결해 둔 경우 */
+function defaultUpdateDirs(platform) {
+  if (platform === 'darwin') return ['/Volumes/wolko'];
+  if (platform === 'win32') return 'DEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(l => `${l}:\\`);
+  return [];
+}
+/**
+ * 여러 폴더가 열리는지 다른 프로세스에서 한꺼번에 살펴본다. 끊긴 네트워크 드라이브는 stat 이 수십 초 멈추는데,
+ * 이 프로그램 안에서 하면 파일·네트워크 작업 줄(스레드 4개)까지 막혀 앱이 굳는다. 시간이 지나면 그 프로세스를 끝내고
+ * 답하지 않은 폴더는 없는 것으로 본다. @returns {Promise<boolean[]>} dirs 와 같은 차례
+ */
+function probeDirs(dirs, ms = 2500, { execPath = process.execPath } = {}) {
+  return new Promise((resolve) => {
+    if (!dirs.length) return resolve([]);
+    const found = new Set();
+    let child = null, done = false, buf = '';
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { if (child && child.exitCode === null) child.kill(); } catch { /* */ }
+      resolve(dirs.map(d => found.has(d)));
+    };
+    const timer = setTimeout(finish, ms);
+    const script = 'const fs=require("fs");for(const d of JSON.parse(process.argv[1]))fs.stat(d,(e,s)=>{if(!e&&s.isDirectory())process.stdout.write(JSON.stringify(d)+"\\n")});';
+    try {
+      child = spawn(execPath, ['-e', script, JSON.stringify(dirs)], {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', UV_THREADPOOL_SIZE: '32' },
+        stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
+      });
+    } catch { return finish(); }
+    child.stdout.on('data', (c) => {
+      buf += c;
+      for (let i; (i = buf.indexOf('\n')) >= 0; buf = buf.slice(i + 1)) { try { found.add(JSON.parse(buf.slice(0, i))); } catch { /* */ } }
+    });
+    child.on('error', finish);
+    child.on('close', finish);
+  });
+}
+/** 보통 보이는 자리를 한꺼번에 살펴보고, 응답한 자리에서만 설치파일 폴더를 찾는다 */
+async function findUpdateDir(platform, { probe = probeDirs, timeoutMs = 2500 } = {}) {
+  const roots = defaultUpdateDirs(platform);
+  if (!roots.length) return '';
+  const ok = await Promise.resolve(probe(roots, timeoutMs)).catch(() => roots.map(() => false));
+  for (let i = 0; i < roots.length; i++) {
+    if (!ok[i]) continue;
+    const root = roots[i];
+    const d = resolveUpdateDir(root);
+    if (d !== root || hasVersions(root)) return d;
+  }
+  return '';
+}
+
 function createFolderUpdater({ dir, currentVersion, platform, downloadsDir }) {
   const ext = platform === 'darwin' ? '.dmg' : '.exe';
   const ymlName = platform === 'darwin' ? 'latest-mac.yml' : 'latest.yml';
   async function check() {
     if (!dir) return { state: 'unset' };
     let names;
-    try { names = fs.readdirSync(dir); } catch { return { state: 'offline' }; }
+    try { names = fs.readdirSync(dir); } catch { return { state: 'offline', dir }; }
     const versions = names.filter(n => VERSION_DIR.test(n)).sort((a, b) => (isNewer(a, b) ? -1 : isNewer(b, a) ? 1 : 0));
+    // 버전 폴더가 하나도 없으면 다른 폴더를 고른 것이다 — 최신이라고 하지 않고 다시 고르게 한다
+    if (!versions.length) return { state: 'empty', dir };
     for (const v of versions) {
       if (!isNewer(v, currentVersion)) return { state: 'latest', version: currentVersion };
       const vdir = path.join(dir, v);
@@ -129,4 +207,4 @@ function createFolderUpdater({ dir, currentVersion, platform, downloadsDir }) {
   return { check, download };
 }
 
-module.exports = { parseLatestYml, isNewer, pickInstaller, readUpdateUrl, createUpdater, createFolderUpdater };
+module.exports = { parseLatestYml, isNewer, pickInstaller, readUpdateUrl, createUpdater, createFolderUpdater, resolveUpdateDir, findUpdateDir, probeDirs };

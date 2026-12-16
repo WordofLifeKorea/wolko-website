@@ -1,6 +1,6 @@
 'use strict';
 /**
- * 월코 홈페이지 서버와 이야기하는 부분 — 로그인(포탈 계정), 번역, 용어집.
+ * 월코 홈페이지 서버와 이야기하는 부분 — 로그인(포탈 계정), 번역, 용어집, 공유 책장(책 글은 서버, 원본·PDF 는 서버를 거쳐 NAS).
  * Claude API 키는 서버에만 있다. 이 프로그램은 포탈 로그인 토큰만 가진다.
  */
 const DEFAULT_SERVER = 'https://wolko.org';
@@ -15,20 +15,23 @@ class ApiError extends Error {
 }
 
 function createApi({ getServer, getToken, fetchImpl = fetch }) {
-  async function call(pathname, { method = 'GET', body, auth = true, signal } = {}) {
-    const headers = { 'content-type': 'application/json' };
+  async function call(pathname, { method = 'GET', body, auth = true, signal, timeout, raw, headers: extra, binary } = {}) {
+    const headers = raw ? { ...extra } : { 'content-type': 'application/json', ...extra };
     if (auth) {
       const t = getToken();
       if (!t) throw new ApiError('먼저 월코 포탈 계정으로 로그인해 주세요.', 401);
       headers.Authorization = `Bearer ${t}`;
     }
     let res;
+    // 책장 같은 짧은 요청은 너무 오래 기다리지 않는다 (번역은 몇 분 걸릴 수 있어 시간 제한 없음)
+    const sig = timeout ? (signal ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout)) : signal;
     try {
-      res = await fetchImpl(`${(getServer() || DEFAULT_SERVER).replace(/\/+$/, '')}${pathname}`, { method, headers, body: body ? JSON.stringify(body) : undefined, signal });
+      res = await fetchImpl(`${(getServer() || DEFAULT_SERVER).replace(/\/+$/, '')}${pathname}`, { method, headers, body: raw || (body ? JSON.stringify(body) : undefined), signal: sig });
     } catch {
       if (signal && signal.aborted) throw new ApiError('멈췄어요.', -1);
       throw new ApiError('인터넷 연결을 확인해 주세요.', 0);
     }
+    if (binary && res.ok) return Buffer.from(await res.arrayBuffer());
     let data = {};
     try { data = await res.json(); } catch { /* 빈 응답 */ }
     if (!res.ok) throw new ApiError(data.error || `서버 오류 (${res.status})`, res.status, data);
@@ -67,6 +70,20 @@ function createApi({ getServer, getToken, fetchImpl = fetch }) {
     saveGlossary: ({ items, base }) => call('/api/sourcebook/glossary', { method: 'PUT', body: { items, base } }),
     revise: (body) => call('/api/sourcebook/revise', { method: 'POST', body }),
     translateBatch,
+    // ── 공유 책장 ──
+    listBooks: () => call('/api/sourcebook/books', { timeout: 30000 }),
+    getBook: (id, ifRev) => call(`/api/sourcebook/books/${encodeURIComponent(id)}${ifRev ? `?ifRev=${Number(ifRev)}` : ''}`, { timeout: 60000 }),
+    createBook: (project) => call('/api/sourcebook/books', { method: 'POST', body: { project }, timeout: 60000 }),
+    putBook: (id, rev, project) => call(`/api/sourcebook/books/${encodeURIComponent(id)}`, { method: 'PUT', body: { rev, project }, timeout: 60000 }),
+    deleteBook: (id) => call(`/api/sourcebook/books/${encodeURIComponent(id)}`, { method: 'DELETE', timeout: 30000 }),
+    runLock: (id, body) => call(`/api/sourcebook/books/${encodeURIComponent(id)}/run`, { method: 'POST', body, timeout: 30000 }),
+    presence: (body) => call('/api/sourcebook/presence', { method: 'POST', body, timeout: 15000 }),
+    /** 원본·책자 PDF 를 서버를 거쳐 NAS 에 올린다 (bytes = Buffer) */
+    uploadFile: (id, { name, kind, bytes }) => call(`/api/sourcebook/books/${encodeURIComponent(id)}/files`, {
+      method: 'POST', raw: bytes, timeout: 10 * 60 * 1000,
+      headers: { 'content-type': 'application/octet-stream', 'X-Wolko-Filename': encodeURIComponent(name), 'X-Sourcebook-Kind': kind },
+    }),
+    downloadFile: (id, key) => call(`/api/sourcebook/books/${encodeURIComponent(id)}/files/${encodeURIComponent(key)}`, { binary: true, timeout: 10 * 60 * 1000 }),
   };
 }
 
