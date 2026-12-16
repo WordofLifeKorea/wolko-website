@@ -51,7 +51,10 @@ function urlAllowed(url, roots) {
   if (!/^file:/i.test(url)) return false;
   let p;
   try { p = path.resolve(fileURLToPath(url)); } catch { return false; }
-  return roots.some(r => p === r || p.startsWith(r.endsWith(path.sep) ? r : r + path.sep));
+  // 윈도우·맥은 대소문자를 가리지 않는 파일 시스템이라 견줄 때도 가리지 않는다
+  const fold = (x) => (process.platform === 'win32' || process.platform === 'darwin' ? x.toLowerCase() : x);
+  const q = fold(p);
+  return roots.some((r) => { const root = fold(r); return q === root || q.startsWith(root.endsWith(path.sep) ? root : root + path.sep); });
 }
 // 앱이 쓰는 것(Pyodide, 원고 틀을 돌리는 창) + allowFiles 로 더한 폴더(받아 둔 원고 틀)
 const roots = [];

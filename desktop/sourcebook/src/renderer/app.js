@@ -243,7 +243,7 @@ const ED_ORDER = ['t', 'el', 'mh'];
 const fv = {
   id: null, project: null, source: null, ms: null, // ms: { lessons:[{no,unit,title,fields}], editions, folder, edited }
   ed: null, pdfPath: null, lesson: -1, sel: null, // sel: { index, fi, j, k }
-  timers: new Map(), pending: new Map(), seq: 0, scrollY: 0, over: [], proposal: null, asking: false, note: '',
+  timers: new Map(), pending: new Map(), drafts: new Map(), seq: 0, scrollY: 0, over: [], proposal: null, asking: false, note: '',
 };
 const edited = (p) => !!(p && p.manuscript && p.manuscript.lessons);
 const overText = (label, over) => (over && over.length ? `${label} ${over.join('·')}쪽에서 글이 쪽 밖으로 넘쳐요. 넘친 글은 잘려 보이니 줄여 주세요.` : '');
@@ -254,6 +254,7 @@ async function openFinished(id) {
   await fvFlush();
   const p = state.projects.find(x => x.id === id);
   $('#fvFilesBox').open = true;
+  fv.drafts.clear();
   Object.assign(fv, { id, project: null, source: null, ms: null, ed: null, pdfPath: null, lesson: -1, sel: null, over: [], proposal: null, asking: false, note: '', scrollY: 0 });
   fv.seq++;
   $('#fvTitle').textContent = p ? (p.titleKo || p.bookTitle || p.title) : '';
@@ -452,9 +453,11 @@ async function fvSave(index, fi) {
   const l = fv.ms && fv.ms.lessons[index];
   const f = l && l.fields[fi];
   const box = fvBox(index, fi);
-  if (!f || !box) return;
-  const value = fvValue(box, f);
-  box.classList.add('saving'); box.classList.remove('saved');
+  // 칸 화면이 이미 바뀌었으면(다른 과·글을 눌렀으면) 쓸 때 적어 둔 값으로 저장한다
+  const value = box ? fvValue(box, f) : fv.drafts.get(key);
+  fv.drafts.delete(key);
+  if (!f || value === undefined) return;
+  if (box) { box.classList.add('saving'); box.classList.remove('saved'); }
   const job = sb.manuscript.save(id, index, f.path, value).catch(e => ({ ok: false, error: errText(e) }));
   fv.pending.set(key, job);
   const r = await job;
@@ -466,7 +469,8 @@ async function fvSave(index, fi) {
     const err = now.querySelector('.ms-err');
     err.hidden = r.ok; err.textContent = r.ok ? '' : r.error;
     if (r.ok) now.classList.add('saved');
-  }
+  } else if (!r.ok) toast(`${l.no}과 ${f.label}: ${r.error}`, 8000); // 칸이 화면에 없으면 알림으로
+
   if (r.ok) {
     f.value = r.lesson ? f.path.reduce((o, k) => (o == null ? undefined : o[k]), r.lesson) : value;
     if (f.path.length === 1 && f.path[0] === 'title') { l.title = f.value; renderFvLessons(); }
@@ -481,6 +485,8 @@ document.querySelector('#finView aside').addEventListener('input', (e) => {
   const key = `${fv.lesson}:${el.dataset.fi}`;
   clearTimeout(fv.timers.get(key));
   const index = fv.lesson;
+  const f = fv.ms && fv.ms.lessons[index] && fv.ms.lessons[index].fields[Number(el.dataset.fi)];
+  if (f) fv.drafts.set(key, fvValue(el.closest('.ms-field'), f));
   fv.timers.set(key, setTimeout(() => fvSave(index, Number(el.dataset.fi)), 700));
 });
 /** 기다리는 저장을 다 끝낸다 (과·책을 바꾸거나 PDF 를 짜기 전에) */
@@ -633,7 +639,7 @@ $('#fvPrint').addEventListener('click', () => fvRender(true));
 $('#fvReset').addEventListener('click', async () => {
   if (!fv.id || !confirm('앱에서 고친 원고를 모두 지우고 NAS 의 원래 원고로 되돌릴까요?\n팀원 모두에게 적용되고 되돌릴 수 없어요.')) return;
   const id = fv.id;
-  fv.timers.forEach(t => clearTimeout(t)); fv.timers.clear();
+  fv.timers.forEach(t => clearTimeout(t)); fv.timers.clear(); fv.drafts.clear();
   await Promise.all([...fv.pending.values()]);
   await sb.manuscript.reset(id);
   openFinished(id);
