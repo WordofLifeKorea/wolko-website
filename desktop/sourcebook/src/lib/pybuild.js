@@ -12,7 +12,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { pathToFileURL } = require('url');
+const { pathToFileURL, fileURLToPath } = require('url');
 const { createPyHost, ROOT } = require('./pyhost');
 
 // 원고 틀이 읽는 것만 파이썬 쪽에 넣는다 (글꼴·그림은 HTML 이 파일 주소로 바로 읽는다)
@@ -43,13 +43,29 @@ function readFiles(srcDir) {
   return { files, sig: sig.digest('hex') };
 }
 
-/** 인터넷을 막고 권한을 주지 않는 세션 (원고 틀·책자 HTML 을 돌리는 숨은 창들이 같이 쓴다) */
+/**
+ * 숨은 창이 읽어도 되는 주소인지: 인터넷은 막고, 이 컴퓨터 파일은 정해 둔 폴더 안만 (원고 틀이 다른 파일을 읽어 원고에 담아 보내지 못하게)
+ */
+function urlAllowed(url, roots) {
+  if (/^(data|blob|devtools):/i.test(url)) return true;
+  if (!/^file:/i.test(url)) return false;
+  let p;
+  try { p = path.resolve(fileURLToPath(url)); } catch { return false; }
+  return roots.some(r => p === r || p.startsWith(r.endsWith(path.sep) ? r : r + path.sep));
+}
+// 앱이 쓰는 것(Pyodide, 원고 틀을 돌리는 창) + allowFiles 로 더한 폴더(받아 둔 원고 틀)
+const roots = [];
+function allowFiles(dir) { const r = path.resolve(dir); if (!roots.includes(r)) roots.push(r); }
 let sandboxSes = null;
+/** 인터넷을 막고 권한을 주지 않는 세션 (원고 틀·책자 HTML 을 돌리는 숨은 창들이 같이 쓴다) */
 function sandboxSession() {
   if (sandboxSes) return sandboxSes;
   const { session } = require('electron');
+  allowFiles(pyodideDir());
+  allowFiles(path.join(__dirname, '..', 'pyhost'));
+  allowFiles(path.join(__dirname, 'pyhost.js'));
   sandboxSes = session.fromPartition('sourcebook-sandbox');
-  sandboxSes.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(file|data|blob|devtools):/i.test(d.url) }));
+  sandboxSes.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !urlAllowed(d.url, roots) }));
   sandboxSes.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   sandboxSes.setPermissionCheckHandler(() => false);
   return sandboxSes;
@@ -124,4 +140,4 @@ async function buildHtml(srcDir, { edition, bleed = 0, lessons = null }) {
   return html.split(`file://${ROOT}/`).join(base);
 }
 
-module.exports = { readLessons, buildHtml, sandboxSession, sandboxWindow };
+module.exports = { readLessons, buildHtml, sandboxSession, sandboxWindow, allowFiles, urlAllowed };

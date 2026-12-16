@@ -499,6 +499,7 @@ $('#fvAsk').addEventListener('click', async () => {
   fv.asking = true; fv.proposal = null; renderFvAsk();
   const r = await sb.manuscript.ask(fv.id, s, note).catch(e => ({ ok: false, error: errText(e) }));
   fv.asking = false;
+  renderFvAsk();
   if (fv.sel !== s) return;
   if (!r.ok) { toast(r.error, 6000); renderFvAsk(); return; }
   fv.proposal = { text: r.text, why: r.explanation };
@@ -598,6 +599,8 @@ $('#fvPreview').addEventListener('load', () => {
     const r = await sb.manuscript.locate(id, el.textContent, prefer).catch(err => ({ ok: false, error: errText(err) }));
     if (fv.id !== id) return;
     if (!r.ok) { toast(r.error, 5000); return; }
+    await fvFlush(); // 찾는 사이에 쓴 글도 칸을 바꾸기 전에 저장한다
+    if (fv.id !== id) return;
     if (!r.at) {
       fv.sel = null; fv.proposal = null;
       if (prefer >= 0) fv.lesson = prefer;
@@ -616,11 +619,13 @@ $('#fvPreview').addEventListener('load', () => {
 async function fvRender(bleed) {
   if (!fv.id || !fv.ed) return;
   const label = ED_NAMES[fv.ed];
+  const id = fv.id, ed = fv.ed;
   await fvFlush();
   $('#fvPdf').disabled = $('#fvPrint').disabled = true;
   fvStatus(`${label}${bleed ? ' 인쇄소용' : ''} PDF 를 짜는 중이에요…`);
-  const r = await sb.manuscript.render(fv.id, fv.ed, { bleed }).catch(err => ({ ok: false, error: errText(err) }));
+  const r = await sb.manuscript.render(id, ed, { bleed }).catch(err => ({ ok: false, error: errText(err) }));
   $('#fvPdf').disabled = $('#fvPrint').disabled = false;
+  if (fv.id !== id) { if (r.ok) toast(`${label} PDF 를 내려받기 폴더에 저장했어요.`); else toast(r.error, 6000); return; }
   fvStatus(r.ok ? (overText(label, r.over) || '내려받기 폴더에 저장했어요.') : r.error, !r.ok || !!(r.over && r.over.length));
 }
 $('#fvPdf').addEventListener('click', () => fvRender(false));
@@ -990,7 +995,7 @@ async function flushPending() {
   await Promise.all(jobs.map(j => j.save().catch(() => {})));
   await Promise.all([...rowJobs.values()]);
 }
-sb.onFlush(flushPending);
+sb.onFlush(async () => { await flushPending(); await fvFlush(); });
 $('#review').addEventListener('change', async (e) => {
   if (!e.target.matches('select.type')) return;
   const row = e.target.closest('.row');

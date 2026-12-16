@@ -375,7 +375,11 @@ function sourceFolder(project, modules) {
   for (const m of modules || []) if ((m.sources || []).includes(folder)) return folder;
   return null;
 }
-const msRoot = (folder) => path.join(userDir(), 'manuscripts', crypto.createHash('sha1').update(String(folder)).digest('hex').slice(0, 16));
+function msRoot(folder) {
+  // 원고 틀을 돌리는 숨은 창은 받아 둔 원고 폴더(틀이 쓰는 글꼴·그림)만 읽는다
+  pybuild.allowFiles(path.join(userDir(), 'manuscripts'));
+  return path.join(userDir(), 'manuscripts', crypto.createHash('sha1').update(String(folder)).digest('hex').slice(0, 16));
+}
 const msCache = new Map(); // 원고 폴더 → { srcDir, lessons(원래 원고), books, bibNo, editions }
 /**
  * 원고 폴더를 이 컴퓨터에 받아 둔다 (바뀐 파일만 새로). NAS 에 닿지 못하면 지난번 받은 것 { srcDir, stale }
@@ -1192,24 +1196,16 @@ ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
       const project = await shelf.load(id);
       title = project.titleKo || project.title || id;
       const base = String((project.booklet && project.booklet.title) || project.titleKo || project.title).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'booklet';
-      // 원고를 앱에서 고친 완성본은 고친 원고로 다시 짠다
-      if (project.stage === 'finished' && project.manuscript && project.manuscript.lessons) {
-        for (const item of project.finished.items.filter(i => !i.print && M.editionOf(i.label))) {
-          const r = await renderEdition(project, M.editionOf(item.label), 0);
-          let out = path.join(dir, `${`${base} ${item.label}`.replace(/[\\/:*?"<>|]+/g, ' ').trim()}.pdf`);
-          for (let i = 2; fs.existsSync(out); i++) out = out.replace(/( \(\d+\))?\.pdf$/, ` (${i}).pdf`);
-          fs.copyFileSync(r.file, out);
-          files.push(out);
-        }
-        continue;
-      }
-      // 완성본은 NAS 의 판 PDF 를 그대로 받아 둔다 (인쇄소용은 빼고)
+      // 완성본은 NAS 의 판 PDF 를 그대로 받아 둔다 (인쇄소용은 빼고). 원고를 앱에서 고친 판은 고친 원고로 다시 짠다
       if (project.stage === 'finished' && project.finished) {
+        const editedBook = !!(project.manuscript && project.manuscript.lessons);
         for (const item of project.finished.items.filter(i => !i.print && F.isPdf(i.path))) {
-          const bytes = await api.downloadModuleFile(item.path);
+          const ed = editedBook ? M.editionOf(item.label) : null;
           const name = `${base} ${item.label}`.replace(/[\\/:*?"<>|]+/g, ' ').trim();
           let out = path.join(dir, `${name}.pdf`);
           for (let i = 2; fs.existsSync(out); i++) out = path.join(dir, `${name} (${i}).pdf`);
+          if (ed) { fs.copyFileSync((await renderEdition(project, ed, 0)).file, out); files.push(out); continue; }
+          const bytes = await api.downloadModuleFile(item.path);
           fs.writeFileSync(out, bytes);
           files.push(out);
         }

@@ -34,3 +34,18 @@ test('buildHtml: 판·재단 여백·고친 원고·글꼴 주소', { timeout: 1
   assert.match(await pybuild.buildHtml(SRC, { edition: 'mh' }), /2과 둘째 과/);
   await assert.rejects(pybuild.buildHtml(SRC, { edition: 'zz' }), /없는 판이에요/);
 });
+
+test('urlAllowed: 숨은 창은 인터넷을 못 쓰고, 파일은 정해 둔 폴더 안만', () => {
+  const root = path.join(__dirname, 'fixtures', 'mini-source');
+  const roots = [root];
+  const ok = (u) => pybuild.urlAllowed(u, roots);
+  assert.ok(ok(pathToFileURL(path.join(root, 'build.py')).href));
+  assert.ok(ok(pathToFileURL(path.join(root, 'bib', '40_28.html')).href));
+  assert.ok(ok('data:text/plain,hi'));
+  assert.ok(!ok('https://example.com/'));
+  assert.ok(!ok('http://localhost:8787/api'));
+  assert.ok(!ok(pathToFileURL(path.join(__dirname, 'pybuild.test.js')).href), '틀 밖의 파일');
+  assert.ok(!ok(pathToFileURL(root + '-other/x').href), '이름만 같은 옆 폴더');
+  assert.ok(!ok(pathToFileURL(root).href + '/../pybuild.test.js'), '.. 로 빠져나가기');
+  assert.ok(!ok('file:///etc/hostname'));
+});
