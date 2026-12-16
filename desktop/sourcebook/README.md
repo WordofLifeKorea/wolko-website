@@ -25,14 +25,15 @@ npm test           # 정리·책자·통신 시험
 ```
 
 ## 새 버전 내보내기 (업데이트 확인 방식)
-1. `package.json` 의 `version` 을 올립니다 (예: 0.1.0 → 0.2.0).
-2. GitHub 저장소 변수 `SOURCEBOOK_UPDATE_URL` 에 NAS 업데이트 주소를 넣어 둡니다 (예: `https://updates.wolko.org`). 한 번만 하면 됩니다. 비어 있으면 설치 파일은 만들어지지만 「업데이트 확인」이 주소 없음으로 나옵니다.
-3. `sourcebook-v0.2.0` 태그를 올리거나 Actions 의 **sourcebook-build** 를 실행하면 Windows·Mac 설치 파일이 만들어집니다(작업 결과 `sourcebook-windows-latest`, `sourcebook-macos-latest`).
-4. 결과 파일(`latest.yml`, `latest-mac.yml`, `*.exe`, `*.dmg`, `*.zip`, `*.blockmap`)을 NAS 의 `nas/sourcebook-updates/releases` 폴더에 복사합니다.
-5. 프로그램 위쪽 **업데이트 확인** 을 누르면 NAS 에서 새 버전을 찾아 내려받기 폴더에 받고(sha512 확인), 설치 창을 엽니다. Mac·Windows 모두 같은 방식이라 자동 업데이트용 인증서가 필요 없습니다.
+1. `package.json` 의 `version` 을 올립니다 (예: 0.1.2 → 0.2.0).
+2. 작업 브랜치에 올리거나 `sourcebook-v0.2.0` 태그를 올리면 Actions 의 **sourcebook-build** 가 Windows·Mac 설치 파일을 만들고, 초안 릴리스 `sourcebook-v0.2.0` 에 붙여 둡니다.
+3. 설치 파일과 `latest.yml`, `latest-mac.yml` 을 NAS 의 `wolko/Media & Resources/Translations/월코 소스북 설치파일/0.2.0/` 폴더에 넣습니다. 폴더 이름이 버전 번호(`0.2.0`)여야 합니다.
+4. 프로그램 위쪽 **업데이트 확인** 을 누르면 그 NAS 폴더에서 가장 높은 버전 폴더를 찾아, 지금보다 새것이면 설치 파일(Mac `.dmg`, Windows `.exe`)을 내려받기 폴더에 복사하고(sha512 확인) 설치 창을 엽니다.
+   - Mac 은 NAS 가 `/Volumes/wolko` 로 연결돼 있으면 폴더를 알아서 찾습니다.
+   - 못 찾으면(Windows 포함) 한 번만 「월코 소스북 설치파일」 폴더를 고르라고 묻고, 그 뒤로는 기억합니다.
 
-### NAS 업데이트 서버
-`nas/sourcebook-updates` 에서 `docker compose up -d`. 내려받기 전용(정해진 확장자만, 업로드 없음)이고, 기존 docs 터널(`wolko-docs_default`)에 붙여 HTTPS 주소로 엽니다.
+### (선택) HTTPS 업데이트 서버
+NAS 폴더 대신 웹 주소로 받게 하려면 `nas/sourcebook-updates` 에서 `docker compose up -d` 한 뒤, GitHub 저장소 변수 `SOURCEBOOK_UPDATE_URL` 에 그 주소를 넣고 새로 빌드합니다. 이 주소가 들어간 판은 NAS 폴더를 고르지 않았을 때 그 주소를 씁니다.
 
 ### 처음 설치할 때 (서명 안내)
 - **Mac**: 정식 인증서 없이 ad-hoc 서명만 되어 있어, 처음 열 때 「확인되지 않은 개발자」 안내가 나옵니다. 응용 프로그램 폴더로 옮긴 뒤 앱을 **오른쪽 클릭 → 열기 → 열기** 를 한 번 하면 다음부터는 그냥 열립니다. 그래도 막히면 **시스템 설정 → 개인정보 보호 및 보안** 아래 「그래도 열기」.

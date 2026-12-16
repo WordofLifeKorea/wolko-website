@@ -349,13 +349,28 @@ ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
 ipcMain.handle('booklet:preview', (_e, id) => bookletHtml(store.load(id)));
 
 // ── 업데이트 (확인할 때마다 NAS 에서 받아 설치 창을 연다) ─────────────
-const { createUpdater, readUpdateUrl } = require('./lib/update');
-let updater;
+const { createUpdater, createFolderUpdater, readUpdateUrl } = require('./lib/update');
 let lastFound = null;
-function getUpdater() {
-  if (!updater) updater = createUpdater({ baseUrl: process.env.SOURCEBOOK_UPDATE_URL || readUpdateUrl(process.resourcesPath), currentVersion: app.getVersion(), platform: process.platform, downloadsDir: app.getPath('downloads') });
-  return updater;
+// NAS 가 맥에 연결돼 있으면 보통 이 자리에 보인다. 윈도우나 다른 자리면 처음 한 번 폴더를 골라 둔다
+const NAS_DEFAULTS = ['/Volumes/wolko/Media & Resources/Translations/월코 소스북 설치파일'];
+function updateDir() {
+  const s = readSettings();
+  if (s.updateDir) return s.updateDir;
+  return NAS_DEFAULTS.find(d => { try { return fs.statSync(d).isDirectory(); } catch { return false; } }) || '';
 }
+function getUpdater() {
+  const base = { currentVersion: app.getVersion(), platform: process.platform, downloadsDir: app.getPath('downloads') };
+  const url = process.env.SOURCEBOOK_UPDATE_URL || readUpdateUrl(process.resourcesPath);
+  const dir = updateDir();
+  if (dir || !url) return createFolderUpdater({ ...base, dir });
+  return createUpdater({ ...base, baseUrl: url });
+}
+ipcMain.handle('update:pickFolder', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'NAS 의 「월코 소스북 설치파일」 폴더를 골라 주세요', properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false };
+  writeSettings({ ...readSettings(), updateDir: r.filePaths[0] });
+  return { ok: true, dir: r.filePaths[0] };
+});
 ipcMain.handle('update:check', async () => {
   const r = await getUpdater().check();
   lastFound = r.state === 'available' ? r.file : null;

@@ -17,7 +17,8 @@ const THEMES = [
 ];
 
 const state = { projects: [], current: null, auth: { loggedIn: false }, progress: {}, tab: 'booklet' };
-let pendingTranslate = null; // 로그인 뒤 바로 번역할 작업
+let pendingTranslate = []; // 로그인 뒤 바로 번역할 작업들
+const memo = { blockId: null, busy: new Set() };
 
 function toast(msg, ms = 3200) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
@@ -32,16 +33,35 @@ function statsOf(p) {
 }
 
 // ── 목록 ───────────────────────────────────────────────
+const THEME_NAME = Object.fromEntries(THEMES.map(([k, n]) => [k, n]));
+const THEME_ACC = { wave: '#004f68', dawn: '#7a2632', field: '#3f5a3a', ink: '#c42a36' };
+const isBusy = (id) => { const r = state.progress[id]; return !!(r && (r.state === 'running' || r.state === 'waiting')); };
 async function refreshList() {
   state.projects = await sb.projects.list();
   const ul = $('#projects');
+  const busyN = state.projects.filter(p => isBusy(p.id)).length;
+  $('#libSummary').textContent = state.projects.length ? `책자 ${state.projects.length}권${busyN ? ` · 번역 중 ${busyN}권` : ''}` : '아직 올린 문서가 없어요';
   ul.innerHTML = state.projects.map(p => {
-    const stage = (STAGES.find(s => s[0] === p.stage) || STAGES[0])[1];
-    const run = state.progress[p.id];
-    const label = run && (run.state === 'running' || run.state === 'waiting') ? '번역 중' : stage;
-    return `<li data-id="${esc(p.id)}" class="${state.current && state.current.id === p.id ? 'on' : ''}"><input type="checkbox" class="pick" aria-label="선택" ${picked.has(p.id) ? 'checked' : ''}><div class="pi"><span class="t">${esc(p.title)}</span><span class="m"><span>${esc(label)}</span><span>${esc(fmtTime(p.updatedAt))}</span></span></div></li>`;
-  }).join('') || '<li class="muted">아직 올린 문서가 없어요.</li>';
+    const theme = THEME_NAME[p.theme] ? p.theme : 'wave';
+    const pct = p.total ? Math.round((p.translated / p.total) * 100) : 0;
+    const busy = isBusy(p.id);
+    const stage = busy ? `번역 중 ${pct}%` : (STAGES[stageIndex(p.stage)] || STAGES[0])[1];
+    const foot = busy || (p.total && p.translated < p.total)
+      ? `<span class="cv-bar"><span style="width:${pct}%"></span></span>`
+      : `<span class="cv-foot">${esc(stage)}</span>`;
+    const title = p.bookTitle || p.title;
+    return `<li class="book" data-id="${esc(p.id)}">
+      <button type="button" class="cover theme-${theme} ${picked.has(p.id) ? 'picked' : ''}" aria-label="${esc(title)} 열기">
+        <span class="cv-series">${esc(p.series || 'WOLKO SOURCEBOOK')}</span>
+        <span class="cv-title">${esc(title)}</span>
+        ${theme === 'ink' ? '<span class="cv-line"></span>' : ''}${foot}
+      </button>
+      <input type="checkbox" class="pick" aria-label="${esc(title)} 선택" ${picked.has(p.id) ? 'checked' : ''}>
+      <span class="bk-name">${esc(title)}</span><span class="bk-meta">${esc(stage)} · ${esc(THEME_NAME[theme])}</span>
+    </li>`;
+  }).join('') + `<li class="drop-tile"><button type="button" id="dropTile">Word·PDF를<br>여기에 놓으면<br>바로 번역해요</button></li>`;
   for (const id of [...picked]) if (!state.projects.some(p => p.id === id)) picked.delete(id);
+  $('.pick-all').hidden = !state.projects.length;
   renderPicks();
 }
 
@@ -58,13 +78,14 @@ function renderPicks() {
 $('#pickAll').addEventListener('change', (e) => {
   picked.clear();
   if (e.target.checked) for (const p of state.projects) picked.add(p.id);
-  document.querySelectorAll('#projects .pick').forEach(c => { c.checked = e.target.checked; });
+  document.querySelectorAll('#projects .pick').forEach(c => { c.checked = e.target.checked; c.closest('li').querySelector('.cover').classList.toggle('picked', e.target.checked); });
   renderPicks();
 });
 $('#projects').addEventListener('change', (e) => {
   if (!e.target.matches('.pick')) return;
   const id = e.target.closest('li').dataset.id;
   if (e.target.checked) picked.add(id); else picked.delete(id);
+  e.target.closest('li').querySelector('.cover').classList.toggle('picked', e.target.checked);
   renderPicks();
 });
 $('#bulkTranslate').addEventListener('click', async () => {
@@ -95,19 +116,33 @@ $('#bulkRemove').addEventListener('click', async () => {
     const run = state.progress[id];
     if (run && (run.state === 'running' || run.state === 'waiting')) await sb.translate.stop(id);
     await sb.projects.remove(id);
-    if (state.current && state.current.id === id) { state.current = null; $('#project').hidden = true; $('#empty').hidden = false; }
+    if (state.current && state.current.id === id) showLibrary();
   }
   picked.clear();
   refreshList();
 });
-$('#projects').addEventListener('click', (e) => { if (e.target.matches('.pick')) return; const li = e.target.closest('li[data-id]'); if (li) openProject(li.dataset.id); });
+$('#projects').addEventListener('click', (e) => {
+  if (e.target.closest('#dropTile')) { doImport(); return; }
+  if (e.target.matches('.pick')) return;
+  const li = e.target.closest('li[data-id]');
+  if (li && e.target.closest('.cover, .bk-name')) openProject(li.dataset.id);
+});
 
+// 책장 ↔ 편집 화면
 async function openProject(id) {
   state.current = await sb.projects.load(id);
-  $('#empty').hidden = true; $('#project').hidden = false;
+  memo.blockId = null;
+  $('#memoCompose').hidden = true;
+  $('#library').hidden = true; $('#project').hidden = false;
   renderProject();
+}
+function showLibrary() {
+  state.current = null;
+  $('#project').hidden = true; $('#library').hidden = false;
+  $('#preview').srcdoc = '';
   refreshList();
 }
+$('#backBtn').addEventListener('click', showLibrary);
 
 // ── 프로젝트 화면 ─────────────────────────────────────────
 function renderProject() {
@@ -123,12 +158,11 @@ function renderProgress() {
   if (!p) return;
   const st = statsOf(p);
   const run = state.progress[p.id];
-  const stageIdx = stageIndex(p.stage);
-  $('#stages').innerHTML = `<li class="done"><b>1</b>올리기</li>` + STAGES.map(([k, label], i) => `<li class="${i < stageIdx ? 'done' : i === stageIdx ? 'now' : ''}"><b>${i + 2}</b>${label}</li>`).join('');
   $('#barTranslated').style.width = `${st.total ? (st.translated / st.total) * 100 : 0}%`;
   $('#barApproved').style.width = `${st.total ? (st.approved / st.total) * 100 : 0}%`;
-  let text = `문단 ${st.total}개 중 ${st.translated}개 번역`;
+  let text = `번역 ${st.translated}/${st.total}`;
   if (run && run.state === 'running') text += ` · 번역 중 (${run.done}/${run.batches} 묶음)`;
+  else if (st.translated === st.total) text += ' · 저장됨';
   if (run && run.state === 'waiting') text += ` · 잠시 기다리는 중 (${Math.round(run.waitMs / 1000)}초): ${run.message}`;
   $('#progressText').textContent = text;
   const busy = run && (run.state === 'running' || run.state === 'waiting');
@@ -241,13 +275,42 @@ function renderBooklet() {
     box.className = 'themes';
     f.prepend(box);
   }
-  const cur = bk.theme || 'wave';
+  const cur = THEME_NAME[bk.theme] ? bk.theme : 'wave';
+  $('#project').style.setProperty('--acc', THEME_ACC[cur]);
+  $('#bookHead').textContent = `한국어 책자 · ${THEME_NAME[cur]} 테마`;
   $('.themes', f).innerHTML = THEMES.map(([k, name, desc, sw]) => `<button type="button" class="theme ${k === cur ? 'on' : ''}" data-theme="${k}"><div class="sw" style="background:${sw}"></div><b>${name}</b><small>${desc}</small></button>`).join('');
   for (const k of ['title', 'subtitle', 'series', 'originalCredit', 'team', 'edition']) f.elements[k].value = bk[k] || '';
   f.elements.title.placeholder = p.titleKo || p.title;
+  renderSource();
   renderMemos();
   refreshPreview();
 }
+// 왼쪽 원문: 문단을 누르면 책자의 같은 문단으로 가고 메모 창이 열린다
+const SRC_CLASS = { heading: 'h', subheading: 'sh', quote: 'q', scripture: 'q', question: 'qs', note: 'nt', list: 'li' };
+function renderSource() {
+  const p = state.current;
+  $('#srcList').innerHTML = p.sections.map(s => s.blocks.map(b => `<p class="sb ${SRC_CLASS[b.type] || ''} ${b.id === memo.blockId ? 'sel' : ''}" data-b="${esc(b.id)}">${esc(b.src.replace(/\*\*?/g, ''))}</p>`).join('')).join('');
+}
+function markSource(scroll) {
+  document.querySelectorAll('#srcList .sb').forEach(el => el.classList.toggle('sel', el.dataset.b === memo.blockId));
+  const el = memo.blockId && $(`#srcList [data-b="${CSS.escape(memo.blockId)}"]`);
+  if (el && scroll) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function selectBlock(id, from) {
+  memo.blockId = id;
+  const b = blockById(id);
+  $('#memoTarget').textContent = b ? (b.ko || b.src) : '';
+  $('#memoText').value = '';
+  $('#memoCompose').hidden = false;
+  $('#memoText').focus();
+  decoratePreview();
+  markSource(from !== 'src');
+  if (from !== 'preview') {
+    const el = $('#preview').contentDocument && $('#preview').contentDocument.querySelector(`[data-b="${CSS.escape(id)}"]`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+$('#srcList').addEventListener('click', (e) => { const el = e.target.closest('.sb'); if (el) selectBlock(el.dataset.b, 'src'); });
 $('#bookletForm').addEventListener('click', async (e) => {
   const t = e.target.closest('.theme');
   if (!t) return;
@@ -276,27 +339,24 @@ function renderNotes() {
 // ── 버튼들 ───────────────────────────────────────────────
 async function doImport(file) {
   const results = await sb.projects.import(file);
-  for (const r of results) {
-    if (r.ok) {
-      state.tab = 'booklet';
-      await openProject(r.project.id);
-      await startTranslate(r.project.id);
-    }
-    else toast(`${r.file}: ${r.error}`, 6000);
-  }
-  refreshList();
+  const ok = results.filter(r => r.ok);
+  for (const r of results) if (!r.ok) toast(`${r.file}: ${r.error}`, 6000);
+  // 하나면 바로 편집 화면으로, 여럿이면 책장에 두고 모두 번역한다
+  if (ok.length === 1) { state.tab = 'booklet'; await openProject(ok[0].project.id); }
+  for (const r of ok) await startTranslate(r.project.id);
+  if (!state.current) refreshList();
 }
 $('#importBtn').addEventListener('click', () => doImport());
-const side = $('.side');
-side.addEventListener('dragover', (e) => { e.preventDefault(); side.classList.add('drag'); });
-side.addEventListener('dragleave', () => side.classList.remove('drag'));
-side.addEventListener('drop', async (e) => { e.preventDefault(); side.classList.remove('drag'); for (const f of e.dataTransfer.files) await doImport(f); });
+const lib = $('#library');
+lib.addEventListener('dragover', (e) => { e.preventDefault(); lib.classList.add('drag'); });
+lib.addEventListener('dragleave', (e) => { if (!lib.contains(e.relatedTarget)) lib.classList.remove('drag'); });
+lib.addEventListener('drop', async (e) => { e.preventDefault(); lib.classList.remove('drag'); for (const f of e.dataTransfer.files) await doImport(f); });
 document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => e.preventDefault());
 
 // 올린 문서는 바로 번역을 시작한다. 로그인 전이면 로그인 창을 띄우고, 로그인하면 이어서 시작한다
 async function startTranslate(id) {
-  if (!state.auth.loggedIn) { pendingTranslate = id; toast('번역하려면 월코 포탈 계정으로 로그인해 주세요.'); openLogin(); return; }
+  if (!state.auth.loggedIn) { if (!pendingTranslate.includes(id)) pendingTranslate.push(id); toast('번역하려면 월코 포탈 계정으로 로그인해 주세요.'); if (!$('#loginDlg').open) openLogin(); return; }
   state.progress[id] = { state: 'running', done: 0, batches: 0 };
   if (state.current && state.current.id === id) renderProgress();
   toast('번역을 시작했어요. 끝나면 책자로 바로 보여 드릴게요.', 5000);
@@ -309,6 +369,7 @@ $('#translateBtn').addEventListener('click', async () => {
   await startTranslate(p.id);
 });
 let previewTimer = null;
+let listTimer = null;
 sb.translate.onProgress(async (d) => {
   state.progress[d.id] = d;
   if (state.current && state.current.id === d.id) {
@@ -333,7 +394,8 @@ sb.translate.onProgress(async (d) => {
   }
   if (d.state === 'finished') toast('번역이 끝났어요. 책자를 확인하고, 고칠 곳은 문단을 눌러 메모해 주세요.', 6000);
   if (d.state === 'error') { toast(d.message, 6000); if (/로그인/.test(d.message)) { state.auth.loggedIn = false; renderAuth(); } }
-  if (d.state !== 'running') refreshList();
+  // 책장이 보이면 표지 아래 진행 막대를 새로 그린다 (너무 잦지 않게)
+  if (!$('#library').hidden) { clearTimeout(listTimer); listTimer = setTimeout(refreshList, d.state === 'running' ? 1000 : 0); }
 });
 
 $('#pdfBtn').addEventListener('click', async () => {
@@ -346,8 +408,7 @@ $('#pdfBtn').addEventListener('click', async () => {
 $('#removeBtn').addEventListener('click', async () => {
   if (!confirm(`「${state.current.title}」 작업을 지울까요? 되돌릴 수 없어요.`)) return;
   await sb.projects.remove(state.current.id);
-  state.current = null; $('#project').hidden = true; $('#empty').hidden = false;
-  refreshList();
+  showLibrary();
 });
 
 // ── 로그인 ───────────────────────────────────────────────
@@ -367,7 +428,7 @@ $('#accountBtn').addEventListener('click', async () => {
 });
 // 엔터는 폼의 첫 제출 단추를 누른 것과 같아서, 닫기는 제출 단추가 아니게 두고 엔터가 로그인이 되게 한다
 $('#glossClose').addEventListener('click', () => $('#glossaryDlg').close());
-$('#loginCancel').addEventListener('click', () => { pendingTranslate = null; $('#loginDlg').close(); });
+$('#loginCancel').addEventListener('click', () => { pendingTranslate = []; $('#loginDlg').close(); });
 $('#loginSubmit').addEventListener('click', async (e) => {
   e.preventDefault();
   const f = $('#loginForm');
@@ -381,7 +442,9 @@ $('#loginSubmit').addEventListener('click', async (e) => {
   renderAuth();
   $('#loginDlg').close();
   toast('로그인했어요.');
-  if (pendingTranslate) { const id = pendingTranslate; pendingTranslate = null; await startTranslate(id); }
+  const ids = pendingTranslate; pendingTranslate = [];
+  for (const id of ids) await startTranslate(id);
+  if (ids.length && !state.current) refreshList();
 });
 
 // ── 용어집 ───────────────────────────────────────────────
@@ -426,10 +489,15 @@ $('#updateBtn').addEventListener('click', async () => {
   const btn = $('#updateBtn');
   updateBusy = true; btn.disabled = true; btn.textContent = '확인 중…';
   try {
-    const r = await sb.update.check();
+    let r = await sb.update.check();
+    // NAS 폴더를 아직 모르거나 찾지 못하면 한 번 골라 둔다
+    if ((r.state === 'unset' || r.state === 'offline') && confirm(r.state === 'unset' ? 'NAS 의 「월코 소스북 설치파일」 폴더를 한 번만 골라 주세요.\n(wolko › Media & Resources › Translations 안에 있어요)' : 'NAS 폴더를 찾지 못했어요. NAS 가 연결돼 있는지 확인하고, 폴더를 다시 골라 주세요.')) {
+      const f = await sb.update.pickFolder();
+      if (f.ok) r = await sb.update.check();
+    }
     if (r.state === 'latest') toast(`최신 버전이에요 (${r.current}).`);
-    else if (r.state === 'unset') toast('업데이트 서버 주소가 설정되지 않은 판이에요.');
-    else if (r.state === 'offline') toast('업데이트 서버에 연결하지 못했어요. 인터넷이나 NAS 상태를 확인해 주세요.', 5000);
+    else if (r.state === 'unset') toast('업데이트 폴더를 고르지 않았어요.');
+    else if (r.state === 'offline') toast('NAS 폴더를 열지 못했어요. NAS 연결을 확인해 주세요.', 5000);
     else if (r.state === 'error') toast('업데이트 정보를 읽지 못했어요.', 5000);
     else if (r.state === 'available' && confirm(`새 버전 ${r.version} 이(가) 있어요 (지금 ${r.current}). 받아서 설치할까요?\n받은 뒤 설치 창이 열리면 안내대로 진행해 주세요. 작업 내용은 그대로 남아요.`)) {
       btn.textContent = '받는 중…';
@@ -449,7 +517,6 @@ $('#updateBtn').addEventListener('click', async () => {
 })();
 
 // ── 책자 메모 (미리보기에서 찍어 남기고 Claude 가 고친 안을 반영) ─────────────
-const memo = { blockId: null, busy: new Set() };
 const PREVIEW_CSS = `[data-b]{cursor:pointer;position:relative;border-radius:2px;transition:background .15s}
 [data-b]:hover{background:rgba(0,79,104,.06)}
 [data-b].has-memo{background:rgba(255,206,84,.22)}
@@ -476,13 +543,7 @@ function decoratePreview() {
     doc.addEventListener('click', (e) => {
       const el = e.target.closest('[data-b]');
       if (!el) return;
-      memo.blockId = el.dataset.b;
-      const b = blockById(memo.blockId);
-      $('#memoTarget').textContent = b ? (b.ko || b.src) : '';
-      $('#memoText').value = '';
-      $('#memoCompose').hidden = false;
-      $('#memoText').focus();
-      decoratePreview();
+      selectBlock(el.dataset.b, 'preview');
     });
   }
 }
@@ -529,7 +590,7 @@ async function askClaude(blockId, commentId) {
   state.current = r.project;
   renderMemos();
 }
-$('#memoCancel').addEventListener('click', () => { $('#memoCompose').hidden = true; memo.blockId = null; decoratePreview(); });
+$('#memoCancel').addEventListener('click', () => { $('#memoCompose').hidden = true; memo.blockId = null; decoratePreview(); markSource(false); });
 async function saveMemo() {
   const note = $('#memoText').value.trim();
   if (!note) { toast('메모를 써 주세요.'); return null; }
@@ -561,7 +622,7 @@ $('#memoList').addEventListener('click', async (e) => {
   }
   // 카드를 누르면 미리보기에서 그 문단으로
   memo.blockId = blockId;
-  decoratePreview(); renderMemos();
+  decoratePreview(); renderMemos(); markSource(true);
   const el = $('#preview').contentDocument && $('#preview').contentDocument.querySelector(`[data-b="${CSS.escape(blockId)}"]`);
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });

@@ -17,7 +17,10 @@ function createStore(baseDir) {
       return fs.readdirSync(dir).filter(f => f.endsWith('.json')).map(f => {
         try {
           const p = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
-          return { id: p.id, title: p.titleKo || p.title, sourceName: p.sourceName, updatedAt: p.updatedAt, stage: p.stage };
+          let total = 0, translated = 0;
+          for (const s of p.sections || []) for (const b of s.blocks || []) { total++; if (b.status === 'translated' || b.status === 'approved') translated++; }
+          const bk = p.booklet || {};
+          return { id: p.id, title: p.titleKo || p.title, sourceName: p.sourceName, updatedAt: p.updatedAt, stage: p.stage, theme: bk.theme || 'wave', series: bk.series || '', bookTitle: bk.title || '', total, translated };
         } catch { return null; }
       }).filter(Boolean).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
     },

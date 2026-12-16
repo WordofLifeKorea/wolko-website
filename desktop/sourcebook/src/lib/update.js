@@ -86,4 +86,47 @@ function createUpdater({ baseUrl, currentVersion, platform, downloadsDir, fetchI
   return { check, download };
 }
 
-module.exports = { parseLatestYml, isNewer, pickInstaller, readUpdateUrl, createUpdater };
+// NAS 폴더에서 찾기: <폴더>/<버전>/ 안의 설치 파일(맥 .dmg, 윈도우 .exe). latest*.yml 이 같이 있으면 sha512 도 확인한다
+const VERSION_DIR = /^\d+\.\d+\.\d+$/;
+function createFolderUpdater({ dir, currentVersion, platform, downloadsDir }) {
+  const ext = platform === 'darwin' ? '.dmg' : '.exe';
+  const ymlName = platform === 'darwin' ? 'latest-mac.yml' : 'latest.yml';
+  async function check() {
+    if (!dir) return { state: 'unset' };
+    let names;
+    try { names = fs.readdirSync(dir); } catch { return { state: 'offline' }; }
+    const versions = names.filter(n => VERSION_DIR.test(n)).sort((a, b) => (isNewer(a, b) ? -1 : isNewer(b, a) ? 1 : 0));
+    for (const v of versions) {
+      if (!isNewer(v, currentVersion)) return { state: 'latest', version: currentVersion };
+      const vdir = path.join(dir, v);
+      let files = [];
+      try { files = fs.readdirSync(vdir); } catch { continue; }
+      const name = files.find(f => f.toLowerCase().endsWith(ext) && !f.startsWith('.'));
+      if (!name) continue; // 이 운영체제용 파일이 아직 없는 버전은 건너뛴다
+      let sha512 = '';
+      try { const info = parseLatestYml(fs.readFileSync(path.join(vdir, ymlName), 'utf8')); const f = info.files.find(x => x.url === name); if (f) sha512 = f.sha512 || ''; } catch { /* 없어도 된다 */ }
+      return { state: 'available', version: v, file: { url: name, path: path.join(vdir, name), sha512 } };
+    }
+    return { state: 'latest', version: currentVersion };
+  }
+  async function download(file, onProgress) {
+    const target = path.join(downloadsDir, path.basename(file.path));
+    const tmp = `${target}.part`;
+    const total = fs.statSync(file.path).size;
+    const hash = crypto.createHash('sha512');
+    let got = 0;
+    await new Promise((resolve, reject) => {
+      const src = fs.createReadStream(file.path);
+      const out = fs.createWriteStream(tmp);
+      src.on('data', (c) => { hash.update(c); got += c.length; if (onProgress && total) onProgress(Math.round((got / total) * 100)); });
+      src.on('error', reject); out.on('error', reject); out.on('finish', resolve);
+      src.pipe(out);
+    }).catch((e) => { fs.rmSync(tmp, { force: true }); throw new Error(`NAS 에서 복사하지 못했어요: ${e.message}`); });
+    if (file.sha512 && hash.digest('base64') !== file.sha512) { fs.rmSync(tmp, { force: true }); throw new Error('복사한 파일이 손상됐어요. 다시 시도해 주세요.'); }
+    fs.renameSync(tmp, target);
+    return target;
+  }
+  return { check, download };
+}
+
+module.exports = { parseLatestYml, isNewer, pickInstaller, readUpdateUrl, createUpdater, createFolderUpdater };
