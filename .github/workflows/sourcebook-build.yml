@@ -115,7 +115,7 @@ jobs:
           if ($lines.Count -lt 2) { Write-Output "::error::업데이트 뒤 앱이 다시 켜지지 않음 (launch.log $($lines.Count)줄, 처음 pid $($first.Id), 지금 떠 있는 앱 $($running.Count)개)"; exit 1 }
           if (-not $running) { Write-Output "::error::다시 켜진 앱이 곧바로 꺼짐"; exit 1 }
           if ($running.Id -contains $first.Id) { Write-Output "::error::처음 앱이 꺼지지 않음"; exit 1 }
-          Write-Output "업데이트 뒤 다시 켜짐: 처음 pid $($first.Id) → 지금 $($running.Id -join ',')"
+          Write-Output "::notice::윈도우 업데이트 뒤 다시 켜짐: 처음 pid $($first.Id) → 지금 $($running.Id -join ',')"
           $running | Stop-Process -Force
       - name: 맥 설치·업데이트·다시 열기 시험
         if: runner.os == 'macOS'
@@ -147,7 +147,7 @@ jobs:
           [ "$before" != "$after" ] || fail "앱이 새것으로 바뀌지 않음"
           [ -n "$pids" ] || fail "다시 켜진 앱이 곧바로 꺼짐"
           [ -e "$work/Applications/.wolko-sourcebook-update.app" ] && fail "임시 앱이 남음"
-          echo "업데이트 뒤 다시 켜짐: 처음 pid $first → 지금 $pids"
+          echo "::notice::맥 업데이트 뒤 다시 켜짐: 처음 pid $first → 지금 $pids"
           pkill -f "Wolko Sourcebook" || true
       - uses: actions/upload-artifact@v4
         with:
