@@ -73,12 +73,14 @@ jobs:
           npx --yes @electron/fuses read --app "$app" > ../fuses.log 2>&1 || true
           echo "::notice::fuses: $(tr '\n' '|' < ../fuses.log | cut -c1-1500)"
           rm -rf ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null || true
+          ls "$app/Contents/Frameworks" | tr '\n' '|' | sed 's/^/::notice::Frameworks: /'; echo
+          echo "::notice::실행 파일: $(ls "$app/Contents/MacOS" | tr '\n' '|') / plist: $(defaults read "$PWD/$app/Contents/Info" CFBundleExecutable)"
           ud=$(mktemp -d)
           ELECTRON_ENABLE_LOGGING=1 SOURCEBOOK_USER_DATA="$ud" "$bin" --enable-logging > ../run.log 2>&1 &
           pid=$!
           sleep 15
           if kill -0 $pid 2>/dev/null; then echo "15초 동안 잘 떠 있음"; kill $pid; exit 0; fi
-          wait $pid; code=$?
+          code=0; wait $pid || code=$?
           echo "::error::앱이 곧바로 꺼짐 (종료 코드 $code). 출력: $(tail -n 30 ../run.log | tr '\n' '|' | cut -c1-3000)"
           sleep 5
           for f in ~/Library/Logs/DiagnosticReports/*.ips; do

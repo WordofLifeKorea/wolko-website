@@ -126,3 +126,20 @@ test('glossary merge keeps terms another person added meanwhile', () => {
   const out = mergeGlossary(current, base, mine).map(g => `${g.en}=${g.ko}`).sort();
   assert.deepEqual(out, ['faith=믿음', 'grace=은총', 'youth rally=청소년 집회']);
 });
+
+test('buildUserMessage: 책 전체 지시와 다듬기(current) 모드', async () => {
+  const { buildUserMessage } = await import('../functions/lib/sourcebookPrompt.js');
+  const plain = buildUserMessage({ segments: [{ id: 'a', type: 'paragraph', text: 'Hi' }] });
+  assert.ok(!plain.includes('편집자가 이 책 전체'));
+  assert.ok(plain.includes('"text":"Hi"'));
+  const rev = buildUserMessage({ instruction: '해요체로', segments: [{ id: 'a', type: 'paragraph', text: 'Hi', current: '안녕하십니까' }] });
+  assert.ok(rev.includes('해요체로'));
+  assert.ok(rev.includes('"source":"Hi"') && rev.includes('"current":"안녕하십니까"'));
+});
+
+test('validateSegments: current 도 길이에 셈하고 문자열이어야 한다', async () => {
+  const { validateSegments } = await import('../functions/api/sourcebook/translate.js');
+  assert.equal(validateSegments([{ id: 'a', text: 'x', current: 3 }]), '문단 형식이 올바르지 않아요.');
+  assert.ok(validateSegments([{ id: 'a', text: 'x', current: 'y'.repeat(40001) }]));
+  assert.equal(validateSegments([{ id: 'a', text: 'x', current: 'y' }]), null);
+});

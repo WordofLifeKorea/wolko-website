@@ -1,7 +1,7 @@
 {
   "name": "wolko-sourcebook",
-  "productName": "월코 소스북",
-  "version": "0.1.2",
+  "productName": "Wolko Sourcebook",
+  "version": "0.1.4",
   "description": "영어 사역 모듈을 한국어 책자로 번역·편집하는 월코 미디어/소스 팀 프로그램",
   "author": "Word of Life Korea",
   "main": "src/main.js",
@@ -26,7 +26,7 @@
   },
   "build": {
     "appId": "org.wolko.sourcebook",
-    "productName": "월코 소스북",
+    "productName": "Wolko Sourcebook",
     "artifactName": "wolko-sourcebook-${version}-${os}-${arch}.${ext}",
     "directories": {
       "output": "dist",
@@ -83,7 +83,11 @@
       "category": "public.app-category.productivity",
       "hardenedRuntime": false,
       "identity": "-",
-      "x64ArchFiles": "Contents/Resources/app.asar.unpacked/node_modules/@napi-rs/canvas-darwin-*/**"
+      "x64ArchFiles": "Contents/Resources/app.asar.unpacked/node_modules/@napi-rs/canvas-darwin-*/**",
+      "extendInfo": {
+        "CFBundleDisplayName": "월코 소스북",
+        "LSHasLocalizedDisplayName": true
+      }
     }
   },
   "engines": {
