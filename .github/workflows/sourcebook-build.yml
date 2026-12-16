@@ -72,3 +72,29 @@ jobs:
             desktop/sourcebook/dist/*.blockmap
             desktop/sourcebook/dist/latest*.yml
           if-no-files-found: error
+
+  # 두 설치 파일을 비공개 초안(draft) 릴리스 하나에 모아 둔다. 초안이라 태그도 공개 페이지도 생기지 않고,
+  # 저장소 권한이 있는 사람과 NAS 로 옮기는 작업만 받을 수 있다.
+  draft-release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: 초안 릴리스에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          ls -la out
+          ver=$(grep -m1 '^version:' out/latest.yml | awk '{print $2}')
+          tag="sourcebook-v$ver"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --draft --target "${{ github.sha }}" --title "월코 소스북 $ver" --notes "Windows: .exe / Mac: .dmg (Intel·Apple 칩 공용)"
+          fi
+          gh release upload "$tag" out/* --clobber
