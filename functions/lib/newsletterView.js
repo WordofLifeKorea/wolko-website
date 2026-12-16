@@ -123,7 +123,7 @@ export function renderIssue(issue, person, list = [], want = '') {
   const support = person?.support && /^https?:\/\//.test(person.support) ? person.support : '';
   const html = `<article class="nlv${bi ? ' nlv-bi' : ''}"><div class="nlv-shell">${head}
   ${body}
-  <div class="nlv-cta"><a class="nlv-btn" href="/team/${esc(slug)}/">${both('소개 페이지 보기', 'About this missionary')}</a>${support ? `<a class="nlv-btn nlv-btn-primary" href="${esc(support)}" target="_blank" rel="noopener">${both('후원하기', 'Support')}</a>` : ''}</div>
+  <div class="nlv-cta"><a class="nlv-btn nlv-cta-about" href="/team/${esc(slug)}/">${both('소개 페이지 보기', 'About this missionary')}</a>${support ? `<a class="nlv-btn nlv-btn-primary" href="${esc(support)}" target="_blank" rel="noopener">${both('후원하기', 'Support')}</a>` : ''}</div>
   ${others(list, issue.id, slug)}
 </div></article>`;
   // 링크 미리보기(제목 · 설명)는 공유 링크의 언어(?lang)를 따른다. 없으면 원문
@@ -147,7 +147,7 @@ export function renderArchive(slug, person, list = []) {
   <nav class="nlv-crumb" aria-label="Breadcrumb"><a href="/team/${esc(slug)}/">${nameBoth(person, slug)}</a><span aria-hidden="true">/</span><span>${both('뉴스레터', 'Newsletters')}</span></nav>
   <h1>${person ? both(`${person.ko || person.en}의 뉴스레터`, `Newsletters from ${person.en || person.ko}`) : esc(slug)}</h1>
   ${items.length ? `<ul class="nlv-list nlv-list-all">${items.map(x => listItem(x, slug)).join('')}</ul>` : `<p class="nlv-note">${both('아직 올린 뉴스레터가 없어요.', 'No newsletters yet.')}</p>`}
-  <div class="nlv-cta"><a class="nlv-btn" href="/team/${esc(slug)}/">${both('소개 페이지 보기', 'About this missionary')}</a></div>
+  <div class="nlv-cta"><a class="nlv-btn nlv-cta-about" href="/team/${esc(slug)}/">${both('소개 페이지 보기', 'About this missionary')}</a></div>
 </div></article>`;
   return { html, title: `${who}의 뉴스레터 | 월코`, description: `${who}의 지난 뉴스레터`, image: items.find(x => local(x.cover))?.cover || person?.photo || '' };
 }

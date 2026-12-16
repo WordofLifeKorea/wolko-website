@@ -207,6 +207,10 @@ test('공개 목록은 변환 중인 호를 빼고, 지우면 목록과 웹뷰�
   const arch = await View.onRequestGet({ env, request: new Request('https://wolko.org/newsletter/aiden/'), params: { path: ['aiden'] } });
   assert.equal(arch.status, 200);
   assert.equal((await View.onRequestGet({ env, request: new Request('https://wolko.org/newsletter/../x'), params: { path: ['..', 'x'] } })).status, 404);
+  // 소개 페이지의 뉴스레터 창(모달) 안에서 열 때(?embed=1)는 html 에 nlv-embed 표시를 단다 — 사이트 머리 · 바닥을 숨긴다
+  const emb = await (await View.onRequestGet({ env, request: new Request('https://wolko.org/newsletter/aiden/?embed=1'), params: { path: ['aiden'] } })).text();
+  assert.match(emb, /<html lang="ko" class="nlv-embed">/);
+  assert.doesNotMatch(await arch.text(), /nlv-embed/);
 });
 
 test('오래 변환 중으로 남은 호는 실패로 본다', () => {
@@ -595,7 +599,34 @@ test('내 페이지: 마스터용 예전 뉴스레터 정리는 예전 PDF 를 i
 test('소개 페이지: 예전 PDF 단추는 웹뷰 주소 확인을 기다렸다가, 웹뷰가 있으면 그리로 가고 없을 때만 PDF 창을 연다', () => {
   const page = readFileSync(new URL('../src/pages/team/[slug].astro', import.meta.url), 'utf8');
   assert.match(page, /window\.__wolkoNewsletter = fetch\('\/api\/newsletter\/profile\?slug='/);
-  assert.match(page, /var pending = window\.__wolkoNewsletter;[\s\S]*?Promise\.race\(\[pending, late\]\)[\s\S]*?if \(d && d\.enabled && d\.url\) location\.href = d\.url; else openModal\(\);/);
+  assert.match(page, /var pending = window\.__wolkoNewsletter;[\s\S]*?Promise\.race\(\[pending, late\]\)[\s\S]*?if \(!\(d && d\.enabled && d\.url\)\) return openModal\(\);[\s\S]*?if \(m && m\.canOpen\(d\.url\)\) m\.open\(d\.url\); else location\.href = d\.url;/);
   assert.match(page, /if \(openBtn\.tagName !== 'BUTTON'\) return;/);
   assert.ok(page.indexOf('window.__wolkoNewsletter = fetch') < page.indexOf('var pending = window.__wolkoNewsletter'), '확인 요청이 PDF 창 스크립트보다 먼저 시작된다');
+});
+
+test('소개 페이지: 최근 뉴스레터 단추 · 지난 뉴스레터 카드는 웹뷰를 뉴스레터 창(모달) 안에 연다', async () => {
+  const page = readFileSync(new URL('../src/pages/team/[slug].astro', import.meta.url), 'utf8');
+  assert.match(page, /window\.wolkoNewsletterModal = \{ canOpen: canOpen, open: open, close: close, plainClick: plainClick \};/);
+  assert.match(page, /u\.searchParams\.set\('embed', '1'\)/);
+  assert.match(page, /role', 'dialog'\); box\.setAttribute\('aria-modal', 'true'\)/);
+  assert.match(page, /data-wl-close/, '뒤로가기로 닫을 때 쓸 닫기 단추');
+  assert.match(page, /e\.target\.closest\('a\.tnl-item, a\.tnl-all'\)/);
+  assert.match(page, /if \(!m \|\| !m\.plainClick\(e\) \|\| !m\.canOpen\(d\.url\)\) return;/);
+  assert.ok(page.indexOf('window.wolkoNewsletterModal =') < page.indexOf("e.target.closest('a.tnl-item, a.tnl-all')"), '창 스크립트가 먼저 정의된다');
+  // canOpen: 이 사이트의 뉴스레터 웹뷰 · 목록만 (밖 링크 · 원본 파일은 아님)
+  const src = page.match(/function canOpen\(url\) \{[\s\S]*?\n  \}/)[0];
+  const canOpen = new Function('location', src + '; return canOpen;')({ href: 'https://wolko.org/team/chae/', origin: 'https://wolko.org' });
+  assert.equal(canOpen('/newsletter/chae/20261211-fnia'), true);
+  assert.equal(canOpen('/newsletter/chae/'), true);
+  assert.equal(canOpen('https://us1.campaign-archive.com/?u=1'), false);
+  assert.equal(canOpen('/newsletter-files/chae/x/original.pdf'), false);
+  assert.equal(canOpen('//evil.example/newsletter/a/'), false);
+  // 웹뷰 쪽: embed 일 때 css 가 사이트 머리 · 바닥을 숨기고, 스크립트는 다른 호를 기록 없이(location.replace) 바꾼다
+  const css = readFileSync(new URL('../public/newsletter-view.css', import.meta.url), 'utf8');
+  assert.match(css, /\.nlv-embed #mainNav[^{]*\.nlv-embed \.footer \{ display: none !important; \}/);
+  const js = readFileSync(new URL('../public/newsletter-view.js', import.meta.url), 'utf8');
+  assert.match(js, /u\.searchParams\.set\('embed', '1'\); location\.replace\(u\.href\)/);
+  const shell = readFileSync(new URL('../src/pages/newsletter-view.astro', import.meta.url), 'utf8');
+  assert.match(shell, /newsletter-view\.css\?v=5/);
+  assert.match(shell, /newsletter-view\.js\?v=7/);
 });

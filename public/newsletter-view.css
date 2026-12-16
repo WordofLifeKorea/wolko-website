@@ -110,3 +110,10 @@
 .nlv-bi .nlv-v-en { display: none; }
 .lang-en .nlv-bi .nlv-v-en { display: block; }
 .lang-en .nlv-bi .nlv-v-ko { display: none; }
+
+/* 소개 페이지의 뉴스레터 창(모달) 안 — ?embed=1. 사이트 머리 · 메뉴 · 바닥 없이 뉴스레터만 보인다 */
+.nlv-embed .skip-link, .nlv-embed #mainNav, .nlv-embed #mobileMenu, .nlv-embed #menuBackdrop, .nlv-embed .footer { display: none !important; }
+.nlv-embed .nlv { padding-top: 40px; }
+.nlv-embed .nlv-cta-about { display: none; }
+.nlv-embed .nlv-cta:not(:has(.nlv-btn-primary)) { display: none; }
+@media (max-width: 600px) { .nlv-embed .nlv { padding-top: 28px; } }

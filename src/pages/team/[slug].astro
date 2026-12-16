@@ -768,7 +768,90 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
 .tnl-title { font-size: 16px; font-weight: 700; line-height: 1.45; color: #0b2430; word-break: keep-all; overflow-wrap: anywhere; }
 .tnl-all { display: inline-flex; align-items: center; min-height: 42px; margin-top: 20px; padding: 0 18px; border: 1px solid #b8c7ce; border-radius: var(--ws-radius-sm, 8px); background: #fff; color: #0b2430; font-size: 14.5px; font-weight: 600; text-decoration: none; }
 .tnl-all:hover { border-color: #004f68; color: #004f68; background: #f3f7f9; }
+/* 뉴스레터 창(모달) — '최근 뉴스레터' 단추 · 지난 뉴스레터 카드를 누르면 웹뷰를 이 창 안에(iframe) 띄운다. 창 안에서 지난 호 · 목록으로 옮겨 다닌다 */
+.tnl-modal { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(11, 36, 48, .72); backdrop-filter: blur(4px); overscroll-behavior: contain; }
+.tnl-modal[hidden] { display: none; }
+.tnl-modal-card { display: flex; flex-direction: column; width: min(880px, 100%); height: min(92vh, 1100px); background: #fff; border-radius: var(--ws-radius-sm, 8px); overflow: hidden; box-shadow: 0 24px 64px rgba(0, 0, 0, .28); }
+.tnl-modal-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 20px; border-bottom: 1px solid #e3e9ec; background: #fff; }
+.tnl-modal-label { font-size: 14px; font-weight: 700; color: #0b2430; }
+.tnl-modal-actions { display: flex; align-items: center; gap: 8px; }
+.tnl-modal-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid #d6dee2; border-radius: var(--ws-radius-sm, 8px); background: #fff; color: #0b2430; font: inherit; font-size: 13.5px; font-weight: 600; line-height: 1; text-decoration: none; cursor: pointer; }
+.tnl-modal-btn:hover { border-color: #004f68; color: #004f68; background: #f3f7f9; }
+.tnl-modal-btn:focus-visible { outline: 2px solid #004f68; outline-offset: 2px; }
+.tnl-modal-btn svg { width: 15px; height: 15px; flex: none; }
+.tnl-modal-frame { flex: 1 1 auto; display: block; width: 100%; min-height: 0; border: 0; background: #fff; }
+@media (max-width: 600px) {
+  .tnl-modal { padding: 0; }
+  .tnl-modal-card { width: 100%; height: 100%; border-radius: 0; }
+  .tnl-modal-bar { padding: 8px 10px 8px 16px; }
+}
 </style>
+
+<script is:inline>
+// 뉴스레터 창(모달) — 이 사이트의 뉴스레터 웹뷰(/newsletter/…)를 페이지를 떠나지 않고 창 안에서 보여 준다.
+// 웹뷰는 ?embed=1 로 불러 사이트 머리 · 바닥 없이 나온다(functions/newsletter/[[path]].js · newsletter-view.css).
+// 창 안에서 다른 호 · 목록으로 옮겨도 기록이 쌓이지 않아(newsletter-view.js 가 location.replace), 뒤로가기는 창을 닫는다(wolko-back-close.js).
+// 언어는 사이트 언어(localStorage wolko-lang)를 창 안의 웹뷰도 같이 쓴다.
+(function () {
+  var box, card, frame, newTab, closeBtn, lastFocus = null;
+  var en = function () { return document.documentElement.classList.contains('lang-en'); };
+  function canOpen(url) {
+    try { var u = new URL(url, location.href); return u.origin === location.origin && /^\/newsletter\/[a-z0-9-]+\//.test(u.pathname); } catch (e) { return false; }
+  }
+  function build() {
+    if (box) return;
+    box = document.createElement('div');
+    box.className = 'tnl-modal'; box.hidden = true;
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'tnlModalLabel');
+    box.innerHTML = '<div class="tnl-modal-card"><div class="tnl-modal-bar">'
+      + '<span class="tnl-modal-label" id="tnlModalLabel"><span class="wl-ko">뉴스레터</span><span class="wl-en">Newsletter</span></span>'
+      + '<div class="tnl-modal-actions">'
+      + '<a class="tnl-modal-btn" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span class="wl-ko">새 창</span><span class="wl-en">New tab</span></a>'
+      + '<button type="button" class="tnl-modal-btn" data-wl-close><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span class="wl-ko">닫기</span><span class="wl-en">Close</span></button>'
+      + '</div></div></div>';
+    card = box.firstChild; newTab = box.querySelector('a.tnl-modal-btn'); closeBtn = box.querySelector('[data-wl-close]');
+    closeBtn.addEventListener('click', close);
+    box.addEventListener('click', function (e) { if (e.target === box) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !box.hidden) close(); });
+    document.body.appendChild(box);
+  }
+  // '새 창' 단추는 창 안에서 지금 보는 호를 가리킨다(embed 표시는 뺀다)
+  function plain(loc) {
+    var q = new URLSearchParams(loc.search); q.delete('embed');
+    var s = q.toString(); return loc.pathname + (s ? '?' + s : '');
+  }
+  function open(url) {
+    if (!canOpen(url)) { location.href = url; return; }
+    build();
+    var u = new URL(url, location.href);
+    newTab.href = plain(u);
+    u.searchParams.set('embed', '1');
+    // 열 때마다 새 iframe — 있던 iframe 의 주소를 바꾸면 브라우저 기록이 한 칸 쌓여 뒤로가기가 창을 바로 닫지 못한다
+    if (frame) frame.remove();
+    frame = document.createElement('iframe');
+    frame.className = 'tnl-modal-frame';
+    frame.title = en() ? 'Newsletter' : '뉴스레터';
+    frame.setAttribute('allow', 'web-share; clipboard-write');
+    frame.src = u.pathname + u.search;
+    frame.addEventListener('load', function () { try { newTab.href = plain(frame.contentWindow.location); } catch (e) {} });
+    card.appendChild(frame);
+    if (box.hidden) lastFocus = document.activeElement;
+    box.hidden = false;
+    closeBtn.focus();
+  }
+  function close() {
+    if (!box || box.hidden) return;
+    box.hidden = true;
+    if (frame) { frame.remove(); frame = null; }
+    var back = lastFocus && lastFocus.isConnected ? lastFocus : document.getElementById('openReportBtn');
+    lastFocus = null;
+    if (back && back.focus) back.focus();
+  }
+  // 새 탭 · 가운데 클릭 · 수정 키를 누른 클릭은 브라우저에 맡긴다
+  function plainClick(e) { return !(e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey); }
+  window.wolkoNewsletterModal = { canOpen: canOpen, open: open, close: close, plainClick: plainClick };
+})();
+</script>
 
 <script is:inline>
 // 지난 뉴스레터 — 포탈에서 올린 호가 있으면 최근 6개를 보여 준다(웹뷰 주소로 간다)
@@ -796,6 +879,13 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
     }).join('');
     sec.hidden = false;
   }).catch(function () {});
+  // 카드 · '모두 보기'는 페이지를 떠나지 않고 뉴스레터 창(모달)으로 연다
+  sec.addEventListener('click', function (e) {
+    var m = window.wolkoNewsletterModal, a = e.target.closest && e.target.closest('a.tnl-item, a.tnl-all');
+    if (!a || !m || !m.plainClick(e) || !m.canOpen(a.getAttribute('href'))) return;
+    e.preventDefault();
+    m.open(a.getAttribute('href'));
+  });
 })();
 </script>
 
@@ -815,6 +905,13 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
     if (sample) for (var i = 0; i < sample.attributes.length; i++) if (sample.attributes[i].name.indexOf('data-astro-cid') === 0) cids.push(sample.attributes[i].name);
     a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg><span class="wl-ko">최근 뉴스레터</span><span class="wl-en">Newsletter</span>';
     [a].concat([].slice.call(a.querySelectorAll('*'))).forEach(function (el) { cids.forEach(function (n) { el.setAttribute(n, ''); }); });
+    // 이 사이트의 웹뷰면 눌렀을 때 뉴스레터 창(모달)으로 연다 (새 탭 · 가운데 클릭은 그대로 새 탭)
+    a.addEventListener('click', function (e) {
+      var m = window.wolkoNewsletterModal;
+      if (!m || !m.plainClick(e) || !m.canOpen(d.url)) return;
+      e.preventDefault();
+      m.open(d.url);
+    });
     if (old) old.replaceWith(a);
     else { var anchor = document.querySelector('a.mp-btn-primary.wl-en'); if (anchor && anchor.parentNode) anchor.parentNode.appendChild(a); }
   }).catch(function () {});
@@ -1105,7 +1202,7 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
         document.body.style.overflow = 'hidden';
         loadPDF();
       }
-      // 포탈에서 올린 뉴스레터 웹뷰가 있으면(위 스크립트가 묻는 중일 수 있다) 그 웹뷰로, 없으면 이 PDF 창을 연다
+      // 포탈에서 올린 뉴스레터 웹뷰가 있으면(위 스크립트가 묻는 중일 수 있다) 그 웹뷰를 뉴스레터 창으로, 없으면 이 PDF 창을 연다
       // 답을 기다리는 동안 여러 번 눌러도 한 번만, 3초 안에 답이 없으면 PDF 창을 연다
       var waiting = false;
       openBtn.addEventListener('click', function() {
@@ -1116,7 +1213,9 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
         var late = new Promise(function (res) { setTimeout(function () { res(null); }, 3000); });
         Promise.race([pending, late]).then(function (d) {
           waiting = false;
-          if (d && d.enabled && d.url) location.href = d.url; else openModal();
+          if (!(d && d.enabled && d.url)) return openModal();
+          var m = window.wolkoNewsletterModal;
+          if (m && m.canOpen(d.url)) m.open(d.url); else location.href = d.url;
         });
       });
       // 닫기
