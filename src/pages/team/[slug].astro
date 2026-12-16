@@ -804,7 +804,9 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
 (function () {
   var slug = document.querySelector('[data-team-slug]') && document.querySelector('[data-team-slug]').dataset.teamSlug;
   if (!slug) return;
-  fetch('/api/newsletter/profile?slug=' + encodeURIComponent(slug)).then(function (r) { return r.json(); }).then(function (d) {
+  // 아래 PDF 보기(사역보고 창)도 이 답을 기다렸다가, 웹뷰가 있으면 그쪽으로 간다 — 답이 오기 전에 눌러도 예전 PDF 가 뜨지 않게
+  window.__wolkoNewsletter = fetch('/api/newsletter/profile?slug=' + encodeURIComponent(slug)).then(function (r) { return r.json(); }).catch(function () { return null; });
+  window.__wolkoNewsletter.then(function (d) {
     if (!d || !d.enabled || !d.url) return;
     var old = document.getElementById('openReportBtn'), a = document.createElement('a');
     a.href = d.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.id = 'openReportBtn'; a.className = 'mp-btn mp-btn-secondary';
@@ -1096,10 +1098,18 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
       }
 
       // 열기
-      openBtn.addEventListener('click', function() {
+      function openModal() {
         modal.style.display = 'flex';
         document.body.style.overflow = 'hidden';
         loadPDF();
+      }
+      // 포탈에서 올린 뉴스레터 웹뷰가 있으면(위 스크립트가 묻는 중일 수 있다) 그 웹뷰로, 없으면 이 PDF 창을 연다
+      openBtn.addEventListener('click', function() {
+        var pending = window.__wolkoNewsletter;
+        if (!pending) return openModal();
+        pending.then(function (d) {
+          if (d && d.enabled && d.url) location.href = d.url; else openModal();
+        });
       });
       // 닫기
       function closeModal() {

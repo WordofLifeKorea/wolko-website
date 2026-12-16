@@ -591,3 +591,10 @@ test('내 페이지: 마스터용 예전 뉴스레터 정리는 예전 PDF 를 i
   assert.match(page, /convertIssue\(x\.id, 'translate', q\)/);
   assert.match(page, /data-act="backfill"/);
 });
+
+test('소개 페이지: 예전 PDF 단추는 웹뷰 주소 확인을 기다렸다가, 웹뷰가 있으면 그리로 가고 없을 때만 PDF 창을 연다', () => {
+  const page = readFileSync(new URL('../src/pages/team/[slug].astro', import.meta.url), 'utf8');
+  assert.match(page, /window\.__wolkoNewsletter = fetch\('\/api\/newsletter\/profile\?slug='/);
+  assert.match(page, /var pending = window\.__wolkoNewsletter;[\s\S]*?if \(d && d\.enabled && d\.url\) location\.href = d\.url; else openModal\(\);/);
+  assert.ok(page.indexOf('window.__wolkoNewsletter = fetch') < page.indexOf('var pending = window.__wolkoNewsletter'), '확인 요청이 PDF 창 스크립트보다 먼저 시작된다');
+});
