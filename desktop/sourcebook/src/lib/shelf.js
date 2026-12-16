@@ -7,7 +7,9 @@
  * 서버가 돌려준 지금 판에 같은 fn 을 다시 얹어 보낸다. 그래서 fn 은 여러 번 불려도 되게(받은 책만 바꾸게) 써야 한다.
  * 이 컴퓨터 안에서는 한 책의 저장을 차례로 줄 세워, 번역 저장과 화면 고침이 서로 부딪치지 않게 한다.
  *
- * 마지막으로 받은 판은 사용자 폴더 shelf-cache 에도 적어 둔다 — 인터넷이 끊기면 그것을 읽기만 할 수 있게 보여 준다.
+ * 마지막으로 받은 판은 사용자 폴더 shelf-cache 에도 적어 둔다 — 인터넷이 끊기면 그것을 보여 준다.
+ * 끊긴 동안 고친 것(update 에 { op, payload } 를 함께 준 고침)은 그 판에 얹어 보여 주고, 보낼 목록(_outbox.json)에 적어 두었다가
+ * 연결되면 적은 차례대로 보낸다 — 프로그램을 껐다 켜도 남는다. 보낼 때는 mutations[op](payload) 로 고침을 다시 만들어 지금 판에 얹는다.
  * 큰 파일(원본 문서, 책자 PDF)은 서버를 거쳐 NAS 에 올리고, 책의 files 목록에는 찾는 번호만 적는다.
  */
 const fs = require('fs');
@@ -24,7 +26,7 @@ function cleanProject(p) {
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const ID_RE = /^[a-z0-9-]{1,64}$/;
 
-function createShelf({ api, cacheDir, device, now = () => new Date().toISOString() }) {
+function createShelf({ api, cacheDir, device, mutations = {}, now = () => new Date().toISOString() }) {
   fs.mkdirSync(cacheDir, { recursive: true });
   const cache = new Map(); // id → { rev, project, updatedBy, updatedAt, run, viewers }
   const queues = new Map();
@@ -33,6 +35,14 @@ function createShelf({ api, cacheDir, device, now = () => new Date().toISOString
     return path.join(cacheDir, `${id}.json`);
   };
   const listFile = path.join(cacheDir, '_list.json');
+  const outboxFile = path.join(cacheDir, '_outbox.json');
+  /** 끊긴 동안 고친 것: [{ id, op, payload, at }] (적은 차례대로) */
+  let outbox = [];
+  try { outbox = JSON.parse(fs.readFileSync(outboxFile, 'utf8')).filter(x => x && ID_RE.test(String(x.id)) && mutations[x.op]); } catch { /* 없음 */ }
+  function saveOutbox() {
+    try { fs.writeFileSync(`${outboxFile}.tmp`, JSON.stringify(outbox)); fs.renameSync(`${outboxFile}.tmp`, outboxFile); } catch { /* */ }
+  }
+  const waiting = (id) => outbox.filter(x => x.id === id).length;
 
   function remember(id, entry) {
     cache.set(id, entry);
@@ -42,7 +52,7 @@ function createShelf({ api, cacheDir, device, now = () => new Date().toISOString
   function fromDisk(id) { try { return JSON.parse(fs.readFileSync(file(id), 'utf8')); } catch { return null; } }
   /** 화면에 돌려줄 책: 본문 + _meta(판 번호, 마지막 고친 사람, 번역 중인 컴퓨터, 보는 사람) */
   function view(e, offline = false) {
-    return Object.assign(clone(e.project), { _meta: { rev: e.rev, updatedBy: e.updatedBy || null, updatedAt: e.updatedAt || '', run: e.run || null, viewers: e.viewers || [], offline } });
+    return Object.assign(clone(e.project), { _meta: { rev: e.rev, updatedBy: e.updatedBy || null, updatedAt: e.updatedAt || '', run: e.run || null, viewers: e.viewers || [], offline, unsent: waiting(e.project.id) } });
   }
   /** 한 책의 저장을 차례로 */
   function queued(id, task) {
@@ -59,6 +69,49 @@ function createShelf({ api, cacheDir, device, now = () => new Date().toISOString
     const e = entryOf(r);
     remember(id, e);
     return e;
+  }
+
+  /** 판이 맞을 때까지 fn 을 얹어 저장 (최대 6번). 끊겼으면 status 0 오류 */
+  async function apply(id, fn) {
+    let e = cache.get(id) || fromDisk(id) || await fetchEntry(id);
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const p = clone(e.project);
+      if (fn(p) === false) return view(e);
+      const body = cleanProject(p);
+      body.updatedAt = now();
+      try {
+        const r = await api.putBook(id, e.rev, body);
+        e = { ...e, rev: r.rev, project: body, updatedAt: r.updatedAt, updatedBy: null };
+        remember(id, e);
+        return view(e);
+      } catch (err) {
+        if (err.status === 409 && err.body && err.body.project) { e = { ...e, rev: err.body.rev, project: err.body.project, updatedBy: err.body.updatedBy }; remember(id, e); continue; }
+        throw err;
+      }
+    }
+    throw new Error('여러 분이 동시에 이 책을 고치고 있어 저장하지 못했어요. 잠시 뒤 다시 해 주세요.');
+  }
+
+  /**
+   * 이 책의 보낼 목록을 차례로 보낸다. 끊겼거나 로그인이 풀렸으면 멈추고 남겨 둔다.
+   * 책이 지워졌거나 받아 주지 않는 고침은 버린다. @returns 보낸 수
+   */
+  async function drain(id) {
+    let sent = 0, fetched = false;
+    for (const item of outbox.filter(x => x.id === id)) {
+      try {
+        // 끊긴 동안 얹어 둔 판은 서버 판이 아니므로, 처음 하나를 보내기 전에 서버 것을 받아 그 위에 다시 얹는다
+        if (!fetched) { await fetchEntry(id); fetched = true; }
+        await apply(id, mutations[item.op](item.payload));
+        sent++;
+      } catch (err) {
+        if (err.status === 0 || err.status === 401) throw err;
+        // 받아 주지 않는 고침(지운 책 등)은 버린다
+      }
+      outbox = outbox.filter(x => x !== item);
+      saveOutbox();
+    }
+    return sent;
   }
 
   const shelf = {
@@ -98,6 +151,8 @@ function createShelf({ api, cacheDir, device, now = () => new Date().toISOString
 
     /** 다른 분이 고쳤는지 본다. 같으면 { same, run, viewers }, 바뀌었으면 { project } */
     async poll(id, rev) {
+      // 끊긴 동안 고친 것이 남아 있으면 먼저 보낸다 (안 그러면 서버 판이 내 고침을 가린다)
+      if (waiting(id)) { await queued(id, () => drain(id)); rev = 0; }
       const r = await api.getBook(id, rev);
       const e = cache.get(id);
       if (r.same) {
@@ -128,28 +183,40 @@ function createShelf({ api, cacheDir, device, now = () => new Date().toISOString
      * 고쳐서 저장. fn(project) 은 받은 책을 바꾸고, 저장할 것이 없으면 false 를 돌려준다.
      * 다른 분이 먼저 저장했으면 지금 판에 fn 을 다시 얹는다 (최대 6번)
      */
-    update(id, fn) {
+    update(id, fn, keep) {
       return queued(id, async () => {
-        let e = cache.get(id) || fromDisk(id) || await fetchEntry(id);
-        for (let attempt = 0; attempt < 6; attempt++) {
+        file(id);
+        try {
+          if (waiting(id)) await drain(id);
+          return await apply(id, fn);
+        } catch (err) {
+          if (err.status !== 0) throw err;
+          // 끊겼다: 되살릴 수 있는 고침이면 이 컴퓨터 판에 얹고, 연결되면 보내도록 적어 둔다
+          const e = cache.get(id) || fromDisk(id);
+          if (!keep || !mutations[keep.op] || !e) throw Object.assign(new Error('인터넷 연결이 없어 저장하지 못했어요. 연결되면 다시 해 주세요.'), { status: 0 });
           const p = clone(e.project);
-          if (fn(p) === false) return view(e);
-          const body = cleanProject(p);
-          body.updatedAt = now();
-          try {
-            const r = await api.putBook(id, e.rev, body);
-            e = { ...e, rev: r.rev, project: body, updatedAt: r.updatedAt, updatedBy: null };
-            remember(id, e);
-            return view(e);
-          } catch (err) {
-            if (err.status === 409 && err.body && err.body.project) { e = { ...e, rev: err.body.rev, project: err.body.project, updatedBy: err.body.updatedBy }; remember(id, e); continue; }
-            if (err.status === 0) throw Object.assign(new Error('인터넷 연결이 없어 저장하지 못했어요. 연결되면 다시 해 주세요.'), { status: 0 });
-            throw err;
-          }
+          if (fn(p) === false) return view(e, true);
+          outbox.push({ id, op: keep.op, payload: keep.payload, at: now() });
+          saveOutbox();
+          const next = { ...e, project: cleanProject(p) };
+          remember(id, next);
+          return view(next, true);
         }
-        throw new Error('여러 분이 동시에 이 책을 고치고 있어 저장하지 못했어요. 잠시 뒤 다시 해 주세요.');
       });
     },
+
+    /** 끊긴 동안 고친 것을 모두 보내 본다. @returns {{ sent, left, ids }} */
+    async flush() {
+      const ids = [...new Set(outbox.map(x => x.id))];
+      let sent = 0;
+      const done = [];
+      for (const id of ids) {
+        try { const n = await queued(id, () => drain(id)); sent += n; if (n) done.push(id); }
+        catch (err) { if (err.status === 0 || err.status === 401) break; }
+      }
+      return { sent, left: outbox.length, ids: done };
+    },
+    pending: () => outbox.length,
 
     async remove(id) { await api.deleteBook(id); forget(id); },
 

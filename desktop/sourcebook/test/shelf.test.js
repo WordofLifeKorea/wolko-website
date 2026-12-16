@@ -134,3 +134,88 @@ test('잘못된 id 는 캐시 파일 이름으로 쓰지 않는다', async () =>
   const shelf = createShelf({ api, cacheDir: tmp(), device: 'd1' });
   await assert.rejects(shelf.update('../../etc', () => {}), /잘못된 책 id/);
 });
+
+// 끊긴 동안 고친 것: 이 컴퓨터에 두었다가 연결되면 차례로 보낸다
+const setKo = ({ blockId, ko }) => (p) => { const b = p.sections[0].blocks.find(x => x.id === blockId); if (!b) return false; b.ko = ko; };
+const keepIfSame = ({ blockId, ko, base }) => (p) => {
+  const b = p.sections[0].blocks.find(x => x.id === blockId);
+  if (b.ko !== base) { p.sections[0].blocks.push({ id: `memo-${blockId}`, src: '', ko: `끊긴 동안 쓴 글: ${ko}`, status: 'pending' }); return; }
+  b.ko = ko;
+};
+
+test('끊긴 동안 고친 것은 이 컴퓨터 판에 보이고, 껐다 켜도 남았다가 연결되면 올라간다', async () => {
+  const api = fakeApi();
+  const dir = tmp();
+  const mutations = { set: setKo };
+  const shelf = createShelf({ api, cacheDir: dir, device: 'd1', mutations });
+  await shelf.create(book());
+  api.setOnline(false);
+  const payload = { blockId: 'b1', ko: '끊긴 동안 씀' };
+  const v = await shelf.update('k1-abc', setKo(payload), { op: 'set', payload });
+  assert.equal(v._meta.offline, true);
+  assert.equal(v._meta.unsent, 1);
+  assert.equal(v.sections[0].blocks[0].ko, '끊긴 동안 씀', '화면에는 바로 보인다');
+  assert.equal(api.raw('k1-abc').project.sections[0].blocks[0].ko, '', '서버에는 아직 없다');
+  // 프로그램을 껐다 켬
+  const again = createShelf({ api, cacheDir: dir, device: 'd1', mutations });
+  assert.equal(again.pending(), 1);
+  assert.equal((await again.flush()).sent, 0, '아직 끊겨 있으면 그대로 둔다');
+  assert.equal(again.pending(), 1);
+  api.setOnline(true);
+  api.other('k1-abc', (p) => { p.sections[0].blocks[1].ko = '그사이 남이 씀'; });
+  const r = await again.flush();
+  assert.deepEqual(r, { sent: 1, left: 0, ids: ['k1-abc'] });
+  assert.deepEqual(api.raw('k1-abc').project.sections[0].blocks.map(b => b.ko), ['끊긴 동안 씀', '그사이 남이 씀'], '둘 다 남는다');
+  assert.equal(again.pending(), 0);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, '_outbox.json'), 'utf8')).length, 0);
+});
+
+test('연결된 뒤 고치면 끊긴 동안 고친 것을 먼저 보내고(차례 지킴), poll 도 먼저 보낸 뒤 받는다', async () => {
+  const api = fakeApi();
+  const mutations = { set: setKo };
+  const shelf = createShelf({ api, cacheDir: tmp(), device: 'd1', mutations });
+  await shelf.create(book());
+  api.setOnline(false);
+  const a = { blockId: 'b1', ko: '첫째' };
+  await shelf.update('k1-abc', setKo(a), { op: 'set', payload: a });
+  const b = { blockId: 'b1', ko: '둘째' };
+  await shelf.update('k1-abc', setKo(b), { op: 'set', payload: b });
+  api.setOnline(true);
+  const c = { blockId: 'b2', ko: '연결 뒤' };
+  await shelf.update('k1-abc', setKo(c), { op: 'set', payload: c });
+  assert.deepEqual(api.raw('k1-abc').project.sections[0].blocks.map(x => x.ko), ['둘째', '연결 뒤']);
+  assert.equal(shelf.pending(), 0);
+  // poll 쪽
+  api.setOnline(false);
+  const d = { blockId: 'b2', ko: '끊김 2' };
+  await shelf.update('k1-abc', setKo(d), { op: 'set', payload: d });
+  api.setOnline(true);
+  const r = await shelf.poll('k1-abc', 999);
+  assert.equal(r.project.sections[0].blocks[1].ko, '끊김 2');
+  assert.equal(r.project._meta.unsent, 0);
+});
+
+test('끊긴 동안 쓴 글이 그사이 남의 고침과 부딪치면 버리지 않는다 (고침 쪽이 정함)', async () => {
+  const api = fakeApi();
+  const mutations = { keep: keepIfSame };
+  const shelf = createShelf({ api, cacheDir: tmp(), device: 'd1', mutations });
+  await shelf.create(book());
+  api.setOnline(false);
+  const payload = { blockId: 'b1', ko: '내 글', base: '' };
+  await shelf.update('k1-abc', keepIfSame(payload), { op: 'keep', payload });
+  api.setOnline(true);
+  api.other('k1-abc', (p) => { p.sections[0].blocks[0].ko = '남의 글'; });
+  await shelf.flush();
+  const blocks = api.raw('k1-abc').project.sections[0].blocks;
+  assert.equal(blocks[0].ko, '남의 글');
+  assert.equal(blocks.find(x => x.id === 'memo-b1').ko, '끊긴 동안 쓴 글: 내 글');
+});
+
+test('되살릴 수 없는 고침(번역 저장 등)은 끊기면 오류로 알린다', async () => {
+  const api = fakeApi();
+  const shelf = createShelf({ api, cacheDir: tmp(), device: 'd1', mutations: { set: setKo } });
+  await shelf.create(book());
+  api.setOnline(false);
+  await assert.rejects(shelf.update('k1-abc', setKo({ blockId: 'b1', ko: 'x' })), /인터넷 연결이 없어/);
+  assert.equal(shelf.pending(), 0);
+});

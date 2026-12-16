@@ -36,4 +36,6 @@ contextBridge.exposeInMainWorld('sourcebook', {
   update: { pickFolder: () => ipcRenderer.invoke('update:pickFolder'), check: () => ipcRenderer.invoke('update:check'), download: () => ipcRenderer.invoke('update:download'), onProgress: on('update:progress') },
   version: () => ipcRenderer.invoke('app:version'),
   launchInfo: () => ipcRenderer.invoke('app:launchInfo'),
+  // 창을 닫기 직전: 아직 저장하지 않은 입력을 저장하고 알린다
+  onFlush: (fn) => ipcRenderer.on('app:flush', async (_e, token) => { try { await fn(); } finally { ipcRenderer.send('app:flushed', token); } }),
 });

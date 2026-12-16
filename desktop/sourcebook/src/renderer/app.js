@@ -202,7 +202,8 @@ function renderPeople() {
   if (!p) return;
   const m = p._meta || {};
   const bits = [];
-  if (m.offline) bits.push('인터넷이 끊겨 마지막으로 받은 책을 보여 드려요. 고친 내용은 저장되지 않아요.');
+  if (m.unsent) bits.push(`인터넷이 끊겨 고친 내용 ${m.unsent}건을 이 컴퓨터에 두었어요. 연결되면 저절로 팀 책장에 올려요.`);
+  else if (m.offline) bits.push('인터넷이 끊겨 마지막으로 받은 책을 보여 드려요. 고친 내용은 연결되면 올려요.');
   const remote = remoteRun(m.run);
   if (remote) bits.push(runText(remote));
   const seen = others(m.viewers);
@@ -210,7 +211,7 @@ function renderPeople() {
   const el = $('#pPeople');
   el.textContent = bits.join(' · ');
   el.hidden = !bits.length;
-  el.classList.toggle('warn', !!m.offline);
+  el.classList.toggle('warn', !!(m.offline || m.unsent));
   const files = Array.isArray(p.files) ? p.files : [];
   const latest = (kind) => files.filter(f => f.kind === kind).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
   for (const [btn, kind] of [['#srcFileBtn', 'source'], ['#pdfFileBtn', 'pdf']]) {
@@ -230,6 +231,7 @@ function renderProgress() {
   let text = `번역 ${st.translated}/${st.total}`;
   if (run && run.kind === 'revise' && run.state === 'running') text += ` · 전체 지시대로 다듬는 중 (${run.done}/${run.batches} 묶음)`;
   else if (run && run.state === 'running') text += ` · 번역 중 (${run.done}/${run.batches} 묶음)`;
+  else if (p._meta && p._meta.unsent) text += ' · 연결되면 올림';
   else if (st.translated === st.total) text += ' · 저장됨';
   if (run && run.state === 'waiting') text += ` · 잠시 기다리는 중 (${Math.round(run.waitMs / 1000)}초): ${run.message}`;
   $('#progressText').textContent = text;
@@ -301,21 +303,30 @@ function showConflict(c) {
 }
 
 // 번역 고침 — 입력이 멈추면 저장
-const pending = new Map();
+const pending = new Map(); // 문단 id → { t: 타이머, save } (입력을 멈추면 저장)
 $('#review').addEventListener('input', (e) => {
   if (!e.target.matches('textarea')) return;
   const id = e.target.closest('.row').dataset.id;
-  clearTimeout(pending.get(id));
-  pending.set(id, setTimeout(async () => {
+  const ta = e.target;
+  const save = async () => {
     pending.delete(id);
     const b = blockById(id);
-    const ta = e.target;
+    if (!b) return;
     const ko = ta.value;
     const status = b.status === 'approved' ? 'approved' : ko.trim() ? 'translated' : 'pending';
     const bad = await patch({ blocks: [{ id, ko, base: ta.defaultValue, status }] });
     if (!bad.length && ta.value === ko) ta.defaultValue = ko;
-  }, 600));
+  };
+  if (pending.has(id)) clearTimeout(pending.get(id).t);
+  pending.set(id, { t: setTimeout(save, 600), save });
 });
+/** 아직 저장하지 않은 입력을 바로 저장한다 (창을 닫거나 프로그램을 끄기 직전) */
+async function flushPending() {
+  const jobs = [...pending.values()];
+  for (const j of jobs) clearTimeout(j.t);
+  for (const j of jobs) { try { await j.save(); } catch { /* 알림은 따로 */ } }
+}
+sb.onFlush(flushPending);
 $('#review').addEventListener('change', async (e) => {
   if (!e.target.matches('select.type')) return;
   const row = e.target.closest('.row');

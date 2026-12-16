@@ -60,8 +60,27 @@ function createWindow() {
   // 처음부터 화면 크기에 맞춰 크게 연다
   if (!process.env.SOURCEBOOK_USER_DATA) win.maximize();
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  // 닫기 전에 화면에 남은 입력을 저장한다 (최대 3초 기다림)
+  let flushed = false;
+  win.on('close', (e) => {
+    if (flushed || win.webContents.isDestroyed()) return;
+    e.preventDefault();
+    // 창 닫기를 막으면 진행 중이던 종료도 멈추므로, 끄던 중이었으면 저장한 뒤 다시 끈다
+    flushRenderer(win).finally(() => { flushed = true; if (quitRequested) app.quit(); else if (!win.isDestroyed()) win.close(); });
+  });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
+}
+
+/** 화면에 「아직 저장하지 않은 입력을 저장해 달라」고 하고 끝나기를 기다린다 */
+function flushRenderer(w, limitMs = 3000) {
+  return new Promise((resolve) => {
+    const token = crypto.randomUUID();
+    const done = (_e, t) => { if (t !== token) return; ipcMain.removeListener('app:flushed', done); clearTimeout(timer); resolve(); };
+    const timer = setTimeout(() => { ipcMain.removeListener('app:flushed', done); resolve(); }, limitMs);
+    ipcMain.on('app:flushed', done);
+    w.webContents.send('app:flush', token);
+  });
 }
 
 // ── 공유 책장 (책 글은 홈페이지 서버, 원본·책자 PDF 는 서버를 거쳐 NAS) ─────────────
@@ -99,19 +118,42 @@ let openBook = null;
 function sendPresence() { if (shelf && getToken()) shelf.presence(openBook).catch(() => {}); }
 ipcMain.handle('project:presence', (_e, id) => { openBook = id || null; sendPresence(); return true; });
 setInterval(sendPresence, 30 * 1000);
+// 끊긴 동안 고친 것이 있으면 15초마다 보내 본다 (연결되면 저절로 올라간다)
+let flushing = false;
+async function flushOutbox() {
+  if (!shelf || flushing || !getToken() || !shelf.pending()) return;
+  flushing = true;
+  try {
+    const r = await shelf.flush();
+    if (r.sent) {
+      send('shelf:notice', { message: `인터넷이 다시 연결돼, 끊긴 동안 고친 내용 ${r.sent}건을 팀 책장에 올렸어요.`, refresh: true });
+      for (const id of r.ids) send('shelf:changed', { id });
+    }
+  } catch { /* 다음에 다시 */ } finally { flushing = false; }
+}
+setInterval(flushOutbox, 15 * 1000);
 
 // 화면에서 고친 것만 합친다 — 번역이 도는 중이거나 다른 분이 고치는 중에도 서로 덮어쓰지 않게.
 // base 는 화면이 고치기 시작할 때 본 글이다. 그사이 다른 곳(다른 분, 전체 다듬기)에서 바뀌었으면 덮어쓰지 않고 알려 준다
-ipcMain.handle('project:patch', async (_e, { id, blocks = [], sections = [], booklet, instruction }) => {
-  needLogin();
-  let conflicts = [];
-  const saved = await shelf.update(id, (project) => {
-    conflicts = [];
+/**
+ * 화면에서 고친 것을 책에 얹는 고침. conflicts 에는 그사이 다른 곳에서 바뀐 문단을 모은다.
+ * 끊긴 동안 고친 것을 나중에 보낼 때(replay)는, 부딪친 글을 버리지 않고 그 문단의 책자 메모로 남긴다
+ */
+function patchFn({ blocks = [], sections = [], booklet, instruction }, conflicts = [], { replay = false } = {}) {
+  return (project) => {
+    conflicts.length = 0;
     for (const p of blocks) {
       const b = findBlock(project, p.id);
       if (!b) continue;
       if (typeof p.ko === 'string') {
-        if (typeof p.base === 'string' && (b.ko || '') !== p.base && (b.ko || '') !== p.ko) { conflicts.push({ id: b.id, mine: p.ko, theirs: b.ko || '' }); continue; }
+        if (typeof p.base === 'string' && (b.ko || '') !== p.base && (b.ko || '') !== p.ko) {
+          conflicts.push({ id: b.id, mine: p.ko, theirs: b.ko || '' });
+          if (replay && p.ko.trim()) {
+            b.comments = b.comments || [];
+            b.comments.push({ id: newCid(), note: `인터넷이 끊긴 동안 쓴 글이에요. 그사이 이 문단이 다른 곳에서 바뀌어 바로 넣지 않았어요:\n${p.ko}`.slice(0, 2000), at: new Date().toISOString(), state: 'open' });
+          }
+          continue;
+        }
         b.ko = p.ko;
       }
       if (['pending', 'translated', 'approved', 'failed'].includes(p.status)) b.status = p.status;
@@ -125,7 +167,28 @@ ipcMain.handle('project:patch', async (_e, { id, blocks = [], sections = [], boo
     if (typeof instruction === 'string') project.instruction = instruction.slice(0, 2000);
     const st = stats(project);
     if (st.total && st.approved === st.total && project.stage !== 'done') project.stage = 'approved';
-  });
+  };
+}
+/** 메모 남기기 (같은 메모를 두 번 넣지 않게 id 를 미리 정한다) */
+function commentFn({ blockId, note, cid, at }) {
+  return (p) => {
+    const b = findBlock(p, blockId);
+    if (!b || !note || (b.comments || []).some(c => c.id === cid)) return false;
+    b.comments = b.comments || [];
+    b.comments.push({ id: cid, note, at, state: 'open' });
+  };
+}
+/** 끊긴 동안 적어 둔 고침을 연결된 뒤 다시 만드는 법 */
+const MUTATIONS = {
+  patch: (payload) => patchFn(payload, [], { replay: true }),
+  comment: (payload) => commentFn(payload),
+};
+
+ipcMain.handle('project:patch', async (_e, { id, blocks = [], sections = [], booklet, instruction }) => {
+  needLogin();
+  const payload = { blocks, sections, booklet, instruction };
+  const conflicts = [];
+  const saved = await shelf.update(id, patchFn(payload, conflicts), { op: 'patch', payload });
   return conflicts.length ? Object.assign(saved, { conflicts }) : saved;
 });
 ipcMain.handle('project:remove', async (_e, id) => {
@@ -206,6 +269,7 @@ ipcMain.handle('auth:login', async (_e, { email, password }) => {
   tokenCache = r.hubToken;
   writeSettings({ ...readSettings(), email: r.email, role: r.role });
   migrateLocal().catch(() => {});
+  flushOutbox();
   return { ok: true, email: r.email, role: r.role };
 });
 ipcMain.handle('auth:logout', async () => { await writeToken(''); tokenCache = ''; return true; });
@@ -455,14 +519,8 @@ const newCid = () => `c${Date.now().toString(36)}${Math.random().toString(36).sl
 
 ipcMain.handle('comment:add', (_e, { id, blockId, note }) => {
   needLogin();
-  const text = String(note || '').trim().slice(0, 2000);
-  const cid = newCid();
-  return shelf.update(id, (p) => {
-    const b = findBlock(p, blockId);
-    if (!b || !text) return false;
-    b.comments = b.comments || [];
-    b.comments.push({ id: cid, note: text, at: new Date().toISOString(), state: 'open' });
-  });
+  const payload = { blockId, note: String(note || '').trim().slice(0, 2000), cid: newCid(), at: new Date().toISOString() };
+  return shelf.update(id, commentFn(payload), { op: 'comment', payload });
 });
 ipcMain.handle('comment:revise', async (_e, { id, blockId, commentId }) => {
   needLogin();
@@ -679,7 +737,9 @@ function noteLaunch() {
 
 // 앱을 끌 때 번역 중이던 책의 자리를 내놓는다 (안 그러면 2분 동안 다른 컴퓨터가 이어서 번역하지 못한다)
 let quitting = false;
+let quitRequested = false;
 app.on('before-quit', (e) => {
+  quitRequested = true;
   if (quitting || !running.size) return;
   e.preventDefault();
   quitting = true;
@@ -691,7 +751,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(Menu.buildFromTemplate([...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []), { role: 'editMenu' }, { role: 'windowMenu' }]));
   fs.mkdirSync(userDir(), { recursive: true });
   noteLaunch();
-  shelf = createShelf({ api, cacheDir: path.join(userDir(), 'shelf-cache'), device });
+  shelf = createShelf({ api, cacheDir: path.join(userDir(), 'shelf-cache'), device, mutations: MUTATIONS });
   tokenCache = await readToken();
   createWindow();
   if (getToken()) win.webContents.once('did-finish-load', () => migrateLocal().catch(() => {}));
