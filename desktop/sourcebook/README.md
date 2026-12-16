@@ -1,4 +1,7 @@
-# 월코 소스북 (번역·편집 데스크톱 프로그램)
+# WOLKO Publisher (번역·편집 데스크톱 프로그램)
+
+0.1.8 부터 이름이 **WOLKO Publisher** 입니다 (예전 이름: 월코 소스북). 앱 ID(`org.wolko.sourcebook`), 작업 폴더(`월코 소스북`),
+NAS 설치파일 폴더 이름은 예전 판에서 이어지도록 그대로 둡니다.
 
 미디어·소스 팀이 Dare to Share 같은 영어 사역 모듈·북클릿을 한국 교회 정서와 월코 용어에 맞는 한국어 책자로 만드는 Windows·Mac 프로그램입니다.
 
@@ -31,6 +34,8 @@ npm test           # 정리·책자·통신 시험
 4. 프로그램 위쪽 **업데이트 확인** 을 누르면 그 NAS 폴더에서 가장 높은 버전 폴더를 찾아, 지금보다 새것이면 설치 파일(Mac `.dmg`, Windows `.exe`)을 내려받기 폴더에 복사하고(sha512 확인) 설치 창을 엽니다.
    - Mac 은 NAS 가 `/Volumes/wolko` 로 연결돼 있으면 폴더를 알아서 찾습니다.
    - 못 찾으면(Windows 포함) 한 번만 「월코 소스북 설치파일」 폴더를 고르라고 묻고, 그 뒤로는 기억합니다.
+   - 0.1.8 부터는 NAS 폴더가 안 보이는 곳(집·출장)에서 로그인해 두면, 홈페이지 서버를 거쳐 같은 NAS 폴더의 설치 파일을 받습니다
+     (NAS 모듈 서비스에 업데이트 길이 있어야 합니다: `docs/sourcebook-library-nas.md`).
 
 ### (선택) HTTPS 업데이트 서버
 NAS 폴더 대신 웹 주소로 받게 하려면 `nas/sourcebook-updates` 에서 `docker compose up -d` 한 뒤, GitHub 저장소 변수 `SOURCEBOOK_UPDATE_URL` 에 그 주소를 넣고 새로 빌드합니다. 이 주소가 들어간 판은 NAS 폴더를 고르지 않았을 때 그 주소를 씁니다.

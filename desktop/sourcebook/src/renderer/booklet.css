@@ -1,4 +1,4 @@
-/* 월코 소스북 책자 — A5 */
+/* WOLKO Publisher 책자 — A5 */
 @page { size: 148mm 210mm; margin: 20mm 17mm 21mm 19mm;
   @bottom-center { content: counter(page); font-family: 'Noto Sans KR', sans-serif; font-size: 7.5pt; color: #5b6b73; letter-spacing: .04em; } }
 @page :left { margin-left: 17mm; margin-right: 19mm; }

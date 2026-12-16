@@ -2,7 +2,8 @@
 /**
  * 업데이트 — 서명 없이 쓰는 방식. 사람이 「업데이트 확인」을 누르면 NAS 의 latest.yml(윈도우) / latest-mac.yml(맥)을 읽어
  * 새 버전이 있으면 설치 파일을 내려받기 폴더에 받는다(sha512 확인). 설치는 install.js 가 한다.
- * 보통은 NAS 폴더(…/월코 소스북 설치파일/<버전>/)를 바로 읽는다(createFolderUpdater). 주소(URL) 방식은 선택 사항.
+ * 보통은 NAS 폴더(…/월코 소스북 설치파일/<버전>/)를 바로 읽는다(createFolderUpdater). NAS 폴더가 보이지 않는 곳(집·출장)에서는
+ * 로그인한 계정으로 홈페이지 서버를 거쳐 같은 NAS 폴더에서 받는다(createServerUpdater). 주소(URL) 방식은 선택 사항.
  */
 const fs = require('fs');
 const path = require('path');
@@ -62,27 +63,62 @@ function createUpdater({ baseUrl, currentVersion, platform, downloadsDir, fetchI
     return { state: 'available', version: info.version, file };
   }
   async function download(file, onProgress) {
-    if (!/^[A-Za-z0-9._-]+$/.test(path.basename(file.url)) || /[/\\]/.test(file.url)) throw new Error('설치 파일 이름이 올바르지 않아요.');
+    if (!SAFE_NAME.test(file.url)) throw new Error('설치 파일 이름이 올바르지 않아요.');
     const res = await fetchImpl(`${baseUrl}/${encodeURIComponent(file.url)}`);
     if (!res.ok || !res.body) throw new Error('설치 파일을 받지 못했어요.');
-    const total = Number(res.headers.get('content-length')) || file.size || 0;
-    const hash = crypto.createHash('sha512');
-    const target = path.join(downloadsDir, file.url);
-    const tmp = `${target}.part`;
-    const out = fs.createWriteStream(tmp);
-    let got = 0;
-    try {
-      for await (const chunk of res.body) {
-        hash.update(chunk);
-        got += chunk.length;
-        if (!out.write(chunk)) await new Promise(r => out.once('drain', r));
-        if (onProgress && total) onProgress(Math.round((got / total) * 100));
-      }
-      await new Promise((r, j) => out.end(e => (e ? j(e) : r())));
-    } catch (e) { out.destroy(); fs.rmSync(tmp, { force: true }); throw e; }
-    if (file.sha512 && hash.digest('base64') !== file.sha512) { fs.rmSync(tmp, { force: true }); throw new Error('받은 파일이 손상됐어요. 다시 시도해 주세요.'); }
-    fs.renameSync(tmp, target);
-    return target;
+    return saveResponse(res, file, downloadsDir, onProgress);
+  }
+  return { check, download };
+}
+
+const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+/**
+ * 받은 응답을 내려받기 폴더에 조금씩 쓴다. sha512 가 있으면 맞춰 보고, 없으면 크기라도 맞춰 본다.
+ * 다 받기 전에는 .part 이름으로 두어 반쯤 받은 파일을 설치하지 않게 한다
+ */
+async function saveResponse(res, file, downloadsDir, onProgress) {
+  const total = Number(res.headers.get('content-length')) || file.size || 0;
+  const hash = crypto.createHash('sha512');
+  const target = path.join(downloadsDir, file.url);
+  const tmp = `${target}.part`;
+  const out = fs.createWriteStream(tmp);
+  let got = 0, shown = -1;
+  try {
+    for await (const chunk of res.body) {
+      hash.update(chunk);
+      got += chunk.length;
+      if (!out.write(chunk)) await new Promise(r => out.once('drain', r));
+      const pct = total ? Math.min(100, Math.round((got / total) * 100)) : -1;
+      if (onProgress && pct !== shown && pct >= 0) { shown = pct; onProgress(pct); }
+    }
+    await new Promise((r, j) => out.end(e => (e ? j(e) : r())));
+  } catch (e) { out.destroy(); fs.rmSync(tmp, { force: true }); throw new Error(e && e.name === 'TimeoutError' ? '받는 데 너무 오래 걸려 멈췄어요. 인터넷이 빠른 곳에서 다시 해 주세요.' : `설치 파일을 받다가 끊겼어요: ${e.message}`); }
+  if (file.sha512 ? hash.digest('base64') !== file.sha512 : (file.size && got !== file.size)) { fs.rmSync(tmp, { force: true }); throw new Error('받은 파일이 손상됐어요. 다시 시도해 주세요.'); }
+  fs.renameSync(tmp, target);
+  return target;
+}
+
+/**
+ * NAS 폴더가 보이지 않을 때: 홈페이지 서버(/api/sourcebook/update/*)가 포탈 로그인을 확인하고 NAS 의 설치파일 폴더에서 흘려 준다.
+ * 서버에 NAS 서비스가 설정되지 않았으면 'unset' — 예전처럼 폴더를 고르게 한다
+ */
+function createServerUpdater({ api, currentVersion, platform, downloadsDir }) {
+  const key = platform === 'darwin' ? 'mac' : platform === 'win32' ? 'win' : '';
+  async function check() {
+    if (!key) return { state: 'unset' };
+    let r;
+    try { r = await api.updateLatest(key); } catch (e) { return { state: 'error', via: 'server', error: e.message }; }
+    if (!r || !r.configured) return { state: 'unset' };
+    const i = r.installer;
+    if (!i || !isNewer(i.version, currentVersion)) return { state: 'latest', via: 'server', version: currentVersion };
+    if (!SAFE_NAME.test(String(i.name || ''))) return { state: 'error', via: 'server', error: '설치 파일 이름이 올바르지 않아요.' };
+    return { state: 'available', via: 'server', version: i.version, file: { url: i.name, version: i.version, size: Number(i.size) || 0, sha512: i.sha512 || '' } };
+  }
+  async function download(file, onProgress) {
+    if (!SAFE_NAME.test(String(file.url || ''))) throw new Error('설치 파일 이름이 올바르지 않아요.');
+    const res = await api.updateFile(file.version, file.url);
+    if (!res || !res.body) throw new Error('설치 파일을 받지 못했어요.');
+    return saveResponse(res, file, downloadsDir, onProgress);
   }
   return { check, download };
 }
@@ -183,7 +219,7 @@ function createFolderUpdater({ dir, currentVersion, platform, downloadsDir }) {
       if (!name) continue; // 이 운영체제용 파일이 아직 없는 버전은 건너뛴다
       let sha512 = '';
       try { const info = parseLatestYml(fs.readFileSync(path.join(vdir, ymlName), 'utf8')); const f = info.files.find(x => x.url === name); if (f) sha512 = f.sha512 || ''; } catch { /* 없어도 된다 */ }
-      return { state: 'available', version: v, file: { url: name, path: path.join(vdir, name), sha512 } };
+      return { state: 'available', version: v, file: { url: name, version: v, path: path.join(vdir, name), sha512 } };
     }
     return { state: 'latest', version: currentVersion };
   }
@@ -207,4 +243,4 @@ function createFolderUpdater({ dir, currentVersion, platform, downloadsDir }) {
   return { check, download };
 }
 
-module.exports = { parseLatestYml, isNewer, pickInstaller, readUpdateUrl, createUpdater, createFolderUpdater, resolveUpdateDir, findUpdateDir, probeDirs };
+module.exports = { parseLatestYml, isNewer, pickInstaller, readUpdateUrl, createUpdater, createFolderUpdater, createServerUpdater, resolveUpdateDir, findUpdateDir, probeDirs };

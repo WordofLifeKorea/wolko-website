@@ -1,4 +1,4 @@
-# 월코 소스북 설치 파일 만들기 (Windows · Mac)
+# WOLKO Publisher(예전 이름 월코 소스북) 설치 파일 만들기 (Windows · Mac)
 # sourcebook-v0.2.0 같은 태그를 올리거나 Actions 에서 직접 실행하면, 두 운영체제 설치 파일과 업데이트 정보(latest*.yml)가
 # 작업 결과(artifact)로 나온다. 그 파일들을 NAS 의 nas/sourcebook-updates/releases 폴더에 복사하면
 # 앱의 '업데이트 확인' 버튼이 새 버전을 찾아 내려받는다. 작업 브랜치에 앱 코드가 올라와도 시험용으로 만든다.
@@ -11,6 +11,7 @@ on:
     paths: ['desktop/sourcebook/**', '.github/workflows/sourcebook-build.yml']
 permissions:
   contents: read
+  actions: read # 예전 판 설치 파일(이 저장소의 지난 빌드 결과)을 받아 업데이트가 이어지는지 시험한다
 jobs:
   build:
     strategy:
@@ -88,6 +89,113 @@ jobs:
             echo "::error::충돌 보고서: $(grep -oE '"(asi|termination|exception|crashed|faultingThread)"[^}]*\}?' "$f" | head -n 8 | tr '\n' '|' | cut -c1-3000)"
           done
           exit 1
+      # 지난 빌드 결과에서 버전이 다른 가장 새 판(보통 바로 앞 판)을 받는다. 없으면(90일 지나 지워짐 등) 아래 시험을 건너뛴다
+      - name: 예전 판 받기
+        id: prev
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cur=$(node -p "require('./package.json').version")
+          rm -rf ../prev ../prev.zip; mkdir -p ../prev
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=sourcebook-${{ matrix.os }}&per_page=50" --jq "[.artifacts[] | select(.expired | not) | select(.workflow_run.id != $GITHUB_RUN_ID)] | sort_by(.created_at) | reverse | .[].id" 2>../prev.log || true)
+          for id in $ids; do
+            rm -rf ../prev; mkdir -p ../prev
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > ../prev.zip 2>>../prev.log || continue
+            (cd ../prev && { unzip -q -o ../prev.zip 2>/dev/null || 7z x -y ../prev.zip > /dev/null; }) || continue
+            v=$(cat ../prev/latest*.yml 2>/dev/null | grep -m1 '^version:' | awk '{print $2}' | tr -d "'\"\r" || true)
+            if [ -n "$v" ] && [ "$v" != "$cur" ]; then
+              echo "version=$v" >> "$GITHUB_OUTPUT"
+              echo "::notice::예전 판 $v 에서 새 판 $cur 로 업데이트를 시험합니다 (빌드 결과 $id)"
+              exit 0
+            fi
+          done
+          echo "::warning::예전 판 설치 파일을 찾지 못해 예전 판 → 새 판 업데이트 시험을 건너뜁니다 $(tr '\n' '|' < ../prev.log | cut -c1-500)"
+      # 쓰던 사람의 길 그대로: 예전 판을 깔고, 그 앱이 새 판 설치 파일로 업데이트하게 한다.
+      # 이름이 바뀌어도 같은 자리에 새 실행 파일이 깔려 다시 켜지는지, 작업 폴더(launch.log)가 그대로 이어지는지 본다
+      - name: 윈도우 예전 판 → 새 판 업데이트 시험
+        if: runner.os == 'Windows' && steps.prev.outputs.version != ''
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $prev = '${{ steps.prev.outputs.version }}'
+          $cur = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $old = (Get-ChildItem ..\prev\*.exe | Select-Object -First 1).FullName
+          $setup = (Get-ChildItem dist\*.exe | Select-Object -First 1).FullName
+          $newName = (Get-Content package.json -Raw | ConvertFrom-Json).build.productName + '.exe'
+          Get-ChildItem $env:APPDATA -Recurse -Depth 1 -Filter launch.log -ErrorAction SilentlyContinue | Remove-Item -Force
+          Start-Process -FilePath $old -ArgumentList '/S' -Wait
+          $oldExe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1 -Filter *.exe -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '^(Uninstall|elevate)' -and $_.DirectoryName -match 'Sourcebook|Publisher|wolko' } | Select-Object -First 1
+          if (-not $oldExe) { Write-Output "::error::예전 판 $prev 을 깐 뒤 앱을 찾지 못함"; exit 1 }
+          $dir = $oldExe.DirectoryName
+          $newExe = Join-Path $dir $newName
+          Write-Output "예전 판 앱: $($oldExe.FullName) / 새 판이 깔릴 자리: $newExe"
+          $env:SOURCEBOOK_TEST_INSTALL = $setup
+          $first = Start-Process -FilePath $oldExe.FullName -PassThru
+          Remove-Item Env:SOURCEBOOK_TEST_INSTALL
+          $log = $null
+          for ($i = 0; $i -lt 90; $i++) {
+            Start-Sleep -Seconds 2
+            $log = Get-ChildItem $env:APPDATA -Recurse -Depth 1 -Filter launch.log -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($log -and (Get-Content $log.FullName).Count -ge 2) { break }
+          }
+          $lines = @(if ($log) { Get-Content $log.FullName } else { @() })
+          Write-Output "launch.log ($($log.FullName)):"; $lines | ForEach-Object { Write-Output "  $_" }
+          $running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $newExe })
+          if ($lines.Count -lt 2) { Write-Output "::error::예전 판 $prev 에서 업데이트한 뒤 앱이 다시 켜지지 않음 (launch.log $($lines.Count)줄)"; exit 1 }
+          if ($lines[0] -notmatch " $([regex]::Escape($prev)) pid=") { Write-Output "::error::launch.log 첫 줄이 예전 판 $prev 이 아님"; exit 1 }
+          if ($lines[-1] -notmatch " $([regex]::Escape($cur)) pid=") { Write-Output "::error::새 판 $cur 이 같은 작업 폴더로 켜지지 않음 (마지막 줄: $($lines[-1]))"; exit 1 }
+          if (-not (Test-Path $newExe)) { Write-Output "::error::새 실행 파일이 예전 자리에 깔리지 않음 ($newExe)"; exit 1 }
+          if ($oldExe.FullName -ne $newExe -and (Test-Path $oldExe.FullName)) { Write-Output "::error::예전 실행 파일이 남아 있음 ($($oldExe.FullName))"; exit 1 }
+          if (-not $running) { Write-Output "::error::다시 켜진 새 판이 떠 있지 않음"; exit 1 }
+          if ($running.Id -contains $first.Id) { Write-Output "::error::처음 앱이 꺼지지 않음"; exit 1 }
+          $menu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+          $links = @(Get-ChildItem $menu, ([Environment]::GetFolderPath('Desktop')) -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+          Write-Output "::notice::윈도우 $prev → $cur 업데이트 뒤 다시 켜짐 ($newExe). 바로가기: $($links -join ', ')"
+          if (-not ($links -contains ([IO.Path]::GetFileNameWithoutExtension($newName) + '.lnk'))) { Write-Output "::warning::새 이름의 시작 메뉴·바탕화면 바로가기를 찾지 못함" }
+          $running | Stop-Process -Force
+      - name: 맥 예전 판 → 새 판 업데이트 시험
+        if: runner.os == 'macOS' && steps.prev.outputs.version != ''
+        shell: bash
+        run: |
+          prev='${{ steps.prev.outputs.version }}'
+          cur=$(node -p "require('./package.json').version")
+          olddmg=$(ls ../prev/*.dmg | head -n1)
+          dmg=$(ls dist/*.dmg | head -n1)
+          newname=$(basename "$(ls -d dist/mac-universal/*.app | head -n1)")
+          work=$(cd "$(mktemp -d)" && pwd -P); mkdir -p "$work/Applications"
+          m=$(mktemp -d)
+          hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$m" "$olddmg" > /dev/null
+          oldsrc=$(ls -d "$m"/*.app | head -n1); oldname=$(basename "$oldsrc")
+          ditto "$oldsrc" "$work/Applications/$oldname"
+          hdiutil detach "$m" -quiet
+          cp "$dmg" "$work/update.dmg"
+          ud="$HOME/Library/Application Support/월코 소스북"
+          rm -f "$ud/launch.log"
+          oldbin="$work/Applications/$oldname/Contents/MacOS/$(defaults read "$work/Applications/$oldname/Contents/Info" CFBundleExecutable)"
+          echo "예전 판 앱: $oldname → 새 판: $newname"
+          SOURCEBOOK_TEST_INSTALL="$work/update.dmg" "$oldbin" > ../upgrade-run.log 2>&1 &
+          first=$!
+          for i in $(seq 1 90); do
+            sleep 2
+            [ -f "$ud/launch.log" ] && [ "$(wc -l < "$ud/launch.log")" -ge 2 ] && break
+          done
+          echo "launch.log:"; [ -f "$ud/launch.log" ] && sed 's/^/  /' "$ud/launch.log"
+          ulog=$(find ~/Library/Logs -name wolko-sourcebook-update.log 2>/dev/null | head -n1)
+          echo "update log:"; [ -n "$ulog" ] && sed 's/^/  /' "$ulog"
+          newapp="$work/Applications/$newname"
+          newbin="$newapp/Contents/MacOS/$(defaults read "$newapp/Contents/Info" CFBundleExecutable 2>/dev/null)"
+          pids=$( (pgrep -f "$newbin" || true) | (grep -vx "$first" || true) | tr '\n' ' ')
+          fail() { echo "::error::$1 | 앱 출력: $(tail -n 15 ../upgrade-run.log | tr '\n' '|' | cut -c1-1500) | 업데이트 기록: $( [ -n "$ulog" ] && tr '\n' '|' < "$ulog" | cut -c1-1500)"; pkill -f "$work/Applications" || true; exit 1; }
+          [ -f "$ud/launch.log" ] && [ "$(wc -l < "$ud/launch.log")" -ge 2 ] || fail "예전 판 $prev 에서 업데이트한 뒤 앱이 다시 켜지지 않음"
+          head -n1 "$ud/launch.log" | grep -q " $prev pid=" || fail "launch.log 첫 줄이 예전 판 $prev 이 아님"
+          tail -n1 "$ud/launch.log" | grep -q " $cur pid=" || fail "새 판 $cur 이 같은 작업 폴더로 켜지지 않음"
+          [ -d "$newapp" ] || fail "새 앱($newname)이 깔리지 않음"
+          [ "$oldname" = "$newname" ] || [ ! -e "$work/Applications/$oldname" ] || fail "예전 앱($oldname)이 남아 있음"
+          [ -e "$work/Applications/.wolko-sourcebook-update.app" ] && fail "임시 앱이 남음"
+          [ -n "$pids" ] || fail "다시 켜진 새 판이 떠 있지 않음"
+          echo "::notice::맥 $prev($oldname) → $cur($newname) 업데이트 뒤 다시 켜짐: 처음 pid $first → 지금 $pids"
+          pkill -f "$work/Applications" || true
       # 앱 안의 「업데이트 확인 → 설치」와 같은 길로 실제로 업데이트해 본다:
       # 설치된 앱이 설치 파일을 조용히 실행하고 꺼진 뒤, 새로 설치되고 다시 켜지는지 (launch.log 에 두 번째 실행이 남는지)
       - name: 윈도우 설치·업데이트·다시 열기 시험
@@ -96,8 +204,10 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $setup = (Get-ChildItem dist\*.exe | Select-Object -First 1).FullName
+          $name = (Get-Content package.json -Raw | ConvertFrom-Json).build.productName
+          Get-ChildItem $env:APPDATA -Recurse -Depth 1 -Filter launch.log -ErrorAction SilentlyContinue | Remove-Item -Force
           Start-Process -FilePath $setup -ArgumentList '/S' -Wait
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter 'Wolko Sourcebook.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "$name.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
           if (-not $exe) { Write-Output "::error::설치 뒤 앱을 찾지 못함 ($env:LOCALAPPDATA\Programs)"; exit 1 }
           Write-Output "설치된 앱: $($exe.FullName)"
           $env:SOURCEBOOK_TEST_INSTALL = $setup
@@ -111,7 +221,7 @@ jobs:
           }
           $lines = if ($log) { Get-Content $log.FullName } else { @() }
           Write-Output "launch.log:"; $lines | ForEach-Object { Write-Output "  $_" }
-          $running = Get-Process -Name 'Wolko Sourcebook' -ErrorAction SilentlyContinue
+          $running = Get-Process -Name $name -ErrorAction SilentlyContinue
           if ($lines.Count -lt 2) { Write-Output "::error::업데이트 뒤 앱이 다시 켜지지 않음 (launch.log $($lines.Count)줄, 처음 pid $($first.Id), 지금 떠 있는 앱 $($running.Count)개)"; exit 1 }
           if (-not $running) { Write-Output "::error::다시 켜진 앱이 곧바로 꺼짐"; exit 1 }
           if ($running.Id -contains $first.Id) { Write-Output "::error::처음 앱이 꺼지지 않음"; exit 1 }
@@ -125,10 +235,13 @@ jobs:
           dmg=$(ls dist/*.dmg | head -n1)
           # mktemp 는 /var/... 를 주지만 다시 켜진 앱은 /private/var/... 로 돌므로 실제 경로로 맞춘다
           work=$(cd "$(mktemp -d)" && pwd -P); mkdir -p "$work/Applications"
-          ditto "$src" "$work/Applications/Wolko Sourcebook.app"
+          app="$work/Applications/$(basename "$src")"
+          ditto "$src" "$app"
+          bin="$app/Contents/MacOS/$(defaults read "$app/Contents/Info" CFBundleExecutable)"
           cp "$dmg" "$work/update.dmg"   # 업데이트가 끝나면 받은 파일을 지우므로 사본을 쓴다
-          before=$(stat -f %i "$work/Applications/Wolko Sourcebook.app/Contents/Info.plist")
-          SOURCEBOOK_TEST_INSTALL="$work/update.dmg" "$work/Applications/Wolko Sourcebook.app/Contents/MacOS/Wolko Sourcebook" > ../update-run.log 2>&1 &
+          rm -f "$HOME/Library/Application Support/월코 소스북/launch.log"
+          before=$(stat -f %i "$app/Contents/Info.plist")
+          SOURCEBOOK_TEST_INSTALL="$work/update.dmg" "$bin" > ../update-run.log 2>&1 &
           first=$!
           log=""
           for i in $(seq 1 90); do
@@ -139,18 +252,18 @@ jobs:
           echo "launch.log:"; [ -n "$log" ] && sed 's/^/  /' "$log"
           ulog=$(find ~/Library/Logs -name wolko-sourcebook-update.log 2>/dev/null | head -n1)
           echo "update log:"; [ -n "$ulog" ] && sed 's/^/  /' "$ulog"
-          after=$(stat -f %i "$work/Applications/Wolko Sourcebook.app/Contents/Info.plist" 2>/dev/null || echo none)
+          after=$(stat -f %i "$app/Contents/Info.plist" 2>/dev/null || echo none)
           # 찾는 것이 없어도 pipefail 로 단계가 말없이 끝나지 않게 || true
-          pids=$( (pgrep -f "$work/Applications/Wolko Sourcebook.app/Contents/MacOS/Wolko Sourcebook" || true) | (grep -vx "$first" || true) | tr '\n' ' ')
+          pids=$( (pgrep -f "$bin" || true) | (grep -vx "$first" || true) | tr '\n' ' ')
           st=$( (ps -p $first -o stat= 2>/dev/null || true) | tr -d ' ')   # 끝난 처음 앱은 좀비(Z)로 남을 수 있다
-          fail() { echo "::error::$1 | 앱 출력: $(tail -n 15 ../update-run.log | tr '\n' '|' | cut -c1-1500) | 업데이트 기록: $( [ -n "$ulog" ] && tr '\n' '|' < "$ulog" | cut -c1-1500)"; pkill -f "Wolko Sourcebook" || true; exit 1; }
+          fail() { echo "::error::$1 | 앱 출력: $(tail -n 15 ../update-run.log | tr '\n' '|' | cut -c1-1500) | 업데이트 기록: $( [ -n "$ulog" ] && tr '\n' '|' < "$ulog" | cut -c1-1500)"; pkill -f "$work/Applications" || true; exit 1; }
           [ -n "$log" ] && [ "$(wc -l < "$log")" -ge 2 ] || fail "업데이트 뒤 앱이 다시 켜지지 않음"
           [ -n "$st" ] && [[ "$st" != Z* ]] && fail "처음 앱이 꺼지지 않음"
           [ "$before" != "$after" ] || fail "앱이 새것으로 바뀌지 않음"
           [ -n "$pids" ] || fail "다시 켜진 앱이 곧바로 꺼짐"
           [ -e "$work/Applications/.wolko-sourcebook-update.app" ] && fail "임시 앱이 남음"
           echo "::notice::맥 업데이트 뒤 다시 켜짐: 처음 pid $first → 지금 $pids"
-          pkill -f "Wolko Sourcebook" || true
+          pkill -f "$work/Applications" || true
       - uses: actions/upload-artifact@v4
         with:
           name: sourcebook-${{ matrix.os }}
@@ -184,6 +297,6 @@ jobs:
           ver=$(grep -m1 '^version:' out/latest.yml | awk '{print $2}')
           tag="sourcebook-v$ver"
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --draft --target "${{ github.sha }}" --title "월코 소스북 $ver" --notes "Windows: .exe / Mac: .dmg (Intel·Apple 칩 공용)"
+            gh release create "$tag" --draft --target "${{ github.sha }}" --title "WOLKO Publisher $ver" --notes "Windows: .exe / Mac: .dmg (Intel·Apple 칩 공용)"
           fi
           gh release upload "$tag" out/* --clobber

@@ -49,3 +49,24 @@ export function libraryRequest(config, pathname, { method = 'GET', timeout = 600
     method, headers: { Authorization: `Bearer ${config.token}` }, redirect: 'manual', signal: AbortSignal.timeout(timeout),
   });
 }
+
+// ── 프로그램 업데이트 (NAS 의 「월코 소스북 설치파일」/<버전>/) ─────────────────────────
+// NAS 폴더가 보이지 않는 곳(집, 출장)에서도 「업데이트 확인」이 홈페이지 서버를 거쳐 설치 파일을 받게 한다.
+export const UPDATE_PLATFORMS = { win: '.exe', mac: '.dmg' };
+const VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
+const INSTALLER_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}\.(exe|dmg)$/i;
+const SHA512_RE = /^[A-Za-z0-9+/]{86}==$/;
+
+/** 받을 설치 파일 (버전·이름 꼴이 맞을 때만). 아니면 null */
+export function cleanInstallerRequest(version, name) {
+  const v = String(version ?? ''), n = String(name ?? '');
+  return VERSION_RE.test(v) && INSTALLER_RE.test(n) ? { version: v, name: n } : null;
+}
+
+/** NAS 서비스가 준 설치 파일 정보에서 쓸 값만 남긴다. 이 운영체제 파일이 아니거나 꼴이 이상하면 null */
+export function cleanInstaller(data, platform) {
+  const i = data?.installer;
+  if (!i || typeof i !== 'object' || !cleanInstallerRequest(i.version, i.name)) return null;
+  if (!String(i.name).toLowerCase().endsWith(UPDATE_PLATFORMS[platform])) return null;
+  return { version: i.version, name: i.name, size: num(i.size), sha512: SHA512_RE.test(String(i.sha512 || '')) ? i.sha512 : '' };
+}

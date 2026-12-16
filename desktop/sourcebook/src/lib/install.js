@@ -23,7 +23,7 @@ function canWrite(dir) {
 }
 
 const MAC_SCRIPT = `#!/bin/bash
-# 월코 소스북 업데이트: $1=dmg $2=지금 앱 $3=앱 pid $4=기록 파일
+# WOLKO Publisher 업데이트: $1=dmg $2=지금 앱 $3=앱 pid $4=기록 파일
 DMG="$1"; DEST="$2"; PID="$3"; LOG="$4"
 exec >>"$LOG" 2>&1
 echo "== $(date) 업데이트 시작: $DMG -> $DEST"

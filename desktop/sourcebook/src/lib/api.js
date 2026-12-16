@@ -15,7 +15,7 @@ class ApiError extends Error {
 }
 
 function createApi({ getServer, getToken, fetchImpl = fetch }) {
-  async function call(pathname, { method = 'GET', body, auth = true, signal, timeout, raw, headers: extra, binary } = {}) {
+  async function call(pathname, { method = 'GET', body, auth = true, signal, timeout, raw, headers: extra, binary, stream } = {}) {
     const headers = raw ? { ...extra } : { 'content-type': 'application/json', ...extra };
     if (auth) {
       const t = getToken();
@@ -32,6 +32,7 @@ function createApi({ getServer, getToken, fetchImpl = fetch }) {
       throw new ApiError('인터넷 연결을 확인해 주세요.', 0);
     }
     if (binary && res.ok) return Buffer.from(await res.arrayBuffer());
+    if (stream && res.ok) return res; // 큰 파일은 받는 쪽이 조금씩 읽는다
     let data = {};
     try { data = await res.json(); } catch { /* 빈 응답 */ }
     if (!res.ok) throw new ApiError(data.error || `서버 오류 (${res.status})`, res.status, data);
@@ -105,6 +106,9 @@ function createApi({ getServer, getToken, fetchImpl = fetch }) {
     // ── NAS 모듈 (Translations 폴더, NAS 모듈 서비스를 서버가 대신 부른다) ──
     listModules: () => call('/api/sourcebook/modules', { timeout: 60000 }),
     downloadModuleFile: (p) => call(`/api/sourcebook/modules/file?path=${encodeURIComponent(p)}`, { binary: true, timeout: 10 * 60 * 1000 }),
+    // 프로그램 업데이트 — NAS 폴더가 안 보이는 곳에서 홈페이지 서버를 거쳐 NAS 의 설치 파일을 받는다
+    updateLatest: (platform) => call(`/api/sourcebook/update/latest?platform=${encodeURIComponent(platform)}`, { timeout: 60000 }),
+    updateFile: (version, name) => call(`/api/sourcebook/update/file?version=${encodeURIComponent(version)}&name=${encodeURIComponent(name)}`, { stream: true, timeout: 60 * 60 * 1000 }),
   };
 }
 
