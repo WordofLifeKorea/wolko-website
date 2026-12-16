@@ -888,15 +888,16 @@ function loadDesigns({ force = false } = {}) {
   if (dz.loading) return dz.loading;
   if (!force && dz.loaded && Date.now() - dz.at < 30000) { renderSaved(); return Promise.resolve(); }
   const gen = dz.gen;
-  dz.loading = sb.designs.list().then((r) => {
+  const job = sb.designs.list().then((r) => {
     if (gen !== dz.gen) return;
     dz.list = r.designs || [];
     dz.listError = r.error || '';
     dz.stale = !!r.stale;
     dz.loaded = true; dz.at = Date.now();
   }).catch((e) => { if (gen === dz.gen) dz.listError = e.message; })
-    .finally(() => { dz.loading = null; renderSaved(); });
-  return dz.loading;
+    .finally(() => { if (dz.loading === job) dz.loading = null; renderSaved(); });
+  dz.loading = job;
+  return job;
 }
 
 function renderDesignDlg() {

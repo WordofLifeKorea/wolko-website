@@ -117,7 +117,14 @@ test('한 사람이 한 시간에 만들 수 있는 횟수를 넘으면 429', as
 
 test('한꺼번에 여러 번 보내도 한 시간 횟수를 넘지 않는다 (Claude 를 부르기 전에 센다)', async (t) => {
   const env = setup();
-  const seen = claudeReplies(t, { a: draft('하나', '#123456'), b: draft('둘', '#654321'), c: draft('셋', '#224466') });
+  // Claude 답이 늦게 와야 요청들이 실제로 겹친다
+  const seen = [];
+  const data = { a: draft('하나', '#123456'), b: draft('둘', '#654321'), c: draft('셋', '#224466') };
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    seen.push(JSON.parse(init.body));
+    await new Promise(r => setTimeout(r, 30));
+    return Response.json({ model: 'claude-opus-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(data) }] });
+  });
   const all = await Promise.all(Array.from({ length: MAKE_PER_HOUR + 4 }, () => call(makePost, env, A, { method: 'POST', body: { title: '책' } })));
   assert.equal(all.filter(r => r.status === 201).length, MAKE_PER_HOUR);
   assert.equal(all.filter(r => r.status === 429).length, 4);
