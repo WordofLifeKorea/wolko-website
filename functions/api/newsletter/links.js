@@ -19,7 +19,10 @@ export async function onRequestGet({ env, request }) {
     const accounts = await listAccounts(env);
     body.accounts = accounts.filter(a => a.status === 'approved' && a.email).map(a => ({ email: a.email, name: a.name && !String(a.name).includes('@') ? a.name : '' })).sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email, 'ko'));
     body.links = [];
-    for (const k of list.keys) { const l = await env.CAMP_KV.get(k.name, 'json'); if (l) body.links.push({ email: k.name.slice(LINK_PREFIX.length), slug: l.slug, displayName: l.displayName || '' }); }
+    for (const k of list.keys) {
+      const l = await env.CAMP_KV.get(k.name, 'json'); if (!l) continue;
+      body.links.push({ email: k.name.slice(LINK_PREFIX.length), slug: l.slug, displayName: l.displayName || '' });
+    }
   }
   return ok(body);
 }

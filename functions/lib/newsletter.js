@@ -52,15 +52,15 @@ export async function putLink(env, email, link) {
 }
 
 /** 이 소개 페이지(slug)에 연결된 기록 하나 → { name, link } | null
- *  공개 소개 페이지가 열릴 때마다 부르므로 빨라야 한다: 메타데이터에 slug 가 있는 기록은 목록만 보고 거르고,
- *  메타데이터가 없는 예전 기록은 한 번 읽은 뒤 메타데이터를 달아 둔다(값은 그대로 — 다음부터는 읽지 않아도 된다). */
+ *  공개 소개 페이지가 열릴 때마다 부르므로 빨라야 한다: 메타데이터에 slug 가 있는 기록은 목록만 보고 거른다.
+ *  메타데이터가 없는 예전 기록은 읽어서 본다(다시 연결하면 메타데이터가 붙는다). 여기서 기록을 고쳐 쓰지는 않는다 —
+ *  KV 목록은 1분쯤 늦을 수 있어서, 방금 지운 · 바꾼 연결을 옛 값으로 되살릴 수 있다. */
 export async function findLink(env, slug) {
   const list = await env.CAMP_KV.list({ prefix: LINK_PREFIX });
   for (const k of list.keys) {
     const ms = k.metadata && k.metadata.slug;
     if (ms && ms !== slug) continue;
     const l = await env.CAMP_KV.get(k.name, 'json');
-    if (!ms && l?.slug) { try { await env.CAMP_KV.put(k.name, JSON.stringify(l), { metadata: { slug: l.slug } }); } catch { /* 다음에 다시 */ } }
     if (l?.slug === slug) return { name: k.name, link: l };
   }
   return null;

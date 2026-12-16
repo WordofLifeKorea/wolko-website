@@ -691,7 +691,7 @@ test('제목 고치기(PATCH): 원문 · 번역본 제목만 바꾸고 본문은
   for (const k of ['retitle', 'pTitle', 'pTrTitle', 'tRetitled']) assert.equal((page.match(new RegExp(`\\b${k}:`, 'g')) || []).length, 2, k + ' 한/영');
 });
 
-test('연결 확인(isLinked)은 메타데이터의 slug 로 거르고, 예전 기록에는 메타데이터를 달아 둔다', async () => {
+test('연결 확인(isLinked)은 메타데이터의 slug 로 거르고, 공개 확인에서는 기록을 쓰지 않는다', async () => {
   const { isLinked, putLink } = await import('../functions/lib/newsletter.js');
   const store = new Map(); let gets = 0;
   const env = { CAMP_KV: {
@@ -702,9 +702,9 @@ test('연결 확인(isLinked)은 메타데이터의 slug 로 거르고, 예전 �
   store.set('nl:link:old@x.org', { value: JSON.stringify({ slug: 'song' }), metadata: null });   // 메타데이터 없는 예전 기록
   await putLink(env, 'a@x.org', { slug: 'chae' });
   await putLink(env, 'b@x.org', { slug: 'min' });
-  assert.equal(await isLinked(env, 'song'), true);
-  assert.deepEqual(store.get('nl:link:old@x.org').metadata, { slug: 'song' }, '예전 기록에 메타데이터를 단다');
-  assert.equal(JSON.parse(store.get('nl:link:old@x.org').value).slug, 'song', '값은 그대로');
+  assert.equal(await isLinked(env, 'song'), true, '메타데이터 없는 예전 기록도 찾는다');
+  assert.equal(store.get('nl:link:old@x.org').metadata, null, '공개 확인에서는 쓰지 않는다');
+  store.delete('nl:link:old@x.org');
   gets = 0;
   assert.equal(await isLinked(env, 'min'), true);
   assert.equal(gets, 1, '맞는 기록 하나만 읽는다');
