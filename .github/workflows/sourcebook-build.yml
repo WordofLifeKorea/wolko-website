@@ -14,6 +14,7 @@ permissions:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - os: windows-latest
@@ -35,9 +36,16 @@ jobs:
         shell: bash
         run: |
           if [ -z "${{ vars.SOURCEBOOK_UPDATE_URL }}" ]; then echo "::warning::저장소 변수 SOURCEBOOK_UPDATE_URL 이 비어 있어, 이 설치 파일의 '업데이트 확인'은 주소 없음으로 나옵니다"; fi
-      - run: npm ci
-      - run: npm test
-      - run: npx electron-builder ${{ matrix.target }} --publish never
+      # 실패하면 마지막 줄들을 오류 표시(annotation)로 남겨, 로그를 열지 않아도 원인이 보이게 한다
+      - name: npm ci
+        shell: bash
+        run: npm ci > ../ci.log 2>&1 || { tail -n 25 ../ci.log | sed 's/^/::error::/'; exit 1; }
+      - name: npm test
+        shell: bash
+        run: npm test > ../test.log 2>&1 || { grep -E 'not ok|Error|expected|actual|at ' ../test.log | head -n 40 | sed 's/^/::error::/'; exit 1; }
+      - name: electron-builder
+        shell: bash
+        run: npx electron-builder ${{ matrix.target }} --publish never > ../build.log 2>&1 || { tail -n 30 ../build.log | sed 's/^/::error::/'; exit 1; }
         env:
           SOURCEBOOK_UPDATE_URL: ${{ vars.SOURCEBOOK_UPDATE_URL || 'https://unset.invalid' }}
           # 맥은 ad-hoc 서명(identity "-")만 한다. 정식 인증서가 생기면 CSC_LINK / CSC_KEY_PASSWORD 비밀값을 넣고 identity 를 바꾼다
