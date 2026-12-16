@@ -122,3 +122,22 @@ test('책에 입히기: 걸러 낸 사본을 저장하고, 기본 테마로 바�
   assert.equal(p.booklet.theme, 'ink');
   assert.equal(p.booklet.design, undefined);
 });
+
+test('두 판 책 색: 주색 위 번호·카드 꼬리는 --c2t, 흰 종이 위 단계 번호는 --accent', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '../src/renderer/edition.css'), 'utf8');
+  assert.match(css, /\.ds-head-band:not\(\.book-participant\):not\(\.book-student\) \.u-no, \.ds \.front-c \.c-foot \{ color: var\(--c2t\); \}/);
+  assert.match(css, /\.ds:not\(\.book-student\) \.step-h \.n \{ color: var\(--accent\); \}/);
+  // 강조색이 주색과 비슷하면 --c2t 는 흰색이 된다
+  const d = D.normalizeDesign(spec({ colors: { main: '#1e5aa8', accent: '#3a78c0', paper: '#eef4fb', ink: '#1b2633' } }));
+  assert.equal(D.designVars(d)['--c2t'], '#ffffff');
+});
+
+test('테마 없이 디자인만 와도 기본 테마 책은 그대로', () => {
+  const p = sample();
+  p.log = [];
+  p.booklet.theme = 'wave';
+  patchFn({ booklet: { design: spec() } })(p);
+  assert.equal(p.booklet.theme, 'wave');
+  assert.equal(D.bookDesign(p.booklet), null);
+  assert.match(buildBookletHtml(p), /<body class="theme-wave">/);
+});

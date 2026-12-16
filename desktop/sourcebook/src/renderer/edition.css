@@ -192,6 +192,10 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .ds-head-tab .u-no { display: inline-block; background: var(--c1); color: #fff; padding: 1.2mm 3.2mm; line-height: 1.3; border-radius: var(--ds-r-sm); }
 .ds-head-tab .u-min { top: 0; }
 .ds-head-number .u-step, .ds-head-rule .u-step, .ds-head-tab .u-step { color: var(--c1); opacity: .85; }
+/* 주색 위의 세션·과 번호와 초대 카드 꼬리는 주색 위에서 읽히는 강조색(--c2t), 흰 종이 위 단계 번호는 --accent.
+   노트·학생용 머리는 밝은 바탕이라 원래 규칙(주색)을 그대로 둔다 */
+.ds-head-band:not(.book-participant):not(.book-student) .u-no, .ds .front-c .c-foot { color: var(--c2t); }
+.ds:not(.book-student) .step-h .n { color: var(--accent); }
 /* 상자 (성경·암송·묵상·활동·결단·흐름 안내) */
 .ds .scripture, .ds .memory, .ds .devotion, .ds .activity, .ds .commit, .ds .goalbox, .ds .discuss, .ds .tip, .ds .memo-box, .ds .for-student, .ds .momentum, .ds .intro-steps li, .ds .tnote { border-radius: var(--ds-r); }
 .ds .flow span, .ds .mini-card, .ds .ans { border-radius: var(--ds-r-sm); }

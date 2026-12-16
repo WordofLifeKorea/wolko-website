@@ -115,6 +115,27 @@ test('한 사람이 한 시간에 만들 수 있는 횟수를 넘으면 429', as
   assert.equal((await call(makePost, env, B, { method: 'POST', body: { title: '책' } })).status, 201);
 });
 
+test('한꺼번에 여러 번 보내도 한 시간 횟수를 넘지 않는다 (Claude 를 부르기 전에 센다)', async (t) => {
+  const env = setup();
+  const seen = claudeReplies(t, { a: draft('하나', '#123456'), b: draft('둘', '#654321'), c: draft('셋', '#224466') });
+  const all = await Promise.all(Array.from({ length: MAKE_PER_HOUR + 4 }, () => call(makePost, env, A, { method: 'POST', body: { title: '책' } })));
+  assert.equal(all.filter(r => r.status === 201).length, MAKE_PER_HOUR);
+  assert.equal(all.filter(r => r.status === 429).length, 4);
+  assert.equal(seen.length, MAKE_PER_HOUR);
+});
+
+test('실패한 시도도 횟수에 들고, 오류 말은 디자인에 맞게', async (t) => {
+  const env = setup();
+  t.mock.method(globalThis, 'fetch', async () => new Response('busy', { status: 500 }));
+  let r;
+  for (let i = 0; i < MAKE_PER_HOUR; i++) {
+    r = await call(makePost, env, A, { method: 'POST', body: { title: '책' } });
+    assert.equal(r.status, 500);
+  }
+  assert.match(r.body.error, /^Claude 서버 오류/);
+  assert.equal((await call(makePost, env, A, { method: 'POST', body: { title: '책' } })).status, 429);
+});
+
 test('잘못된 요청·Claude 오류는 저장하지 않는다', async (t) => {
   const env = setup();
   assert.equal((await call(makePost, env, A, { method: 'POST', body: { title: '' } })).status, 400);

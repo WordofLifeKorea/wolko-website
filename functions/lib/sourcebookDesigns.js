@@ -30,7 +30,7 @@ export const DEFAULT = {
 };
 export const ID_RE = /^[a-z0-9-]{1,40}$/;
 const HEX_RE = /^#[0-9a-f]{6}$/;
-/** 한 사람이 한 시간에 시안을 만들 수 있는 횟수 (한 번 = 3개) */
+/** 한 사람이 한 시간에 시안을 만들 수 있는 횟수 (한 번 = 3개). Claude 를 부르기 전에 세므로 실패한 것도 센다 */
 export const MAKE_PER_HOUR = 12;
 export const LIST_LIMIT = 300;
 
@@ -198,6 +198,9 @@ const CREATE = [
     bookId TEXT, bookTitle TEXT, hint TEXT, createdBy TEXT, createdName TEXT, createdAt TEXT NOT NULL, deletedBy TEXT, deletedAt TEXT)`,
   'CREATE INDEX IF NOT EXISTS sourcebook_designs_live ON sourcebook_designs (deletedAt, createdAt)',
   'CREATE INDEX IF NOT EXISTS sourcebook_designs_by ON sourcebook_designs (createdBy, createdAt)',
+  // 만들기 시도 (Claude 를 부르기 전에 적는다 — 한꺼번에 여러 번 눌러도 한 시간 횟수를 넘지 않게)
+  'CREATE TABLE IF NOT EXISTS sourcebook_design_runs (id TEXT PRIMARY KEY, createdBy TEXT NOT NULL, createdAt TEXT NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS sourcebook_design_runs_by ON sourcebook_design_runs (createdBy, createdAt)',
 ];
 async function withTables(env, fn) {
   try { return await fn(); }
@@ -222,11 +225,17 @@ export async function listDesigns(env, limit = LIST_LIMIT) {
   });
 }
 
-/** 이 사람이 지난 한 시간에 만든 횟수 */
-export async function recentMakes(env, email, now = Date.now()) {
+/**
+ * 만들기 한 번을 자리 잡는다. 지난 한 시간에 이 사람이 MAKE_PER_HOUR 번 넘게 시도했으면 false.
+ * 세기와 적기를 한 문장으로 해서, 동시에 여러 요청이 와도 횟수를 넘지 않는다.
+ */
+export async function claimMake(env, email, now = Date.now()) {
   return withTables(env, async () => {
-    const r = await env.DB.prepare('SELECT COUNT(DISTINCT batch) AS n FROM sourcebook_designs WHERE createdBy = ?1 AND createdAt > ?2').bind(email, new Date(now - 3600 * 1000).toISOString()).first();
-    return Number(r?.n || 0);
+    const id = `r${now.toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    const r = await env.DB.prepare(`INSERT INTO sourcebook_design_runs (id, createdBy, createdAt)
+      SELECT ?1, ?2, ?3 WHERE (SELECT COUNT(*) FROM sourcebook_design_runs WHERE createdBy = ?2 AND createdAt > ?4) < ?5`)
+      .bind(id, email, new Date(now).toISOString(), new Date(now - 3600 * 1000).toISOString(), MAKE_PER_HOUR).run();
+    return Number(r?.meta?.changes || 0) === 1;
   });
 }
 

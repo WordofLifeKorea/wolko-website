@@ -4,3 +4,6 @@ CREATE TABLE IF NOT EXISTS sourcebook_designs (id TEXT PRIMARY KEY, batch TEXT N
   bookId TEXT, bookTitle TEXT, hint TEXT, createdBy TEXT, createdName TEXT, createdAt TEXT NOT NULL, deletedBy TEXT, deletedAt TEXT);
 CREATE INDEX IF NOT EXISTS sourcebook_designs_live ON sourcebook_designs (deletedAt, createdAt);
 CREATE INDEX IF NOT EXISTS sourcebook_designs_by ON sourcebook_designs (createdBy, createdAt);
+-- 만들기 시도 (Claude 를 부르기 전에 적어 한 사람 한 시간 횟수를 센다)
+CREATE TABLE IF NOT EXISTS sourcebook_design_runs (id TEXT PRIMARY KEY, createdBy TEXT NOT NULL, createdAt TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS sourcebook_design_runs_by ON sourcebook_design_runs (createdBy, createdAt);

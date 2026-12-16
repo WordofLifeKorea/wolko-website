@@ -1082,13 +1082,16 @@ ipcMain.handle('designs:make', async (_e, { id, hint }) => {
     };
     const current = D.bookDesign(bk);
     if (current) body.current = current;
-    // 연결이 끊기거나 서버가 잠깐 안 되면 한 번 더 (Claude 오류로 실패하면 서버는 아무것도 저장하지 않는다)
+    // 보내자마자 연결이 끊겼거나 서버가 잠깐 안 되면(502·503) 한 번 더. 오래 기다리다 끊긴 것은 서버가 이미
+    // 만들어 저장했을 수 있으니 다시 보내지 않는다 (Claude 오류로 실패하면 서버는 아무것도 저장하지 않는다)
     for (let attempt = 0; ; attempt++) {
+      const started = Date.now();
       try {
         const r = await api.makeDesigns(body);
         return { ok: true, designs: cleanDesigns(r.designs) };
       } catch (e) {
-        if (attempt >= 1 || !(e.status === 0 || e.status >= 500)) return { ok: false, error: e.message, status: e.status };
+        const quickDrop = e.status === 0 && Date.now() - started < 15000;
+        if (attempt >= 1 || !(quickDrop || e.status === 502 || e.status === 503)) return { ok: false, error: e.message, status: e.status };
         await wait(3000);
       }
     }

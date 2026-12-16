@@ -847,7 +847,8 @@ function openDesigns({ make = false } = {}) {
   if (!W || !state.current) return;
   if (!state.auth.loggedIn) { openLogin(); return; }
   const id = state.current.id;
-  if (dz.bookId !== id) { dz.bookId = id; dz.shown = ''; }
+  // 다른 책으로 바꾸면 바라는 느낌 칸도 비운다 (앞 책의 느낌이 이 책 시안에 섞이지 않게)
+  if (dz.bookId !== id) { dz.bookId = id; dz.shown = ''; $('#dsHint').value = ''; }
   $('#dsWhere').textContent = `「${bookTitleOf(state.current)}」에 맞춰 Claude가 시안을 만들어요. 만든 시안은 모두 팀 목록에 남아요.`;
   renderDesignDlg();
   if (!$('#designDlg').open) $('#designDlg').showModal();
@@ -1001,8 +1002,9 @@ async function removeDesign(d) {
 /** 로그아웃하면 디자인 목록·시안을 비운다 (다른 계정으로 들어와도 섞이지 않게) */
 function resetDesigns() {
   dz.gen++;
-  dz.list = []; dz.loaded = false; dz.at = 0; dz.listError = ''; dz.stale = false;
+  dz.list = []; dz.loaded = false; dz.at = 0; dz.listError = ''; dz.stale = false; dz.loading = null;
   dz.making.clear(); dz.drafts.clear(); dz.errors.clear(); dz.shown = ''; dz.bookId = null;
+  $('#dsHint').value = '';
   if ($('#designDlg').open) $('#designDlg').close();
 }
 
