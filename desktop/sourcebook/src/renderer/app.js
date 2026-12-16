@@ -1,0 +1,455 @@
+'use strict';
+/* 월코 소스북 — 화면 */
+const sb = window.sourcebook;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const TYPES = { heading: '장 제목', subheading: '소제목', paragraph: '본문', list: '목록', quote: '인용', scripture: '성경 인용', question: '토의 질문', note: '인도자 노트' };
+const STATUS = { pending: '번역 전', translated: '번역됨', approved: '감수 완료', failed: '번역 실패' };
+const STAGES = [['organized', '정리'], ['translating', '번역'], ['reviewing', '감수'], ['approved', '감수 완료'], ['done', '책자']];
+const THEMES = [
+  ['wave', '물결', '짙은 청록 표지, 가는 숫자', '#004f68'],
+  ['dawn', '새벽', '자줏빛 표지, 명조 제목', '#7a2632'],
+  ['field', '들판', '올리브 녹색, 굵은 고딕', '#3f5a3a'],
+  ['ink', '먹', '흰 표지, 붉은 선 하나', 'linear-gradient(90deg,#fbfaf7 70%,#c42a36 70%)'],
+];
+
+const state = { projects: [], current: null, auth: { loggedIn: false }, progress: {}, tab: 'review' };
+
+function toast(msg, ms = 3200) {
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, ms);
+}
+const fmtTime = (iso) => { try { return new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
+
+function statsOf(p) {
+  let total = 0, translated = 0, approved = 0;
+  for (const s of p.sections) for (const b of s.blocks) { total++; if (b.status === 'translated' || b.status === 'approved') translated++; if (b.status === 'approved') approved++; }
+  return { total, translated, approved };
+}
+
+// ── 목록 ───────────────────────────────────────────────
+async function refreshList() {
+  state.projects = await sb.projects.list();
+  const ul = $('#projects');
+  ul.innerHTML = state.projects.map(p => {
+    const stage = (STAGES.find(s => s[0] === p.stage) || STAGES[0])[1];
+    return `<li data-id="${esc(p.id)}" class="${state.current && state.current.id === p.id ? 'on' : ''}"><span class="t">${esc(p.title)}</span><span class="m"><span>${esc(stage)}</span><span>${esc(fmtTime(p.updatedAt))}</span></span></li>`;
+  }).join('') || '<li class="muted">아직 올린 문서가 없어요.</li>';
+}
+$('#projects').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openProject(li.dataset.id); });
+
+async function openProject(id) {
+  state.current = await sb.projects.load(id);
+  $('#empty').hidden = true; $('#project').hidden = false;
+  renderProject();
+  refreshList();
+}
+
+// ── 프로젝트 화면 ─────────────────────────────────────────
+function renderProject() {
+  const p = state.current;
+  $('#pTitle').textContent = p.titleKo || p.title;
+  $('#pSource').textContent = `원본: ${p.sourceName}${p.images ? ` · 그림 ${p.images}개는 책자에 넣지 않았어요` : ''}`;
+  renderProgress();
+  renderTab();
+}
+
+function renderProgress() {
+  const p = state.current;
+  if (!p) return;
+  const st = statsOf(p);
+  const run = state.progress[p.id];
+  const stageIdx = STAGES.findIndex(s => s[0] === p.stage);
+  $('#stages').innerHTML = `<li class="done"><b>1</b>올리기</li>` + STAGES.map(([k, label], i) => `<li class="${i < stageIdx ? 'done' : i === stageIdx ? 'now' : ''}"><b>${i + 2}</b>${label}</li>`).join('');
+  $('#barTranslated').style.width = `${st.total ? (st.translated / st.total) * 100 : 0}%`;
+  $('#barApproved').style.width = `${st.total ? (st.approved / st.total) * 100 : 0}%`;
+  let text = `문단 ${st.total}개 중 번역 ${st.translated}개 · 감수 완료 ${st.approved}개`;
+  if (run && run.state === 'running') text += ` · 번역 중 (${run.done}/${run.batches} 묶음)`;
+  if (run && run.state === 'waiting') text += ` · 잠시 기다리는 중 (${Math.round(run.waitMs / 1000)}초): ${run.message}`;
+  $('#progressText').textContent = text;
+  const busy = run && (run.state === 'running' || run.state === 'waiting');
+  $('#translateBtn').textContent = busy ? '번역 멈추기' : st.translated === st.total ? '번역 끝남' : st.translated ? '이어서 번역' : '번역 시작';
+  $('#translateBtn').disabled = !busy && st.translated === st.total;
+}
+
+function renderTab() {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === state.tab));
+  for (const k of ['review', 'outline', 'booklet', 'notes']) $(`#tab-${k}`).hidden = k !== state.tab;
+  if (state.tab === 'review') renderReview();
+  if (state.tab === 'outline') renderOutline();
+  if (state.tab === 'booklet') renderBooklet();
+  if (state.tab === 'notes') renderNotes();
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { state.tab = t.dataset.tab; renderTab(); }));
+
+function renderReview() {
+  const p = state.current;
+  const onlyOpen = $('#onlyOpen').checked;
+  $('#review').innerHTML = p.sections.map(s => {
+    const rows = s.blocks.filter(b => !onlyOpen || b.status !== 'approved').map(b => `
+      <div class="row kind-${esc(b.type)} ${b.status === 'approved' ? 'approved' : ''}" data-id="${esc(b.id)}">
+        <div class="src"><select class="type" title="문단 종류">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === b.type ? 'selected' : ''}>${v}</option>`).join('')}</select><div class="srctext">${esc(b.src)}</div></div>
+        <div class="dst"><textarea placeholder="${b.status === 'pending' ? '번역을 시작하면 여기에 채워져요. 직접 써도 돼요.' : ''}">${esc(b.ko)}</textarea></div>
+        <div class="ctrl"><span class="st ${esc(b.status)}">${STATUS[b.status] || b.status}</span>
+          <button class="btn sm approve">${b.status === 'approved' ? '감수 취소' : '감수 완료'}</button>
+          <button class="btn sm ghost term" title="원문이나 번역에서 고른 단어를 용어집에 넣어요">용어집에 넣기</button></div>
+      </div>`).join('');
+    if (!rows) return '';
+    return `<section class="sec" data-sec="${esc(s.id)}"><div class="sec-head"><h3>${esc(s.title)}</h3><button class="btn sm approve-all">이 장 모두 감수 완료</button></div>${rows}</section>`;
+  }).join('') || '<p class="muted">감수할 문단이 모두 끝났어요.</p>';
+}
+$('#onlyOpen').addEventListener('change', renderReview);
+
+function blockById(id) { for (const s of state.current.sections) for (const b of s.blocks) if (b.id === id) return b; return null; }
+async function patch(body) {
+  state.current = await sb.projects.patch({ id: state.current.id, ...body });
+  renderProgress();
+}
+
+// 번역 고침 — 입력이 멈추면 저장
+const pending = new Map();
+$('#review').addEventListener('input', (e) => {
+  if (!e.target.matches('textarea')) return;
+  const id = e.target.closest('.row').dataset.id;
+  clearTimeout(pending.get(id));
+  pending.set(id, setTimeout(async () => {
+    pending.delete(id);
+    const b = blockById(id);
+    const ko = e.target.value;
+    const status = b.status === 'approved' ? 'approved' : ko.trim() ? 'translated' : 'pending';
+    await patch({ blocks: [{ id, ko, status }] });
+  }, 600));
+});
+$('#review').addEventListener('change', async (e) => {
+  if (!e.target.matches('select.type')) return;
+  const row = e.target.closest('.row');
+  await patch({ blocks: [{ id: row.dataset.id, type: e.target.value }] });
+  row.className = row.className.replace(/kind-\S+/, `kind-${e.target.value}`);
+});
+$('#review').addEventListener('click', async (e) => {
+  const row = e.target.closest('.row');
+  if (e.target.matches('.approve') && row) {
+    const b = blockById(row.dataset.id);
+    const ta = $('textarea', row);
+    if (b.status !== 'approved' && !ta.value.trim()) { toast('번역이 비어 있어요.'); return; }
+    await patch({ blocks: [{ id: b.id, ko: ta.value, status: b.status === 'approved' ? 'translated' : 'approved' }] });
+    renderReview();
+  } else if (e.target.matches('.approve-all')) {
+    const sec = state.current.sections.find(s => s.id === e.target.closest('.sec').dataset.sec);
+    const blocks = sec.blocks.filter(b => b.ko.trim()).map(b => ({ id: b.id, status: 'approved' }));
+    if (blocks.length < sec.blocks.length) toast('번역이 빈 문단은 빼고 감수 완료로 바꿨어요.');
+    await patch({ blocks });
+    renderReview();
+  } else if (e.target.matches('.term') && row) {
+    const sel = window.getSelection().toString().trim();
+    const ta = $('textarea', row);
+    const koSel = ta.selectionEnd > ta.selectionStart ? ta.value.slice(ta.selectionStart, ta.selectionEnd).trim() : '';
+    openGlossary({ en: koSel ? '' : sel, ko: koSel });
+  }
+});
+
+function renderOutline() {
+  const p = state.current;
+  $('#outline').innerHTML = `<p class="muted" style="margin-bottom:12px">문서를 ${p.sections.length}개 장으로 나눴어요. 장 이름은 작업용이고, 책자에는 번역된 장 제목이 들어가요. 문단 종류는 번역·감수 탭에서 바꿀 수 있어요.</p>` + p.sections.map(s => {
+    const counts = {};
+    for (const b of s.blocks) counts[b.type] = (counts[b.type] || 0) + 1;
+    return `<div class="outline-sec" data-sec="${esc(s.id)}"><input value="${esc(s.title)}"><div class="counts">${Object.entries(counts).map(([k, n]) => `<span>${TYPES[k] || k} ${n}</span>`).join('')}</div></div>`;
+  }).join('');
+}
+$('#outline').addEventListener('change', (e) => {
+  const sec = e.target.closest('.outline-sec');
+  if (sec) patch({ sections: [{ id: sec.dataset.sec, title: e.target.value }] });
+});
+
+function renderBooklet() {
+  const p = state.current;
+  const bk = p.booklet || {};
+  const f = $('#bookletForm');
+  if (!$('.themes', f)) {
+    const box = document.createElement('div');
+    box.className = 'themes';
+    f.prepend(box);
+  }
+  const cur = bk.theme || 'wave';
+  $('.themes', f).innerHTML = THEMES.map(([k, name, desc, sw]) => `<button type="button" class="theme ${k === cur ? 'on' : ''}" data-theme="${k}"><div class="sw" style="background:${sw}"></div><b>${name}</b><small>${desc}</small></button>`).join('');
+  for (const k of ['title', 'subtitle', 'series', 'originalCredit', 'team', 'edition']) f.elements[k].value = bk[k] || '';
+  f.elements.title.placeholder = p.titleKo || p.title;
+  renderMemos();
+  refreshPreview();
+}
+$('#bookletForm').addEventListener('click', async (e) => {
+  const t = e.target.closest('.theme');
+  if (!t) return;
+  await patch({ booklet: { theme: t.dataset.theme } });
+  renderBooklet();
+});
+$('#bookletForm').addEventListener('change', async (e) => {
+  if (!e.target.name) return;
+  await patch({ booklet: { [e.target.name]: e.target.value } });
+  refreshPreview();
+});
+const SCREEN_CSS = '<style>@media screen{html{background:#e9eef0}body{width:148mm;margin:16px auto;background:#fff;padding:20mm 18mm;box-shadow:0 1px 4px rgba(0,0,0,.12)}.cover{margin:-20mm -18mm 20mm;height:210mm}.front{min-height:150mm;border-bottom:1px dashed #c9d6db;margin-bottom:16mm}.chapter{border-top:1px dashed #c9d6db;padding-top:6mm}.colophon{height:auto}}</style>';
+async function refreshPreview() {
+  const html = await sb.booklet.preview(state.current.id);
+  $('#preview').srcdoc = html.replace('</head>', `${SCREEN_CSS}</head>`);
+}
+$('#refreshPreview').addEventListener('click', refreshPreview);
+
+function renderNotes() {
+  const p = state.current;
+  const title = (id) => (p.sections.find(s => s.id === id) || {}).title || '';
+  $('#notes').innerHTML = p.notes.length ? p.notes.map(n => `<li><b>${esc(title(n.section))}</b> · ${esc(n.text)}</li>`).join('') : '<li class="muted">번역하면서 확인이 필요한 곳(성경 본문, 문화 차이로 바꾼 표현 등)이 여기에 모여요.</li>';
+  $('#log').innerHTML = [...p.log].reverse().map(l => `<li><time>${esc(fmtTime(l.at))}</time>${esc(l.text)}</li>`).join('');
+}
+
+// ── 버튼들 ───────────────────────────────────────────────
+async function doImport(file) {
+  const results = await sb.projects.import(file);
+  for (const r of results) {
+    if (r.ok) { toast(`${r.project.sourceName} 을(를) 정리했어요.`); await openProject(r.project.id); }
+    else toast(`${r.file}: ${r.error}`, 6000);
+  }
+  refreshList();
+}
+$('#importBtn').addEventListener('click', () => doImport());
+const side = $('.side');
+side.addEventListener('dragover', (e) => { e.preventDefault(); side.classList.add('drag'); });
+side.addEventListener('dragleave', () => side.classList.remove('drag'));
+side.addEventListener('drop', async (e) => { e.preventDefault(); side.classList.remove('drag'); for (const f of e.dataTransfer.files) await doImport(f); });
+document.addEventListener('dragover', (e) => e.preventDefault());
+document.addEventListener('drop', (e) => e.preventDefault());
+
+$('#translateBtn').addEventListener('click', async () => {
+  const p = state.current;
+  const run = state.progress[p.id];
+  if (run && (run.state === 'running' || run.state === 'waiting')) { await sb.translate.stop(p.id); return; }
+  if (!state.auth.loggedIn) { openLogin(); return; }
+  state.progress[p.id] = { state: 'running', done: 0, batches: 0 };
+  renderProgress();
+  await sb.translate.start(p.id);
+});
+sb.translate.onProgress(async (d) => {
+  state.progress[d.id] = d;
+  if (state.current && state.current.id === d.id) {
+    state.current = await sb.projects.load(d.id);
+    renderProgress();
+    // 감수 중인 칸을 덮지 않도록, 입력 중이 아닐 때만 다시 그린다
+    if (state.tab === 'review' && !(document.activeElement && document.activeElement.tagName === 'TEXTAREA')) renderReview();
+  }
+  if (d.state === 'finished') toast('번역이 끝났어요. 감수를 시작해 주세요.');
+  if (d.state === 'error') { toast(d.message, 6000); if (/로그인/.test(d.message)) { state.auth.loggedIn = false; renderAuth(); } }
+  if (d.state !== 'running') refreshList();
+});
+
+$('#pdfBtn').addEventListener('click', async () => {
+  const st = statsOf(state.current);
+  if (st.translated < st.total && !confirm(`번역되지 않은 문단 ${st.total - st.translated}개는 영어 원문으로 들어가요. 그래도 만들까요?`)) return;
+  toast('책자를 만드는 중이에요…', 10000);
+  const r = await sb.booklet.pdf(state.current.id);
+  if (r.ok) { toast('책자 PDF 를 저장했어요.'); state.current = await sb.projects.load(state.current.id); renderProgress(); refreshList(); }
+});
+$('#removeBtn').addEventListener('click', async () => {
+  if (!confirm(`「${state.current.title}」 작업을 지울까요? 되돌릴 수 없어요.`)) return;
+  await sb.projects.remove(state.current.id);
+  state.current = null; $('#project').hidden = true; $('#empty').hidden = false;
+  refreshList();
+});
+
+// ── 로그인 ───────────────────────────────────────────────
+function renderAuth() {
+  $('#accountBtn').textContent = state.auth.loggedIn ? `${state.auth.email} · 로그아웃` : '로그인';
+}
+function openLogin() {
+  const f = $('#loginForm');
+  f.elements.email.value = state.auth.email || '';
+  f.elements.server.value = state.auth.server || '';
+  $('#loginErr').hidden = true;
+  $('#loginDlg').showModal();
+}
+$('#accountBtn').addEventListener('click', async () => {
+  if (state.auth.loggedIn) { if (confirm('로그아웃할까요?')) { await sb.auth.logout(); state.auth.loggedIn = false; renderAuth(); } return; }
+  openLogin();
+});
+$('#loginSubmit').addEventListener('click', async (e) => {
+  e.preventDefault();
+  const f = $('#loginForm');
+  if (!f.reportValidity()) return;
+  await sb.auth.setServer(f.elements.server.value);
+  const r = await sb.auth.login(f.elements.email.value.trim(), f.elements.password.value);
+  if (!r.ok) { $('#loginErr').textContent = r.error; $('#loginErr').hidden = false; return; }
+  f.elements.password.value = '';
+  state.auth = await sb.auth.status();
+  renderAuth();
+  $('#loginDlg').close();
+  toast('로그인했어요.');
+});
+
+// ── 용어집 ───────────────────────────────────────────────
+let gloss = [];
+async function openGlossary(prefill) {
+  if (!state.auth.loggedIn) { openLogin(); return; }
+  const r = await sb.glossary.get();
+  if (r.error) { toast(r.error); return; }
+  gloss = r.items.map(x => ({ ...x }));
+  if (prefill && (prefill.en || prefill.ko)) gloss.unshift({ en: prefill.en || '', ko: prefill.ko || '', keep: false, note: '' });
+  $('#glossaryInfo').textContent = `${r.isDefault ? '기본 용어집이에요. ' : ''}${r.updatedBy ? `마지막 수정: ${r.updatedBy} · ${fmtTime(r.updatedAt)}. ` : ''}팀 전체가 같은 용어집을 써요. 고친 내용은 다음 번역부터 반영돼요.`;
+  $('#glossSearch').value = '';
+  $('#glossErr').hidden = true;
+  renderGloss();
+  $('#glossaryDlg').showModal();
+  if (prefill) { const first = $('#glossBody input[type=text]'); if (first) first.focus(); }
+}
+function renderGloss() {
+  const q = $('#glossSearch').value.trim().toLowerCase();
+  $('#glossBody').innerHTML = gloss.map((g, i) => (!q || `${g.en} ${g.ko} ${g.note}`.toLowerCase().includes(q)) ? `<tr data-i="${i}"><td><input type="text" data-k="en" value="${esc(g.en)}"></td><td><input type="text" data-k="ko" value="${esc(g.ko)}"></td><td><input type="checkbox" data-k="keep" ${g.keep ? 'checked' : ''}></td><td><input type="text" data-k="note" value="${esc(g.note)}"></td><td><button type="button" class="btn sm ghost danger del">빼기</button></td></tr>` : '').join('');
+}
+$('#glossaryBtn').addEventListener('click', () => openGlossary());
+$('#glossSearch').addEventListener('input', renderGloss);
+$('#glossAdd').addEventListener('click', () => { gloss.unshift({ en: '', ko: '', keep: false, note: '' }); $('#glossSearch').value = ''; renderGloss(); $('#glossBody input').focus(); });
+$('#glossBody').addEventListener('input', (e) => { const tr = e.target.closest('tr'); const k = e.target.dataset.k; gloss[tr.dataset.i][k] = k === 'keep' ? e.target.checked : e.target.value; });
+$('#glossBody').addEventListener('change', (e) => { if (e.target.dataset.k === 'keep') gloss[e.target.closest('tr').dataset.i].keep = e.target.checked; });
+$('#glossBody').addEventListener('click', (e) => { if (e.target.matches('.del')) { gloss.splice(+e.target.closest('tr').dataset.i, 1); renderGloss(); } });
+$('#glossSave').addEventListener('click', async () => {
+  const items = gloss.filter(g => g.en.trim() && (g.ko.trim() || g.keep));
+  const r = await sb.glossary.save(items);
+  if (r.error) { $('#glossErr').textContent = r.error; $('#glossErr').hidden = false; return; }
+  $('#glossaryDlg').close();
+  toast(`용어집을 저장했어요 (${r.items.length}개).`);
+});
+
+// ── 업데이트 ─────────────────────────────────────────────
+sb.update.onStatus((u) => {
+  const el = $('#update');
+  const map = { checking: '업데이트 확인 중', latest: `최신 버전 ${u.version || ''}`, downloading: `새 버전 받는 중${u.percent ? ` ${u.percent}%` : ''}`, ready: `새 버전 ${u.version} 설치 준비됨 · 다시 시작`, offline: '' };
+  const text = map[u.state];
+  el.hidden = !text;
+  if (!text) return;
+  if (u.state === 'ready') {
+    const btn = document.createElement('button');
+    btn.id = 'update'; btn.className = 'chip'; btn.textContent = text;
+    btn.addEventListener('click', () => sb.update.install());
+    el.replaceWith(btn);
+  } else el.textContent = text;
+  if (u.state === 'latest') setTimeout(() => { $('#update').hidden = true; }, 5000);
+});
+
+(async () => {
+  state.auth = await sb.auth.status();
+  renderAuth();
+  await refreshList();
+})();
+
+// ── 책자 메모 (미리보기에서 찍어 남기고 Claude 가 고친 안을 반영) ─────────────
+const memo = { blockId: null, busy: new Set() };
+const PREVIEW_CSS = `[data-b]{cursor:pointer;position:relative;border-radius:2px;transition:background .15s}
+[data-b]:hover{background:rgba(0,79,104,.06)}
+[data-b].has-memo{background:rgba(255,206,84,.22)}
+[data-b].sel{outline:2px solid #004f68;outline-offset:3px}
+[data-b][data-pin]::after{content:attr(data-pin);position:absolute;right:-13mm;top:0;font:700 10px 'Noto Sans KR',sans-serif;color:#004f68;border:1px solid #004f68;border-radius:3px;padding:0 4px;background:#fff;text-decoration:none;text-indent:0}`;
+
+function openMemos(p) {
+  const out = [];
+  for (const s of p.sections) for (const b of s.blocks) for (const c of b.comments || []) out.push({ b, c });
+  return out;
+}
+function decoratePreview() {
+  const doc = $('#preview').contentDocument;
+  if (!doc || !state.current) return;
+  if (!doc.getElementById('memo-css')) { const st = doc.createElement('style'); st.id = 'memo-css'; st.textContent = PREVIEW_CSS; doc.head.appendChild(st); }
+  doc.querySelectorAll('[data-b]').forEach(el => { el.classList.remove('has-memo', 'sel'); el.removeAttribute('data-pin'); });
+  openMemos(state.current).filter(x => x.c.state === 'open' || x.c.state === 'proposed').forEach((x, i) => {
+    const el = doc.querySelector(`[data-b="${CSS.escape(x.b.id)}"]`);
+    if (el) { el.classList.add('has-memo'); el.dataset.pin = el.dataset.pin ? `${el.dataset.pin},${i + 1}` : String(i + 1); }
+  });
+  if (memo.blockId) { const el = doc.querySelector(`[data-b="${CSS.escape(memo.blockId)}"]`); if (el) el.classList.add('sel'); }
+  if (!doc.body.dataset.memoBound) {
+    doc.body.dataset.memoBound = '1';
+    doc.addEventListener('click', (e) => {
+      const el = e.target.closest('[data-b]');
+      if (!el) return;
+      memo.blockId = el.dataset.b;
+      const b = blockById(memo.blockId);
+      $('#memoTarget').textContent = b ? (b.ko || b.src) : '';
+      $('#memoText').value = '';
+      $('#memoCompose').hidden = false;
+      $('#memoText').focus();
+      decoratePreview();
+    });
+  }
+}
+$('#preview').addEventListener('load', () => {
+  const y = memo.scrollY || 0;
+  decoratePreview();
+  try { $('#preview').contentWindow.scrollTo(0, y); } catch { /* 처음 열 때 */ }
+});
+
+function renderMemos() {
+  const p = state.current;
+  const items = openMemos(p);
+  const live = items.filter(x => x.c.state === 'open' || x.c.state === 'proposed');
+  const done = items.filter(x => x.c.state === 'applied' || x.c.state === 'dismissed').reverse();
+  $('#reviseAll').disabled = !live.some(x => x.c.state === 'open');
+  const card = ({ b, c }, n) => {
+    const busy = memo.busy.has(c.id);
+    const target = esc((b.ko || b.src).replace(/\*\*?/g, '').slice(0, 60));
+    let body = `<p class="note-text">${esc(c.note)}</p>`;
+    if (c.state === 'proposed') body += `<div class="before">${esc(c.base || '')}</div><div class="proposal" contenteditable="true" spellcheck="false">${esc(c.proposal)}</div>${c.explanation ? `<p class="why">${esc(c.explanation)}</p>` : ''}`;
+    if (c.state === 'applied') body += `<p class="why">반영했어요 · ${esc(fmtTime(c.appliedAt))}</p>`;
+    if (c.state === 'dismissed') body += '<p class="why">버린 메모</p>';
+    const acts = c.state === 'open' ? `<button class="btn sm ghost dismiss">버리기</button><button class="btn sm primary ask" ${busy ? 'disabled' : ''}>${busy ? 'Claude가 고치는 중…' : 'Claude에게 맡기기'}</button>`
+      : c.state === 'proposed' ? `<button class="btn sm ghost dismiss">버리기</button><button class="btn sm ask" ${busy ? 'disabled' : ''}>${busy ? '다시 고치는 중…' : '다시 고치기'}</button><button class="btn sm primary apply">반영</button>`
+      : c.state === 'applied' && b.history && b.history.length && b.history[b.history.length - 1].note === c.note ? '<button class="btn sm ghost undo">되돌리기</button>' : '';
+    return `<li class="memo ${n ? '' : 'done'} ${b.id === memo.blockId ? 'on' : ''}" data-b="${esc(b.id)}" data-c="${esc(c.id)}"><div class="mh">${n ? `<span class="pin">${n}</span>` : '<span></span>'}<span class="muted small">${target}</span></div>${body}<div class="acts">${acts}</div></li>`;
+  };
+  $('#memoList').innerHTML = live.map((x, i) => card(x, i + 1)).join('') + done.map(x => card(x, 0)).join('') || '';
+}
+
+async function afterMemoChange(project) {
+  if (project) state.current = project;
+  renderMemos();
+  renderProgress();
+  memo.scrollY = (() => { try { return $('#preview').contentWindow.scrollY; } catch { return 0; } })();
+  await refreshPreview();
+}
+async function askClaude(blockId, commentId) {
+  if (!state.auth.loggedIn) { openLogin(); return; }
+  memo.busy.add(commentId); renderMemos();
+  const r = await sb.comments.revise(state.current.id, blockId, commentId);
+  memo.busy.delete(commentId);
+  if (!r.ok) { toast(r.error, 6000); renderMemos(); return; }
+  state.current = r.project;
+  renderMemos();
+}
+$('#memoCancel').addEventListener('click', () => { $('#memoCompose').hidden = true; memo.blockId = null; decoratePreview(); });
+async function saveMemo() {
+  const note = $('#memoText').value.trim();
+  if (!note) { toast('메모를 써 주세요.'); return null; }
+  const before = new Set(openMemos(state.current).map(x => x.c.id));
+  const project = await sb.comments.add(state.current.id, memo.blockId, note);
+  $('#memoCompose').hidden = true;
+  const added = openMemos(project).find(x => !before.has(x.c.id));
+  await afterMemoChange(project);
+  return added;
+}
+$('#memoSave').addEventListener('click', saveMemo);
+$('#memoAsk').addEventListener('click', async () => { const a = await saveMemo(); if (a) askClaude(a.b.id, a.c.id); });
+$('#reviseAll').addEventListener('click', async () => {
+  const open = openMemos(state.current).filter(x => x.c.state === 'open');
+  for (const x of open) await askClaude(x.b.id, x.c.id);
+});
+$('#memoList').addEventListener('click', async (e) => {
+  const li = e.target.closest('.memo');
+  if (!li) return;
+  const { b: blockId, c: commentId } = li.dataset;
+  const id = state.current.id;
+  if (e.target.matches('.ask')) return askClaude(blockId, commentId);
+  if (e.target.matches('.dismiss')) return afterMemoChange(await sb.comments.dismiss(id, blockId, commentId));
+  if (e.target.matches('.apply')) return afterMemoChange(await sb.comments.apply(id, blockId, commentId, $('.proposal', li).innerText.trim()));
+  if (e.target.matches('.undo')) return afterMemoChange(await sb.comments.undo(id, blockId));
+  // 카드를 누르면 미리보기에서 그 문단으로
+  memo.blockId = blockId;
+  decoratePreview(); renderMemos();
+  const el = $('#preview').contentDocument && $('#preview').contentDocument.querySelector(`[data-b="${CSS.escape(blockId)}"]`);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});

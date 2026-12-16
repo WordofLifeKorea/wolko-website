@@ -1,0 +1,47 @@
+# 월코 소스북 설치 파일 만들기 (Windows · Mac)
+# sourcebook-v0.2.0 같은 태그를 올리거나 Actions 에서 직접 실행하면, 두 운영체제 설치 파일과 업데이트 정보(latest*.yml)가
+# 작업 결과(artifact)로 나온다. 그 파일들을 NAS 의 nas/sourcebook-updates/releases 폴더에 복사하면 자동 업데이트된다.
+name: sourcebook-build
+on:
+  workflow_dispatch:
+  push:
+    tags: ['sourcebook-v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+          - os: macos-latest
+            target: --mac
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop/sourcebook
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/sourcebook/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npx electron-builder ${{ matrix.target }} --publish never
+        env:
+          SOURCEBOOK_UPDATE_URL: ${{ vars.SOURCEBOOK_UPDATE_URL }}
+          # 맥 서명·공증 인증서가 준비되면 CSC_LINK / CSC_KEY_PASSWORD / APPLE_* 비밀값을 넣고 이 줄을 지운다
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sourcebook-${{ matrix.os }}
+          path: |
+            desktop/sourcebook/dist/*.exe
+            desktop/sourcebook/dist/*.dmg
+            desktop/sourcebook/dist/*.zip
+            desktop/sourcebook/dist/*.blockmap
+            desktop/sourcebook/dist/latest*.yml
+          if-no-files-found: error

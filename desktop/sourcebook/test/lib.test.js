@@ -1,0 +1,102 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const { parseFile, parseText } = require('../src/lib/parse');
+const { organize, classify, stats } = require('../src/lib/organize');
+const { batches, previousContext } = require('../src/lib/chunk');
+const { buildBookletHtml, splitReference, inline } = require('../src/lib/booklet');
+const { createStore } = require('../src/lib/store');
+const { createApi } = require('../src/lib/api');
+const sample = require('./sample-project');
+
+test('Word 문서를 읽어 장·문단 종류로 정리한다', async () => {
+  const { blocks } = await parseFile(path.join(__dirname, 'fixtures/sample.docx'));
+  const { docTitle, sections } = organize(blocks, 'sample');
+  assert.equal(docTitle, 'Dare to Share: Lesson Guide');
+  assert.deepEqual(sections.map(s => s.title), ['Lesson 1: Why Share?', 'Lesson 2: The Message']);
+  const typeOf = (start) => sections[0].blocks.find(b => b.src.startsWith(start)).type;
+  assert.equal(typeOf('Lesson 1'), 'heading');
+  assert.equal(typeOf('"For God'), 'scripture');
+  assert.equal(typeOf('The Good News'), 'subheading');
+  assert.equal(typeOf('God loves'), 'list');
+  assert.equal(typeOf('Leader Note'), 'note');
+  assert.equal(typeOf('Have you ever'), 'question');
+  assert.match(sections[0].blocks[1].src, /\*\*Your story matters\*\*/);
+});
+
+test('텍스트 파일: 제목·목록·인용', () => {
+  const { blocks } = parseText('# Title\n\nHello world.\n\n- one\n- two\n\n> quoted');
+  assert.deepEqual(blocks.map(b => b.tag), ['h1', 'p', 'li', 'li', 'quote']);
+});
+
+test('제목이 없으면 파일 이름으로 한 장을 만든다', () => {
+  const { sections } = organize([{ tag: 'p', text: 'Just text.' }], 'notes');
+  assert.equal(sections.length, 1);
+  assert.equal(sections[0].title, 'notes');
+});
+
+test('classify 는 질문과 성경 인용을 알아본다', () => {
+  assert.equal(classify({ tag: 'p', text: 'What do you think?' }), 'question');
+  assert.equal(classify({ tag: 'quote', text: 'Love is patient (1 Corinthians 13:4)' }), 'scripture');
+  assert.equal(classify({ tag: 'p', text: 'Plain paragraph.' }), 'paragraph');
+});
+
+test('번역 묶음은 장을 넘지 않고 끝난 문단을 건너뛴다', () => {
+  const p = sample();
+  p.sections[0].blocks.forEach((b, i) => { if (i > 2) b.status = 'pending'; });
+  const bs = batches(p, { maxSegments: 4 });
+  assert.ok(bs.every(b => b.blocks.length <= 4));
+  assert.equal(bs.flatMap(b => b.blocks).length, p.sections[0].blocks.length - 3);
+  assert.ok(previousContext(p, 's1-b4').includes('청소년'));
+  assert.deepEqual(stats(p).total, 14);
+});
+
+test('책자 HTML: 표지·차례·장·질문 묶음, 이스케이프', () => {
+  const p = sample();
+  p.sections[1].blocks[1].ko = '<script>x</script> **굵게**';
+  const html = buildBookletHtml(p, { css: '' });
+  assert.match(html, /class="cover"/);
+  assert.match(html, /<span class="num">02<\/span>/);
+  assert.match(html, /함께 나누기/);
+  assert.match(html, /&lt;script&gt;/);
+  assert.doesNotMatch(html, /<script>x/);
+  assert.match(html, /<strong>굵게<\/strong>/);
+  assert.match(html, /theme-wave/);
+  assert.deepEqual(splitReference('"사랑은 오래 참고" (고전 13:4)'), { body: '"사랑은 오래 참고"', ref: '고전 13:4' });
+  assert.equal(inline('"a"'), '“a”');
+});
+
+test('저장소: 저장·목록·불러오기', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-'));
+  const s = createStore(dir);
+  const p = { ...sample(), id: s.newId() };
+  s.save(p);
+  assert.equal(s.list()[0].title, p.title);
+  assert.equal(s.load(p.id).sections.length, 2);
+  assert.throws(() => s.load('../x'));
+});
+
+test('API: 너무 길면 반으로 나눠 다시, 429 는 기다렸다 다시', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push(body.segments.length);
+    if (body.segments.length > 2) return new Response(JSON.stringify({ error: 'long', retrySmaller: true }), { status: 422 });
+    return new Response(JSON.stringify({ segments: body.segments.map(s => ({ id: s.id, text: `ko-${s.id}` })), notes: [] }));
+  };
+  const api = createApi({ getServer: () => 'https://x', getToken: () => 't', fetchImpl });
+  const segs = ['a', 'b', 'c', 'd'].map(id => ({ id, text: id }));
+  const r = await api.translateBatch({ segments: segs });
+  assert.deepEqual(r.segments.map(s => s.text), ['ko-a', 'ko-b', 'ko-c', 'ko-d']);
+  assert.deepEqual(calls, [4, 2, 2]);
+
+  let n = 0;
+  const api2 = createApi({ getServer: () => 'https://x', getToken: () => 't', fetchImpl: async () => (++n === 1 ? new Response('{"error":"busy","retryAfter":0.01}', { status: 429 }) : new Response('{"segments":[],"notes":[]}')) });
+  const waits = [];
+  await api2.translateBatch({ segments: [{ id: 'a', text: 'a' }] }, { onWait: (ms) => waits.push(ms) });
+  assert.equal(waits.length, 1);
+  await assert.rejects(createApi({ getServer: () => '', getToken: () => '' }).getGlossary(), /로그인/);
+});

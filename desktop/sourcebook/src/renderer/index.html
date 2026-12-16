@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data:; style-src 'self' 'unsafe-inline' file:; font-src 'self' file: data:; script-src 'self'; frame-src 'self' about: file:">
+<title>월코 소스북</title>
+<link rel="stylesheet" href="../../node_modules/@fontsource/noto-sans-kr/400.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/noto-sans-kr/500.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/noto-sans-kr/700.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/noto-serif-kr/400.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><strong>월코 소스북</strong><span>영어 사역 자료를 한국어 책자로</span></div>
+  <div class="top-right">
+    <span id="update" class="chip" hidden></span>
+    <button id="glossaryBtn" class="btn ghost">용어집</button>
+    <button id="accountBtn" class="btn ghost">로그인</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="side">
+    <button id="importBtn" class="btn primary wide">문서 올리기</button>
+    <p class="hint">Word·PDF·텍스트 파일을 여기에 끌어다 놓아도 돼요.</p>
+    <h2 class="side-title">작업 목록</h2>
+    <ul id="projects" class="projects"></ul>
+  </aside>
+
+  <main id="main" class="main">
+    <section id="empty" class="empty">
+      <h1>번역할 자료를 올려 주세요</h1>
+      <p>올린 문서는 장과 문단으로 자동 정리되고, 월코 용어집과 한국 기독교 출판 문체에 맞춰 번역돼요. 감수를 마치면 책자 PDF 로 바로 만들 수 있어요.</p>
+      <ol class="steps-intro">
+        <li><b>올리기</b> Word(.docx)나 글자가 있는 PDF</li>
+        <li><b>정리</b> 제목·본문·성경 인용·토의 질문을 나눠요</li>
+        <li><b>번역</b> 월코 포탈 계정으로 로그인하면 시작돼요</li>
+        <li><b>감수</b> 원문과 번역을 나란히 보며 고쳐요</li>
+        <li><b>책자</b> A5 인쇄용 PDF</li>
+      </ol>
+    </section>
+
+    <section id="project" hidden>
+      <div class="p-head">
+        <div>
+          <h1 id="pTitle"></h1>
+          <p id="pSource" class="muted"></p>
+        </div>
+        <div class="p-actions">
+          <button id="translateBtn" class="btn primary">번역 시작</button>
+          <button id="pdfBtn" class="btn">책자 PDF 만들기</button>
+          <button id="removeBtn" class="btn ghost danger">지우기</button>
+        </div>
+      </div>
+
+      <ol id="stages" class="stages"></ol>
+      <div class="progress-wrap">
+        <div class="bar"><span id="barTranslated"></span><span id="barApproved"></span></div>
+        <p id="progressText" class="muted"></p>
+      </div>
+
+      <nav class="tabs" role="tablist">
+        <button data-tab="review" class="tab on">번역·감수</button>
+        <button data-tab="outline" class="tab">정리된 구조</button>
+        <button data-tab="booklet" class="tab">책자</button>
+        <button data-tab="notes" class="tab">번역 메모·기록</button>
+      </nav>
+
+      <div id="tab-review" class="tabpane">
+        <div class="filter">
+          <label><input type="checkbox" id="onlyOpen"> 감수 안 끝난 문단만</label>
+        </div>
+        <div id="review"></div>
+      </div>
+      <div id="tab-outline" class="tabpane" hidden><div id="outline"></div></div>
+      <div id="tab-booklet" class="tabpane" hidden>
+        <form id="bookletForm" class="booklet-form">
+          <label>책 제목<input name="title" placeholder="비워 두면 문서 제목"></label>
+          <label>부제<input name="subtitle"></label>
+          <label>시리즈 이름<input name="series" placeholder="예: DARE TO SHARE 한국어판"></label>
+          <label>원저작 표기<input name="originalCredit"></label>
+          <label>번역·편집<input name="team"></label>
+          <label>판 표기<input name="edition" placeholder="예: 첫판"></label>
+        </form>
+        <div class="preview-head"><h3>미리보기</h3><button id="refreshPreview" class="btn ghost">새로 보기</button></div>
+        <div class="bk-grid">
+          <iframe id="preview" class="preview" title="책자 미리보기"></iframe>
+          <aside class="memo-panel">
+            <div class="memo-head"><h3>책자 메모</h3><button id="reviseAll" class="btn sm">열린 메모 모두 Claude에게</button></div>
+            <p class="muted small">미리보기에서 고칠 문단을 누르고 메모를 남기세요. Claude가 고친 안을 보여 주면, 보고 반영해요.</p>
+            <div id="memoCompose" class="memo-compose" hidden>
+              <blockquote id="memoTarget"></blockquote>
+              <textarea id="memoText" placeholder="예: 너무 딱딱해요. 청소년에게 말하듯 부드럽게"></textarea>
+              <div class="memo-actions"><button id="memoCancel" class="btn sm ghost">닫기</button><button id="memoSave" class="btn sm">메모만 남기기</button><button id="memoAsk" class="btn sm primary">Claude에게 맡기기</button></div>
+            </div>
+            <ol id="memoList" class="memo-list"></ol>
+          </aside>
+        </div>
+      </div>
+      <div id="tab-notes" class="tabpane" hidden>
+        <h3>번역 메모</h3><ul id="notes" class="list-plain"></ul>
+        <h3>작업 기록</h3><ul id="log" class="list-plain"></ul>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="loginDlg" class="dlg">
+  <form method="dialog" id="loginForm">
+    <h2>월코 포탈 계정으로 로그인</h2>
+    <p class="muted">홈페이지 포탈에서 쓰는 이메일과 비밀번호예요. 번역은 월코 서버를 거쳐 이루어지고, 이 컴퓨터에는 API 키가 저장되지 않아요.</p>
+    <label>이메일<input name="email" type="email" required autocomplete="username"></label>
+    <label>비밀번호<input name="password" type="password" required autocomplete="current-password"></label>
+    <details><summary>서버 주소</summary><label>주소<input name="server" placeholder="https://wolko.org"></label></details>
+    <p id="loginErr" class="err" hidden></p>
+    <div class="dlg-actions"><button value="cancel" class="btn ghost" formnovalidate>닫기</button><button id="loginSubmit" class="btn primary" value="default">로그인</button></div>
+  </form>
+</dialog>
+
+<dialog id="glossaryDlg" class="dlg wide-dlg">
+  <form method="dialog">
+    <h2>월코 용어집</h2>
+    <p id="glossaryInfo" class="muted"></p>
+    <div class="gloss-tools"><input id="glossSearch" placeholder="찾기"><button type="button" id="glossAdd" class="btn ghost">줄 더하기</button></div>
+    <div class="gloss-wrap"><table class="gloss"><thead><tr><th>영어</th><th>한국어</th><th>그대로 두기</th><th>메모</th><th></th></tr></thead><tbody id="glossBody"></tbody></table></div>
+    <p id="glossErr" class="err" hidden></p>
+    <div class="dlg-actions"><button value="cancel" class="btn ghost">닫기</button><button type="button" id="glossSave" class="btn primary">저장</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
