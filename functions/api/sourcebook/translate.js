@@ -1,7 +1,8 @@
 /**
  * POST /api/sourcebook/translate
  * Headers: Authorization: Bearer <포탈 세션 토큰>   (월코 포탈 계정으로 로그인한 데스크톱 프로그램)
- * Body: { docTitle?, previous?, segments: [{ id, type, text }] }
+ * Body: { docTitle?, previous?, instruction?, segments: [{ id, type, text, current? }] }
+ *   instruction — 편집자가 책 전체에 준 지시. current 가 있으면 번역 대신 지금 번역을 그 지시대로 다듬는다
  * 응답: { segments: [{ id, text }], notes: [string], model }
  *
  * 홈페이지와 같은 ANTHROPIC_API_KEY 를 서버에서만 쓴다 — 프로그램(설치 파일)에는 키가 들어가지 않는다.
@@ -26,7 +27,8 @@ export function validateSegments(segments) {
     if (s.id.length > 64) return '문단 id 가 너무 길어요.';
     if (ids.has(s.id)) return '문단 id 가 겹쳐요.';
     ids.add(s.id);
-    total += s.text.length + s.id.length;
+    if (s.current !== undefined && typeof s.current !== 'string') return '문단 형식이 올바르지 않아요.';
+    total += s.text.length + s.id.length + (s.current ? s.current.length : 0);
   }
   if (total > MAX_CHARS) return '한 번에 보내는 글이 너무 길어요. 더 작게 나눠 주세요.';
   return null;
@@ -39,11 +41,12 @@ export async function onRequestPost({ env, request }) {
   let input;
   try { input = await request.json(); } catch { return json({ error: '잘못된 요청 형식이에요.' }, 400); }
   if (!Array.isArray(input?.segments)) return json({ error: '번역할 문단이 없어요.' }, 400);
-  const segments = input.segments.map(x => ({ id: String(x?.id ?? ''), type: String(x?.type || 'paragraph'), text: typeof x?.text === 'string' ? x.text : x?.text }));
+  const segments = input.segments.map(x => ({ id: String(x?.id ?? ''), type: String(x?.type || 'paragraph'), text: typeof x?.text === 'string' ? x.text : x?.text, ...(x?.current !== undefined ? { current: x.current } : {}) }));
+  const instruction = typeof input.instruction === 'string' ? input.instruction.slice(0, 2000).trim() : '';
   const bad = validateSegments(segments);
   if (bad) return json({ error: bad }, 400);
 
-  const r = await askSourcebook(env, { userText: buildUserMessage({ docTitle: input.docTitle, previous: input.previous, segments }), schema: TRANSLATION_SCHEMA });
+  const r = await askSourcebook(env, { userText: buildUserMessage({ docTitle: input.docTitle, previous: input.previous, segments, instruction }), schema: TRANSLATION_SCHEMA });
   if (!r.ok) return json({ error: r.error, retrySmaller: r.retrySmaller, retryAfter: r.retryAfter }, r.status);
   const parsed = r.data;
 

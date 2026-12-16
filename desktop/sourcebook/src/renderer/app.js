@@ -46,7 +46,7 @@ async function refreshList() {
     const busy = isBusy(p.id);
     // 번역이 100% 끝날 때까지 표지를 회색으로 잠가 둔다 (진행률은 보여 주지 않는다)
     const locked = busy || (p.total > 0 && p.translated < p.total);
-    const stage = busy ? '번역 중' : locked ? '번역 멈춤' : (STAGES[stageIndex(p.stage)] || STAGES[0])[1];
+    const stage = busy ? (state.progress[p.id].kind === 'revise' ? '다듬는 중' : '번역 중') : locked ? '번역 멈춤' : (STAGES[stageIndex(p.stage)] || STAGES[0])[1];
     const foot = `<span class="cv-foot">${esc(stage)}</span>`;
     const title = p.bookTitle || p.title;
     return `<li class="book ${locked ? 'locked' : ''} ${busy ? 'busy' : ''}" data-id="${esc(p.id)}">
@@ -168,12 +168,14 @@ function renderProgress() {
   $('#barTranslated').style.width = `${st.total ? (st.translated / st.total) * 100 : 0}%`;
   $('#barApproved').style.width = `${st.total ? (st.approved / st.total) * 100 : 0}%`;
   let text = `번역 ${st.translated}/${st.total}`;
-  if (run && run.state === 'running') text += ` · 번역 중 (${run.done}/${run.batches} 묶음)`;
+  if (run && run.kind === 'revise' && run.state === 'running') text += ` · 전체 지시대로 다듬는 중 (${run.done}/${run.batches} 묶음)`;
+  else if (run && run.state === 'running') text += ` · 번역 중 (${run.done}/${run.batches} 묶음)`;
   else if (st.translated === st.total) text += ' · 저장됨';
   if (run && run.state === 'waiting') text += ` · 잠시 기다리는 중 (${Math.round(run.waitMs / 1000)}초): ${run.message}`;
   $('#progressText').textContent = text;
   const busy = run && (run.state === 'running' || run.state === 'waiting');
-  $('#translateBtn').textContent = busy ? '번역 멈추기' : st.translated === st.total ? '번역 끝남' : st.translated ? '이어서 번역' : '번역 시작';
+  $('#instrRun').disabled = !!busy;
+  $('#translateBtn').textContent = busy ? (run.kind === 'revise' ? '다듬기 멈추기' : '번역 멈추기') : st.translated === st.total ? '번역 끝남' : st.translated ? '이어서 번역' : '번역 시작';
   $('#translateBtn').disabled = !busy && st.translated === st.total;
 }
 
@@ -289,9 +291,36 @@ function renderBooklet() {
   for (const k of ['title', 'subtitle', 'series', 'originalCredit', 'team', 'edition']) f.elements[k].value = bk[k] || '';
   f.elements.title.placeholder = p.titleKo || p.title;
   renderSource();
+  $('#instrText').value = p.instruction || '';
+  $('#instrUndo').hidden = !(p.lastRevise && p.lastRevise.changed);
   renderMemos();
   refreshPreview();
 }
+// ── 책 전체 지시 ─────────────────────────────────────────
+$('#instrSave').addEventListener('click', async () => {
+  await patch({ instruction: $('#instrText').value.trim() });
+  toast('지시를 저장했어요. 앞으로 번역할 때 이 지시를 따라요.');
+});
+$('#instrRun').addEventListener('click', async () => {
+  const text = $('#instrText').value.trim();
+  if (!text) { toast('지시를 써 주세요.'); $('#instrText').focus(); return; }
+  if (!state.auth.loggedIn) { openLogin(); return; }
+  if (!confirm('번역된 문단을 모두 이 지시대로 다듬을까요?\n바뀐 문단은 「전체 다듬기 되돌리기」로 한 번에 되돌릴 수 있어요.')) return;
+  const id = state.current.id;
+  const r = await sb.revise.all(id, text);
+  if (!r.ok) { toast(r.error, 5000); return; }
+  state.progress[id] = { kind: 'revise', state: 'running', done: 0, batches: 0 };
+  renderProgress();
+  toast('지시대로 다듬기 시작했어요. 끝나면 알려 드릴게요.', 5000);
+});
+$('#instrUndo').addEventListener('click', async () => {
+  if (!confirm('마지막 전체 다듬기를 되돌릴까요?')) return;
+  const r = await sb.revise.undoAll(state.current.id);
+  if (!r.ok) { toast(r.error); return; }
+  state.current = r.project;
+  toast(`${r.undone}문단을 되돌렸어요.${r.kept ? ` 그 뒤 손으로 고친 ${r.kept}문단은 그대로 뒀어요.` : ''}`, 6000);
+  renderProgress(); renderBooklet();
+});
 // 왼쪽 원문: 문단을 누르면 책자의 같은 문단으로 가고 메모 창이 열린다
 const SRC_CLASS = { heading: 'h', subheading: 'sh', quote: 'q', scripture: 'q', question: 'qs', note: 'nt', list: 'li' };
 function renderSource() {
@@ -419,7 +448,10 @@ sb.translate.onProgress(async (d) => {
     if (state.tab === 'booklet' && d.state === 'running') { clearTimeout(previewTimer); previewTimer = setTimeout(refreshPreview, 1500); }
     if (d.state === 'finished' && state.tab === 'booklet') { clearTimeout(previewTimer); refreshPreview(); }
   }
-  if (d.state === 'finished') {
+  if (d.kind === 'revise' && d.state === 'finished') {
+    toast(`전체 지시대로 ${d.changed}문단을 다듬었어요. 마음에 들지 않으면 「전체 다듬기 되돌리기」를 누르세요.`, 7000);
+    if (state.current && state.current.id === d.id && state.tab === 'booklet') renderBooklet();
+  } else if (d.state === 'finished') {
     const p = state.projects.find(x => x.id === d.id);
     toast(`${p ? `「${p.bookTitle || p.title}」 ` : ''}번역이 끝났어요. 표지를 눌러 책자를 확인하세요.`, 6000);
   }

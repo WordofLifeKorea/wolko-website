@@ -92,7 +92,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tabs-end { margin-left: auto; }
 .tabpane { flex: 1; min-height: 0; overflow: auto; }
 .tabpane.pad { padding: 20px 32px 60px; }
-.ed-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) 320px; overflow: hidden; }
+.ed-grid { display: grid; grid-template-columns: minmax(0, .72fr) minmax(0, 1.7fr) 320px; overflow: hidden; }
 .ed-grid > section, .ed-grid > aside { min-height: 0; overflow: auto; padding: 22px 24px; }
 .col-src { border-right: 1px solid var(--paper-line); }
 .col-side { border-left: 1px solid var(--paper-line); display: flex; flex-direction: column; gap: 14px; }
@@ -220,3 +220,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .src-list .sb { font-size: calc(13.5px * var(--read-scale, 1)); }
 .src-list .h { font-size: calc(20px * var(--read-scale, 1)); }
 .src-list .nt { font-size: calc(12.5px * var(--read-scale, 1)); }
+
+/* 책 전체 지시 */
+.instr-panel { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--paper-line); }
+.instr-panel h3 { font-size: 13.5px; }
+.instr-panel .muted { margin: 0; }
+.instr-panel textarea { min-height: 76px; border: 1px solid var(--paper-btn); border-radius: 4px; padding: 8px; resize: vertical; background: var(--paper-card); font-size: 13px; line-height: 1.6; }
+.instr-panel textarea:focus { outline: 2px solid var(--acc); outline-offset: -1px; }
