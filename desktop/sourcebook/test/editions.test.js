@@ -1,0 +1,136 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const E = require('../src/lib/editions');
+const { buildEditionHtml, rich } = require('../src/lib/editionBooklet');
+const sample = require('./sample-project');
+const S = require('./sample-editions');
+
+function built() {
+  const p = sample();
+  const ed = E.applyPlan(p, 'training', S.trainingPlan, '2026-12-16T00:00:00.000Z');
+  E.applyUnit(p, 'training', ed.plannedAt, 0, S.trainingUnit);
+  const le = E.applyPlan(p, 'lesson', S.lessonPlan, '2026-12-16T00:00:01.000Z');
+  E.applyUnit(p, 'lesson', le.plannedAt, 0, S.lessonUnit);
+  return p;
+}
+
+test('번역을 마친 문단만 보내고, 길면 줄인다', () => {
+  const p = sample();
+  assert.ok(E.isFullyTranslated(p));
+  p.sections[1].blocks[1].status = 'pending';
+  assert.equal(E.isFullyTranslated(p), false);
+  assert.equal(E.translatedBlocks(p).length, 13);
+  const many = Array.from({ length: 200 }, (_, i) => ({ id: `b${i}`, type: 'paragraph', text: '가'.repeat(2000) }));
+  const fitted = E.fit(many, 140000);
+  assert.equal(fitted.length, 200);
+  assert.ok(fitted.reduce((n, b) => n + b.text.length + b.id.length, 0) <= 140000);
+  // 고른 문단이 없으면 책 전체를 보낸다
+  assert.equal(E.unitBlocks(sample(), ['zzz']).length, 14);
+  assert.deepEqual(E.unitBlocks(sample(), ['s1-b4', 's1-b2']).map(b => b.id), ['s1-b4', 's1-b2']);
+});
+
+test('나누기를 넣고, 같은 나누기에만 세션을 채운다', () => {
+  const p = sample();
+  const ed = E.applyPlan(p, 'training', S.trainingPlan, 't1');
+  assert.equal(ed.units.length, 2);
+  assert.deepEqual(E.progress(ed), { total: 2, built: 0, failed: 0 });
+  assert.deepEqual(E.outline(ed), ['친구가 보이기 시작한다', '복음을 소식으로 전하기']);
+  assert.equal(E.unitRequest(ed, 0).block_ids, undefined);
+  assert.equal(E.applyUnit(p, 'training', 'other', 0, S.trainingUnit), false);
+  assert.ok(E.applyUnit(p, 'training', 't1', 0, S.trainingUnit));
+  assert.ok(E.failUnit(p, 'training', 't1', 1, '서버 오류'));
+  assert.deepEqual(E.progress(p.editions.training), { total: 2, built: 1, failed: 1 });
+  // 다시 나누면 지시(hint)는 남고 세션은 새로
+  p.editions.training.hint = '세션을 3개로';
+  E.applyPlan(p, 'training', S.trainingPlan, 't2');
+  assert.equal(p.editions.training.hint, '세션을 3개로');
+  assert.equal(E.progress(p.editions.training).built, 0);
+});
+
+test('빠진 칸은 빈 글로 채우고, 모르는 종류는 강의로 본다', () => {
+  const u = E.normalizeUnit('training', { title: 'a', parts: [{ kind: 'weird', text: 'x' }], timeline: [{ minutes: '5', what: 'y' }] });
+  assert.equal(u.parts[0].kind, 'say');
+  assert.equal(u.timeline[0].minutes, 5);
+  assert.deepEqual(u.passage, { ref: '', text: '' });
+  const l = E.normalizeUnit('lesson', {});
+  assert.equal(l.challenge.kind, 'lines');
+  assert.deepEqual(l.word.points, []);
+});
+
+test('한 곳 고치기: 그사이 바뀌었으면 덮지 않고, 되돌리기는 그 뒤 고침이 없을 때만', () => {
+  const p = built();
+  const at = p.editions.lesson.plannedAt;
+  const path = 'word.points.0.text';
+  const before = E.getPath(p.editions.lesson.units[0].body, path);
+  assert.deepEqual(E.editPart(p, { kind: 'lesson', plannedAt: at, index: 0, path, text: '예수님은 친구를 [[보셨어요]].', base: '다른 글' }), { conflict: true, theirs: before });
+  assert.deepEqual(E.editPart(p, { kind: 'lesson', plannedAt: at, index: 0, path, text: '예수님은 친구를 [[보셨어요]].', base: before }), { ok: true });
+  assert.equal(E.getPath(p.editions.lesson.units[0].body, path), '예수님은 친구를 [[보셨어요]].');
+  assert.deepEqual(E.editPart(p, { kind: 'lesson', plannedAt: at, index: 0, path: 'word.points.9.text', text: 'x' }), { missing: true });
+  assert.deepEqual(E.editPart(p, { kind: 'lesson', plannedAt: at, index: 0, path: 'word', text: 'x' }), { missing: true });
+  assert.deepEqual(E.editPart(p, { kind: 'lesson', plannedAt: at, index: 0, path: '__proto__.x', text: 'x' }), { missing: true });
+  // 되돌리기
+  assert.equal(E.undoUnit(p, { kind: 'lesson', plannedAt: at, index: 0 }).ok, true);
+  assert.equal(E.getPath(p.editions.lesson.units[0].body, path), before);
+  assert.equal(E.undoUnit(p, { kind: 'lesson', plannedAt: at, index: 0 }).none, true);
+  // 다시 쓰기 뒤 손으로 고치면 다시 쓰기는 되돌리지 않는다
+  E.applyUnit(p, 'lesson', at, 0, { ...S.lessonUnit, title: '새 제목' });
+  E.editPart(p, { kind: 'lesson', plannedAt: at, index: 0, path: 'goal', text: '새 목표', base: S.lessonUnit.goal });
+  assert.equal(E.undoUnit(p, { kind: 'lesson', plannedAt: at, index: 0 }).ok, true); // 목표 고침
+  assert.equal(E.undoUnit(p, { kind: 'lesson', plannedAt: at, index: 0 }).ok, true); // 다시 쓰기
+  assert.equal(p.editions.lesson.units[0].body.title, S.lessonUnit.title);
+});
+
+test('빈칸: 강사·교사용은 정답, 참가자·학생용은 빈칸', () => {
+  assert.deepEqual(E.splitBlanks('예수님은 [[보셨어요]].'), [{ blank: false, text: '예수님은 ' }, { blank: true, text: '보셨어요' }, { blank: false, text: '.' }]);
+  assert.equal(E.stripBlanks('[[기도]]는 <힘>'), '기도는 <힘>');
+  assert.match(rich('[[기도]]해요', 'answer'), /<span class="ans">기도<\/span>해요/);
+  assert.match(rich('[[기도]]해요', 'blank'), /<span class="blank" style="--w:[\d.]+em"><\/span>해요/);
+  assert.equal(rich('<b>', 'plain'), '&lt;b&gt;');
+});
+
+test('네 가지 책과 초대 카드 HTML', () => {
+  const p = built();
+  const leader = buildEditionHtml(p, 'training', 'leader', { editable: true });
+  assert.match(leader, /강사용 지침서/);
+  assert.match(leader, /<span class="ans">보셨습니다<\/span>/);
+  assert.match(leader, /강사 도움말/);
+  assert.match(leader, /data-e="0\|parts\.1\.text"/);
+  assert.match(leader, /아직 엮지 않았어요/); // 세션 2
+  assert.doesNotMatch(leader, /개역개정 본문 확인 필요/); // 만드는 사람 메모는 찍지 않는다
+  const part = buildEditionHtml(p, 'training', 'participant', { onlyBuilt: true });
+  assert.doesNotMatch(part, /보셨습니다/);
+  assert.doesNotMatch(part, /강사 도움말|본문을 함께 소리 내어/);
+  assert.doesNotMatch(part, /data-e=/);
+  assert.doesNotMatch(part, /아직 엮지 않았어요/);
+  assert.match(part, /class="blank"/);
+  const teacher = buildEditionHtml(p, 'lesson', 'teacher');
+  assert.match(teacher, /교사 묵상/);
+  assert.match(teacher, /모멘텀으로 잇기/);
+  assert.match(teacher, /30분 반일 때/);
+  assert.match(teacher, /이 공과의 흐름/);
+  const student = buildEditionHtml(p, 'lesson', 'student');
+  assert.match(student, /이번 주 암송/);
+  assert.match(student, /class="friends"/);
+  assert.doesNotMatch(student, /교사 묵상|불쌍히<\/span>/);
+  const cards = buildEditionHtml(p, 'lesson', 'cards');
+  assert.equal((cards.match(/class="card front-c"/g) || []).length, 10);
+  assert.equal((cards.match(/class="card back-c"/g) || []).length, 10);
+  assert.match(cards, /누군가 당신을 위해 기도하고 있어요/);
+  assert.throws(() => buildEditionHtml(p, 'lesson', 'leader'), /엮은 판이 없어요/);
+  // 공과판 색은 책 테마를 따른다
+  p.booklet.theme = 'field';
+  assert.match(buildEditionHtml(p, 'lesson', 'student'), /--c1:#3D6838/);
+  assert.match(buildEditionHtml(p, 'training', 'leader'), /--c1:#0F4C5C/);
+});
+
+test('고치는 곳 이름과 읽는 사람', () => {
+  const p = built();
+  const tb = p.editions.training.units[0].body;
+  assert.deepEqual(E.describePath('training', tb, 'parts.1.text'), { label: '강의', audience: '참가자 (강사가 소리 내어 말하는 글)' });
+  assert.equal(E.describePath('training', tb, 'parts.5.text').audience, '강사');
+  assert.equal(E.describePath('training', tb, 'parts.4.participant').label, '활동 (참가자 노트)');
+  assert.deepEqual(E.describePath('lesson', {}, 'word.points.2.text'), { label: '핵심 문장 3', audience: '학생' });
+  assert.equal(E.describePath('lesson', {}, 'open.teacher').audience, '교사');
+  assert.equal(E.unitName('lesson', 1, p.editions.lesson.units[1]), '2과 「복음은 소식이에요」');
+});

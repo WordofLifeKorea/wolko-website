@@ -77,10 +77,16 @@ export function bodyText(project) {
 const parse = (s, fallback = null) => { try { return s ? JSON.parse(s) : fallback; } catch { return fallback; } };
 const who = (email, name) => (email ? { email, name: name || String(email).split('@')[0] } : null);
 
+/** 자리 잡기 종류: 번역 · 다듬기 · 두 판 엮기. 모르는 값은 번역으로 본다 */
+export const RUN_KINDS = ['translate', 'revise', 'edition'];
+export const runKind = (k) => (RUN_KINDS.includes(k) ? k : 'translate');
+const RUN_VERB = { translate: '번역하고', revise: '다듬고', edition: '엮고' };
+export const runVerb = (k) => RUN_VERB[runKind(k)];
+
 export function activeRun(runText, now = Date.now()) {
   const r = parse(runText);
   if (!r || !r.at || now - Date.parse(r.at) > RUN_STALE_MS) return null;
-  return { device: r.device, name: r.name, email: r.email, kind: r.kind === 'revise' ? 'revise' : 'translate', at: r.at };
+  return { device: r.device, name: r.name, email: r.email, kind: runKind(r.kind), at: r.at };
 }
 
 /** 지금 책을 보고 있는 사람들 (bookId → [{name,email,device}]) */
@@ -153,13 +159,13 @@ export async function removeBook(env, s, id, now = Date.now()) {
 }
 
 /**
- * 번역·다듬기 자리 잡기. action: start(비었거나 2분 넘게 소식 없거나 내 컴퓨터일 때만) · beat(내 자리일 때 시각만 새로) · end(내 자리면 비움)
+ * 번역·다듬기·엮기 자리 잡기. action: start(비었거나 2분 넘게 소식 없거나 내 컴퓨터일 때만) · beat(내 자리일 때 시각만 새로) · end(내 자리면 비움)
  * 다른 컴퓨터가 잡고 있으면 { busy: run }
  */
 export async function runLock(env, s, id, { action, kind, device }, now = Date.now()) {
   const at = new Date(now).toISOString();
   const stale = new Date(now - RUN_STALE_MS).toISOString();
-  const run = JSON.stringify({ device, email: s.email, name: displayName(s), kind: kind === 'revise' ? 'revise' : 'translate', at });
+  const run = JSON.stringify({ device, email: s.email, name: displayName(s), kind: runKind(kind), at });
   return withTables(env, async () => {
     let r;
     // 내 자리인지는 컴퓨터(device)와 로그인한 사람(email)이 모두 같아야 한다

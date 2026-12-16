@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { onRequestPost as edition } from '../functions/api/sourcebook/edition.js';
+import { createHubSessionToken } from '../functions/lib/hubAccounts.js';
+import { validateEditionRequest, cleanPlan, buildPlanMessage, buildUnitMessage, PLAN_SCHEMA, UNIT_SCHEMA, REVISE_SCHEMA, EDITION_STYLE } from '../functions/lib/sourcebookEditions.js';
+
+function kv(init = {}) {
+  const m = new Map(Object.entries(init).map(([k, v]) => [k, JSON.stringify(v)]));
+  return { get: async (k, t) => (m.has(k) ? (t === 'json' ? JSON.parse(m.get(k)) : m.get(k)) : null), put: async (k, v) => { m.set(k, v); } };
+}
+const SECRET = 'test-secret';
+async function envWith() {
+  const email = 'staff@wolko.org';
+  const env = { ADMIN_PASSWORD: SECRET, ANTHROPIC_API_KEY: 'sk-test', CAMP_KV: kv({ [`hub:account:${email}`]: { email, status: 'approved', role: 'counselor' } }) };
+  return { env, token: await createHubSessionToken(SECRET, email, 'counselor') };
+}
+const req = (token, body) => new Request('https://x/api/sourcebook/edition', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const blocks = [
+  { id: 's1-b1', type: 'heading', text: '놓치고 있는 한 조각' },
+  { id: 's1-b2', type: 'paragraph', text: '예수님은 무리를 보시고 불쌍히 여기셨어요.' },
+  { id: 's1-b3', type: 'question', text: '누구를 위해 기도하겠어요?' },
+];
+const reply = (obj) => Response.json({ model: 'claude-opus-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(obj) }] });
+
+test('edition refuses without a portal login', async () => {
+  const { env } = await envWith();
+  const r = await edition({ env, request: req('bad', { kind: 'lesson', step: 'plan', blocks }) });
+  assert.equal(r.status, 401);
+});
+
+test('edition validates kind, step, blocks and unit fields', () => {
+  assert.match(validateEditionRequest({ kind: 'x', step: 'plan', blocks }), /판 종류/);
+  assert.match(validateEditionRequest({ kind: 'lesson', step: 'go', blocks }), /단계/);
+  assert.match(validateEditionRequest({ kind: 'lesson', step: 'plan', blocks: [] }), /번역본이 없어요/);
+  assert.match(validateEditionRequest({ kind: 'lesson', step: 'plan', blocks: [{ id: '', text: 'a' }] }), /문단 형식/);
+  assert.match(validateEditionRequest({ kind: 'lesson', step: 'plan', blocks: [{ id: 'a', text: 'x'.repeat(150001) }] }), /너무 길어요/);
+  assert.match(validateEditionRequest({ kind: 'lesson', step: 'unit', blocks }), /세션·과 정보가 없어요/);
+  assert.match(validateEditionRequest({ kind: 'lesson', step: 'unit', blocks, unit: { title: 'a' }, index: 2, count: 2 }), /번호/);
+  assert.equal(validateEditionRequest({ kind: 'training', step: 'unit', blocks, unit: { title: 'a' }, index: 0, count: 2, outline: ['a', 'b'] }), null);
+  assert.equal(validateEditionRequest({ kind: 'lesson', step: 'plan', blocks }), null);
+});
+
+test('plan uses the editing style and lesson schema, and drops unknown block ids and empty units', async (t) => {
+  const { env, token } = await envWith();
+  let sent;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    sent = JSON.parse(init.body);
+    return reply({ title: '놓치고 있는 한 조각', lessons: [
+      { title: '친구가 보이기 시작한다', step_label: '복음 튜브 ① 기도', goal: '기도한다.', passage_ref: '마태복음 9:35–38', memory_ref: '마태복음 9:38', focus: '기도', block_ids: ['s1-b2', 'zzz'] },
+      { title: '  ', step_label: '', goal: '', passage_ref: '', memory_ref: '', focus: '', block_ids: [] },
+    ], notes: ['메모'] });
+  });
+  const r = await edition({ env, request: req(token, { kind: 'lesson', step: 'plan', docTitle: 'The Missing Piece', blocks }) });
+  assert.equal(r.status, 200);
+  const out = await r.json();
+  assert.equal(out.units.length, 1);
+  assert.deepEqual(out.units[0].block_ids, ['s1-b2']);
+  assert.equal(out.title, '놓치고 있는 한 조각');
+  assert.equal(sent.system[0].text, EDITION_STYLE);
+  assert.deepEqual(sent.output_config.format.schema, PLAN_SCHEMA.lesson);
+  assert.match(sent.messages[0].content, /\[s1-b3\] \(토의 질문\) 누구를 위해/);
+  assert.match(sent.messages[0].content, /교회 공과판/);
+});
+
+test('unit sends the plan entry, outline and its blocks, and returns the unit as Claude wrote it', async (t) => {
+  const { env, token } = await envWith();
+  let sent;
+  const unit = { title: '기도', goal: 'g', minutes: 12, passage: { ref: '마태복음 9:36', text: '무리를 보시고' }, timeline: [{ minutes: 12, what: '강의' }], parts: [{ kind: 'say', text: '예수님은 먼저 [[보셨습니다]].', ref: '', participant: '' }], notes: [] };
+  t.mock.method(globalThis, 'fetch', async (url, init) => { sent = JSON.parse(init.body); return reply(unit); });
+  const r = await edition({ env, request: req(token, { kind: 'training', step: 'unit', blocks: blocks.slice(1, 2), unit: { title: '복음 튜브 ① 기도', goal: 'g', minutes: 12, block_ids: ['s1-b2'] }, index: 3, count: 8, outline: ['열기', '무엇인가', '왜', '기도'] }) });
+  assert.equal(r.status, 200);
+  assert.deepEqual((await r.json()).unit, unit);
+  assert.deepEqual(sent.output_config.format.schema, UNIT_SCHEMA.training);
+  assert.match(sent.messages[0].content, /이번에 쓸 세션: 4\/8/);
+  assert.match(sent.messages[0].content, /4\. 기도/);
+  assert.doesNotMatch(sent.messages[0].content, /block_ids/);
+});
+
+test('an empty plan is an error, and a Claude error passes through', async (t) => {
+  const { env, token } = await envWith();
+  t.mock.method(globalThis, 'fetch', async () => reply({ title: 'x', sessions: [], notes: [] }));
+  let r = await edition({ env, request: req(token, { kind: 'training', step: 'plan', blocks }) });
+  assert.equal(r.status, 500);
+  t.mock.restoreAll();
+  t.mock.method(globalThis, 'fetch', async () => new Response('busy', { status: 429, headers: { 'retry-after': '30' } }));
+  r = await edition({ env, request: req(token, { kind: 'training', step: 'plan', blocks }) });
+  assert.equal(r.status, 429);
+  assert.equal((await r.json()).retryAfter, 30);
+});
+
+test('schemas are strict objects that structured outputs accept', () => {
+  const walk = (s) => {
+    if (s.type === 'object') {
+      assert.equal(s.additionalProperties, false);
+      assert.deepEqual([...s.required].sort(), Object.keys(s.properties).sort());
+      Object.values(s.properties).forEach(walk);
+    }
+    if (s.type === 'array') walk(s.items);
+  };
+  [PLAN_SCHEMA.training, PLAN_SCHEMA.lesson, UNIT_SCHEMA.training, UNIT_SCHEMA.lesson].forEach(walk);
+  assert.deepEqual(cleanPlan('training', null, []), { title: '', units: [], notes: [] });
+  assert.match(buildPlanMessage({ kind: 'training', blocks, instruction: '청소년부 교사 대상' }), /청소년부 교사 대상/);
+  assert.match(buildUnitMessage({ kind: 'lesson', unit: { title: 't' }, index: 0, count: 1, blocks }), /이번에 쓸 과: 1\/1/);
+});
+
+test('revise fixes one edited part with the editing style, and needs a note', async (t) => {
+  assert.match(validateEditionRequest({ kind: 'lesson', step: 'revise', part: { text: '글' }, note: ' ' }), /메모/);
+  assert.match(validateEditionRequest({ kind: 'lesson', step: 'revise', part: {}, note: '부드럽게' }), /고칠 글/);
+  assert.equal(validateEditionRequest({ kind: 'lesson', step: 'revise', part: { text: '' }, note: '부드럽게' }), null);
+  const { env, token } = await envWith();
+  let sent;
+  t.mock.method(globalThis, 'fetch', async (url, init) => { sent = JSON.parse(init.body); return reply({ text: '친구가 [[보이기]] 시작해요.', explanation: '말투를 맞췄어요.' }); });
+  const r = await edition({ env, request: req(token, { kind: 'lesson', step: 'revise', docTitle: '미싱피스', part: { where: '2과 · 말씀 · 핵심 문장 1', audience: '학생', text: '친구가 보인다.' }, note: '학생에게 말하듯', blocks: blocks.slice(1, 2) }) });
+  assert.equal(r.status, 200);
+  const out = await r.json();
+  assert.equal(out.text, '친구가 [[보이기]] 시작해요.');
+  assert.equal(sent.system[0].text, EDITION_STYLE);
+  assert.deepEqual(sent.output_config.format.schema, REVISE_SCHEMA);
+  const msg = sent.messages[0].content;
+  assert.match(msg, /교회 공과판/);
+  assert.match(msg, /2과 · 말씀 · 핵심 문장 1/);
+  assert.match(msg, /학생에게 말하듯/);
+  assert.match(msg, /\[s1-b2\]/);
+  // 나누기·한 세션은 답 길이를 넉넉히
+  await edition({ env, request: req(token, { kind: 'lesson', step: 'unit', blocks, unit: { title: 'a' }, index: 0, count: 1 }) });
+  assert.equal(sent.max_tokens, 32000);
+});

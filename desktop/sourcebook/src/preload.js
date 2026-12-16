@@ -25,6 +25,16 @@ contextBridge.exposeInMainWorld('sourcebook', {
   glossary: { get: () => ipcRenderer.invoke('glossary:get'), save: (body) => ipcRenderer.invoke('glossary:save', body) },
   translate: { start: (id) => ipcRenderer.invoke('translate:start', id), stop: (id) => ipcRenderer.invoke('translate:stop', id), onProgress: on('translate:progress') },
   revise: { all: (id, instruction) => ipcRenderer.invoke('revise:all', { id, instruction }), undoAll: (id) => ipcRenderer.invoke('revise:undoAll', { id }) },
+  editions: {
+    build: (id, opts = {}) => ipcRenderer.invoke('edition:build', { id, ...opts }),
+    stop: (id) => ipcRenderer.invoke('translate:stop', id),
+    preview: (id, kind, book) => ipcRenderer.invoke('edition:preview', { id, kind, book }),
+    edit: (p) => ipcRenderer.invoke('edition:edit', p),
+    undo: (p) => ipcRenderer.invoke('edition:undo', p),
+    revise: (p) => ipcRenderer.invoke('edition:revise', p),
+    pdf: (id, kind) => ipcRenderer.invoke('edition:pdf', { id, kind }),
+    onProgress: on('edition:progress'),
+  },
   booklet: { pdf: (id) => ipcRenderer.invoke('booklet:pdf', id), pdfMany: (ids) => ipcRenderer.invoke('booklet:pdfMany', ids), preview: (id) => ipcRenderer.invoke('booklet:preview', id) },
   comments: {
     add: (id, blockId, note) => ipcRenderer.invoke('comment:add', { id, blockId, note }),

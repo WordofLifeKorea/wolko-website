@@ -24,20 +24,20 @@ async function post(env, body, withFallback) {
 }
 
 /**
- * 지침·용어집을 시스템 프롬프트(캐시)로 두고, user 메시지 하나를 보내 JSON(schema) 답을 받는다.
+ * 지침(style, 기본은 번역 지침)·용어집을 시스템 프롬프트(캐시)로 두고, user 메시지 하나를 보내 JSON(schema) 답을 받는다.
  * @returns {{ ok: true, data, model } | { ok: false, status, error, retrySmaller?, retryAfter? }}
  */
-export async function askSourcebook(env, { userText, schema, extraSystem = '' }) {
+export async function askSourcebook(env, { userText, schema, extraSystem = '', style = SOURCEBOOK_STYLE, maxTokens = 16000 }) {
   if (!env.ANTHROPIC_API_KEY) return { ok: false, status: 503, error: '서버에 번역 키가 아직 설정되지 않았어요.' };
   const glossary = await loadGlossary(env);
   const system = [
-    { type: 'text', text: SOURCEBOOK_STYLE },
+    { type: 'text', text: style },
     { type: 'text', text: glossaryText(glossary), cache_control: { type: 'ephemeral' } },
   ];
   if (extraSystem) system.push({ type: 'text', text: extraSystem });
   const body = {
     model: env.SOURCEBOOK_MODEL || 'claude-opus-5-5',
-    max_tokens: 16000,
+    max_tokens: maxTokens,
     system,
     messages: [{ role: 'user', content: userText }],
     output_config: { effort: env.SOURCEBOOK_EFFORT || 'high', format: { type: 'json_schema', schema } },

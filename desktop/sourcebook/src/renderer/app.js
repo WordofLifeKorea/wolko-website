@@ -19,6 +19,8 @@ const THEMES = [
 const state = { projects: [], current: null, auth: { loggedIn: false }, progress: {}, tab: 'booklet', device: '', offline: false, loggedOut: false };
 let pendingTranslate = []; // 로그인 뒤 바로 번역할 작업들
 const memo = { blockId: null, busy: new Set() };
+// 두 판 화면: 고른 책(판마다), 고르고 있는 글, Claude 가 고친 안, 엮기 진행
+const edv = { book: { training: 'leader', lesson: 'teacher' }, sel: null, proposal: null, scrollY: 0, progress: {}, asking: false };
 
 function toast(msg, ms = 3200) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
@@ -38,7 +40,10 @@ const THEME_ACC = { wave: '#004f68', dawn: '#7a2632', field: '#3f5a3a', ink: '#c
 const isBusy = (id) => { const r = state.progress[id]; return !!(r && (r.state === 'running' || r.state === 'waiting')); };
 /** 다른 컴퓨터(팀원)에서 번역·다듬기 중이면 그 정보 */
 const remoteRun = (run) => (run && run.device && run.device !== state.device ? run : null);
-const runText = (run) => `${run.name || '다른 분'} 님이 ${run.kind === 'revise' ? '다듬는' : '번역하는'} 중`;
+const RUN_VERB = { revise: '다듬는', edition: '두 판으로 엮는' };
+const runText = (run) => `${run.name || '다른 분'} 님이 ${RUN_VERB[run.kind] || '번역하는'} 중`;
+/** 두 판 엮기는 번역이 끝난 책에서 돌므로 표지를 잠그지 않는다 */
+const locksBook = (run) => !!run && run.kind !== 'edition';
 /** 나 말고 이 책을 보고 있는 사람들 */
 const others = (viewers) => (viewers || []).filter(v => v.device !== state.device);
 const namesOf = (list) => [...new Set(list.map(v => v.name))].join(', ');
@@ -61,17 +66,18 @@ async function refreshList() {
     picked.clear(); renderPicks();
     return;
   }
-  const busyN = state.projects.filter(p => isBusy(p.id) || p.run).length;
+  const busyN = state.projects.filter(p => isBusy(p.id) || locksBook(p.run)).length;
   $('#libSummary').textContent = (state.projects.length ? `팀 책장 · 책자 ${state.projects.length}권${busyN ? ` · 번역 중 ${busyN}권` : ''}` : '아직 올린 문서가 없어요')
     + (state.offline ? ' · 인터넷이 끊겨 마지막으로 받은 책장을 보여 드려요' : '');
   ul.innerHTML = state.projects.map(p => {
     const theme = THEME_NAME[p.theme] ? p.theme : 'wave';
     const remote = remoteRun(p.run);
-    const busy = isBusy(p.id) || !!p.run;
+    const busy = isBusy(p.id) || locksBook(p.run);
+    const binding = !busy && p.run && p.run.kind === 'edition';
     // 번역이 100% 끝날 때까지 표지를 회색으로 잠가 둔다 (진행률은 보여 주지 않는다)
     const locked = busy || (p.total > 0 && p.translated < p.total);
     const kind = remote ? remote.kind : ((state.progress[p.id] || {}).kind || (p.run && p.run.kind));
-    const stage = remote ? runText(remote) : busy ? (kind === 'revise' ? '다듬는 중' : '번역 중') : locked ? '번역 멈춤' : (STAGES[stageIndex(p.stage)] || STAGES[0])[1];
+    const stage = remote ? runText(remote) : binding ? '두 판으로 엮는 중' : busy ? (kind === 'revise' ? '다듬는 중' : '번역 중') : locked ? '번역 멈춤' : (STAGES[stageIndex(p.stage)] || STAGES[0])[1];
     const foot = `<span class="cv-foot">${esc(stage)}</span>`;
     const title = p.bookTitle || p.title;
     const seen = others(p.viewers);
@@ -124,7 +130,7 @@ $('#bulkTranslate').addEventListener('click', async () => {
   for (const id of picked) {
     const p = state.projects.find(x => x.id === id);
     if (isBusy(id) || !p || p.translated === p.total) continue;
-    if (remoteRun(p.run)) { refused.push(runText(p.run)); continue; }
+    if (remoteRun(p.run) && locksBook(p.run)) { refused.push(runText(p.run)); continue; }
     state.progress[id] = { state: 'running', done: 0, batches: 0 };
     const r = await sb.translate.start(id);
     if (!r.ok) { delete state.progress[id]; refused.push(r.error); continue; }
@@ -161,8 +167,8 @@ $('#projects').addEventListener('click', (e) => {
   const id = li.dataset.id;
   const p = state.projects.find(x => x.id === id);
   const remote = p && remoteRun(p.run);
-  if (remote) { toast(`${runText(remote)}이에요. 끝나면 표지에 색이 들어오고, 그때 열 수 있어요.`, 5000); return; }
-  if (isBusy(id) || (p && p.run)) { toast('번역이 끝나면 표지에 색이 들어오고, 그때 열 수 있어요.'); return; }
+  if (remote && locksBook(remote)) { toast(`${runText(remote)}이에요. 끝나면 표지에 색이 들어오고, 그때 열 수 있어요.`, 5000); return; }
+  if (isBusy(id) || (p && locksBook(p.run))) { toast('번역이 끝나면 표지에 색이 들어오고, 그때 열 수 있어요.'); return; }
   if (p && p.total > 0 && p.translated < p.total) {
     // 멈춘 번역: 이어서 번역하거나, 그래도 열어 볼 수 있다
     if (confirm(`번역이 ${p.total - p.translated}문단 남았어요. 이어서 번역할까요?\n(취소를 누르면 지금 상태로 열어요)`)) { startTranslate(id).then(refreshList); return; }
@@ -188,6 +194,8 @@ async function showLibrary() {
   state.current = null;
   $('#project').hidden = true; $('#library').hidden = false;
   $('#preview').srcdoc = '';
+  $('#edPreview').srcdoc = '';
+  edv.sel = null; edv.proposal = null;
   refreshList();
 }
 $('#backBtn').addEventListener('click', showLibrary);
@@ -218,7 +226,9 @@ function renderPeople() {
   el.hidden = !bits.length;
   el.classList.toggle('warn', !!(m.offline || m.unsent));
   const files = Array.isArray(p.files) ? p.files : [];
-  const latest = (kind) => files.filter(f => f.kind === kind).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
+  // 두 판 PDF(이름에 「코어 트레이닝판」·「교회 공과판」)는 그 탭에서 받는다
+  const isEditionPdf = (f) => /코어 트레이닝판|교회 공과판/.test(String(f.name || ''));
+  const latest = (kind) => files.filter(f => f.kind === kind && !(kind === 'pdf' && isEditionPdf(f))).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
   for (const [btn, kind] of [['#srcFileBtn', 'source'], ['#pdfFileBtn', 'pdf']]) {
     const f = latest(kind);
     $(btn).hidden = !f;
@@ -252,6 +262,8 @@ function renderProgress() {
 function renderTab() {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === state.tab));
   for (const k of ['review', 'outline', 'booklet', 'notes']) $(`#tab-${k}`).hidden = k !== state.tab;
+  $('#tab-edition').hidden = !isEdTab();
+  if (isEdTab()) { edv.scrollY = 0; renderEdition(); }
   if (state.tab === 'review') renderReview();
   if (state.tab === 'outline') renderOutline();
   if (state.tab === 'booklet') renderBooklet();
@@ -424,6 +436,7 @@ function resaveUnsaved() {
 }
 /** 아직 저장하지 않은 입력을 바로 저장하고, 보내는 중인 저장이 끝나기를 기다린다 (창을 닫거나 프로그램을 끄기 직전) */
 async function flushPending() {
+  await flushEdPart();
   const jobs = [...pending.values()];
   for (const j of jobs) clearTimeout(j.t);
   await Promise.all(jobs.map(j => j.save().catch(() => {})));
@@ -681,6 +694,7 @@ function showFresh(project, { quietPreview = false } = {}) {
     if (!quietPreview) { clearTimeout(previewTimer); previewTimer = setTimeout(() => { memo.scrollY = (() => { try { return $('#preview').contentWindow.scrollY; } catch { return 0; } })(); refreshPreview(); }, 1500); }
   } else if (state.tab === 'notes') renderNotes();
   else if (state.tab === 'outline' && !typing) renderOutline();
+  else if (isEdTab()) { renderEdition({ preview: false }); if (!quietPreview || edChanged(cur, project)) scheduleEdPreview(); }
 }
 
 /** 편집 화면을 연 동안 5초마다 다른 분이 고쳤는지 본다 */
@@ -916,8 +930,7 @@ function decoratePreview() {
   }
 }
 // 책자 미리보기를 가운데 칸 너비에 맞춰 키우거나 줄인다 (창 크기를 바꾸면 따라간다)
-function fitPreview() {
-  const fr = $('#preview');
+function fitPreview(fr = $('#preview')) {
   const doc = fr.contentDocument;
   if (!doc || !doc.body) return;
   doc.documentElement.style.zoom = '';
@@ -926,7 +939,7 @@ function fitPreview() {
   const fit = Math.max(0.5, Math.min(1.8, (fr.clientWidth - 40) / page));
   const z = Math.max(0.4, Math.min(3, fit * userZoom));
   doc.documentElement.style.zoom = String(Math.round(z * 1000) / 1000);
-  $('#zoomPct').textContent = `${Math.round(userZoom * 100)}%`;
+  $('#zoomPct').textContent = $('#edZoomPct').textContent = `${Math.round(userZoom * 100)}%`;
 }
 // 확대: 1 = 칸 너비에 맞춤. 원문 글자도 같은 비율로 키운다
 let userZoom = Number(localStorage.getItem('sb.zoom')) || 1;
@@ -934,7 +947,8 @@ function setZoom(z) {
   userZoom = Math.round(Math.max(0.6, Math.min(2.5, z)) * 10) / 10;
   localStorage.setItem('sb.zoom', String(userZoom));
   $('#project').style.setProperty('--read-scale', String(userZoom));
-  fitPreview();
+  fitPreview($('#preview'));
+  fitPreview($('#edPreview'));
 }
 $('#zoomIn').addEventListener('click', () => setZoom(userZoom + 0.1));
 $('#zoomOut').addEventListener('click', () => setZoom(userZoom - 0.1));
@@ -948,7 +962,11 @@ document.addEventListener('keydown', (e) => {
 });
 $('#project').style.setProperty('--read-scale', String(userZoom));
 $('#project').addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(userZoom + (e.deltaY < 0 ? 0.1 : -0.1)); } }, { passive: false });
-new ResizeObserver(() => fitPreview()).observe($('#preview'));
+new ResizeObserver(() => fitPreview($('#preview'))).observe($('#preview'));
+new ResizeObserver(() => fitPreview($('#edPreview'))).observe($('#edPreview'));
+$('#edZoomIn').addEventListener('click', () => setZoom(userZoom + 0.1));
+$('#edZoomOut').addEventListener('click', () => setZoom(userZoom - 0.1));
+$('#edZoomFit').addEventListener('click', () => setZoom(1));
 $('#preview').addEventListener('load', () => {
   const y = memo.scrollY || 0;
   fitPreview();
@@ -1032,4 +1050,306 @@ $('#memoList').addEventListener('click', async (e) => {
   decoratePreview(); renderMemos(); markSource(true);
   const el = $('#preview').contentDocument && $('#preview').contentDocument.querySelector(`[data-b="${CSS.escape(blockId)}"]`);
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
+
+// ── 두 판 (코어 트레이닝판 · 교회 공과판) ──────────────────────────
+const ED_LABEL = { training: '코어 트레이닝판', lesson: '교회 공과판' };
+const ED_BOOKS = { training: [['leader', '강사용 지침서'], ['participant', '참가자 노트']], lesson: [['teacher', '교사용'], ['student', '학생용'], ['cards', '친구 초대 카드']] };
+const UNIT_WORD = { training: '세션', lesson: '과' };
+const isEdTab = () => state.tab === 'ed-training' || state.tab === 'ed-lesson';
+const edKind = () => (state.tab === 'ed-lesson' ? 'lesson' : 'training');
+const edOf = (p, kind) => (p && p.editions && p.editions[kind]) || null;
+const edProgress = (ed) => { const u = ed ? ed.units : []; return { total: u.length, built: u.filter(x => x.status === 'built').length, failed: u.filter(x => x.status === 'failed').length }; };
+const strip = (t) => String(t || '').replace(/\[\[([^\]\n]{1,60})\]\]/g, '$1');
+const getAt = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+const edRunning = (id) => { const r = edv.progress[id]; return !!(r && ['planning', 'running', 'waiting'].includes(r.state)); };
+/** 두 판 내용이 바뀌었는지 (미리보기를 새로 그릴지) */
+const edChanged = (a, b) => JSON.stringify((a && a.editions) || null) !== JSON.stringify((b && b.editions) || null) || JSON.stringify((a && a.booklet) || null) !== JSON.stringify((b && b.booklet) || null);
+
+function renderEdition({ preview = true } = {}) {
+  const p = state.current;
+  if (!p) return;
+  const kind = edKind();
+  const ed = edOf(p, kind);
+  const pr = edProgress(ed);
+  const run = edv.progress[p.id];
+  const mine = edRunning(p.id);
+  const remote = remoteRun(p._meta && p._meta.run);
+  const st = statsOf(p);
+  const full = st.total > 0 && st.translated === st.total;
+  const word = UNIT_WORD[kind];
+  $('#edHead').textContent = ED_LABEL[kind];
+  $('#edPartUndo').textContent = `이 ${word} 마지막 고침 되돌리기`;
+  $('#edReplanNote').textContent = `${word}${kind === 'training' ? '을' : '를'} 처음부터 다시 나누고 새로 엮어요. 지금 엮은 내용과 고친 글은 사라져요.`;
+  let text;
+  if (!full) text = '번역을 모두 마치면 두 판으로 엮을 수 있어요.';
+  else if (!ed) text = mine && run.kind === kind ? `번역본을 ${word}로 나누는 중이에요…` : mine ? '다른 판을 엮는 중이에요. 끝나면 이어서 이 판을 엮어요.' : `아직 엮지 않았어요. 「엮기」를 누르면 Claude가 번역본을 ${word}로 나누고, 하나씩 채워요.`;
+  else text = `${word} ${pr.total}개 중 ${pr.built}개 엮음${pr.failed ? ` · ${pr.failed}개는 엮지 못함` : ''}`;
+  if (mine && run.kind === kind && ed) text += run.state === 'waiting' ? ` · 잠시 기다리는 중 (${Math.round((run.waitMs || 0) / 1000)}초)` : run.state === 'planning' ? ' · 다시 나누는 중' : ' · 엮는 중';
+  if (remote && remote.kind === 'edition') text += ` · ${runText(remote)}`;
+  $('#edStatus').textContent = text;
+  $('#edStatus').classList.toggle('warn', !!pr.failed);
+  const blocked = !full || !!remote || isBusy(p.id);
+  const b = $('#edBuild');
+  b.textContent = mine ? '엮기 멈추기' : !ed ? '엮기' : pr.built < pr.total ? '이어서 엮기' : '모두 엮음';
+  b.disabled = !mine && (blocked || (!!ed && pr.built === pr.total));
+  $('#edPdf').disabled = !ed || !pr.built;
+  $('#edReplan').disabled = mine || blocked;
+  if (document.activeElement !== $('#edHint')) $('#edHint').value = (ed && ed.hint) || '';
+  // 세션·과 목록
+  $('#edUnits').innerHTML = ed ? ed.units.map((u, i) => {
+    const now = mine && run.kind === kind && run.index === i;
+    const label = now ? '엮는 중' : u.status === 'built' ? '엮음' : u.status === 'failed' ? '엮지 못함' : '기다림';
+    const title = strip((u.body && u.body.title) || u.plan.title);
+    const sub = kind === 'training' ? ((u.body && u.body.minutes) || u.plan.minutes ? `${(u.body && u.body.minutes) || u.plan.minutes}분` : '') : strip((u.body && u.body.step_label) || u.plan.step_label);
+    const redo = (u.status !== 'planned') ? `<button type="button" class="btn ghost sm redo" ${mine || blocked ? 'disabled' : ''}>다시 쓰기</button>` : '';
+    return `<li data-u="${i}" class="${edv.sel && edv.sel.kind === kind && edv.sel.index === i ? 'on' : ''}" title="${esc(u.error || '')}"><span class="no">${kind === 'training' ? `S${i + 1}` : `${i + 1}과`}</span><span class="t">${esc(title)}</span><span class="st ${now ? 'now' : esc(u.status)}">${esc(label)}${sub ? ` · ${esc(sub)}` : ''}${redo}</span></li>`;
+  }).join('') : '';
+  // 확인할 것 (Claude 가 남긴 메모 — 책에는 찍히지 않는다)
+  const notes = ed ? [...(ed.notes || []).map(n => [`${word} 나누기`, n]), ...ed.units.flatMap((u, i) => ((u.body && u.body.notes) || []).map(n => [kind === 'training' ? `세션 ${i + 1}` : `${i + 1}과`, n]))] : [];
+  $('#edNotes').innerHTML = notes.length ? `<h3>확인할 것</h3><p class="muted small">Claude가 남긴 메모예요. 책에는 찍히지 않아요.</p><ul>${notes.map(([w, n]) => `<li><b>${esc(w)}</b> ${esc(n)}</li>`).join('')}</ul>` : '';
+  $('#edBooks').innerHTML = ED_BOOKS[kind].map(([k, n]) => `<button type="button" data-book="${k}" class="${k === edv.book[kind] ? 'on' : ''}">${n}</button>`).join('');
+  // 다시 나눴으면(다른 나누기) 고르던 글을 놓는다
+  if (edv.sel && edv.sel.kind === kind && (!ed || ed.plannedAt !== edv.sel.plannedAt)) { edv.sel = null; edv.proposal = null; }
+  renderEdPart();
+  if (preview) refreshEdPreview();
+}
+
+const ED_SCREEN_CSS = `<style>@media screen{html{background:#e9e4d9}body{width:188mm;margin:16px auto;background:#fff;padding:16mm 17mm 18mm;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.cover{margin:-16mm -17mm 16mm;height:257mm}.front{min-height:0;border-bottom:1px dashed #c9c1b2;padding-bottom:10mm;margin-bottom:10mm}.toc{min-height:0}
+.unit{border-top:1px dashed #c9c1b2;padding-top:10mm;margin-top:10mm}.unit:first-of-type{border-top:0}
+body.book-cards{width:210mm;padding:0;background:none;box-shadow:none}.sheet{background:#fff;margin-bottom:10mm;box-shadow:0 1px 4px rgba(0,0,0,.12)}}
+[data-e]{cursor:pointer;border-radius:2px;transition:background .15s}[data-e]:hover{background:rgba(0,79,104,.10)}
+.front-c [data-e]:hover,.u-head [data-e]:hover,.mini-card [data-e]:hover{background:rgba(255,255,255,.18)}
+[data-e].sel{outline:2px solid #c42a36;outline-offset:2px}</style>`;
+let edPreviewTimer = null;
+const scheduleEdPreview = (ms = 900) => { clearTimeout(edPreviewTimer); edPreviewTimer = setTimeout(refreshEdPreview, ms); };
+let edPreviewSeq = 0;
+async function refreshEdPreview() {
+  const p = state.current;
+  if (!p || !isEdTab()) return;
+  const kind = edKind();
+  const fr = $('#edPreview');
+  const seq = ++edPreviewSeq;
+  if (!edOf(p, kind)) {
+    fr.srcdoc = `<html><body style="font-family:'Noto Sans KR',sans-serif;color:#6b5d51;background:#ebe4d6;padding:48px;line-height:1.8">${esc(ED_LABEL[kind])}은 아직 엮지 않았어요.<br>번역이 모두 끝나면 Claude가 두 판(코어 트레이닝판 · 교회 공과판)으로 엮어요. 왼쪽 「엮기」로 바로 시작할 수도 있어요.</body></html>`;
+    return;
+  }
+  try { if (fr.contentWindow && fr.contentDocument && fr.contentDocument.body && fr.contentDocument.body.dataset.edBook === `${kind}:${edv.book[kind]}`) edv.scrollY = fr.contentWindow.scrollY; } catch { /* */ }
+  const html = await sb.editions.preview(p.id, kind, edv.book[kind]);
+  // 기다리는 사이 다른 책·판으로 옮겼으면 버린다
+  if (seq !== edPreviewSeq || !state.current || state.current.id !== p.id || edKind() !== kind) return;
+  fr.srcdoc = html.replace('</head>', `${ED_SCREEN_CSS}</head>`).replace('<body ', `<body data-ed-book="${kind}:${edv.book[kind]}" `);
+}
+$('#edPreview').addEventListener('load', () => {
+  const fr = $('#edPreview');
+  const doc = fr.contentDocument;
+  if (!doc || !doc.body) return;
+  fitPreview(fr);
+  markEdSel();
+  try { fr.contentWindow.scrollTo(0, edv.scrollY || 0); } catch { /* */ }
+  doc.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(userZoom + (e.deltaY < 0 ? 0.1 : -0.1)); } }, { passive: false });
+  doc.addEventListener('keydown', (e) => document.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey })));
+  doc.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-e]');
+    if (!el) return;
+    const [i, partPath] = el.dataset.e.split('|');
+    selectPart(Number(i), partPath, el.dataset.l || '');
+  });
+});
+function markEdSel() {
+  const doc = $('#edPreview').contentDocument;
+  if (!doc) return;
+  doc.querySelectorAll('[data-e].sel').forEach(el => el.classList.remove('sel'));
+  const s = edv.sel;
+  if (s && s.kind === edKind()) doc.querySelectorAll(`[data-e="${CSS.escape(`${s.index}|${s.path}`)}"]`).forEach(el => el.classList.add('sel'));
+}
+
+// 고칠 글 고르기 · 저장
+let edSaveTimer = null;
+function selectPart(index, partPath, label) {
+  const p = state.current;
+  const kind = edKind();
+  const ed = edOf(p, kind);
+  const u = ed && ed.units[index];
+  const text = u && u.body ? getAt(u.body, partPath) : undefined;
+  if (typeof text !== 'string') return;
+  flushEdPart();
+  edv.sel = { kind, plannedAt: ed.plannedAt, index, path: partPath, base: text, label };
+  edv.proposal = null;
+  $('#edPartText').value = text;
+  $('#edAskNote').value = '';
+  renderEdPart();
+  markEdSel();
+  document.querySelectorAll('#edUnits li').forEach(li => li.classList.toggle('on', Number(li.dataset.u) === index));
+  $('#edPartText').focus();
+}
+function renderEdPart() {
+  const s = edv.sel;
+  const ok = !!s && s.kind === edKind();
+  $('#edPartBox').hidden = !ok;
+  $('#edPartHint').hidden = ok;
+  if (!ok) return;
+  $('#edPartWhere').textContent = s.label;
+  const pr = edv.proposal;
+  $('#edProposal').hidden = !pr;
+  if (pr) {
+    $('#edPropLabel').textContent = pr.mine ? '내가 쓴 글 (그사이 다른 곳에서 바뀌어 넣지 않았어요)' : 'Claude가 고친 안';
+    $('#edPropText').textContent = pr.text;
+    $('#edPropWhy').textContent = pr.why || '';
+  }
+  $('#edAsk').disabled = edv.asking;
+  $('#edAsk').textContent = edv.asking ? 'Claude가 고치는 중…' : '고친 안 받기';
+}
+/** 고른 글을 저장한다. text 를 주면 그 글로(Claude 안 반영), base 는 그때 본 글 */
+async function saveEdPart(text = $('#edPartText').value, base) {
+  clearTimeout(edSaveTimer);
+  const s = edv.sel;
+  if (!s || !state.current) return;
+  const from = base === undefined ? s.base : base;
+  if (text === from) return;
+  const bookId = state.current.id;
+  const r = await sb.editions.edit({ id: bookId, kind: s.kind, plannedAt: s.plannedAt, index: s.index, path: s.path, text, base: from });
+  const out = r.edit || {};
+  delete r.edit;
+  if (state.current && state.current.id === bookId) { state.current = r; renderProgress(); }
+  if (edv.sel !== s) return;
+  if (out.conflict) {
+    s.base = out.theirs;
+    if ($('#edPartText').value === text) $('#edPartText').value = out.theirs;
+    edv.proposal = { text, mine: true, why: '' };
+    toast('이 글이 그사이 다른 곳에서 바뀌어서, 쓰신 글은 넣지 않고 옆에 남겨 뒀어요.', 6000);
+  } else if (out.missing) {
+    toast('이 글을 찾지 못했어요. 그사이 다시 엮었을 수 있어요.', 5000);
+    edv.sel = null; edv.proposal = null;
+  } else s.base = text;
+  if (isEdTab()) { renderEdition({ preview: false }); scheduleEdPreview(200); }
+}
+/** 아직 저장하지 않은 고침을 저장 (다른 글을 고르거나 창을 닫기 전) */
+async function flushEdPart() {
+  const s = edv.sel;
+  if (!s || $('#edPartBox').hidden || $('#edPartText').value === s.base) return;
+  try { await saveEdPart(); } catch (e) { toast(`고친 글을 저장하지 못했어요: ${errText(e)}`, 6000); }
+}
+$('#edPartText').addEventListener('input', () => { clearTimeout(edSaveTimer); edSaveTimer = setTimeout(() => saveEdPart().catch(e => toast(`저장하지 못했어요: ${errText(e)}`, 6000)), 1200); });
+$('#edPartSave').addEventListener('click', () => saveEdPart().catch(e => toast(`저장하지 못했어요: ${errText(e)}`, 6000)));
+$('#edPartUndo').addEventListener('click', async () => {
+  const s = edv.sel;
+  if (!s) return;
+  await flushEdPart();
+  const r = await sb.editions.undo({ id: state.current.id, kind: s.kind, plannedAt: s.plannedAt, index: s.index });
+  const out = r.undo || {};
+  delete r.undo;
+  state.current = r;
+  if (out.none) toast('되돌릴 고침이 없어요.');
+  else if (out.refused) toast('그 뒤에 또 고친 글이라 되돌리지 않았어요.', 5000);
+  else {
+    toast(out.path === '*' ? '다시 쓰기 전으로 되돌렸어요.' : '마지막 고침을 되돌렸어요.');
+    const u = edOf(r, s.kind) && edOf(r, s.kind).units[s.index];
+    const now = u && u.body ? getAt(u.body, s.path) : undefined;
+    if (typeof now === 'string') { s.base = now; $('#edPartText').value = now; } else { edv.sel = null; }
+  }
+  renderEdition();
+});
+$('#edAsk').addEventListener('click', async () => {
+  const s = edv.sel;
+  const note = $('#edAskNote').value.trim();
+  if (!s) return;
+  if (!note) { toast('어떻게 고칠지 메모를 써 주세요.'); $('#edAskNote').focus(); return; }
+  await flushEdPart();
+  edv.asking = true; renderEdPart();
+  const r = await sb.editions.revise({ id: state.current.id, kind: s.kind, plannedAt: s.plannedAt, index: s.index, path: s.path, note }).catch(e => ({ ok: false, error: errText(e) }));
+  edv.asking = false;
+  if (edv.sel !== s) return;
+  if (!r.ok) { toast(r.error, 6000); renderEdPart(); return; }
+  edv.proposal = { text: r.text, why: r.explanation, base: r.base };
+  renderEdPart();
+});
+$('#edPropDrop').addEventListener('click', () => { edv.proposal = null; renderEdPart(); });
+$('#edPropApply').addEventListener('click', async () => {
+  const s = edv.sel;
+  const pr = edv.proposal;
+  if (!s || !pr) return;
+  const text = $('#edPropText').innerText.replace(/\n$/, '');
+  edv.proposal = null;
+  // 내 글: 지금 서버 글을 기준으로 바꾼다. Claude 안: 그 안을 만들 때 본 글이 그대로일 때만
+  await saveEdPart(text, pr.mine ? s.base : pr.base);
+  if (edv.sel === s && s.base === text) $('#edPartText').value = text;
+  renderEdPart();
+});
+
+// 책 고르기 · 세션·과 목록
+$('#edBooks').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-book]');
+  if (!btn) return;
+  edv.book[edKind()] = btn.dataset.book;
+  edv.scrollY = 0;
+  renderEdition();
+});
+$('#edUnits').addEventListener('click', async (e) => {
+  const li = e.target.closest('li[data-u]');
+  if (!li) return;
+  const i = Number(li.dataset.u);
+  if (e.target.closest('.redo')) {
+    if (!confirm('이 자리를 Claude가 새로 써요. 손으로 고친 글도 바뀌어요.\n(「마지막 고침 되돌리기」로 다시 쓰기 전으로 한 번 되돌릴 수 있어요)')) return;
+    await flushEdPart();
+    return startEditionBuild({ units: [i] });
+  }
+  const doc = $('#edPreview').contentDocument;
+  const el = doc && doc.querySelector(`[data-u="${i}"]`);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+// 엮기 · 멈추기 · 다시 나누기 · PDF
+async function startEditionBuild(opts = {}) {
+  const p = state.current;
+  if (!state.auth.loggedIn) { openLogin(); return; }
+  const kind = edKind();
+  edv.progress[p.id] = { id: p.id, kind, state: 'running', index: -1 };
+  renderEdition({ preview: false });
+  const r = await sb.editions.build(p.id, { kinds: [kind], ...opts });
+  if (!r.ok) { delete edv.progress[p.id]; toast(r.error || '엮기를 시작하지 못했어요.', 6000); renderEdition({ preview: false }); return; }
+  toast(`${ED_LABEL[kind]}을 엮기 시작했어요. ${UNIT_WORD[kind]}가 하나씩 채워져요.`, 5000);
+}
+$('#edBuild').addEventListener('click', async () => {
+  const p = state.current;
+  if (edRunning(p.id)) { await sb.editions.stop(p.id); return; }
+  startEditionBuild();
+});
+$('#edReplan').addEventListener('click', async () => {
+  const ed = edOf(state.current, edKind());
+  if (ed && !confirm(`${ED_LABEL[edKind()]}을 처음부터 다시 나누고 새로 엮을까요?\n지금 엮은 내용과 손으로 고친 글은 사라져요.`)) return;
+  await flushEdPart();
+  edv.sel = null; edv.proposal = null;
+  startEditionBuild({ replan: true, hint: $('#edHint').value.trim() });
+});
+$('#edPdf').addEventListener('click', async () => {
+  const kind = edKind();
+  const pr = edProgress(edOf(state.current, kind));
+  await flushEdPart();
+  if (pr.built < pr.total && !confirm(`아직 엮지 않은 ${UNIT_WORD[kind]} ${pr.total - pr.built}개는 빼고 만들어요. 그래도 만들까요?`)) return;
+  toast(`${ED_LABEL[kind]} PDF 를 만드는 중이에요…`, 20000);
+  const r = await sb.editions.pdf(state.current.id, kind);
+  if (r.ok) toast(`${ED_LABEL[kind]} PDF ${r.files.length}개를 저장했어요. NAS 에도 올려요.`, 6000);
+  else if (!r.canceled) toast(r.error || '저장하지 못했어요.', 6000);
+});
+
+// 엮기 진행 소식 (이 컴퓨터에서 엮는 것)
+sb.editions.onProgress(async (d) => {
+  const was = edRunning(d.id);
+  edv.progress[d.id] = d;
+  // 엮기가 시작되면 책장 표지에 「두 판으로 엮는 중」이 보이게 한 번 새로 받는다
+  if (!was && edRunning(d.id) && !$('#library').hidden) refreshList();
+  const here = state.current && state.current.id === d.id;
+  if (here && state.current._meta) {
+    const r = await sb.projects.poll(d.id, state.current._meta.rev).catch(() => null);
+    if (r && r.project) showFresh(r.project, { quietPreview: true });
+    else if (isEdTab()) renderEdition({ preview: false });
+  }
+  const p = state.projects.find(x => x.id === d.id) || (here ? state.current : null);
+  const name = p ? `「${p.bookTitle || p.titleKo || p.title}」 ` : '';
+  if (d.state === 'finished') toast(d.failed && d.failed.length ? `${name}두 판을 엮었어요. ${d.failed.length}곳은 엮지 못했어요. 그 자리에서 「다시 쓰기」를 눌러 주세요.` : `${name}두 판(코어 트레이닝판 · 교회 공과판)을 엮었어요.`, 7000);
+  if (d.state === 'error') { toast(d.message, 6000); if (/로그인/.test(d.message || '')) { state.auth.loggedIn = false; renderAuth(); } }
+  if (!$('#library').hidden && !['running', 'waiting', 'planning'].includes(d.state)) refreshList();
 });

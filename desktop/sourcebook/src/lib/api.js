@@ -64,7 +64,25 @@ function createApi({ getServer, getToken, fetchImpl = fetch }) {
     }
   }
 
+  /** 두 판 엮기 (나누기 · 한 세션 · 한 곳 고치기). 429·5xx·연결 끊김은 기다렸다 다시(최대 4번) */
+  async function edition(body, { signal, onWait } = {}) {
+    for (let attempt = 0; ; attempt++) {
+      if (signal && signal.aborted) throw new ApiError('멈췄어요.', -1);
+      try {
+        return await call('/api/sourcebook/edition', { method: 'POST', body, signal });
+      } catch (e) {
+        if (e.status === -1) throw e;
+        const retryable = e.status === 0 || e.status === 429 || e.status >= 500;
+        if (!retryable || attempt >= 4) throw e;
+        const wait = e.status === 429 ? (e.body.retryAfter || 60) * 1000 : 3000 * 2 ** attempt;
+        if (onWait) onWait(wait, e.message);
+        await sleep(wait, signal);
+      }
+    }
+  }
+
   return {
+    edition,
     login: (email, password) => call('/api/hub/account-login', { method: 'POST', body: { email, password }, auth: false }),
     getGlossary: () => call('/api/sourcebook/glossary'),
     saveGlossary: ({ items, base }) => call('/api/sourcebook/glossary', { method: 'PUT', body: { items, base } }),

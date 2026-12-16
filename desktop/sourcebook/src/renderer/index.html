@@ -61,6 +61,8 @@
   <div class="bar"><span id="barTranslated"></span><span id="barApproved"></span></div>
   <nav class="tabs" role="tablist">
     <button data-tab="booklet" class="tab on">책자</button>
+    <button data-tab="ed-training" class="tab">코어 트레이닝판</button>
+    <button data-tab="ed-lesson" class="tab">교회 공과판</button>
     <button data-tab="review" class="tab">번역문 고치기</button>
     <button data-tab="notes" class="tab">번역 메모·기록</button>
     <button data-tab="outline" class="tab">정리된 구조</button>
@@ -102,6 +104,47 @@
           <div class="memo-actions"><button id="memoCancel" class="btn sm ghost">닫기</button><button id="memoSave" class="btn sm">메모만 남기기</button><button id="memoAsk" class="btn sm primary">Claude에게 맡기기</button></div>
         </div>
         <ol id="memoList" class="memo-list"></ol>
+      </div>
+    </aside>
+  </div>
+  <!-- 두 판: 코어 트레이닝판 · 교회 공과판 (한 칸을 같이 쓴다) -->
+  <div id="tab-edition" class="tabpane ed-grid ed-edition" hidden>
+    <section class="col-src ed-left">
+      <h2 class="col-h" id="edHead">코어 트레이닝판</h2>
+      <p id="edStatus" class="ed-status"></p>
+      <div class="ed-btns"><button id="edBuild" class="btn sm primary">엮기</button><button id="edPdf" class="btn sm">이 판 PDF 만들기</button></div>
+      <ol id="edUnits" class="ed-units"></ol>
+      <details class="ed-replan">
+        <summary>다시 나누기</summary>
+        <p id="edReplanNote" class="muted small">세션·과를 처음부터 다시 나누고 새로 엮어요. 지금 엮은 내용과 고친 글은 사라져요.</p>
+        <input id="edHint" placeholder="예: 6과로 나눠 주세요">
+        <button id="edReplan" class="btn sm">다시 나누고 엮기</button>
+      </details>
+      <div id="edNotes" class="ed-notes"></div>
+    </section>
+    <section class="col-book">
+      <div class="col-h-row"><div id="edBooks" class="seg" role="group" aria-label="책 고르기"></div><div class="zoom" role="group" aria-label="확대"><button id="edZoomOut" class="btn ghost sm" aria-label="작게">−</button><button id="edZoomFit" class="btn ghost sm" title="창 너비에 맞추기">맞춤</button><span id="edZoomPct" class="zoom-pct">100%</span><button id="edZoomIn" class="btn ghost sm" aria-label="크게">+</button></div></div>
+      <iframe id="edPreview" class="preview" title="판 미리보기"></iframe>
+    </section>
+    <aside class="col-side">
+      <div class="ed-part">
+        <h3>고치기</h3>
+        <p id="edPartHint" class="muted small">미리보기에서 고칠 글을 누르세요. 직접 고치거나 Claude에게 맡길 수 있어요.</p>
+        <div id="edPartBox" hidden>
+          <p id="edPartWhere" class="ed-where"></p>
+          <textarea id="edPartText" rows="6"></textarea>
+          <p class="muted small">[[낱말]]은 빈칸이에요. 강사용·교사용에는 정답으로, 참가자·학생용에는 빈칸으로 찍혀요.</p>
+          <div class="memo-actions"><button id="edPartUndo" class="btn sm ghost">이 세션·과 마지막 고침 되돌리기</button><button id="edPartSave" class="btn sm primary">저장</button></div>
+          <h3 class="ed-ask-h">Claude에게 맡기기</h3>
+          <textarea id="edAskNote" rows="3" placeholder="예: 학생에게 말하듯 더 쉽게"></textarea>
+          <div class="memo-actions"><button id="edAsk" class="btn sm">고친 안 받기</button></div>
+          <div id="edProposal" class="ed-proposal" hidden>
+            <small id="edPropLabel">Claude가 고친 안</small>
+            <div id="edPropText" class="proposal" contenteditable="true" spellcheck="false"></div>
+            <p id="edPropWhy" class="why"></p>
+            <div class="memo-actions"><button id="edPropDrop" class="btn sm ghost">버리기</button><button id="edPropApply" class="btn sm primary">반영</button></div>
+          </div>
+        </div>
       </div>
     </aside>
   </div>
