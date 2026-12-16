@@ -113,16 +113,19 @@ test('이미 한국어인 문서는 알아보고 번역문 칸에 그대로 옮�
   assert.equal(isKoreanDoc([{ blocks: [{ src: '1 2 3' }] }]), false);
   // 한국어 원고에 섞인 영어 문단은 번역하도록 남긴다 (숫자·기호뿐인 문단은 그대로)
   const mixed = [{ blocks: [
-    { src: '예수님은 잃어버린 한 사람을 찾으셨어요. 우리도 친구를 찾아가요.', status: 'pending' },
+    { src: '예수님은 잃어버린 한 사람을 찾으셨어요. 우리도 친구를 찾아가요. 오늘은 우리 반 친구 가운데 아직 교회에 와 보지 않은 친구를 떠올리고, 그 친구를 위해 함께 기도하는 시간을 가져요. 다음 주에는 그 친구에게 초대 카드를 건네요.', status: 'pending' },
     { src: 'Read Luke 15:1-7 together and ask what the shepherd felt. 목자', status: 'pending' },
     { src: '요한복음 3:16 (NIV)', status: 'pending' },
     { src: '1.', status: 'pending' },
     { src: '**① 기도 (Prayer)**', status: 'pending' },
     { src: '**추천** Word of Life의 Quiet Time(QT)', status: 'pending' },
+    { src: 'Dare to Share 모임에서 함께 나눠요.', status: 'pending' },
+    { src: '(미번역) Go and make disciples of all nations.', status: 'pending' },
+    { src: 'TIP 리더에게: Ask each student to share one thing they learned today.', status: 'pending' },
   ] }];
   assert.equal(isKoreanDoc(mixed), true);
-  assert.deepEqual(keepKorean(mixed), { kept: 5, left: 1 });
-  assert.deepEqual(mixed[0].blocks.map(b => b.status), ['translated', 'pending', 'translated', 'translated', 'translated', 'translated']);
+  assert.deepEqual(keepKorean(mixed), { kept: 6, left: 3 });
+  assert.deepEqual(mixed[0].blocks.map(b => b.status), ['translated', 'pending', 'translated', 'translated', 'translated', 'translated', 'translated', 'pending', 'pending']);
   assert.equal(mixed[0].blocks[1].ko, undefined);
-  assert.equal(stats({ sections: mixed }).translated, 5);
+  assert.equal(stats({ sections: mixed }).translated, 6);
 });

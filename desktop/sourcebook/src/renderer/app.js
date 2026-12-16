@@ -176,7 +176,7 @@ function renderModuleFiles() {
     const have = bookFrom(f.path);
     return `<li data-path="${esc(f.path)}"><span class="mf-text"><span class="mf-name" title="${esc(f.name)}">${esc(f.name)}</span>
       <span class="mf-meta">${esc(fmtSize(f.size))}${f.mtime ? ` · ${esc(fmtDay(f.mtime))}` : ''}${have ? ` · <span class="mf-have">책장에 있음</span>` : ''}</span></span>
-      <button type="button" class="btn ghost sm" data-act="get" aria-label="${esc(f.name)} 받기"${mods.getting.has(f.path) ? ' disabled' : ''}>받기</button><button type="button" class="btn sm" data-act="book" aria-label="${esc(f.name)}로 책 만들기"${mods.making ? ' disabled' : ''}>책 만들기</button></li>`;
+      <button type="button" class="btn ghost sm" data-act="get" aria-label="${esc(f.name)} 받기" aria-disabled="${mods.getting.has(f.path)}">받기</button><button type="button" class="btn sm" data-act="book" aria-label="${esc(f.name)}로 책 만들기" aria-disabled="${mods.making}">책 만들기</button></li>`;
   }).join('')}</ul>`).join('');
   if (focus) {
     const li = [...$('#modFiles').querySelectorAll('li')].find(x => x.dataset.path === focus.path);
@@ -193,8 +193,9 @@ function koreanNote(project) {
 $('#modClose').addEventListener('click', () => { $('#moduleDlg').close(); });
 $('#moduleDlg').addEventListener('close', () => { mods.open = null; });
 $('#modFiles').addEventListener('click', async (e) => {
+  // 하는 중인 버튼은 aria-disabled 로 막는다 (disabled 로 하면 다시 그릴 때 초점이 빠진다)
   const btn = e.target.closest('button[data-act]');
-  if (!btn || btn.disabled) return;
+  if (!btn || btn.getAttribute('aria-disabled') === 'true') return;
   const p = btn.closest('li').dataset.path;
   const m = mods.data && mods.data.modules.find(x => x.path === mods.open);
   const setBusy = () => { if (mods.open && $('#moduleDlg').open) renderModuleFiles(); };
