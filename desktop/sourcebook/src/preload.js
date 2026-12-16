@@ -10,7 +10,12 @@ contextBridge.exposeInMainWorld('sourcebook', {
     patch: (p) => ipcRenderer.invoke('project:patch', p),
     remove: (id) => ipcRenderer.invoke('project:remove', id),
     import: (file) => ipcRenderer.invoke('project:import', file ? webUtils.getPathForFile(file) : undefined),
+    poll: (id, rev) => ipcRenderer.invoke('project:poll', { id, rev }),
+    presence: (id) => ipcRenderer.invoke('project:presence', id || null),
+    onChanged: on('shelf:changed'),
+    onNotice: on('shelf:notice'),
   },
+  files: { download: (id, key) => ipcRenderer.invoke('file:download', { id, key }) },
   auth: {
     status: () => ipcRenderer.invoke('auth:status'),
     login: (email, password) => ipcRenderer.invoke('auth:login', { email, password }),
@@ -30,4 +35,7 @@ contextBridge.exposeInMainWorld('sourcebook', {
   },
   update: { pickFolder: () => ipcRenderer.invoke('update:pickFolder'), check: () => ipcRenderer.invoke('update:check'), download: () => ipcRenderer.invoke('update:download'), onProgress: on('update:progress') },
   version: () => ipcRenderer.invoke('app:version'),
+  launchInfo: () => ipcRenderer.invoke('app:launchInfo'),
+  // 창을 닫기 직전: 아직 저장하지 않은 입력을 저장하고 알린다
+  onFlush: (fn) => ipcRenderer.on('app:flush', async (_e, token) => { try { await fn(); } finally { ipcRenderer.send('app:flushed', token); } }),
 });

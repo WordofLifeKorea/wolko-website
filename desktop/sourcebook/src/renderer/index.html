@@ -21,6 +21,7 @@
     <div class="top-right">
       <button id="accountBtn" class="btn ghost">로그인</button>
       <button id="updateBtn" class="btn ghost">업데이트 확인</button>
+      <span id="appVer" class="ver"></span>
     </div>
   </header>
   <div class="lib-head">
@@ -49,7 +50,7 @@
   <header class="ed-top">
     <div class="ed-title">
       <button id="backBtn" class="btn ghost">책장</button>
-      <div><h1 id="pTitle"></h1><p id="pSource" class="muted"></p></div>
+      <div><h1 id="pTitle"></h1><p id="pSource" class="muted"></p><p id="pPeople" class="people" hidden></p></div>
     </div>
     <div class="ed-actions">
       <span id="progressText" class="muted"></span>
@@ -63,7 +64,7 @@
     <button data-tab="review" class="tab">번역문 고치기</button>
     <button data-tab="notes" class="tab">번역 메모·기록</button>
     <button data-tab="outline" class="tab">정리된 구조</button>
-    <span class="tabs-end"><button id="removeBtn" class="btn ghost danger sm">이 문서 지우기</button></span>
+    <span class="tabs-end"><button id="srcFileBtn" class="btn ghost sm" hidden>원본 받기</button><button id="pdfFileBtn" class="btn ghost sm" hidden>팀 책자 PDF 받기</button><button id="removeBtn" class="btn ghost danger sm">이 문서 지우기</button></span>
   </nav>
 
   <div id="tab-booklet" class="tabpane ed-grid">
