@@ -247,7 +247,7 @@ const team = (await getCollection('team'))
       return `<p class="mp-nl-done">${esc(msg)}</p>${links}
         <div class="mp-actions">${copyButtons(r.url, bi ? { trStatus: 'ready', tr: { lang: r.trLang }, lang: r.lang } : {})}<a class="ex-btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">${t('open')}</a></div>`;
     }
-    function setBusy(text) { S.busy = !!text; S.busyText = text || ''; const el = $('nlStatus'); if (el) el.textContent = S.busyText; document.querySelectorAll('[data-act="pdfpick"],[data-act="trall"],[data-reconvert],[data-translate]').forEach(b => { b.disabled = S.busy; }); }
+    function setBusy(text) { S.busy = !!text; S.busyText = text || ''; const el = $('nlStatus'); if (el) el.textContent = S.busyText; document.querySelectorAll('[data-act="pdfpick"],[data-act="trall"],[data-act="backfill"],[data-reconvert],[data-translate]').forEach(b => { b.disabled = S.busy; }); }
     function pickPdf() { return new Promise(res => { const f = $('mpPdf'); f.value = ''; f.onchange = () => res(f.files[0] || null); f.click(); }); }
     /** 웹페이지로 바꾸기 — 서버가 기다리는 동안 빈칸을 보내다가 끝에 JSON 을 보낸다 */
     async function convertIssue(id, action, q = slugQ()) {
@@ -297,7 +297,7 @@ const team = (await getCollection('team'))
           r = { status: lost ? 'unknown' : 'failed', url: up.issue.url };
         }
         S.lastResult = { slug, url: r.url || up.issue.url, status: r.status, aiFailed: r.aiFailed, lang: r.lang, trStatus: r.trStatus, trLang: r.trLang };
-      } catch (e) { toast(e.message, true); }
+      } catch (e) { if (e.status === 401) return; toast(e.message, true); }
       setBusy('');
       return showPage();
     }
@@ -389,8 +389,8 @@ const team = (await getCollection('team'))
      *  한 사람의 하루 한도 · 한 호의 문제는 그 사람 · 그 호만 건너뛰고, 로그인이 끊기면(401) 멈춘다. 같은 PDF 는 서버가 두 번 받지 않는다. */
     async function backfill() {
       if (S.busy) return;
-      S.busy = true; S.bfLog = [];
-      document.querySelectorAll('[data-act="backfill"]').forEach(b => { b.disabled = true; });
+      S.bfLog = [];
+      setBusy(' ');
       const log = line => { S.bfLog.push(line); const el = $('bfLog'); if (el) el.insertAdjacentHTML('beforeend', `<li>${esc(line)}</li>`); };
       const status = r => r.status === 'ready' ? t(r.trStatus === 'ready' ? 'bfStWeb' : 'bfStWebOnly') : r.status === 'unknown' ? t('bfStUnknown') : t('bfStPdf');
       let imported = 0, translated = 0, failed = 0;
@@ -412,6 +412,13 @@ const team = (await getCollection('team'))
                 issues = (await api('/api/newsletter/issues' + q)).issues || [];
               } catch (e) { if (e.status === 401) throw e; failed++; log(t('bfErr', name, e.message)); }
             }
+            // 가져왔지만 웹페이지로 바꾸지 못한 예전 호는 다시 바꿔 본다 (하루 한도 · 끊긴 연결 등. 원문과 달라서 실패한 호는 또 PDF 로 남는다)
+            for (const x of issues.filter(x => x.importedFrom && x.status === 'failed')) {
+              log(t('bfImport', name));
+              try { const r = await convertIssue(x.id, undefined, q); log(t('bfImported', name, status(r))); }
+              catch (e) { if (e.status === 401) throw e; failed++; log(t('bfErr', name, e.message)); }
+              issues = (await api('/api/newsletter/issues' + q)).issues || [];
+            }
             for (const x of issues.filter(canTranslate)) {
               log(t('bfTr', name, x.title));
               try { const r = await convertIssue(x.id, 'translate', q); const ok = r.trStatus === 'ready'; ok ? translated++ : failed++; log(t('bfTrDone', name, x.title, ok)); }
@@ -421,8 +428,7 @@ const team = (await getCollection('team'))
         }
         log(t('bfDone', imported, translated, failed));
       } catch (e) { log(e.message); }
-      S.busy = false;
-      document.querySelectorAll('[data-act="backfill"]').forEach(b => { b.disabled = false; });
+      setBusy('');
     }
     async function loadLinks() {
       const d = await api('/api/newsletter/links');

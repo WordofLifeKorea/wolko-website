@@ -576,6 +576,12 @@ test('예전 뉴스레터 가져오기: 마스터만, 이 사람 파일만, 올�
   assert.equal(list[1].importedFrom, legacy);
   assert.ok(await env.CAMP_KV.get('nl:profile:aiden'), '직접 정한 링크는 그대로');
   assert.equal((await up(tk.master, legacy)).status, 409, '같은 파일은 두 번 가져오지 않는다');
+  // 바꾸고 번역해도 importedFrom 이 남아 있어야 다시 가져오지 않는다
+  const cres = await Convert.onRequestPost({ env, request: new Request('https://wolko.org/api/newsletter/convert?slug=aiden', { method: 'POST', headers: { Authorization: `Bearer ${tk.master}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: issue.id }) }) }, gh.fn);
+  assert.equal(JSON.parse((await cres.text()).trim()).status, 'ready');
+  const after = await env.CAMP_KV.get(`nl:issue:aiden:${issue.id}`, 'json');
+  assert.equal(after.importedFrom, legacy);
+  assert.equal((await env.CAMP_KV.get('nl:issues:aiden', 'json')).find(x => x.id === issue.id).importedFrom, legacy);
 });
 
 test('내 페이지: 마스터용 예전 뉴스레터 정리는 예전 PDF 를 importFrom 으로 올리고 번역 없는 호를 번역한다', () => {

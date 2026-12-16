@@ -18,6 +18,8 @@ import {
   cleanImageMeta, commitFiles, filesBase, srcKey, issueKey, viewPath,
 } from '../../lib/newsletterIssues.js';
 
+const importMarkKey = (slug, ms) => `nl:importing:${slug}:${ms}`;
+
 /** 예전 뉴스레터 PDF 주소(/reports/{slug}-newsletter-{ms}.pdf) → 올린 시각(ms). 이 사람 파일이 아니거나 모양이 다르면 0 */
 export function legacyTime(path, slug) {
   const m = /^\/reports\/([a-z0-9-]+)-newsletter-(\d{13})\.pdf$/.exec(String(path || ''));
@@ -91,7 +93,9 @@ export async function onRequestPost({ env, request }, fetchImpl = fetch) {
     if (w.s.role !== 'master') return err('예전 뉴스레터 가져오기는 마스터만 할 수 있어요.', 403);
     importedAt = legacyTime(importFrom, slug);
     if (!importedAt || srcType !== 'pdf') return err('가져올 수 없는 파일이에요.');
-    if ((await readIndex(env, slug)).some(x => x.importedFrom === importFrom)) return err('이미 가져온 뉴스레터예요.', 409);
+    // 두 창에서 함께 가져와도 한 번만: 저장(깃허브 커밋)보다 먼저 표시를 남긴다
+    if ((await env.CAMP_KV.get(importMarkKey(slug, importedAt))) || (await readIndex(env, slug)).some(x => x.importedFrom === importFrom)) return err('이미 가져온 뉴스레터예요.', 409);
+    await env.CAMP_KV.put(importMarkKey(slug, importedAt), '1', { expirationTtl: 3600 });
   }
   if (!(await takeQuota(env, slug, 'upload', DAILY_UPLOADS))) return err(`하루에 ${DAILY_UPLOADS}번까지 올릴 수 있어요. 내일 다시 올려 주세요.`, 429);
 
@@ -106,6 +110,7 @@ export async function onRequestPost({ env, request }, fetchImpl = fetch) {
     ], `newsletter: ${slug} ${id} (${srcType}, ${images.length} photos)`, fetchImpl);
   } catch (e) {
     console.error('newsletter upload commit failed', e?.message);
+    if (importedAt) await env.CAMP_KV.delete(importMarkKey(slug, importedAt));
     return err('파일을 저장하지 못했어요. 잠시 뒤에 다시 해 주세요.', 502);
   }
 
