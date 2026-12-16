@@ -325,6 +325,27 @@ ipcMain.handle('booklet:pdf', async (_e, id) => {
   shell.showItemInFolder(r.filePath);
   return { ok: true, file: r.filePath };
 });
+// 목록에서 고른 여러 문서를 한 폴더에 한꺼번에 저장
+ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
+  if (!Array.isArray(ids) || !ids.length) return { ok: false, error: '고른 문서가 없어요.' };
+  const r = await dialog.showOpenDialog(win, { title: '책자 PDF 를 저장할 폴더', properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+  const dir = r.filePaths[0];
+  const files = [];
+  for (const id of ids) {
+    const project = store.load(id);
+    const base = String((project.booklet && project.booklet.title) || project.titleKo || project.title).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'booklet';
+    let file = path.join(dir, `${base}.pdf`);
+    for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `${base} (${i}).pdf`);
+    fs.writeFileSync(file, await renderPdf(project));
+    const fresh = store.load(id);
+    fresh.log.push({ at: new Date().toISOString(), text: `책자 PDF 만듦 · ${path.basename(file)}` });
+    store.save(fresh);
+    files.push(file);
+  }
+  shell.openPath(dir);
+  return { ok: true, files };
+});
 ipcMain.handle('booklet:preview', (_e, id) => bookletHtml(store.load(id)));
 
 // ── 업데이트 (확인할 때마다 NAS 에서 받아 설치 창을 연다) ─────────────

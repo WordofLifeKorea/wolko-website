@@ -37,10 +37,70 @@ async function refreshList() {
   const ul = $('#projects');
   ul.innerHTML = state.projects.map(p => {
     const stage = (STAGES.find(s => s[0] === p.stage) || STAGES[0])[1];
-    return `<li data-id="${esc(p.id)}" class="${state.current && state.current.id === p.id ? 'on' : ''}"><span class="t">${esc(p.title)}</span><span class="m"><span>${esc(stage)}</span><span>${esc(fmtTime(p.updatedAt))}</span></span></li>`;
+    const run = state.progress[p.id];
+    const label = run && (run.state === 'running' || run.state === 'waiting') ? '번역 중' : stage;
+    return `<li data-id="${esc(p.id)}" class="${state.current && state.current.id === p.id ? 'on' : ''}"><input type="checkbox" class="pick" aria-label="선택" ${picked.has(p.id) ? 'checked' : ''}><div class="pi"><span class="t">${esc(p.title)}</span><span class="m"><span>${esc(label)}</span><span>${esc(fmtTime(p.updatedAt))}</span></span></div></li>`;
   }).join('') || '<li class="muted">아직 올린 문서가 없어요.</li>';
+  for (const id of [...picked]) if (!state.projects.some(p => p.id === id)) picked.delete(id);
+  renderPicks();
 }
-$('#projects').addEventListener('click', (e) => { const li = e.target.closest('li[data-id]'); if (li) openProject(li.dataset.id); });
+
+// ── 목록에서 여러 문서 고르기 ─────────────────────────────
+const picked = new Set();
+function renderPicks() {
+  const n = picked.size;
+  $('#bulkBar').hidden = !n;
+  $('#pickCount').textContent = n ? `${n}개 선택` : '';
+  const all = $('#pickAll');
+  all.checked = n > 0 && n === state.projects.length;
+  all.indeterminate = n > 0 && n < state.projects.length;
+}
+$('#pickAll').addEventListener('change', (e) => {
+  picked.clear();
+  if (e.target.checked) for (const p of state.projects) picked.add(p.id);
+  document.querySelectorAll('#projects .pick').forEach(c => { c.checked = e.target.checked; });
+  renderPicks();
+});
+$('#projects').addEventListener('change', (e) => {
+  if (!e.target.matches('.pick')) return;
+  const id = e.target.closest('li').dataset.id;
+  if (e.target.checked) picked.add(id); else picked.delete(id);
+  renderPicks();
+});
+$('#bulkTranslate').addEventListener('click', async () => {
+  if (!state.auth.loggedIn) { toast('번역하려면 먼저 로그인해 주세요.'); openLogin(); return; }
+  let n = 0;
+  for (const id of picked) {
+    const run = state.progress[id];
+    if (run && (run.state === 'running' || run.state === 'waiting')) continue;
+    const st = statsOf(await sb.projects.load(id));
+    if (st.translated === st.total) continue;
+    state.progress[id] = { state: 'running', done: 0, batches: 0 };
+    sb.translate.start(id);
+    n++;
+  }
+  toast(n ? `${n}개 문서 번역을 시작했어요.` : '고른 문서는 모두 번역이 끝나 있어요.');
+  refreshList();
+  if (state.current && picked.has(state.current.id)) renderProgress();
+});
+$('#bulkPdf').addEventListener('click', async () => {
+  toast(`책자 ${picked.size}개를 만드는 중이에요…`, 20000);
+  const r = await sb.booklet.pdfMany([...picked]);
+  if (r.ok) toast(`책자 PDF ${r.files.length}개를 저장했어요.`); else if (!r.canceled) toast(r.error || '저장하지 못했어요.', 6000); else toast('저장을 취소했어요.');
+  refreshList();
+});
+$('#bulkRemove').addEventListener('click', async () => {
+  if (!confirm(`고른 문서 ${picked.size}개를 지울까요? 되돌릴 수 없어요.`)) return;
+  for (const id of picked) {
+    const run = state.progress[id];
+    if (run && (run.state === 'running' || run.state === 'waiting')) await sb.translate.stop(id);
+    await sb.projects.remove(id);
+    if (state.current && state.current.id === id) { state.current = null; $('#project').hidden = true; $('#empty').hidden = false; }
+  }
+  picked.clear();
+  refreshList();
+});
+$('#projects').addEventListener('click', (e) => { if (e.target.matches('.pick')) return; const li = e.target.closest('li[data-id]'); if (li) openProject(li.dataset.id); });
 
 async function openProject(id) {
   state.current = await sb.projects.load(id);

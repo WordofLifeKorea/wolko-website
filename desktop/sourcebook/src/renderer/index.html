@@ -24,7 +24,12 @@
   <aside class="side">
     <button id="importBtn" class="btn primary wide">문서 올리기</button>
     <p class="hint">Word·PDF·텍스트 파일을 여기에 끌어다 놓아도 돼요.</p>
-    <h2 class="side-title">작업 목록</h2>
+    <div class="side-title"><label class="pick-all"><input type="checkbox" id="pickAll" aria-label="모두 선택"> 작업 목록</label><span id="pickCount"></span></div>
+    <div id="bulkBar" class="bulk" hidden>
+      <button id="bulkTranslate" class="btn sm">번역</button>
+      <button id="bulkPdf" class="btn sm">PDF 저장</button>
+      <button id="bulkRemove" class="btn sm ghost danger">지우기</button>
+    </div>
     <ul id="projects" class="projects"></ul>
   </aside>
 

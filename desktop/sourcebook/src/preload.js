@@ -19,7 +19,7 @@ contextBridge.exposeInMainWorld('sourcebook', {
   },
   glossary: { get: () => ipcRenderer.invoke('glossary:get'), save: (body) => ipcRenderer.invoke('glossary:save', body) },
   translate: { start: (id) => ipcRenderer.invoke('translate:start', id), stop: (id) => ipcRenderer.invoke('translate:stop', id), onProgress: on('translate:progress') },
-  booklet: { pdf: (id) => ipcRenderer.invoke('booklet:pdf', id), preview: (id) => ipcRenderer.invoke('booklet:preview', id) },
+  booklet: { pdf: (id) => ipcRenderer.invoke('booklet:pdf', id), pdfMany: (ids) => ipcRenderer.invoke('booklet:pdfMany', ids), preview: (id) => ipcRenderer.invoke('booklet:preview', id) },
   comments: {
     add: (id, blockId, note) => ipcRenderer.invoke('comment:add', { id, blockId, note }),
     revise: (id, blockId, commentId) => ipcRenderer.invoke('comment:revise', { id, blockId, commentId }),
