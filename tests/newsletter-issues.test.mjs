@@ -612,7 +612,8 @@ test('소개 페이지: 최근 사역보고 · 최근 뉴스레터 단추는 웹
   assert.match(page, /u\.searchParams\.delete\('lang'\);/, '창 안의 웹뷰가 사이트 언어를 바꾸지 않는다');
   assert.match(page, /lastFocus !== document\.body/);
   // 창 위 한/영 토글(사이트 언어와 함께) · 지난 소식 보기 (사용자 요청 2026-12-16)
-  assert.match(page, /class="tnl-modal-lang" role="group"[^']*data-lang="ko"[^']*data-lang="en"/);
+  assert.match(page, /class="lang-toggle tnl-modal-lang"[^']*hidden><span class="lang-slider"/, '사이트 머리 토글과 같은 모양');
+  assert.match(page, /flags\/kr\.svg[\s\S]*?flags\/us\.svg/);
   assert.match(page, /if \(en\(\) !== toEn && window\.toggleLang\) window\.toggleLang\(\);/);
   assert.match(page, /querySelector\('\.nlv-bi, \.nlv-list-all'\)/, '번역본이 있을 때만 토글');
   assert.match(page, /class="tnl-modal-btn tnl-modal-past"[^>]* hidden>/);

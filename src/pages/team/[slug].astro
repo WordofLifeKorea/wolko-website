@@ -756,11 +756,9 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
 .tnl-modal-btn svg { width: 15px; height: 15px; flex: none; }
 .tnl-modal-btn[hidden] { display: none; }
 .tnl-modal-past { border-color: #004f68; color: #004f68; }
-.tnl-modal-lang { display: inline-flex; height: 36px; padding: 2px; gap: 2px; border: 1px solid #d6dee2; border-radius: var(--ws-radius-sm, 8px); background: #fff; }
-.tnl-modal-lang[hidden] { display: none; }
-.tnl-modal-lang button { min-width: 44px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: #5a7380; font: inherit; font-size: 13px; font-weight: 700; line-height: 1; cursor: pointer; }
-.tnl-modal-lang button[aria-pressed="true"] { background: #0b2430; color: #fff; }
-.tnl-modal-lang button:focus-visible { outline: 2px solid #004f68; outline-offset: 1px; }
+/* 창 위 한/영 토글 — 사이트 머리의 토글(global.css .lang-toggle)과 같은 모양을 그대로 쓴다 */
+.tnl-modal .tnl-modal-lang { margin-left: 0; flex: none; }
+.tnl-modal .tnl-modal-lang[hidden] { display: none; }
 .tnl-modal-frame { flex: 1 1 auto; display: block; width: 100%; min-height: 0; border: 0; background: #fff; }
 @media (max-width: 600px) {
   .tnl-modal { padding: 0; }
@@ -799,7 +797,10 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
     box.innerHTML = '<div class="tnl-modal-card"><div class="tnl-modal-bar">'
       + '<span class="tnl-modal-label" id="tnlModalLabel"><span class="wl-ko">뉴스레터</span><span class="wl-en">Newsletter</span></span>'
       + '<div class="tnl-modal-actions">'
-      + '<div class="tnl-modal-lang" role="group" aria-label="언어 · Language" hidden><button type="button" data-lang="ko" aria-pressed="true" lang="ko">한국어</button><button type="button" data-lang="en" aria-pressed="false" lang="en">EN</button></div>'
+      + '<button type="button" class="lang-toggle tnl-modal-lang" aria-pressed="false" hidden><span class="lang-slider" aria-hidden="true"></span>'
+      + '<span class="lang-side is-active" data-side="ko" aria-hidden="true"><img src="/images/flags/kr.svg" alt=""><span>KO</span></span>'
+      + '<span class="lang-side is-inactive" data-side="en" aria-hidden="true"><img src="/images/flags/us.svg?v=2" alt=""><span>EN</span></span>'
+      + '<span class="sr-only" lang="en">English</span></button>'
       + '<button type="button" class="tnl-modal-btn tnl-modal-past" aria-label="지난 소식 보기 · Past issues" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span class="wl-ko">지난 소식 보기</span><span class="wl-en">Past issues</span></button>'
       + '<a class="tnl-modal-btn tnl-modal-newtab" target="_blank" rel="noopener" aria-label="새 창으로 열기 · Open in new tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span class="wl-ko">새 창</span><span class="wl-en">New tab</span></a>'
       + '<button type="button" class="tnl-modal-btn tnl-modal-x" data-wl-close aria-label="닫기 · Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span class="wl-ko">닫기</span><span class="wl-en">Close</span></button>'
@@ -812,7 +813,8 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
       pastFocus = document.activeElement === pastBtn;
       try { var m = /^\/newsletter\/([a-z0-9-]+)\//.exec(frame.contentWindow.location.pathname); if (m) frame.contentWindow.location.replace('/newsletter/' + m[1] + '/?embed=1'); } catch (e) {}
     });
-    langBox.addEventListener('click', function (e) { var b = e.target.closest('button[data-lang]'); if (b) setLang(b.getAttribute('data-lang') === 'en'); });
+    langBox.addEventListener('click', function () { setLang(!en()); });
+    window.addEventListener('resize', function () { if (!box.hidden) syncLang(); });
     closeBtn.addEventListener('click', close);
     box.addEventListener('click', function (e) { if (e.target === box) close(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !box.hidden) close(); });
@@ -821,7 +823,12 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
   // 창 위 한/영 토글(사용자 요청 2026-12-16) — 사이트 머리의 한/영과 같은 값(wolko-lang)을 쓴다: 이 페이지와 창 안의 웹뷰를 함께 바꾼다
   function syncLang() {
     if (!langBox) return;
-    [].forEach.call(langBox.querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-lang') === 'en') === en())); });
+    var isEn = en(), slider = langBox.querySelector('.lang-slider');
+    langBox.setAttribute('aria-pressed', String(isEn));
+    langBox.querySelector('[data-side="ko"]').className = 'lang-side ' + (isEn ? 'is-inactive' : 'is-active');
+    langBox.querySelector('[data-side="en"]').className = 'lang-side ' + (isEn ? 'is-active' : 'is-inactive');
+    // 머리 토글과 같은 방법으로 진한 칸을 옮긴다(안쪽 폭 기준, 양쪽 여백 3px)
+    slider.style.left = isEn ? (langBox.clientWidth - slider.offsetWidth - 3) + 'px' : '3px';
   }
   function setLang(toEn) {
     if (en() !== toEn && window.toggleLang) window.toggleLang();
