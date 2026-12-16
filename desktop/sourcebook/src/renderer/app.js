@@ -100,6 +100,13 @@ function renderReview() {
   }).join('') || '<p class="muted">감수할 문단이 모두 끝났어요.</p>';
 }
 $('#onlyOpen').addEventListener('change', renderReview);
+// 고치던 칸에서 나오면, 그사이 번역이 채운 다른 칸을 보이도록 다시 그린다
+let reviewStale = false;
+$('#review').addEventListener('focusout', () => {
+  setTimeout(() => {
+    if (reviewStale && state.tab === 'review' && !(document.activeElement && document.activeElement.tagName === 'TEXTAREA') && !pending.size) { reviewStale = false; renderReview(); }
+  }, 700);
+});
 
 function blockById(id) { for (const s of state.current.sections) for (const b of s.blocks) if (b.id === id) return b; return null; }
 async function patch(body) {
@@ -235,7 +242,18 @@ sb.translate.onProgress(async (d) => {
     state.current = await sb.projects.load(d.id);
     renderProgress();
     // 감수 중인 칸을 덮지 않도록, 입력 중이 아닐 때만 다시 그린다
-    if (state.tab === 'review' && !(document.activeElement && document.activeElement.tagName === 'TEXTAREA')) renderReview();
+    if (state.tab === 'review') {
+      if (!(document.activeElement && document.activeElement.tagName === 'TEXTAREA')) renderReview();
+      else {
+        // 입력 중인 칸은 두고, 비어 있던 다른 칸에만 새 번역을 채운다
+        reviewStale = true;
+        document.querySelectorAll('#review .row').forEach(row => {
+          const ta = $('textarea', row);
+          const b = blockById(row.dataset.id);
+          if (ta !== document.activeElement && b && !ta.value && b.ko) { ta.value = b.ko; const st = $('.st', row); st.className = `st ${b.status}`; st.textContent = STATUS[b.status]; }
+        });
+      }
+    }
   }
   if (d.state === 'finished') toast('번역이 끝났어요. 감수를 시작해 주세요.');
   if (d.state === 'error') { toast(d.message, 6000); if (/로그인/.test(d.message)) { state.auth.loggedIn = false; renderAuth(); } }
@@ -275,7 +293,8 @@ $('#loginSubmit').addEventListener('click', async (e) => {
   e.preventDefault();
   const f = $('#loginForm');
   if (!f.reportValidity()) return;
-  await sb.auth.setServer(f.elements.server.value);
+  const sv = await sb.auth.setServer(f.elements.server.value);
+  if (!sv.ok) { $('#loginErr').textContent = sv.error; $('#loginErr').hidden = false; return; }
   const r = await sb.auth.login(f.elements.email.value.trim(), f.elements.password.value);
   if (!r.ok) { $('#loginErr').textContent = r.error; $('#loginErr').hidden = false; return; }
   f.elements.password.value = '';
@@ -287,11 +306,13 @@ $('#loginSubmit').addEventListener('click', async (e) => {
 
 // ── 용어집 ───────────────────────────────────────────────
 let gloss = [];
+let glossBase = [];
 async function openGlossary(prefill) {
   if (!state.auth.loggedIn) { openLogin(); return; }
   const r = await sb.glossary.get();
   if (r.error) { toast(r.error); return; }
   gloss = r.items.map(x => ({ ...x }));
+  glossBase = r.isDefault ? [] : r.items.map(x => ({ ...x }));
   if (prefill && (prefill.en || prefill.ko)) gloss.unshift({ en: prefill.en || '', ko: prefill.ko || '', keep: false, note: '' });
   $('#glossaryInfo').textContent = `${r.isDefault ? '기본 용어집이에요. ' : ''}${r.updatedBy ? `마지막 수정: ${r.updatedBy} · ${fmtTime(r.updatedAt)}. ` : ''}팀 전체가 같은 용어집을 써요. 고친 내용은 다음 번역부터 반영돼요.`;
   $('#glossSearch').value = '';
@@ -312,7 +333,7 @@ $('#glossBody').addEventListener('change', (e) => { if (e.target.dataset.k === '
 $('#glossBody').addEventListener('click', (e) => { if (e.target.matches('.del')) { gloss.splice(+e.target.closest('tr').dataset.i, 1); renderGloss(); } });
 $('#glossSave').addEventListener('click', async () => {
   const items = gloss.filter(g => g.en.trim() && (g.ko.trim() || g.keep));
-  const r = await sb.glossary.save(items);
+  const r = await sb.glossary.save({ items, base: glossBase });
   if (r.error) { $('#glossErr').textContent = r.error; $('#glossErr').hidden = false; return; }
   $('#glossaryDlg').close();
   toast(`용어집을 저장했어요 (${r.items.length}개).`);
@@ -321,7 +342,7 @@ $('#glossSave').addEventListener('click', async () => {
 // ── 업데이트 ─────────────────────────────────────────────
 sb.update.onStatus((u) => {
   const el = $('#update');
-  const map = { checking: '업데이트 확인 중', latest: `최신 버전 ${u.version || ''}`, downloading: `새 버전 받는 중${u.percent ? ` ${u.percent}%` : ''}`, ready: `새 버전 ${u.version} 설치 준비됨 · 다시 시작`, offline: '' };
+  const map = { checking: '업데이트 확인 중', latest: `최신 버전 ${u.version || ''}`, downloading: `새 버전 받는 중${u.percent ? ` ${u.percent}%` : ''}`, ready: `새 버전 ${u.version} 설치 준비됨 · 다시 시작`, offline: '', error: '업데이트를 받지 못했어요' };
   const text = map[u.state];
   el.hidden = !text;
   if (!text) return;
@@ -446,7 +467,11 @@ $('#memoList').addEventListener('click', async (e) => {
   if (e.target.matches('.ask')) return askClaude(blockId, commentId);
   if (e.target.matches('.dismiss')) return afterMemoChange(await sb.comments.dismiss(id, blockId, commentId));
   if (e.target.matches('.apply')) return afterMemoChange(await sb.comments.apply(id, blockId, commentId, $('.proposal', li).innerText.trim()));
-  if (e.target.matches('.undo')) return afterMemoChange(await sb.comments.undo(id, blockId));
+  if (e.target.matches('.undo')) {
+    const p = await sb.comments.undo(id, blockId);
+    if (p.undoRefused) { toast('반영한 뒤 손으로 더 고친 문단이라 되돌리지 않았어요. 번역·감수 탭에서 직접 고쳐 주세요.', 6000); return; }
+    return afterMemoChange(p);
+  }
   // 카드를 누르면 미리보기에서 그 문단으로
   memo.blockId = blockId;
   decoratePreview(); renderMemos();

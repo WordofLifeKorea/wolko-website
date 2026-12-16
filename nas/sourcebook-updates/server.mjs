@@ -34,11 +34,11 @@ export function createUpdateServer({ directory }) {
       if (start > end || end >= info.size) { res.writeHead(416, { 'Content-Range': `bytes */${info.size}` }); return res.end(); }
       res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${info.size}`, 'Content-Length': end - start + 1 });
       if (req.method === 'HEAD') return res.end();
-      return createReadStream(file, { start, end }).pipe(res);
+      return createReadStream(file, { start, end }).on('error', () => res.destroy()).pipe(res);
     }
     res.writeHead(200, { ...headers, 'Content-Length': info.size });
     if (req.method === 'HEAD') return res.end();
-    createReadStream(file).pipe(res);
+    createReadStream(file).on('error', () => res.destroy()).pipe(res);
   });
 }
 

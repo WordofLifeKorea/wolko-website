@@ -117,9 +117,27 @@ ipcMain.handle('auth:login', async (_e, { email, password }) => {
   return { ok: true, email: r.email, role: r.role };
 });
 ipcMain.handle('auth:logout', async () => { await writeToken(''); tokenCache = ''; return true; });
-ipcMain.handle('settings:server', (_e, server) => { const s = readSettings(); s.server = String(server || '').trim(); writeSettings(s); return s.server; });
+/** 서버 주소는 https 만(시험용 내 컴퓨터 주소는 예외). 주소가 바뀌면 로그인 토큰을 지워 다른 곳으로 보내지 않는다. */
+function cleanServer(v) {
+  const raw = String(v || '').trim().replace(/\/+$/, '');
+  if (!raw) return '';
+  let u;
+  try { u = new URL(raw); } catch { throw new Error('서버 주소가 올바르지 않아요.'); }
+  const local = u.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(u.hostname);
+  if (u.protocol !== 'https:' && !local) throw new Error('서버 주소는 https:// 로 시작해야 해요.');
+  return u.origin;
+}
+ipcMain.handle('settings:server', async (_e, server) => {
+  const s = readSettings();
+  let next;
+  try { next = cleanServer(server); } catch (e) { return { ok: false, error: e.message }; }
+  if ((s.server || '') !== next) { await writeToken(''); tokenCache = ''; }
+  s.server = next;
+  writeSettings(s);
+  return { ok: true, server: next };
+});
 ipcMain.handle('glossary:get', () => api.getGlossary().catch(e => ({ error: e.message })));
-ipcMain.handle('glossary:save', (_e, items) => api.saveGlossary(items).catch(e => ({ error: e.message })));
+ipcMain.handle('glossary:save', (_e, body) => api.saveGlossary(body).catch(e => ({ error: e.message })));
 
 // ── 번역 진행 ───────────────────────────────────────────────
 const running = new Map(); // projectId → AbortController
@@ -209,12 +227,14 @@ ipcMain.handle('comment:revise', async (_e, { id, blockId, commentId }) => {
   const b = findBlock(project, blockId);
   const c = b && (b.comments || []).find(x => x.id === commentId);
   if (!c) return { ok: false, error: '메모를 찾지 못했어요.' };
+  const base = b.ko || '';
   try {
-    const r = await api.revise({ docTitle: project.title, type: b.type, source: b.src, current: b.ko || '', note: c.note, ...neighbours(project, blockId) });
+    const r = await api.revise({ docTitle: project.title, type: b.type, source: b.src, current: base, note: c.note, ...neighbours(project, blockId) });
     project = store.load(id); // 기다리는 사이 바뀐 것과 합친다
     const b2 = findBlock(project, blockId);
     const c2 = (b2.comments || []).find(x => x.id === commentId);
-    Object.assign(c2, { state: 'proposed', proposal: r.text, explanation: r.explanation, base: b2.ko || '' });
+    if (!c2 || c2.state === 'dismissed' || c2.state === 'applied') return { ok: true, project };
+    Object.assign(c2, { state: 'proposed', proposal: r.text, explanation: r.explanation, base });
     return { ok: true, project: store.save(project) };
   } catch (e) {
     return { ok: false, error: e.message };
@@ -226,11 +246,14 @@ ipcMain.handle('comment:apply', (_e, { id, blockId, commentId, text }) => {
   const c = b && (b.comments || []).find(x => x.id === commentId);
   if (!c) return project;
   const next = typeof text === 'string' ? text : c.proposal;
+  if (!String(next || '').trim()) return project;
   b.history = b.history || [];
   b.history.push({ at: new Date().toISOString(), before: b.ko || '', after: next, note: c.note });
   b.ko = next;
-  if (b.status === 'pending' || b.status === 'failed') b.status = 'translated';
+  // 글이 바뀌었으니 감수 완료였어도 다시 감수할 문단으로 돌린다
+  b.status = 'translated';
   c.state = 'applied';
+  c.historyAt = b.history[b.history.length - 1].at;
   c.appliedAt = new Date().toISOString();
   project.log.push({ at: c.appliedAt, text: `책자 메모 반영: ${c.note.slice(0, 40)}` });
   return store.save(project);
@@ -245,8 +268,15 @@ ipcMain.handle('comment:dismiss', (_e, { id, blockId, commentId }) => {
 ipcMain.handle('block:undo', (_e, { id, blockId }) => {
   const project = store.load(id);
   const b = findBlock(project, blockId);
-  const h = b && b.history && b.history.pop();
-  if (h) { b.ko = h.before; project.log.push({ at: new Date().toISOString(), text: '고친 문장을 되돌림' }); }
+  const h = b && b.history && b.history[b.history.length - 1];
+  if (!h) return project;
+  // 반영한 뒤 손으로 또 고쳤다면 되돌리지 않는다(그 고침을 잃지 않게)
+  if ((b.ko || '') !== h.after) return Object.assign(project, { undoRefused: true });
+  b.history.pop();
+  b.ko = h.before;
+  const c = (b.comments || []).find(x => x.historyAt === h.at);
+  if (c) { c.state = 'proposed'; delete c.historyAt; }
+  project.log.push({ at: new Date().toISOString(), text: '고친 문장을 되돌림' });
   return store.save(project);
 });
 
@@ -277,10 +307,12 @@ ipcMain.handle('booklet:pdf', async (_e, id) => {
   const st = stats(project);
   const r = await dialog.showSaveDialog(win, { title: '책자 PDF 저장', defaultPath: `${(project.booklet && project.booklet.title) || project.title}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }] });
   if (r.canceled) return { ok: false };
-  fs.writeFileSync(r.filePath, await renderPdf(project));
-  project.stage = st.approved === st.total ? 'done' : project.stage;
-  project.log.push({ at: new Date().toISOString(), text: `책자 PDF 만듦 · ${path.basename(r.filePath)}` });
-  store.save(project);
+  fs.writeFileSync(r.filePath, await renderPdf(store.load(id)));
+  // 저장 창이 열려 있던 사이 번역 등이 저장됐을 수 있으니 다시 읽어 합친다
+  const fresh = store.load(id);
+  if (st.approved === st.total && stats(fresh).approved === stats(fresh).total) fresh.stage = 'done';
+  fresh.log.push({ at: new Date().toISOString(), text: `책자 PDF 만듦 · ${path.basename(r.filePath)}` });
+  store.save(fresh);
   shell.showItemInFolder(r.filePath);
   return { ok: true, file: r.filePath };
 });
@@ -297,7 +329,7 @@ function setupUpdates() {
   autoUpdater.on('update-not-available', () => send('update:status', { state: 'latest', version: app.getVersion() }));
   autoUpdater.on('download-progress', (p) => send('update:status', { state: 'downloading', percent: Math.round(p.percent) }));
   autoUpdater.on('update-downloaded', (i) => send('update:status', { state: 'ready', version: i.version }));
-  autoUpdater.on('error', () => send('update:status', { state: 'offline' }));
+  autoUpdater.on('error', (e) => send('update:status', { state: /ENOTFOUND|ECONNREFUSED|ETIMEDOUT|net::/i.test(String(e && e.message)) ? 'offline' : 'error' }));
   autoUpdater.checkForUpdates().catch(() => {});
   setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 4 * 60 * 60 * 1000);
   ipcMain.handle('update:install', () => autoUpdater.quitAndInstall());

@@ -28,6 +28,10 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: desktop/sourcebook/package-lock.json
+      - name: 업데이트 주소 확인
+        shell: bash
+        run: |
+          if [ -z "${{ vars.SOURCEBOOK_UPDATE_URL }}" ]; then echo "저장소 변수 SOURCEBOOK_UPDATE_URL 을 먼저 넣어 주세요"; exit 1; fi
       - run: npm ci
       - run: npm test
       - run: npx electron-builder ${{ matrix.target }} --publish never

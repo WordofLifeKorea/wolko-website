@@ -17,7 +17,7 @@ contextBridge.exposeInMainWorld('sourcebook', {
     logout: () => ipcRenderer.invoke('auth:logout'),
     setServer: (s) => ipcRenderer.invoke('settings:server', s),
   },
-  glossary: { get: () => ipcRenderer.invoke('glossary:get'), save: (items) => ipcRenderer.invoke('glossary:save', items) },
+  glossary: { get: () => ipcRenderer.invoke('glossary:get'), save: (body) => ipcRenderer.invoke('glossary:save', body) },
   translate: { start: (id) => ipcRenderer.invoke('translate:start', id), stop: (id) => ipcRenderer.invoke('translate:stop', id), onProgress: on('translate:progress') },
   booklet: { pdf: (id) => ipcRenderer.invoke('booklet:pdf', id), preview: (id) => ipcRenderer.invoke('booklet:preview', id) },
   comments: {

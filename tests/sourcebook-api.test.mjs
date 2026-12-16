@@ -116,3 +116,13 @@ test('revise needs a note and a login', async () => {
   assert.equal((await revise({ env, request: req('x', { current: '가', note: '메모' }) })).status, 401);
   assert.doesNotMatch(buildReviseMessage({ source: 'a', current: 'b', note: 'c' }), /앞 문단/);
 });
+
+import { mergeGlossary } from '../functions/api/sourcebook/glossary.js';
+
+test('glossary merge keeps terms another person added meanwhile', () => {
+  const base = [{ en: 'grace', ko: '은혜' }, { en: 'sin', ko: '죄' }];
+  const current = [{ en: 'grace', ko: '은혜' }, { en: 'sin', ko: '죄' }, { en: 'youth rally', ko: '청소년 집회' }].map(g => ({ keep: false, note: '', ...g }));
+  const mine = [{ en: 'grace', ko: '은총' }, { en: 'faith', ko: '믿음' }];
+  const out = mergeGlossary(current, base, mine).map(g => `${g.en}=${g.ko}`).sort();
+  assert.deepEqual(out, ['faith=믿음', 'grace=은총', 'youth rally=청소년 집회']);
+});

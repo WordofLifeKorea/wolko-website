@@ -55,7 +55,11 @@ export async function askSourcebook(env, { userText, schema, extraSystem = '' })
   const data = await res.json();
   if (data.stop_reason === 'refusal') return { ok: false, status: 422, error: '이 부분은 AI 가 처리를 거절했어요. 직접 고쳐 주세요.' };
   if (data.stop_reason === 'max_tokens') return { ok: false, status: 422, error: '답이 길어 끝까지 받지 못했어요. 더 작게 나눠 주세요.', retrySmaller: true };
-  const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  // 대체 모델이 이어받았으면 앞 모델이 쓰다 만 글은 버리고, 마지막 fallback 블록 뒤의 글만 읽는다
+  const content = data.content || [];
+  let from = 0;
+  content.forEach((b, i) => { if (b.type === 'fallback') from = i + 1; });
+  const text = content.slice(from).filter(b => b.type === 'text').map(b => b.text).join('');
   try { return { ok: true, data: JSON.parse(text), model: data.model }; }
   catch { return { ok: false, status: 502, error: '답을 읽지 못했어요. 다시 시도해 주세요.' }; }
 }
