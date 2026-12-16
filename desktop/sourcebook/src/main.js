@@ -78,12 +78,17 @@ async function importFile(file) {
 ipcMain.handle('project:list', () => store.list());
 ipcMain.handle('project:load', (_e, id) => store.load(id));
 // 화면에서 고친 것만 합친다 — 번역이 도는 중에도 서로 덮어쓰지 않게
+// base 는 화면이 고치기 시작할 때 본 글이다. 그사이 다른 곳(전체 다듬기 등)에서 바뀌었으면 덮어쓰지 않고 알려 준다
 ipcMain.handle('project:patch', (_e, { id, blocks = [], sections = [], booklet, instruction }) => {
   const project = store.load(id);
+  const conflicts = [];
   for (const p of blocks) {
     const b = findBlock(project, p.id);
     if (!b) continue;
-    if (typeof p.ko === 'string') b.ko = p.ko;
+    if (typeof p.ko === 'string') {
+      if (typeof p.base === 'string' && (b.ko || '') !== p.base && (b.ko || '') !== p.ko) { conflicts.push({ id: b.id, mine: p.ko, theirs: b.ko || '' }); continue; }
+      b.ko = p.ko;
+    }
     if (['pending', 'translated', 'approved', 'failed'].includes(p.status)) b.status = p.status;
     if (['heading', 'subheading', 'paragraph', 'list', 'quote', 'scripture', 'question', 'note'].includes(p.type)) b.type = p.type;
   }
@@ -95,7 +100,8 @@ ipcMain.handle('project:patch', (_e, { id, blocks = [], sections = [], booklet, 
   if (typeof instruction === 'string') project.instruction = instruction.slice(0, 2000);
   const st = stats(project);
   if (st.total && st.approved === st.total && project.stage !== 'done') project.stage = 'approved';
-  return store.save(project);
+  const saved = store.save(project);
+  return conflicts.length ? Object.assign(saved, { conflicts }) : saved;
 });
 ipcMain.handle('project:remove', (_e, id) => { store.remove(id); return true; });
 ipcMain.handle('project:import', async (_e, filePath) => {
@@ -254,17 +260,20 @@ ipcMain.handle('revise:all', async (_e, { id, instruction }) => {
           // 그사이 손으로 고친 문단은 건드리지 않는다
           if (!b || !before || b.ko !== before.current || !seg.text.trim() || seg.text === b.ko) continue;
           b.history = b.history || [];
-          b.history.push({ at: new Date().toISOString(), before: b.ko, after: seg.text, note: `전체 지시: ${text.slice(0, 80)}`, runAt });
+          b.history.push({ at: new Date().toISOString(), before: b.ko, after: seg.text, status: b.status, note: `전체 지시: ${text.slice(0, 80)}`, runAt });
           b.ko = seg.text;
           if (b.status === 'approved') b.status = 'translated';
           changed++;
         }
+        // 도중에 꺼지거나 로그인이 풀려도 이번에 바꾼 문단을 되돌릴 수 있게, 바꿀 때마다 적어 둔다
+        if (changed) project.lastRevise = { at: runAt, instruction: text, changed };
         store.save(project);
         done++;
         ev('running');
       }
       project = store.load(id);
-      project.lastRevise = { at: runAt, instruction: text, changed };
+      // 하나도 바꾸지 않았으면 앞선 다듬기의 되돌리기를 그대로 남겨 둔다
+      if (changed) project.lastRevise = { at: runAt, instruction: text, changed };
       project.log.push({ at: new Date().toISOString(), text: `${ctl.signal.aborted ? '전체 다듬기 멈춤' : '전체 다듬기 끝'} · ${changed}문단 고침 · 지시: ${text.slice(0, 60)}` });
       store.save(project);
       ev(ctl.signal.aborted ? 'stopped' : 'finished');
@@ -277,6 +286,7 @@ ipcMain.handle('revise:all', async (_e, { id, instruction }) => {
   return { ok: true };
 });
 ipcMain.handle('revise:undoAll', (_e, { id }) => {
+  if (running.has(id)) return { ok: false, error: '다듬기가 끝난 뒤에 되돌릴 수 있어요.' };
   const project = store.load(id);
   const runAt = project.lastRevise && project.lastRevise.at;
   if (!runAt) return { ok: false, error: '되돌릴 전체 다듬기가 없어요.' };
@@ -286,8 +296,11 @@ ipcMain.handle('revise:undoAll', (_e, { id }) => {
     if (!h || h.runAt !== runAt) continue;
     if (b.ko !== h.after) { kept++; continue; } // 그 뒤 손으로 고친 문단은 그대로 둔다
     b.history.pop(); b.ko = h.before; undone++;
+    if (h.status) b.status = h.status; // 감수 완료였던 문단은 감수 완료로 돌린다
   }
   project.lastRevise = null;
+  const st = stats(project);
+  if (st.total && st.approved === st.total && project.stage !== 'done') project.stage = 'approved';
   project.log.push({ at: new Date().toISOString(), text: `전체 다듬기 되돌림 · ${undone}문단${kept ? ` (손으로 더 고친 ${kept}문단은 그대로)` : ''}` });
   return { ok: true, undone, kept, project: store.save(project) };
 });

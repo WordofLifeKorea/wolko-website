@@ -175,6 +175,7 @@ function renderProgress() {
   $('#progressText').textContent = text;
   const busy = run && (run.state === 'running' || run.state === 'waiting');
   $('#instrRun').disabled = !!busy;
+  $('#instrUndo').hidden = !(p.lastRevise && p.lastRevise.changed) || !!busy;
   $('#translateBtn').textContent = busy ? (run.kind === 'revise' ? '다듬기 멈추기' : '번역 멈추기') : st.translated === st.total ? '번역 끝남' : st.translated ? '이어서 번역' : '번역 시작';
   $('#translateBtn').disabled = !busy && st.translated === st.total;
 }
@@ -216,8 +217,25 @@ $('#review').addEventListener('focusout', () => {
 
 function blockById(id) { for (const s of state.current.sections) for (const b of s.blocks) if (b.id === id) return b; return null; }
 async function patch(body) {
-  state.current = await sb.projects.patch({ id: state.current.id, ...body });
+  const r = await sb.projects.patch({ id: state.current.id, ...body });
+  const conflicts = r.conflicts || [];
+  delete r.conflicts;
+  state.current = r;
   renderProgress();
+  for (const c of conflicts) showConflict(c);
+  return conflicts;
+}
+// 고치는 사이 다른 곳(전체 다듬기 등)에서 같은 문단이 바뀌었을 때: 새 글을 보여 주고, 내가 쓴 글은 따로 남겨 고를 수 있게 한다
+function showConflict(c) {
+  const row = document.querySelector(`#review .row[data-id="${CSS.escape(c.id)}"]`);
+  toast('이 문단이 그사이 다른 곳에서 바뀌어서, 쓰신 글은 저장하지 않고 옆에 남겨 뒀어요.', 6000);
+  if (!row) return;
+  const ta = $('textarea', row);
+  ta.value = ta.defaultValue = c.theirs;
+  let box = $('.conflict', row);
+  if (!box) { box = document.createElement('div'); box.className = 'conflict'; $('.dst', row).appendChild(box); }
+  box.innerHTML = `<small>내가 쓴 글</small><p>${esc(c.mine)}</p><button class="btn sm keep-mine">내 글로 바꾸기</button>`;
+  box.dataset.mine = c.mine;
 }
 
 // 번역 고침 — 입력이 멈추면 저장
@@ -229,9 +247,11 @@ $('#review').addEventListener('input', (e) => {
   pending.set(id, setTimeout(async () => {
     pending.delete(id);
     const b = blockById(id);
-    const ko = e.target.value;
+    const ta = e.target;
+    const ko = ta.value;
     const status = b.status === 'approved' ? 'approved' : ko.trim() ? 'translated' : 'pending';
-    await patch({ blocks: [{ id, ko, status }] });
+    const bad = await patch({ blocks: [{ id, ko, base: ta.defaultValue, status }] });
+    if (!bad.length && ta.value === ko) ta.defaultValue = ko;
   }, 600));
 });
 $('#review').addEventListener('change', async (e) => {
@@ -246,8 +266,14 @@ $('#review').addEventListener('click', async (e) => {
     const b = blockById(row.dataset.id);
     const ta = $('textarea', row);
     if (b.status !== 'approved' && !ta.value.trim()) { toast('번역이 비어 있어요.'); return; }
-    await patch({ blocks: [{ id: b.id, ko: ta.value, status: b.status === 'approved' ? 'translated' : 'approved' }] });
-    renderReview();
+    const bad = await patch({ blocks: [{ id: b.id, ko: ta.value, base: ta.defaultValue, status: b.status === 'approved' ? 'translated' : 'approved' }] });
+    if (!bad.length) renderReview();
+  } else if (e.target.matches('.keep-mine') && row) {
+    const box = e.target.closest('.conflict');
+    const ta = $('textarea', row);
+    const mine = box.dataset.mine;
+    const bad = await patch({ blocks: [{ id: row.dataset.id, ko: mine, base: ta.defaultValue, status: 'translated' }] });
+    if (!bad.length) { ta.value = ta.defaultValue = mine; box.remove(); }
   } else if (e.target.matches('.approve-all')) {
     const sec = state.current.sections.find(s => s.id === e.target.closest('.sec').dataset.sec);
     const blocks = sec.blocks.filter(b => b.ko.trim()).map(b => ({ id: b.id, status: 'approved' }));
@@ -292,7 +318,6 @@ function renderBooklet() {
   f.elements.title.placeholder = p.titleKo || p.title;
   renderSource();
   $('#instrText').value = p.instruction || '';
-  $('#instrUndo').hidden = !(p.lastRevise && p.lastRevise.changed);
   renderMemos();
   refreshPreview();
 }
@@ -435,12 +460,14 @@ sb.translate.onProgress(async (d) => {
     if (state.tab === 'review') {
       if (!(document.activeElement && document.activeElement.tagName === 'TEXTAREA')) renderReview();
       else {
-        // 입력 중인 칸은 두고, 비어 있던 다른 칸에만 새 번역을 채운다
+        // 입력 중인 칸은 두고, 손대지 않은 다른 칸(빈 칸, 전체 다듬기로 바뀐 칸)에만 새 글을 채운다
         reviewStale = true;
         document.querySelectorAll('#review .row').forEach(row => {
           const ta = $('textarea', row);
           const b = blockById(row.dataset.id);
-          if (ta !== document.activeElement && b && !ta.value && b.ko) { ta.value = b.ko; const st = $('.st', row); st.className = `st ${b.status}`; st.textContent = STATUS[b.status]; }
+          if (ta === document.activeElement || !b || pending.has(b.id) || ta.value !== ta.defaultValue || (b.ko || '') === ta.value) return;
+          ta.value = ta.defaultValue = b.ko || '';
+          const st = $('.st', row); st.className = `st ${b.status}`; st.textContent = STATUS[b.status];
         });
       }
     }

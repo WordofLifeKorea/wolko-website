@@ -164,6 +164,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .dst textarea:hover { border-color: var(--line); }
 .dst textarea:focus { outline: none; border-color: var(--deep); background: var(--card); }
 .ctrl { padding: 12px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; border-left: 1px solid var(--line); }
+.conflict { margin-top: 6px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 6px; background: var(--card); font-size: 13px; }
+.conflict small { color: var(--muted, #6b7780); }
+.conflict p { margin: 4px 0 8px; white-space: pre-wrap; font-family: 'Noto Serif KR', serif; line-height: 1.7; }
 .st { font-size: 12px; text-align: center; height: 24px; line-height: 24px; border-radius: 6px; background: var(--bg); color: var(--muted); }
 .st.translated { background: var(--soft); color: var(--deep); }
 .st.approved { background: #e8f2ec; color: var(--ok); }
