@@ -62,3 +62,20 @@ test('주소 없이 만든 설치 파일의 업데이트 주소는 비어 있는
   fsm.writeFileSync(pth.join(dir, 'app-update.yml'), "provider: generic\nurl: 'https://updates.wolko.org/'\n");
   assert.equal(readUpdateUrl(dir), 'https://updates.wolko.org');
 });
+
+test('resolveUpdateDir: 버전 폴더나 그 위 폴더를 골라도 설치파일 폴더를 찾는다', () => {
+  const { resolveUpdateDir, findUpdateDir, createFolderUpdater } = require('../src/lib/update');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nas-'));
+  // NAS 에서 한글 폴더 이름이 다른 글자 형태(NFD)로 보여도 찾는다
+  const setup = path.join(root, 'Media & Resources', 'Translations', '월코 소스북 설치파일'.normalize('NFD'));
+  fs.mkdirSync(path.join(setup, '0.1.4'), { recursive: true });
+  fs.mkdirSync(path.join(setup, '0.1.5'), { recursive: true });
+  assert.equal(resolveUpdateDir(setup), setup);
+  assert.equal(resolveUpdateDir(path.join(setup, '0.1.5')), setup);
+  assert.equal(resolveUpdateDir(path.join(root, 'Media & Resources', 'Translations')), setup);
+  assert.equal(resolveUpdateDir(root), setup);
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), 'other-'));
+  assert.equal(resolveUpdateDir(other), other, '못 찾으면 고른 폴더 그대로');
+  assert.equal(findUpdateDir('linux'), '');
+  return createFolderUpdater({ dir: other, currentVersion: '0.1.5', platform: 'win32', downloadsDir: other }).check().then(r => assert.equal(r.state, 'empty'));
+});

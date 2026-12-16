@@ -63,6 +63,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .book .pick { position: absolute; top: 10px; right: 10px; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); cursor: pointer; }
 .bk-name { font-size: 14px; font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bk-meta { font-size: 12px; color: var(--muted); }
+.bk-who { font-size: 12px; color: var(--ok); }
+.people { margin: 2px 0 0; font-size: 12px; color: var(--ok); }
+.people.warn { color: var(--accent); }
+.ver { font-size: 12px; color: var(--muted); }
 .drop-tile button { aspect-ratio: 148 / 210; width: 100%; border: 1.5px dashed #9fb0b8; background: transparent; color: var(--muted); font-size: 13px; line-height: 1.6; cursor: pointer; }
 .drop-tile button:hover, .library.drag .drop-tile button { background: var(--soft); border-color: var(--deep); color: var(--deep); }
 .lib-steps { margin: 0 40px 24px; border-top: 2px solid var(--ink); padding-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; font-size: 13px; }
@@ -89,7 +93,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .editor .tabs { flex: none; padding: 0 32px; margin: 0; border-bottom: 1px solid var(--paper-line); align-items: center; }
 .editor .tab { color: var(--paper-muted); }
 .editor .tab.on { color: var(--paper-ink); border-color: var(--acc); }
-.tabs-end { margin-left: auto; }
+.tabs-end { margin-left: auto; display: flex; gap: 6px; align-items: center; }
 .tabpane { flex: 1; min-height: 0; overflow: auto; }
 .tabpane.pad { padding: 20px 32px 60px; }
 .ed-grid { display: grid; grid-template-columns: minmax(0, .72fr) minmax(0, 1.7fr) 320px; overflow: hidden; }
