@@ -365,6 +365,9 @@ $('#accountBtn').addEventListener('click', async () => {
   if (state.auth.loggedIn) { if (confirm('로그아웃할까요?')) { await sb.auth.logout(); state.auth.loggedIn = false; renderAuth(); } return; }
   openLogin();
 });
+// 엔터는 폼의 첫 제출 단추를 누른 것과 같아서, 닫기는 제출 단추가 아니게 두고 엔터가 로그인이 되게 한다
+$('#glossClose').addEventListener('click', () => $('#glossaryDlg').close());
+$('#loginCancel').addEventListener('click', () => { pendingTranslate = null; $('#loginDlg').close(); });
 $('#loginSubmit').addEventListener('click', async (e) => {
   e.preventDefault();
   const f = $('#loginForm');
