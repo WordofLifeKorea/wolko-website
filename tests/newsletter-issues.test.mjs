@@ -546,3 +546,42 @@ test('번역하는 사이 다시 바꾸면 끝난 번역이 새 글을 덮지 �
   const after = JSON.parse(await env.CAMP_KV.get(key));
   assert.equal(after.blocks[0].text, '새로 바꾼 글'); assert.equal(after.tr, null);
 });
+
+test('예전 뉴스레터 가져오기: 마스터만, 이 사람 파일만, 올린 날짜로 기록하고 직접 정한 링크는 두며, 같은 파일은 한 번만', async () => {
+  const { env, tk, json } = await setup();
+  const gh = fakeFetch({ claude: claudeAnswer(GOOD) });
+  const legacy = '/reports/aiden-newsletter-1778759761713.pdf';
+  const up = (token, importFrom, slug = 'aiden') => {
+    const fd = new FormData();
+    fd.append('file', new File([PDF], 'aiden-newsletter-1778759761713.pdf'));
+    fd.append('imageMeta', '[]');
+    fd.append('importFrom', importFrom);
+    return Issues.onRequestPost({ env, request: new Request(`https://wolko.org/api/newsletter/issues?slug=${slug}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd }) }, gh.fn);
+  };
+  // 새 호 하나 + 직접 정한 링크
+  await upload(env, tk.me, {}, gh.fn);
+  await json(Prof, 'PUT', '/api/newsletter/profile', tk.me, { url: 'https://mailchi.mp/manual' });
+  assert.equal((await up(tk.me, legacy)).status, 403, '마스터가 아니면 안 된다');
+  assert.equal((await up(tk.master, '/reports/other-newsletter-1778759761713.pdf')).status, 400, '다른 사람 파일은 안 된다');
+  assert.equal((await up(tk.master, '/reports/aiden-newsletter-9999999999999.pdf')).status, 400, '앞날 시각은 안 된다');
+  const res = await up(tk.master, legacy);
+  assert.equal(res.status, 200);
+  const { issue } = await res.json();
+  assert.equal(issue.createdAt, new Date(1778759761713).toISOString());
+  assert.match(issue.id, /^20260514-/);
+  assert.equal(issue.importedFrom, legacy);
+  const list = await env.CAMP_KV.get('nl:issues:aiden', 'json');
+  assert.equal(list.length, 2);
+  assert.equal(list[1].id, issue.id, '예전 호는 목록 뒤로 (최근 뉴스레터가 바뀌지 않는다)');
+  assert.equal(list[1].importedFrom, legacy);
+  assert.ok(await env.CAMP_KV.get('nl:profile:aiden'), '직접 정한 링크는 그대로');
+  assert.equal((await up(tk.master, legacy)).status, 409, '같은 파일은 두 번 가져오지 않는다');
+});
+
+test('내 페이지: 마스터용 예전 뉴스레터 정리는 예전 PDF 를 importFrom 으로 올리고 번역 없는 호를 번역한다', () => {
+  const page = readFileSync(new URL('../src/pages/portal/mypage/index.astro', import.meta.url), 'utf8');
+  for (const k of ['bfTitle', 'bfLead', 'bfRun', 'bfImport', 'bfImported', 'bfTr', 'bfTrDone', 'bfDone', 'bfErr', 'bfFound', 'bfNoLegacy']) assert.equal((page.match(new RegExp(`\\b${k}:`, 'g')) || []).length, 2, k + ' 한/영');
+  assert.match(page, /sendFile\(f, true, q, \{ importFrom: l\.path \}/);
+  assert.match(page, /convertIssue\(x\.id, 'translate', q\)/);
+  assert.match(page, /data-act="backfill"/);
+});

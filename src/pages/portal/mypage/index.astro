@@ -23,7 +23,7 @@ const team = (await getCollection('team'))
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/expense.css?v=162">
-  <link rel="stylesheet" href="/mypage.css?v=6">
+  <link rel="stylesheet" href="/mypage.css?v=7">
   <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=19">
@@ -82,6 +82,7 @@ const team = (await getCollection('team'))
         tPgSaved: '링크를 저장했어요. 소개 페이지에는 1분 안에 반영돼요.', tPgCleared: '직접 정한 링크를 지웠어요. 올린 뉴스레터 중 가장 최근 것이 쓰여요(없으면 기존 링크).',
         thPage: '소개 페이지', linkEmail: '포탈 계정', linkPage: '소개 페이지', linkSave: '연결', pickPage: '페이지 고르기', pickAccount: '포탈 계정 고르기', tLinked: '연결했어요.', remove: '해제',
         cUnlink: e => e + ' 연결을 해제할까요?',
+        bfTitle: '예전 뉴스레터 정리', bfLead: '이 기능이 생기기 전에 소개 페이지 편집에서 올렸던 뉴스레터 PDF를 각 선교사의 지난 뉴스레터로 옮겨 웹페이지로 바꾸고, 번역이 없는 뉴스레터는 모두 번역해요. 글은 원문 그대로 옮기고, 원문과 다르게 바뀌면 PDF를 그대로 보여 줘요. 원래 PDF 파일은 그대로 남아요. 한 건에 2~3분쯤 걸리니 끝날 때까지 이 창을 열어 두세요.', bfFound: n => `가져올 예전 PDF ${n}개`, bfNoLegacy: '가져올 예전 PDF가 없어요.', bfRun: '예전 뉴스레터 가져오기 · 모두 번역하기', bfCheck: name => `${name}: 확인하는 중…`, bfImport: name => `${name}: 예전 PDF를 웹페이지로 바꾸고 번역하는 중…`, bfTr: (name, title) => `${name}: "${title}" 번역하는 중…`, bfImported: (name, st) => `${name}: 예전 PDF를 가져왔어요 (${st}).`, bfTrDone: (name, title, ok) => `${name}: "${title}" ${ok ? '번역했어요.' : '번역하지 못했어요.'}`, bfErr: (name, msg) => `${name}: ${msg}`, bfDone: (a, b, c) => `끝났어요. 가져온 예전 뉴스레터 ${a}개, 번역 ${b}개, 안 된 것 ${c}개.`, bfStWeb: '웹페이지 · 번역', bfStWebOnly: '웹페이지, 번역은 안 됨', bfStPdf: 'PDF로 보여 줌', bfStUnknown: '결과 확인 필요', bfDate: d => `올린 날 ${d}`, 
         linksLead: '포탈 계정이 어느 소개 페이지를 관리할지 연결해요. 연결된 계정은 그 소개 페이지를 편집하고 뉴스레터 링크를 바꿀 수 있어요.',
         errLogin: '로그인이 필요해요.', errReq: '요청에 실패했어요.',
       },
@@ -107,6 +108,7 @@ const team = (await getCollection('team'))
         tPgSaved: 'Saved. Your profile page updates within a minute.', tPgCleared: 'Your own link was cleared. The latest uploaded newsletter is used (or the earlier link if there is none).',
         thPage: 'Profile page', linkEmail: 'Portal account', linkPage: 'Profile page', linkSave: 'Link', pickPage: 'Choose a page', pickAccount: 'Choose a portal account', tLinked: 'Linked.', remove: 'Unlink',
         cUnlink: e => 'Unlink ' + e + '?',
+        bfTitle: 'Older newsletters', bfLead: 'Moves newsletter PDFs that were uploaded through profile editing before this feature into each missionary\'s past newsletters, turns them into web pages, and translates every newsletter that has no translation. Text is kept exactly as written; if it would change, the PDF is shown as is. The original PDF files stay in place. Each one takes 2–3 minutes, so keep this window open until it finishes.', bfFound: n => `${n} older PDF(s) to bring in`, bfNoLegacy: 'No older PDFs to bring in.', bfRun: 'Bring in older newsletters · translate all', bfCheck: name => `${name}: checking…`, bfImport: name => `${name}: converting and translating the older PDF…`, bfTr: (name, title) => `${name}: translating "${title}"…`, bfImported: (name, st) => `${name}: older PDF brought in (${st}).`, bfTrDone: (name, title, ok) => `${name}: "${title}" ${ok ? 'translated.' : 'could not be translated.'}`, bfErr: (name, msg) => `${name}: ${msg}`, bfDone: (a, b, c) => `Done. ${a} older newsletter(s) brought in, ${b} translated, ${c} not done.`, bfStWeb: 'web page + translation', bfStWebOnly: 'web page, not translated', bfStPdf: 'shown as PDF', bfStUnknown: 'check the result', bfDate: d => `uploaded ${d}`, 
         linksLead: 'Link a portal account to the profile page it manages. A linked account can edit that profile page and change its newsletter link.',
         errLogin: 'Please sign in.', errReq: 'Request failed.',
       },
@@ -127,7 +129,7 @@ const team = (await getCollection('team'))
     }
     async function api(path, opts = {}) {
       const res = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token(), ...(opts.headers || {}) } });
-      if (res.status === 401) { sessionStorage.removeItem('wolko-hub-token'); location.replace('/portal'); throw new Error(t('errLogin')); }
+      if (res.status === 401) { sessionStorage.removeItem('wolko-hub-token'); location.replace('/portal'); throw Object.assign(new Error(t('errLogin')), { status: 401 }); }
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || t('errReq'));
       return body;
@@ -257,6 +259,24 @@ const team = (await getCollection('team'))
       // 결과 없이 끝났으면(서버가 중간에 멈춤) 아직 모른다고 본다
       return body.status ? body : { status: 'unknown', url: '' };
     }
+    /** 파일 하나를 올린다: 브라우저에서 사진 · 글을 뽑고 원본과 함께 보낸다 → { issue }. extra: 폼에 더 넣을 칸(예전 뉴스레터 가져오기의 importFrom) */
+    async function sendFile(f, isPdf, q, extra = {}, step = setBusy) {
+      step(t('stRead'));
+      const ex = window.WolkoNewsletterExtract ? await window.WolkoNewsletterExtract.extract(f, (p, n) => step(t('stPhotos', p, n))) : { images: [], docText: '' };
+      step(t('stUp'));
+      const fd = new FormData();
+      fd.append('file', new File([f], f.name, { type: isPdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+      ex.images.forEach((im, i) => fd.append('images', new File([im.blob], `photo-${i + 1}.jpg`, { type: 'image/jpeg' })));
+      fd.append('imageMeta', JSON.stringify(ex.images.map(im => ({ page: im.page, box: im.box, w: im.w, h: im.h }))));
+      if (ex.docText) fd.append('docText', ex.docText);
+      if (ex.pdfText) fd.append('pdfText', ex.pdfText);
+      Object.entries(extra).forEach(([k, v]) => fd.append(k, v));
+      const res = await fetch('/api/newsletter/issues' + q, { method: 'POST', headers: { Authorization: 'Bearer ' + token() }, body: fd });
+      if (res.status === 401) { sessionStorage.removeItem('wolko-hub-token'); location.replace('/portal'); throw Object.assign(new Error(t('errLogin')), { status: 401 }); }
+      const up = await res.json().catch(() => ({}));
+      if (!res.ok) throw Object.assign(new Error(up.error || t('errReq')), { status: res.status });
+      return up;
+    }
     async function uploadNewsletter() {
       const slug = pageSlug(); if (!slug || S.busy) return;
       const f = await pickPdf(); if (!f) return;
@@ -267,19 +287,7 @@ const team = (await getCollection('team'))
       if (f.size > 24 * 1024 * 1024) return toast(t('pdfBig'), true);
       S.lastResult = null;
       try {
-        setBusy(t('stRead'));
-        const ex = window.WolkoNewsletterExtract ? await window.WolkoNewsletterExtract.extract(f, (p, n) => setBusy(t('stPhotos', p, n))) : { images: [], docText: '' };
-        setBusy(t('stUp'));
-        const fd = new FormData();
-        fd.append('file', new File([f], f.name, { type: isPdf ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
-        ex.images.forEach((im, i) => fd.append('images', new File([im.blob], `photo-${i + 1}.jpg`, { type: 'image/jpeg' })));
-        fd.append('imageMeta', JSON.stringify(ex.images.map(im => ({ page: im.page, box: im.box, w: im.w, h: im.h }))));
-        if (ex.docText) fd.append('docText', ex.docText);
-        if (ex.pdfText) fd.append('pdfText', ex.pdfText);
-        const res = await fetch('/api/newsletter/issues' + slugQ(), { method: 'POST', headers: { Authorization: 'Bearer ' + token() }, body: fd });
-        if (res.status === 401) { sessionStorage.removeItem('wolko-hub-token'); location.replace('/portal'); return; }
-        const up = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(up.error || t('errReq'));
+        const up = await sendFile(f, isPdf, slugQ());
         setBusy(t('stConv'));
         let r;
         try { r = await convertIssue(up.issue.id); }
@@ -359,7 +367,62 @@ const team = (await getCollection('team'))
           ${S.links.map(l => `<tr><td>${esc(l.email)}</td><td>${esc(teamName(l.slug))} <span style="color:var(--light)">(${esc(l.slug)})</span></td><td><button class="ex-btn sm danger" data-unlink="${esc(l.email)}">${t('remove')}</button></td></tr>`).join('')}</tbody></table></div>` : ''}
         <div class="mp-grid2" style="margin-top:14px"><div><label class="mp-label">${t('linkEmail')}</label><select class="ex-select" id="lkEmail"><option value="">${t('pickAccount')}</option>${S.accounts.map(a => `<option value="${esc(a.email)}">${esc(a.name ? a.name + ' · ' + a.email : a.email)}${S.links.some(l => l.email === a.email) ? ' ✓' : ''}</option>`).join('')}</select></div>
         <div><label class="mp-label">${t('linkPage')}</label><select class="ex-select" id="lkSlug"><option value="">${t('pickPage')}</option>${TEAM.map(p => `<option value="${esc(p.slug)}">${esc(lang === 'en' ? p.en : p.ko)}</option>`).join('')}</select></div></div>
-        <div class="mp-actions" style="margin-top:12px"><button class="ex-btn primary" data-act="link">${t('linkSave')}</button></div></div>`;
+        <div class="mp-actions" style="margin-top:12px"><button class="ex-btn primary" data-act="link">${t('linkSave')}</button></div></div>
+        ${backfillCard()}`;
+    }
+    /* ─────────── 예전 뉴스레터 정리 (마스터): 예전 PDF 가져오기 + 번역 없는 뉴스레터 모두 번역 ─────────── */
+    /** 소개 페이지에 걸려 있던 예전 뉴스레터 PDF (소개 페이지 편집에서 올린 /reports/{slug}-newsletter-{ms}.pdf) */
+    function legacyOf(p) {
+      const m = /^\/reports\/([a-z0-9-]+)-newsletter-(\d{13})\.pdf$/.exec(p.report || '');
+      return m && m[1] === p.slug ? { path: p.report, at: Number(m[2]) } : null;
+    }
+    function backfillCard() {
+      const legacy = TEAM.map(p => ({ p, l: legacyOf(p) })).filter(x => x.l);
+      const when = ms => new Date(ms).toLocaleDateString(lang === 'en' ? 'en-US' : 'ko-KR', { year: 'numeric', month: 'short', day: 'numeric' });
+      return `<div class="ex-card"><h2>${esc(t('bfTitle'))}</h2><p class="mp-lead" style="margin:4px 0 14px">${esc(t('bfLead'))}</p>
+        <p class="mp-hint" style="margin:0 0 8px">${esc(legacy.length ? t('bfFound', legacy.length) : t('bfNoLegacy'))}</p>
+        ${legacy.length ? `<ul class="mp-bf-list">${legacy.map(x => `<li><a href="${esc(x.l.path)}" target="_blank" rel="noopener">${esc(lang === 'en' ? x.p.en : x.p.ko)}</a> · ${esc(t('bfDate', when(x.l.at)))}</li>`).join('')}</ul>` : ''}
+        <div class="mp-actions"><button class="ex-btn primary" data-act="backfill" ${S.busy ? 'disabled' : ''}>${esc(t('bfRun'))}</button></div>
+        <ol id="bfLog" class="mp-bf-log" aria-live="polite">${(S.bfLog || []).map(l => `<li>${esc(l)}</li>`).join('')}</ol></div>`;
+    }
+    /** 모든 소개 페이지를 차례로: 예전 PDF 가 아직 기록에 없으면 가져와 웹페이지로 바꾸고(번역까지), 번역 없는 호는 번역한다.
+     *  한 사람의 하루 한도 · 한 호의 문제는 그 사람 · 그 호만 건너뛰고, 로그인이 끊기면(401) 멈춘다. 같은 PDF 는 서버가 두 번 받지 않는다. */
+    async function backfill() {
+      if (S.busy) return;
+      S.busy = true; S.bfLog = [];
+      document.querySelectorAll('[data-act="backfill"]').forEach(b => { b.disabled = true; });
+      const log = line => { S.bfLog.push(line); const el = $('bfLog'); if (el) el.insertAdjacentHTML('beforeend', `<li>${esc(line)}</li>`); };
+      const status = r => r.status === 'ready' ? t(r.trStatus === 'ready' ? 'bfStWeb' : 'bfStWebOnly') : r.status === 'unknown' ? t('bfStUnknown') : t('bfStPdf');
+      let imported = 0, translated = 0, failed = 0;
+      try {
+        for (const p of TEAM) {
+          const name = lang === 'en' ? p.en : p.ko, q = '?slug=' + encodeURIComponent(p.slug), l = legacyOf(p);
+          try {
+            let issues = (await api('/api/newsletter/issues' + q)).issues || [];
+            if (l && !issues.some(x => x.importedFrom === l.path)) {
+              log(t('bfImport', name));
+              try {
+                const res = await fetch(l.path);
+                if (!res.ok) throw new Error(t('errReq'));
+                const f = new File([await res.blob()], l.path.split('/').pop(), { type: 'application/pdf' });
+                const up = await sendFile(f, true, q, { importFrom: l.path }, () => {});
+                let r;
+                try { r = await convertIssue(up.issue.id, undefined, q); } catch (e) { if (!(e instanceof TypeError)) throw e; r = { status: 'unknown' }; }
+                imported++; log(t('bfImported', name, status(r)));
+                issues = (await api('/api/newsletter/issues' + q)).issues || [];
+              } catch (e) { if (e.status === 401) throw e; failed++; log(t('bfErr', name, e.message)); }
+            }
+            for (const x of issues.filter(canTranslate)) {
+              log(t('bfTr', name, x.title));
+              try { const r = await convertIssue(x.id, 'translate', q); const ok = r.trStatus === 'ready'; ok ? translated++ : failed++; log(t('bfTrDone', name, x.title, ok)); }
+              catch (e) { if (e.status === 401) throw e; failed++; log(t('bfErr', name, e instanceof TypeError ? t('bfStUnknown') : e.message)); if (e.status === 429) break; }
+            }
+          } catch (e) { if (e.status === 401) throw e; failed++; log(t('bfErr', name, e.message)); }
+        }
+        log(t('bfDone', imported, translated, failed));
+      } catch (e) { log(e.message); }
+      S.busy = false;
+      document.querySelectorAll('[data-act="backfill"]').forEach(b => { b.disabled = false; });
     }
     async function loadLinks() {
       const d = await api('/api/newsletter/links');
@@ -385,6 +448,7 @@ const team = (await getCollection('team'))
         }
         if (act === 'pdfpick') return uploadNewsletter();
         if (act === 'trall') return translateAll();
+        if (act === 'backfill') return backfill();
         if (act === 'link') {
           const email = $('lkEmail').value, slug = $('lkSlug').value;
           if (!email || !slug) return;
