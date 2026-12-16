@@ -830,7 +830,8 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
       if (w && w.document.documentElement.classList.contains('lang-en') !== en() && w.toggleLang) w.toggleLang();
     } catch (e) {}
     // '새 창'도 지금 언어로 (창 안 주소의 ?lang 은 load 없이 바뀐다)
-    try { newTab.href = plain(frame.contentWindow.location); } catch (e) {}
+    // 창 안 주소의 ?lang 은 그쪽 스크립트가 조금 뒤에 바꾼다 → 한 박자 뒤에 읽는다
+    setTimeout(function () { try { newTab.href = plain(frame.contentWindow.location); } catch (e) {} }, 50);
     syncLang();
   }
   // 번역본이 있는 호(또는 목록)에서만 토글을 보인다
@@ -893,7 +894,12 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
   function plainClick(e) { return !(e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey); }
   window.wolkoNewsletterModal = { canOpen: canOpen, open: open, close: close, plainClick: plainClick };
   // 소개 페이지 단추가 여는 곳: 이 사이트의 웹뷰가 있으면 그 사람의 뉴스레터 목록(/newsletter/{slug}/), 밖 링크면 그 링크
-  window.wolkoNewsletterTarget = function (slug, url) { return canOpen(url) && /^[a-z0-9-]+$/.test(slug || '') ? '/newsletter/' + slug + '/' : url; };
+  window.wolkoNewsletterTarget = function (slug, url) {
+    if (!canOpen(url)) return url;
+    // 목록은 링크가 가리키는 사람의 것 (보통 이 페이지의 사람)
+    try { var m = /^\/newsletter\/([a-z0-9-]+)\//.exec(new URL(url, location.href).pathname); if (m) return '/newsletter/' + m[1] + '/'; } catch (e) {}
+    return /^[a-z0-9-]+$/.test(slug || '') ? '/newsletter/' + slug + '/' : url;
+  };
 })();
 </script>
 

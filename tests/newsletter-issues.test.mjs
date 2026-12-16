@@ -617,12 +617,13 @@ test('소개 페이지: 최근 사역보고 · 최근 뉴스레터 단추는 웹
   assert.match(page, /querySelector\('\.nlv-bi, \.nlv-list-all'\)/, '번역본이 있을 때만 토글');
   assert.match(page, /class="tnl-modal-btn tnl-modal-past"[^>]* hidden>/);
   // 단추는 웹뷰가 있으면 최근 호가 아니라 목록을, 밖 링크면 그 링크를 연다
-  const tsrc = page.match(/window\.wolkoNewsletterTarget = function \(slug, url\) \{[^\n]*\};/)[0];
+  const tsrc = page.match(/window\.wolkoNewsletterTarget = function \(slug, url\) \{[\s\S]*?\n  \};/)[0];
   const cOpen = page.match(/function canOpen\(url\) \{[\s\S]*?\n  \}/)[0];
   const target = new Function('location', 'window', cOpen + ';' + tsrc + '; return window.wolkoNewsletterTarget;')({ href: 'https://wolko.org/team/chae/', origin: 'https://wolko.org' }, {});
   assert.equal(target('chae', '/newsletter/chae/20261211-fnia'), '/newsletter/chae/');
   const mc = 'https://us6.campaign-archive.com/home/?u=3e8c5b6ead0327ca6e63027e1&id=94a43edcd2';
   assert.equal(target('kim', mc), mc);
+  assert.equal(target('chae', '/newsletter/chae-kim/20261211-fnia'), '/newsletter/chae-kim/', '링크가 가리키는 사람의 목록');
   assert.match(page, /var target = window\.wolkoNewsletterTarget\(slug, d\.url\);/);
   assert.match(page, /if \(m && m\.canOpen\(to\)\) return m\.open\(to\);/);
   assert.match(page, /frame\.contentWindow\.location\.replace\('\/newsletter\/' \+ m\[1\] \+ '\/\?embed=1'\)/);
