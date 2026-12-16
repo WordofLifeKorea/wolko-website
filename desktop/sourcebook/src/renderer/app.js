@@ -236,7 +236,7 @@ $('#modFiles').addEventListener('click', async (e) => {
 });
 
 // ── 완성본 (다 짠 한국어 책자 PDF 를 그대로 꽂은 책) ─────────────
-// 열 때마다 NAS 목록과 맞추고(리소스 업무가 바꾼 판·더한 판이 그대로 보인다), 판마다 앱 창에 PDF 로 띄운다
+// 열 때마다 NAS 목록과 맞추고(NAS 에서 바꾼 판·더한 판이 그대로 보인다), 판마다 앱 창에 PDF 로 띄운다
 const fin = { id: null, project: null, syncing: false, note: '', opening: new Set() };
 async function openFinished(id) {
   const p = state.projects.find(x => x.id === id);

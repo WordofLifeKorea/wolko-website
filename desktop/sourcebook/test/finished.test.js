@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const F = require('../src/lib/finished');
 
-// NAS Translations 의 실제 짜임 (리소스 업무가 만든 12과 공과책·교사교육자료)
+// NAS Translations 의 실제 짜임 (12과 공과책·교사교육자료)
 const file = (p, mtime = '2026-12-16T08:41:00.000Z') => ({ path: p, name: p.split('/').pop(), size: 1000, mtime });
 const MODULES = [
   { name: 'Missing Piece', path: 'Missing Piece', file: false, files: [
@@ -53,7 +53,7 @@ test('완성본: 책장 목록만으로 「책장에 있음」을 알아보고, 
 
   const before = F.finishedItems(MODULES, 'Missing Piece/12과 공과책', false).items;
   assert.equal(F.itemsChanged(before, before.map(i => ({ ...i }))), false);
-  // 리소스 업무가 교사용을 다시 뽑음 → 고친 시각이 바뀐다
+  // 교사용을 다시 뽑음 → 고친 시각이 바뀐다
   const rebuilt = MODULES.map(m => ({ ...m, files: m.files.map(f => (f.name.endsWith('12과 교사용.pdf') ? { ...f, mtime: '2026-12-17T01:00:00.000Z' } : f)) }));
   assert.equal(F.itemsChanged(before, F.finishedItems(rebuilt, 'Missing Piece/12과 공과책', false).items), true);
   // 판이 하나 더해짐

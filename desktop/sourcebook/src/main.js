@@ -247,7 +247,7 @@ async function koreanPdf(file) {
 }
 /**
  * 완성본으로 꽂기 — PDF 를 뜯지 않고, 같은 폴더의 판들(교사용·초등용·중고등용 …)과 인쇄소용을 한 권으로 책장에 꽂는다.
- * 파일은 NAS 에 그대로 두고 경로만 적어 둔다 (열 때마다 NAS 에서 받는다 → 리소스 업무가 바꾼 판이 그대로 보인다)
+ * 파일은 NAS 에 그대로 두고 경로만 적어 둔다 (열 때마다 NAS 에서 받는다 → NAS 에서 바꾼 판이 그대로 보인다)
  */
 async function makeFinished({ module, ref, single, title, items }) {
   const now = new Date().toISOString();
@@ -269,7 +269,7 @@ ipcMain.handle('modules:makeBook', async (_e, { path: p, module, moduleIsFile })
     const bytes = await api.downloadModuleFile(p);
     const file = path.join(dir, moduleFileName(p).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'module.pdf');
     fs.writeFileSync(file, bytes);
-    // 이미 한국어로 짠 책자 PDF(리소스 업무 등에서 만든 완성본)면 뜯어 다시 엮지 말고 그대로 꽂을지 묻는다
+    // 이미 한국어로 짠 책자 PDF(이미 다 짠 완성본)면 뜯어 다시 엮지 말고 그대로 꽂을지 묻는다
     if (F.isPdf(p) && await koreanPdf(file)) {
       const { ref, single } = F.finishedRef(p, moduleIsFile);
       let found = { title: '', items: [] };

@@ -1,10 +1,10 @@
 'use strict';
 /**
- * 완성본 — 리소스 업무 등에서 이미 다 짠 한국어 책자 PDF 를 뜯어 읽지 않고 그대로 책장에 꽂는다.
+ * 완성본 — 이미 다 짠 한국어 책자 PDF 를 뜯어 읽지 않고 그대로 책장에 꽂는다.
  *
  * 책 한 권 = NAS 폴더 하나의 PDF 들(교사용·초등용·중고등용 …) + 그 폴더 바로 아래 이름에 「인쇄」가 든 폴더의 PDF(인쇄소용).
  * Translations 맨 위의 낱개 파일이면 그 파일 하나가 한 권이다.
- * 파일 목록은 책을 열 때마다 NAS 모듈 목록에서 다시 맞춘다 — 리소스 업무가 NAS 파일을 바꾸거나 판을 더하면 앱도 그대로 따라간다.
+ * 파일 목록은 책을 열 때마다 NAS 모듈 목록에서 다시 맞춘다 — 누가 NAS 파일을 바꾸거나 판을 더하면 앱도 그대로 따라간다.
  *
  * project.stage = 'finished', project.from = { module, path: ref }, project.finished = { ref, single, items, checkedAt }
  *   ref = 폴더 경로(single 이 아니면) 또는 파일 경로(single)
