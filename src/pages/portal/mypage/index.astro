@@ -408,14 +408,14 @@ const team = (await getCollection('team'))
                 const up = await sendFile(f, true, q, { importFrom: l.path }, () => {});
                 let r;
                 try { r = await convertIssue(up.issue.id, undefined, q); } catch (e) { if (!(e instanceof TypeError)) throw e; r = { status: 'unknown' }; }
-                imported++; log(t('bfImported', name, status(r)));
+                imported++; if (r.status !== 'ready') failed++; log(t('bfImported', name, status(r)));
                 issues = (await api('/api/newsletter/issues' + q)).issues || [];
               } catch (e) { if (e.status === 401) throw e; failed++; log(t('bfErr', name, e.message)); }
             }
             // 가져왔지만 웹페이지로 바꾸지 못한 예전 호는 다시 바꿔 본다 (하루 한도 · 끊긴 연결 등. 원문과 달라서 실패한 호는 또 PDF 로 남는다)
             for (const x of issues.filter(x => x.importedFrom && x.status === 'failed')) {
               log(t('bfImport', name));
-              try { const r = await convertIssue(x.id, undefined, q); log(t('bfImported', name, status(r))); }
+              try { const r = await convertIssue(x.id, undefined, q); if (r.status !== 'ready') failed++; log(t('bfImported', name, status(r))); }
               catch (e) { if (e.status === 401) throw e; failed++; log(t('bfErr', name, e.message)); }
               issues = (await api('/api/newsletter/issues' + q)).issues || [];
             }

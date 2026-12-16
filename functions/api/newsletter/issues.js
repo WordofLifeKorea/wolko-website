@@ -95,9 +95,9 @@ export async function onRequestPost({ env, request }, fetchImpl = fetch) {
     if (!importedAt || srcType !== 'pdf') return err('가져올 수 없는 파일이에요.');
     // 두 창에서 함께 가져와도 한 번만: 저장(깃허브 커밋)보다 먼저 표시를 남긴다
     if ((await env.CAMP_KV.get(importMarkKey(slug, importedAt))) || (await readIndex(env, slug)).some(x => x.importedFrom === importFrom)) return err('이미 가져온 뉴스레터예요.', 409);
-    await env.CAMP_KV.put(importMarkKey(slug, importedAt), '1', { expirationTtl: 3600 });
   }
   if (!(await takeQuota(env, slug, 'upload', DAILY_UPLOADS))) return err(`하루에 ${DAILY_UPLOADS}번까지 올릴 수 있어요. 내일 다시 올려 주세요.`, 429);
+  if (importedAt) await env.CAMP_KV.put(importMarkKey(slug, importedAt), '1', { expirationTtl: 3600 });
 
   const id = newId(importedAt || Date.now());
   const base = filesBase(slug, id);
