@@ -6,7 +6,9 @@ const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').
 
 const TYPES = { heading: '장 제목', subheading: '소제목', paragraph: '본문', list: '목록', quote: '인용', scripture: '성경 인용', question: '토의 질문', note: '인도자 노트' };
 const STATUS = { pending: '번역 전', translated: '번역됨', approved: '감수 완료', failed: '번역 실패' };
-const STAGES = [['organized', '정리'], ['translating', '번역'], ['reviewing', '감수'], ['approved', '감수 완료'], ['done', '책자']];
+// 화면에 보이는 단계: 올리면 바로 번역하고, 끝나면 책자로 넘어간다 (감수는 필요할 때만)
+const STAGES = [['organized', '정리'], ['translating', '번역'], ['reviewing', '책자 확인'], ['done', 'PDF']];
+const stageIndex = (k) => { const i = STAGES.findIndex(s => s[0] === (k === 'approved' ? 'reviewing' : k)); return i < 0 ? 0 : i; };
 const THEMES = [
   ['wave', '물결', '짙은 청록 표지, 가는 숫자', '#004f68'],
   ['dawn', '새벽', '자줏빛 표지, 명조 제목', '#7a2632'],
@@ -14,7 +16,8 @@ const THEMES = [
   ['ink', '먹', '흰 표지, 붉은 선 하나', 'linear-gradient(90deg,#fbfaf7 70%,#c42a36 70%)'],
 ];
 
-const state = { projects: [], current: null, auth: { loggedIn: false }, progress: {}, tab: 'review' };
+const state = { projects: [], current: null, auth: { loggedIn: false }, progress: {}, tab: 'booklet' };
+let pendingTranslate = null; // 로그인 뒤 바로 번역할 작업
 
 function toast(msg, ms = 3200) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
@@ -60,11 +63,11 @@ function renderProgress() {
   if (!p) return;
   const st = statsOf(p);
   const run = state.progress[p.id];
-  const stageIdx = STAGES.findIndex(s => s[0] === p.stage);
+  const stageIdx = stageIndex(p.stage);
   $('#stages').innerHTML = `<li class="done"><b>1</b>올리기</li>` + STAGES.map(([k, label], i) => `<li class="${i < stageIdx ? 'done' : i === stageIdx ? 'now' : ''}"><b>${i + 2}</b>${label}</li>`).join('');
   $('#barTranslated').style.width = `${st.total ? (st.translated / st.total) * 100 : 0}%`;
   $('#barApproved').style.width = `${st.total ? (st.approved / st.total) * 100 : 0}%`;
-  let text = `문단 ${st.total}개 중 번역 ${st.translated}개 · 감수 완료 ${st.approved}개`;
+  let text = `문단 ${st.total}개 중 ${st.translated}개 번역`;
   if (run && run.state === 'running') text += ` · 번역 중 (${run.done}/${run.batches} 묶음)`;
   if (run && run.state === 'waiting') text += ` · 잠시 기다리는 중 (${Math.round(run.waitMs / 1000)}초): ${run.message}`;
   $('#progressText').textContent = text;
@@ -158,7 +161,7 @@ $('#review').addEventListener('click', async (e) => {
 
 function renderOutline() {
   const p = state.current;
-  $('#outline').innerHTML = `<p class="muted" style="margin-bottom:12px">문서를 ${p.sections.length}개 장으로 나눴어요. 장 이름은 작업용이고, 책자에는 번역된 장 제목이 들어가요. 문단 종류는 번역·감수 탭에서 바꿀 수 있어요.</p>` + p.sections.map(s => {
+  $('#outline').innerHTML = `<p class="muted" style="margin-bottom:12px">문서를 ${p.sections.length}개 장으로 나눴어요. 장 이름은 작업용이고, 책자에는 번역된 장 제목이 들어가요. 문단 종류는 「번역문 고치기」 탭에서 바꿀 수 있어요.</p>` + p.sections.map(s => {
     const counts = {};
     for (const b of s.blocks) counts[b.type] = (counts[b.type] || 0) + 1;
     return `<div class="outline-sec" data-sec="${esc(s.id)}"><input value="${esc(s.title)}"><div class="counts">${Object.entries(counts).map(([k, n]) => `<span>${TYPES[k] || k} ${n}</span>`).join('')}</div></div>`;
@@ -214,7 +217,11 @@ function renderNotes() {
 async function doImport(file) {
   const results = await sb.projects.import(file);
   for (const r of results) {
-    if (r.ok) { toast(`${r.project.sourceName} 을(를) 정리했어요.`); await openProject(r.project.id); }
+    if (r.ok) {
+      state.tab = 'booklet';
+      await openProject(r.project.id);
+      await startTranslate(r.project.id);
+    }
     else toast(`${r.file}: ${r.error}`, 6000);
   }
   refreshList();
@@ -227,15 +234,21 @@ side.addEventListener('drop', async (e) => { e.preventDefault(); side.classList.
 document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => e.preventDefault());
 
+// 올린 문서는 바로 번역을 시작한다. 로그인 전이면 로그인 창을 띄우고, 로그인하면 이어서 시작한다
+async function startTranslate(id) {
+  if (!state.auth.loggedIn) { pendingTranslate = id; toast('번역하려면 월코 포탈 계정으로 로그인해 주세요.'); openLogin(); return; }
+  state.progress[id] = { state: 'running', done: 0, batches: 0 };
+  if (state.current && state.current.id === id) renderProgress();
+  toast('번역을 시작했어요. 끝나면 책자로 바로 보여 드릴게요.', 5000);
+  await sb.translate.start(id);
+}
 $('#translateBtn').addEventListener('click', async () => {
   const p = state.current;
   const run = state.progress[p.id];
   if (run && (run.state === 'running' || run.state === 'waiting')) { await sb.translate.stop(p.id); return; }
-  if (!state.auth.loggedIn) { openLogin(); return; }
-  state.progress[p.id] = { state: 'running', done: 0, batches: 0 };
-  renderProgress();
-  await sb.translate.start(p.id);
+  await startTranslate(p.id);
 });
+let previewTimer = null;
 sb.translate.onProgress(async (d) => {
   state.progress[d.id] = d;
   if (state.current && state.current.id === d.id) {
@@ -254,8 +267,11 @@ sb.translate.onProgress(async (d) => {
         });
       }
     }
+    // 책자 탭이면 번역되는 대로 미리보기를 새로 그린다 (너무 잦지 않게)
+    if (state.tab === 'booklet' && d.state === 'running') { clearTimeout(previewTimer); previewTimer = setTimeout(refreshPreview, 1500); }
+    if (d.state === 'finished' && state.tab === 'booklet') { clearTimeout(previewTimer); refreshPreview(); }
   }
-  if (d.state === 'finished') toast('번역이 끝났어요. 감수를 시작해 주세요.');
+  if (d.state === 'finished') toast('번역이 끝났어요. 책자를 확인하고, 고칠 곳은 문단을 눌러 메모해 주세요.', 6000);
   if (d.state === 'error') { toast(d.message, 6000); if (/로그인/.test(d.message)) { state.auth.loggedIn = false; renderAuth(); } }
   if (d.state !== 'running') refreshList();
 });
@@ -302,6 +318,7 @@ $('#loginSubmit').addEventListener('click', async (e) => {
   renderAuth();
   $('#loginDlg').close();
   toast('로그인했어요.');
+  if (pendingTranslate) { const id = pendingTranslate; pendingTranslate = null; await startTranslate(id); }
 });
 
 // ── 용어집 ───────────────────────────────────────────────

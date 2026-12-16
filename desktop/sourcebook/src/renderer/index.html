@@ -61,20 +61,20 @@
       </div>
 
       <nav class="tabs" role="tablist">
-        <button data-tab="review" class="tab on">번역·감수</button>
-        <button data-tab="outline" class="tab">정리된 구조</button>
-        <button data-tab="booklet" class="tab">책자</button>
+        <button data-tab="booklet" class="tab on">책자</button>
+        <button data-tab="review" class="tab">번역문 고치기</button>
         <button data-tab="notes" class="tab">번역 메모·기록</button>
+        <button data-tab="outline" class="tab">정리된 구조</button>
       </nav>
 
-      <div id="tab-review" class="tabpane">
+      <div id="tab-review" class="tabpane" hidden>
         <div class="filter">
           <label><input type="checkbox" id="onlyOpen"> 감수 안 끝난 문단만</label>
         </div>
         <div id="review"></div>
       </div>
       <div id="tab-outline" class="tabpane" hidden><div id="outline"></div></div>
-      <div id="tab-booklet" class="tabpane" hidden>
+      <div id="tab-booklet" class="tabpane">
         <form id="bookletForm" class="booklet-form">
           <label>책 제목<input name="title" placeholder="비워 두면 문서 제목"></label>
           <label>부제<input name="subtitle"></label>

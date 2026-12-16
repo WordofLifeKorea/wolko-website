@@ -12,7 +12,7 @@ const { organize, stats } = require('./lib/organize');
 const { batches, previousContext } = require('./lib/chunk');
 const { createStore } = require('./lib/store');
 const { createApi } = require('./lib/api');
-const { buildBookletHtml } = require('./lib/booklet');
+const { buildBookletHtml, THEMES } = require('./lib/booklet');
 
 let win;
 let store;
@@ -63,7 +63,7 @@ async function importFile(file) {
   const { docTitle, sections } = organize(blocks, base);
   const project = {
     id: store.newId(), title: docTitle || base, sourceName: path.basename(file), createdAt: new Date().toISOString(),
-    stage: 'organized', images, sections, notes: [], booklet: { title: '', subtitle: '', series: '', originalCredit: 'Word of Life Fellowship', team: '월코 미디어·소스 팀' },
+    stage: 'organized', images, sections, notes: [], booklet: { theme: pickTheme(), title: '', subtitle: '', series: '', originalCredit: 'Word of Life Fellowship', team: '월코 미디어·소스 팀' },
     log: [{ at: new Date().toISOString(), text: `${path.basename(file)} 올림 · 장 ${sections.length}개, 문단 ${sections.reduce((n, s) => n + s.blocks.length, 0)}개로 정리` }],
   };
   return store.save(project);
@@ -140,6 +140,15 @@ ipcMain.handle('glossary:get', () => api.getGlossary().catch(e => ({ error: e.me
 ipcMain.handle('glossary:save', (_e, body) => api.saveGlossary(body).catch(e => ({ error: e.message })));
 
 // ── 번역 진행 ───────────────────────────────────────────────
+// 책자마다 모양이 다르도록, 새 문서는 바로 앞 작업과 다른 테마로 시작한다 (책자 탭에서 바꿀 수 있음)
+function pickTheme() {
+  const keys = Object.keys(THEMES);
+  let last = '';
+  try { const recent = store.list()[0]; if (recent) last = (store.load(recent.id).booklet || {}).theme || ''; } catch {}
+  const pool = keys.filter(k => k !== last);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
 const running = new Map(); // projectId → AbortController
 
 ipcMain.handle('translate:start', async (_e, id) => {
