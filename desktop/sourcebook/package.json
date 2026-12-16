@@ -82,7 +82,8 @@
       ],
       "category": "public.app-category.productivity",
       "hardenedRuntime": false,
-      "identity": "-"
+      "identity": "-",
+      "x64ArchFiles": "Contents/Resources/app.asar.unpacked/node_modules/@napi-rs/canvas-darwin-*/**"
     }
   },
   "engines": {

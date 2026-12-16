@@ -40,6 +40,19 @@ jobs:
       - name: npm ci
         shell: bash
         run: npm ci > ../ci.log 2>&1 || { echo "::error::$(tail -n 25 ../ci.log | tr '\n' '|' | cut -c1-3500)"; exit 1; }
+      # PDF 읽기(pdfjs)에 쓰는 @napi-rs/canvas 는 지금 기계(arm64)용만 깔린다. 유니버설 앱에는 Intel 맥용도 함께 넣는다
+      - name: 맥 두 종류용 canvas
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          v=$(node -p "require('./package-lock.json').packages['node_modules/@napi-rs/canvas'].version")
+          for a in darwin-x64 darwin-arm64; do
+            if [ ! -d node_modules/@napi-rs/canvas-$a ]; then
+              t=$(npm pack @napi-rs/canvas-$a@$v --silent)
+              mkdir -p node_modules/@napi-rs/canvas-$a && tar -xzf "$t" -C node_modules/@napi-rs/canvas-$a --strip-components=1 && rm "$t"
+            fi
+          done
+          ls node_modules/@napi-rs
       - name: npm test
         shell: bash
         run: npm test > ../test.log 2>&1 || { echo "::error::$(grep -E 'not ok|Error|expected|actual' ../test.log | head -n 30 | tr '\n' '|' | cut -c1-3500)"; exit 1; }
