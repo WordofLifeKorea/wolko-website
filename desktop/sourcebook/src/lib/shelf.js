@@ -176,7 +176,8 @@ function createShelf({ api, cacheDir, device, mutations = {}, user = () => '', n
     /** 마지막으로 받은 판(없으면 받아 온다) — 미리보기처럼 자주 읽는 곳에서 쓴다 */
     async current(id) {
       const e = cache.get(id);
-      return e ? view(e) : shelf.load(id);
+      // 이 컴퓨터 판(local)은 그 고침을 한 사람에게만 보인다 — 다른 계정이면 서버 것을 받아 온다
+      return e && !(e.local && !waiting(id)) ? view(e) : shelf.load(id);
     },
 
     /** 다른 분이 고쳤는지 본다. 같으면 { same, run, viewers }, 바뀌었으면 { project } */

@@ -145,6 +145,7 @@ $('#bulkRemove').addEventListener('click', async () => {
   for (const id of picked) {
     const run = state.progress[id];
     if (run && (run.state === 'running' || run.state === 'waiting')) await sb.translate.stop(id);
+    dropEdits(id);
     await sb.projects.remove(id);
     if (state.current && state.current.id === id) showLibrary();
   }
@@ -170,7 +171,10 @@ $('#projects').addEventListener('click', (e) => {
 });
 
 // 책장 ↔ 편집 화면
+/** 고치던 글을 저장하고 보내는 중인 저장이 끝나기를 (잠깐) 기다린다 — 다른 책으로 옮기기 전에 */
+const settleEdits = () => Promise.race([flushPending(), new Promise(r => setTimeout(r, 8000))]);
 async function openProject(id) {
+  await settleEdits();
   state.current = await sb.projects.load(id);
   sb.projects.presence(id);
   memo.blockId = null;
@@ -178,7 +182,8 @@ async function openProject(id) {
   $('#library').hidden = true; $('#project').hidden = false;
   renderProject();
 }
-function showLibrary() {
+async function showLibrary() {
+  await settleEdits();
   if (state.current) sb.projects.presence(null);
   state.current = null;
   $('#project').hidden = true; $('#library').hidden = false;
@@ -270,9 +275,10 @@ function renderReview() {
     return `<section class="sec" data-sec="${esc(s.id)}"><div class="sec-head"><h3>${esc(s.title)}</h3><button class="btn sm approve-all">이 장 모두 감수 완료</button></div>${rows}</section>`;
   }).join('') || '<p class="muted">감수할 문단이 모두 끝났어요.</p>';
   // 저장하지 못한 글은 다시 그려도 칸에 되살린다 (기준 글도 그때 본 글로 — 그사이 바뀐 글을 덮지 않게)
-  for (const [id, d] of drafts) {
-    const row = document.querySelector(`#review .row[data-id="${CSS.escape(id)}"]`);
-    if (!row || d.bookId !== p.id) continue;
+  for (const d of drafts.values()) {
+    if (d.bookId !== p.id) continue;
+    const row = document.querySelector(`#review .row[data-id="${CSS.escape(d.id)}"]`);
+    if (!row) continue;
     const ta = $('textarea', row);
     ta.defaultValue = d.base; ta.value = d.ko;
     row.classList.add('unsaved');
@@ -288,13 +294,21 @@ $('#review').addEventListener('focusout', () => {
 });
 
 function blockById(id) { for (const s of state.current.sections) for (const b of s.blocks) if (b.id === id) return b; return null; }
-async function patch(body) {
-  const r = await sb.projects.patch({ id: state.current.id, ...body });
+/** 고친 것을 저장한다. bookId 를 주면 그 책에 (저장이 돌아오기 전에 다른 책으로 옮겨 가도 맞는 책에) */
+async function patch(body, bookId = state.current && state.current.id) {
+  const r = await sb.projects.patch({ id: bookId, ...body });
   const conflicts = r.conflicts || [];
   delete r.conflicts;
-  state.current = r;
-  renderProgress();
-  for (const c of conflicts) showConflict(c);
+  const here = !!state.current && state.current.id === bookId;
+  if (here) { state.current = r; renderProgress(); }
+  // 글을 저장한 문단은(감수 완료·내 글로 바꾸기로 저장했어도) 「저장하지 못한 글」을 지운다
+  for (const blk of body.blocks || []) {
+    if (typeof blk.ko !== 'string') continue;
+    drafts.delete(rowKey(bookId, blk.id));
+    const row = here && document.querySelector(`#review .row[data-id="${CSS.escape(blk.id)}"]`);
+    if (row) row.classList.remove('unsaved');
+  }
+  if (here) for (const c of conflicts) showConflict(c);
   return conflicts;
 }
 // 고치는 사이 다른 곳(전체 다듬기 등)에서 같은 문단이 바뀌었을 때: 새 글을 보여 주고, 내가 쓴 글은 따로 남겨 고를 수 있게 한다
@@ -311,10 +325,12 @@ function showConflict(c) {
 }
 
 // 번역 고침 — 입력이 멈추면 저장
-const pending = new Map(); // 문단 id → { t: 타이머, save } (입력을 멈추면 저장)
+// 문단 id 는 책마다 겹칠 수 있어(s1-b2) 책 id 와 함께 「책:문단」으로 묶는다
+const rowKey = (bookId, id) => `${bookId}:${id}`;
+const pending = new Map(); // 책:문단 → { t: 타이머, save } (입력을 멈추면 저장)
 // 한 문단의 저장은 차례로 한다 — 앞 저장이 돌아온 뒤에 다음 저장이 그 글을 기준(base)으로 삼게
 const rowJobs = new Map();
-const drafts = new Map(); // 문단 id → { bookId, ko, base } 저장하지 못한 글
+const drafts = new Map(); // 책:문단 → { bookId, id, ko, base } 저장하지 못한 글
 let rowActive = 0; // 보내는 중이거나 줄 서 있는 문단 저장 수
 function inRow(id, job) {
   rowActive++;
@@ -328,24 +344,24 @@ const errText = (e) => String((e && e.message) || e || '').replace(/^Error invok
 const unsavedRows = () => [...drafts.values()].some(d => state.current && d.bookId === state.current.id) || [...document.querySelectorAll('#review .row textarea')].some(ta => ta.value !== ta.defaultValue);
 /** 화면을 통째로 다시 그려도 되는지 — 입력 중, 저장 대기·중, 저장하지 못한 칸이 없을 때만 */
 const canRedrawReview = () => !(document.activeElement && ['TEXTAREA', 'INPUT'].includes(document.activeElement.tagName)) && !pending.size && !rowActive && !unsavedRows();
-function saveRow(id, ta) {
-  pending.delete(id);
+function saveRow(bookId, id, ta) {
+  const key = rowKey(bookId, id);
+  pending.delete(key);
   const row = ta.closest('.row');
-  return inRow(id, async () => {
-    const b = blockById(id);
-    if (!b) return;
+  return inRow(key, async () => {
     const ko = ta.value;
-    if (ko === ta.defaultValue) return; // 이미 저장된 글
-    const status = b.status === 'approved' ? 'approved' : ko.trim() ? 'translated' : 'pending';
+    // 이미 저장된 글 (저장하지 못한 글을 원래대로 되돌린 경우도)
+    if (ko === ta.defaultValue) { drafts.delete(key); if (row) row.classList.remove('unsaved'); return; }
+    const b = state.current && state.current.id === bookId ? blockById(id) : null;
+    const status = b ? (b.status === 'approved' ? 'approved' : ko.trim() ? 'translated' : 'pending') : undefined;
     try {
-      const bad = await patch({ blocks: [{ id, ko, base: ta.defaultValue, status }] });
+      const bad = await patch({ blocks: [{ id, ko, base: ta.defaultValue, ...(status ? { status } : {}) }] }, bookId);
       // 저장한 글이 이제 서버의 글이다 (그사이 더 쓴 글은 다음 저장이 이것을 기준으로 보낸다)
       if (!bad.length) ta.defaultValue = ko;
-      if (ta.value === ta.defaultValue) { drafts.delete(id); if (row) row.classList.remove('unsaved'); }
     } catch (e) {
-      // 저장하지 못했다: 쓴 글은 칸에 그대로 두고(다시 그리지 않음) 알린다. 다시 쓰거나 로그인하면 다시 저장한다
+      // 저장하지 못했다: 쓴 글은 칸에 그대로 두고(다시 그려도 되살림) 알린다. 다시 쓰거나 로그인하면 다시 저장한다
       if (row) row.classList.add('unsaved');
-      drafts.set(id, { bookId: state.current && state.current.id, ko: ta.value, base: ta.defaultValue });
+      drafts.set(key, { bookId, id, ko: ta.value, base: ta.defaultValue });
       const msg = errText(e) || '저장하지 못했어요.';
       toast(`이 문단을 저장하지 못했어요: ${msg} 쓰신 글은 칸에 그대로 있어요.`, 7000);
       if (/로그인/.test(msg)) { state.auth.loggedIn = false; renderAuth(); if (!$('#loginDlg').open) openLogin(); }
@@ -354,18 +370,25 @@ function saveRow(id, ta) {
   });
 }
 $('#review').addEventListener('input', (e) => {
-  if (!e.target.matches('textarea')) return;
+  if (!e.target.matches('textarea') || !state.current) return;
   const id = e.target.closest('.row').dataset.id;
+  const bookId = state.current.id;
+  const key = rowKey(bookId, id);
   const ta = e.target;
-  const save = () => saveRow(id, ta);
-  if (pending.has(id)) clearTimeout(pending.get(id).t);
-  pending.set(id, { t: setTimeout(() => save().catch(() => {}), 600), save });
+  const save = () => saveRow(bookId, id, ta);
+  if (pending.has(key)) clearTimeout(pending.get(key).t);
+  pending.set(key, { t: setTimeout(() => save().catch(() => {}), 600), save });
 });
+/** 지우는 책의 저장 대기·저장하지 못한 글을 버린다 (지운 책에 저장하려다 오류가 나지 않게) */
+function dropEdits(bookId) {
+  for (const [k, j] of pending) if (k.startsWith(`${bookId}:`)) { clearTimeout(j.t); pending.delete(k); }
+  for (const k of [...drafts.keys()]) if (k.startsWith(`${bookId}:`)) drafts.delete(k);
+}
 /** 저장하지 못하고 남은 칸을 다시 저장한다 (로그인한 뒤) */
 function resaveUnsaved() {
   document.querySelectorAll('#review .row').forEach(row => {
     const ta = $('textarea', row);
-    if (ta && ta.value !== ta.defaultValue && !pending.has(row.dataset.id)) saveRow(row.dataset.id, ta).catch(() => {});
+    if (state.current && ta && ta.value !== ta.defaultValue && !pending.has(rowKey(state.current.id, row.dataset.id))) saveRow(state.current.id, row.dataset.id, ta).catch(() => {});
   });
 }
 /** 아직 저장하지 않은 입력을 바로 저장하고, 보내는 중인 저장이 끝나기를 기다린다 (창을 닫거나 프로그램을 끄기 직전) */
@@ -388,14 +411,15 @@ $('#review').addEventListener('click', async (e) => {
     const b = blockById(row.dataset.id);
     const ta = $('textarea', row);
     if (b.status !== 'approved' && !ta.value.trim()) { toast('번역이 비어 있어요.'); return; }
-    if (pending.has(b.id)) clearTimeout(pending.get(b.id).t), pending.delete(b.id);
-    const bad = await inRow(b.id, () => patch({ blocks: [{ id: b.id, ko: ta.value, base: ta.defaultValue, status: b.status === 'approved' ? 'translated' : 'approved' }] }));
+    const key = rowKey(state.current.id, b.id);
+    if (pending.has(key)) clearTimeout(pending.get(key).t), pending.delete(key);
+    const bad = await inRow(key, () => patch({ blocks: [{ id: b.id, ko: ta.value, base: ta.defaultValue, status: b.status === 'approved' ? 'translated' : 'approved' }] }));
     if (!bad.length) renderReview();
   } else if (e.target.matches('.keep-mine') && row) {
     const box = e.target.closest('.conflict');
     const ta = $('textarea', row);
     const mine = box.dataset.mine;
-    const bad = await inRow(row.dataset.id, () => patch({ blocks: [{ id: row.dataset.id, ko: mine, base: ta.defaultValue, status: 'translated' }] }));
+    const bad = await inRow(rowKey(state.current.id, row.dataset.id), () => patch({ blocks: [{ id: row.dataset.id, ko: mine, base: ta.defaultValue, status: 'translated' }] }));
     if (!bad.length) { ta.value = ta.defaultValue = mine; box.remove(); }
   } else if (e.target.matches('.approve-all')) {
     const sec = state.current.sections.find(s => s.id === e.target.closest('.sec').dataset.sec);
@@ -603,7 +627,7 @@ function showFresh(project, { quietPreview = false } = {}) {
       document.querySelectorAll('#review .row').forEach(row => {
         const ta = $('textarea', row);
         const b = blockById(row.dataset.id);
-        if (ta === document.activeElement || !b || pending.has(b.id) || ta.value !== ta.defaultValue || (b.ko || '') === ta.value) return;
+        if (ta === document.activeElement || !b || pending.has(rowKey(project.id, b.id)) || ta.value !== ta.defaultValue || (b.ko || '') === ta.value) return;
         ta.value = ta.defaultValue = b.ko || '';
         const st = $('.st', row); st.className = `st ${b.status}`; st.textContent = STATUS[b.status];
       });
@@ -674,6 +698,7 @@ $('#pdfBtn').addEventListener('click', async () => {
 });
 $('#removeBtn').addEventListener('click', async () => {
   if (!confirm(`「${state.current.titleKo || state.current.title}」을(를) 팀 책장에서 지울까요?\n모든 팀원의 책장에서 사라지고 되돌릴 수 없어요.`)) return;
+  dropEdits(state.current.id);
   await sb.projects.remove(state.current.id);
   showLibrary();
 });
@@ -698,7 +723,7 @@ function openLogin() {
   $('#loginDlg').showModal();
 }
 $('#accountBtn').addEventListener('click', async () => {
-  if (state.auth.loggedIn) { if (confirm('로그아웃할까요?')) { await sb.auth.logout(); state.auth.loggedIn = false; renderAuth(); showLibrary(); } return; }
+  if (state.auth.loggedIn) { if (confirm('로그아웃할까요?')) { await settleEdits(); await sb.auth.logout(); state.auth.loggedIn = false; renderAuth(); showLibrary(); } return; }
   openLogin();
 });
 // 엔터는 폼의 첫 제출 단추를 누른 것과 같아서, 닫기는 제출 단추가 아니게 두고 엔터가 로그인이 되게 한다
