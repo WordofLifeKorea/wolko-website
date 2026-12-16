@@ -193,8 +193,18 @@
     <div><h2 id="modTitle"></h2><p id="modWhere" class="muted small"></p></div>
     <button type="button" id="modClose" class="btn ghost sm">닫기</button>
   </div>
-  <p class="muted small mod-help">「책 만들기」를 누르면 그 파일로 책장에 새 책을 만들어요. 영어 문서는 번역을 시작하고, 이미 한국어인 문서는 그대로 옮겨 두 판으로 엮어요.</p>
+  <p class="muted small mod-help">「책 만들기」를 누르면 그 파일로 책장에 새 책을 만들어요. 영어 문서는 번역을 시작하고, 이미 한국어인 문서는 그대로 옮겨 두 판으로 엮어요. 다 짠 한국어 책자 PDF 는 완성본으로 그대로 꽂을지 물어봐요.</p>
   <div id="modFiles" class="mod-files"></div>
+</dialog>
+
+<dialog id="finishedDlg" class="dlg wide-dlg mod-dlg" aria-labelledby="finTitle">
+  <div class="mod-dlg-head">
+    <div><h2 id="finTitle"></h2><p id="finWhere" class="muted small"></p></div>
+    <button type="button" id="finClose" class="btn ghost sm">닫기</button>
+  </div>
+  <p id="finNote" class="muted small mod-help" role="status"></p>
+  <div id="finFiles" class="mod-files"></div>
+  <div class="fin-foot"><button type="button" id="finRemove" class="btn ghost sm">책장에서 지우기</button></div>
 </dialog>
 
 <div id="toast" class="toast" hidden></div>

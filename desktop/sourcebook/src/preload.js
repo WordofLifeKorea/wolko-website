@@ -19,7 +19,12 @@ contextBridge.exposeInMainWorld('sourcebook', {
   modules: {
     list: () => ipcRenderer.invoke('modules:list'),
     download: (p) => ipcRenderer.invoke('modules:download', { path: p }),
-    makeBook: (p, module) => ipcRenderer.invoke('modules:makeBook', { path: p, module }),
+    makeBook: (p, module, moduleIsFile) => ipcRenderer.invoke('modules:makeBook', { path: p, module, moduleIsFile: !!moduleIsFile }),
+  },
+  // 완성본 (다 짠 한국어 책자 PDF 를 그대로 꽂은 책): NAS 목록과 맞추기, PDF 띄우기
+  finished: {
+    sync: (id) => ipcRenderer.invoke('finished:sync', { id }),
+    open: (id, p) => ipcRenderer.invoke('finished:open', { id, path: p }),
   },
   auth: {
     status: () => ipcRenderer.invoke('auth:status'),

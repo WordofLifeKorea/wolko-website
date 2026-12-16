@@ -78,7 +78,7 @@ async function refreshList() {
     // 번역이 100% 끝날 때까지 표지를 회색으로 잠가 둔다 (진행률은 보여 주지 않는다)
     const locked = busy || (p.total > 0 && p.translated < p.total);
     const kind = remote ? remote.kind : ((state.progress[p.id] || {}).kind || (p.run && p.run.kind));
-    const stage = remote ? runText(remote) : binding ? '두 판으로 엮는 중' : busy ? (kind === 'revise' ? '다듬는 중' : '번역 중') : locked ? '번역 멈춤' : (STAGES[stageIndex(p.stage)] || STAGES[0])[1];
+    const stage = p.stage === 'finished' ? '완성본' : remote ? runText(remote) : binding ? '두 판으로 엮는 중' : busy ? (kind === 'revise' ? '다듬는 중' : '번역 중') : locked ? '번역 멈춤' : (STAGES[stageIndex(p.stage)] || STAGES[0])[1];
     const foot = `<span class="cv-foot">${esc(stage)}</span>`;
     const title = p.bookTitle || p.title;
     const seen = others(p.viewers);
@@ -124,8 +124,16 @@ $('#nasToggle').addEventListener('click', () => {
   try { localStorage.setItem('sb.nasModsClosed', open ? '0' : '1'); } catch { /* */ }
   setModsOpen(open);
 });
-/** 이 파일로 만든 책 (책장에 있으면) */
-const bookFrom = (p) => state.projects.find(b => b.fromPath === p);
+/** 이 파일로 만든 책 (책장에 있으면). 완성본은 그 폴더의 PDF 와 「인쇄」 하위 폴더의 PDF 를 모두 담는다 (lib/finished.js 와 같은 규칙) */
+const dirOfPath = (p) => String(p).split('/').slice(0, -1).join('/');
+const isPdfPath = (p) => /\.pdf$/i.test(String(p || ''));
+function inFinishedBook(b, p) {
+  if (b.stage !== 'finished' || !b.fromPath || !isPdfPath(p)) return false;
+  if (isPdfPath(b.fromPath)) return b.fromPath === p;
+  const d = dirOfPath(p);
+  return d === b.fromPath || (dirOfPath(d) === b.fromPath && /인쇄/.test(d.split('/').pop()));
+}
+const bookFrom = (p) => state.projects.find(b => b.fromPath === p || inFinishedBook(b, p));
 let lastModKey = '';
 function renderModules() {
   const d = mods.data;
@@ -215,13 +223,80 @@ $('#modFiles').addEventListener('click', async (e) => {
   mods.making = true; setBusy();
   toast('NAS에서 받아 책을 만드는 중이에요…', 60000);
   let r;
-  try { r = await sb.modules.makeBook(p, m ? m.name : ''); } catch (err) { r = { ok: false, error: err.message }; }
+  try { r = await sb.modules.makeBook(p, m ? m.name : '', !!(m && m.file)); } catch (err) { r = { ok: false, error: err.message }; }
   finally { mods.making = false; setBusy(); }
+  if (r.canceled) { toast('그만뒀어요.'); return; }
   if (!r.ok) { toast(r.error || '책을 만들지 못했어요.', 6000); return; }
   $('#moduleDlg').close();
+  // 완성본은 번역하지 않고 바로 연다
+  if (r.finished) { await refreshList(); toast('완성본으로 꽂았어요. NAS 에서 파일이 바뀌면 열 때 새 판으로 맞춰요.', 6000); openFinished(r.project.id); return; }
   const note = koreanNote(r.project);
   if (await startTranslate(r.project.id, { quiet: !!note }) && note) toast(note, 6000);
   await refreshList();
+});
+
+// ── 완성본 (다 짠 한국어 책자 PDF 를 그대로 꽂은 책) ─────────────
+// 열 때마다 NAS 목록과 맞추고(NAS 에서 바꾼 판·더한 판이 그대로 보인다), 판마다 앱 창에 PDF 로 띄운다
+const fin = { id: null, project: null, syncing: false, note: '', opening: new Set() };
+async function openFinished(id) {
+  const p = state.projects.find(x => x.id === id);
+  fin.id = id; fin.project = null; fin.note = ''; fin.syncing = true;
+  $('#finTitle').textContent = p ? (p.bookTitle || p.title) : '';
+  $('#finWhere').textContent = '';
+  $('#finFiles').innerHTML = '';
+  if (!$('#finishedDlg').open) $('#finishedDlg').showModal();
+  sb.projects.presence(id);
+  try { fin.project = await sb.projects.load(id); } catch (e) { fin.note = errText(e); }
+  if (fin.id !== id) return;
+  renderFinished();
+  const r = await sb.finished.sync(id).catch(e => ({ error: errText(e) }));
+  if (fin.id !== id) return;
+  fin.syncing = false;
+  if (r.project) fin.project = r.project;
+  fin.note = r.changed ? `NAS 에서 바뀐 판으로 맞췄어요 (${r.what}).` : r.missing ? 'NAS 에서 이 책자의 파일을 찾지 못했어요. 지난번 목록을 보여 드려요.'
+    : (r.stale || r.error) ? 'NAS 에 닿지 못해 지난번 목록을 보여 드려요.' : '';
+  renderFinished();
+  if (r.changed) refreshList();
+}
+function renderFinished() {
+  const p = fin.project;
+  if (!p) { $('#finNote').textContent = fin.note || (fin.syncing ? '불러오는 중이에요…' : ''); return; }
+  const f = p.finished || { items: [] };
+  $('#finTitle').textContent = p.titleKo || p.title;
+  $('#finWhere').textContent = `NAS · Translations / ${f.ref || ''}`;
+  $('#finNote').textContent = fin.syncing ? 'NAS 와 맞추는 중이에요…'
+    : fin.note || '다 짠 책자를 그대로 꽂아 둔 완성본이에요. 「보기」를 누르면 NAS 에서 지금 판을 받아 띄워요.';
+  const groups = [['', f.items.filter(i => !i.print)], ...[...new Set(f.items.filter(i => i.print).map(i => dirOfPath(i.path).split('/').pop()))]
+    .map(name => [name, f.items.filter(i => i.print && dirOfPath(i.path).split('/').pop() === name)])];
+  $('#finFiles').innerHTML = groups.filter(([, list]) => list.length).map(([name, list]) => `<h3>${name ? esc(name) : '판'}</h3><ul>${list.map(i => `
+    <li data-path="${esc(i.path)}"><span class="mf-text"><span class="mf-name" title="${esc(i.name)}">${esc(i.label)}</span>
+      <span class="mf-meta">${esc(i.name)} · ${esc(fmtSize(i.size || 0))}${i.mtime ? ` · ${esc(fmtDay(i.mtime))} 고침` : ''}</span></span>
+      <button type="button" class="btn ghost sm" data-act="get" aria-label="${esc(i.label)} 받기">받기</button><button type="button" class="btn sm" data-act="view" aria-label="${esc(i.label)} 보기" aria-disabled="${fin.opening.has(i.path)}">보기</button></li>`).join('')}</ul>`).join('');
+}
+$('#finFiles').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-act]');
+  if (!btn || btn.getAttribute('aria-disabled') === 'true' || !fin.project) return;
+  const p = btn.closest('li').dataset.path;
+  if (btn.dataset.act === 'get') {
+    toast('NAS에서 받는 중이에요…', 20000);
+    const r = await sb.modules.download(p).catch(err => ({ ok: false, error: errText(err) }));
+    toast(r.ok ? '내려받기 폴더에 저장했어요.' : r.error, 5000);
+    return;
+  }
+  fin.opening.add(p); renderFinished();
+  toast('NAS에서 받아 여는 중이에요…', 20000);
+  const r = await sb.finished.open(fin.project.id, p).catch(err => ({ ok: false, error: errText(err) }));
+  fin.opening.delete(p); renderFinished();
+  toast(r.ok ? (r.stale ? 'NAS 에 닿지 못해 지난번에 받은 판을 열었어요.' : '새 창에 띄웠어요.') : r.error, 5000);
+});
+$('#finClose').addEventListener('click', () => { $('#finishedDlg').close(); });
+$('#finishedDlg').addEventListener('close', () => { fin.id = null; fin.project = null; sb.projects.presence(null); });
+$('#finRemove').addEventListener('click', async () => {
+  const p = fin.project;
+  if (!p || !confirm(`「${p.titleKo || p.title}」을(를) 팀 책장에서 지울까요?\n모든 팀원의 책장에서 사라져요. NAS 의 PDF 는 그대로 남아요.`)) return;
+  await sb.projects.remove(p.id);
+  $('#finishedDlg').close();
+  refreshList();
 });
 
 // 팀원이 올리거나 고친 책이 보이도록 책장을 15초마다 새로 받는다
@@ -269,8 +344,11 @@ $('#bulkTranslate').addEventListener('click', async () => {
 });
 $('#bulkPdf').addEventListener('click', async () => {
   toast(`책자 ${picked.size}개를 만드는 중이에요…`, 20000);
-  const r = await sb.booklet.pdfMany([...picked]);
-  if (r.ok) toast(`책자 PDF ${r.files.length}개를 저장했어요.`); else if (!r.canceled) toast(r.error || '저장하지 못했어요.', 6000); else toast('저장을 취소했어요.');
+  const r = await sb.booklet.pdfMany([...picked]).catch(e => ({ ok: false, error: errText(e) }));
+  const miss = (r.failed || []).length ? ` ${r.failed.length}권은 만들지 못했어요 (${r.failed.map(f => f.title).join(', ')}).` : '';
+  if (r.ok) toast(`책자 PDF ${r.files.length}개를 저장했어요.${miss}`, miss ? 8000 : undefined);
+  else if (!r.canceled) toast(`${r.error || '저장하지 못했어요.'}${miss}`, 8000);
+  else toast('저장을 취소했어요.');
   refreshList();
 });
 $('#bulkRemove').addEventListener('click', async () => {
@@ -293,6 +371,7 @@ $('#projects').addEventListener('click', (e) => {
   if (!li || !e.target.closest('.cover, .bk-name')) return;
   const id = li.dataset.id;
   const p = state.projects.find(x => x.id === id);
+  if (p && p.stage === 'finished') { openFinished(id); return; }
   const remote = p && remoteRun(p.run);
   if (remote && locksBook(remote)) { toast(`${runText(remote)}이에요. 끝나면 표지에 색이 들어오고, 그때 열 수 있어요.`, 5000); return; }
   if (isBusy(id) || (p && locksBook(p.run))) { toast('번역이 끝나면 표지에 색이 들어오고, 그때 열 수 있어요.'); return; }

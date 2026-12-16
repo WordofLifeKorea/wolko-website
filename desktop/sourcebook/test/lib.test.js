@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { parseFile, parseText } = require('../src/lib/parse');
+const { parseFile, parseText, pdfLines, pdfBlocks } = require('../src/lib/parse');
 const { organize, classify, stats, isKoreanDoc, keepKorean } = require('../src/lib/organize');
 const { batches, previousContext } = require('../src/lib/chunk');
 const { buildBookletHtml, splitReference, inline } = require('../src/lib/booklet');
@@ -25,6 +25,43 @@ test('Word 문서를 읽어 장·문단 종류로 정리한다', async () => {
   assert.equal(typeOf('Leader Note'), 'note');
   assert.equal(typeOf('Have you ever'), 'question');
   assert.match(sections[0].blocks[1].src, /\*\*Your story matters\*\*/);
+});
+
+test('PDF: 두 단 책자는 줄마다 섞지 않고 왼쪽 칸을 다 읽은 뒤 오른쪽 칸을, 쪽마다 되풀이되는 머리글·꼬리글은 뺀다', async () => {
+  // test/fixtures/two-columns.pdf — Chrome 으로 뽑은 4×6배판 4쪽: 머리글 「놓치고 있는 한 조각 교사용」, 꼬리글 「1단원 부르심 n」, 초등·중고등 두 단
+  const { blocks } = await parseFile(path.join(__dirname, 'fixtures/two-columns.pdf'));
+  const texts = blocks.map(b => b.text);
+  assert.ok(!texts.some(t => t.includes('교사용') || t.includes('1단원')), '머리글·꼬리글이 본문에 끼면 안 된다');
+  assert.equal(blocks.filter(b => b.tag === 'h1').length, 4, '과마다 큰 제목은 남는다');
+  const el = texts.findIndex(t => t.startsWith('예수님은 바닷가에서 물고기를'));
+  const mh = texts.findIndex(t => t.startsWith('예수님은 바닷가에서 그물을'));
+  assert.ok(el >= 0 && mh === el + 2 && texts[el + 1] === '중고등', '초등 칸 다음에 중고등 칸이 온다');
+  assert.ok(texts[el].endsWith('잘 따라가면 돼요.') && !texts[el].includes('베드로'), '초등 칸에 중고등 글이 섞이지 않는다');
+  assert.ok(texts.includes('외울 말씀 말씀하시되 나를 따라오라 내가 너희를 사람을 낚는 어부가 되게 하리라 하시니'), '좁은 이름 칸과 내용 칸은 한 줄로 둔다');
+});
+
+test('PDF: 띄어쓰기를 제어 문자(\\u0001)로 담은 PDF 도 띄어 읽는다', () => {
+  const it = (str, x, y, size = 9) => ({ str, transform: [size, 0, 0, size, x, y], width: str.length * size });
+  const lines = pdfLines([{ height: 700, items: [it('놓치고\u0001있는\u0001한\u0001조각', 40, 600, 16), it('이\u0001책의\u0001구성', 40, 560), it('\u0001', 200, 560), it('본문\u0001둘째\u0001줄', 40, 548), it('본문\u0001셋째\u0001줄', 40, 536)] }]);
+  assert.deepEqual(lines.map(l => l.text), ['놓치고 있는 한 조각', '이 책의 구성', '본문 둘째 줄', '본문 셋째 줄']);
+  assert.deepEqual(pdfBlocks(lines).map(b => b.tag), ['h1', 'p']);
+});
+
+test('PDF: 쪽마다 위에 오는 「Day 1」「Day 2」 같은 차례 이름은 머리글로 빼지 않는다 (쪽 번호 꼬리글은 뺀다)', () => {
+  const it = (str, x, y, size = 10) => ({ str, transform: [size, 0, 0, size, x, y], width: str.length * size * 0.5 });
+  const pages = [];
+  for (let d = 1; d <= 6; d++) pages.push({ height: 792, items: [
+    it(`Day ${d}`, 72, 740),
+    it(`Read John ${d}. This is the body text of the devotional for day ${d}.`, 72, 700),
+    it('More body text continues on this line with enough words.', 72, 686),
+    it(`Dare to Share | ${d + 10}`, 72, 40),
+    it(`- ${d + 10} -`, 300, 20),
+    it(`${d + 10}쪽`, 500, 20),
+    it(`Page ${d + 10}`, 500, 760),
+  ] });
+  const texts = pdfLines(pages).map(l => l.text);
+  for (let d = 1; d <= 6; d++) assert.ok(texts.includes(`Day ${d}`), `Day ${d} 가 남아야 한다`);
+  assert.ok(!texts.some(t => t.startsWith('Dare to Share') || /^- \d+ -$|^\d+쪽$|^Page \d+$/.test(t)), texts.join(' / '));
 });
 
 test('텍스트 파일: 제목·목록·인용', () => {

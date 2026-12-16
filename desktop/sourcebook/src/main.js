@@ -18,6 +18,7 @@ const { createApi } = require('./lib/api');
 const { buildBookletHtml, THEMES } = require('./lib/booklet');
 const E = require('./lib/editions');
 const { buildEditionHtml, bookFileLabel } = require('./lib/editionBooklet');
+const F = require('./lib/finished');
 
 let win;
 let shelf;
@@ -73,6 +74,7 @@ function createWindow() {
     // 창 닫기를 막으면 진행 중이던 종료도 멈추므로, 끄던 중이었으면 저장한 뒤 다시 끈다
     flushRenderer(win).finally(() => { flushed = true; if (quitRequested) app.quit(); else if (!win.isDestroyed()) win.close(); });
   });
+  win.on('closed', () => { for (const w of pdfWindows) if (!w.isDestroyed()) w.close(); });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
 }
@@ -222,13 +224,71 @@ ipcMain.handle('modules:download', async (_e, { path: p }) => {
     return { ok: true, file };
   } catch (e) { return { ok: false, error: e.message }; }
 });
-ipcMain.handle('modules:makeBook', async (_e, { path: p, module }) => {
+/** 모듈 목록 — 서버에서 새로 받고(받으면 컴퓨터에 둔다), 안 되면 마지막으로 받은 목록 { modules, stale } */
+async function moduleList() {
+  try {
+    const r = await api.listModules();
+    try { fs.writeFileSync(modulesCacheFile(), JSON.stringify({ server: readSettings().server, ...r })); } catch { /* */ }
+    return { modules: r.modules || [], stale: false };
+  } catch (e) {
+    if (e.status === 401) throw e;
+    let cached = null;
+    try { cached = JSON.parse(fs.readFileSync(modulesCacheFile(), 'utf8')); } catch { /* 없음 */ }
+    if (cached && cached.server === readSettings().server) return { modules: cached.modules || [], stale: true };
+    throw e;
+  }
+}
+/** 이미 한국어로 다 짠 책자 PDF 인지 (글자를 읽어 한글이 60% 넘으면) */
+async function koreanPdf(file) {
+  try {
+    const { blocks } = await parseFile(file);
+    return blocks.length > 0 && isKoreanDoc([{ blocks: blocks.map(b => ({ src: b.text })) }]);
+  } catch { return false; }
+}
+/**
+ * 완성본으로 꽂기 — PDF 를 뜯지 않고, 같은 폴더의 판들(교사용·초등용·중고등용 …)과 인쇄소용을 한 권으로 책장에 꽂는다.
+ * 파일은 NAS 에 그대로 두고 경로만 적어 둔다 (열 때마다 NAS 에서 받는다 → NAS 에서 바꾼 판이 그대로 보인다)
+ */
+async function makeFinished({ module, ref, single, title, items }) {
+  const now = new Date().toISOString();
+  const main = items.filter(i => !i.print);
+  const project = {
+    id: shelf.newId(), title, titleKo: title, sourceName: (main[0] || items[0]).name, createdAt: now, stage: 'finished', sourceLang: 'ko',
+    images: 0, sections: [], notes: [], files: [],
+    booklet: { theme: await pickTheme(), title: '', subtitle: '', series: '', originalCredit: '', team: '월코 미디어·소스 팀' },
+    from: { module: String(module || ''), path: ref },
+    finished: { ref, single, items, checkedAt: now },
+    log: [{ at: now, text: `완성본으로 꽂음 (NAS ${ref}) · ${main.map(i => i.label).join('·')}${items.length > main.length ? ` · 인쇄소용 ${items.length - main.length}개` : ''}` }],
+  };
+  return shelf.create(project);
+}
+ipcMain.handle('modules:makeBook', async (_e, { path: p, module, moduleIsFile }) => {
   needLogin();
   const dir = fs.mkdtempSync(path.join(app.getPath('temp'), 'sourcebook-module-'));
   try {
     const bytes = await api.downloadModuleFile(p);
     const file = path.join(dir, moduleFileName(p).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'module.pdf');
     fs.writeFileSync(file, bytes);
+    // 이미 한국어로 짠 책자 PDF(이미 다 짠 완성본)면 뜯어 다시 엮지 말고 그대로 꽂을지 묻는다
+    if (F.isPdf(p) && await koreanPdf(file)) {
+      const { ref, single } = F.finishedRef(p, moduleIsFile);
+      let found = { title: '', items: [] };
+      try { found = F.finishedItems((await moduleList()).modules, ref, single); } catch { /* 아래에서 이 파일 하나로 */ }
+      // 목록을 못 받았거나 지난 목록에 고른 파일이 없으면 이 파일 하나로
+      if (!found.items.some(i => i.path === p)) found = F.finishedItems([{ files: [{ path: p, name: moduleFileName(p), size: bytes.length, mtime: '' }] }], p, true);
+      const main = found.items.filter(i => !i.print);
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'question',
+        buttons: ['완성본으로 꽂기', '글을 뽑아 다시 엮기', '그만두기'],
+        defaultId: 0, cancelId: 2, noLink: true,
+        message: '이미 짜인 한국어 책자 같아요',
+        detail: `「${found.title}」을(를) 완성본으로 꽂으면 PDF 를 뜯지 않고 지금 모양 그대로 책장에 꽂아요.`
+          + (main.length > 1 || found.items.length > main.length ? ` 같은 폴더의 ${main.map(i => i.label).join('·')}${found.items.length > main.length ? '과 인쇄소용' : ''}을 한 권으로 묶어요.` : '')
+          + ' NAS 에서 파일이 바뀌면 앱에서도 새 판으로 열려요.\n\n「글을 뽑아 다시 엮기」는 글만 뽑아 앱의 두 판으로 새로 엮어요. 디자인과 구성이 앱 틀로 바뀌어요.',
+      });
+      if (response === 2) return { ok: false, canceled: true };
+      if (response === 0) return { ok: true, finished: true, project: await makeFinished({ module, ref, single, ...found }) };
+    }
     // importFile 은 돌아오기 전에 원본 파일을 다 읽어 둔다 (NAS 에 올리는 것은 그 뒤에 읽어 둔 것으로)
     const project = await importFile(file, { from: { module, path: p } });
     return { ok: true, project };
@@ -237,6 +297,98 @@ ipcMain.handle('modules:makeBook', async (_e, { path: p, module }) => {
   } finally {
     fs.rm(dir, { recursive: true, force: true }, () => {});
   }
+});
+
+// ── 완성본: 열 때마다 NAS 목록과 맞추고, PDF 는 NAS 에서 받아 앱 창에 띄운다 ─────────────
+ipcMain.handle('finished:sync', async (_e, { id }) => {
+  needLogin();
+  const project = await shelf.load(id);
+  if (!project.finished) return { project };
+  let list;
+  try { list = await moduleList(); } catch (e) { return { project, stale: true, error: e.message }; }
+  const { ref, single } = project.finished;
+  const { items } = F.finishedItems(list.modules, ref, single);
+  if (list.stale) return { project, stale: true };
+  if (!items.length) return { project, missing: true }; // NAS 에서 다 사라졌으면 지난 목록을 그대로 둔다
+  if (!F.itemsChanged(project.finished.items, items)) return { project };
+  const what = F.describeChange(project.finished.items, items);
+  const saved = await shelf.update(id, (p) => {
+    // 다른 팀원이 먼저 맞췄거나(충돌 뒤 다시 하기) 같은 맞춤이 두 번 걸려도 한 번만 적는다
+    if (!p.finished || !F.itemsChanged(p.finished.items, items)) return false;
+    p.finished = { ...p.finished, items, checkedAt: new Date().toISOString() };
+    p.log.push({ at: new Date().toISOString(), text: `NAS 에서 바뀐 판으로 맞춤 · ${what}` });
+  });
+  return { project: saved, changed: true, what };
+});
+const pdfCacheDir = () => path.join(userDir(), 'finished-cache');
+const pdfKey = (p) => crypto.createHash('sha1').update(String(p)).digest('hex').slice(0, 16);
+/**
+ * NAS 에서 PDF 를 받아 이 컴퓨터에 둔다 (finished-cache/<경로 해시>/<받은 시각>/<원래 파일 이름>, 창 제목·저장 이름이 원래 이름으로 보이게).
+ * 받지 못하면 지난번에 받은 것 { file, stale }
+ */
+async function fetchFinishedPdf(p) {
+  const root = path.join(pdfCacheDir(), pdfKey(p));
+  fs.mkdirSync(root, { recursive: true });
+  const name = moduleFileName(p).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'book.pdf';
+  const stamps = () => fs.readdirSync(root).filter(n => /^\d+$/.test(n)).sort();
+  try {
+    const bytes = await api.downloadModuleFile(p);
+    // 책장 목록은 팀원 누구나 고칠 수 있는 서버 자료라, 정말 PDF 인 것만 둔다 (아니면 PDF 창 대신 다른 프로그램이 열 수 있다).
+    // PDF 머리(%PDF-)는 앞 1KB 안 어디든 올 수 있다
+    if (!Buffer.from(bytes.subarray ? bytes.subarray(0, 1024) : bytes.slice(0, 1024)).toString('latin1').includes('%PDF-')) throw Object.assign(new Error('PDF 파일이 아니에요.'), { notPdf: true });
+    // 열려 있는 창이 쥐고 있을 수 있어 덮어쓰지 않고 새 폴더에 둔다 (지난 것은 지워 본다)
+    const stamp = String(Date.now());
+    fs.mkdirSync(path.join(root, stamp));
+    const file = path.join(root, stamp, name);
+    fs.writeFileSync(file, bytes);
+    for (const n of stamps()) if (n !== stamp) fs.rm(path.join(root, n), { recursive: true, force: true }, () => {});
+    return { file, stale: false };
+  } catch (e) {
+    if (e.notPdf) throw e;
+    const last = stamps().pop();
+    const file = last && fs.readdirSync(path.join(root, last)).map(n => path.join(root, last, n))[0];
+    if (!file) throw e;
+    return { file, stale: true };
+  }
+}
+/** 띄운 PDF 창들 (큰 창을 닫으면 같이 닫는다 — 안 그러면 맥에서 큰 창이 다시 안 뜨고, 윈도우에서는 앱이 꺼지지 않는다) */
+const pdfWindows = new Set();
+/** PDF 를 앱 창에 띄운다 (Chromium PDF 보기: 확대·인쇄·저장). 띄우지 못하면 컴퓨터의 PDF 프로그램으로 */
+function showPdf(file, title) {
+  const target = pathToFileURL(file).href;
+  const w = new BrowserWindow({
+    width: 1000, height: 1040, title, backgroundColor: '#525659', autoHideMenuBar: true,
+    webPreferences: { plugins: true, sandbox: true, contextIsolation: true, nodeIntegration: false },
+  });
+  pdfWindows.add(w);
+  // 다 뜨기 전에 창을 닫거나 앱을 끄면 불러오기가 실패로 끝나는데, 그때는 PDF 프로그램을 열지 않는다
+  let done = false;
+  w.on('close', () => { done = true; });
+  const fallback = () => { if (done) return; done = true; if (!w.isDestroyed()) w.close(); shell.openPath(file); };
+  // PDF 보기를 쓸 수 없는 환경이면 Chromium 이 파일을 내려받으려 한다 → 막고 PDF 프로그램으로 연다
+  const wc = w.webContents;
+  const ses = wc.session;
+  // (다 뜬 뒤 PDF 보기의 「저장」 단추로 내려받는 것은 그대로 둔다)
+  let shown = false;
+  wc.once('did-finish-load', () => { shown = true; });
+  const onDownload = (ev, _item, from) => { if (from === wc && !shown) { ev.preventDefault(); fallback(); } };
+  ses.on('will-download', onDownload);
+  // 닫힌 창의 webContents 는 건드리면 안 되므로 미리 잡아 둔 session 에서 뗀다
+  w.on('closed', () => { pdfWindows.delete(w); ses.removeListener('will-download', onDownload); });
+  w.on('page-title-updated', (e) => e.preventDefault());
+  wc.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  wc.on('will-navigate', (e, url) => { if (url !== target) e.preventDefault(); });
+  w.loadURL(target).catch(fallback);
+}
+ipcMain.handle('finished:open', async (_e, { id, path: p }) => {
+  needLogin();
+  const project = await shelf.current(id);
+  const item = project.finished && project.finished.items.find(i => i.path === p);
+  if (!item || !F.isPdf(p)) return { ok: false, error: '이 책자에 없는 파일이에요.' };
+  let got;
+  try { got = await fetchFinishedPdf(p); } catch (e) { return { ok: false, error: `NAS 에서 받지 못했어요: ${e.message}` }; }
+  showPdf(got.file, `${project.titleKo || project.title} · ${item.label}${item.print ? ' (인쇄소용)' : ''}`);
+  return { ok: true, stale: got.stale };
 });
 
 // NAS 에 둔 원본·책자 PDF 를 받아 내려받기 폴더에 저장하고 보여 준다
@@ -835,18 +987,40 @@ ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
   if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
   const dir = r.filePaths[0];
   const files = [];
+  const failed = []; // 한 권이 안 돼도(NAS 가 안 닿는 등) 나머지는 만든다
   for (const id of ids) {
-    const project = await shelf.load(id);
-    const base = String((project.booklet && project.booklet.title) || project.titleKo || project.title).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'booklet';
-    let file = path.join(dir, `${base}.pdf`);
-    for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `${base} (${i}).pdf`);
-    fs.writeFileSync(file, await renderPdf(project));
-    await shelf.update(id, (p) => { p.log.push({ at: new Date().toISOString(), text: `책자 PDF 만듦 · ${path.basename(file)}` }); });
-    shareSoon(id, file);
-    files.push(file);
+    let title = id;
+    try {
+      const project = await shelf.load(id);
+      title = project.titleKo || project.title || id;
+      const base = String((project.booklet && project.booklet.title) || project.titleKo || project.title).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'booklet';
+      // 완성본은 NAS 의 판 PDF 를 그대로 받아 둔다 (인쇄소용은 빼고)
+      if (project.stage === 'finished' && project.finished) {
+        for (const item of project.finished.items.filter(i => !i.print && F.isPdf(i.path))) {
+          const bytes = await api.downloadModuleFile(item.path);
+          const name = `${base} ${item.label}`.replace(/[\\/:*?"<>|]+/g, ' ').trim();
+          let out = path.join(dir, `${name}.pdf`);
+          for (let i = 2; fs.existsSync(out); i++) out = path.join(dir, `${name} (${i}).pdf`);
+          fs.writeFileSync(out, bytes);
+          files.push(out);
+        }
+        continue;
+      }
+      const pdf = await renderPdf(project);
+      let file = path.join(dir, `${base}.pdf`);
+      for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `${base} (${i}).pdf`);
+      fs.writeFileSync(file, pdf);
+      files.push(file);
+      // 적어 두기는 덤이다 (끊겨 있거나 다른 컴퓨터와 겹쳐도 PDF 는 이미 저장됐다)
+      await shelf.update(id, (p) => { p.log.push({ at: new Date().toISOString(), text: `책자 PDF 만듦 · ${path.basename(file)}` }); }).catch(() => {});
+      shareSoon(id, file);
+    } catch (e) {
+      failed.push({ id, title, error: e.message });
+    }
   }
+  if (!files.length) return { ok: false, error: failed.length ? `만들지 못했어요: ${failed[0].error}` : '만든 책자가 없어요.', failed };
   shell.openPath(dir);
-  return { ok: true, files };
+  return { ok: true, files, failed };
 });
 ipcMain.handle('booklet:preview', async (_e, id) => { needLogin(); return bookletHtml(await shelf.current(id)); });
 
@@ -1004,6 +1178,6 @@ app.whenReady().then(async () => {
       if (r.mode === 'auto') { quitting = true; setTimeout(() => app.quit(), 800); }
     }, 3000);
   }
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+  app.on('activate', () => { if (!win || win.isDestroyed()) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

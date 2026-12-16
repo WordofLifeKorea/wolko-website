@@ -91,43 +91,137 @@ function parseText(raw) {
 /**
  * PDF — 줄을 y 좌표로 모으고, 줄 사이가 벌어지면 문단을 나눈다. 본문보다 큰 글자는 제목으로 본다.
  * 그림만 있는 PDF(스캔본)는 글자가 없어 빈 목록이 된다 → 화면에서 안내.
+ * 디자인 프로그램이나 Chrome 으로 짠 책자 PDF 도 읽을 수 있게:
+ *  - 띄어쓰기를 \u0001 같은 제어 문자로 담은 PDF 가 있다 → 띄어쓰기로 바꾼다
+ *  - 두 단(왼쪽·오른쪽 칸)이 같은 높이에 있으면 줄마다 섞이지 않게 왼쪽 칸을 다 읽고 오른쪽 칸을 읽는다
+ *  - 쪽마다 위·아래에 되풀이되는 머리글·꼬리글(책 이름, 단원 이름)은 버린다
  */
-async function parsePdf(file) {
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  const data = new Uint8Array(fs.readFileSync(file));
-  const doc = await pdfjs.getDocument({ data, isEvalSupported: false, useSystemFonts: true }).promise;
+/** 글 조각의 제어 문자·안 보이는 글자 → 띄어쓰기 (없애야 할 것은 없앤다) */
+const cleanPdfText = (s) => String(s || '').replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, '').replace(/[\u0000-\u001f\u007f\u00a0]/g, ' ');
+
+/** 한 줄(같은 높이의 조각들)을 칸으로 나눈다 — 글자 크기의 1.6배 넘게 벌어지면 다른 칸 */
+function rowCells(parts, rowSize) {
+  const cells = [];
+  let cur = null;
+  for (const x of parts) {
+    const size = x.size || rowSize || 10;
+    const gap = cur ? x.x - cur.right : 0;
+    if (!cur || gap > size * 1.6) {
+      cur = { x: x.x, right: x.x + x.w, text: x.s, size };
+      cells.push(cur);
+      continue;
+    }
+    // 조각 사이가 실제로 벌어졌을 때만 띄어 쓴다(글자마다 조각이 나뉜 PDF 대비)
+    cur.text += (gap > size * 0.18 && !/\s$/.test(cur.text) && !/^\s/.test(x.s) ? ' ' : '') + x.s;
+    cur.right = Math.max(cur.right, x.x + x.w);
+    cur.size = Math.max(cur.size, size);
+  }
+  for (const c of cells) c.text = c.text.replace(/\s+/g, ' ').trim();
+  return cells.filter(c => c.text);
+}
+
+/**
+ * 한 쪽의 줄들(위에서 아래로, 줄마다 cells)을 읽는 순서대로 편 줄로 만든다.
+ * 넓은 두 칸이 같은 경계에서 세 줄 넘게 이어지면 두 단으로 보고, 그 범위는 왼쪽 칸을 먼저, 오른쪽 칸을 나중에 읽는다.
+ * (「외울 말씀 | 말씀하시되…」처럼 좁은 이름 칸과 내용 칸은 두 단이 아니라 한 줄로 둔다)
+ */
+function pageLines(rows, page) {
+  const all = rows.flatMap(r => r.cells);
   const lines = [];
-  for (let p = 1; p <= doc.numPages; p++) {
-    const page = await doc.getPage(p);
-    const tc = await page.getTextContent();
+  const line = (r, cells, extra) => {
+    const text = cells.map(c => c.text).join(' ').trim();
+    if (text && !/^\d{1,3}$/.test(text)) lines.push({ page, y: r.y, size: Math.max(...cells.map(c => c.size)), text, ...extra });
+  };
+  if (!all.length) return lines;
+  const left = Math.min(...all.map(c => c.x));
+  const width = Math.max(...all.map(c => c.right)) - left || 1;
+  const wide = (c) => c.right - c.x >= width * 0.28;
+  // 두 단의 경계 x 후보: 넓은 칸 두 개로 된 줄의 두 번째 칸 시작
+  const splits = [];
+  for (const r of rows) if (r.cells.length === 2 && wide(r.cells[0]) && wide(r.cells[1])) splits.push(r.cells[1].x);
+  let split = null;
+  for (const x of splits) {
+    const n = splits.filter(o => Math.abs(o - x) <= 8).length;
+    if (n >= 3 && (!split || n > split.n)) split = { x, n };
+  }
+  if (!split) { for (const r of rows) line(r, r.cells); return lines; }
+  const X = split.x - 8;
+  const twoCol = (r) => r.cells.length === 2 && Math.abs(r.cells[1].x - split.x) <= 8 && r.cells[0].right <= X + 8;
+  const oneSide = (r) => r.cells.every(c => c.right <= X + 8) || r.cells.every(c => c.x >= X);
+  // 두 단 범위: 경계가 맞는 줄들 사이 (한쪽 칸에만 글이 있는 줄도 포함), 처음과 끝은 경계가 맞는 줄
+  const idx = rows.map((r, i) => (twoCol(r) ? i : -1)).filter(i => i >= 0);
+  let a = idx[0], b = idx[idx.length - 1];
+  for (let i = a; i <= b; i++) if (!twoCol(rows[i]) && !oneSide(rows[i])) { b = i - 1; break; }
+  // 경계가 맞는 줄 바로 위·아래로 한쪽 칸에만 있는 줄이 이어지면 (짧은 칸이 먼저 끝나거나 늦게 시작) 넓힌다
+  const near = (i, j) => Math.abs(rows[i].y - rows[j].y) <= (rows[i].size || 10) * 2.4;
+  while (a > 0 && oneSide(rows[a - 1]) && near(a - 1, a) && rows[a - 1].cells.every(c => c.x >= X)) a--;
+  while (b < rows.length - 1 && oneSide(rows[b + 1]) && near(b, b + 1)) b++;
+  for (let i = 0; i < a; i++) line(rows[i], rows[i].cells);
+  const col = rows.slice(a, b + 1);
+  col.forEach(r => line(r, r.cells.filter(c => c.right <= X + 8)));
+  let first = true;
+  for (const r of col) {
+    const cells = r.cells.filter(c => c.right > X + 8);
+    if (!cells.length) continue;
+    line(r, cells, first ? { colStart: true } : {});
+    first = false;
+  }
+  for (let i = b + 1; i < rows.length; i++) line(rows[i], rows[i].cells);
+  return lines;
+}
+
+/**
+ * 쪽마다 위·아래 끝에 되풀이되는 짧은 줄(책 이름, 단원 이름, 쪽 번호 붙은 머리글)을 뺀다.
+ * 쪽 위아래 12% 안에 있고, 본문보다 크지 않고, 같은 글(쪽 번호는 빼고)이 세 쪽 넘게, 다섯 쪽에 한 번꼴 넘게 나오면 머리글로 본다
+ * (과마다 쪽 위에 오는 「1 열기」 같은 큰 제목은 남긴다)
+ */
+function dropRunningLines(lines, heights) {
+  const pages = Object.keys(heights).length;
+  const sizes = lines.map(l => l.size).sort((a, b) => a - b);
+  const body = sizes[Math.floor(sizes.length / 2)] || 10;
+  // 숫자(쪽 번호·단원 번호)는 빼고 견준다. 다만 「Day 3」「Session 2」「3과」처럼 숫자 말고 한 낱말뿐인 줄은
+  // 쪽마다 바뀌는 차례 이름일 수 있어 숫자까지 같아야 같은 줄로 본다
+  const key = (l) => {
+    const t = l.text.replace(/\s+/g, ' ').trim();
+    const rest = t.replace(/\d+/g, ' ').replace(/[\s|·•\-–—.,:/()]+/g, ' ').trim();
+    // 「- 3 -」처럼 숫자뿐이거나 「Page 3」「3쪽」이면 쪽 번호
+    return !rest || rest.includes(' ') || /^(page|pg|p|쪽|페이지|면)$/i.test(rest) ? t.replace(/\d+/g, '#') : t;
+  };
+  const inEdge = (l) => { const h = heights[l.page] || 0; return h > 0 && l.text.length <= 60 && l.size <= body * 1.05 && (l.y > h * 0.88 || l.y < h * 0.12); };
+  const seen = new Map();
+  for (const l of lines) if (inEdge(l)) { const k = key(l); if (!seen.has(k)) seen.set(k, new Set()); seen.get(k).add(l.page); }
+  const drop = new Set([...seen].filter(([, ps]) => ps.size >= 3 && ps.size >= pages * 0.2).map(([k]) => k));
+  return drop.size ? lines.filter(l => !(inEdge(l) && drop.has(key(l)))) : lines;
+}
+
+/** 쪽마다 { height, items: getTextContent().items } → 편 줄 목록 */
+function pdfLines(pages) {
+  let lines = [];
+  const heights = {};
+  pages.forEach(({ height, items }, i) => {
+    const p = i + 1;
+    heights[p] = height || 0;
     const rows = new Map();
-    for (const it of tc.items) {
-      if (!it.str || !it.str.trim()) continue;
+    for (const it of items) {
+      const s = cleanPdfText(it.str);
+      if (!s.trim()) continue;
       const y = Math.round(it.transform[5]);
       const size = Math.round(Math.hypot(it.transform[2], it.transform[3]) * 10) / 10;
-      const key = [...rows.keys()].find(k => Math.abs(k - y) <= 2) ?? y;
-      const r = rows.get(key) || { y: key, parts: [], size: 0 };
-      r.parts.push({ x: it.transform[4], w: it.width || 0, s: it.str, size });
+      const k = [...rows.keys()].find(k => Math.abs(k - y) <= 2) ?? y;
+      const r = rows.get(k) || { y: k, parts: [], size: 0 };
+      r.parts.push({ x: it.transform[4], w: it.width || 0, s, size });
       r.size = Math.max(r.size, size);
-      rows.set(key, r);
+      rows.set(k, r);
     }
     const sorted = [...rows.values()].sort((a, b) => b.y - a.y);
-    for (const r of sorted) {
-      // 조각 사이가 실제로 벌어졌을 때만 띄어 쓴다(글자마다 조각이 나뉜 PDF 대비)
-      const parts = r.parts.sort((a, b) => a.x - b.x);
-      let text = '';
-      parts.forEach((x, i) => {
-        const prev = parts[i - 1];
-        const gap = prev ? x.x - (prev.x + prev.w) : 0;
-        text += (prev && gap > (x.size || r.size) * 0.18 && !/\s$/.test(text) && !/^\s/.test(x.s) ? ' ' : '') + x.s;
-      });
-      text = text.replace(/\s+/g, ' ').trim();
-      // 쪽 번호만 있는 줄은 버린다
-      if (/^\d{1,3}$/.test(text)) continue;
-      lines.push({ page: p, y: r.y, size: r.size, text });
-    }
-  }
-  if (!lines.length) return { blocks: [], images: 0, scanned: true };
+    for (const r of sorted) r.cells = rowCells(r.parts.sort((a, b) => a.x - b.x), r.size);
+    lines = lines.concat(pageLines(sorted.filter(r => r.cells.length), p));
+  });
+  return dropRunningLines(lines, heights);
+}
+
+/** 편 줄 → 문단 블록 */
+function pdfBlocks(lines) {
   const sizes = lines.map(l => l.size).sort((a, b) => a - b);
   const body = sizes[Math.floor(sizes.length / 2)] || 10;
   const blocks = [];
@@ -138,7 +232,7 @@ async function parsePdf(file) {
     const isHeading = l.size >= body * 1.25 && l.text.length < 120;
     const bullet = /^([•●▪◦\-–]|\d+[.)])\s+/.test(l.text);
     const gap = prev && prev.page === l.page ? prev.y - l.y : Infinity;
-    const newPara = !cur || isHeading || cur.tag.startsWith('h') || bullet || gap > l.size * 1.9 || (prev && prev.page !== l.page && /[.!?"”]$/.test(prev.text));
+    const newPara = !cur || l.colStart || isHeading || cur.tag.startsWith('h') || bullet || gap > l.size * 1.9 || gap < 0 || (prev && prev.page !== l.page && /[.!?"”]$/.test(prev.text));
     if (newPara) {
       if (cur) blocks.push(cur);
       cur = isHeading
@@ -149,7 +243,23 @@ async function parsePdf(file) {
     }
   }
   if (cur) blocks.push(cur);
-  return { blocks, images: 0 };
+  return blocks;
+}
+
+async function parsePdf(file) {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const data = new Uint8Array(fs.readFileSync(file));
+  const doc = await pdfjs.getDocument({ data, isEvalSupported: false, useSystemFonts: true }).promise;
+  const pages = [];
+  for (let p = 1; p <= doc.numPages; p++) {
+    const page = await doc.getPage(p);
+    const tc = await page.getTextContent();
+    const [, y0, , y1] = page.view || [0, 0, 0, 0];
+    pages.push({ height: y1 - y0, items: tc.items });
+  }
+  const lines = pdfLines(pages);
+  if (!lines.length) return { blocks: [], images: 0, scanned: true };
+  return { blocks: pdfBlocks(lines), images: 0 };
 }
 
 async function parseFile(file) {
@@ -160,4 +270,4 @@ async function parseFile(file) {
   throw new Error('Word(.docx), PDF, 텍스트(.txt, .md) 파일만 올릴 수 있어요.');
 }
 
-module.exports = { parseFile, parseText, htmlToBlocks };
+module.exports = { parseFile, parseText, htmlToBlocks, pdfLines, pdfBlocks, cleanPdfText };
