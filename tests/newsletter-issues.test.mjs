@@ -282,7 +282,8 @@ test('포탈 내 페이지: 파일 고르기는 PDF · Word 를 받고 지난 �
   assert.match(src, /\/api\/newsletter\/convert/);
   assert.match(src, /histTitle/);
   const team = readFileSync(new URL('../src/pages/team/[slug].astro', import.meta.url), 'utf8');
-  assert.match(team, /id="tnlSection" hidden/);
+  // 소개 페이지에는 따로 '지난 뉴스레터' 칸을 두지 않는다(사용자 요청 2026-12-16) — 지난 호는 '최근 사역보고' 창 안에서 본다
+  assert.doesNotMatch(team, /tnlSection|tnl-item/);
 });
 
 test('변환하는 사이에 지운 호는 되살아나지 않고, 버튼도 그 호를 가리키지 않는다', async () => {
@@ -604,17 +605,17 @@ test('소개 페이지: 예전 PDF 단추는 웹뷰 주소 확인을 기다렸�
   assert.ok(page.indexOf('window.__wolkoNewsletter = fetch') < page.indexOf('var pending = window.__wolkoNewsletter'), '확인 요청이 PDF 창 스크립트보다 먼저 시작된다');
 });
 
-test('소개 페이지: 최근 뉴스레터 단추 · 지난 뉴스레터 카드는 웹뷰를 뉴스레터 창(모달) 안에 연다', async () => {
+test('소개 페이지: 최근 사역보고 · 최근 뉴스레터 단추는 웹뷰를 뉴스레터 창(모달) 안에 연다', async () => {
   const page = readFileSync(new URL('../src/pages/team/[slug].astro', import.meta.url), 'utf8');
   assert.match(page, /window\.wolkoNewsletterModal = \{ canOpen: canOpen, open: open, close: close, plainClick: plainClick \};/);
   assert.match(page, /u\.searchParams\.set\('embed', '1'\)/);
   assert.match(page, /u\.searchParams\.delete\('lang'\);/, '창 안의 웹뷰가 사이트 언어를 바꾸지 않는다');
   assert.match(page, /lastFocus !== document\.body/);
+  assert.match(page, /a\.innerHTML = old \? old\.innerHTML : /, "'최근 사역보고' 단추는 이름 그대로 웹뷰 창을 연다");
   assert.match(page, /role', 'dialog'\); box\.setAttribute\('aria-modal', 'true'\)/);
   assert.match(page, /data-wl-close/, '뒤로가기로 닫을 때 쓸 닫기 단추');
-  assert.match(page, /e\.target\.closest\('a\.tnl-item, a\.tnl-all'\)/);
   assert.match(page, /if \(!m \|\| !m\.plainClick\(e\) \|\| !m\.canOpen\(d\.url\)\) return;/);
-  assert.ok(page.indexOf('window.wolkoNewsletterModal =') < page.indexOf("e.target.closest('a.tnl-item, a.tnl-all')"), '창 스크립트가 먼저 정의된다');
+  assert.ok(page.indexOf('window.wolkoNewsletterModal =') < page.indexOf('var m = window.wolkoNewsletterModal'), '창 스크립트가 먼저 정의된다');
   // canOpen: 이 사이트의 뉴스레터 웹뷰 · 목록만 (밖 링크 · 원본 파일은 아님)
   const src = page.match(/function canOpen\(url\) \{[\s\S]*?\n  \}/)[0];
   const canOpen = new Function('location', src + '; return canOpen;')({ href: 'https://wolko.org/team/chae/', origin: 'https://wolko.org' });
