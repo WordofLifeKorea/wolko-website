@@ -11,7 +11,7 @@ const PAGE = readFileSync(new URL('../src/pages/portal/devotion/index.astro', im
 function load(lang = 'ko') {
   const a = JS.indexOf('function esc(v)'), b = JS.indexOf('/* 광고 · 기도제목 칸 끝 */');
   assert.ok(a >= 0 && b > a);
-  return new Function('lang', JS.slice(a, b) + '\nreturn { rich: rich, richNotes: richNotes };')(lang);
+  return new Function('lang', JS.slice(a, b) + '\nreturn { rich: rich, richNotes: richNotes, devBody: devBody };')(lang);
 }
 
 test('광고 · 기도제목은 소제목마다 칸, 기도 소제목은 is-prayer, 일정 날짜는 굵게', () => {
@@ -49,8 +49,8 @@ test('한/영: 다른 언어 상자 · 자동 번역 표시 · 번역 중 · 첫
 });
 
 test('불러오는 버전 · 디자인 규칙 · 칸 제목 글꼴', () => {
-  assert.match(PAGE, /devotion-page\.css\?v=17/);
-  assert.match(PAGE, /devotion-page\.js\?v=19/);
+  assert.match(PAGE, /devotion-page\.css\?v=18/);
+  assert.match(PAGE, /devotion-page\.js\?v=20/);
   assert.doesNotMatch(CSS, /border-left\s*:/);
   assert.doesNotMatch(CSS, /inset/);
   assert.match(CSS, /@container/);
@@ -200,4 +200,91 @@ test('「전체」는 달마다 두 열 — 왼쪽 디보션, 오른쪽 광고 �
   assert.match(JS, /document\.querySelector\('\.dv-item\[data-key="' \+ safeDate \+ '\|' \+ k \+ '"\]'\)/);
   const cols = CSS.slice(CSS.indexOf('「전체」 두 열'));
   assert.doesNotMatch(cols, /border-left|inset/);
+});
+
+test('올린 디보션의 「01 제목 (구절) — 설명」 줄은 예전 기록처럼 번호 칸으로, 「정리:」는 맺음 칸으로', () => {
+  const html = load().devBody('01 기쁘게 여기는 것은 선택 (약 1:2) — 감정이 아니라 선택임.\n02 시련은 반드시 옴 (벧전 4:12, 4:10) — 놀랄 일이 아님.\n  이어지는 줄\n03 지혜를 구하라 — 후히 주심.\n정리: 인내로 통과하면 기쁨이 됨.');
+  assert.equal((html.match(/<li>/g) || []).length, 3);
+  assert.match(html, /<span class="dv-num">01<\/span><div><p class="dv-ptitle">기쁘게 여기는 것은 선택<\/p><p class="dv-refs">약 1:2<\/p><p class="dv-ptext">감정이 아니라 선택임.<\/p>/);
+  assert.match(html, /<p class="dv-refs">벧전 4:12 · 4:10<\/p><p class="dv-ptext">놀랄 일이 아님. 이어지는 줄<\/p>/);
+  assert.match(html, /<p class="dv-ptitle">지혜를 구하라<\/p><p class="dv-ptext">후히 주심.<\/p>/, '구절 없는 요점');
+  assert.match(html, /<p class="dv-closing">인내로 통과하면 기쁨이 됨.<\/p>$/);
+  assert.match(load().devBody('- 01 첫째 — 가\n- 02 둘째 — 나'), /dv-points/, '「- 」로 시작해도');
+});
+
+test('번호 요점이 아닌 디보션 본문은 예전처럼 목록', () => {
+  assert.doesNotMatch(load().devBody('- 첫 요점\n- 둘째 요점'), /dv-points/);
+  assert.doesNotMatch(load().devBody('01 하나뿐인 요점'), /dv-points/);
+  assert.equal(load().devBody('- 12/9 이야기'), load().rich('- 12/9 이야기'));
+});
+
+test('「## 01 제목」 소제목 꼴 — 다음 줄 구절은 구절 칸, 그다음은 설명', () => {
+  const html = load().devBody('## 01 기쁘게 여기는 것은 선택\n야고보서 1:2\n"여기라"는 선택임.\n\n## 02 시련은 반드시 온다\n벧전 4:12 · 벧전 4:10\n놀랄 일이 아님 — 이별, 이사 등.\n\n## 03 인내\n(약 1:3–4, 히 12:2)\n자라게 하려는 것.\n\n## 04 행하라\n듣기만 하면 속임.\n\n정리: 기쁨이 됨.');
+  assert.equal((html.match(/<li>/g) || []).length, 4);
+  assert.match(html, /<p class="dv-ptitle">기쁘게 여기는 것은 선택<\/p><p class="dv-refs">야고보서 1:2<\/p><p class="dv-ptext">&quot;여기라&quot;는 선택임.<\/p>/);
+  assert.match(html, /<p class="dv-refs">벧전 4:12 · 벧전 4:10<\/p><p class="dv-ptext">놀랄 일이 아님 — 이별, 이사 등.<\/p>/);
+  assert.match(html, /<p class="dv-refs">약 1:3–4 · 히 12:2<\/p>/);
+  assert.match(html, /<p class="dv-ptitle">행하라<\/p><p class="dv-ptext">듣기만 하면 속임.<\/p>/, '구절 줄이 없으면 바로 설명');
+  assert.match(html, /<p class="dv-closing">기쁨이 됨.<\/p>$/);
+});
+
+test('번호 요점 경계 — 영어 책 이름 숫자 · 요점 뒤 소제목/목록/문단 · 들여 쓴 번호 목록 · 영어 꼴', () => {
+  const d = load().devBody, r = load().rich;
+  const books = 'Verses:\n1 Corinthians 13:4 love is patient\n2 Corinthians 5:17 new creation';
+  assert.equal(d(books), r(books), '「1 Corinthians」 는 요점 번호가 아니다');
+  const tail = d('01 A — x\n02 B — y\n\n## 적용\n- 오늘 할 것\n\n마무리 문단 https://wolko.org');
+  assert.match(tail, /<p class="dv-ptext">y<\/p><\/div><\/li><\/ol>/, '요점 뒤 내용은 마지막 요점에 붙지 않는다');
+  assert.match(tail, /<h5 class="dv-sub">적용<\/h5>/);
+  assert.match(tail, /<a [^>]*href="https:\/\/wolko\.org"/);
+  const nested = '- 첫째 요점\n  1. 세부 하나\n  2. 세부 둘\n- 둘째 요점\n- 셋째 요점';
+  assert.equal(d(nested), r(nested), '들여 쓴 번호 목록은 예전 목록 그대로');
+  const en = d('01 Joy is a choice (Jas 1:2) - not a feeling.\n02 Trials will come (1 Pet 4:12, 4:10) - not a surprise.\nIn summary: choose joy.');
+  assert.match(en, /<p class="dv-ptitle">Joy is a choice<\/p><p class="dv-refs">Jas 1:2<\/p><p class="dv-ptext">not a feeling.<\/p>/);
+  assert.match(en, /<p class="dv-refs">1 Pet 4:12 · 4:10<\/p>/);
+  assert.match(en, /<p class="dv-closing">choose joy.<\/p>$/);
+  assert.match(d('01 <img src=x onerror=alert(1)> — a\n02 b — <b>c</b>'), /&lt;img src=x onerror=alert[\s\S]*&lt;b&gt;c&lt;\/b&gt;/, '이스케이프');
+  assert.match(d('01 A — 링크 https://wolko.org 참고\n02 B — y'), /<p class="dv-ptext">링크 <a /, '요점 설명 안 링크');
+});
+
+test('「## 01」 꼴 — 요점 안 여러 문단, 「## 정리」 맺음, 구절 줄 변형, 영어 책 이름 소제목', () => {
+  const d = load().devBody, r = load().rich;
+  const multi = d('## 01 A\n## 02 B\n약 1:3\n첫 문단.\n\n둘째 문단.\n\n## 03 C\n설명 셋\n\n정리: 끝');
+  assert.equal((multi.match(/<li>/g) || []).length, 3, '요점 안 빈 줄은 요점을 끝내지 않는다');
+  assert.match(multi, /<p class="dv-ptext">첫 문단.<\/p><p class="dv-ptext">둘째 문단.<\/p>/);
+  assert.match(multi, /<p class="dv-closing">끝<\/p>$/);
+  const head = d('## 01 선택\n약 1:2\n설명\n## 02 시련\n벧전 4:12\n설명 둘\n## 정리\n기쁨이 됨.');
+  assert.match(head, /<p class="dv-ptext">설명 둘<\/p><\/div><\/li><\/ol><p class="dv-closing">기쁨이 됨.<\/p>$/);
+  const peter = '## 1 Peter 5:7\n염려를 맡기라\n## 2 Peter 1:3\n경건';
+  assert.equal(d(peter), r(peter), '「## 1 Peter」 는 요점이 아니다');
+  const refs = s => (/<p class="dv-refs">([^<]*)<\/p>/.exec(d('01 A\n' + s + '\n설명\n02 B — y')) || [])[1];
+  assert.equal(refs('요한1서 1:9'), '요한1서 1:9');
+  assert.equal(refs('약 1:2, 5'), '약 1:2 · 5');
+  assert.equal(refs('Song of Songs 2:1'), 'Song of Songs 2:1');
+  assert.equal(refs('약 1:2—4'), '약 1:2—4');
+  assert.equal(refs('10:30'), undefined, '책 이름 없는 숫자만은 구절이 아니다');
+  const tail = d('01 A — x\n02 B — y\n추가 줄\n\n마무리 문단');
+  assert.match(tail, /<p class="dv-ptext">y 추가 줄<\/p><\/div><\/li><\/ol><p/, '마지막 요점 뒤 빈 줄 다음 문단은 요점 밖');
+});
+
+test('맺음 앞뒤 순서 · 요점 사이 「결론:」 · 요점 안 목록 · 빈 「## 정리」 · 영어 문장 구절 오인', () => {
+  const d = load().devBody;
+  const order = d('## 01 A\nx\n## 02 B\n첫 문단.\n\n둘째 문단.\n\n정리: 끝');
+  assert.ok(order.indexOf('둘째 문단.') < order.indexOf('dv-closing'), '맺음 앞 글은 맺음 칸 위에');
+  const apply = d('01 A — x\n02 B — y\n\n## 적용\n- 할 것\n\n정리: 끝');
+  assert.ok(apply.indexOf('적용') < apply.indexOf('dv-closing'));
+  const between = d('01 A — x\n02 B — y\n결론: 시련은 온다\n03 C — z');
+  assert.equal((between.match(/<li>/g) || []).length, 3, '뒤에 다음 요점이 있으면 맺음이 아니다');
+  assert.doesNotMatch(between, /dv-closing/);
+  const lists = d('## 01 A\n- 가\n- 나\n## 02 B\n- 다\n- 라');
+  assert.equal((lists.match(/<div class="dv-pbody"><ul class="dv-ul">/g) || []).length, 2, '두 요점 모두 안에 목록');
+  const emptyClose = d('01 A — x\n02 B — y\n\n## 정리\n- 하나\n- 둘');
+  assert.match(emptyClose, /<h5 class="dv-sub">정리<\/h5>/, '맺음 글이 없으면 소제목을 남긴다');
+  assert.doesNotMatch(d('01 A\nRead John 3:16\n02 B — y'), /dv-refs/);
+  assert.match(d('01 A\n1 John 1:9\n02 B — y'), /<p class="dv-refs">1 John 1:9<\/p>/);
+});
+
+test('요점 안 소제목은 소제목으로, 요점 안 링크 · 목록 모양', () => {
+  assert.match(load().devBody('01 A\nx\n\n## 적용\n오늘 할 것\n02 B\ny'), /<div class="dv-pbody">[\s\S]*<h5 class="dv-sub">적용<\/h5>/);
+  assert.match(CSS, /\.dv-p a, \.dv-ptext a, \.dv-closing a, \.dv-pbody a \{/);
+  assert.match(CSS, /\.dv-pbody \.dv-ul \{ list-style: disc; \}/);
 });
