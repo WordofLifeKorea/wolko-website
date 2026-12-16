@@ -51,13 +51,13 @@ import PageHero from '../../components/PageHero.astro';
   .mt-count { font-size: 14px; font-weight: 600; color: var(--mt-muted); }
   .mt-list-head[hidden] { display: none; }
 
-  .mt-state { padding: 56px 24px; text-align: center; font-size: 15px; line-height: 1.7; color: var(--mt-muted); background: var(--mt-paper); border: 1px solid var(--mt-cream-line); border-radius: var(--ws-radius-sm, 8px); }
-  .mt-groups { display: grid; gap: 20px; }
+  .mt-state { padding: 56px 0; text-align: center; font-size: 15px; line-height: 1.7; color: var(--mt-muted); border-top: 1px solid var(--mt-navy); border-bottom: 1px solid var(--mt-cream-line); }
+  .mt-groups { display: grid; border-top: 1px solid var(--mt-navy); }   /* 상자 없이: 위 굵은 줄 + 교재 사이 옅은 줄 */
   .mt-groups:empty { display: none; }
 
-  /* 교재 한 권 — 왼쪽 표지(3:4), 오른쪽 제목과 파일 */
-  .mt-group { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 36px; padding: 28px; background: #fff; border: 1px solid var(--mt-cream-line); border-radius: 12px; box-shadow: 0 1px 2px rgba(60,45,20,.04), 0 8px 24px rgba(60,45,20,.05); }
-  .mt-cover { position: relative; width: 200px; aspect-ratio: 3 / 4; border-radius: 6px; overflow: hidden; background: var(--mt-cream); box-shadow: 0 1px 2px rgba(11,36,48,.12), 0 10px 24px rgba(11,36,48,.14); }
+  /* 교재 한 권 — 왼쪽 표지(3:4), 오른쪽 제목과 파일. 카드 상자 없이 줄과 여백으로 나눈다 */
+  .mt-group { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 48px; padding: 40px 0; border-bottom: 1px solid var(--mt-cream-line); }
+  .mt-cover { position: relative; width: 200px; aspect-ratio: 3 / 4; border-radius: 4px; overflow: hidden; background: var(--mt-cream); box-shadow: 0 1px 2px rgba(11,36,48,.10), 0 6px 16px rgba(11,36,48,.10); }
   .mt-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
   /* 대표 그림이 없을 때: 제목만 얹은 차분한 표지 */
   .mt-cover--blank { display: flex; align-items: flex-start; padding: 18px; box-sizing: border-box; background: linear-gradient(160deg, #0b3a4b, #004f68); color: #fff; }
@@ -66,9 +66,8 @@ import PageHero from '../../components/PageHero.astro';
   .mt-info { min-width: 0; display: flex; flex-direction: column; }
   .mt-kicker { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: .06em; color: var(--mt-deep); }
   .mt-title { margin: 0; font-family: var(--ff-serif); font-size: clamp(24px, 2.6vw, 30px); font-weight: 700; line-height: 1.25; letter-spacing: -.03em; color: var(--mt-navy); overflow-wrap: anywhere; }
-  .mt-files { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 10px; }
-  .mt-file { display: flex; align-items: center; gap: 16px; padding: 16px 16px 16px 18px; background: var(--mt-paper); border: 1px solid var(--mt-cream-line); border-radius: var(--ws-radius-sm, 8px); transition: border-color .2s, background-color .2s; }
-  .mt-file:hover { border-color: #d8ccb4; background: #fffaf1; }
+  .mt-files { list-style: none; margin: 24px 0 0; padding: 0; border-top: 1px solid var(--mt-cream-line); }
+  .mt-file { display: flex; align-items: center; gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--mt-cream-line); }
   .mt-file-info { flex: 1; min-width: 0; }
   .mt-file-name { display: block; font-size: 16px; font-weight: 600; line-height: 1.5; color: var(--mt-ink); overflow-wrap: anywhere; }
   .mt-file-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; font-size: 13.5px; color: var(--mt-muted); }
@@ -90,8 +89,8 @@ import PageHero from '../../components/PageHero.astro';
 
   /* 아래 안내 — 사용 범위 · 이름 표시 · 문의 */
   .mt-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  .mt-guide { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 48px 0 0; }
-  .mt-guide-item { padding: 20px 22px; background: var(--mt-paper); border: 1px solid var(--mt-cream-line); border-radius: var(--ws-radius-sm, 8px); }
+  .mt-guide { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 40px; margin: 64px 0 0; }
+  .mt-guide-item { padding: 20px 0 0; border-top: 1px solid var(--mt-cream-line); }
   .mt-guide-item h3 { margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--mt-navy); }
   .mt-guide-item p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--mt-body); }
   .mt-guide-item a { color: var(--mt-deep); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
@@ -144,9 +143,9 @@ import PageHero from '../../components/PageHero.astro';
   .mt-done a { color: var(--mt-deep); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
   @media (max-width: 860px) {
-    .mt-group { grid-template-columns: 156px minmax(0, 1fr); gap: 24px; padding: 22px; }
+    .mt-group { grid-template-columns: 156px minmax(0, 1fr); gap: 32px; padding: 32px 0; }
     .mt-cover { width: 156px; }
-    .mt-guide { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .mt-guide { grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 48px; }
   }
   @media (max-width: 640px) {
     .mt { padding: 28px 0 72px; }
@@ -156,7 +155,7 @@ import PageHero from '../../components/PageHero.astro';
     .mt-step + .mt-step { padding-left: 0; border-left: 0; border-top: 1px solid var(--mt-cream-line); }
     .mt-step::before { grid-row: span 2; margin: 2px 0 0; }
     /* 휴대폰: 표지와 제목을 나란히, 파일은 아래로 넓게 */
-    .mt-group { grid-template-columns: 104px minmax(0, 1fr); gap: 16px; padding: 16px; border-radius: 10px; }
+    .mt-group { grid-template-columns: 104px minmax(0, 1fr); gap: 16px 18px; padding: 24px 0; }
     .mt-cover { width: 104px; border-radius: 4px; }
     .mt-cover--blank { padding: 10px; }
     .mt-cover--blank span { font-size: 14px; -webkit-line-clamp: 6; }
@@ -166,7 +165,7 @@ import PageHero from '../../components/PageHero.astro';
     .mt-files, .mt-stamp-note { grid-column: 1 / -1; }
     .mt-files { margin-top: 4px; }
     .mt-stamp-note { margin-top: 2px; }
-    .mt-file { flex-wrap: wrap; padding: 14px; }
+    .mt-file { flex-wrap: wrap; padding: 16px 0; }
     .mt-file .mt-btn { width: 100%; height: 48px; min-height: 48px !important; }
     .mt-card-head { padding: 18px 60px 12px 18px; }
     .mt-body { padding: 16px 18px 20px; }
