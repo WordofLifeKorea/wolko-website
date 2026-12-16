@@ -162,7 +162,7 @@
         if (last && (SUB_RE.test(raw) || (blank && p.body.length))) { stop = true; mid.push(raw); return; }
         var refs = !p.refs && !p.body.length ? refsLine(line) : '';
         if (refs) { p.refs = refs; return; }
-        p.body.push(SUB_RE.test(raw) ? SUB_RE.exec(raw)[1] : raw);
+        p.body.push(raw);
         blank = false;
       });
       while (p.body.length && !p.body[p.body.length - 1].trim()) p.body.pop();
@@ -180,8 +180,8 @@
     function txt(v) { return glue(linkify(esc(v))); }
     function pbody(body) {
       if (!body.length) return '';
-      // 목록 줄이 있으면 rich() 로(목록 · 문단 그대로), 아니면 빈 줄마다 설명 문단
-      if (body.some(function (l) { return /^\s*[-*•·●○◦▪‣⁃–]\s/.test(l); })) return '<div class="dv-pbody">' + rich(body.join('\n')) + '</div>';
+      // 목록 · 소제목 줄이 있으면 rich() 로(목록 · 소제목 · 문단 그대로), 아니면 빈 줄마다 설명 문단
+      if (body.some(function (l) { return /^\s*[-*•·●○◦▪‣⁃–]\s/.test(l) || SUB_RE.test(l); })) return '<div class="dv-pbody">' + rich(body.join('\n')) + '</div>';
       return body.join('\n').split(/\n\s*\n/).map(function (x) { return '<p class="dv-ptext">' + txt(x.split('\n').map(function (l) { return l.trim(); }).join(' ')) + '</p>'; }).join('');
     }
     function block(arr) { return arr.join('').trim() ? rich(arr.join('\n')) : ''; }

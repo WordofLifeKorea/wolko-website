@@ -282,3 +282,9 @@ test('맺음 앞뒤 순서 · 요점 사이 「결론:」 · 요점 안 목록 �
   assert.doesNotMatch(d('01 A\nRead John 3:16\n02 B — y'), /dv-refs/);
   assert.match(d('01 A\n1 John 1:9\n02 B — y'), /<p class="dv-refs">1 John 1:9<\/p>/);
 });
+
+test('요점 안 소제목은 소제목으로, 요점 안 링크 · 목록 모양', () => {
+  assert.match(load().devBody('01 A\nx\n\n## 적용\n오늘 할 것\n02 B\ny'), /<div class="dv-pbody">[\s\S]*<h5 class="dv-sub">적용<\/h5>/);
+  assert.match(CSS, /\.dv-p a, \.dv-ptext a, \.dv-closing a, \.dv-pbody a \{/);
+  assert.match(CSS, /\.dv-pbody \.dv-ul \{ list-style: disc; \}/);
+});
