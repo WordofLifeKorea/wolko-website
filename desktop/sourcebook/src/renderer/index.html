@@ -113,11 +113,12 @@
       <h2 class="col-h" id="edHead">코어 트레이닝판</h2>
       <p id="edStatus" class="ed-status"></p>
       <div class="ed-btns"><button id="edBuild" class="btn sm primary">엮기</button><button id="edPdf" class="btn sm">이 판 PDF 만들기</button></div>
+      <div id="edFiles" class="ed-files" hidden></div>
       <ol id="edUnits" class="ed-units"></ol>
       <details class="ed-replan">
         <summary>다시 나누기</summary>
         <p id="edReplanNote" class="muted small">세션·과를 처음부터 다시 나누고 새로 엮어요. 지금 엮은 내용과 고친 글은 사라져요.</p>
-        <input id="edHint" placeholder="예: 6과로 나눠 주세요">
+        <input id="edHint" aria-label="나누기 지시" placeholder="예: 6과로 나눠 주세요">
         <button id="edReplan" class="btn sm">다시 나누고 엮기</button>
       </details>
       <div id="edNotes" class="ed-notes"></div>

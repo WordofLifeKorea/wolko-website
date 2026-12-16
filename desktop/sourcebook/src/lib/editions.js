@@ -35,10 +35,11 @@ function translatedBlocks(project) {
   }
   return out;
 }
+/** 번역이 끝났는지는 책장·진행 숫자와 같게 상태로만 본다 (일부러 비운 문단이 엮기를 막지 않게, 빈 문단은 translatedBlocks 가 뺀다) */
 function isFullyTranslated(project) {
   let total = 0;
-  for (const s of project.sections || []) for (const b of s.blocks || []) { total++; if (!str(b.ko).trim() || b.status === 'pending' || b.status === 'failed') return false; }
-  return total > 0;
+  for (const s of project.sections || []) for (const b of s.blocks || []) { total++; if (b.status === 'pending' || b.status === 'failed') return false; }
+  return total > 0 && translatedBlocks(project).length > 0;
 }
 
 /** 글 길이 합이 limit 를 넘으면 문단마다 같은 길이로 줄인다 (나누기는 흐름만 보면 되므로) */
@@ -109,7 +110,12 @@ function normalizeUnit(kind, b) {
     return {
       title: str(b.title), goal: str(b.goal), minutes: int(b.minutes), passage: scripture(b.passage),
       timeline: arr(b.timeline).map(t => ({ minutes: int(t && t.minutes), what: str(t && t.what) })),
-      parts: arr(b.parts).map(p => ({ kind: TRAINING_PARTS.includes(p && p.kind) ? p.kind : 'say', text: str(p && p.text), ref: str(p && p.ref), participant: str(p && p.participant) })),
+      parts: arr(b.parts).map(p => {
+        const k = TRAINING_PARTS.includes(p && p.kind) ? p.kind : 'say';
+        // 진행 안내 앞의 ▸ 는 책자가 붙이므로, 글에 들어온 표시는 뗀다
+        const text = k === 'cue' ? str(p && p.text).replace(/^\s*[▸▶►•·\-]\s*/, '') : str(p && p.text);
+        return { kind: k, text, ref: str(p && p.ref), participant: str(p && p.participant) };
+      }),
       notes: arr(b.notes).map(str),
     };
   }
@@ -135,6 +141,13 @@ function unitAt(project, kind, plannedAt, index) {
   if (!ed || ed.plannedAt !== plannedAt) return null;
   return ed.units[index] || null;
 }
+/** 본문 지문 (FNV-1a 32비트 + 길이) — 다시 쓴 뒤 그대로인지만 알면 된다 */
+function sig(v) {
+  const t = JSON.stringify(v) || '';
+  let h = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return `${t.length}:${h.toString(16)}`;
+}
 function pushHistory(u, entry) {
   u.history = arr(u.history);
   u.history.push(entry);
@@ -147,7 +160,8 @@ function applyUnit(project, kind, plannedAt, index, body, at = now()) {
   const u = unitAt(project, kind, plannedAt, index);
   if (!u) return false;
   const next = normalizeUnit(kind, body);
-  if (u.body) pushHistory(u, { at, path: '*', before: u.body, after: next, note: '다시 쓰기' });
+  // 다시 쓴 기록은 앞 본문만 통째로 두고, 뒤 본문은 지문만 (책 크기를 서버 한도 안에 두려고)
+  if (u.body) pushHistory(u, { at, path: '*', before: u.body, afterSig: sig(next), note: '다시 쓰기' });
   u.body = next;
   u.status = 'built';
   u.error = '';
@@ -200,7 +214,7 @@ function undoUnit(project, { kind, plannedAt, index }) {
   const h = u && arr(u.history)[u.history.length - 1];
   if (!h) return { none: true };
   if (h.path === '*') {
-    if (JSON.stringify(u.body) !== JSON.stringify(h.after)) return { refused: true };
+    if (h.afterSig ? sig(u.body) !== h.afterSig : JSON.stringify(u.body) !== JSON.stringify(h.after)) return { refused: true };
     u.body = h.before;
   } else {
     if (getPath(u.body, h.path) !== h.after) return { refused: true };

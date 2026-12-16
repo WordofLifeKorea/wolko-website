@@ -272,6 +272,8 @@ const running = new Map(); // projectId → AbortController
  * @returns {Promise<{ ok: true, release: () => void } | { ok: false, error }>}
  */
 async function claimRun(id, kind) {
+  // 이 책의 앞 자리 내놓기가 아직 서버에 가는 중이면 끝날 때까지 기다린다 (늦게 닿은 내놓기가 새 자리를 지우지 않게)
+  await Promise.all([...ending].filter(e => e.bookId === id));
   let r;
   try { r = await shelf.runLock(id, 'start', kind); }
   catch (e) { return { ok: false, error: e.message }; }
@@ -283,6 +285,7 @@ async function claimRun(id, kind) {
     release: () => {
       clearInterval(beat);
       const end = shelf.runLock(id, 'end', kind).catch(() => {});
+      end.bookId = id;
       ending.add(end);
       end.finally(() => ending.delete(end));
       return end;
@@ -546,9 +549,11 @@ function editionEditFn(payload, out, { replay = false } = {}) {
   return (p) => {
     const r = E.editPart(p, payload);
     Object.assign(out, r);
-    if (r.conflict && replay) {
-      // 끊긴 동안 쓴 글이 그사이 바뀐 자리면 덮지 않고, 쓴 글을 작업 기록에 남긴다
-      p.log.push({ at: new Date().toISOString(), text: `끊긴 동안 고친 ${E.LABEL[payload.kind] || ''} 글은 그사이 바뀌어 넣지 않았어요: ${String(payload.text || '').slice(0, 400)}` });
+    if ((r.conflict || r.missing) && replay) {
+      // 끊긴 동안 쓴 글이 그사이 바뀌었거나(다시 쓰기·다시 나누기로) 자리가 없어졌으면 덮지 않고, 쓴 글을 작업 기록에 남긴다
+      const why = r.missing ? '그사이 다시 엮어 그 자리가 없어져서' : '그사이 바뀌어';
+      if (!Array.isArray(p.log)) p.log = [];
+      p.log.push({ at: new Date().toISOString(), text: `끊긴 동안 고친 ${E.LABEL[payload.kind] || ''} 글은 ${why} 넣지 않았어요: ${String(payload.text || '').slice(0, 400)}` });
       return;
     }
     if (!r.ok || r.same) return false;

@@ -30,14 +30,18 @@ function palette(kind, theme) {
  * 글 한 토막: 빈칸은 정답(answers) 또는 빈칸으로, 줄바꿈은 <br>, **굵게** 는 굵게.
  * @param {'answer'|'blank'|'plain'} mode
  */
+// **굵게** 가 여러 줄에 걸치면 줄마다 따로 감싼다 (inline 의 굵게는 한 줄 안에서만 맞는다)
+const boldLines = (s) => String(s || '').replace(/\*\*([\s\S]+?)\*\*/g, (m, t) => t.includes('\n') ? t.split('\n').map(x => (x.trim() ? `**${x}**` : x)).join('\n') : m);
 function rich(text, mode) {
-  return splitBlanks(text).map(p => {
+  return splitBlanks(boldLines(text)).map(p => {
     if (!p.blank) return inline(p.text).replace(/\n/g, '<br>');
     if (mode === 'answer') return `<span class="ans">${inline(p.text)}</span>`;
     if (mode === 'blank') return `<span class="blank" style="--w:${Math.max(3.2, Math.min(14, p.text.length * 1.15 + 1.6)).toFixed(1)}em"></span>`;
     return inline(p.text);
   }).join('');
 }
+/** 책에 저장된 숫자는 누구나 고칠 수 있으니 찍기 전에 숫자로만 */
+const num = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(n, 999) : 0; };
 const lines = (n, cls = '') => `<div class="lines ${cls}">${'<span></span>'.repeat(n)}</div>`;
 
 function makeTools(editable, kind, ed) {
@@ -71,7 +75,7 @@ function cover({ kind, book, title, theme, meta }) {
 function toc({ kind, ed, project, meta }) {
   const items = ed.units.map((u, i) => {
     const t = stripBlanks((u.body && u.body.title) || u.plan.title);
-    if (kind === 'training') return `<li><span class="num">SESSION ${two(i + 1)}</span><span class="t">${inline(t)}</span><span class="m">${(u.body && u.body.minutes) || u.plan.minutes || ''}${(u.body && u.body.minutes) || u.plan.minutes ? '분' : ''}</span></li>`;
+    if (kind === 'training') { const m = num(u.body && u.body.minutes) || num(u.plan && u.plan.minutes); return `<li><span class="num">SESSION ${two(i + 1)}</span><span class="t">${inline(t)}</span><span class="m">${m ? `${m}분` : ''}</span></li>`; }
     const step = (u.body && u.body.step_label) || u.plan.step_label;
     return `<li><span class="num">${i + 1}과</span><span class="t">${inline(t)}${has(step) ? `<small>${inline(step)}</small>` : ''}</span></li>`;
   }).join('');
@@ -104,10 +108,10 @@ function trainingUnit(u, i, book, de) {
   const leader = book === 'leader';
   const mode = leader ? 'answer' : 'blank';
   const out = [];
-  out.push(`<header class="u-head"><span class="u-no">SESSION ${two(i + 1)}</span>${leader && b.minutes ? `<span class="u-min">${b.minutes}분</span>` : ''}<h2${de(i, 'title')}>${rich(b.title, 'plain')}</h2></header>`);
+  out.push(`<header class="u-head"><span class="u-no">SESSION ${two(i + 1)}</span>${leader && num(b.minutes) ? `<span class="u-min">${num(b.minutes)}분</span>` : ''}<h2${de(i, 'title')}>${rich(b.title, 'plain')}</h2></header>`);
   if (leader && has(b.goal)) out.push(`<div class="goalbox"><span class="lb">세션 목표</span><p${de(i, 'goal')}>${rich(b.goal, 'plain')}</p></div>`);
   if (leader && b.timeline.length) {
-    out.push(`<table class="timeline"><caption>진행</caption>${b.timeline.map((t, k) => `<tr><td class="tm">${t.minutes}분</td><td${de(i, `timeline.${k}.what`)}>${rich(t.what, 'plain')}</td></tr>`).join('')}</table>`);
+    out.push(`<table class="timeline"><caption>진행</caption>${b.timeline.map((t, k) => `<tr><td class="tm">${num(t.minutes)}분</td><td${de(i, `timeline.${k}.what`)}>${rich(t.what, 'plain')}</td></tr>`).join('')}</table>`);
   }
   out.push(scripture(b.passage, i, 'passage', de));
   b.parts.forEach((p, k) => {
@@ -130,7 +134,7 @@ function trainingUnit(u, i, book, de) {
 const STEPS = [['open', '열기'], ['word', '말씀'], ['share', '나누기'], ['challenge', '도전'], ['close', '마무리']];
 const DEFAULT_MIN = { open: 7, word: 15, share: 10, challenge: 8, close: 5 };
 const stepHead = (n, name, min) => `<h3 class="step-h"><span class="n">${two(n)}</span>${name}${min ? `<span class="m">${min}분</span>` : ''}</h3>`;
-const minOf = (b, k) => (b[k] && b[k].minutes) || DEFAULT_MIN[k];
+const minOf = (b, k) => num(b[k] && b[k].minutes) || DEFAULT_MIN[k];
 
 function lessonHead(b, i, de) {
   return `<header class="u-head"><span class="u-no">${i + 1}과</span>${has(b.step_label) ? `<span class="u-step"${de(i, 'step_label')}>${rich(b.step_label, 'plain')}</span>` : ''}<h2${de(i, 'title')}>${rich(b.title, 'plain')}</h2></header>`;
@@ -177,7 +181,7 @@ function studentUnit(u, i, de) {
   const row = `<tr><td></td>${DAYS.map(() => '<td></td>').join('')}</tr>`;
   const friends = `<table class="friends"><tr><th>친구 이름</th>${DAYS.map(d => `<th>${d}</th>`).join('')}</tr>${row.repeat(3)}</table>`;
   out.push(`<div class="step">${stepHead(4, '도전')}${has(b.challenge.student) ? `<p${de(i, 'challenge.student')}>${rich(b.challenge.student, 'blank')}</p>` : ''}${b.challenge.kind === 'friends' ? friends : lines(4)}</div>`);
-  out.push(`<div class="step">${stepHead(5, '마무리')}${has(b.close.commitment) ? `<div class="commit"${de(i, 'close.commitment')}>${rich(b.close.commitment, 'blank')}</div>` : ''}<div class="sign"><span>이름</span><i></i><span>날짜</span><i></i></div></div>`);
+  out.push(`<div class="step">${stepHead(5, '마무리')}<div class="closing">${has(b.close.commitment) ? `<div class="commit"${de(i, 'close.commitment')}>${rich(b.close.commitment, 'blank')}</div>` : ''}<div class="sign"><span>이름</span><i></i><span>날짜</span><i></i></div></div></div>`);
   return `<section class="unit" data-u="${i}">${out.join('\n')}</section>`;
 }
 

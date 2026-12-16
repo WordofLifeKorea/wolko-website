@@ -226,7 +226,7 @@ function renderPeople() {
   el.hidden = !bits.length;
   el.classList.toggle('warn', !!(m.offline || m.unsent));
   const files = Array.isArray(p.files) ? p.files : [];
-  // 두 판 PDF(이름에 「코어 트레이닝판」·「교회 공과판」)는 그 탭에서 받는다
+  // 두 판 PDF(이름에 「코어 트레이닝판」·「교회 공과판」)는 그 판 탭의 「NAS에 올린 이 판 PDF」에서 받는다
   const isEditionPdf = (f) => /코어 트레이닝판|교회 공과판/.test(String(f.name || ''));
   const latest = (kind) => files.filter(f => f.kind === kind && !(kind === 'pdf' && isEditionPdf(f))).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0];
   for (const [btn, kind] of [['#srcFileBtn', 'source'], ['#pdfFileBtn', 'pdf']]) {
@@ -1097,6 +1097,12 @@ function renderEdition({ preview = true } = {}) {
   $('#edPdf').disabled = !ed || !pr.built;
   $('#edReplan').disabled = mine || blocked;
   if (document.activeElement !== $('#edHint')) $('#edHint').value = (ed && ed.hint) || '';
+  // 팀이 NAS 에 올린 이 판 PDF (책마다 가장 최근 것)
+  const seenName = new Set();
+  const pdfs = (Array.isArray(p.files) ? p.files : []).filter(f => f.kind === 'pdf' && String(f.name || '').includes(ED_LABEL[kind]))
+    .sort((a, b) => String(b.at).localeCompare(String(a.at))).filter(f => !seenName.has(f.name) && seenName.add(f.name)).slice(0, 6);
+  $('#edFiles').hidden = !pdfs.length;
+  $('#edFiles').innerHTML = pdfs.length ? `<h3>NAS에 올린 이 판 PDF</h3>${pdfs.map(f => `<button type="button" class="btn ghost sm" data-key="${esc(f.key)}" title="${esc(`${f.name}${f.by && f.by.name ? ` · ${f.by.name}` : ''} · ${fmtTime(f.at)}`)}">${esc(String(f.name).replace(/\.pdf$/i, '').split(' - ').pop())} 받기</button>`).join('')}` : '';
   // 세션·과 목록
   $('#edUnits').innerHTML = ed ? ed.units.map((u, i) => {
     const now = mine && run.kind === kind && run.index === i;
@@ -1104,7 +1110,7 @@ function renderEdition({ preview = true } = {}) {
     const title = strip((u.body && u.body.title) || u.plan.title);
     const sub = kind === 'training' ? ((u.body && u.body.minutes) || u.plan.minutes ? `${(u.body && u.body.minutes) || u.plan.minutes}분` : '') : strip((u.body && u.body.step_label) || u.plan.step_label);
     const redo = (u.status !== 'planned') ? `<button type="button" class="btn ghost sm redo" ${mine || blocked ? 'disabled' : ''}>다시 쓰기</button>` : '';
-    return `<li data-u="${i}" class="${edv.sel && edv.sel.kind === kind && edv.sel.index === i ? 'on' : ''}" title="${esc(u.error || '')}"><span class="no">${kind === 'training' ? `S${i + 1}` : `${i + 1}과`}</span><span class="t">${esc(title)}</span><span class="st ${now ? 'now' : esc(u.status)}">${esc(label)}${sub ? ` · ${esc(sub)}` : ''}${redo}</span></li>`;
+    return `<li data-u="${i}" tabindex="0" class="${edv.sel && edv.sel.kind === kind && edv.sel.index === i ? 'on' : ''}" title="${esc(u.error || '')}"><span class="no">${kind === 'training' ? `S${i + 1}` : `${i + 1}과`}</span><span class="t">${esc(title)}</span><span class="st ${now ? 'now' : esc(u.status)}">${esc(label)}${sub ? ` · ${esc(sub)}` : ''}${redo}</span></li>`;
   }).join('') : '';
   // 확인할 것 (Claude 가 남긴 메모 — 책에는 찍히지 않는다)
   const notes = ed ? [...(ed.notes || []).map(n => [`${word} 나누기`, n]), ...ed.units.flatMap((u, i) => ((u.body && u.body.notes) || []).map(n => [kind === 'training' ? `세션 ${i + 1}` : `${i + 1}과`, n]))] : [];
@@ -1202,29 +1208,50 @@ function renderEdPart() {
   $('#edAsk').disabled = edv.asking;
   $('#edAsk').textContent = edv.asking ? 'Claude가 고치는 중…' : '고친 안 받기';
 }
-/** 고른 글을 저장한다. text 를 주면 그 글로(Claude 안 반영), base 는 그때 본 글 */
-async function saveEdPart(text = $('#edPartText').value, base) {
+/**
+ * 고른 글을 저장한다. text 를 주면 그 글로(Claude 안 반영), base 는 그 안을 만들 때 본 글 (없으면 저장할 때의 s.base).
+ * 저장은 한 줄로 차례차례 보낸다 — 앞 저장이 늦게 끝나도 다음 저장이 옛 기준으로 가서 「다른 곳에서 바뀜」으로 잘못 걸리지 않게.
+ * 고를 글(s)과 글은 부를 때 잡는다 (다른 글을 고르기 직전 flush 가 그 글을 저장하도록).
+ */
+let edSaveChain = Promise.resolve();
+function saveEdPart(text = $('#edPartText').value, base) {
   clearTimeout(edSaveTimer);
   const s = edv.sel;
-  if (!s || !state.current) return;
+  if (!s || !state.current) return Promise.resolve();
+  const gen = s.gen || 0;
+  const bookId = state.current.id;
+  const run = edSaveChain.then(() => saveEdPartNow(s, gen, bookId, text, base));
+  edSaveChain = run.catch(() => {});
+  return run;
+}
+async function saveEdPartNow(s, gen, bookId, text, base) {
+  // 앞 저장이 「다른 곳에서 바뀜」에 걸렸으면, 그 전에 줄 서 있던 저장은 보내지 않는다 (쓴 글은 옆 상자에 남아 있다)
+  if ((s.gen || 0) !== gen) return;
   const from = base === undefined ? s.base : base;
   if (text === from) return;
-  const bookId = state.current.id;
   const r = await sb.editions.edit({ id: bookId, kind: s.kind, plannedAt: s.plannedAt, index: s.index, path: s.path, text, base: from });
   const out = r.edit || {};
   delete r.edit;
   if (state.current && state.current.id === bookId) { state.current = r; renderProgress(); }
-  if (edv.sel !== s) return;
+  const here = edv.sel === s;
   if (out.conflict) {
+    s.gen = gen + 1;
     s.base = out.theirs;
-    if ($('#edPartText').value === text) $('#edPartText').value = out.theirs;
-    edv.proposal = { text, mine: true, why: '' };
-    toast('이 글이 그사이 다른 곳에서 바뀌어서, 쓰신 글은 넣지 않고 옆에 남겨 뒀어요.', 6000);
+    if (here) {
+      // 그사이 더 쓴 글이 있으면 그것을 남긴다
+      const typed = $('#edPartText').value;
+      const keep = typed !== text && typed !== from && typed !== out.theirs ? typed : text;
+      clearTimeout(edSaveTimer);
+      $('#edPartText').value = out.theirs;
+      edv.proposal = { text: keep, mine: true, why: '' };
+      toast('이 글이 그사이 다른 곳에서 바뀌어서, 쓰신 글은 넣지 않고 옆에 남겨 뒀어요.', 6000);
+    } else toast('고친 글이 그사이 다른 곳에서 바뀌어 넣지 못했어요. 그 자리를 다시 눌러 확인해 주세요.', 6000);
   } else if (out.missing) {
     toast('이 글을 찾지 못했어요. 그사이 다시 엮었을 수 있어요.', 5000);
-    edv.sel = null; edv.proposal = null;
+    if (here) { edv.sel = null; edv.proposal = null; }
   } else s.base = text;
-  if (isEdTab()) { renderEdition({ preview: false }); scheduleEdPreview(200); }
+  // 다른 글로 옮겨 간 뒤에도 미리보기는 새 글로 (남의 고침 받아오기는 이미 최신이라 다시 그리지 않는다)
+  if (isEdTab() && state.current && state.current.id === bookId) { renderEdition({ preview: false }); scheduleEdPreview(200); }
 }
 /** 아직 저장하지 않은 고침을 저장 (다른 글을 고르거나 창을 닫기 전) */
 async function flushEdPart() {
@@ -1274,11 +1301,18 @@ $('#edPropApply').addEventListener('click', async () => {
   const text = $('#edPropText').innerText.replace(/\n$/, '');
   edv.proposal = null;
   // 내 글: 지금 서버 글을 기준으로 바꾼다. Claude 안: 그 안을 만들 때 본 글이 그대로일 때만
-  await saveEdPart(text, pr.mine ? s.base : pr.base);
+  await saveEdPart(text, pr.mine ? undefined : pr.base);
   if (edv.sel === s && s.base === text) $('#edPartText').value = text;
   renderEdPart();
 });
 
+$('#edFiles').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-key]');
+  if (!btn || !state.current) return;
+  toast('NAS 에서 받는 중이에요…', 20000);
+  const r = await sb.files.download(state.current.id, btn.dataset.key);
+  toast(r.ok ? '내려받기 폴더에 저장했어요.' : r.error, 5000);
+});
 // 책 고르기 · 세션·과 목록
 $('#edBooks').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-book]');
@@ -1286,6 +1320,9 @@ $('#edBooks').addEventListener('click', (e) => {
   edv.book[edKind()] = btn.dataset.book;
   edv.scrollY = 0;
   renderEdition();
+});
+$('#edUnits').addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('li[data-u]')) { e.preventDefault(); e.target.click(); }
 });
 $('#edUnits').addEventListener('click', async (e) => {
   const li = e.target.closest('li[data-u]');
