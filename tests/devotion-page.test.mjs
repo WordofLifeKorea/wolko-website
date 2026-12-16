@@ -49,8 +49,8 @@ test('한/영: 다른 언어 상자 · 자동 번역 표시 · 번역 중 · 첫
 });
 
 test('불러오는 버전 · 디자인 규칙 · 칸 제목 글꼴', () => {
-  assert.match(PAGE, /devotion-page\.css\?v=16/);
-  assert.match(PAGE, /devotion-page\.js\?v=18/);
+  assert.match(PAGE, /devotion-page\.css\?v=17/);
+  assert.match(PAGE, /devotion-page\.js\?v=19/);
   assert.doesNotMatch(CSS, /border-left\s*:/);
   assert.doesNotMatch(CSS, /inset/);
   assert.match(CSS, /@container/);
@@ -99,7 +99,7 @@ test('넓은 PC 화면: 페이지 폭을 넓히고, 미팅 일정은 한 줄 전
 });
 
 test('날짜마다 디보션 · 광고 · 기도제목 · 미팅을 따로 펼치는 칸으로 둔다(한 칸에 이어 붙이지 않는다)', () => {
-  assert.match(JS, /function groupCards\(g, q, def\)/);
+  assert.match(JS, /function groupCards\(g, q, def, only\)/);
   assert.doesNotMatch(JS, /function groupCard\(/);
   assert.match(JS, /<div class="dv-day" data-date="/, '같은 날 칸들은 한 묶음');
   assert.match(JS, /<details class="dv-item is-' \+ kind \+ '" data-key="/, '칸마다 따로 펼친다');
@@ -125,6 +125,7 @@ function loadCards(list, { lang = 'ko', filter = 'all', openIds = {} } = {}) {
   const api = new Function('L0', 'F0', 'O0', 'D0', JS.slice(a, b) + `
     lang = L0; filter = F0; openIds = O0; data = { devotions: D0, total: D0.length };
     return {
+      only: function (kinds, q) { shown = {}; var def = defaultKey(); return groupsOf(data.devotions).map(function (g) { return groupCards(g, (q || '').toLowerCase(), def, kinds); }).join(''); },
       html: function (q) { shown = {}; var def = defaultKey(); return groupsOf(data.devotions).filter(function (g) { return kindsOf(g).length; }).map(function (g) { return groupCards(g, (q || '').toLowerCase(), def); }).join(''); },
       delText: function (parts) { return t('delConfirmAll', parts); }
     };`)(lang, filter, openIds, list);
@@ -172,4 +173,31 @@ test('삭제: 글 하나에 여러 종류가 함께 있으면 모두 지워진�
   assert.match(loadCards(SAMPLE).delText('디보션, 광고 · 기도제목'), /디보션, 광고 · 기도제목이 함께 들어 있어요\. 지우면 모두 지워져요/);
   assert.match(loadCards(SAMPLE, { lang: 'en' }).delText('Devotion, Announcements · Prayer'), /Deleting removes all of them/);
   assert.match(JS, /confirm\(parts\.length > 1 \? t\('delConfirmAll', parts\.join\(', '\)\) : t\('delConfirm'\)\)/);
+});
+
+test('「전체」는 달마다 두 열 — 왼쪽 디보션, 오른쪽 광고 · 기도제목 · 미팅(최신 날짜부터), 좁으면 디보션 먼저 쌓는다', () => {
+  const v = loadCards(SAMPLE);
+  const keys = h => [...h.matchAll(/data-key="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(keys(v.only(['devotion'])), ['2026-12-07|devotion', '2026-12-02|devotion']);
+  assert.deepEqual(keys(v.only(['notes', 'meeting'])), ['2026-12-07|notes', '2026-12-07|meeting', '2026-11-25|notes']);
+  // 그 열에 그릴 칸이 없는 날은 빈 묶음을 남기지 않는다
+  assert.doesNotMatch(v.only(['meeting']), /data-date="2026-12-02"/);
+  // 찾기: 다른 열 칸에 든 말로 이 열 칸이 열리지 않는다(그날 모든 칸을 보고 고른다)
+  const opened = (kinds, q) => [...v.only(kinds, q).matchAll(/data-key="(2026-12-07[^"]+)" open/g)].map(m => m[1]);
+  assert.deepEqual(opened(['devotion'], '요점'), ['2026-12-07|devotion']);
+  assert.deepEqual(opened(['notes', 'meeting'], '요점'), []);
+  assert.deepEqual(opened(['devotion'], '포스터'), []);
+  assert.deepEqual(opened(['notes', 'meeting'], '포스터'), ['2026-12-07|meeting']);
+  // 「전체」일 때만 두 열, 탭을 고르면 한 줄 목록
+  assert.match(JS, /if \(filter !== 'all'\) \{ html \+= mo\.groups\.map/);
+  assert.match(JS, /'<div class="dv-cols">' \+ col\('is-dev', t\('colDev'\), left\) \+ col\('is-other', t\('colOther'\), right\)/);
+  assert.match(JS, /colOther: '광고 · 기도제목 · 미팅'/);
+  assert.match(JS, /colOther: 'Announcements · Prayer · Meetings'/);
+  // 넓으면 나란히, 좁으면 위아래(디보션이 먼저 — 마크업 순서)
+  assert.match(CSS, /\.dv-list \{ container: dvlist \/ inline-size; \}/);
+  assert.match(CSS, /@container dvlist \(min-width: 760px\) \{\s*\.dv-cols \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/);
+  // 올린 뒤 이동: 두 열이면 같은 날 묶음이 둘이라 칸을 data-key 로 찾는다
+  assert.match(JS, /document\.querySelector\('\.dv-item\[data-key="' \+ safeDate \+ '\|' \+ k \+ '"\]'\)/);
+  const cols = CSS.slice(CSS.indexOf('「전체」 두 열'));
+  assert.doesNotMatch(cols, /border-left|inset/);
 });
