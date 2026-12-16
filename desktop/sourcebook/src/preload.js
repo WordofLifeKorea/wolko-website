@@ -21,10 +21,21 @@ contextBridge.exposeInMainWorld('sourcebook', {
     download: (p) => ipcRenderer.invoke('modules:download', { path: p }),
     makeBook: (p, module, moduleIsFile) => ipcRenderer.invoke('modules:makeBook', { path: p, module, moduleIsFile: !!moduleIsFile }),
   },
-  // 완성본 (다 짠 한국어 책자 PDF 를 그대로 꽂은 책): NAS 목록과 맞추기, PDF 띄우기
+  // 완성본 (다 짠 한국어 책자 PDF 를 그대로 꽂은 책): NAS 목록과 맞추기, PDF 를 앱 화면에 띄울 주소
   finished: {
     sync: (id) => ipcRenderer.invoke('finished:sync', { id }),
-    open: (id, p) => ipcRenderer.invoke('finished:open', { id, path: p }),
+    file: (id, p) => ipcRenderer.invoke('finished:file', { id, path: p }),
+  },
+  // 원고 고치기: 완성본을 만든 원고를 칸마다 고치고, 원래 틀 그대로 다시 짠다
+  manuscript: {
+    open: (id) => ipcRenderer.invoke('manuscript:open', { id }),
+    save: (id, index, at, value) => ipcRenderer.invoke('manuscript:save', { id, index, path: at, value }),
+    reset: (id) => ipcRenderer.invoke('manuscript:reset', { id }),
+    preview: (id, edition) => ipcRenderer.invoke('manuscript:preview', { id, edition }),
+    locate: (id, text, prefer) => ipcRenderer.invoke('manuscript:locate', { id, text, prefer }),
+    ask: (id, at, note) => ipcRenderer.invoke('manuscript:ask', { id, index: at.index, fi: at.fi, j: at.j, k: at.k, note }),
+    // 판 하나를 PDF 로 짜서 내려받기 폴더에 (bleed: 인쇄소용)
+    render: (id, edition, { bleed = false } = {}) => ipcRenderer.invoke('manuscript:render', { id, edition, bleed: !!bleed }),
   },
   auth: {
     status: () => ipcRenderer.invoke('auth:status'),

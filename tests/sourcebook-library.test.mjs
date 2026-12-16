@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createLibraryServer, scanLibrary, resolvePath, latestInstaller, resolveInstaller } from '../nas/sourcebook-library/server.mjs';
+import { createLibraryServer, scanLibrary, resolvePath, latestInstaller, resolveInstaller, resolveSourceDir, listSource, resolveSourceFile } from '../nas/sourcebook-library/server.mjs';
+import { onRequestGet as getSource } from '../functions/api/sourcebook/modules/source.js';
 import { onRequestGet as listModules } from '../functions/api/sourcebook/modules/index.js';
 import { onRequestGet as getModuleFile } from '../functions/api/sourcebook/modules/file.js';
-import { libraryConfig, cleanLibraryPath, cleanModules, cleanInstaller, cleanInstallerRequest } from '../functions/lib/sourcebookLibrary.js';
+import { libraryConfig, cleanLibraryPath, cleanModules, cleanInstaller, cleanInstallerRequest, cleanFolderPath, cleanSourceFile } from '../functions/lib/sourcebookLibrary.js';
 import { onRequestGet as latestUpdate } from '../functions/api/sourcebook/update/latest.js';
 import { onRequestGet as updateFile } from '../functions/api/sourcebook/update/file.js';
 import { createHubSessionToken } from '../functions/lib/hubAccounts.js';
@@ -275,4 +276,82 @@ test('installers: latest-mac.yml lists the zip and the dmg; the dmg hash is the 
   ].join('\r\n'));
   assert.deepEqual(await latestInstaller(root, 'mac'), { version: '0.1.8', name: 'wolko-publisher-0.1.8-mac-universal.dmg', size: 9, sha512: 'RE1H' });
   assert.equal(await latestInstaller(root, 'win'), null);
+});
+
+/** 다 짠 책자 폴더와 그 원고(source/) — 리소스 쪽 12과 공과책처럼 */
+function booklets() {
+  const root = mkdtempSync(join(tmpdir(), 'lib-src-'));
+  const mk = (rel, body = 'x') => { const p = join(root, ...rel.split('/')); mkdirSync(join(p, '..'), { recursive: true }); writeFileSync(p, body); };
+  const book = `Missing Piece/${nfd('12과 공과책')}`;
+  mk(`${book}/${nfd('12과 교사용')}.pdf`, '%PDF-1');
+  mk(`${book}/source/build.py`, 'print(1)');
+  mk(`${book}/source/content1.py`, 'L = []');
+  mk(`${book}/source/bib/43_20.html`, '<li>');
+  mk(`${book}/source/fonts/Pretendard-Bold.otf`, 'otf');
+  mk(`${book}/source/out/mh.html`, 'built');
+  mk(`${book}/source/__pycache__/core.pyc`, 'pyc');
+  mk(`${book}/source/.env`, 'SECRET=1');
+  mk(`${book}/source/notes.docx`, 'docx');
+  mk(`${book}/source/a/b/c/deep.py`, 'deep');
+  mk('Missing Piece/시안/source/readme.txt', 'no build');
+  mk('Missing Piece/시안/1과.pdf', '%PDF-1');
+  const outside = mkdtempSync(join(tmpdir(), 'outside-'));
+  writeFileSync(join(outside, 'secret.py'), 'secret');
+  symlinkSync(join(outside, 'secret.py'), join(root, ...book.split('/'), 'source', 'link.py'));
+  return { root, book: book.normalize('NFC') };
+}
+
+test('source: book folders with source/build.py are listed, their files served, the rest refused', async (t) => {
+  const { root, book } = booklets();
+  const [mp] = await scanLibrary(root);
+  assert.deepEqual(mp.sources, [book]);
+  assert.ok(mp.files.every(f => !f.path.includes('/source/')));
+  const dir = await resolveSourceDir(root, book);
+  assert.ok(dir);
+  assert.deepEqual((await listSource(dir)).map(f => f.path), ['bib/43_20.html', 'build.py', 'content1.py', 'fonts/Pretendard-Bold.otf']);
+  assert.equal(await resolveSourceDir(root, 'Missing Piece/시안'), null); // build.py 없음
+  assert.equal(await resolveSourceDir(root, '../x'), null);
+  assert.ok(await resolveSourceFile(root, book, 'bib/43_20.html'));
+  for (const bad of ['link.py', '.env', 'out/mh.html', '__pycache__/core.pyc', 'notes.docx', '../12과 교사용.pdf', 'a/b/c/deep.py', '/etc/passwd'])
+    assert.equal(await resolveSourceFile(root, book, bad), null, bad);
+
+  const srv = createLibraryServer({ directory: root, token: TOKEN }).listen(0);
+  t.after(() => srv.close());
+  const local = `http://127.0.0.1:${srv.address().port}`;
+  const auth = { headers: { Authorization: `Bearer ${TOKEN}` } };
+  const q = (p) => `${local}${p}`;
+  assert.equal((await fetch(q(`/source/list?path=${encodeURIComponent(book)}`))).status, 401);
+  const list = await (await fetch(q(`/source/list?path=${encodeURIComponent(book)}`), auth)).json();
+  assert.equal(list.files.length, 4);
+  const f = await fetch(q(`/source/file?path=${encodeURIComponent(book)}&file=${encodeURIComponent('content1.py')}`), auth);
+  assert.equal(f.status, 200);
+  assert.equal(await f.text(), 'L = []');
+  assert.equal((await fetch(q(`/source/file?path=${encodeURIComponent(book)}&file=link.py`), auth)).status, 404);
+});
+
+test('source API: login, clean paths, list and file passthrough', async (t) => {
+  assert.equal(cleanFolderPath('Missing Piece/12과 공과책'), 'Missing Piece/12과 공과책');
+  for (const bad of ['', '../x', 'a//b', '.hidden', 'a/_old', 'a\\b']) assert.equal(cleanFolderPath(bad), null, bad);
+  assert.equal(cleanSourceFile('fonts/Pretendard-Bold.otf'), 'fonts/Pretendard-Bold.otf');
+  for (const bad of ['x.exe', '../build.py', 'a/b/c/d.py', '.env', 'bib//x.html']) assert.equal(cleanSourceFile(bad), null, bad);
+
+  const { root, book } = booklets();
+  const srv = createLibraryServer({ directory: root, token: TOKEN }).listen(0);
+  t.after(() => srv.close());
+  const local = `http://127.0.0.1:${srv.address().port}`;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (url, opts) => realFetch(String(url).replace('https://library.example.org', local), opts);
+  t.after(() => { globalThis.fetch = realFetch; });
+  const { env, token } = await envWith(CONFIG);
+  const url = (p) => `/api/sourcebook/modules/source?path=${encodeURIComponent(book)}${p || ''}`;
+  assert.equal((await getSource({ env, request: get('bad', url()) })).status, 401);
+  const list = await (await getSource({ env, request: get(token, url()) })).json();
+  assert.deepEqual(list.files.map(f => f.path), ['bib/43_20.html', 'build.py', 'content1.py', 'fonts/Pretendard-Bold.otf']);
+  const one = await getSource({ env, request: get(token, url('&file=content1.py')) });
+  assert.equal(one.status, 200);
+  assert.equal(await one.text(), 'L = []');
+  assert.equal((await getSource({ env, request: get(token, url('&file=..%2Fx.py')) })).status, 400);
+  assert.equal((await getSource({ env, request: get(token, url('&file=none.py')) })).status, 404);
+  const mods = await (await listModules({ env, request: get(token, '/api/sourcebook/modules') })).json();
+  assert.deepEqual(mods.modules[0].sources, [book]);
 });

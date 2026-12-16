@@ -235,68 +235,421 @@ $('#modFiles').addEventListener('click', async (e) => {
   await refreshList();
 });
 
-// ── 완성본 (다 짠 한국어 책자 PDF 를 그대로 꽂은 책) ─────────────
-// 열 때마다 NAS 목록과 맞추고(NAS 에서 바꾼 판·더한 판이 그대로 보인다), 판마다 앱 창에 PDF 로 띄운다
-const fin = { id: null, project: null, syncing: false, note: '', opening: new Set() };
+// ── 완성본 (다 짠 한국어 책자를 그대로 꽂은 책) ─────────────
+// 편집 화면처럼 연다: 왼쪽 과·NAS 파일, 가운데 짠 책자, 오른쪽 누른 글의 원고 칸.
+// 원고(NAS 책 폴더의 source/)가 있으면 원래 틀 그대로 짜서 보여 주고, 글을 눌러 고치면 다시 짠다. 원고가 없으면 NAS PDF 를 가운데에 띄운다.
+const ED_NAMES = { t: '교사용', el: '초등용', mh: '중고등용' };
+const ED_ORDER = ['t', 'el', 'mh'];
+const fv = {
+  id: null, project: null, source: null, ms: null, // ms: { lessons:[{no,unit,title,fields}], editions, folder, edited }
+  ed: null, pdfPath: null, lesson: -1, sel: null, // sel: { index, fi, j, k }
+  timers: new Map(), pending: new Map(), drafts: new Map(), seq: 0, scrollY: 0, over: [], proposal: null, asking: false, note: '',
+};
+const edited = (p) => !!(p && p.manuscript && p.manuscript.lessons);
+const overText = (label, over) => (over && over.length ? `${label} ${over.join('·')}쪽에서 글이 쪽 밖으로 넘쳐요. 넘친 글은 잘려 보이니 줄여 주세요.` : '');
+const fvStatus = (t, warn = false) => { $('#fvStatus').textContent = t || ''; $('#fvStatus').classList.toggle('warn', !!warn); };
+
 async function openFinished(id) {
+  await settleEdits();
+  await fvFlush();
   const p = state.projects.find(x => x.id === id);
-  fin.id = id; fin.project = null; fin.note = ''; fin.syncing = true;
-  $('#finTitle').textContent = p ? (p.bookTitle || p.title) : '';
-  $('#finWhere').textContent = '';
-  $('#finFiles').innerHTML = '';
-  if (!$('#finishedDlg').open) $('#finishedDlg').showModal();
+  $('#fvFilesBox').open = true;
+  fv.drafts.clear();
+  Object.assign(fv, { id, project: null, source: null, ms: null, ed: null, pdfPath: null, lesson: -1, sel: null, over: [], proposal: null, asking: false, note: '', scrollY: 0 });
+  fv.seq++;
+  $('#fvTitle').textContent = p ? (p.titleKo || p.bookTitle || p.title) : '';
+  $('#fvWhere').textContent = '';
+  $('#fvFiles').innerHTML = '';
+  $('#fvLessons').innerHTML = '';
+  $('#fvLessonsBox').hidden = true;
+  $('#fvEds').innerHTML = '';
+  $('#fvPreview').srcdoc = '';
+  $('#fvPdfFrame').removeAttribute('src');
+  $('#fvPdfFrame').hidden = true; $('#fvPreview').hidden = false;
+  renderFvSide();
+  fvStatus('NAS 와 맞추는 중이에요…');
+  $('#library').hidden = true; $('#project').hidden = true; $('#finView').hidden = false;
   sb.projects.presence(id);
-  try { fin.project = await sb.projects.load(id); } catch (e) { fin.note = errText(e); }
-  if (fin.id !== id) return;
-  renderFinished();
+  const seq = fv.seq;
+  try { fv.project = await sb.projects.load(id); } catch (e) { fv.note = errText(e); }
+  if (seq !== fv.seq) return;
+  renderFvFiles();
   const r = await sb.finished.sync(id).catch(e => ({ error: errText(e) }));
-  if (fin.id !== id) return;
-  fin.syncing = false;
-  if (r.project) fin.project = r.project;
-  fin.note = r.changed ? `NAS 에서 바뀐 판으로 맞췄어요 (${r.what}).` : r.missing ? 'NAS 에서 이 책자의 파일을 찾지 못했어요. 지난번 목록을 보여 드려요.'
+  if (seq !== fv.seq) return;
+  if (r.project) fv.project = r.project;
+  fv.source = r.source || null;
+  fv.note = r.changed ? `NAS 에서 바뀐 판으로 맞췄어요 (${r.what}).` : r.missing ? 'NAS 에서 이 책자의 파일을 찾지 못했어요. 지난번 목록을 보여 드려요.'
     : (r.stale || r.error) ? 'NAS 에 닿지 못해 지난번 목록을 보여 드려요.' : '';
-  renderFinished();
-  if (r.changed) refreshList();
+  renderFvFiles();
+  if (fv.source || edited(fv.project)) {
+    fvStatus('NAS 에서 원고를 받아 여는 중이에요… (처음에는 글꼴까지 받느라 조금 걸려요)');
+    const m = await sb.manuscript.open(id).catch(e => ({ ok: false, error: errText(e) }));
+    if (seq !== fv.seq) return;
+    if (m.ok) {
+      fv.ms = { lessons: m.lessons, editions: ED_ORDER.filter(e => (m.editions || []).includes(e)), folder: m.folder, edited: m.edited, stale: m.stale };
+      if (m.project) fv.project = m.project;
+      fv.ed = fv.ms.editions[0] || null;
+      $('#fvFilesBox').open = false; // 원고로 짠 책이 가운데에 — 처음 PDF 들은 접어 둔다
+      renderFvLessons(); renderFvEds(); renderFvFiles(); renderFvSide();
+      await refreshFvPreview();
+      return;
+    }
+    fv.note = [fv.note, `원고를 열지 못해 NAS PDF 로 보여 드려요: ${m.error}`].filter(Boolean).join(' ');
+  }
+  // 원고가 없는 완성본: NAS PDF 를 가운데에
+  renderFvEds(); renderFvSide();
+  const first = fvPdfItems()[0];
+  if (first) showFvPdf(first.path); else fvStatus(fv.note);
 }
-function renderFinished() {
-  const p = fin.project;
-  if (!p) { $('#finNote').textContent = fin.note || (fin.syncing ? '불러오는 중이에요…' : ''); return; }
+const fvPdfItems = () => ((fv.project && fv.project.finished && fv.project.finished.items) || []).filter(i => !i.print);
+async function closeFinished() {
+  await fvFlush();
+  fv.seq++;
+  fv.id = null; fv.project = null; fv.ms = null; fv.sel = null;
+  sb.projects.presence(null);
+  $('#fvPreview').srcdoc = '';
+  $('#fvPdfFrame').removeAttribute('src');
+  $('#finView').hidden = true; $('#library').hidden = false;
+  refreshList();
+}
+$('#fvBack').addEventListener('click', closeFinished);
+
+function renderFvFiles() {
+  const p = fv.project;
+  if (!p) { $('#fvFilesNote').textContent = fv.note || '불러오는 중이에요…'; return; }
   const f = p.finished || { items: [] };
-  $('#finTitle').textContent = p.titleKo || p.title;
-  $('#finWhere').textContent = `NAS · Translations / ${f.ref || ''}`;
-  $('#finNote').textContent = fin.syncing ? 'NAS 와 맞추는 중이에요…'
-    : fin.note || '다 짠 책자를 그대로 꽂아 둔 완성본이에요. 「보기」를 누르면 NAS 에서 지금 판을 받아 띄워요.';
+  $('#fvTitle').textContent = p.titleKo || p.title;
+  $('#fvWhere').textContent = `NAS · Translations / ${f.ref || ''}${fv.ms ? ' · 원고 source' : ''}${edited(p) ? ' · 앱에서 고친 원고' : ''}`;
+  $('#fvFilesNote').textContent = [fv.note, fv.ms ? '처음 짜 둔 PDF 예요. 「보기」로 앱에서 고친 책자와 견줘 볼 수 있어요.' : '']
+    .filter(Boolean).join(' ');
+  $('#fvReset').hidden = !(fv.ms && edited(p));
+  $('#fvFilesSum').textContent = `NAS 완성본 PDF ${f.items.length}개`;
   const groups = [['', f.items.filter(i => !i.print)], ...[...new Set(f.items.filter(i => i.print).map(i => dirOfPath(i.path).split('/').pop()))]
     .map(name => [name, f.items.filter(i => i.print && dirOfPath(i.path).split('/').pop() === name)])];
-  $('#finFiles').innerHTML = groups.filter(([, list]) => list.length).map(([name, list]) => `<h3>${name ? esc(name) : '판'}</h3><ul>${list.map(i => `
-    <li data-path="${esc(i.path)}"><span class="mf-text"><span class="mf-name" title="${esc(i.name)}">${esc(i.label)}</span>
-      <span class="mf-meta">${esc(i.name)} · ${esc(fmtSize(i.size || 0))}${i.mtime ? ` · ${esc(fmtDay(i.mtime))} 고침` : ''}</span></span>
-      <button type="button" class="btn ghost sm" data-act="get" aria-label="${esc(i.label)} 받기">받기</button><button type="button" class="btn sm" data-act="view" aria-label="${esc(i.label)} 보기" aria-disabled="${fin.opening.has(i.path)}">보기</button></li>`).join('')}</ul>`).join('');
+  $('#fvFiles').innerHTML = groups.filter(([, list]) => list.length).map(([name, list]) => `${name ? `<h3>${esc(name)}</h3>` : ''}<ul>${list.map(i => `
+    <li data-path="${esc(i.path)}" class="${fv.pdfPath === i.path ? 'on' : ''}"><span class="mf-text"><span class="mf-name" title="${esc(i.name)}">${esc(i.label)}</span>
+      <span class="mf-meta">${esc(fmtSize(i.size || 0))}${i.mtime ? ` · ${esc(fmtDay(i.mtime))}` : ''}</span></span>
+      <button type="button" class="btn ghost sm" data-act="get" aria-label="${esc(i.label)} 받기">받기</button><button type="button" class="btn ghost sm" data-act="view" aria-label="${esc(i.label)} 보기">보기</button></li>`).join('')}</ul>`).join('');
 }
-$('#finFiles').addEventListener('click', async (e) => {
+$('#fvFiles').addEventListener('click', async (e) => {
   const btn = e.target.closest('button[data-act]');
-  if (!btn || btn.getAttribute('aria-disabled') === 'true' || !fin.project) return;
+  if (!btn || !fv.project) return;
   const p = btn.closest('li').dataset.path;
-  if (btn.dataset.act === 'get') {
-    toast('NAS에서 받는 중이에요…', 20000);
-    const r = await sb.modules.download(p).catch(err => ({ ok: false, error: errText(err) }));
-    toast(r.ok ? '내려받기 폴더에 저장했어요.' : r.error, 5000);
-    return;
-  }
-  fin.opening.add(p); renderFinished();
-  toast('NAS에서 받아 여는 중이에요…', 20000);
-  const r = await sb.finished.open(fin.project.id, p).catch(err => ({ ok: false, error: errText(err) }));
-  fin.opening.delete(p); renderFinished();
-  toast(r.ok ? (r.stale ? 'NAS 에 닿지 못해 지난번에 받은 판을 열었어요.' : '새 창에 띄웠어요.') : r.error, 5000);
+  if (btn.dataset.act === 'view') { showFvPdf(p); return; }
+  toast('NAS에서 받는 중이에요…', 20000);
+  const r = await sb.modules.download(p).catch(err => ({ ok: false, error: errText(err) }));
+  toast(r.ok ? '내려받기 폴더에 저장했어요.' : r.error, 5000);
 });
-$('#finClose').addEventListener('click', () => { $('#finishedDlg').close(); });
-$('#finishedDlg').addEventListener('close', () => { fin.id = null; fin.project = null; sb.projects.presence(null); });
-$('#finRemove').addEventListener('click', async () => {
-  const p = fin.project;
+/** NAS 의 PDF 하나를 가운데 칸에 */
+async function showFvPdf(p) {
+  const id = fv.id;
+  fv.pdfPath = p; fv.ed = null;
+  renderFvEds(); renderFvFiles();
+  fvStatus('NAS에서 받아 여는 중이에요…');
+  const r = await sb.finished.file(id, p).catch(err => ({ ok: false, error: errText(err) }));
+  if (fv.id !== id || fv.pdfPath !== p) return;
+  if (!r.ok) { fvStatus(r.error); return; }
+  $('#fvPreview').hidden = true; $('#fvPdfFrame').hidden = false;
+  $('#fvPdfFrame').src = r.url;
+  fvStatus(r.stale ? 'NAS 에 닿지 못해 지난번에 받은 판을 보여 드려요.' : (fv.ms ? 'NAS 에 있는 처음 PDF 예요. 고치려면 위에서 판을 고르세요.' : '다 짠 PDF 예요. 이 책은 NAS 에 원고(source)가 없어 PDF 로만 볼 수 있어요.'));
+}
+function renderFvEds() {
+  const pdfs = fv.ms ? [] : fvPdfItems();
+  $('#fvEds').innerHTML = fv.ms
+    ? fv.ms.editions.map(e => `<button type="button" data-ed="${e}" class="${fv.ed === e ? 'on' : ''}" aria-pressed="${fv.ed === e}">${ED_NAMES[e]}</button>`).join('')
+    : pdfs.map(i => `<button type="button" data-pdf="${esc(i.path)}" class="${fv.pdfPath === i.path ? 'on' : ''}" aria-pressed="${fv.pdfPath === i.path}">${esc(i.label)}</button>`).join('');
+  $('#fvPdf').hidden = $('#fvPrint').hidden = !(fv.ms && fv.ed);
+  if (fv.ms && fv.ed) $('#fvPdf').textContent = `${ED_NAMES[fv.ed]} PDF 받기`;
+}
+$('#fvEds').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.pdf) { showFvPdf(b.dataset.pdf); return; }
+  if (!b.dataset.ed || (fv.ed === b.dataset.ed && !$('#fvPreview').hidden)) return;
+  fv.ed = b.dataset.ed; fv.pdfPath = null; fv.scrollY = 0;
+  renderFvEds(); renderFvFiles();
+  await refreshFvPreview();
+});
+
+// 과 목록 · 원고 칸
+function renderFvLessons() {
+  const ls = fv.ms ? fv.ms.lessons : [];
+  $('#fvLessonsBox').hidden = !ls.length;
+  $('#fvLessons').innerHTML = ls.map((l, i) => `<li tabindex="0" data-i="${i}" class="${i === fv.lesson ? 'on' : ''}"><span class="no">${esc(String(l.no))}과</span><span class="t">${esc(l.title)}</span><span class="fv-unit">${esc(l.unit)}</span></li>`).join('');
+}
+$('#fvLessons').addEventListener('click', (e) => { const li = e.target.closest('li[data-i]'); if (li) pickFvLesson(Number(li.dataset.i), true); });
+$('#fvLessons').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-i]'); if (li) pickFvLesson(Number(li.dataset.i), true); } });
+async function pickFvLesson(i, scroll) {
+  await fvFlush();
+  fv.lesson = i; fv.sel = null; fv.proposal = null;
+  renderFvLessons(); renderFvSide();
+  if (scroll) scrollFvToLesson(i);
+}
+function msFieldHtml(f, fi) {
+  const area = (v, j) => `<textarea rows="2" data-fi="${fi}"${j != null ? ` data-j="${j}"` : ''}>${esc(v)}</textarea>`;
+  const line = (v, j) => `<input type="text" data-fi="${fi}"${j != null ? ` data-j="${j}"` : ''} value="${esc(v)}">`;
+  const refText = (r) => `${r[0]} ${r[1]}:${String(r[2]).replace(/-/g, '–')}`;
+  let body = '';
+  if (f.kind === 'text') body = area(f.value);
+  else if (f.kind === 'texts') body = f.value.map((v, j) => `<div class="ms-item"><span>${j + 1}</span>${area(v, j)}</div>`).join('');
+  else if (f.kind === 'pairs') body = f.value.map((v, j) => `<div class="ms-pair"><span>${j + 1}</span><textarea rows="1" data-fi="${fi}" data-j="${j}" data-k="0" aria-label="${esc((f.hint || [])[0] || '')}">${esc(v[0])}</textarea><textarea rows="1" data-fi="${fi}" data-j="${j}" data-k="1" aria-label="${esc((f.hint || [])[1] || '')}">${esc(v[1])}</textarea></div>`).join('');
+  else if (f.kind === 'ref') body = line(refText(f.value));
+  else if (f.kind === 'refs') body = f.value.map((v, j) => `<div class="ms-item"><span>${j + 1}</span>${line(refText(v), j)}</div>`).join('');
+  else return '';
+  return `<div class="ms-field" data-fi="${fi}"><span class="ms-label">${esc(f.label)}</span>${body}<span class="ms-err" hidden></span></div>`;
+}
+/** 오른쪽 칸: 고른 칸(위) + 그 과의 다른 칸 모두(접어 둠) */
+function renderFvSide() {
+  const l = fv.ms && fv.ms.lessons[fv.lesson];
+  const s = fv.sel;
+  const f = s && l && l.fields[s.fi];
+  $('#fvBox').hidden = !f;
+  $('#fvHint').hidden = !!f;
+  $('#fvHint').textContent = !fv.ms ? (fv.project ? '이 책은 NAS 에 원고(source)가 없어 고칠 수 없어요. PDF 로만 볼 수 있어요.' : '')
+    : (l ? `${l.no}과의 칸은 아래에 모두 있어요. 미리보기에서 글을 누르면 그 칸이 여기 열려요.` : '미리보기에서 고칠 글을 누르세요. 원고의 그 칸이 여기 열려요.');
+  if (f) {
+    $('#fvAt').textContent = `${l.no}과 · ${f.group} · ${f.label}${s.j != null && f.kind !== 'text' ? ` ${s.j + 1}번` : ''}`;
+    $('#fvField').innerHTML = msFieldHtml(f, s.fi);
+    const target = $('#fvField').querySelector(`[data-fi="${s.fi}"]${s.j != null ? `[data-j="${s.j}"]` : ''}${s.k != null ? `[data-k="${s.k}"]` : ''}`);
+    if (target) { target.classList.add('fv-target'); setTimeout(() => target.focus({ preventScroll: false }), 0); }
+    $('#fvAskBox').hidden = !['text', 'texts', 'pairs'].includes(f.kind);
+    renderFvAsk();
+  }
+  $('#fvAll').hidden = !l;
+  if (l) {
+    $('#fvAllSum').textContent = `${l.no}과 「${l.title}」의 칸 모두`;
+    let html = '', group = '';
+    l.fields.forEach((x, fi) => {
+      if (f && fi === s.fi) return;
+      const h = msFieldHtml(x, fi);
+      if (!h) return;
+      if (x.group !== group) { group = x.group; html += `<h3>${esc(group)}</h3>`; }
+      html += h;
+    });
+    $('#fvAllForm').innerHTML = html;
+    if (!f) $('#fvAll').open = true;
+  }
+}
+function renderFvAsk() {
+  const pr = fv.proposal;
+  $('#fvProposal').hidden = !pr;
+  if (pr) { $('#fvPropText').textContent = pr.text; $('#fvPropWhy').textContent = pr.why || ''; }
+  $('#fvAsk').disabled = fv.asking;
+  $('#fvAsk').textContent = fv.asking ? 'Claude가 고치는 중…' : '고친 안 받기';
+}
+/** 칸의 지금 값 (화면에서 모은다) */
+function fvValue(box, f) {
+  const els = [...box.querySelectorAll('textarea, input')];
+  if (f.kind === 'text' || f.kind === 'ref') return els[0].value;
+  if (f.kind === 'texts' || f.kind === 'refs') return els.map(e => e.value);
+  if (f.kind === 'pairs') return f.value.map((_, j) => [0, 1].map(k => els.find(e => e.dataset.j === String(j) && e.dataset.k === String(k)).value));
+  return f.value;
+}
+const fvBox = (index, fi) => (fv.lesson === index ? document.querySelector(`#finView .fv-form .ms-field[data-fi="${fi}"]`) : null);
+async function fvSave(index, fi) {
+  const key = `${index}:${fi}`;
+  fv.timers.delete(key);
+  const id = fv.id;
+  const l = fv.ms && fv.ms.lessons[index];
+  const f = l && l.fields[fi];
+  const box = fvBox(index, fi);
+  // 칸 화면이 이미 바뀌었으면(다른 과·글을 눌렀으면) 쓸 때 적어 둔 값으로 저장한다
+  const value = box ? fvValue(box, f) : fv.drafts.get(key);
+  fv.drafts.delete(key);
+  if (!f || value === undefined) return;
+  if (box) { box.classList.add('saving'); box.classList.remove('saved'); }
+  const job = sb.manuscript.save(id, index, f.path, value).catch(e => ({ ok: false, error: errText(e) }));
+  fv.pending.set(key, job);
+  const r = await job;
+  if (fv.pending.get(key) === job) fv.pending.delete(key);
+  if (fv.id !== id) return;
+  const now = fvBox(index, fi);
+  if (now) {
+    now.classList.remove('saving');
+    const err = now.querySelector('.ms-err');
+    err.hidden = r.ok; err.textContent = r.ok ? '' : r.error;
+    if (r.ok) now.classList.add('saved');
+  } else if (!r.ok) toast(`${l.no}과 ${f.label}: ${r.error}`, 8000); // 칸이 화면에 없으면 알림으로
+
+  if (r.ok) {
+    f.value = r.lesson ? f.path.reduce((o, k) => (o == null ? undefined : o[k]), r.lesson) : value;
+    if (f.path.length === 1 && f.path[0] === 'title') { l.title = f.value; renderFvLessons(); }
+    if (fv.project) fv.project.manuscript = fv.project.manuscript || { lessons: [] };
+    $('#fvReset').hidden = false;
+    scheduleFvPreview();
+  }
+}
+document.querySelector('#finView aside').addEventListener('input', (e) => {
+  const el = e.target;
+  if (!el.dataset || el.dataset.fi == null || !el.closest('.fv-form')) return;
+  const key = `${fv.lesson}:${el.dataset.fi}`;
+  clearTimeout(fv.timers.get(key));
+  const index = fv.lesson;
+  const f = fv.ms && fv.ms.lessons[index] && fv.ms.lessons[index].fields[Number(el.dataset.fi)];
+  if (f) fv.drafts.set(key, fvValue(el.closest('.ms-field'), f));
+  fv.timers.set(key, setTimeout(() => fvSave(index, Number(el.dataset.fi)), 700));
+});
+/** 기다리는 저장을 다 끝낸다 (과·책을 바꾸거나 PDF 를 짜기 전에) */
+async function fvFlush() {
+  for (const [key, t] of [...fv.timers]) { clearTimeout(t); const [i, fi] = key.split(':').map(Number); await fvSave(i, fi); }
+  await Promise.all([...fv.pending.values()]);
+}
+
+// Claude 에게 맡기기 (고른 줄 하나)
+$('#fvAsk').addEventListener('click', async () => {
+  const s = fv.sel;
+  const note = $('#fvAskNote').value.trim();
+  if (!s || !fv.id) return;
+  if (!note) { toast('어떻게 고칠지 메모를 써 주세요.'); $('#fvAskNote').focus(); return; }
+  await fvFlush();
+  fv.asking = true; fv.proposal = null; renderFvAsk();
+  const r = await sb.manuscript.ask(fv.id, s, note).catch(e => ({ ok: false, error: errText(e) }));
+  fv.asking = false;
+  renderFvAsk();
+  if (fv.sel !== s) return;
+  if (!r.ok) { toast(r.error, 6000); renderFvAsk(); return; }
+  fv.proposal = { text: r.text, why: r.explanation };
+  renderFvAsk();
+});
+$('#fvPropDrop').addEventListener('click', () => { fv.proposal = null; renderFvAsk(); });
+$('#fvPropApply').addEventListener('click', () => {
+  const s = fv.sel;
+  if (!s || !fv.proposal) return;
+  const el = $('#fvField').querySelector(`[data-fi="${s.fi}"]${s.j != null ? `[data-j="${s.j}"]` : ''}${s.k != null ? `[data-k="${s.k}"]` : ''}`);
+  if (!el) return;
+  el.value = $('#fvPropText').innerText.replace(/\n$/, '');
+  fv.proposal = null; $('#fvAskNote').value = '';
+  renderFvAsk();
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+});
+
+// 가운데: 짠 책자 (원래 틀 그대로). 글을 누르면 원고의 그 칸을 연다
+const FV_SCREEN_CSS = `<style>@media screen{html{background:#e9e4d9}body{padding:16px 0}.page{margin:0 auto 14px;box-shadow:0 1px 4px rgba(0,0,0,.15)}}
+.page p:hover,.page li:hover,.page h1:hover,.page h2:hover,.page h3:hover,.page h4:hover,.page td:hover,.page th:hover,.page span:hover,.page b:hover,.page em:hover,.page dd:hover,.page dt:hover{background:rgba(0,79,104,.10);cursor:pointer}
+.fv-sel{outline:2px solid #c42a36;outline-offset:2px}.fv-over{outline:3px solid #c42a36;outline-offset:-3px}</style>`;
+let fvPreviewTimer = null;
+const scheduleFvPreview = (ms = 900) => { clearTimeout(fvPreviewTimer); fvPreviewTimer = setTimeout(refreshFvPreview, ms); };
+let fvPreviewSeq = 0;
+async function refreshFvPreview() {
+  clearTimeout(fvPreviewTimer);
+  if (!fv.id || !fv.ms || !fv.ed) return;
+  const id = fv.id, ed = fv.ed;
+  const seq = ++fvPreviewSeq;
+  const fr = $('#fvPreview');
+  try { if (fr.contentDocument && fr.contentDocument.body && fr.contentDocument.body.dataset.fv === `${id}:${ed}`) fv.scrollY = fr.contentWindow.scrollY; } catch { /* */ }
+  fvStatus(`${ED_NAMES[ed]}을 짜는 중이에요…`);
+  const r = await sb.manuscript.preview(id, ed).catch(e => ({ ok: false, error: errText(e) }));
+  if (seq !== fvPreviewSeq || fv.id !== id || fv.ed !== ed) return;
+  if (!r.ok) { fvStatus(r.error); return; }
+  fv.over = r.over || [];
+  const over = fv.over.map(n => `.page[data-n="${CSS.escape(String(n))}"]`).join(',');
+  $('#fvPdfFrame').hidden = true; fr.hidden = false;
+  fr.srcdoc = r.html.replace('</head>', `${FV_SCREEN_CSS}${over ? `<style>${over}{outline:3px solid #c42a36;outline-offset:-3px}</style>` : ''}</head>`)
+    .replace(/<body([^>]*)>/, `<body$1 data-fv="${esc(`${id}:${ed}`)}">`);
+  fvStatus(overText(ED_NAMES[ed], fv.over) || (fv.ms.stale ? 'NAS 에 닿지 못해 지난번에 받은 원고 틀로 짰어요.' : '글을 누르면 오른쪽에서 고칠 수 있어요. 고치면 바로 팀 책장에 저장되고 다시 짜요.'), fv.over.length > 0);
+}
+function fitFv() {
+  const fr = $('#fvPreview');
+  const doc = fr.contentDocument;
+  if (!doc || !doc.body) return;
+  doc.documentElement.style.zoom = '';
+  const page = doc.querySelector('.page');
+  const w = page ? page.getBoundingClientRect().width : doc.body.getBoundingClientRect().width;
+  if (!w) return;
+  const fit = Math.max(0.5, Math.min(1.8, (fr.clientWidth - 40) / w));
+  doc.documentElement.style.zoom = String(Math.round(Math.max(0.4, Math.min(3, fit * userZoom)) * 1000) / 1000);
+  $('#fvZoomPct').textContent = `${Math.round(userZoom * 100)}%`;
+}
+new ResizeObserver(() => fitFv()).observe($('#fvPreview'));
+$('#fvZoomIn').addEventListener('click', () => setZoom(userZoom + 0.1));
+$('#fvZoomOut').addEventListener('click', () => setZoom(userZoom - 0.1));
+$('#fvZoomFit').addEventListener('click', () => setZoom(1));
+$('#finView').addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(userZoom + (e.deltaY < 0 ? 0.1 : -0.1)); } }, { passive: false });
+/** 누른 쪽이 속한 과 (그 쪽부터 앞으로 거슬러 과 첫 쪽의 제목을 찾는다) */
+function fvLessonOf(el) {
+  const titles = fv.ms ? fv.ms.lessons.map(l => normText(l.title)) : [];
+  for (let page = el.closest('.page'); page; page = page.previousElementSibling) {
+    const h = page.querySelector('.hero h1, h1');
+    const i = h ? titles.indexOf(normText(h.textContent)) : -1;
+    if (i >= 0) return i;
+  }
+  return -1;
+}
+const normText = (s) => String(s || '').replace(/\s+/g, '');
+function scrollFvToLesson(i) {
+  const doc = $('#fvPreview').contentDocument;
+  const l = fv.ms && fv.ms.lessons[i];
+  if (!doc || !l) return;
+  const t = normText(l.title);
+  const hs = [...doc.querySelectorAll('.hero h1, h1')].filter(h => normText(h.textContent) === t);
+  const h = hs.find(x => x.closest('.hero')) || hs[0];
+  if (h) (h.closest('.page') || h).scrollIntoView({ block: 'start' });
+}
+$('#fvPreview').addEventListener('load', () => {
+  const fr = $('#fvPreview');
+  const doc = fr.contentDocument;
+  if (!doc || !doc.body || !doc.body.dataset.fv) return;
+  fitFv();
+  try { fr.contentWindow.scrollTo(0, fv.scrollY || 0); } catch { /* */ }
+  doc.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(userZoom + (e.deltaY < 0 ? 0.1 : -0.1)); } }, { passive: false });
+  doc.addEventListener('click', async (e) => {
+    e.preventDefault();
+    let el = e.target;
+    while (el && el !== doc.body && (el.textContent || '').trim().length < 2) el = el.parentElement;
+    if (!el || el === doc.body || el.classList.contains('page')) return;
+    doc.querySelectorAll('.fv-sel').forEach(x => x.classList.remove('fv-sel'));
+    el.classList.add('fv-sel');
+    const prefer = fvLessonOf(el);
+    const id = fv.id;
+    await fvFlush();
+    const r = await sb.manuscript.locate(id, el.textContent, prefer).catch(err => ({ ok: false, error: errText(err) }));
+    if (fv.id !== id) return;
+    if (!r.ok) { toast(r.error, 5000); return; }
+    await fvFlush(); // 찾는 사이에 쓴 글도 칸을 바꾸기 전에 저장한다
+    if (fv.id !== id) return;
+    if (!r.at) {
+      fv.sel = null; fv.proposal = null;
+      if (prefer >= 0) fv.lesson = prefer;
+      renderFvLessons(); renderFvSide();
+      $('#fvHint').textContent = '이 글은 원고 칸에서 찾지 못했어요. 성경 본문·차례·쪽 번호처럼 틀이 만드는 글일 수 있어요.' + (fv.lesson >= 0 ? ' 아래 칸 목록에서 고를 수도 있어요.' : '');
+      return;
+    }
+    fv.lesson = r.at.index; fv.sel = r.at; fv.proposal = null;
+    $('#fvAskNote').value = '';
+    renderFvLessons(); renderFvSide();
+    $('#fvAll').open = false;
+  });
+});
+
+// PDF 받기 (고친 원고로 같은 디자인)
+async function fvRender(bleed) {
+  if (!fv.id || !fv.ed) return;
+  const label = ED_NAMES[fv.ed];
+  const id = fv.id, ed = fv.ed;
+  await fvFlush();
+  $('#fvPdf').disabled = $('#fvPrint').disabled = true;
+  fvStatus(`${label}${bleed ? ' 인쇄소용' : ''} PDF 를 짜는 중이에요…`);
+  const r = await sb.manuscript.render(id, ed, { bleed }).catch(err => ({ ok: false, error: errText(err) }));
+  $('#fvPdf').disabled = $('#fvPrint').disabled = false;
+  if (fv.id !== id) { if (r.ok) toast(`${label} PDF 를 내려받기 폴더에 저장했어요.`); else toast(r.error, 6000); return; }
+  fvStatus(r.ok ? (overText(label, r.over) || '내려받기 폴더에 저장했어요.') : r.error, !r.ok || !!(r.over && r.over.length));
+}
+$('#fvPdf').addEventListener('click', () => fvRender(false));
+$('#fvPrint').addEventListener('click', () => fvRender(true));
+$('#fvReset').addEventListener('click', async () => {
+  if (!fv.id || !confirm('앱에서 고친 원고를 모두 지우고 NAS 의 원래 원고로 되돌릴까요?\n팀원 모두에게 적용되고 되돌릴 수 없어요.')) return;
+  const id = fv.id;
+  fv.timers.forEach(t => clearTimeout(t)); fv.timers.clear(); fv.drafts.clear();
+  await Promise.all([...fv.pending.values()]);
+  await sb.manuscript.reset(id);
+  openFinished(id);
+});
+$('#fvRemove').addEventListener('click', async () => {
+  const p = fv.project;
   if (!p || !confirm(`「${p.titleKo || p.title}」을(를) 팀 책장에서 지울까요?\n모든 팀원의 책장에서 사라져요. NAS 의 PDF 는 그대로 남아요.`)) return;
+  await fvFlush();
   await sb.projects.remove(p.id);
-  $('#finishedDlg').close();
-  refreshList();
+  closeFinished();
 });
 
 // 팀원이 올리거나 고친 책이 보이도록 책장을 15초마다 새로 받는다
@@ -648,7 +1001,7 @@ async function flushPending() {
   await Promise.all(jobs.map(j => j.save().catch(() => {})));
   await Promise.all([...rowJobs.values()]);
 }
-sb.onFlush(flushPending);
+sb.onFlush(async () => { await flushPending(); await fvFlush(); });
 $('#review').addEventListener('change', async (e) => {
   if (!e.target.matches('select.type')) return;
   const row = e.target.closest('.row');
@@ -1168,13 +1521,14 @@ function setZoom(z) {
   $('#project').style.setProperty('--read-scale', String(userZoom));
   fitPreview($('#preview'));
   fitPreview($('#edPreview'));
+  fitFv();
 }
 $('#zoomIn').addEventListener('click', () => setZoom(userZoom + 0.1));
 $('#zoomOut').addEventListener('click', () => setZoom(userZoom - 0.1));
 $('#zoomFit').addEventListener('click', () => setZoom(1));
 // Ctrl/⌘ + 휠, Ctrl/⌘ + = / - / 0 으로도 확대
 document.addEventListener('keydown', (e) => {
-  if ($('#project').hidden || !(e.ctrlKey || e.metaKey)) return;
+  if (($('#project').hidden && $('#finView').hidden) || !(e.ctrlKey || e.metaKey)) return;
   if (e.key === '=' || e.key === '+') { e.preventDefault(); setZoom(userZoom + 0.1); }
   else if (e.key === '-') { e.preventDefault(); setZoom(userZoom - 0.1); }
   else if (e.key === '0') { e.preventDefault(); setZoom(1); }
