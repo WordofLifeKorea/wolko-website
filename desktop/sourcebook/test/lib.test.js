@@ -56,10 +56,12 @@ test('PDF: 쪽마다 위에 오는 「Day 1」「Day 2」 같은 차례 이름�
     it('More body text continues on this line with enough words.', 72, 686),
     it(`Dare to Share | ${d + 10}`, 72, 40),
     it(`- ${d + 10} -`, 300, 20),
+    it(`${d + 10}쪽`, 500, 20),
+    it(`Page ${d + 10}`, 500, 760),
   ] });
   const texts = pdfLines(pages).map(l => l.text);
   for (let d = 1; d <= 6; d++) assert.ok(texts.includes(`Day ${d}`), `Day ${d} 가 남아야 한다`);
-  assert.ok(!texts.some(t => t.startsWith('Dare to Share') || /^- \d+ -$/.test(t)), texts.join(' / '));
+  assert.ok(!texts.some(t => t.startsWith('Dare to Share') || /^- \d+ -$|^\d+쪽$|^Page \d+$/.test(t)), texts.join(' / '));
 });
 
 test('텍스트 파일: 제목·목록·인용', () => {

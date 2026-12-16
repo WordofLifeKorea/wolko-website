@@ -184,7 +184,8 @@ function dropRunningLines(lines, heights) {
   const key = (l) => {
     const t = l.text.replace(/\s+/g, ' ').trim();
     const rest = t.replace(/\d+/g, ' ').replace(/[\s|·•\-–—.,:/()]+/g, ' ').trim();
-    return !rest || rest.includes(' ') ? t.replace(/\d+/g, '#') : t; // 「- 3 -」처럼 숫자뿐이면 쪽 번호
+    // 「- 3 -」처럼 숫자뿐이거나 「Page 3」「3쪽」이면 쪽 번호
+    return !rest || rest.includes(' ') || /^(page|pg|p|쪽|페이지|면)$/i.test(rest) ? t.replace(/\d+/g, '#') : t;
   };
   const inEdge = (l) => { const h = heights[l.page] || 0; return h > 0 && l.text.length <= 60 && l.size <= body * 1.05 && (l.y > h * 0.88 || l.y < h * 0.12); };
   const seen = new Map();

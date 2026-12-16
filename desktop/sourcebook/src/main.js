@@ -333,8 +333,9 @@ async function fetchFinishedPdf(p) {
   const stamps = () => fs.readdirSync(root).filter(n => /^\d+$/.test(n)).sort();
   try {
     const bytes = await api.downloadModuleFile(p);
-    // 책장 목록은 팀원 누구나 고칠 수 있는 서버 자료라, 정말 PDF 인 것만 둔다 (아니면 PDF 창 대신 다른 프로그램이 열 수 있다)
-    if (Buffer.from(bytes.subarray ? bytes.subarray(0, 5) : bytes.slice(0, 5)).toString('latin1') !== '%PDF-') throw Object.assign(new Error('PDF 파일이 아니에요.'), { notPdf: true });
+    // 책장 목록은 팀원 누구나 고칠 수 있는 서버 자료라, 정말 PDF 인 것만 둔다 (아니면 PDF 창 대신 다른 프로그램이 열 수 있다).
+    // PDF 머리(%PDF-)는 앞 1KB 안 어디든 올 수 있다
+    if (!Buffer.from(bytes.subarray ? bytes.subarray(0, 1024) : bytes.slice(0, 1024)).toString('latin1').includes('%PDF-')) throw Object.assign(new Error('PDF 파일이 아니에요.'), { notPdf: true });
     // 열려 있는 창이 쥐고 있을 수 있어 덮어쓰지 않고 새 폴더에 둔다 (지난 것은 지워 본다)
     const stamp = String(Date.now());
     fs.mkdirSync(path.join(root, stamp));
@@ -1009,9 +1010,10 @@ ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
       let file = path.join(dir, `${base}.pdf`);
       for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `${base} (${i}).pdf`);
       fs.writeFileSync(file, pdf);
-      await shelf.update(id, (p) => { p.log.push({ at: new Date().toISOString(), text: `책자 PDF 만듦 · ${path.basename(file)}` }); });
-      shareSoon(id, file);
       files.push(file);
+      // 적어 두기는 덤이다 (끊겨 있거나 다른 컴퓨터와 겹쳐도 PDF 는 이미 저장됐다)
+      await shelf.update(id, (p) => { p.log.push({ at: new Date().toISOString(), text: `책자 PDF 만듦 · ${path.basename(file)}` }); }).catch(() => {});
+      shareSoon(id, file);
     } catch (e) {
       failed.push({ id, title, error: e.message });
     }

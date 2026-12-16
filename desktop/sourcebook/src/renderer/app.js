@@ -344,7 +344,7 @@ $('#bulkTranslate').addEventListener('click', async () => {
 });
 $('#bulkPdf').addEventListener('click', async () => {
   toast(`책자 ${picked.size}개를 만드는 중이에요…`, 20000);
-  const r = await sb.booklet.pdfMany([...picked]).catch(e => ({ ok: false, error: e.message }));
+  const r = await sb.booklet.pdfMany([...picked]).catch(e => ({ ok: false, error: errText(e) }));
   const miss = (r.failed || []).length ? ` ${r.failed.length}권은 만들지 못했어요 (${r.failed.map(f => f.title).join(', ')}).` : '';
   if (r.ok) toast(`책자 PDF ${r.files.length}개를 저장했어요.${miss}`, miss ? 8000 : undefined);
   else if (!r.canceled) toast(`${r.error || '저장하지 못했어요.'}${miss}`, 8000);
