@@ -121,42 +121,46 @@
   }
   /** 올린 디보션 본문 — 「01 요점 제목 (약 1:2) — 설명」 줄이 둘 넘으면 예전 기록(12/2)처럼 번호 · 제목 · 구절 · 설명 칸으로,
    *  「정리:」 줄은 맺음 칸으로. 그 꼴이 아니면 rich() 그대로 */
-  var POINT_RE = /^\s*(?:#{1,6}\s*|[-*•]\s*)?(\d{1,2})[.)]?\s+(.+)$/;   // 「01 …」 · 「- 01 …」 · 「## 01 …」
+  // 「01 …」 · 「1. …」 · 「- 01 …」 · 「## 01 …」 — 들여 쓰지 않은 줄만. 「1 Corinthians 13:4」 처럼 한 자리 숫자만 있는 줄은 요점이 아니다
+  var POINT_RE = /^(?:#{1,6}\s*|[-*•]\s*)?(\d{2}|\d{1,2}[.)])\s+(.+)$/;
   // 요점 제목 다음 줄이 구절만 있는 줄(「야고보서 1:2」 · 「벧전 4:12 · 4:10」 · 「(약 1:3–4, 히 12:2)」)이면 구절 칸으로
   var REF_CHUNK = /^(?:(?:[1-3]\s*)?[가-힣A-Za-z.]+\s*)?\d+\s*:\s*\d+(?:\s*[-–~]\s*\d+)?$/;
   function refsLine(line) {
     var bare = line.replace(/^[(（]\s*|\s*[)）]$/g, ''), chunks = bare.split(/\s*[·,，;]\s*/);
     return bare.length <= 80 && chunks.every(function (c) { return REF_CHUNK.test(c); }) ? chunks.join(' · ') : '';
   }
-  var CLOSE_RE = /^\s*(?:[-*•]\s*)?(?:정리|요약|결론|summary|in\s+short|takeaway|conclusion)\s*[:：]\s*(.+)$/i;
+  var CLOSE_RE = /^\s*(?:[-*•]\s*)?(?:정리|요약|결론|맺음|(?:in\s+)?summary|to\s+sum\s+up|in\s+short|takeaway|conclusion|in\s+conclusion)\s*[:：]\s*(.+)$/i;
   function splitPoint(rest) {
-    var dash = /\s+[—–]\s+/.exec(rest), head = dash ? rest.slice(0, dash.index) : rest, text = dash ? rest.slice(dash.index + dash[0].length) : '';
+    var dash = /\s+[—–-]\s+/.exec(rest), head = dash ? rest.slice(0, dash.index) : rest, text = dash ? rest.slice(dash.index + dash[0].length) : '';
     var refs = '', m = /^(.*\S)\s*[(（]([^()（）]*\d+\s*:\s*\d[^()（）]*)[)）]\s*$/.exec(head);
     if (m) { head = m[1]; refs = m[2].trim().replace(/\s*[,，;]\s*/g, ' · '); }
     return { title: head.trim(), refs: refs, text: text.trim() };
   }
   function devBody(text) {
-    var lines = String(text || '').replace(/\u2060/g, '').split('\n'), intro = [], points = [], closing = '', after = [];
+    var lines = String(text || '').replace(/\u2060/g, '').split('\n'), intro = [], points = [], closing = '', after = [], gap = false;
     lines.forEach(function (raw) {
-      var line = raw.trim(), m;
-      if (!line) return;
-      if ((m = CLOSE_RE.exec(line))) { closing = closing ? closing + ' ' + m[1].trim() : m[1].trim(); return; }
-      if (closing) { after.push(raw); return; }
-      if ((m = POINT_RE.exec(line)) && Number(m[1]) === points.length + 1) { points.push(splitPoint(m[2])); return; }
-      if (points.length) {
+      var line = raw.trim(), indented = /^\s/.test(raw), m;
+      if (after.length) { after.push(raw); return; }
+      if (!line) { if (points.length) gap = true; else intro.push(raw); return; }
+      if ((m = CLOSE_RE.exec(line)) && (points.length || !intro.length)) { closing = closing ? closing + ' ' + m[1].trim() : m[1].trim(); gap = true; return; }
+      if (!indented && (m = POINT_RE.exec(raw)) && parseInt(m[1], 10) === points.length + 1 && !closing) { points.push(splitPoint(m[2])); gap = false; return; }
+      // 요점 아래 이어지는 줄만 그 요점 설명으로 — 빈 줄 뒤 · 맺음 뒤 · 소제목 · 들여 쓰지 않은 목록은 요점을 끝내고 나머지를 rich() 로
+      if (points.length && !gap && !closing && (indented || (!SUB_RE.test(raw) && !/^[-*•]\s/.test(line)))) {
         var last = points[points.length - 1], add = line.replace(/^[-*•]\s+/, ''), refs = !last.refs && !last.text ? refsLine(add) : '';
         if (refs) last.refs = refs; else last.text = last.text ? last.text + ' ' + add : add;
         return;
       }
+      if (points.length || closing) { after.push(raw); return; }
       intro.push(raw);
     });
     if (points.length < 2) return rich(text);
-    return (intro.length ? rich(intro.join('\n')) : '')
+    function txt(v) { return glue(linkify(esc(v))); }
+    return (intro.join('').trim() ? rich(intro.join('\n')) : '')
       + '<ol class="dv-points">' + points.map(function (p, i) {
-        return '<li><span class="dv-num">' + String(i + 1).padStart(2, '0') + '</span><div><p class="dv-ptitle">' + esc(p.title) + '</p>'
-          + (p.refs ? '<p class="dv-refs">' + esc(p.refs) + '</p>' : '') + (p.text ? '<p class="dv-ptext">' + esc(p.text) + '</p>' : '') + '</div></li>';
+        return '<li><span class="dv-num">' + String(i + 1).padStart(2, '0') + '</span><div><p class="dv-ptitle">' + glue(esc(p.title)) + '</p>'
+          + (p.refs ? '<p class="dv-refs">' + esc(p.refs) + '</p>' : '') + (p.text ? '<p class="dv-ptext">' + txt(p.text) + '</p>' : '') + '</div></li>';
       }).join('') + '</ol>'
-      + (closing ? '<p class="dv-closing">' + esc(closing) + '</p>' : '') + (after.length ? rich(after.join('\n')) : '');
+      + (closing ? '<p class="dv-closing">' + txt(closing) + '</p>' : '') + (after.join('').trim() ? rich(after.join('\n')) : '');
   }
   /** 광고 · 기도제목 — 소제목마다 칸(기도제목 칸은 분홍). 기도 소제목 규칙은 서버(functions/lib/meetingNotes.js)와 같다.
    *  translateHeads: 다른 언어 상자에서 잘 알려진 소제목(광고 · 일정 · 할 일 · 기도제목 · 감사제목)을 화면 언어로 바꿔 보여 준다 */

@@ -227,3 +227,21 @@ test('「## 01 제목」 소제목 꼴 — 다음 줄 구절은 구절 칸, 그�
   assert.match(html, /<p class="dv-ptitle">행하라<\/p><p class="dv-ptext">듣기만 하면 속임.<\/p>/, '구절 줄이 없으면 바로 설명');
   assert.match(html, /<p class="dv-closing">기쁨이 됨.<\/p>$/);
 });
+
+test('번호 요점 경계 — 영어 책 이름 숫자 · 요점 뒤 소제목/목록/문단 · 들여 쓴 번호 목록 · 영어 꼴', () => {
+  const d = load().devBody, r = load().rich;
+  const books = 'Verses:\n1 Corinthians 13:4 love is patient\n2 Corinthians 5:17 new creation';
+  assert.equal(d(books), r(books), '「1 Corinthians」 는 요점 번호가 아니다');
+  const tail = d('01 A — x\n02 B — y\n\n## 적용\n- 오늘 할 것\n\n마무리 문단 https://wolko.org');
+  assert.match(tail, /<p class="dv-ptext">y<\/p><\/div><\/li><\/ol>/, '요점 뒤 내용은 마지막 요점에 붙지 않는다');
+  assert.match(tail, /<h5 class="dv-sub">적용<\/h5>/);
+  assert.match(tail, /<a [^>]*href="https:\/\/wolko\.org"/);
+  const nested = '- 첫째 요점\n  1. 세부 하나\n  2. 세부 둘\n- 둘째 요점\n- 셋째 요점';
+  assert.equal(d(nested), r(nested), '들여 쓴 번호 목록은 예전 목록 그대로');
+  const en = d('01 Joy is a choice (Jas 1:2) - not a feeling.\n02 Trials will come (1 Pet 4:12, 4:10) - not a surprise.\nIn summary: choose joy.');
+  assert.match(en, /<p class="dv-ptitle">Joy is a choice<\/p><p class="dv-refs">Jas 1:2<\/p><p class="dv-ptext">not a feeling.<\/p>/);
+  assert.match(en, /<p class="dv-refs">1 Pet 4:12 · 4:10<\/p>/);
+  assert.match(en, /<p class="dv-closing">choose joy.<\/p>$/);
+  assert.match(d('01 <img src=x onerror=alert(1)> — a\n02 b — <b>c</b>'), /&lt;img src=x onerror=alert[\s\S]*&lt;b&gt;c&lt;\/b&gt;/, '이스케이프');
+  assert.match(d('01 A — 링크 https://wolko.org 참고\n02 B — y'), /<p class="dv-ptext">링크 <a /, '요점 설명 안 링크');
+});
