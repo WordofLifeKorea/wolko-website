@@ -301,9 +301,10 @@
       only: 이 종류만 그린다(「전체」의 두 열 — 왼쪽 디보션, 오른쪽 광고 · 기도제목 · 미팅). 그릴 칸이 없으면 빈 글 */
   function groupCards(g, q, def, only) {
     var uniq = function (list) { return list.filter(function (v, i, a) { return v && a.indexOf(v) === i; }).slice(0, 4); };
-    var kinds = kindsOf(g).filter(function (k) { return !only || only.indexOf(k) >= 0; });
+    var all = kindsOf(g), kinds = all.filter(function (k) { return !only || only.indexOf(k) >= 0; });
     if (!kinds.length) return '';
-    var hit = q ? kinds.filter(function (k) { return kindHay(g, k).indexOf(q) >= 0; }) : [];   // 찾는 말이 든 칸만 펼친다(어느 칸인지 가릴 수 없으면 모두)
+    // 찾는 말이 든 칸만 펼친다(어느 칸인지 가릴 수 없으면 모두). 두 열로 나눠 그려도 그날 모든 칸을 보고 고른다 — 다른 열 칸에 든 말로 이 열 칸이 열리지 않게
+    var hit = q ? all.filter(function (k) { return kindHay(g, k).indexOf(q) >= 0; }) : [];
     return '<div class="dv-day" data-date="' + esc(g.date) + '">' + kinds.map(function (kind) {
       var titles = [], speakers = [], label, body;
       if (kind === 'devotion') {

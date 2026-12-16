@@ -125,7 +125,7 @@ function loadCards(list, { lang = 'ko', filter = 'all', openIds = {} } = {}) {
   const api = new Function('L0', 'F0', 'O0', 'D0', JS.slice(a, b) + `
     lang = L0; filter = F0; openIds = O0; data = { devotions: D0, total: D0.length };
     return {
-      only: function (kinds) { shown = {}; var def = defaultKey(); return groupsOf(data.devotions).map(function (g) { return groupCards(g, '', def, kinds); }).join(''); },
+      only: function (kinds, q) { shown = {}; var def = defaultKey(); return groupsOf(data.devotions).map(function (g) { return groupCards(g, (q || '').toLowerCase(), def, kinds); }).join(''); },
       html: function (q) { shown = {}; var def = defaultKey(); return groupsOf(data.devotions).filter(function (g) { return kindsOf(g).length; }).map(function (g) { return groupCards(g, (q || '').toLowerCase(), def); }).join(''); },
       delText: function (parts) { return t('delConfirmAll', parts); }
     };`)(lang, filter, openIds, list);
@@ -182,6 +182,12 @@ test('「전체」는 달마다 두 열 — 왼쪽 디보션, 오른쪽 광고 �
   assert.deepEqual(keys(v.only(['notes', 'meeting'])), ['2026-12-07|notes', '2026-12-07|meeting', '2026-11-25|notes']);
   // 그 열에 그릴 칸이 없는 날은 빈 묶음을 남기지 않는다
   assert.doesNotMatch(v.only(['meeting']), /data-date="2026-12-02"/);
+  // 찾기: 다른 열 칸에 든 말로 이 열 칸이 열리지 않는다(그날 모든 칸을 보고 고른다)
+  const opened = (kinds, q) => [...v.only(kinds, q).matchAll(/data-key="(2026-12-07[^"]+)" open/g)].map(m => m[1]);
+  assert.deepEqual(opened(['devotion'], '요점'), ['2026-12-07|devotion']);
+  assert.deepEqual(opened(['notes', 'meeting'], '요점'), []);
+  assert.deepEqual(opened(['devotion'], '포스터'), []);
+  assert.deepEqual(opened(['notes', 'meeting'], '포스터'), ['2026-12-07|meeting']);
   // 「전체」일 때만 두 열, 탭을 고르면 한 줄 목록
   assert.match(JS, /if \(filter !== 'all'\) \{ html \+= mo\.groups\.map/);
   assert.match(JS, /'<div class="dv-cols">' \+ col\('is-dev', t\('colDev'\), left\) \+ col\('is-other', t\('colOther'\), right\)/);
