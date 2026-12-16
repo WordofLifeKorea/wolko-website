@@ -16,6 +16,10 @@ const { buildBookletHtml, THEMES } = require('./lib/booklet');
 
 let win;
 let store;
+// 앱 안쪽 이름(실행 파일·번들)은 영문으로 두고(맥에서 한글 파일 이름의 글자 형태가 달라 실행이 깨지는 것을 피함),
+// 사용자 폴더와 화면에 보이는 이름은 예전처럼 '월코 소스북'으로 둔다 — 윈도우에서 쓰던 작업도 그대로 이어진다
+app.setName('월코 소스북');
+app.setPath('userData', path.join(app.getPath('appData'), '월코 소스북'));
 // 시험용: 사용자 폴더를 따로 쓰게 한다
 if (process.env.SOURCEBOOK_USER_DATA) app.setPath('userData', process.env.SOURCEBOOK_USER_DATA);
 const userDir = () => app.getPath('userData');
