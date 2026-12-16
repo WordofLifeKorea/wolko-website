@@ -62,6 +62,30 @@ jobs:
         env:
           SOURCEBOOK_UPDATE_URL: ${{ vars.SOURCEBOOK_UPDATE_URL || 'https://unset.invalid' }}
           # 맥은 ad-hoc 서명(identity "-")만 한다. 정식 인증서가 생기면 CSC_LINK / CSC_KEY_PASSWORD 비밀값을 넣고 identity 를 바꾼다
+      # 맥 앱을 실제로 띄워 본다. 곧바로 꺼지면 원인(콘솔 마지막 줄, 충돌 보고서 요약)을 오류 표시로 남기고 멈춘다
+      - name: 맥 앱 실행 시험
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app=$(ls -d dist/mac-universal/*.app | head -n1)
+          bin="$app/Contents/MacOS/$(defaults read "$PWD/$app/Contents/Info" CFBundleExecutable)"
+          codesign --verify --deep --strict "$app" > ../sign.log 2>&1 && echo "서명 확인 통과" || echo "::warning::서명 확인: $(tr '\n' '|' < ../sign.log | cut -c1-1500)"
+          npx --yes @electron/fuses read --app "$app" > ../fuses.log 2>&1 || true
+          echo "::notice::fuses: $(tr '\n' '|' < ../fuses.log | cut -c1-1500)"
+          rm -rf ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null || true
+          ud=$(mktemp -d)
+          ELECTRON_ENABLE_LOGGING=1 SOURCEBOOK_USER_DATA="$ud" "$bin" --enable-logging > ../run.log 2>&1 &
+          pid=$!
+          sleep 15
+          if kill -0 $pid 2>/dev/null; then echo "15초 동안 잘 떠 있음"; kill $pid; exit 0; fi
+          wait $pid; code=$?
+          echo "::error::앱이 곧바로 꺼짐 (종료 코드 $code). 출력: $(tail -n 30 ../run.log | tr '\n' '|' | cut -c1-3000)"
+          sleep 5
+          for f in ~/Library/Logs/DiagnosticReports/*.ips; do
+            [ -f "$f" ] || continue
+            echo "::error::충돌 보고서: $(grep -oE '"(asi|termination|exception|crashed|faultingThread)"[^}]*\}?' "$f" | head -n 8 | tr '\n' '|' | cut -c1-3000)"
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: sourcebook-${{ matrix.os }}
