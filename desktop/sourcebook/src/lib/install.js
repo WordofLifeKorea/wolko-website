@@ -13,7 +13,8 @@ const { spawn } = require('child_process');
 
 /** 실행 파일 경로에서 맥 앱 번들(…/이름.app) 경로를 찾는다 */
 function macBundle(execPath) {
-  const p = path.resolve(execPath, '..', '..', '..');
+  // 맥 경로는 늘 '/' 로 나뉘므로, 어느 운영체제에서 시험하든 posix 규칙으로 본다
+  const p = path.posix.resolve(execPath, '..', '..', '..');
   return p.endsWith('.app') ? p : '';
 }
 
@@ -47,11 +48,11 @@ echo "완료: $NEW"
 open "$NEW"
 `;
 
-function installUpdate(file, { platform = process.platform, execPath = process.execPath, pid = process.pid, logDir = os.tmpdir(), spawnImpl = spawn } = {}) {
+function installUpdate(file, { platform = process.platform, execPath = process.execPath, pid = process.pid, logDir = os.tmpdir(), spawnImpl = spawn, canWriteDir = canWrite } = {}) {
   if (platform === 'darwin') {
     const bundle = macBundle(execPath);
     if (!bundle) return { mode: 'manual', reason: 'no-bundle' };
-    if (/AppTranslocation|^\/Volumes\//.test(bundle) || !canWrite(path.dirname(bundle))) return { mode: 'manual', reason: 'not-writable' };
+    if (/AppTranslocation|^\/Volumes\//.test(bundle) || !canWriteDir(path.posix.dirname(bundle))) return { mode: 'manual', reason: 'not-writable' };
     const script = path.join(os.tmpdir(), `wolko-sourcebook-update-${Date.now()}.sh`);
     fs.writeFileSync(script, MAC_SCRIPT, { mode: 0o755 });
     spawnImpl('/bin/bash', [script, file, bundle, String(pid), path.join(logDir, 'wolko-sourcebook-update.log')], { detached: true, stdio: 'ignore' }).unref();
