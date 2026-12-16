@@ -117,6 +117,35 @@
     flushPara(); flushList();
     return out.join('');
   }
+  /** 올린 디보션 본문 — 「01 요점 제목 (약 1:2) — 설명」 줄이 둘 넘으면 예전 기록(12/2)처럼 번호 · 제목 · 구절 · 설명 칸으로,
+   *  「정리:」 줄은 맺음 칸으로. 그 꼴이 아니면 rich() 그대로 */
+  var POINT_RE = /^\s*(?:[-*•]\s*)?(\d{1,2})[.)]?\s+(.+)$/;
+  var CLOSE_RE = /^\s*(?:[-*•]\s*)?(?:정리|요약|결론|summary|in\s+short|takeaway|conclusion)\s*[:：]\s*(.+)$/i;
+  function splitPoint(rest) {
+    var dash = /\s+[—–]\s+/.exec(rest), head = dash ? rest.slice(0, dash.index) : rest, text = dash ? rest.slice(dash.index + dash[0].length) : '';
+    var refs = '', m = /^(.*\S)\s*[(（]([^()（）]*\d+\s*:\s*\d[^()（）]*)[)）]\s*$/.exec(head);
+    if (m) { head = m[1]; refs = m[2].trim().replace(/\s*[,，;]\s*/g, ' · '); }
+    return { title: head.trim(), refs: refs, text: text.trim() };
+  }
+  function devBody(text) {
+    var lines = String(text || '').replace(/\u2060/g, '').split('\n'), intro = [], points = [], closing = '', after = [];
+    lines.forEach(function (raw) {
+      var line = raw.trim(), m;
+      if (!line) return;
+      if ((m = CLOSE_RE.exec(line))) { closing = closing ? closing + ' ' + m[1].trim() : m[1].trim(); return; }
+      if (closing) { after.push(raw); return; }
+      if ((m = POINT_RE.exec(line)) && Number(m[1]) === points.length + 1) { points.push(splitPoint(m[2])); return; }
+      if (points.length) { var last = points[points.length - 1], add = line.replace(/^[-*•]\s+/, ''); last.text = last.text ? last.text + ' ' + add : add; return; }
+      intro.push(raw);
+    });
+    if (points.length < 2) return rich(text);
+    return (intro.length ? rich(intro.join('\n')) : '')
+      + '<ol class="dv-points">' + points.map(function (p, i) {
+        return '<li><span class="dv-num">' + String(i + 1).padStart(2, '0') + '</span><div><p class="dv-ptitle">' + esc(p.title) + '</p>'
+          + (p.refs ? '<p class="dv-refs">' + esc(p.refs) + '</p>' : '') + (p.text ? '<p class="dv-ptext">' + esc(p.text) + '</p>' : '') + '</div></li>';
+      }).join('') + '</ol>'
+      + (closing ? '<p class="dv-closing">' + esc(closing) + '</p>' : '') + (after.length ? rich(after.join('\n')) : '');
+  }
   /** 광고 · 기도제목 — 소제목마다 칸(기도제목 칸은 분홍). 기도 소제목 규칙은 서버(functions/lib/meetingNotes.js)와 같다.
    *  translateHeads: 다른 언어 상자에서 잘 알려진 소제목(광고 · 일정 · 할 일 · 기도제목 · 감사제목)을 화면 언어로 바꿔 보여 준다 */
   var PRAYER_HEADING = /기도|감사\s*(?:제목|나눔|한\s*(?:일|것)|할\s*일|거리)|^감사(?:\s*내용|함|해요)?\s*[:：]?$|pray|thank(?:s\b|ful|sgiving(?:\s*(?:items?|topics?|points?|notes?|list|sharing|subjects?))?\s*[:：]?\s*$)|gratitude|grateful/i;
@@ -221,7 +250,7 @@
   function postDevotion(p) {
     function dev(title, speaker, ref, text, body) {
       return (title || speaker ? '<p class="dv-ptitle dv-ptitle-lead">' + esc(title) + (speaker ? '<span class="dv-speaker-inline">' + esc(speaker) + '</span>' : '') + '</p>' : '')
-        + verseHtml(ref, text) + rich(body);
+        + verseHtml(ref, text) + devBody(body);
     }
     // 내용이 다른 언어에만 있으면(제목만 이 언어로 쓴 경우 포함) 디보션 전체를 다른 언어 상자에
     var here = P(p, 'body') || (!O(p, 'body') && DEV_KEYS.some(function (k) { return P(p, k); }));

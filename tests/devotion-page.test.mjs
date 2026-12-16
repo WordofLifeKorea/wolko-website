@@ -11,7 +11,7 @@ const PAGE = readFileSync(new URL('../src/pages/portal/devotion/index.astro', im
 function load(lang = 'ko') {
   const a = JS.indexOf('function esc(v)'), b = JS.indexOf('/* 광고 · 기도제목 칸 끝 */');
   assert.ok(a >= 0 && b > a);
-  return new Function('lang', JS.slice(a, b) + '\nreturn { rich: rich, richNotes: richNotes };')(lang);
+  return new Function('lang', JS.slice(a, b) + '\nreturn { rich: rich, richNotes: richNotes, devBody: devBody };')(lang);
 }
 
 test('광고 · 기도제목은 소제목마다 칸, 기도 소제목은 is-prayer, 일정 날짜는 굵게', () => {
@@ -50,7 +50,7 @@ test('한/영: 다른 언어 상자 · 자동 번역 표시 · 번역 중 · 첫
 
 test('불러오는 버전 · 디자인 규칙 · 칸 제목 글꼴', () => {
   assert.match(PAGE, /devotion-page\.css\?v=16/);
-  assert.match(PAGE, /devotion-page\.js\?v=18/);
+  assert.match(PAGE, /devotion-page\.js\?v=19/);
   assert.doesNotMatch(CSS, /border-left\s*:/);
   assert.doesNotMatch(CSS, /inset/);
   assert.match(CSS, /@container/);
@@ -172,4 +172,20 @@ test('삭제: 글 하나에 여러 종류가 함께 있으면 모두 지워진�
   assert.match(loadCards(SAMPLE).delText('디보션, 광고 · 기도제목'), /디보션, 광고 · 기도제목이 함께 들어 있어요\. 지우면 모두 지워져요/);
   assert.match(loadCards(SAMPLE, { lang: 'en' }).delText('Devotion, Announcements · Prayer'), /Deleting removes all of them/);
   assert.match(JS, /confirm\(parts\.length > 1 \? t\('delConfirmAll', parts\.join\(', '\)\) : t\('delConfirm'\)\)/);
+});
+
+test('올린 디보션의 「01 제목 (구절) — 설명」 줄은 예전 기록처럼 번호 칸으로, 「정리:」는 맺음 칸으로', () => {
+  const html = load().devBody('01 기쁘게 여기는 것은 선택 (약 1:2) — 감정이 아니라 선택임.\n02 시련은 반드시 옴 (벧전 4:12, 4:10) — 놀랄 일이 아님.\n  이어지는 줄\n03 지혜를 구하라 — 후히 주심.\n정리: 인내로 통과하면 기쁨이 됨.');
+  assert.equal((html.match(/<li>/g) || []).length, 3);
+  assert.match(html, /<span class="dv-num">01<\/span><div><p class="dv-ptitle">기쁘게 여기는 것은 선택<\/p><p class="dv-refs">약 1:2<\/p><p class="dv-ptext">감정이 아니라 선택임.<\/p>/);
+  assert.match(html, /<p class="dv-refs">벧전 4:12 · 4:10<\/p><p class="dv-ptext">놀랄 일이 아님. 이어지는 줄<\/p>/);
+  assert.match(html, /<p class="dv-ptitle">지혜를 구하라<\/p><p class="dv-ptext">후히 주심.<\/p>/, '구절 없는 요점');
+  assert.match(html, /<p class="dv-closing">인내로 통과하면 기쁨이 됨.<\/p>$/);
+  assert.match(load().devBody('- 01 첫째 — 가\n- 02 둘째 — 나'), /dv-points/, '「- 」로 시작해도');
+});
+
+test('번호 요점이 아닌 디보션 본문은 예전처럼 목록', () => {
+  assert.doesNotMatch(load().devBody('- 첫 요점\n- 둘째 요점'), /dv-points/);
+  assert.doesNotMatch(load().devBody('01 하나뿐인 요점'), /dv-points/);
+  assert.equal(load().devBody('- 12/9 이야기'), load().rich('- 12/9 이야기'));
 });
