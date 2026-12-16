@@ -38,6 +38,9 @@ function library() {
   writeFileSync(join(outside, 'secret.pdf'), 'secret');
   mkdirSync(join(root, 'Linked'));
   symlinkSync(join(outside, 'secret.pdf'), join(root, 'Linked', 'secret.pdf'));
+  // 폴더 안을 가리키는 링크로 목록에 없는 파일(_archive, 설치파일)에 닿지 못하게
+  symlinkSync(join(root, nfd('놓치는 조각'), '_archive', 'old.pdf'), join(root, 'Core Training', 'old-link.pdf'));
+  symlinkSync(join(root, nfd('월코 소스북 설치파일')), join(root, 'Core Training', 'setup'));
   return root;
 }
 
@@ -61,7 +64,8 @@ test('resolvePath finds listed files (NFC request, NFD on disk) and refuses the 
   assert.ok(await resolvePath(root, '12과 구성안.pdf'));
   for (const bad of ['놓치는 조각/source/notes.md', '놓치는 조각/_archive/old.pdf', '월코 소스북 설치파일/0.1.6/app.pdf', '../outside/secret.pdf',
     '놓치는 조각/../Core Training/CT KO.pdf', 'Linked/secret.pdf', '놓치는 조각/design.indd', '.hidden/a.pdf', 'Deep/a/b/c/d/too-deep.pdf',
-    '놓치는 조각//발표자용 노트.docx', '/etc/passwd.pdf', '놓치는 조각\\발표자용 노트.docx', '', null]) {
+    '놓치는 조각//발표자용 노트.docx', '/etc/passwd.pdf', '놓치는 조각\\발표자용 노트.docx', '', null,
+    'Core Training/old-link.pdf', 'Core Training/setup/0.1.6/app.pdf']) {
     assert.equal(await resolvePath(root, bad), null, String(bad));
   }
 });

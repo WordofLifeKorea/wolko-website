@@ -40,7 +40,7 @@ NAS 의 `wolko / Media & Resources / Translations` 폴더에 있는 모듈을 �
    경로는 1단계 폴더, 소스는 「기존 docker-compose.yml 사용」으로 `compose.yaml` 을 고르고 빌드·시작합니다.
    - `node:24-alpine` 이미지를 그대로 쓰므로 따로 빌드할 것은 없습니다.
    - 서비스는 NAS 안쪽 `127.0.0.1:8090` 에만 열립니다. 공유기 포트 포워딩은 하지 않습니다.
-   - 메모리는 128MiB 로 묶여 있고, 리눅스 권한은 「읽기」 하나만 남기고 모두 뺐습니다.
+   - 메모리는 128MiB 로 묶여 있고, 리눅스 권한(capability)은 모두 뺐습니다.
 
 5. **확인.** DSM 에 SSH 로 들어가서:
 
@@ -52,8 +52,10 @@ NAS 의 `wolko / Media & Resources / Translations` 폴더에 있는 모듈을 �
 
    - `ok` 가 나오면 됩니다.
    - `library unreadable` (503) 이면 컨테이너가 Translations 폴더를 읽지 못하는 것입니다.
-     `.env` 의 경로를 다시 확인하고, 그래도 안 되면 `compose.yaml` 의 `user: "0:0"` 을 Translations 를 읽을 수 있는
-     DSM 사용자의 `UID:GID` 로 바꿉니다 (SSH 에서 `id <사용자이름>` 으로 확인). 바꾼 뒤 프로젝트를 다시 시작합니다.
+     `.env` 의 경로를 다시 확인하고, 그래도 안 되면 `.env` 에 `LIBRARY_USER=<UID>:<GID>` 한 줄을 더합니다.
+     Translations 를 읽을 수 있는 DSM 사용자의 번호로, SSH 에서 `id <사용자이름>` 으로 확인합니다
+     (`uid=1026(...) gid=100(users)` 면 `LIBRARY_USER=1026:100`). 바꾼 뒤 프로젝트를 다시 시작합니다.
+     컨테이너에 권한(capability)을 더해 푸는 방법은 쓰지 않습니다. NAS 의 다른 폴더까지 읽힐 수 있습니다.
    - 토큰 없이 `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/modules` 를 부르면 `401` 이어야 합니다.
 
 6. **터널 주소 연결.** 기존 `wolko-docs-nas` Cloudflare Tunnel 에 공개 호스트 이름을 하나 더합니다.

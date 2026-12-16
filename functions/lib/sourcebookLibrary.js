@@ -40,9 +40,12 @@ export function cleanModules(data) {
   return { modules, scannedAt: str(data?.scannedAt, 40) };
 }
 
-/** NAS 모듈 서비스에 묻는다 (토큰은 여기서만 붙는다) */
-export function libraryRequest(config, pathname, { method = 'GET' } = {}, fetcher = fetch) {
+/**
+ * NAS 모듈 서비스에 묻는다 (토큰은 여기서만 붙는다). timeout 은 몸통을 다 받을 때까지 걸리므로
+ * 파일 받기는 넉넉히 준다 (프로그램은 10분까지 기다린다)
+ */
+export function libraryRequest(config, pathname, { method = 'GET', timeout = 60000 } = {}, fetcher = fetch) {
   return fetcher(`${config.origin}${pathname}`, {
-    method, headers: { Authorization: `Bearer ${config.token}` }, redirect: 'manual', signal: AbortSignal.timeout(60000),
+    method, headers: { Authorization: `Bearer ${config.token}` }, redirect: 'manual', signal: AbortSignal.timeout(timeout),
   });
 }

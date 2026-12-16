@@ -7,8 +7,9 @@ services:
     working_dir: /app
     command: ["node", "server.mjs"]
     restart: unless-stopped
-    # 공유 폴더 권한(ACL)과 상관없이 읽기만 하도록: 루트지만 다른 권한은 모두 빼고 「읽기」만 남긴다. 폴더는 읽기 전용으로 붙인다
-    user: "0:0"
+    # 리눅스 권한은 모두 뺀다. Translations 를 못 읽으면(/health 503) .env 의 LIBRARY_USER 에
+    # 그 폴더를 읽을 수 있는 DSM 사용자의 UID:GID 를 적는다. 폴더는 읽기 전용으로 붙인다
+    user: "${LIBRARY_USER:-0:0}"
     environment:
       LIBRARY_DIR: /library
       SOURCEBOOK_LIBRARY_TOKEN: ${SOURCEBOOK_LIBRARY_TOKEN:?Set SOURCEBOOK_LIBRARY_TOKEN in .env}
@@ -20,8 +21,6 @@ services:
     read_only: true
     cap_drop:
       - ALL
-    cap_add:
-      - DAC_READ_SEARCH
     security_opt:
       - no-new-privileges:true
     mem_limit: 128m

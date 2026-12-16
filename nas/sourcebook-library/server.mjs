@@ -14,7 +14,7 @@
 import http from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { readdir, stat, realpath } from 'node:fs/promises';
+import { readdir, stat, lstat, realpath } from 'node:fs/promises';
 import { join, extname, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -85,7 +85,7 @@ export async function scanLibrary(root) {
 
 /**
  * 요청한 경로를 실제 파일로 찾는다. 목록에 보이는 파일만 준다 — 같은 규칙으로 한 칸씩 확인하고,
- * 디스크의 이름(NFD 일 수 있음)은 NFC 로 맞춰 찾는다. 링크로 폴더 밖으로 나가는 것도 막는다. 없으면 null
+ * 디스크의 이름(NFD 일 수 있음)은 NFC 로 맞춰 찾는다. 링크는 따라가지 않고, 폴더 밖으로 나가는 것도 막는다. 없으면 null
  */
 export async function resolvePath(root, wanted) {
   const s = nfc(wanted || '');
@@ -101,6 +101,8 @@ export async function resolvePath(root, wanted) {
     const hit = entries.find(n => nfc(n) === part);
     if (!hit) return null;
     abs = join(abs, hit);
+    // 목록은 링크를 건너뛰므로 받을 때도 링크(폴더 안을 가리켜도)는 따라가지 않는다
+    try { if ((await lstat(abs)).isSymbolicLink()) return null; } catch { return null; }
   }
   try {
     const [base, real] = await Promise.all([realpath(root), realpath(abs)]);

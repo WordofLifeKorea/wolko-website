@@ -19,7 +19,7 @@ export async function onRequestGet({ env, request }) {
   try { config = libraryConfig(env); } catch { config = null; }
   if (!config) return json({ error: 'NAS 모듈 서비스가 연결되지 않았어요.' }, 503);
   let res;
-  try { res = await libraryRequest(config, `/file?path=${encodeURIComponent(path)}`); } catch { res = null; }
+  try { res = await libraryRequest(config, `/file?path=${encodeURIComponent(path)}`, { timeout: 600000 }); } catch { res = null; }
   if (!res) return json({ error: 'NAS 모듈 서비스에 닿지 못했어요. NAS가 켜져 있는지 확인해 주세요.' }, 502);
   if (res.status === 404) return json({ error: 'NAS에서 이 파일을 찾지 못했어요. 옮겼거나 지웠을 수 있어요.' }, 404);
   if (res.status !== 200) return json({ error: 'NAS에서 파일을 받지 못했어요.' }, 502);
