@@ -138,3 +138,15 @@ test('patchFn replay: 같은 고침을 두 번 보내도 메모가 겹치지 않
   assert.match(cs[0].note, /초안을 이어 씀$/);
   assert.equal(findBlock(p, 'p2').ko, '다른 분 글');
 });
+
+test('patchFn: 상태 없이 글만 오면 번역 전 문단은 번역됨으로 (나중 번역이 덮지 않게)', () => {
+  const p = book();
+  findBlock(p, 'p1').status = 'pending';
+  findBlock(p, 'p2').status = 'failed';
+  patchFn({ blocks: [{ id: 'p1', base: '하나', ko: '직접 쓴 글' }, { id: 'p2', base: '둘', ko: '  ' }] })(p);
+  assert.equal(findBlock(p, 'p1').status, 'translated');
+  assert.equal(findBlock(p, 'p2').status, 'failed', '빈 글은 그대로');
+  findBlock(p, 'p1').status = 'approved';
+  patchFn({ blocks: [{ id: 'p1', base: '직접 쓴 글', ko: '조금 고침' }] })(p);
+  assert.equal(findBlock(p, 'p1').status, 'approved', '이미 감수한 문단은 그대로');
+});

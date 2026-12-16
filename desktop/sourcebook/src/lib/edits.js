@@ -47,6 +47,8 @@ function patchFn({ blocks = [], sections = [], booklet, instruction }, conflicts
           continue;
         }
         b.ko = p.ko;
+        // 상태 없이 글만 온 경우(책을 닫은 뒤 저장 등): 번역 전 문단에 쓴 글이 나중 번역에 덮이지 않게 번역됨으로
+        if (!STATUSES.includes(p.status) && p.ko.trim() && (b.status === 'pending' || b.status === 'failed')) b.status = 'translated';
       }
       if (STATUSES.includes(p.status)) b.status = p.status;
       if (TYPES.includes(p.type)) b.type = p.type;
