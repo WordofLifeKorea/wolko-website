@@ -1,4 +1,4 @@
-/* 월코 소스북 두 판 책자 — 4×6배판 188×257mm (코어 트레이닝판 · 교회 공과판). 색은 :root 의 --c1(주색) --c2(강조) --c3(바탕) */
+/* WOLKO Publisher 두 판 책자 — 4×6배판 188×257mm (코어 트레이닝판 · 교회 공과판). 색은 :root 의 --c1(주색) --c2(강조) --c3(바탕) */
 @page { size: 188mm 257mm; margin: 16mm 17mm 18mm;
   @bottom-center { content: counter(page); font-family: 'Noto Sans KR', sans-serif; font-size: 8pt; color: #6b7478; } }
 @page cover { margin: 0; @bottom-center { content: none; } }

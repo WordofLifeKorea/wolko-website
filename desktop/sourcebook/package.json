@@ -1,7 +1,7 @@
 {
   "name": "wolko-sourcebook",
-  "productName": "Wolko Sourcebook",
-  "version": "0.1.7",
+  "productName": "WOLKO Publisher",
+  "version": "0.1.8",
   "description": "영어 사역 모듈을 한국어 책자로 번역·편집하는 월코 미디어/소스 팀 프로그램",
   "author": "Word of Life Korea",
   "main": "src/main.js",
@@ -26,8 +26,8 @@
   },
   "build": {
     "appId": "org.wolko.sourcebook",
-    "productName": "Wolko Sourcebook",
-    "artifactName": "wolko-sourcebook-${version}-${os}-${arch}.${ext}",
+    "productName": "WOLKO Publisher",
+    "artifactName": "wolko-publisher-${version}-${os}-${arch}.${ext}",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -50,6 +50,7 @@
       }
     ],
     "win": {
+      "executableName": "Wolko Sourcebook",
       "target": [
         {
           "target": "nsis",
@@ -63,7 +64,7 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "월코 소스북"
+      "shortcutName": "WOLKO Publisher"
     },
     "mac": {
       "target": [
@@ -85,8 +86,7 @@
       "identity": "-",
       "x64ArchFiles": "Contents/Resources/app.asar.unpacked/node_modules/@napi-rs/canvas-darwin-*/**",
       "extendInfo": {
-        "CFBundleDisplayName": "월코 소스북",
-        "LSHasLocalizedDisplayName": true
+        "CFBundleDisplayName": "WOLKO Publisher"
       }
     }
   },

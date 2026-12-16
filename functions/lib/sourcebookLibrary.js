@@ -44,8 +44,35 @@ export function cleanModules(data) {
  * NAS 모듈 서비스에 묻는다 (토큰은 여기서만 붙는다). timeout 은 몸통을 다 받을 때까지 걸리므로
  * 파일 받기는 넉넉히 준다 (프로그램은 10분까지 기다린다)
  */
-export function libraryRequest(config, pathname, { method = 'GET', timeout = 60000 } = {}, fetcher = fetch) {
-  return fetcher(`${config.origin}${pathname}`, {
-    method, headers: { Authorization: `Bearer ${config.token}` }, redirect: 'manual', signal: AbortSignal.timeout(timeout),
-  });
+/**
+ * NAS 서비스를 부른다. timeout 은 보통 몸통까지 다 받는 시간이고, untilHeaders 면 첫 응답(헤더)까지만 잰다 —
+ * 수백 MB 설치 파일은 느린 인터넷에서 오래 걸려도 끊지 않는다
+ */
+export function libraryRequest(config, pathname, { method = 'GET', timeout = 60000, untilHeaders = false } = {}, fetcher = fetch) {
+  const init = { method, headers: { Authorization: `Bearer ${config.token}` }, redirect: 'manual' };
+  if (!untilHeaders) return fetcher(`${config.origin}${pathname}`, { ...init, signal: AbortSignal.timeout(timeout) });
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(new DOMException('NAS 응답이 늦어요.', 'TimeoutError')), timeout);
+  return Promise.resolve(fetcher(`${config.origin}${pathname}`, { ...init, signal: ac.signal })).finally(() => clearTimeout(timer));
+}
+
+// ── 프로그램 업데이트 (NAS 의 「월코 소스북 설치파일」/<버전>/) ─────────────────────────
+// NAS 폴더가 보이지 않는 곳(집, 출장)에서도 「업데이트 확인」이 홈페이지 서버를 거쳐 설치 파일을 받게 한다.
+export const UPDATE_PLATFORMS = { win: '.exe', mac: '.dmg' };
+const VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
+const INSTALLER_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}\.(exe|dmg)$/i;
+const SHA512_RE = /^[A-Za-z0-9+/]{86}==$/;
+
+/** 받을 설치 파일 (버전·이름 꼴이 맞을 때만). 아니면 null */
+export function cleanInstallerRequest(version, name) {
+  const v = String(version ?? ''), n = String(name ?? '');
+  return VERSION_RE.test(v) && INSTALLER_RE.test(n) ? { version: v, name: n } : null;
+}
+
+/** NAS 서비스가 준 설치 파일 정보에서 쓸 값만 남긴다. 이 운영체제 파일이 아니거나 꼴이 이상하면 null */
+export function cleanInstaller(data, platform) {
+  const i = data?.installer;
+  if (!i || typeof i !== 'object' || !cleanInstallerRequest(i.version, i.name)) return null;
+  if (!String(i.name).toLowerCase().endsWith(UPDATE_PLATFORMS[platform])) return null;
+  return { version: i.version, name: i.name, size: num(i.size), sha512: SHA512_RE.test(String(i.sha512 || '')) ? i.sha512 : '' };
 }

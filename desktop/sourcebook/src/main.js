@@ -1,6 +1,6 @@
 'use strict';
 /**
- * 월코 소스북 — 메인 프로세스.
+ * WOLKO Publisher (예전 이름 월코 소스북) — 메인 프로세스.
  * 파일 읽기, 서버 통신(로그인 토큰은 운영체제 보안 저장소로 암호화), 공유 책장(책 글은 홈페이지 서버, 원본·PDF 는 NAS),
  * 번역 진행, 책자 PDF, 자동 업데이트.
  */
@@ -22,8 +22,10 @@ const { buildEditionHtml, bookFileLabel } = require('./lib/editionBooklet');
 let win;
 let shelf;
 let device = '';
-// 앱 안쪽 이름(실행 파일·번들)은 영문으로 두고(맥에서 한글 파일 이름의 글자 형태가 달라 실행이 깨지는 것을 피함),
-// 사용자 폴더와 화면에 보이는 이름은 예전처럼 '월코 소스북'으로 둔다 — 윈도우에서 쓰던 작업도 그대로 이어진다
+// 화면에 보이는 이름은 WOLKO Publisher (0.1.8부터). 예전 이름 '월코 소스북'은 이어 쓰기 위해 두 군데 남긴다:
+// - 사용자 폴더: 작업·설정·로그인이 그대로 이어지도록 예전 폴더를 그대로 쓴다
+// - 켜질 때의 앱 이름: 맥 키체인에 둔 로그인 암호 열쇠의 이름이 이것으로 정해진다. 준비가 끝난 뒤(아래 whenReady) 새 이름으로 바꾼다
+const APP_NAME = 'WOLKO Publisher';
 app.setName('월코 소스북');
 app.setPath('userData', path.join(app.getPath('appData'), '월코 소스북'));
 // 시험용: 사용자 폴더를 따로 쓰게 한다
@@ -56,7 +58,7 @@ const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send
 function createWindow() {
   win = new BrowserWindow({
     width: 1320, height: 860, minWidth: 980, minHeight: 640,
-    title: '월코 소스북',
+    title: APP_NAME,
     backgroundColor: '#f6f8f9',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -849,9 +851,35 @@ ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
 ipcMain.handle('booklet:preview', async (_e, id) => { needLogin(); return bookletHtml(await shelf.current(id)); });
 
 // ── 업데이트 (확인할 때마다 NAS 에서 받아 설치하고 다시 연다) ─────────────
-const { createUpdater, createFolderUpdater, readUpdateUrl, resolveUpdateDir, findUpdateDir, probeDirs } = require('./lib/update');
-const { installUpdate } = require('./lib/install');
+const { createUpdater, createFolderUpdater, createServerUpdater, readUpdateUrl, resolveUpdateDir, findUpdateDir, probeDirs, hasVersions } = require('./lib/update');
+const { installUpdate, macBundle } = require('./lib/install');
+/**
+ * 맥에서 0.1.8(WOLKO Publisher.app)을 손으로 끌어 넣으면 예전 이름 앱(Wolko Sourcebook.app)이 옆에 그대로 남는다.
+ * 같은 앱 ID 의 예전 앱이면 휴지통으로 옮긴다 (휴지통에서 되살릴 수 있다). 옮길 수 없으면 그대로 둔다
+ */
+async function tidyOldMacApp() {
+  if (process.platform !== 'darwin') return;
+  const bundle = macBundle(process.execPath);
+  if (!bundle) return;
+  const old = path.join(path.dirname(bundle), 'Wolko Sourcebook.app');
+  if (old === bundle || !fs.existsSync(old)) return;
+  let plist = '';
+  try { plist = fs.readFileSync(path.join(old, 'Contents', 'Info.plist'), 'utf8'); } catch { return; }
+  const id = (/<key>CFBundleIdentifier<\/key>\s*<string>([^<]+)<\/string>/.exec(plist) || [])[1];
+  if (id !== 'org.wolko.sourcebook') return;
+  // 예전 앱이 아직 켜져 있으면(손으로 새 앱을 끌어 넣은 직후) 옮기지 않는다 — 다음에 켤 때 다시 본다
+  const busy = require('child_process').spawnSync('pgrep', ['-f', `${old}/Contents/MacOS/`], { stdio: 'ignore' });
+  if (busy.status !== 1) return;
+  try {
+    await shell.trashItem(old);
+    send('shelf:notice', { message: '예전 이름의 앱(Wolko Sourcebook)을 휴지통으로 옮겼어요. Dock 에 예전 아이콘이 남아 있으면 빼고 WOLKO Publisher 를 넣어 주세요.' });
+  } catch { /* 권한이 없으면 그대로 둔다 */ }
+}
 let lastFound = null;
+let lastUpdater = null; // 확인할 때 쓴 길(NAS 폴더 / 홈페이지 서버)로 받는다
+let readyFile = null; // 받아 두었지만 번역 때문에 아직 설치하지 않은 파일
+let readyKey = ''; // readyFile 이 어느 버전·파일인지 (다시 확인했을 때 같은 것이면 또 받지 않는다)
+const fileKey = (f) => (f ? `${f.version}/${f.url}` : '');
 // NAS 가 연결돼 있으면 보통 보이는 자리(맥 /Volumes/wolko, 윈도우 NAS 드라이브)에서 찾고, 못 찾으면 처음 한 번 폴더를 골라 둔다.
 // 고른 폴더가 버전 폴더나 그 위 폴더여도 그 안의 「월코 소스북 설치파일」을 찾아 쓴다
 // 끊긴 네트워크 드라이브에서 앱이 굳지 않도록, 폴더가 열리는지 다른 프로세스에서 먼저 본다 (잠자던 NAS 가 깨어날 시간까지 기다리고, 안 열리면 offline)
@@ -864,6 +892,9 @@ async function getUpdater() {
   const base = { currentVersion: app.getVersion(), platform: process.platform, downloadsDir: app.getPath('downloads') };
   const url = process.env.SOURCEBOOK_UPDATE_URL || readUpdateUrl(process.resourcesPath);
   const { dir, offline } = await updateDir();
+  // NAS 폴더가 보이면 거기서 바로 (사무실). 안 보이면 로그인한 계정으로 홈페이지 서버를 거쳐 같은 NAS 폴더에서 받는다 (집·출장)
+  if (dir && !offline) return createFolderUpdater({ ...base, dir });
+  if (getToken()) return createServerUpdater({ ...base, api });
   if (offline) return { check: async () => ({ state: 'offline', dir }), download: async () => { throw new Error('NAS 폴더를 열지 못했어요. NAS 연결을 확인해 주세요.'); } };
   if (dir || !url) return createFolderUpdater({ ...base, dir });
   return createUpdater({ ...base, baseUrl: url });
@@ -872,15 +903,20 @@ ipcMain.handle('update:pickFolder', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'NAS 의 「월코 소스북 설치파일」 폴더를 골라 주세요', properties: ['openDirectory'] });
   if (r.canceled || !r.filePaths[0]) return { ok: false };
   const dir = resolveUpdateDir(r.filePaths[0]);
+  // 버전 폴더가 없는 엉뚱한 폴더를 기억해 두면 그 뒤로 홈페이지 길도 막히므로 저장하지 않는다
+  if (!hasVersions(dir)) return { ok: false, error: '고른 폴더에서 설치 파일을 찾지 못했어요. NAS 의 「월코 소스북 설치파일」 폴더를 골라 주세요.' };
   writeSettings({ ...readSettings(), updateDir: dir });
   return { ok: true, dir };
 });
 ipcMain.handle('update:check', async () => {
-  const r = await (await getUpdater()).check();
+  const updater = await getUpdater();
+  const r = await updater.check();
   lastFound = r.state === 'available' ? r.file : null;
-  return { ...r, current: app.getVersion() };
+  lastUpdater = lastFound ? updater : null;
+  // 더 새 판이 나왔거나 이미 최신이면 받아 둔 파일은 버린다 (확인이 실패했을 때는 그대로 둔다)
+  if ((lastFound && fileKey(lastFound) !== readyKey) || r.state === 'latest') { readyFile = null; readyKey = ''; }
+  return { ...r, current: app.getVersion(), loggedIn: !!getToken() };
 });
-let readyFile = null; // 받아 두었지만 번역 때문에 아직 설치하지 않은 파일
 /** 번역 중이면 멈출지 먼저 묻는다. 멈추면 true */
 async function okToStop() {
   if (!running.size) return true;
@@ -893,19 +929,26 @@ async function okToStop() {
   await stopAll();
   return true;
 }
+let downloading = false; // 받는 중에 창을 다시 열어 또 누르면 같은 .part 파일에 두 번 쓰게 되므로 하나만 받는다
 ipcMain.handle('update:download', async () => {
   if (!lastFound && !readyFile) return { ok: false, error: '먼저 업데이트를 확인해 주세요.' };
+  if (downloading) return { ok: false, error: '새 버전을 받고 있어요. 다 받을 때까지 기다려 주세요.' };
+  downloading = true;
   try {
-    const file = (readyFile && fs.existsSync(readyFile)) ? readyFile : await (await getUpdater()).download(lastFound, (pct) => send('update:progress', pct));
-    readyFile = file;
+    const found = lastFound; // 받는 동안 다시 확인해도 받은 파일이 어느 판인지 헷갈리지 않게
+    const updater = lastUpdater;
+    const ready = (readyFile && fs.existsSync(readyFile)) ? readyFile : null;
+    if (!ready && !found) return { ok: false, error: '먼저 업데이트를 확인해 주세요.' };
+    const file = ready || await (updater || await getUpdater()).download(found, (pct) => send('update:progress', pct));
+    if (file !== readyFile) { readyFile = file; readyKey = fileKey(found); }
     if (!(await okToStop())) return { ok: false, later: true, error: '번역이 끝난 뒤 「업데이트 확인」을 다시 눌러 주세요.' };
     // 받은 파일로 바로 설치하고 다시 연다. 그럴 수 없는 자리면 예전처럼 설치 창을 열어 준다
     const r = installUpdate(file, { logDir: app.getPath('logs') });
-    if (r.mode === 'auto') { readyFile = null; quitting = true; setTimeout(() => app.quit(), 800); return { ok: true, file, mode: 'auto' }; }
+    if (r.mode === 'auto') { readyFile = null; readyKey = ''; quitting = true; setTimeout(() => app.quit(), 800); return { ok: true, file, mode: 'auto' }; }
     const err = await shell.openPath(file); // 맥: 디스크 이미지 열림, 윈도우: 설치 프로그램 실행
     if (err) { shell.showItemInFolder(file); }
     return { ok: true, file, mode: 'manual' };
-  } catch (e) { return { ok: false, error: e.message }; }
+  } catch (e) { return { ok: false, error: e.message }; } finally { downloading = false; }
 });
 ipcMain.handle('app:version', () => app.getVersion());
 // 새 버전으로 처음 켜졌으면 그 앞 버전을 알려 준다 (화면에 「0.1.5로 업데이트했어요」)
@@ -939,15 +982,18 @@ app.on('before-quit', (e) => {
 });
 
 app.whenReady().then(async () => {
+  fs.mkdirSync(userDir(), { recursive: true });
+  // 로그인 암호를 먼저 연 뒤(예전 이름의 키체인 열쇠) 메뉴·대화 상자에 보이는 이름을 새 이름으로 바꾼다
+  tokenCache = await readToken();
+  app.setName(APP_NAME);
   // 기본 메뉴의 화면 확대(⌘+/−)를 빼서, 그 키가 책자 확대로 가게 한다. 복사·붙여넣기 메뉴는 남긴다
   Menu.setApplicationMenu(Menu.buildFromTemplate([...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []), { role: 'editMenu' }, { role: 'windowMenu' }]));
-  fs.mkdirSync(userDir(), { recursive: true });
   noteLaunch();
   // 끊긴 동안 고친 것은 고친 사람이 로그인해 있을 때만 보낸다
   shelf = createShelf({ api, cacheDir: path.join(userDir(), 'shelf-cache'), device, mutations: MUTATIONS, user: () => (getToken() ? readSettings().email || '' : '') });
-  tokenCache = await readToken();
   createWindow();
   if (getToken()) win.webContents.once('did-finish-load', () => migrateLocal().catch(() => {}));
+  win.webContents.once('did-finish-load', () => { setTimeout(() => tidyOldMacApp().catch(() => {}), 4000); });
   // 빌드 시험용: 켜지자마자 주어진 설치 파일로 업데이트해 본다 (설치 → 앱이 꺼졌다 다시 켜지는지)
   if (process.env.SOURCEBOOK_TEST_INSTALL) {
     const file = process.env.SOURCEBOOK_TEST_INSTALL;

@@ -14,8 +14,8 @@ class ApiError extends Error {
   constructor(message, status, body) { super(message); this.status = status; this.body = body || {}; }
 }
 
-function createApi({ getServer, getToken, fetchImpl = fetch }) {
-  async function call(pathname, { method = 'GET', body, auth = true, signal, timeout, raw, headers: extra, binary } = {}) {
+function createApi({ getServer, getToken, fetchImpl = fetch, fileWaitMs = 2 * 60 * 1000 }) {
+  async function call(pathname, { method = 'GET', body, auth = true, signal, timeout, raw, headers: extra, binary, stream } = {}) {
     const headers = raw ? { ...extra } : { 'content-type': 'application/json', ...extra };
     if (auth) {
       const t = getToken();
@@ -23,15 +23,21 @@ function createApi({ getServer, getToken, fetchImpl = fetch }) {
       headers.Authorization = `Bearer ${t}`;
     }
     let res;
-    // 책장 같은 짧은 요청은 너무 오래 기다리지 않는다 (번역은 몇 분 걸릴 수 있어 시간 제한 없음)
-    const sig = timeout ? (signal ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout)) : signal;
+    // 책장 같은 짧은 요청은 너무 오래 기다리지 않는다 (번역은 몇 분 걸릴 수 있어 시간 제한 없음).
+    // 큰 파일(stream)은 첫 응답까지만 잰다 — 몸통은 받는 쪽이 멈춘 연결을 따로 살핀다
+    let timer = null;
+    let tsig = null;
+    if (timeout && stream) { const ac = new AbortController(); timer = setTimeout(() => ac.abort(), timeout); tsig = ac.signal; }
+    else if (timeout) tsig = AbortSignal.timeout(timeout);
+    const sig = tsig ? (signal ? AbortSignal.any([signal, tsig]) : tsig) : signal;
     try {
       res = await fetchImpl(`${(getServer() || DEFAULT_SERVER).replace(/\/+$/, '')}${pathname}`, { method, headers, body: raw || (body ? JSON.stringify(body) : undefined), signal: sig });
     } catch {
       if (signal && signal.aborted) throw new ApiError('멈췄어요.', -1);
       throw new ApiError('인터넷 연결을 확인해 주세요.', 0);
-    }
+    } finally { if (timer) clearTimeout(timer); }
     if (binary && res.ok) return Buffer.from(await res.arrayBuffer());
+    if (stream && res.ok) return res; // 큰 파일은 받는 쪽이 조금씩 읽는다
     let data = {};
     try { data = await res.json(); } catch { /* 빈 응답 */ }
     if (!res.ok) throw new ApiError(data.error || `서버 오류 (${res.status})`, res.status, data);
@@ -105,6 +111,9 @@ function createApi({ getServer, getToken, fetchImpl = fetch }) {
     // ── NAS 모듈 (Translations 폴더, NAS 모듈 서비스를 서버가 대신 부른다) ──
     listModules: () => call('/api/sourcebook/modules', { timeout: 60000 }),
     downloadModuleFile: (p) => call(`/api/sourcebook/modules/file?path=${encodeURIComponent(p)}`, { binary: true, timeout: 10 * 60 * 1000 }),
+    // 프로그램 업데이트 — NAS 폴더가 안 보이는 곳에서 홈페이지 서버를 거쳐 NAS 의 설치 파일을 받는다
+    updateLatest: (platform) => call(`/api/sourcebook/update/latest?platform=${encodeURIComponent(platform)}`, { timeout: 60000 }),
+    updateFile: (version, name) => call(`/api/sourcebook/update/file?version=${encodeURIComponent(version)}&name=${encodeURIComponent(name)}`, { stream: true, timeout: fileWaitMs }), // 첫 응답까지만 기다린다
   };
 }
 

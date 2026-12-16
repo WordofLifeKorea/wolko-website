@@ -1,7 +1,8 @@
-# 월코 소스북 모듈 서비스 (NAS)
+# WOLKO Publisher 모듈·업데이트 서비스 (NAS)
 
-NAS 의 `wolko / Media & Resources / Translations` 폴더에 있는 모듈을 월코 소스북 프로그램
-책장의 「NAS 모듈」 칸에 보여 주는 작은 읽기 전용 서비스입니다.
+NAS 의 `wolko / Media & Resources / Translations` 폴더에 있는 모듈을 WOLKO Publisher(예전 이름 월코 소스북)
+책장의 「NAS 모듈」 칸에 보여 주고, 0.1.8 부터는 같은 폴더의 `월코 소스북 설치파일` 에서 새 판 설치 파일을 내주는
+작은 읽기 전용 서비스입니다.
 
 ```
 프로그램 ──(포탈 로그인)──> 홈페이지 서버 /api/sourcebook/modules ──(비밀 토큰)──> NAS 모듈 서비스 ──(읽기만)──> Translations 폴더
@@ -13,6 +14,10 @@ NAS 의 `wolko / Media & Resources / Translations` 폴더에 있는 모듈을 �
 - 빼는 것: `월코 소스북 설치파일`, 숨김(`.`)·`_` 로 시작하는 이름, `source`·`src`·`에셋`·`assets`·`fonts`·`tools`·`bib`
   같은 작업 폴더, Word 임시 잠금 파일(`~$`). 모듈 폴더 아래 4층까지, 모듈마다 500개까지.
 - 설치 전에는 프로그램에서 「NAS 모듈」 칸이 보이지 않을 뿐, 다른 기능은 그대로입니다.
+- 업데이트(0.1.8 부터): 프로그램이 NAS 폴더를 못 볼 때(집·출장) 로그인한 계정으로
+  `/api/sourcebook/update/latest`·`/api/sourcebook/update/file` 을 거쳐 `월코 소스북 설치파일/<버전>/` 의
+  가장 새 설치 파일(맥 `.dmg`, 윈도우 `.exe`)을 받습니다. sha512 는 같은 폴더의 `latest*.yml` 에서 읽습니다.
+  이 폴더 이름은 예전 판이 찾는 이름이라 바꾸지 않습니다.
 
 이미 쓰고 있는 파일 게이트웨이(`files.wolko.org`, `nas/camp-files`)와는 따로 돌아갑니다.
 그 게이트웨이와 docs.wolko.org 설정은 바꾸지 않습니다.
@@ -77,9 +82,24 @@ NAS 의 `wolko / Media & Resources / Translations` 폴더에 있는 모듈을 �
 
    환경 변수는 새 배포부터 적용됩니다. Pages → 배포 → 최근 배포 「다시 시도」 또는 다음 main 배포를 기다립니다.
 
-8. **프로그램에서 확인.** 월코 소스북 0.1.7 이상에서 로그인하면 책장 위에 「NAS 모듈」 칸이 나옵니다.
+8. **프로그램에서 확인.** 월코 소스북 0.1.7 이상(0.1.8 부터 이름 WOLKO Publisher)에서 로그인하면 책장 위에 「NAS 모듈」 칸이 나옵니다.
    모듈을 누르면 문서 목록이 열리고, 「받기」는 내려받기 폴더에 저장, 「책 만들기」는 책장에 새 책을 만듭니다.
    한국어 문서는 번역하지 않고 그대로 옮긴 뒤 두 판(코어 트레이닝판·교회 공과판)으로 엮습니다.
+
+## 업데이트 길 더하기 (0.1.8, 이미 설치한 NAS)
+
+0.1.7 때 설치한 서비스는 모듈 목록만 압니다. 밖에서도 업데이트를 받으려면 `server.mjs` 만 새것으로 바꿉니다.
+`.env`·`compose.yaml`·터널·Pages 비밀값은 그대로 둡니다.
+
+1. 저장소 `nas/sourcebook-library/server.mjs` 를 `/volume1/docker/wolko-sourcebook-library/server.mjs` 에 덮어씁니다.
+2. Container Manager → 프로젝트 → `wolko-sourcebook-library` → 「다시 시작」(또는 정지 후 시작).
+3. 확인: NAS 터미널에서 토큰을 넣어
+   `curl -s -H "Authorization: Bearer <토큰>" 'http://127.0.0.1:8090/updates/latest?platform=mac'` 를 부르면
+   `{"installer":{"version":"0.1.8",…}}` 처럼 나와야 합니다. 바꾸기 전이면 404 이고, 그때 프로그램은
+   「NAS 서비스가 아직 업데이트 받기를 모르는 예전 판이에요」라고 알립니다.
+
+새 판을 낼 때는 예전처럼 `월코 소스북 설치파일/<버전>/` 폴더에 설치 파일과 `latest.yml`·`latest-mac.yml` 을 넣기만 하면
+사무실(NAS 폴더)과 밖(홈페이지 서버) 모두 그 판을 찾습니다.
 
 ## 운영
 

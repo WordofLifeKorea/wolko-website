@@ -1,5 +1,5 @@
 'use strict';
-/* 월코 소스북 — 화면 */
+/* WOLKO Publisher (예전 이름 월코 소스북) — 화면 */
 const sb = window.sourcebook;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -966,7 +966,7 @@ $('#glossSave').addEventListener('click', async () => {
   toast(`용어집을 저장했어요 (${r.items.length}개).`);
 });
 
-// ── 업데이트 (누를 때마다 NAS 확인 → 새 버전이면 받아서 설치 창 열기) ─────────
+// ── 업데이트 (누를 때마다 NAS 확인 → 새 버전이면 받아서 설치. NAS 가 안 보이면 로그인한 계정으로 홈페이지를 거쳐 받는다) ──
 let updateBusy = false;
 $('#updateBtn').addEventListener('click', async () => {
   if (updateBusy) return;
@@ -976,20 +976,29 @@ $('#updateBtn').addEventListener('click', async () => {
     let r = await sb.update.check();
     // NAS 폴더를 아직 모르거나, 찾지 못하거나, 엉뚱한 폴더를 골라 뒀으면 한 번 다시 고른다
     const ASK = {
-      unset: 'NAS 의 「월코 소스북 설치파일」 폴더를 한 번만 골라 주세요.\n(wolko › Media & Resources › Translations 안에 있어요)',
+      unset: `NAS 의 「월코 소스북 설치파일」 폴더를 한 번만 골라 주세요.\n(wolko › Media & Resources › Translations 안에 있어요)${r.loggedIn ? '' : '\n\n로그인해 두면 NAS 에 연결돼 있지 않아도 홈페이지를 거쳐 업데이트할 수 있어요.'}`,
       offline: `NAS 폴더를 열지 못했어요${r.dir ? `\n(${r.dir})` : ''}.\nNAS 가 연결돼 있는지 확인하고, 폴더를 다시 골라 주세요.`,
       empty: `고른 폴더에서 설치 파일을 찾지 못했어요${r.dir ? `\n(${r.dir})` : ''}.\nNAS 의 「월코 소스북 설치파일」 폴더를 다시 골라 주세요.`,
     };
+    // 홈페이지를 거쳐 확인하지 못했을 때도(NAS 서비스가 예전 판, 연결 끊김 등) 사무실이라면 NAS 폴더를 골라 받을 수 있게 한다
+    if (r.state === 'error' && r.via === 'server') {
+      ASK.error = `홈페이지를 거쳐 업데이트를 확인하지 못했어요${r.error ? `:\n${r.error}` : '.'}\n\nNAS 에 연결돼 있다면 「월코 소스북 설치파일」 폴더를 골라 거기서 받을 수 있어요. 폴더를 고를까요?`;
+      if (/로그인/.test(r.error || '')) { state.auth.loggedIn = false; renderAuth(); }
+    }
     if (ASK[r.state] && confirm(ASK[r.state])) {
       const f = await sb.update.pickFolder();
       if (f.ok) r = await sb.update.check();
-    }
+      else if (f.error) { toast(f.error, 7000); return; }
+      else if (r.state === 'error') return;
+    } else if (ASK.error && r.state === 'error') return;
     if (r.state === 'latest') toast(`최신 버전이에요 (${r.current}).`);
     else if (r.state === 'unset') toast('업데이트 폴더를 고르지 않았어요.');
     else if (r.state === 'offline') toast('NAS 폴더를 열지 못했어요. NAS 연결을 확인해 주세요.', 5000);
     else if (r.state === 'empty') toast('고른 폴더에 설치 파일이 없어요. 「월코 소스북 설치파일」 폴더를 골라 주세요.', 6000);
-    else if (r.state === 'error') toast('업데이트 정보를 읽지 못했어요.', 5000);
-    else if (r.state === 'available' && confirm(`새 버전 ${r.version} 이(가) 있어요 (지금 ${r.current}). 받아서 설치할까요?\n설치가 끝나면 프로그램이 저절로 다시 열려요. 작업 내용은 그대로 남아요.`)) {
+    else if (r.state === 'error') {
+      toast(r.error ? `업데이트를 확인하지 못했어요: ${r.error}` : '업데이트 정보를 읽지 못했어요.', 7000);
+      if (/로그인/.test(r.error || '')) { state.auth.loggedIn = false; renderAuth(); }
+    } else if (r.state === 'available' && confirm(`새 버전 ${r.version} 이(가) 있어요 (지금 ${r.current}). 받아서 설치할까요?${r.via === 'server' ? `\nNAS 폴더가 보이지 않아 홈페이지를 거쳐 받아요${r.file && r.file.size ? ` (약 ${Math.ceil(r.file.size / 1048576)}MB)` : ''}.` : ''}\n설치가 끝나면 프로그램이 저절로 다시 열려요. 작업 내용은 그대로 남아요.`)) {
       btn.textContent = '받는 중…';
       const off = sb.update.onProgress((p) => { btn.textContent = `받는 중 ${p}%`; });
       const d = await sb.update.download();

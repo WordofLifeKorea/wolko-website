@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createLibraryServer, scanLibrary, resolvePath } from '../nas/sourcebook-library/server.mjs';
+import { createLibraryServer, scanLibrary, resolvePath, latestInstaller, resolveInstaller } from '../nas/sourcebook-library/server.mjs';
 import { onRequestGet as listModules } from '../functions/api/sourcebook/modules/index.js';
 import { onRequestGet as getModuleFile } from '../functions/api/sourcebook/modules/file.js';
-import { libraryConfig, cleanLibraryPath, cleanModules } from '../functions/lib/sourcebookLibrary.js';
+import { libraryConfig, cleanLibraryPath, cleanModules, cleanInstaller, cleanInstallerRequest } from '../functions/lib/sourcebookLibrary.js';
+import { onRequestGet as latestUpdate } from '../functions/api/sourcebook/update/latest.js';
+import { onRequestGet as updateFile } from '../functions/api/sourcebook/update/file.js';
 import { createHubSessionToken } from '../functions/lib/hubAccounts.js';
 
 const TOKEN = 'library-token-0123456789abcdef0123456789';
@@ -94,6 +96,54 @@ test('library server needs the token, lists and streams files, health without to
   assert.throws(() => createLibraryServer({ directory: root, token: 'short' }));
 });
 
+/** 설치파일 폴더를 흉내 낸다 (NAS 처럼 폴더 이름은 NFD) */
+function installers() {
+  const root = mkdtempSync(join(tmpdir(), 'lib-up-'));
+  const setup = join(root, nfd('월코 소스북 설치파일'));
+  const put = (rel, body = 'x') => { const p = join(setup, ...rel.split('/')); mkdirSync(join(p, '..'), { recursive: true }); writeFileSync(p, body); };
+  put('0.1.6/wolko-sourcebook-0.1.6-win-x64.exe', 'old-exe');
+  put('0.1.6/wolko-sourcebook-0.1.6-mac-universal.dmg', 'old-dmg');
+  put('0.1.10/wolko-publisher-0.1.10-win-x64.exe', 'new-exe');
+  put('0.1.10/latest.yml', 'version: 0.1.10\nfiles:\n  - url: wolko-publisher-0.1.10-win-x64.exe\n    sha512: QUJD\n    size: 7\npath: wolko-publisher-0.1.10-win-x64.exe\nsha512: QUJD\n');
+  put('0.1.9/wolko-publisher-0.1.9-mac-universal.dmg', 'mac-9');
+  put('0.2.0-beta/wolko-publisher-0.2.0-win-x64.exe', 'beta');
+  put('notes/readme.txt');
+  const outside = mkdtempSync(join(tmpdir(), 'outside-'));
+  writeFileSync(join(outside, 'evil.exe'), 'evil');
+  mkdirSync(join(setup, '0.3.0'));
+  symlinkSync(join(outside, 'evil.exe'), join(setup, '0.3.0', 'wolko-publisher-0.3.0-win-x64.exe'));
+  symlinkSync(outside, join(setup, '0.4.0'));
+  return root;
+}
+
+test('installers: newest per platform with sha512 from latest*.yml, links and odd names refused', async () => {
+  const root = installers();
+  assert.deepEqual(await latestInstaller(root, 'win'), { version: '0.1.10', name: 'wolko-publisher-0.1.10-win-x64.exe', size: 7, sha512: 'QUJD' });
+  assert.deepEqual(await latestInstaller(root, 'mac'), { version: '0.1.9', name: 'wolko-publisher-0.1.9-mac-universal.dmg', size: 5, sha512: '' });
+  assert.equal(await latestInstaller(root, 'linux'), null);
+  assert.equal(await latestInstaller(mkdtempSync(join(tmpdir(), 'empty-')), 'win'), null);
+  assert.ok(await resolveInstaller(root, '0.1.6', 'wolko-sourcebook-0.1.6-mac-universal.dmg'));
+  for (const [v, n] of [['0.3.0', 'wolko-publisher-0.3.0-win-x64.exe'], ['0.4.0', 'evil.exe'], ['0.1.6', '../0.1.10/wolko-publisher-0.1.10-win-x64.exe'],
+    ['../x', 'a.exe'], ['0.1.10', 'latest.yml'], ['0.2.0-beta', 'wolko-publisher-0.2.0-win-x64.exe'], ['0.1.6', '.hidden.exe'], ['0.1.6', 'nope.exe'], [null, null]]) {
+    assert.equal(await resolveInstaller(root, v, n), null, `${v}/${n}`);
+  }
+  const srv = createLibraryServer({ directory: root, token: TOKEN }).listen(0);
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const auth = { headers: { Authorization: `Bearer ${TOKEN}` } };
+  try {
+    assert.equal((await fetch(`${base}/updates/latest?platform=win`)).status, 401);
+    assert.deepEqual(await (await fetch(`${base}/updates/latest?platform=win`, auth)).json(), { installer: { version: '0.1.10', name: 'wolko-publisher-0.1.10-win-x64.exe', size: 7, sha512: 'QUJD' } });
+    assert.equal((await fetch(`${base}/updates/latest?platform=x`, auth)).status, 400);
+    const r = await fetch(`${base}/updates/file?version=0.1.10&name=wolko-publisher-0.1.10-win-x64.exe`, auth);
+    assert.equal(r.status, 200);
+    assert.equal(r.headers.get('content-type'), 'application/octet-stream');
+    assert.equal(await r.text(), 'new-exe');
+    assert.equal((await fetch(`${base}/updates/file?version=0.3.0&name=wolko-publisher-0.3.0-win-x64.exe`, auth)).status, 404);
+    // 모듈 목록에는 설치파일 폴더가 계속 보이지 않는다
+    assert.deepEqual((await (await fetch(`${base}/modules`, auth)).json()).modules, []);
+  } finally { srv.close(); }
+});
+
 // ── 홈페이지 서버 쪽 (/api/sourcebook/modules) ─────────────────────────────
 function kv(init = {}) {
   const m = new Map(Object.entries(init).map(([k, v]) => [k, JSON.stringify(v)]));
@@ -159,4 +209,70 @@ test('modules API: login required, not configured, list and file passthrough', a
   const down = await listModules({ env: env2, request: get(token2, '/api/sourcebook/modules') });
   assert.equal(down.status, 502);
   assert.match((await down.json()).error, /NAS/);
+});
+
+test('update API: login, not configured, newest installer and file passthrough, old NAS service', async (t) => {
+  const { env, token } = await envWith();
+  assert.equal((await latestUpdate({ env, request: get('bad', '/api/sourcebook/update/latest?platform=win') })).status, 401);
+  assert.equal((await latestUpdate({ env, request: get(token, '/api/sourcebook/update/latest?platform=linux') })).status, 400);
+  assert.deepEqual(await (await latestUpdate({ env, request: get(token, '/api/sourcebook/update/latest?platform=win') })).json(), { configured: false, installer: null });
+  assert.equal((await updateFile({ env, request: get(token, '/api/sourcebook/update/file?version=0.1.10&name=a.exe') })).status, 503);
+
+  const root = installers();
+  const srv = createLibraryServer({ directory: root, token: TOKEN }).listen(0);
+  t.after(() => srv.close());
+  const local = `http://127.0.0.1:${srv.address().port}`;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (url, opts) => realFetch(String(url).replace('https://library.example.org', local), opts);
+  t.after(() => { globalThis.fetch = realFetch; });
+  const { env: env2, token: token2 } = await envWith(CONFIG);
+  const win = await (await latestUpdate({ env: env2, request: get(token2, '/api/sourcebook/update/latest?platform=win') })).json();
+  // NAS 가 준 sha512 가 sha512 꼴이 아니면 비운다 (프로그램은 그때 크기만 본다)
+  assert.deepEqual(win, { configured: true, installer: { version: '0.1.10', name: 'wolko-publisher-0.1.10-win-x64.exe', size: 7, sha512: '' } });
+  const mac = await (await latestUpdate({ env: env2, request: get(token2, '/api/sourcebook/update/latest?platform=mac') })).json();
+  assert.equal(mac.installer.version, '0.1.9');
+  const r = await updateFile({ env: env2, request: get(token2, '/api/sourcebook/update/file?version=0.1.10&name=wolko-publisher-0.1.10-win-x64.exe') });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('content-type'), 'application/octet-stream');
+  assert.equal(r.headers.get('content-length'), '7');
+  assert.equal(await r.text(), 'new-exe');
+  for (const q of ['version=0.1.10&name=..%2Fx.exe', 'version=..&name=a.exe', 'version=0.1.10&name=latest.yml', 'version=0.1.10']) {
+    assert.equal((await updateFile({ env: env2, request: get(token2, `/api/sourcebook/update/file?${q}`) })).status, 400, q);
+  }
+  assert.equal((await updateFile({ env: env2, request: get(token2, '/api/sourcebook/update/file?version=0.3.0&name=wolko-publisher-0.3.0-win-x64.exe') })).status, 404);
+  assert.equal((await updateFile({ env: env2, request: get('bad', '/api/sourcebook/update/file?version=0.1.10&name=wolko-publisher-0.1.10-win-x64.exe') })).status, 401);
+
+  // 예전 NAS 서비스(이 길이 없음)면 바꾸라고 알린다
+  globalThis.fetch = async () => new Response('Not found', { status: 404 });
+  const old = await latestUpdate({ env: env2, request: get(token2, '/api/sourcebook/update/latest?platform=win') });
+  assert.equal(old.status, 502);
+  assert.match((await old.json()).error, /server\.mjs/);
+  globalThis.fetch = async () => { throw new TypeError('fetch failed'); };
+  assert.equal((await latestUpdate({ env: env2, request: get(token2, '/api/sourcebook/update/latest?platform=win') })).status, 502);
+});
+
+test('cleanInstaller keeps a well-formed installer for the right platform only', () => {
+  const sha = `${'A'.repeat(86)}==`;
+  assert.deepEqual(cleanInstaller({ installer: { version: '0.1.8', name: 'wolko-publisher-0.1.8-mac-universal.dmg', size: 5, sha512: sha, extra: 1 } }, 'mac'),
+    { version: '0.1.8', name: 'wolko-publisher-0.1.8-mac-universal.dmg', size: 5, sha512: sha });
+  assert.equal(cleanInstaller({ installer: { version: '0.1.8', name: 'x.dmg' } }, 'win'), null);
+  assert.equal(cleanInstaller({ installer: { version: '0.1', name: 'x.exe' } }, 'win'), null);
+  assert.equal(cleanInstaller({ installer: null }, 'win'), null);
+  assert.equal(cleanInstallerRequest('0.1.8', 'a/b.exe'), null);
+});
+
+test('installers: latest-mac.yml lists the zip and the dmg; the dmg hash is the one used', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'lib-mac-'));
+  const dir = join(root, nfd('월코 소스북 설치파일'), '0.1.8');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'wolko-publisher-0.1.8-mac-universal.dmg'), 'dmg-bytes');
+  writeFileSync(join(dir, 'wolko-publisher-0.1.8-mac-universal.zip'), 'zip');
+  writeFileSync(join(dir, 'latest-mac.yml'), [
+    'version: 0.1.8', 'files:',
+    '  - url: wolko-publisher-0.1.8-mac-universal.zip', '    sha512: WklQ', '    size: 3',
+    '  - url: wolko-publisher-0.1.8-mac-universal.dmg', "    sha512: 'RE1H'", '    size: 9',
+    'path: wolko-publisher-0.1.8-mac-universal.zip', 'sha512: WklQ', "releaseDate: '2026-12-16T00:00:00.000Z'", '',
+  ].join('\r\n'));
+  assert.deepEqual(await latestInstaller(root, 'mac'), { version: '0.1.8', name: 'wolko-publisher-0.1.8-mac-universal.dmg', size: 9, sha512: 'RE1H' });
+  assert.equal(await latestInstaller(root, 'win'), null);
 });

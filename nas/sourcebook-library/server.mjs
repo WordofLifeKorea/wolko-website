@@ -5,6 +5,9 @@
  *   GET /modules            → { modules: [{ name, path, file, files: [{ path, name, size, mtime }], bytes, mtime }], scannedAt }
  *   GET /file?path=<경로>    → 파일 내용 (경로는 Translations 아래, 모듈 폴더부터 / 로 잇는다)
  *   GET /health             → 폴더를 읽을 수 있으면 200 ok (토큰 없이, 내용은 보여 주지 않는다)
+ *   GET /updates/latest?platform=win|mac → { installer: { version, name, size, sha512 } | null }
+ *                             「월코 소스북 설치파일」/<버전>/ 에서 그 운영체제의 가장 새 설치 파일 (sha512 는 latest*.yml 에서)
+ *   GET /updates/file?version=<버전>&name=<파일 이름> → 설치 파일 (밖에서도 「업데이트 확인」으로 받게)
  * /health 말고는 모두 Authorization: Bearer <SOURCEBOOK_LIBRARY_TOKEN> 이 있어야 한다.
  *
  * 보여 주는 것: 맨 위 폴더(모듈 하나)와 맨 위의 낱개 파일 중 PDF·Word(.docx)·.md·.txt.
@@ -14,7 +17,7 @@
 import http from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { readdir, stat, lstat, realpath } from 'node:fs/promises';
+import { readdir, readFile, stat, lstat, realpath } from 'node:fs/promises';
 import { join, extname, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -25,6 +28,9 @@ export const RULES = {
   maxDepth: 4,    // 모듈 폴더 아래로 몇 층까지
   maxFiles: 500,  // 모듈 하나에 보여 줄 파일 수
 };
+const VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
+const INSTALLER_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}\.(exe|dmg)$/i;
+const PLATFORMS = { win: { ext: '.exe', yml: 'latest.yml' }, mac: { ext: '.dmg', yml: 'latest-mac.yml' } };
 const TYPES = {
   '.pdf': 'application/pdf',
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -112,6 +118,67 @@ export async function resolvePath(root, wanted) {
   } catch { return null; }
 }
 
+/** 1.2.10 > 1.2.9 */
+function newer(a, b) {
+  const x = a.split('.').map(Number), y = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  return false;
+}
+/** latest*.yml 에서 파일 이름별 sha512 (electron-builder 가 쓰는 꼴만 읽는다) */
+function ymlHashes(text) {
+  const out = {};
+  let url = '';
+  for (const line of String(text).split(/\r?\n/)) {
+    const u = line.match(/^\s*-\s*url:\s*['"]?(.+?)['"]?\s*$/);
+    if (u) { url = u[1]; continue; }
+    const h = line.match(/^\s+sha512:\s*['"]?([A-Za-z0-9+/=]+)['"]?\s*$/);
+    if (h && url) { out[url] = h[1]; url = ''; }
+  }
+  return out;
+}
+/** root 바로 아래의 「월코 소스북 설치파일」 폴더 (링크는 따라가지 않는다). 없으면 '' */
+async function setupDir(root) {
+  let entries;
+  try { entries = await readdir(root, { withFileTypes: true }); } catch { return ''; }
+  const hit = entries.find(e => e.isDirectory() && nfc(e.name) === RULES.setupFolder);
+  return hit ? join(root, hit.name) : '';
+}
+/** 설치파일 폴더에서 이 운영체제(win|mac)의 가장 새 설치 파일. 없으면 null */
+export async function latestInstaller(root, platform) {
+  const want = PLATFORMS[platform];
+  const dir = want && await setupDir(root);
+  if (!dir) return null;
+  const versions = (await readdir(dir, { withFileTypes: true }))
+    .filter(e => e.isDirectory() && VERSION_RE.test(e.name)).map(e => e.name)
+    .sort((a, b) => (newer(a, b) ? -1 : newer(b, a) ? 1 : 0));
+  for (const version of versions) {
+    let entries;
+    try { entries = await readdir(join(dir, version), { withFileTypes: true }); } catch { continue; }
+    const file = entries.find(e => e.isFile() && INSTALLER_RE.test(e.name) && e.name.toLowerCase().endsWith(want.ext));
+    if (!file) continue; // 이 운영체제 파일이 아직 없는 버전은 건너뛴다
+    let st, sha512 = '';
+    try { st = await stat(join(dir, version, file.name)); } catch { continue; }
+    try { sha512 = ymlHashes(await readFile(join(dir, version, want.yml), 'utf8'))[file.name] || ''; } catch { /* 없어도 된다 */ }
+    return { version, name: file.name, size: st.size, sha512 };
+  }
+  return null;
+}
+/** 받을 설치 파일 하나를 찾는다 (버전·이름 꼴이 맞고, 링크가 아니고, 설치파일 폴더 안일 때만). 없으면 null */
+export async function resolveInstaller(root, version, name) {
+  if (!VERSION_RE.test(String(version || '')) || !INSTALLER_RE.test(String(name || ''))) return null;
+  const dir = await setupDir(root);
+  if (!dir) return null;
+  const vdir = join(dir, version), file = join(vdir, name);
+  try {
+    if (!(await lstat(vdir)).isDirectory()) return null;
+    const st = await lstat(file);
+    if (!st.isFile()) return null;
+    const [base, real] = await Promise.all([realpath(root), realpath(file)]);
+    if (!real.startsWith(base + sep)) return null;
+    return { file: real, size: st.size, name };
+  } catch { return null; }
+}
+
 export function createLibraryServer({ directory, token, cacheMs = 30000 }) {
   if (!directory || !token || token.length < 32) throw new Error('LIBRARY_DIR and a token of at least 32 characters are required');
   const credential = Buffer.from(`Bearer ${token}`);
@@ -152,6 +219,26 @@ export function createLibraryServer({ directory, token, cacheMs = 30000 }) {
         res.writeHead(200, {
           'Content-Type': TYPES[extname(hit.name).toLowerCase()] || 'application/octet-stream',
           'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(hit.name)}`,
+          'Content-Length': hit.size,
+        });
+        if (req.method === 'HEAD') { res.end(); return; }
+        createReadStream(hit.file).on('error', () => res.destroy()).pipe(res);
+        return;
+      }
+      if (url.pathname === '/updates/latest') {
+        const platform = url.searchParams.get('platform');
+        if (!PLATFORMS[platform]) { res.writeHead(400).end('Bad platform'); return; }
+        const body = JSON.stringify({ installer: await latestInstaller(directory, platform) });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body) });
+        res.end(req.method === 'HEAD' ? undefined : body);
+        return;
+      }
+      if (url.pathname === '/updates/file') {
+        const hit = await resolveInstaller(directory, url.searchParams.get('version'), url.searchParams.get('name'));
+        if (!hit) { res.writeHead(404).end('Not found'); return; }
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'Content-Disposition': `attachment; filename="${hit.name}"`,
           'Content-Length': hit.size,
         });
         if (req.method === 'HEAD') { res.end(); return; }
