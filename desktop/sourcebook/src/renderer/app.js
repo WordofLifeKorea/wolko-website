@@ -43,15 +43,14 @@ async function refreshList() {
   $('#libSummary').textContent = state.projects.length ? `책자 ${state.projects.length}권${busyN ? ` · 번역 중 ${busyN}권` : ''}` : '아직 올린 문서가 없어요';
   ul.innerHTML = state.projects.map(p => {
     const theme = THEME_NAME[p.theme] ? p.theme : 'wave';
-    const pct = p.total ? Math.round((p.translated / p.total) * 100) : 0;
     const busy = isBusy(p.id);
-    const stage = busy ? `번역 중 ${pct}%` : (STAGES[stageIndex(p.stage)] || STAGES[0])[1];
-    const foot = busy || (p.total && p.translated < p.total)
-      ? `<span class="cv-bar"><span style="width:${pct}%"></span></span>`
-      : `<span class="cv-foot">${esc(stage)}</span>`;
+    // 번역이 100% 끝날 때까지 표지를 회색으로 잠가 둔다 (진행률은 보여 주지 않는다)
+    const locked = busy || (p.total > 0 && p.translated < p.total);
+    const stage = busy ? '번역 중' : locked ? '번역 멈춤' : (STAGES[stageIndex(p.stage)] || STAGES[0])[1];
+    const foot = `<span class="cv-foot">${esc(stage)}</span>`;
     const title = p.bookTitle || p.title;
-    return `<li class="book" data-id="${esc(p.id)}">
-      <button type="button" class="cover theme-${theme} ${picked.has(p.id) ? 'picked' : ''}" aria-label="${esc(title)} 열기">
+    return `<li class="book ${locked ? 'locked' : ''} ${busy ? 'busy' : ''}" data-id="${esc(p.id)}">
+      <button type="button" class="cover theme-${theme} ${picked.has(p.id) ? 'picked' : ''}" aria-label="${esc(title)} ${locked ? (busy ? '번역 중' : '번역 멈춤') : '열기'}">
         <span class="cv-series">${esc(p.series || 'WOLKO SOURCEBOOK')}</span>
         <span class="cv-title">${esc(title)}</span>
         ${theme === 'ink' ? '<span class="cv-line"></span>' : ''}${foot}
@@ -125,7 +124,15 @@ $('#projects').addEventListener('click', (e) => {
   if (e.target.closest('#dropTile')) { doImport(); return; }
   if (e.target.matches('.pick')) return;
   const li = e.target.closest('li[data-id]');
-  if (li && e.target.closest('.cover, .bk-name')) openProject(li.dataset.id);
+  if (!li || !e.target.closest('.cover, .bk-name')) return;
+  const id = li.dataset.id;
+  if (isBusy(id)) { toast('번역이 끝나면 표지에 색이 들어오고, 그때 열 수 있어요.'); return; }
+  const p = state.projects.find(x => x.id === id);
+  if (p && p.total > 0 && p.translated < p.total) {
+    // 멈춘 번역: 이어서 번역하거나, 그래도 열어 볼 수 있다
+    if (confirm(`번역이 ${p.total - p.translated}문단 남았어요. 이어서 번역할까요?\n(취소를 누르면 지금 상태로 열어요)`)) { startTranslate(id).then(refreshList); return; }
+  }
+  openProject(id);
 });
 
 // 책장 ↔ 편집 화면
@@ -289,7 +296,27 @@ function renderBooklet() {
 const SRC_CLASS = { heading: 'h', subheading: 'sh', quote: 'q', scripture: 'q', question: 'qs', note: 'nt', list: 'li' };
 function renderSource() {
   const p = state.current;
+  readingId = null;
   $('#srcList').innerHTML = p.sections.map(s => s.blocks.map(b => `<p class="sb ${SRC_CLASS[b.type] || ''} ${b.id === memo.blockId ? 'sel' : ''}" data-b="${esc(b.id)}">${esc(b.src.replace(/\*\*?/g, ''))}</p>`).join('')).join('');
+}
+let readingId = null;
+function syncSource(doc) {
+  const line = doc.defaultView.innerHeight * 0.3;
+  let cur = null;
+  for (const el of doc.querySelectorAll('[data-b]')) {
+    const r = el.getBoundingClientRect();
+    if (r.top <= line) { if (r.bottom > 0) cur = el; } else { if (!cur) cur = el; break; }
+  }
+  const id = cur && cur.dataset.b;
+  if (!id || id === readingId) return;
+  readingId = id;
+  document.querySelectorAll('#srcList .sb.reading').forEach(el => el.classList.remove('reading'));
+  const src = $(`#srcList [data-b="${CSS.escape(id)}"]`);
+  if (!src) return;
+  src.classList.add('reading');
+  const col = $('.col-src');
+  const top = src.getBoundingClientRect().top - col.getBoundingClientRect().top + col.scrollTop;
+  col.scrollTo({ top: Math.max(0, top - col.clientHeight * 0.3), behavior: 'smooth' });
 }
 function markSource(scroll) {
   document.querySelectorAll('#srcList .sb').forEach(el => el.classList.toggle('sel', el.dataset.b === memo.blockId));
@@ -341,10 +368,10 @@ async function doImport(file) {
   const results = await sb.projects.import(file);
   const ok = results.filter(r => r.ok);
   for (const r of results) if (!r.ok) toast(`${r.file}: ${r.error}`, 6000);
-  // 하나면 바로 편집 화면으로, 여럿이면 책장에 두고 모두 번역한다
-  if (ok.length === 1) { state.tab = 'booklet'; await openProject(ok[0].project.id); }
+  // 올린 문서는 책장에 회색 표지로 두고 번역한다. 100% 끝나면 색이 들어오고 열 수 있다
+  if (ok.length && state.current) showLibrary();
   for (const r of ok) await startTranslate(r.project.id);
-  if (!state.current) refreshList();
+  refreshList();
 }
 $('#importBtn').addEventListener('click', () => doImport());
 const lib = $('#library');
@@ -359,7 +386,7 @@ async function startTranslate(id) {
   if (!state.auth.loggedIn) { if (!pendingTranslate.includes(id)) pendingTranslate.push(id); toast('번역하려면 월코 포탈 계정으로 로그인해 주세요.'); if (!$('#loginDlg').open) openLogin(); return; }
   state.progress[id] = { state: 'running', done: 0, batches: 0 };
   if (state.current && state.current.id === id) renderProgress();
-  toast('번역을 시작했어요. 끝나면 책자로 바로 보여 드릴게요.', 5000);
+  toast('번역을 시작했어요. 다 끝나면 표지에 색이 들어와요.', 5000);
   await sb.translate.start(id);
 }
 $('#translateBtn').addEventListener('click', async () => {
@@ -392,10 +419,13 @@ sb.translate.onProgress(async (d) => {
     if (state.tab === 'booklet' && d.state === 'running') { clearTimeout(previewTimer); previewTimer = setTimeout(refreshPreview, 1500); }
     if (d.state === 'finished' && state.tab === 'booklet') { clearTimeout(previewTimer); refreshPreview(); }
   }
-  if (d.state === 'finished') toast('번역이 끝났어요. 책자를 확인하고, 고칠 곳은 문단을 눌러 메모해 주세요.', 6000);
+  if (d.state === 'finished') {
+    const p = state.projects.find(x => x.id === d.id);
+    toast(`${p ? `「${p.bookTitle || p.title}」 ` : ''}번역이 끝났어요. 표지를 눌러 책자를 확인하세요.`, 6000);
+  }
   if (d.state === 'error') { toast(d.message, 6000); if (/로그인/.test(d.message)) { state.auth.loggedIn = false; renderAuth(); } }
-  // 책장이 보이면 표지 아래 진행 막대를 새로 그린다 (너무 잦지 않게)
-  if (!$('#library').hidden) { clearTimeout(listTimer); listTimer = setTimeout(refreshList, d.state === 'running' ? 1000 : 0); }
+  // 책장은 번역이 끝나거나 멈출 때만 다시 그린다 (진행 중 숫자는 보여 주지 않는다)
+  if (!$('#library').hidden && d.state !== 'running' && d.state !== 'waiting') { clearTimeout(listTimer); listTimer = setTimeout(refreshList, 0); }
 });
 
 $('#pdfBtn').addEventListener('click', async () => {
@@ -499,11 +529,12 @@ $('#updateBtn').addEventListener('click', async () => {
     else if (r.state === 'unset') toast('업데이트 폴더를 고르지 않았어요.');
     else if (r.state === 'offline') toast('NAS 폴더를 열지 못했어요. NAS 연결을 확인해 주세요.', 5000);
     else if (r.state === 'error') toast('업데이트 정보를 읽지 못했어요.', 5000);
-    else if (r.state === 'available' && confirm(`새 버전 ${r.version} 이(가) 있어요 (지금 ${r.current}). 받아서 설치할까요?\n받은 뒤 설치 창이 열리면 안내대로 진행해 주세요. 작업 내용은 그대로 남아요.`)) {
+    else if (r.state === 'available' && confirm(`새 버전 ${r.version} 이(가) 있어요 (지금 ${r.current}). 받아서 설치할까요?\n설치가 끝나면 프로그램이 저절로 다시 열려요. 작업 내용은 그대로 남아요.`)) {
       btn.textContent = '받는 중…';
       const off = sb.update.onProgress((p) => { btn.textContent = `받는 중 ${p}%`; });
       const d = await sb.update.download();
       off();
+      if (d.ok && d.mode === 'auto') { btn.textContent = '설치 중…'; toast('새 버전을 설치하고 있어요. 잠시 뒤 프로그램이 다시 열려요.', 15000); return; }
       if (d.ok) toast('새 버전을 받아 설치 창을 열었어요. 이 프로그램을 닫고 설치를 마쳐 주세요. (맥은 열린 창에서 앱을 응용 프로그램 폴더로 끌어 놓으면 돼요)', 10000);
       else toast(d.error, 6000);
     }
@@ -540,6 +571,12 @@ function decoratePreview() {
   if (memo.blockId) { const el = doc.querySelector(`[data-b="${CSS.escape(memo.blockId)}"]`); if (el) el.classList.add('sel'); }
   if (!doc.body.dataset.memoBound) {
     doc.body.dataset.memoBound = '1';
+    // 책자를 내려 읽으면 왼쪽 원문도 같은 문단으로 따라가고, 읽는 문단을 표시한다
+    let raf = 0;
+    doc.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(userZoom + (e.deltaY < 0 ? 0.1 : -0.1)); } }, { passive: false });
+    doc.addEventListener('keydown', (e) => document.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey })));
+    doc.defaultView.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; syncSource(doc); }); }, { passive: true });
+    syncSource(doc);
     doc.addEventListener('click', (e) => {
       const el = e.target.closest('[data-b]');
       if (!el) return;
@@ -547,8 +584,43 @@ function decoratePreview() {
     });
   }
 }
+// 책자 미리보기를 가운데 칸 너비에 맞춰 키우거나 줄인다 (창 크기를 바꾸면 따라간다)
+function fitPreview() {
+  const fr = $('#preview');
+  const doc = fr.contentDocument;
+  if (!doc || !doc.body) return;
+  doc.documentElement.style.zoom = '';
+  const page = doc.body.getBoundingClientRect().width;
+  if (!page) return;
+  const fit = Math.max(0.5, Math.min(1.8, (fr.clientWidth - 40) / page));
+  const z = Math.max(0.4, Math.min(3, fit * userZoom));
+  doc.documentElement.style.zoom = String(Math.round(z * 1000) / 1000);
+  $('#zoomPct').textContent = `${Math.round(userZoom * 100)}%`;
+}
+// 확대: 1 = 칸 너비에 맞춤. 원문 글자도 같은 비율로 키운다
+let userZoom = Number(localStorage.getItem('sb.zoom')) || 1;
+function setZoom(z) {
+  userZoom = Math.round(Math.max(0.6, Math.min(2.5, z)) * 10) / 10;
+  localStorage.setItem('sb.zoom', String(userZoom));
+  $('#project').style.setProperty('--read-scale', String(userZoom));
+  fitPreview();
+}
+$('#zoomIn').addEventListener('click', () => setZoom(userZoom + 0.1));
+$('#zoomOut').addEventListener('click', () => setZoom(userZoom - 0.1));
+$('#zoomFit').addEventListener('click', () => setZoom(1));
+// Ctrl/⌘ + 휠, Ctrl/⌘ + = / - / 0 으로도 확대
+document.addEventListener('keydown', (e) => {
+  if ($('#project').hidden || !(e.ctrlKey || e.metaKey)) return;
+  if (e.key === '=' || e.key === '+') { e.preventDefault(); setZoom(userZoom + 0.1); }
+  else if (e.key === '-') { e.preventDefault(); setZoom(userZoom - 0.1); }
+  else if (e.key === '0') { e.preventDefault(); setZoom(1); }
+});
+$('#project').style.setProperty('--read-scale', String(userZoom));
+$('#project').addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(userZoom + (e.deltaY < 0 ? 0.1 : -0.1)); } }, { passive: false });
+new ResizeObserver(() => fitPreview()).observe($('#preview'));
 $('#preview').addEventListener('load', () => {
   const y = memo.scrollY || 0;
+  fitPreview();
   decoratePreview();
   try { $('#preview').contentWindow.scrollTo(0, y); } catch { /* 처음 열 때 */ }
 });

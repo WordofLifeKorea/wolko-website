@@ -3,7 +3,7 @@
  * 월코 소스북 — 메인 프로세스.
  * 파일 읽기·저장, 서버 통신(로그인 토큰은 운영체제 보안 저장소로 암호화), 번역 진행, 책자 PDF, 자동 업데이트.
  */
-const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -54,6 +54,8 @@ function createWindow() {
     backgroundColor: '#f6f8f9',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  // 처음부터 화면 크기에 맞춰 크게 연다
+  if (!process.env.SOURCEBOOK_USER_DATA) win.maximize();
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -352,8 +354,9 @@ ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
 });
 ipcMain.handle('booklet:preview', (_e, id) => bookletHtml(store.load(id)));
 
-// ── 업데이트 (확인할 때마다 NAS 에서 받아 설치 창을 연다) ─────────────
+// ── 업데이트 (확인할 때마다 NAS 에서 받아 설치하고 다시 연다) ─────────────
 const { createUpdater, createFolderUpdater, readUpdateUrl } = require('./lib/update');
+const { installUpdate } = require('./lib/install');
 let lastFound = null;
 // NAS 가 맥에 연결돼 있으면 보통 이 자리에 보인다. 윈도우나 다른 자리면 처음 한 번 폴더를 골라 둔다
 const NAS_DEFAULTS = ['/Volumes/wolko/Media & Resources/Translations/월코 소스북 설치파일'];
@@ -384,14 +387,19 @@ ipcMain.handle('update:download', async () => {
   if (!lastFound) return { ok: false, error: '먼저 업데이트를 확인해 주세요.' };
   try {
     const file = await getUpdater().download(lastFound, (pct) => send('update:progress', pct));
+    // 받은 파일로 바로 설치하고 다시 연다. 그럴 수 없는 자리면 예전처럼 설치 창을 열어 준다
+    const r = installUpdate(file, { logDir: app.getPath('logs') });
+    if (r.mode === 'auto') { setTimeout(() => app.quit(), 800); return { ok: true, file, mode: 'auto' }; }
     const err = await shell.openPath(file); // 맥: 디스크 이미지 열림, 윈도우: 설치 프로그램 실행
     if (err) { shell.showItemInFolder(file); }
-    return { ok: true, file };
+    return { ok: true, file, mode: 'manual' };
   } catch (e) { return { ok: false, error: e.message }; }
 });
 ipcMain.handle('app:version', () => app.getVersion());
 
 app.whenReady().then(async () => {
+  // 기본 메뉴의 화면 확대(⌘+/−)를 빼서, 그 키가 책자 확대로 가게 한다. 복사·붙여넣기 메뉴는 남긴다
+  Menu.setApplicationMenu(Menu.buildFromTemplate([...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []), { role: 'editMenu' }, { role: 'windowMenu' }]));
   store = createStore(userDir());
   tokenCache = await readToken();
   createWindow();
