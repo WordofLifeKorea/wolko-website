@@ -8,6 +8,7 @@
  *        importFrom: '/reports/{slug}-newsletter-{올린 시각 ms}.pdf' (마스터만) — 이 기능 전에 소개 페이지 편집에서 올렸던 예전 뉴스레터 PDF 를
  *        지난 뉴스레터 기록으로 옮겨 올 때. 그 파일을 올린 날짜로 기록하고(최근 뉴스레터 순서가 바뀌지 않게), 직접 정해 둔 링크는 그대로 두며,
  *        같은 파일은 두 번 가져오지 않는다. 예전 파일(/reports/…)은 그대로 남는다.
+ * PATCH  /api/newsletter/issues?id=[&slug=]    (로그인한 연결 계정 · 마스터) { title, trTitle? } 제목만 고친다. 본문은 건드리지 않는다.
  * DELETE /api/newsletter/issues?id=[&slug=]    (로그인한 연결 계정) 목록에서 지우고, 올린 원본 · 사진도 사이트에서 내린다 (커밋 한 번. 저장소 기록에는 남는다)
  */
 import { portalSession } from '../../lib/hubAccounts.js';
@@ -147,4 +148,27 @@ export async function onRequestDelete({ env, request }, fetchImpl = fetch) {
     catch (e) { console.error('newsletter remove commit failed', e?.message); }
   }
   return ok({ filesRemoved });
+}
+
+/** 제목 고치기 — 원문 제목(title)과, 번역본이 있으면 번역본 제목(trTitle)만 바꾼다. 본문 · 요약은 그대로 */
+export async function onRequestPatch({ env, request }) {
+  const w = await who(env, request); if (w.res) return w.res;
+  const id = new URL(request.url).searchParams.get('id') || '';
+  if (!ID_RE.test(id)) return err('id 가 필요합니다.');
+  let b; try { b = await request.json(); } catch { return err('잘못된 요청입니다.'); }
+  const title = clip(b?.title, 120);
+  if (!title) return err('제목을 적어 주세요.');
+  const slug = w.a.slug;
+  const issue = await env.CAMP_KV.get(issueKey(slug, id), 'json');
+  if (!issue) return err('뉴스레터를 찾을 수 없어요.', 404);
+  // 변환 · 번역 중에는 그 결과가 나중에 기록을 덮어써서 고친 제목이 사라진다 → 끝난 뒤에 고치게 한다
+  if (effectiveStatus(issue) === 'converting' || effectiveTrStatus(issue) === 'translating') return err('웹페이지로 바꾸거나 번역하는 중이에요. 끝난 뒤에 고쳐 주세요.', 409);
+  issue.title = title;
+  if (b?.trTitle != null && issue.tr && typeof issue.tr === 'object') {
+    const trTitle = clip(b.trTitle, 120);
+    if (trTitle) issue.tr = { ...issue.tr, title: trTitle };
+  }
+  issue.updatedAt = new Date().toISOString();
+  await saveIssue(env, issue);
+  return ok({ id, title: issue.title, trTitle: issue.tr?.title || '' });
 }

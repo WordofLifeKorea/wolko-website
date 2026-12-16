@@ -611,6 +611,12 @@ test('소개 페이지: 최근 사역보고 · 최근 뉴스레터 단추는 웹
   assert.match(page, /u\.searchParams\.set\('embed', '1'\)/);
   assert.match(page, /u\.searchParams\.delete\('lang'\);/, '창 안의 웹뷰가 사이트 언어를 바꾸지 않는다');
   assert.match(page, /lastFocus !== document\.body/);
+  // 창 위 한/영 토글(사이트 언어와 함께) · 지난 소식 보기 (사용자 요청 2026-12-16)
+  assert.match(page, /class="tnl-modal-lang" role="group"[^']*data-lang="ko"[^']*data-lang="en"/);
+  assert.match(page, /if \(en\(\) !== toEn && window\.toggleLang\) window\.toggleLang\(\);/);
+  assert.match(page, /querySelector\('\.nlv-bi, \.nlv-list-all'\)/, '번역본이 있을 때만 토글');
+  assert.match(page, /class="tnl-modal-btn tnl-modal-past" hidden/);
+  assert.match(page, /frame\.contentWindow\.location\.replace\('\/newsletter\/' \+ m\[1\] \+ '\/\?embed=1'\)/);
   assert.match(page, /a\.innerHTML = old \? old\.innerHTML : /, "'최근 사역보고' 단추는 이름 그대로 웹뷰 창을 연다");
   assert.match(page, /role', 'dialog'\); box\.setAttribute\('aria-modal', 'true'\)/);
   assert.match(page, /data-wl-close/, '뒤로가기로 닫을 때 쓸 닫기 단추');
@@ -632,4 +638,34 @@ test('소개 페이지: 최근 사역보고 · 최근 뉴스레터 단추는 웹
   const shell = readFileSync(new URL('../src/pages/newsletter-view.astro', import.meta.url), 'utf8');
   assert.match(shell, /newsletter-view\.css\?v=5/);
   assert.match(shell, /newsletter-view\.js\?v=7/);
+});
+
+test('제목 고치기(PATCH): 원문 · 번역본 제목만 바꾸고 본문은 그대로, 변환 중에는 막는다', async () => {
+  const { env, tk, json } = await setup();
+  const gh = fakeFetch();
+  const { issue } = await (await upload(env, tk.me, {}, gh.fn)).json();
+  const path = `/api/newsletter/issues?id=${issue.id}`;
+  assert.equal((await json(Issues, 'PATCH', path, tk.me, { title: '새 제목' })).status, 409, '변환 중');
+  const key = `nl:issue:aiden:${issue.id}`;
+  const cur = await env.CAMP_KV.get(key, 'json');
+  const blocks = [{ type: 'paragraph', text: '본문 그대로' }];
+  const { saveIssue } = await import('../functions/lib/newsletterIssues.js');
+  await saveIssue(env, { ...cur, status: 'ready', lang: 'ko', blocks, trStatus: 'ready', tr: { lang: 'en', title: 'Old', blocks: [{ type: 'paragraph', text: 'same' }] } });
+  assert.equal((await json(Issues, 'PATCH', path, tk.other, { title: 'x' })).status, 403, '남의 호');
+  assert.equal((await json(Issues, 'PATCH', path, tk.me, { title: '   ' })).status, 400, '빈 제목');
+  const r = await json(Issues, 'PATCH', path + '&slug=aiden', tk.master, { title: '채병국 선교사 가족 소식', trTitle: 'News from the Chae Family' });
+  assert.equal(r.status, 200, '마스터는 대신 고친다');
+  const after = await env.CAMP_KV.get(key, 'json');
+  assert.equal(after.title, '채병국 선교사 가족 소식');
+  assert.equal(after.tr.title, 'News from the Chae Family');
+  assert.deepEqual(after.blocks, blocks, '본문은 그대로');
+  assert.deepEqual(after.tr.blocks, [{ type: 'paragraph', text: 'same' }]);
+  const pub = await (await json(Issues, 'GET', '/api/newsletter/issues?slug=aiden')).json();
+  assert.equal(pub.issues[0].title, '채병국 선교사 가족 소식');
+  assert.equal(pub.issues[0].tr.title, 'News from the Chae Family');
+  // trTitle 을 빼면 번역본 제목은 그대로
+  await json(Issues, 'PATCH', path, tk.me, { title: '다시' });
+  assert.equal((await env.CAMP_KV.get(key, 'json')).tr.title, 'News from the Chae Family');
+  const page = readFileSync(new URL('../src/pages/portal/mypage/index.astro', import.meta.url), 'utf8');
+  for (const k of ['retitle', 'pTitle', 'pTrTitle', 'tRetitled']) assert.equal((page.match(new RegExp(`\\b${k}:`, 'g')) || []).length, 2, k + ' 한/영');
 });
