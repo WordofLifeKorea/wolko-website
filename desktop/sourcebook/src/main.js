@@ -852,7 +852,26 @@ ipcMain.handle('booklet:preview', async (_e, id) => { needLogin(); return bookle
 
 // ── 업데이트 (확인할 때마다 NAS 에서 받아 설치하고 다시 연다) ─────────────
 const { createUpdater, createFolderUpdater, createServerUpdater, readUpdateUrl, resolveUpdateDir, findUpdateDir, probeDirs } = require('./lib/update');
-const { installUpdate } = require('./lib/install');
+const { installUpdate, macBundle } = require('./lib/install');
+/**
+ * 맥에서 0.1.8(WOLKO Publisher.app)을 손으로 끌어 넣으면 예전 이름 앱(Wolko Sourcebook.app)이 옆에 그대로 남는다.
+ * 같은 앱 ID 의 예전 앱이면 휴지통으로 옮긴다 (휴지통에서 되살릴 수 있다). 옮길 수 없으면 그대로 둔다
+ */
+async function tidyOldMacApp() {
+  if (process.platform !== 'darwin') return;
+  const bundle = macBundle(process.execPath);
+  if (!bundle) return;
+  const old = path.join(path.dirname(bundle), 'Wolko Sourcebook.app');
+  if (old === bundle || !fs.existsSync(old)) return;
+  let plist = '';
+  try { plist = fs.readFileSync(path.join(old, 'Contents', 'Info.plist'), 'utf8'); } catch { return; }
+  const id = (/<key>CFBundleIdentifier<\/key>\s*<string>([^<]+)<\/string>/.exec(plist) || [])[1];
+  if (id !== 'org.wolko.sourcebook') return;
+  try {
+    await shell.trashItem(old);
+    send('shelf:notice', { message: '예전 이름의 앱(Wolko Sourcebook)을 휴지통으로 옮겼어요. Dock 에 예전 아이콘이 남아 있으면 빼고 WOLKO Publisher 를 넣어 주세요.' });
+  } catch { /* 권한이 없으면 그대로 둔다 */ }
+}
 let lastFound = null;
 let lastUpdater = null; // 확인할 때 쓴 길(NAS 폴더 / 홈페이지 서버)로 받는다
 let readyFile = null; // 받아 두었지만 번역 때문에 아직 설치하지 않은 파일
@@ -905,11 +924,18 @@ async function okToStop() {
   await stopAll();
   return true;
 }
+let downloading = false; // 받는 중에 창을 다시 열어 또 누르면 같은 .part 파일에 두 번 쓰게 되므로 하나만 받는다
 ipcMain.handle('update:download', async () => {
   if (!lastFound && !readyFile) return { ok: false, error: '먼저 업데이트를 확인해 주세요.' };
+  if (downloading) return { ok: false, error: '새 버전을 받고 있어요. 다 받을 때까지 기다려 주세요.' };
+  downloading = true;
   try {
-    const file = (readyFile && fs.existsSync(readyFile)) ? readyFile : await (lastUpdater || await getUpdater()).download(lastFound, (pct) => send('update:progress', pct));
-    if (file !== readyFile) { readyFile = file; readyKey = fileKey(lastFound); }
+    const found = lastFound; // 받는 동안 다시 확인해도 받은 파일이 어느 판인지 헷갈리지 않게
+    const updater = lastUpdater;
+    const ready = (readyFile && fs.existsSync(readyFile)) ? readyFile : null;
+    if (!ready && !found) return { ok: false, error: '먼저 업데이트를 확인해 주세요.' };
+    const file = ready || await (updater || await getUpdater()).download(found, (pct) => send('update:progress', pct));
+    if (file !== readyFile) { readyFile = file; readyKey = fileKey(found); }
     if (!(await okToStop())) return { ok: false, later: true, error: '번역이 끝난 뒤 「업데이트 확인」을 다시 눌러 주세요.' };
     // 받은 파일로 바로 설치하고 다시 연다. 그럴 수 없는 자리면 예전처럼 설치 창을 열어 준다
     const r = installUpdate(file, { logDir: app.getPath('logs') });
@@ -917,7 +943,7 @@ ipcMain.handle('update:download', async () => {
     const err = await shell.openPath(file); // 맥: 디스크 이미지 열림, 윈도우: 설치 프로그램 실행
     if (err) { shell.showItemInFolder(file); }
     return { ok: true, file, mode: 'manual' };
-  } catch (e) { return { ok: false, error: e.message }; }
+  } catch (e) { return { ok: false, error: e.message }; } finally { downloading = false; }
 });
 ipcMain.handle('app:version', () => app.getVersion());
 // 새 버전으로 처음 켜졌으면 그 앞 버전을 알려 준다 (화면에 「0.1.5로 업데이트했어요」)
@@ -962,6 +988,7 @@ app.whenReady().then(async () => {
   shelf = createShelf({ api, cacheDir: path.join(userDir(), 'shelf-cache'), device, mutations: MUTATIONS, user: () => (getToken() ? readSettings().email || '' : '') });
   createWindow();
   if (getToken()) win.webContents.once('did-finish-load', () => migrateLocal().catch(() => {}));
+  win.webContents.once('did-finish-load', () => { setTimeout(() => tidyOldMacApp().catch(() => {}), 4000); });
   // 빌드 시험용: 켜지자마자 주어진 설치 파일로 업데이트해 본다 (설치 → 앱이 꺼졌다 다시 켜지는지)
   if (process.env.SOURCEBOOK_TEST_INSTALL) {
     const file = process.env.SOURCEBOOK_TEST_INSTALL;

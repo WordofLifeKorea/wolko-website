@@ -97,19 +97,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cur=$(node -p "require('./package.json').version")
-          rm -rf ../prev ../prev.zip; mkdir -p ../prev
-          ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=sourcebook-${{ matrix.os }}&per_page=50" --jq "[.artifacts[] | select(.expired | not) | select(.workflow_run.id != $GITHUB_RUN_ID)] | sort_by(.created_at) | reverse | .[].id" 2>../prev.log || true)
-          for id in $ids; do
+          rm -rf ../prev ../prev.zip; mkdir -p ../prev; : > ../prev.log
+          # 빌드 결과마다 그 커밋의 package.json 버전을 먼저 보고(작다), 버전이 다른 첫 결과만 받는다(수백 MB)
+          list=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=sourcebook-${{ matrix.os }}&per_page=100" --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.id != '"$GITHUB_RUN_ID"')] | sort_by(.created_at) | reverse | .[] | "\(.id) \(.workflow_run.head_sha)"' 2>>../prev.log || true)
+          seen=" "
+          while read -r id sha; do
+            [ -n "$id" ] && [ -n "$sha" ] || continue
+            case "$seen" in *" $sha "*) continue ;; esac
+            seen="$seen$sha "
+            v=$(gh api "repos/$GITHUB_REPOSITORY/contents/desktop/sourcebook/package.json?ref=$sha" --jq .content 2>>../prev.log < /dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{console.log(JSON.parse(Buffer.from(s,"base64").toString()).version)}catch{}})' || true)
+            [ -n "$v" ] && [ "$v" != "$cur" ] || continue
             rm -rf ../prev; mkdir -p ../prev
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > ../prev.zip 2>>../prev.log || continue
-            (cd ../prev && { unzip -q -o ../prev.zip 2>/dev/null || 7z x -y ../prev.zip > /dev/null; }) || continue
-            v=$(cat ../prev/latest*.yml 2>/dev/null | grep -m1 '^version:' | awk '{print $2}' | tr -d "'\"\r" || true)
-            if [ -n "$v" ] && [ "$v" != "$cur" ]; then
-              echo "version=$v" >> "$GITHUB_OUTPUT"
-              echo "::notice::예전 판 $v 에서 새 판 $cur 로 업데이트를 시험합니다 (빌드 결과 $id)"
-              exit 0
-            fi
-          done
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > ../prev.zip 2>>../prev.log < /dev/null || continue
+            (cd ../prev && { unzip -q -o ../prev.zip 2>/dev/null || 7z x -y ../prev.zip > /dev/null; }) < /dev/null || continue
+            got=$(cat ../prev/latest*.yml 2>/dev/null | grep -m1 '^version:' | awk '{print $2}' | tr -d "'\"\r" || true)
+            [ "$got" = "$v" ] || { echo "빌드 결과 $id: 버전 $got (기대 $v)" >> ../prev.log; continue; }
+            echo "version=$v" >> "$GITHUB_OUTPUT"
+            echo "::notice::예전 판 $v 에서 새 판 $cur 로 업데이트를 시험합니다 (빌드 결과 $id)"
+            exit 0
+          done <<< "$list"
           echo "::warning::예전 판 설치 파일을 찾지 못해 예전 판 → 새 판 업데이트 시험을 건너뜁니다 $(tr '\n' '|' < ../prev.log | cut -c1-500)"
       # 쓰던 사람의 길 그대로: 예전 판을 깔고, 그 앱이 새 판 설치 파일로 업데이트하게 한다.
       # 이름이 바뀌어도 같은 자리에 새 실행 파일이 깔려 다시 켜지는지, 작업 폴더(launch.log)가 그대로 이어지는지 본다
@@ -122,7 +128,9 @@ jobs:
           $cur = (Get-Content package.json -Raw | ConvertFrom-Json).version
           $old = (Get-ChildItem ..\prev\*.exe | Select-Object -First 1).FullName
           $setup = (Get-ChildItem dist\*.exe | Select-Object -First 1).FullName
-          $newName = (Get-Content package.json -Raw | ConvertFrom-Json).build.productName + '.exe'
+          $b = (Get-Content package.json -Raw | ConvertFrom-Json).build
+          $newName = $(if ($b.win.executableName) { $b.win.executableName } else { $b.productName }) + '.exe'
+          $shortcut = $(if ($b.nsis.shortcutName) { $b.nsis.shortcutName } else { $b.productName }) + '.lnk'
           Get-ChildItem $env:APPDATA -Recurse -Depth 1 -Filter launch.log -ErrorAction SilentlyContinue | Remove-Item -Force
           Start-Process -FilePath $old -ArgumentList '/S' -Wait
           $oldExe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1 -Filter *.exe -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '^(Uninstall|elevate)' -and $_.DirectoryName -match 'Sourcebook|Publisher|wolko' } | Select-Object -First 1
@@ -152,8 +160,16 @@ jobs:
           $menu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
           $links = @(Get-ChildItem $menu, ([Environment]::GetFolderPath('Desktop')) -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
           Write-Output "::notice::윈도우 $prev → $cur 업데이트 뒤 다시 켜짐 ($newExe). 바로가기: $($links -join ', ')"
-          if (-not ($links -contains ([IO.Path]::GetFileNameWithoutExtension($newName) + '.lnk'))) { Write-Output "::warning::새 이름의 시작 메뉴·바탕화면 바로가기를 찾지 못함" }
+          if (-not ($links -contains $shortcut)) { Write-Output "::warning::새 이름($shortcut)의 시작 메뉴·바탕화면 바로가기를 찾지 못함" }
           $running | Stop-Process -Force
+          # 다음 시험이 새로 까는 길을 보도록 지운다 (작업 폴더는 남는다)
+          Start-Sleep -Seconds 2
+          $un = Get-ChildItem $dir -Filter 'Uninstall*.exe' | Select-Object -First 1
+          if ($un) {
+            Start-Process -FilePath $un.FullName -ArgumentList '/S' -Wait
+            for ($i = 0; $i -lt 30 -and (Test-Path $newExe); $i++) { Start-Sleep -Seconds 2 }
+          }
+          if (Test-Path $newExe) { Write-Output "::warning::시험 뒤 지우지 못함 ($newExe)" }
       - name: 맥 예전 판 → 새 판 업데이트 시험
         if: runner.os == 'macOS' && steps.prev.outputs.version != ''
         shell: bash
@@ -184,7 +200,7 @@ jobs:
           ulog=$(find ~/Library/Logs -name wolko-sourcebook-update.log 2>/dev/null | head -n1)
           echo "update log:"; [ -n "$ulog" ] && sed 's/^/  /' "$ulog"
           newapp="$work/Applications/$newname"
-          newbin="$newapp/Contents/MacOS/$(defaults read "$newapp/Contents/Info" CFBundleExecutable 2>/dev/null)"
+          newbin="$newapp/Contents/MacOS/$(defaults read "$newapp/Contents/Info" CFBundleExecutable 2>/dev/null || true)"
           pids=$( (pgrep -f "$newbin" || true) | (grep -vx "$first" || true) | tr '\n' ' ')
           fail() { echo "::error::$1 | 앱 출력: $(tail -n 15 ../upgrade-run.log | tr '\n' '|' | cut -c1-1500) | 업데이트 기록: $( [ -n "$ulog" ] && tr '\n' '|' < "$ulog" | cut -c1-1500)"; pkill -f "$work/Applications" || true; exit 1; }
           [ -f "$ud/launch.log" ] && [ "$(wc -l < "$ud/launch.log")" -ge 2 ] || fail "예전 판 $prev 에서 업데이트한 뒤 앱이 다시 켜지지 않음"
@@ -204,7 +220,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $setup = (Get-ChildItem dist\*.exe | Select-Object -First 1).FullName
-          $name = (Get-Content package.json -Raw | ConvertFrom-Json).build.productName
+          $b = (Get-Content package.json -Raw | ConvertFrom-Json).build
+          $name = $(if ($b.win.executableName) { $b.win.executableName } else { $b.productName })
           Get-ChildItem $env:APPDATA -Recurse -Depth 1 -Filter launch.log -ErrorAction SilentlyContinue | Remove-Item -Force
           Start-Process -FilePath $setup -ArgumentList '/S' -Wait
           $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "$name.exe" -ErrorAction SilentlyContinue | Select-Object -First 1

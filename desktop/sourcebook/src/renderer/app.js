@@ -980,10 +980,16 @@ $('#updateBtn').addEventListener('click', async () => {
       offline: `NAS 폴더를 열지 못했어요${r.dir ? `\n(${r.dir})` : ''}.\nNAS 가 연결돼 있는지 확인하고, 폴더를 다시 골라 주세요.`,
       empty: `고른 폴더에서 설치 파일을 찾지 못했어요${r.dir ? `\n(${r.dir})` : ''}.\nNAS 의 「월코 소스북 설치파일」 폴더를 다시 골라 주세요.`,
     };
+    // 홈페이지를 거쳐 확인하지 못했을 때도(NAS 서비스가 예전 판, 연결 끊김 등) 사무실이라면 NAS 폴더를 골라 받을 수 있게 한다
+    if (r.state === 'error' && r.via === 'server') {
+      ASK.error = `홈페이지를 거쳐 업데이트를 확인하지 못했어요${r.error ? `:\n${r.error}` : '.'}\n\nNAS 에 연결돼 있다면 「월코 소스북 설치파일」 폴더를 골라 거기서 받을 수 있어요. 폴더를 고를까요?`;
+      if (/로그인/.test(r.error || '')) { state.auth.loggedIn = false; renderAuth(); }
+    }
     if (ASK[r.state] && confirm(ASK[r.state])) {
       const f = await sb.update.pickFolder();
       if (f.ok) r = await sb.update.check();
-    }
+      else if (r.state === 'error') return;
+    } else if (ASK.error && r.state === 'error') return;
     if (r.state === 'latest') toast(`최신 버전이에요 (${r.current}).`);
     else if (r.state === 'unset') toast('업데이트 폴더를 고르지 않았어요.');
     else if (r.state === 'offline') toast('NAS 폴더를 열지 못했어요. NAS 연결을 확인해 주세요.', 5000);

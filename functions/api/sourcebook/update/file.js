@@ -18,8 +18,8 @@ export async function onRequestGet({ env, request }) {
   try { config = libraryConfig(env); } catch { config = null; }
   if (!config) return json({ error: 'NAS 서비스가 연결되지 않았어요.' }, 503);
   let res;
-  // 집 인터넷으로 수백 MB 를 받는 데 걸리는 시간까지 기다린다 (몸통을 다 보낼 때까지 걸리는 시간)
-  try { res = await libraryRequest(config, `/updates/file?version=${encodeURIComponent(want.version)}&name=${encodeURIComponent(want.name)}`, { timeout: 40 * 60 * 1000 }); } catch { res = null; }
+  // NAS 가 답하기 시작할 때까지만 기다린다. 몸통은 느린 인터넷에서 오래 걸려도 끊지 않는다 (프로그램이 멈춘 연결을 따로 살핀다)
+  try { res = await libraryRequest(config, `/updates/file?version=${encodeURIComponent(want.version)}&name=${encodeURIComponent(want.name)}`, { timeout: 60000, untilHeaders: true }); } catch { res = null; }
   if (!res) return json({ error: 'NAS에 닿지 못했어요. NAS가 켜져 있는지 확인해 주세요.' }, 502);
   if (res.status === 404) return json({ error: 'NAS에서 이 설치 파일을 찾지 못했어요.' }, 404);
   if (res.status !== 200) return json({ error: 'NAS에서 설치 파일을 받지 못했어요.' }, 502);

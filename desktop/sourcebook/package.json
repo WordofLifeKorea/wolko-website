@@ -50,6 +50,7 @@
       }
     ],
     "win": {
+      "executableName": "Wolko Sourcebook",
       "target": [
         {
           "target": "nsis",

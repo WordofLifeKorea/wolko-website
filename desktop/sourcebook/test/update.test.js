@@ -189,3 +189,34 @@ test('createServerUpdater: 서버가 거절하거나 연결이 끊기면 그 까
   await assert.rejects(u2.download({ url: 'wolko-publisher-0.1.9-win-x64.exe', version: '0.1.9', size: 3, sha512: '' }), /끊겼어요/);
   assert.equal(fs.existsSync(path.join(dir, 'wolko-publisher-0.1.9-win-x64.exe.part')), false);
 });
+
+test('createServerUpdater: 느려도 조금씩 오면 끝까지 받고, 아무것도 오지 않으면 멈춘 것으로 본다', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sup-'));
+  const body = Buffer.from('slow-but-steady');
+  const sha = crypto.createHash('sha512').update(body).digest('base64');
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  let mode = 'slow';
+  const fetchImpl = async (url, init) => {
+    // 첫 응답(헤더)은 바로 온다. 몸통은 조각마다 60ms 씩 — 받는 데 걸리는 시간 전체는 api 의 시간 제한(150ms)보다 길다
+    const stream = new ReadableStream({
+      async start(c) {
+        for (const part of [body.subarray(0, 5), body.subarray(5, 10), body.subarray(10)]) {
+          if (init.signal && init.signal.aborted) { c.error(init.signal.reason); return; }
+          await sleep(mode === 'slow' ? 60 : 400);
+          c.enqueue(part);
+        }
+        c.close();
+      },
+    });
+    return new Response(stream);
+  };
+  const api = createApi({ getServer: () => 'https://hub.example', getToken: () => 'tok', fetchImpl, fileWaitMs: 150 });
+  const u = createServerUpdater({ api, currentVersion: '0.1.8', platform: 'win32', downloadsDir: dir, idleMs: 200 });
+  const file = { url: 'wolko-publisher-0.1.9-win-x64.exe', version: '0.1.9', size: body.length, sha512: sha };
+  const got = await u.download(file);
+  assert.equal(fs.readFileSync(got, 'utf8'), 'slow-but-steady');
+  fs.rmSync(got);
+  mode = 'stalled';
+  await assert.rejects(u.download(file), /멈췄어요/);
+  assert.equal(fs.existsSync(path.join(dir, `${file.url}.part`)), false);
+});

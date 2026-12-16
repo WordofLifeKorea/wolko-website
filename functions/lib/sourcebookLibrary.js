@@ -44,10 +44,16 @@ export function cleanModules(data) {
  * NAS 모듈 서비스에 묻는다 (토큰은 여기서만 붙는다). timeout 은 몸통을 다 받을 때까지 걸리므로
  * 파일 받기는 넉넉히 준다 (프로그램은 10분까지 기다린다)
  */
-export function libraryRequest(config, pathname, { method = 'GET', timeout = 60000 } = {}, fetcher = fetch) {
-  return fetcher(`${config.origin}${pathname}`, {
-    method, headers: { Authorization: `Bearer ${config.token}` }, redirect: 'manual', signal: AbortSignal.timeout(timeout),
-  });
+/**
+ * NAS 서비스를 부른다. timeout 은 보통 몸통까지 다 받는 시간이고, untilHeaders 면 첫 응답(헤더)까지만 잰다 —
+ * 수백 MB 설치 파일은 느린 인터넷에서 오래 걸려도 끊지 않는다
+ */
+export function libraryRequest(config, pathname, { method = 'GET', timeout = 60000, untilHeaders = false } = {}, fetcher = fetch) {
+  const init = { method, headers: { Authorization: `Bearer ${config.token}` }, redirect: 'manual' };
+  if (!untilHeaders) return fetcher(`${config.origin}${pathname}`, { ...init, signal: AbortSignal.timeout(timeout) });
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(new DOMException('NAS 응답이 늦어요.', 'TimeoutError')), timeout);
+  return Promise.resolve(fetcher(`${config.origin}${pathname}`, { ...init, signal: ac.signal })).finally(() => clearTimeout(timer));
 }
 
 // ── 프로그램 업데이트 (NAS 의 「월코 소스북 설치파일」/<버전>/) ─────────────────────────

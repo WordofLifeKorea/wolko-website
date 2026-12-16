@@ -76,15 +76,22 @@ const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
  * 받은 응답을 내려받기 폴더에 조금씩 쓴다. sha512 가 있으면 맞춰 보고, 없으면 크기라도 맞춰 본다.
  * 다 받기 전에는 .part 이름으로 두어 반쯤 받은 파일을 설치하지 않게 한다
  */
-async function saveResponse(res, file, downloadsDir, onProgress) {
+const IDLE_MS = 2 * 60 * 1000; // 이만큼 아무것도 오지 않으면 끊긴 것으로 본다 (느려도 조금씩 오면 계속 받는다)
+async function saveResponse(res, file, downloadsDir, onProgress, { idleMs = IDLE_MS } = {}) {
   const total = Number(res.headers.get('content-length')) || file.size || 0;
   const hash = crypto.createHash('sha512');
   const target = path.join(downloadsDir, file.url);
   const tmp = `${target}.part`;
   const out = fs.createWriteStream(tmp);
+  const reader = res.body.getReader();
   let got = 0, shown = -1;
   try {
-    for await (const chunk of res.body) {
+    for (;;) {
+      let idle;
+      const stalled = new Promise((_, j) => { idle = setTimeout(() => { const e = new Error('stalled'); e.name = 'TimeoutError'; j(e); }, idleMs); });
+      const step = await Promise.race([reader.read(), stalled]).finally(() => clearTimeout(idle));
+      if (step.done) break;
+      const chunk = Buffer.from(step.value);
       hash.update(chunk);
       got += chunk.length;
       if (!out.write(chunk)) await new Promise(r => out.once('drain', r));
@@ -92,7 +99,7 @@ async function saveResponse(res, file, downloadsDir, onProgress) {
       if (onProgress && pct !== shown && pct >= 0) { shown = pct; onProgress(pct); }
     }
     await new Promise((r, j) => out.end(e => (e ? j(e) : r())));
-  } catch (e) { out.destroy(); fs.rmSync(tmp, { force: true }); throw new Error(e && e.name === 'TimeoutError' ? '받는 데 너무 오래 걸려 멈췄어요. 인터넷이 빠른 곳에서 다시 해 주세요.' : `설치 파일을 받다가 끊겼어요: ${e.message}`); }
+  } catch (e) { reader.cancel().catch(() => {}); out.destroy(); fs.rmSync(tmp, { force: true }); throw new Error(e && e.name === 'TimeoutError' ? '받는 중에 연결이 멈췄어요. 인터넷 연결을 확인하고 다시 해 주세요.' : `설치 파일을 받다가 끊겼어요: ${e.message}`); }
   if (file.sha512 ? hash.digest('base64') !== file.sha512 : (file.size && got !== file.size)) { fs.rmSync(tmp, { force: true }); throw new Error('받은 파일이 손상됐어요. 다시 시도해 주세요.'); }
   fs.renameSync(tmp, target);
   return target;
@@ -102,7 +109,7 @@ async function saveResponse(res, file, downloadsDir, onProgress) {
  * NAS 폴더가 보이지 않을 때: 홈페이지 서버(/api/sourcebook/update/*)가 포탈 로그인을 확인하고 NAS 의 설치파일 폴더에서 흘려 준다.
  * 서버에 NAS 서비스가 설정되지 않았으면 'unset' — 예전처럼 폴더를 고르게 한다
  */
-function createServerUpdater({ api, currentVersion, platform, downloadsDir }) {
+function createServerUpdater({ api, currentVersion, platform, downloadsDir, idleMs = IDLE_MS }) {
   const key = platform === 'darwin' ? 'mac' : platform === 'win32' ? 'win' : '';
   async function check() {
     if (!key) return { state: 'unset' };
@@ -118,7 +125,7 @@ function createServerUpdater({ api, currentVersion, platform, downloadsDir }) {
     if (!SAFE_NAME.test(String(file.url || ''))) throw new Error('설치 파일 이름이 올바르지 않아요.');
     const res = await api.updateFile(file.version, file.url);
     if (!res || !res.body) throw new Error('설치 파일을 받지 못했어요.');
-    return saveResponse(res, file, downloadsDir, onProgress);
+    return saveResponse(res, file, downloadsDir, onProgress, { idleMs });
   }
   return { check, download };
 }

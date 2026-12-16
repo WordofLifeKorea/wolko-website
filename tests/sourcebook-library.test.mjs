@@ -260,3 +260,19 @@ test('cleanInstaller keeps a well-formed installer for the right platform only',
   assert.equal(cleanInstaller({ installer: null }, 'win'), null);
   assert.equal(cleanInstallerRequest('0.1.8', 'a/b.exe'), null);
 });
+
+test('installers: latest-mac.yml lists the zip and the dmg; the dmg hash is the one used', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'lib-mac-'));
+  const dir = join(root, nfd('월코 소스북 설치파일'), '0.1.8');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'wolko-publisher-0.1.8-mac-universal.dmg'), 'dmg-bytes');
+  writeFileSync(join(dir, 'wolko-publisher-0.1.8-mac-universal.zip'), 'zip');
+  writeFileSync(join(dir, 'latest-mac.yml'), [
+    'version: 0.1.8', 'files:',
+    '  - url: wolko-publisher-0.1.8-mac-universal.zip', '    sha512: WklQ', '    size: 3',
+    '  - url: wolko-publisher-0.1.8-mac-universal.dmg', "    sha512: 'RE1H'", '    size: 9',
+    'path: wolko-publisher-0.1.8-mac-universal.zip', 'sha512: WklQ', "releaseDate: '2026-12-16T00:00:00.000Z'", '',
+  ].join('\r\n'));
+  assert.deepEqual(await latestInstaller(root, 'mac'), { version: '0.1.8', name: 'wolko-publisher-0.1.8-mac-universal.dmg', size: 9, sha512: 'RE1H' });
+  assert.equal(await latestInstaller(root, 'win'), null);
+});
