@@ -217,3 +217,13 @@ test('번호 요점이 아닌 디보션 본문은 예전처럼 목록', () => {
   assert.doesNotMatch(load().devBody('01 하나뿐인 요점'), /dv-points/);
   assert.equal(load().devBody('- 12/9 이야기'), load().rich('- 12/9 이야기'));
 });
+
+test('「## 01 제목」 소제목 꼴 — 다음 줄 구절은 구절 칸, 그다음은 설명', () => {
+  const html = load().devBody('## 01 기쁘게 여기는 것은 선택\n야고보서 1:2\n"여기라"는 선택임.\n\n## 02 시련은 반드시 온다\n벧전 4:12 · 벧전 4:10\n놀랄 일이 아님 — 이별, 이사 등.\n\n## 03 인내\n(약 1:3–4, 히 12:2)\n자라게 하려는 것.\n\n## 04 행하라\n듣기만 하면 속임.\n\n정리: 기쁨이 됨.');
+  assert.equal((html.match(/<li>/g) || []).length, 4);
+  assert.match(html, /<p class="dv-ptitle">기쁘게 여기는 것은 선택<\/p><p class="dv-refs">야고보서 1:2<\/p><p class="dv-ptext">&quot;여기라&quot;는 선택임.<\/p>/);
+  assert.match(html, /<p class="dv-refs">벧전 4:12 · 벧전 4:10<\/p><p class="dv-ptext">놀랄 일이 아님 — 이별, 이사 등.<\/p>/);
+  assert.match(html, /<p class="dv-refs">약 1:3–4 · 히 12:2<\/p>/);
+  assert.match(html, /<p class="dv-ptitle">행하라<\/p><p class="dv-ptext">듣기만 하면 속임.<\/p>/, '구절 줄이 없으면 바로 설명');
+  assert.match(html, /<p class="dv-closing">기쁨이 됨.<\/p>$/);
+});

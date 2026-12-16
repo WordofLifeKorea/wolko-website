@@ -121,7 +121,13 @@
   }
   /** 올린 디보션 본문 — 「01 요점 제목 (약 1:2) — 설명」 줄이 둘 넘으면 예전 기록(12/2)처럼 번호 · 제목 · 구절 · 설명 칸으로,
    *  「정리:」 줄은 맺음 칸으로. 그 꼴이 아니면 rich() 그대로 */
-  var POINT_RE = /^\s*(?:[-*•]\s*)?(\d{1,2})[.)]?\s+(.+)$/;
+  var POINT_RE = /^\s*(?:#{1,6}\s*|[-*•]\s*)?(\d{1,2})[.)]?\s+(.+)$/;   // 「01 …」 · 「- 01 …」 · 「## 01 …」
+  // 요점 제목 다음 줄이 구절만 있는 줄(「야고보서 1:2」 · 「벧전 4:12 · 4:10」 · 「(약 1:3–4, 히 12:2)」)이면 구절 칸으로
+  var REF_CHUNK = /^(?:(?:[1-3]\s*)?[가-힣A-Za-z.]+\s*)?\d+\s*:\s*\d+(?:\s*[-–~]\s*\d+)?$/;
+  function refsLine(line) {
+    var bare = line.replace(/^[(（]\s*|\s*[)）]$/g, ''), chunks = bare.split(/\s*[·,，;]\s*/);
+    return bare.length <= 80 && chunks.every(function (c) { return REF_CHUNK.test(c); }) ? chunks.join(' · ') : '';
+  }
   var CLOSE_RE = /^\s*(?:[-*•]\s*)?(?:정리|요약|결론|summary|in\s+short|takeaway|conclusion)\s*[:：]\s*(.+)$/i;
   function splitPoint(rest) {
     var dash = /\s+[—–]\s+/.exec(rest), head = dash ? rest.slice(0, dash.index) : rest, text = dash ? rest.slice(dash.index + dash[0].length) : '';
@@ -137,7 +143,11 @@
       if ((m = CLOSE_RE.exec(line))) { closing = closing ? closing + ' ' + m[1].trim() : m[1].trim(); return; }
       if (closing) { after.push(raw); return; }
       if ((m = POINT_RE.exec(line)) && Number(m[1]) === points.length + 1) { points.push(splitPoint(m[2])); return; }
-      if (points.length) { var last = points[points.length - 1], add = line.replace(/^[-*•]\s+/, ''); last.text = last.text ? last.text + ' ' + add : add; return; }
+      if (points.length) {
+        var last = points[points.length - 1], add = line.replace(/^[-*•]\s+/, ''), refs = !last.refs && !last.text ? refsLine(add) : '';
+        if (refs) last.refs = refs; else last.text = last.text ? last.text + ' ' + add : add;
+        return;
+      }
       intro.push(raw);
     });
     if (points.length < 2) return rich(text);
