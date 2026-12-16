@@ -20,6 +20,8 @@ const E = require('./lib/editions');
 const { buildEditionHtml, bookFileLabel } = require('./lib/editionBooklet');
 const F = require('./lib/finished');
 const D = require('./lib/designs');
+const M = require('./lib/manuscript');
+const pybuild = require('./lib/pybuild');
 
 let win;
 let shelf;
@@ -75,7 +77,6 @@ function createWindow() {
     // 창 닫기를 막으면 진행 중이던 종료도 멈추므로, 끄던 중이었으면 저장한 뒤 다시 끈다
     flushRenderer(win).finally(() => { flushed = true; if (quitRequested) app.quit(); else if (!win.isDestroyed()) win.close(); });
   });
-  win.on('closed', () => { for (const w of pdfWindows) if (!w.isDestroyed()) w.close(); });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
 }
@@ -306,12 +307,13 @@ ipcMain.handle('finished:sync', async (_e, { id }) => {
   const project = await shelf.load(id);
   if (!project.finished) return { project };
   let list;
-  try { list = await moduleList(); } catch (e) { return { project, stale: true, error: e.message }; }
+  try { list = await moduleList(); } catch (e) { return { project, stale: true, error: e.message, source: sourceFolder(project, []) }; }
   const { ref, single } = project.finished;
   const { items } = F.finishedItems(list.modules, ref, single);
-  if (list.stale) return { project, stale: true };
-  if (!items.length) return { project, missing: true }; // NAS 에서 다 사라졌으면 지난 목록을 그대로 둔다
-  if (!F.itemsChanged(project.finished.items, items)) return { project };
+  const source = sourceFolder(project, list.modules);
+  if (list.stale) return { project, stale: true, source };
+  if (!items.length) return { project, missing: true, source }; // NAS 에서 다 사라졌으면 지난 목록을 그대로 둔다
+  if (!F.itemsChanged(project.finished.items, items)) return { project, source };
   const what = F.describeChange(project.finished.items, items);
   const saved = await shelf.update(id, (p) => {
     // 다른 팀원이 먼저 맞췄거나(충돌 뒤 다시 하기) 같은 맞춤이 두 번 걸려도 한 번만 적는다
@@ -319,7 +321,7 @@ ipcMain.handle('finished:sync', async (_e, { id }) => {
     p.finished = { ...p.finished, items, checkedAt: new Date().toISOString() };
     p.log.push({ at: new Date().toISOString(), text: `NAS 에서 바뀐 판으로 맞춤 · ${what}` });
   });
-  return { project: saved, changed: true, what };
+  return { project: saved, changed: true, what, source };
 });
 const pdfCacheDir = () => path.join(userDir(), 'finished-cache');
 const pdfKey = (p) => crypto.createHash('sha1').update(String(p)).digest('hex').slice(0, 16);
@@ -352,44 +354,244 @@ async function fetchFinishedPdf(p) {
     return { file, stale: true };
   }
 }
-/** 띄운 PDF 창들 (큰 창을 닫으면 같이 닫는다 — 안 그러면 맥에서 큰 창이 다시 안 뜨고, 윈도우에서는 앱이 꺼지지 않는다) */
-const pdfWindows = new Set();
-/** PDF 를 앱 창에 띄운다 (Chromium PDF 보기: 확대·인쇄·저장). 띄우지 못하면 컴퓨터의 PDF 프로그램으로 */
-function showPdf(file, title) {
-  const target = pathToFileURL(file).href;
-  const w = new BrowserWindow({
-    width: 1000, height: 1040, title, backgroundColor: '#525659', autoHideMenuBar: true,
-    webPreferences: { plugins: true, sandbox: true, contextIsolation: true, nodeIntegration: false },
-  });
-  pdfWindows.add(w);
-  // 다 뜨기 전에 창을 닫거나 앱을 끄면 불러오기가 실패로 끝나는데, 그때는 PDF 프로그램을 열지 않는다
-  let done = false;
-  w.on('close', () => { done = true; });
-  const fallback = () => { if (done) return; done = true; if (!w.isDestroyed()) w.close(); shell.openPath(file); };
-  // PDF 보기를 쓸 수 없는 환경이면 Chromium 이 파일을 내려받으려 한다 → 막고 PDF 프로그램으로 연다
-  const wc = w.webContents;
-  const ses = wc.session;
-  // (다 뜬 뒤 PDF 보기의 「저장」 단추로 내려받는 것은 그대로 둔다)
-  let shown = false;
-  wc.once('did-finish-load', () => { shown = true; });
-  const onDownload = (ev, _item, from) => { if (from === wc && !shown) { ev.preventDefault(); fallback(); } };
-  ses.on('will-download', onDownload);
-  // 닫힌 창의 webContents 는 건드리면 안 되므로 미리 잡아 둔 session 에서 뗀다
-  w.on('closed', () => { pdfWindows.delete(w); ses.removeListener('will-download', onDownload); });
-  w.on('page-title-updated', (e) => e.preventDefault());
-  wc.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
-  wc.on('will-navigate', (e, url) => { if (url !== target) e.preventDefault(); });
-  w.loadURL(target).catch(fallback);
-}
-ipcMain.handle('finished:open', async (_e, { id, path: p }) => {
+/** 완성본 PDF 하나를 NAS 에서 받아 앱 화면(가운데 칸)에 띄울 주소로 준다 */
+ipcMain.handle('finished:file', async (_e, { id, path: p }) => {
   needLogin();
   const project = await shelf.current(id);
   const item = project.finished && project.finished.items.find(i => i.path === p);
   if (!item || !F.isPdf(p)) return { ok: false, error: '이 책자에 없는 파일이에요.' };
   let got;
   try { got = await fetchFinishedPdf(p); } catch (e) { return { ok: false, error: `NAS 에서 받지 못했어요: ${e.message}` }; }
-  showPdf(got.file, `${project.titleKo || project.title} · ${item.label}${item.print ? ' (인쇄소용)' : ''}`);
-  return { ok: true, stale: got.stale };
+  return { ok: true, url: pathToFileURL(got.file).href, stale: got.stale };
+});
+
+// ── 원고 고치기: 완성본을 만든 원고(NAS 책 폴더의 source/)를 앱에서 고치고, 원래 틀 그대로 다시 짠다 ─────────────
+// 고친 원고는 책(팀 책장)에 칸마다 담겨 팀원 모두에게 보이고, 누구의 앱에서든 같은 틀로 똑같이 짜인다.
+/** 이 완성본을 만든 원고 폴더 (모듈 목록의 sources 중 책 폴더와 같은 것). 고친 원고가 있으면 그 폴더 */
+function sourceFolder(project, modules) {
+  if (project.manuscript && project.manuscript.folder) return project.manuscript.folder;
+  const f = project.finished;
+  if (!f) return null;
+  const folder = f.single ? F.dirOf(f.ref) : f.ref;
+  for (const m of modules || []) if ((m.sources || []).includes(folder)) return folder;
+  return null;
+}
+function msRoot(folder) {
+  // 원고 틀을 돌리는 숨은 창은 받아 둔 원고 폴더(틀이 쓰는 글꼴·그림)만 읽는다
+  pybuild.allowFiles(path.join(userDir(), 'manuscripts'));
+  return path.join(userDir(), 'manuscripts', crypto.createHash('sha1').update(String(folder)).digest('hex').slice(0, 16));
+}
+const msCache = new Map(); // 원고 폴더 → { srcDir, lessons(원래 원고), books, bibNo, editions }
+/**
+ * 원고 폴더를 이 컴퓨터에 받아 둔다 (바뀐 파일만 새로). NAS 에 닿지 못하면 지난번 받은 것 { srcDir, stale }
+ */
+async function syncSource(folder) {
+  const root = msRoot(folder);
+  const srcDir = path.join(root, 'src');
+  const manifest = path.join(root, 'files.json');
+  let had = {};
+  try { had = JSON.parse(fs.readFileSync(manifest, 'utf8')); } catch { /* 처음 */ }
+  let files;
+  try { files = (await api.listSource(folder)).files || []; } catch (e) {
+    if (e.status === 401) throw e;
+    if (fs.existsSync(path.join(srcDir, 'build.py'))) return { srcDir, stale: true };
+    throw new Error(`NAS 에서 원고를 받지 못했어요: ${e.message}`);
+  }
+  if (!files.some(f => f.path === 'build.py')) throw new Error('NAS 원고 폴더에 build.py 가 없어요.');
+  const now = {};
+  for (const f of files) {
+    const safe = f.path.split('/').every(part => part && part !== '.' && part !== '..' && !/[\\:*?"<>|]/.test(part));
+    if (!safe) continue;
+    const abs = path.join(srcDir, ...f.path.split('/'));
+    if (!abs.startsWith(srcDir + path.sep)) continue;
+    now[f.path] = { size: f.size, mtime: f.mtime };
+    const old = had[f.path];
+    if (old && old.size === f.size && old.mtime === f.mtime && fs.existsSync(abs)) continue;
+    const bytes = await api.downloadSourceFile(folder, f.path);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs + '.part', bytes);
+    fs.renameSync(abs + '.part', abs);
+  }
+  // NAS 에서 빠진 파일은 지운다 (지난 원고가 섞이지 않게)
+  for (const k of Object.keys(had)) if (!now[k]) fs.rmSync(path.join(srcDir, ...k.split('/')), { force: true });
+  fs.mkdirSync(root, { recursive: true });
+  fs.writeFileSync(manifest, JSON.stringify(now));
+  return { srcDir, stale: false };
+}
+/** 원고를 열 준비: 원고 폴더를 받고 원래 원고를 읽는다 */
+async function openSource(folder) {
+  const { srcDir, stale } = await syncSource(folder);
+  const r = await pybuild.readLessons(srcDir);
+  const info = { srcDir, lessons: r.lessons, books: r.books, bibNo: r.bibNo, editions: r.editions };
+  msCache.set(folder, info);
+  return { ...info, stale };
+}
+async function sourceInfo(folder) { return msCache.get(folder) || openSource(folder); }
+/** 고친 구절의 장이 성경 저장본(bib/)에 있는지 — 없으면 원고 틀이 짜다가 멈춘다 */
+function missingChapters(info, value) {
+  const out = [];
+  for (const [book, ch] of M.chaptersUsed(value, info.books)) {
+    const f = path.join(info.srcDir, 'bib', `${info.bibNo[book]}_${ch}.html`);
+    let ok = false;
+    try { ok = fs.statSync(f).size >= 2000; } catch { /* 없음 */ }
+    if (!ok) out.push(`${book} ${ch}장`);
+  }
+  return out;
+}
+ipcMain.handle('manuscript:open', async (_e, { id }) => {
+  needLogin();
+  try {
+    const project = await shelf.load(id);
+    let folder = sourceFolder(project, []);
+    if (!folder) folder = sourceFolder(project, (await moduleList()).modules);
+    if (!folder) return { ok: false, error: 'NAS 에 이 책자의 원고(source 폴더)가 없어요.' };
+    const info = await openSource(folder);
+    const lessons = (project.manuscript && project.manuscript.lessons) || info.lessons;
+    return {
+      ok: true, project, folder, stale: info.stale, editions: info.editions, edited: !!(project.manuscript && project.manuscript.lessons),
+      lessons: lessons.map(l => ({ no: l.no, unit: l.unit || '', title: l.title || '', fields: M.lessonFields(l, info.books) })),
+    };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value }) => {
+  needLogin();
+  try {
+    const current = await shelf.current(id);
+    const folder = sourceFolder(current, []) || (current.finished && (await moduleList().then(l => sourceFolder(current, l.modules)).catch(() => null)));
+    if (!folder) return { ok: false, error: '원고 폴더를 찾지 못했어요.' };
+    const info = await sourceInfo(folder);
+    const base = (current.manuscript && current.manuscript.lessons) || info.lessons;
+    if (!Number.isInteger(index) || !base[index]) return { ok: false, error: '없는 과예요.' };
+    const first = M.setField(base[index], at, value, info.books);
+    if (first.error) return { ok: false, error: first.error };
+    const miss = missingChapters(info, M.getAt(first.lesson, at));
+    if (miss.length) return { ok: false, error: `성경 저장본에 없는 장이에요: ${miss.join(', ')}. 원고 틀에 들어 있는 장만 쓸 수 있어요.` };
+    let error = null;
+    const saved = await shelf.update(id, (p) => {
+      const lessons = (p.manuscript && p.manuscript.lessons) || JSON.parse(JSON.stringify(info.lessons));
+      const r = M.setField(lessons[index], at, value, info.books);
+      if (r.error) { error = r.error; return false; }
+      lessons[index] = r.lesson;
+      const now = new Date().toISOString();
+      const first = !(p.manuscript && p.manuscript.lessons);
+      p.manuscript = { folder, lessons, editedAt: now };
+      if (first) p.log.push({ at: now, text: `원고를 앱에서 고치기 시작함 (NAS ${folder}/source)` });
+    });
+    if (error) return { ok: false, error };
+    return { ok: true, lesson: saved.manuscript ? saved.manuscript.lessons[index] : null };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('manuscript:reset', async (_e, { id }) => {
+  needLogin();
+  await shelf.update(id, (p) => {
+    if (!p.manuscript) return false;
+    delete p.manuscript;
+    p.log.push({ at: new Date().toISOString(), text: '앱에서 고친 원고를 지우고 NAS 원고로 되돌림' });
+  });
+  return { ok: true };
+});
+const reportOver = (text) => (String(text || '').match(/over=([^\s]*)/) || [, ''])[1].split(',').filter(Boolean).map(x => x.split(':')[0]);
+/**
+ * 고친 원고(없으면 NAS 원고)로 판 하나를 짜서 숨은 샌드박스 창에 띄운다 (원래 틀의 검사 스크립트가 쓰는 줄을 그리고 넘친 쪽을 적을 때까지).
+ * bleed 3 이면 인쇄소용(재단 여백 3mm). { win, over: [넘친 쪽], outDir } — win 은 부른 쪽이 닫는다
+ */
+async function layoutEdition(project, edition, bleed = 0) {
+  if (!['t', 'el', 'mh'].includes(edition)) throw new Error('없는 판이에요.');
+  const folder = sourceFolder(project, []) || sourceFolder(project, (await moduleList()).modules);
+  if (!folder) throw new Error('원고 폴더를 찾지 못했어요.');
+  const info = await sourceInfo(folder);
+  const lessons = (project.manuscript && project.manuscript.lessons) || null;
+  const html = await pybuild.buildHtml(info.srcDir, { edition, bleed, lessons });
+  const outDir = path.join(msRoot(folder), 'out');
+  fs.mkdirSync(outDir, { recursive: true });
+  const htmlFile = path.join(outDir, `${edition}-${bleed}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.html`);
+  fs.writeFileSync(htmlFile, html);
+  const win = pybuild.sandboxWindow();
+  try {
+    await win.loadFile(htmlFile);
+    const report = await win.webContents.executeJavaScript(`document.fonts.ready.then(() => new Promise((res) => {
+      const t0 = Date.now();
+      (function wait() { const r = document.getElementById('report'); if (r) res(r.textContent); else if (Date.now() - t0 > 15000) res(''); else setTimeout(wait, 100); })();
+    }))`);
+    return { win, over: reportOver(report), outDir };
+  } catch (e) { win.destroy(); throw e; } finally { fs.rm(htmlFile, { force: true }, () => {}); }
+}
+const EDITION_LABEL = { t: '교사용', el: '초등용', mh: '중고등용' };
+/** 판 하나를 PDF 로. { file, over } */
+async function renderEdition(project, edition, bleed = 0) {
+  const { win, over, outDir } = await layoutEdition(project, edition, bleed);
+  try {
+    const pdf = await win.webContents.printToPDF({ preferCSSPageSize: true, printBackground: true });
+    const name = `${project.titleKo || project.title} ${EDITION_LABEL[edition] || edition}${bleed ? ' (인쇄소용)' : ''}`.replace(/[\\/:*?"<>|]+/g, ' ').trim();
+    const dir = path.join(outDir, `pdf-${Date.now()}`);
+    fs.mkdirSync(dir);
+    const file = path.join(dir, `${name}.pdf`);
+    fs.writeFileSync(file, pdf);
+    // 지난번에 짠 PDF 는 지운다
+    for (const n of fs.readdirSync(outDir)) if (n.startsWith('pdf-') && n !== path.basename(dir)) fs.rm(path.join(outDir, n), { recursive: true, force: true }, () => {});
+    return { file, over };
+  } finally { win.destroy(); }
+}
+// 앱 화면의 책자 미리보기: 짠 쪽들을 스크립트 없이 그대로 (화면에서는 글을 눌러 고친다)
+ipcMain.handle('manuscript:preview', async (_e, { id, edition }) => {
+  needLogin();
+  try {
+    const project = await shelf.load(id);
+    const { win, over } = await layoutEdition(project, edition, 0);
+    try {
+      const html = await win.webContents.executeJavaScript(`(() => { document.querySelectorAll('script').forEach(s => s.remove()); return '<!DOCTYPE html>' + document.documentElement.outerHTML; })()`);
+      return { ok: true, html, over, rev: project.rev };
+    } finally { win.destroy(); }
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('manuscript:render', async (_e, { id, edition, bleed }) => {
+  needLogin();
+  try {
+    const project = await shelf.load(id);
+    const r = await renderEdition(project, edition, bleed ? 3 : 0);
+    const out = freeName(app.getPath('downloads'), path.basename(r.file));
+    fs.copyFileSync(r.file, out);
+    shell.showItemInFolder(out);
+    return { ok: true, over: r.over, file: out };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+/** 지금 원고(고친 것이 있으면 그것)와 칸들 */
+async function currentLessons(id) {
+  const project = await shelf.current(id);
+  const folder = sourceFolder(project, []) || (project.finished && (await moduleList().then(l => sourceFolder(project, l.modules)).catch(() => null)));
+  if (!folder) throw new Error('원고 폴더를 찾지 못했어요.');
+  const info = await sourceInfo(folder);
+  const lessons = (project.manuscript && project.manuscript.lessons) || info.lessons;
+  return { project, info, lessons, fields: lessons.map(l => M.lessonFields(l, info.books)) };
+}
+// 미리보기에서 누른 글이 원고의 어느 칸인지
+ipcMain.handle('manuscript:locate', async (_e, { id, text, prefer }) => {
+  needLogin();
+  try {
+    const { fields } = await currentLessons(id);
+    return { ok: true, at: M.locate(fields.map(f => ({ fields: f })), String(text || '').slice(0, 5000), Number.isInteger(prefer) ? prefer : -1) };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+// 칸 하나(목록이면 그 한 줄)를 메모대로 Claude 에게 고쳐 달라고 한다 — 고친 안만 돌려주고, 반영은 화면에서
+ipcMain.handle('manuscript:ask', async (_e, { id, index, fi, j, k, note }) => {
+  needLogin();
+  try {
+    const { project, lessons, fields } = await currentLessons(id);
+    const f = fields[index] && fields[index][fi];
+    if (!f) return { ok: false, error: '없는 칸이에요.' };
+    let text = f.value;
+    if (f.kind === 'texts') text = f.value[j];
+    else if (f.kind === 'pairs') text = f.value[j] && f.value[j][k];
+    if (typeof text !== 'string' || (f.kind !== 'text' && f.kind !== 'texts' && f.kind !== 'pairs')) return { ok: false, error: '이 칸은 Claude 에게 맡길 수 없어요.' };
+    const audience = { 중고등용: '중고등부 학생', 초등용: '초등학교 4~6학년', 교사용: '공과 교사' }[f.group] || '';
+    const l = lessons[index];
+    const r = await api.edition({
+      kind: 'lesson', step: 'revise', docTitle: project.titleKo || project.title,
+      part: { where: `${l.no}과 「${l.title}」 · ${f.label}${f.kind !== 'text' ? ` ${j + 1}번` : ''} (원고의 {낱말}은 빈칸 정답 표기)`, audience, text },
+      note: String(note || '').slice(0, 2000),
+    });
+    return { ok: true, text: r.text, explanation: r.explanation, base: text };
+  } catch (e) { return { ok: false, error: e.message }; }
 });
 
 // NAS 에 둔 원본·책자 PDF 를 받아 내려받기 폴더에 저장하고 보여 준다
@@ -997,13 +1199,16 @@ ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
       const project = await shelf.load(id);
       title = project.titleKo || project.title || id;
       const base = String((project.booklet && project.booklet.title) || project.titleKo || project.title).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'booklet';
-      // 완성본은 NAS 의 판 PDF 를 그대로 받아 둔다 (인쇄소용은 빼고)
+      // 완성본은 NAS 의 판 PDF 를 그대로 받아 둔다 (인쇄소용은 빼고). 원고를 앱에서 고친 판은 고친 원고로 다시 짠다
       if (project.stage === 'finished' && project.finished) {
+        const editedBook = !!(project.manuscript && project.manuscript.lessons);
         for (const item of project.finished.items.filter(i => !i.print && F.isPdf(i.path))) {
-          const bytes = await api.downloadModuleFile(item.path);
+          const ed = editedBook ? M.editionOf(item.label) : null;
           const name = `${base} ${item.label}`.replace(/[\\/:*?"<>|]+/g, ' ').trim();
           let out = path.join(dir, `${name}.pdf`);
           for (let i = 2; fs.existsSync(out); i++) out = path.join(dir, `${name} (${i}).pdf`);
+          if (ed) { fs.copyFileSync((await renderEdition(project, ed, 0)).file, out); files.push(out); continue; }
+          const bytes = await api.downloadModuleFile(item.path);
           fs.writeFileSync(out, bytes);
           files.push(out);
         }

@@ -23,6 +23,23 @@ export function cleanLibraryPath(value) {
   return s;
 }
 
+/** 책 폴더 경로 (Translations 아래, 원고 source/ 가 있는 폴더). 이상하면 null */
+export function cleanFolderPath(value) {
+  const s = String(value ?? '').normalize('NFC');
+  if (!s || s.length > 1000 || /[\\\x00-\x1f]/.test(s)) return null;
+  if (s.split('/').some(p => !p || p === '.' || p === '..' || p.startsWith('.') || p.startsWith('_'))) return null;
+  return s;
+}
+/** source/ 안 파일 경로 (bib/43_20.html, fonts/Pretendard-Bold.otf …). 이상하면 null */
+export const SOURCE_EXT_RE = /\.(py|txt|md|json|html?|css|svg|png|jpe?g|otf|ttf|woff2?)$/i;
+export function cleanSourceFile(value) {
+  const s = String(value ?? '').normalize('NFC');
+  if (!s || s.length > 500 || /[\\\x00-\x1f]/.test(s) || !SOURCE_EXT_RE.test(s)) return null;
+  const parts = s.split('/');
+  if (parts.length > 3 || parts.some(p => !p || p === '.' || p === '..' || p.startsWith('.'))) return null;
+  return s;
+}
+
 const str = (v, n = 300) => String(v ?? '').normalize('NFC').slice(0, n);
 const num = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.floor(Number(v)) : 0);
 
@@ -35,7 +52,8 @@ export function cleanModules(data) {
       .filter(f => f && cleanLibraryPath(f.path))
       .map(f => ({ path: cleanLibraryPath(f.path), name: str(f.name, 200), size: num(f.size), mtime: str(f.mtime, 40) }));
     if (!files.length) continue;
-    modules.push({ name: str(m.name, 200), path: str(m.path, 500), file: !!m.file, files, bytes: num(m.bytes), mtime: str(m.mtime, 40) });
+    const sources = (Array.isArray(m.sources) ? m.sources : []).map(cleanFolderPath).filter(Boolean).slice(0, 50);
+    modules.push({ name: str(m.name, 200), path: str(m.path, 500), file: !!m.file, files, sources, bytes: num(m.bytes), mtime: str(m.mtime, 40) });
   }
   return { modules, scannedAt: str(data?.scannedAt, 40) };
 }

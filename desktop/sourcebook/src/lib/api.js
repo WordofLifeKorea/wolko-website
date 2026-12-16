@@ -111,6 +111,9 @@ function createApi({ getServer, getToken, fetchImpl = fetch, fileWaitMs = 2 * 60
     // ── NAS 모듈 (Translations 폴더, NAS 모듈 서비스를 서버가 대신 부른다) ──
     listModules: () => call('/api/sourcebook/modules', { timeout: 60000 }),
     downloadModuleFile: (p) => call(`/api/sourcebook/modules/file?path=${encodeURIComponent(p)}`, { binary: true, timeout: 10 * 60 * 1000 }),
+    // 다 짠 책자의 원고(책 폴더의 source/) — 앱에서 고치고 같은 디자인으로 다시 짜려고
+    listSource: (folder) => call(`/api/sourcebook/modules/source?path=${encodeURIComponent(folder)}`, { timeout: 60000 }),
+    downloadSourceFile: (folder, file) => call(`/api/sourcebook/modules/source?path=${encodeURIComponent(folder)}&file=${encodeURIComponent(file)}`, { binary: true, timeout: 5 * 60 * 1000 }),
     // ── 디자인 만들기 (Claude 가 시안 셋을 만들고 팀 서버에 쌓는다. 몇십 초 걸린다) ──
     listDesigns: () => call('/api/sourcebook/designs', { timeout: 30000 }),
     makeDesigns: (body) => call('/api/sourcebook/designs', { method: 'POST', body, timeout: 5 * 60 * 1000 }),

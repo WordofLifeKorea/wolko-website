@@ -67,7 +67,41 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .mf-meta { font-size: 11.5px; color: var(--muted); }
 .mf-have { color: var(--ok); }
 .mod-files .btn { flex: none; }
-.fin-foot { display: flex; justify-content: flex-end; padding: 0 22px 18px; }
+/* 완성본 화면 */
+.fv-grid { grid-template-columns: minmax(220px, .6fr) minmax(0, 1.9fr) 360px; }
+.fv-left { display: flex; flex-direction: column; gap: 10px; }
+.fv-left .col-h { margin: 8px 0 0; }
+.fv-left > p { margin: 0; }
+.ed-units .fv-unit { grid-column: 2; font-size: 11.5px; color: var(--paper-muted); }
+.fv-files-box summary { cursor: pointer; margin: 8px 0 4px; }
+.fv-files-box > p { margin: 4px 0; }
+.fv-status { margin: -4px 0 0; font-size: 12.5px; color: var(--paper-muted); min-height: 1.4em; }
+.fv-status.warn { color: var(--accent); font-weight: 700; }
+.fv-files h3 { font-size: 12px; color: var(--paper-muted); font-weight: 500; margin: 10px 0 4px; }
+.fv-files ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--paper-line); }
+.fv-files li { display: flex; align-items: center; gap: 6px; padding: 7px 0; border-bottom: 1px solid var(--paper-line); }
+.fv-files li.on .mf-name { color: var(--acc); font-weight: 700; }
+.fv-files .btn { flex: none; height: 26px; padding: 0 8px; font-size: 12px; }
+.fv-foot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 14px; }
+#fvBox { display: flex; flex-direction: column; gap: 8px; }
+#fvBox[hidden], #fvAskBox[hidden] { display: none; }
+#fvAskBox { display: flex; flex-direction: column; gap: 8px; }
+#fvAll summary { cursor: pointer; font-size: 13px; color: var(--paper-muted); padding: 6px 0; }
+.fv-form { padding: 0; overflow: visible; }
+.fv-form .ms-field textarea, .fv-form .ms-field input { background: var(--paper-card); border-color: var(--paper-btn); }
+.fv-form .fv-target { outline: 2px solid var(--acc); outline-offset: -1px; background: #fff; }
+.ms-form h3 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 22px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.ms-field { margin: 0 0 14px; }
+.ms-field > .ms-label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
+.ms-field textarea, .ms-field input { width: 100%; border: 1px solid var(--line2); border-radius: 4px; padding: 7px 9px; font: inherit; font-size: 13.5px; line-height: 1.55; color: var(--ink); background: #fff; resize: vertical; }
+.ms-field textarea { min-height: 38px; field-sizing: content; }
+.ms-field .ms-item { display: grid; grid-template-columns: 22px 1fr; gap: 6px; align-items: start; margin-bottom: 6px; }
+.ms-field .ms-item > span { font-size: 12px; color: var(--muted); padding-top: 9px; text-align: right; }
+.ms-field .ms-pair { display: grid; grid-template-columns: 22px minmax(120px, 1fr) 2fr; gap: 6px; align-items: start; margin-bottom: 6px; }
+.ms-field .ms-pair > span { font-size: 12px; color: var(--muted); padding-top: 9px; text-align: right; }
+.ms-field .ms-err { display: block; color: var(--accent); font-size: 12px; margin-top: 4px; }
+.ms-field.saving > .ms-label::after { content: " · 저장 중"; }
+.ms-field.saved > .ms-label::after { content: " · 저장됨"; color: var(--ok); }
 .shelf { list-style: none; margin: 0; padding: 24px 40px 40px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 28px 24px; align-content: start; flex: 1; }
 .book { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cover { aspect-ratio: 148 / 210; width: 100%; border: 0; border-radius: 0; padding: 18px 16px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; color: #fff; cursor: pointer; position: relative; margin-bottom: 6px; transition: transform .15s, box-shadow .15s; }

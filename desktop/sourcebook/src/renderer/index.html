@@ -168,6 +168,63 @@
   </div>
 </section>
 
+<!-- 완성본: 다 짠 책자를 앱 화면에서 보고(가운데), 원고를 눌러서 고친다(오른쪽) -->
+<section id="finView" class="editor" hidden aria-labelledby="fvTitle">
+  <header class="ed-top">
+    <div class="ed-title">
+      <button id="fvBack" class="btn ghost">책장</button>
+      <div><h1 id="fvTitle"></h1><p id="fvWhere" class="muted"></p></div>
+    </div>
+    <div class="ed-actions">
+      <button id="fvPdf" class="btn" hidden>이 판 PDF 받기</button>
+      <button id="fvPrint" class="btn primary" hidden>인쇄소용 PDF 받기</button>
+    </div>
+  </header>
+  <div class="tabpane ed-grid fv-grid">
+    <section class="col-src fv-left">
+      <div id="fvLessonsBox" hidden>
+        <h2 class="col-h">과</h2>
+        <ol id="fvLessons" class="ed-units"></ol>
+      </div>
+      <details id="fvFilesBox" class="fv-files-box" open>
+        <summary id="fvFilesSum" class="col-h">NAS 완성본 PDF</summary>
+        <p id="fvFilesNote" class="muted small"></p>
+        <div id="fvFiles" class="fv-files"></div>
+      </details>
+      <div class="fv-foot"><button type="button" id="fvReset" class="btn sm ghost" hidden>NAS 원고로 되돌리기</button><button type="button" id="fvRemove" class="btn ghost danger sm">책장에서 지우기</button></div>
+    </section>
+    <section class="col-book">
+      <div class="col-h-row"><div id="fvEds" class="seg" role="group" aria-label="판 고르기"></div><div class="zoom" role="group" aria-label="확대"><button id="fvZoomOut" class="btn ghost sm" aria-label="작게">−</button><button id="fvZoomFit" class="btn ghost sm" title="창 너비에 맞추기">맞춤</button><span id="fvZoomPct" class="zoom-pct">100%</span><button id="fvZoomIn" class="btn ghost sm" aria-label="크게">+</button></div></div>
+      <p id="fvStatus" class="fv-status" role="status"></p>
+      <!-- 짠 책자(스크립트 없이) · NAS PDF 는 따로 -->
+      <iframe id="fvPreview" class="preview" title="책자 미리보기" sandbox="allow-same-origin"></iframe>
+      <iframe id="fvPdfFrame" class="preview" title="NAS 완성본 PDF" hidden></iframe>
+    </section>
+    <aside class="col-side">
+      <div class="ed-part">
+        <h3>고치기</h3>
+        <p id="fvHint" class="muted small">미리보기에서 고칠 글을 누르세요. 원고의 그 칸이 여기 열려요.</p>
+        <div id="fvBox" hidden>
+          <p id="fvAt" class="ed-where"></p>
+          <div id="fvField" class="ms-form fv-form"></div>
+          <div id="fvAskBox">
+            <h3 class="ed-ask-h">Claude에게 맡기기</h3>
+            <textarea id="fvAskNote" rows="3" placeholder="예: 학생에게 말하듯 더 쉽게"></textarea>
+            <div class="memo-actions"><button type="button" id="fvAsk" class="btn sm">고친 안 받기</button></div>
+            <div id="fvProposal" class="ed-proposal" hidden>
+              <small>Claude가 고친 안</small>
+              <div id="fvPropText" class="proposal" contenteditable="true" spellcheck="false"></div>
+              <p id="fvPropWhy" class="why"></p>
+              <div class="memo-actions"><button type="button" id="fvPropDrop" class="btn sm ghost">버리기</button><button type="button" id="fvPropApply" class="btn sm primary">반영</button></div>
+            </div>
+          </div>
+        </div>
+        <details id="fvAll" hidden><summary id="fvAllSum">이 과의 칸 모두</summary><div id="fvAllForm" class="ms-form fv-form"></div></details>
+      </div>
+    </aside>
+  </div>
+</section>
+
 <dialog id="loginDlg" class="dlg">
   <form method="dialog" id="loginForm">
     <h2>월코 포탈 계정으로 로그인</h2>
@@ -198,16 +255,6 @@
   </div>
   <p class="muted small mod-help">「책 만들기」를 누르면 그 파일로 책장에 새 책을 만들어요. 영어 문서는 번역을 시작하고, 이미 한국어인 문서는 그대로 옮겨 두 판으로 엮어요. 다 짠 한국어 책자 PDF 는 완성본으로 그대로 꽂을지 물어봐요.</p>
   <div id="modFiles" class="mod-files"></div>
-</dialog>
-
-<dialog id="finishedDlg" class="dlg wide-dlg mod-dlg" aria-labelledby="finTitle">
-  <div class="mod-dlg-head">
-    <div><h2 id="finTitle"></h2><p id="finWhere" class="muted small"></p></div>
-    <button type="button" id="finClose" class="btn ghost sm">닫기</button>
-  </div>
-  <p id="finNote" class="muted small mod-help" role="status"></p>
-  <div id="finFiles" class="mod-files"></div>
-  <div class="fin-foot"><button type="button" id="finRemove" class="btn ghost sm">책장에서 지우기</button></div>
 </dialog>
 
 <dialog id="designDlg" class="dlg wide-dlg mod-dlg ds-dlg" aria-labelledby="dsTitle">
