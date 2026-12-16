@@ -1,0 +1,92 @@
+{
+  "name": "wolko-sourcebook",
+  "productName": "월코 소스북",
+  "version": "0.1.2",
+  "description": "영어 사역 모듈을 한국어 책자로 번역·편집하는 월코 미디어/소스 팀 프로그램",
+  "author": "Word of Life Korea",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "release": "electron-builder --win --mac --publish always"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans-kr": "^5.3.2",
+    "@fontsource/noto-serif-kr": "^5.3.2",
+    "mammoth": "^1.13.1",
+    "node-html-parser": "^9.0.22",
+    "pdfjs-dist": "^5.4.624"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "org.wolko.sourcebook",
+    "productName": "월코 소스북",
+    "artifactName": "wolko-sourcebook-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "!node_modules/@fontsource/*/files/*.woff",
+      "!node_modules/@fontsource/*/files/*-{100,600,800,900}-*",
+      "!node_modules/@fontsource/noto-serif-kr/files/*-{200,300,500}-*",
+      "!node_modules/pdfjs-dist/{web,image_decoders,types}/**",
+      "!node_modules/pdfjs-dist/build/**",
+      "!node_modules/pdfjs-dist/**/*.map"
+    ],
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "${env.SOURCEBOOK_UPDATE_URL}",
+        "channel": "latest"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "월코 소스북"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "hardenedRuntime": false,
+      "identity": "-",
+      "x64ArchFiles": "Contents/Resources/app.asar.unpacked/node_modules/@napi-rs/canvas-darwin-*/**"
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

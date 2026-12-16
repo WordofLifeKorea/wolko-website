@@ -1,0 +1,396 @@
+'use strict';
+/**
+ * 월코 소스북 — 메인 프로세스.
+ * 파일 읽기·저장, 서버 통신(로그인 토큰은 운영체제 보안 저장소로 암호화), 번역 진행, 책자 PDF, 자동 업데이트.
+ */
+const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { pathToFileURL } = require('url');
+const { parseFile } = require('./lib/parse');
+const { organize, stats } = require('./lib/organize');
+const { batches, previousContext } = require('./lib/chunk');
+const { createStore } = require('./lib/store');
+const { createApi } = require('./lib/api');
+const { buildBookletHtml, THEMES } = require('./lib/booklet');
+
+let win;
+let store;
+// 시험용: 사용자 폴더를 따로 쓰게 한다
+if (process.env.SOURCEBOOK_USER_DATA) app.setPath('userData', process.env.SOURCEBOOK_USER_DATA);
+const userDir = () => app.getPath('userData');
+const settingsFile = () => path.join(userDir(), 'settings.json');
+const tokenFile = () => path.join(userDir(), 'session.bin');
+
+function readSettings() { try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; } }
+function writeSettings(s) { fs.writeFileSync(settingsFile(), JSON.stringify(s, null, 2)); }
+async function readToken() {
+  try {
+    const buf = fs.readFileSync(tokenFile());
+    if (buf.subarray(0, 6).toString() === 'plain:') return buf.subarray(6).toString('utf8');
+    return (await safeStorage.decryptStringAsync(buf)).result;
+  } catch { return ''; }
+}
+async function writeToken(t) {
+  if (!t) { fs.rmSync(tokenFile(), { force: true }); return; }
+  // 운영체제 보안 저장소(맥 키체인, 윈도우 DPAPI)로 암호화해 둔다. 쓸 수 없는 환경에서만 그대로 둔다.
+  const enc = await safeStorage.isAsyncEncryptionAvailable().catch(() => false);
+  fs.writeFileSync(tokenFile(), enc ? await safeStorage.encryptStringAsync(t) : Buffer.concat([Buffer.from('plain:'), Buffer.from(t, 'utf8')]));
+}
+let tokenCache = null;
+const getToken = () => tokenCache || '';
+
+const api = createApi({ getServer: () => readSettings().server, getToken });
+const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1320, height: 860, minWidth: 980, minHeight: 640,
+    title: '월코 소스북',
+    backgroundColor: '#f6f8f9',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+}
+
+// ── 프로젝트 ────────────────────────────────────────────────
+async function importFile(file) {
+  const { blocks, images, scanned } = await parseFile(file);
+  if (scanned || !blocks.length) throw new Error('이 파일에서 글자를 찾지 못했어요. 스캔한 PDF 라면 Word 파일이나 글자가 있는 PDF 로 올려 주세요.');
+  const base = path.basename(file, path.extname(file));
+  const { docTitle, sections } = organize(blocks, base);
+  const project = {
+    id: store.newId(), title: docTitle || base, sourceName: path.basename(file), createdAt: new Date().toISOString(),
+    stage: 'organized', images, sections, notes: [], booklet: { theme: pickTheme(), title: '', subtitle: '', series: '', originalCredit: 'Word of Life Fellowship', team: '월코 미디어·소스 팀' },
+    log: [{ at: new Date().toISOString(), text: `${path.basename(file)} 올림 · 장 ${sections.length}개, 문단 ${sections.reduce((n, s) => n + s.blocks.length, 0)}개로 정리` }],
+  };
+  return store.save(project);
+}
+
+ipcMain.handle('project:list', () => store.list());
+ipcMain.handle('project:load', (_e, id) => store.load(id));
+// 화면에서 고친 것만 합친다 — 번역이 도는 중에도 서로 덮어쓰지 않게
+ipcMain.handle('project:patch', (_e, { id, blocks = [], sections = [], booklet }) => {
+  const project = store.load(id);
+  for (const p of blocks) {
+    const b = findBlock(project, p.id);
+    if (!b) continue;
+    if (typeof p.ko === 'string') b.ko = p.ko;
+    if (['pending', 'translated', 'approved', 'failed'].includes(p.status)) b.status = p.status;
+    if (['heading', 'subheading', 'paragraph', 'list', 'quote', 'scripture', 'question', 'note'].includes(p.type)) b.type = p.type;
+  }
+  for (const p of sections) { const s = project.sections.find(x => x.id === p.id); if (s && typeof p.title === 'string') s.title = p.title; }
+  if (booklet && typeof booklet === 'object') {
+    project.booklet = project.booklet || {};
+    for (const k of ['title', 'subtitle', 'series', 'originalCredit', 'team', 'edition', 'theme']) if (typeof booklet[k] === 'string') project.booklet[k] = booklet[k].slice(0, 200);
+  }
+  const st = stats(project);
+  if (st.total && st.approved === st.total && project.stage !== 'done') project.stage = 'approved';
+  return store.save(project);
+});
+ipcMain.handle('project:remove', (_e, id) => { store.remove(id); return true; });
+ipcMain.handle('project:import', async (_e, filePath) => {
+  let files = filePath ? [filePath] : null;
+  if (!files) {
+    const r = await dialog.showOpenDialog(win, { title: '번역할 문서 올리기', properties: ['openFile', 'multiSelections'], filters: [{ name: '문서', extensions: ['docx', 'pdf', 'txt', 'md'] }] });
+    if (r.canceled) return [];
+    files = r.filePaths;
+  }
+  const out = [];
+  for (const f of files) {
+    try { out.push({ ok: true, project: await importFile(f) }); }
+    catch (e) { out.push({ ok: false, file: path.basename(f), error: e.message }); }
+  }
+  return out;
+});
+
+// ── 로그인 · 설정 · 용어집 ────────────────────────────────────
+ipcMain.handle('auth:status', () => { const s = readSettings(); return { loggedIn: !!getToken(), email: s.email || '', role: s.role || '', server: s.server || '' }; });
+ipcMain.handle('auth:login', async (_e, { email, password }) => {
+  const r = await api.login(email, password).catch(e => ({ error: e.message }));
+  if (r.error) return { ok: false, error: r.error };
+  await writeToken(r.hubToken);
+  tokenCache = r.hubToken;
+  writeSettings({ ...readSettings(), email: r.email, role: r.role });
+  return { ok: true, email: r.email, role: r.role };
+});
+ipcMain.handle('auth:logout', async () => { await writeToken(''); tokenCache = ''; return true; });
+/** 서버 주소는 https 만(시험용 내 컴퓨터 주소는 예외). 주소가 바뀌면 로그인 토큰을 지워 다른 곳으로 보내지 않는다. */
+function cleanServer(v) {
+  const raw = String(v || '').trim().replace(/\/+$/, '');
+  if (!raw) return '';
+  let u;
+  try { u = new URL(raw); } catch { throw new Error('서버 주소가 올바르지 않아요.'); }
+  const local = u.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(u.hostname);
+  if (u.protocol !== 'https:' && !local) throw new Error('서버 주소는 https:// 로 시작해야 해요.');
+  return u.origin;
+}
+ipcMain.handle('settings:server', async (_e, server) => {
+  const s = readSettings();
+  let next;
+  try { next = cleanServer(server); } catch (e) { return { ok: false, error: e.message }; }
+  if ((s.server || '') !== next) { await writeToken(''); tokenCache = ''; }
+  s.server = next;
+  writeSettings(s);
+  return { ok: true, server: next };
+});
+ipcMain.handle('glossary:get', () => api.getGlossary().catch(e => ({ error: e.message })));
+ipcMain.handle('glossary:save', (_e, body) => api.saveGlossary(body).catch(e => ({ error: e.message })));
+
+// ── 번역 진행 ───────────────────────────────────────────────
+// 책자마다 모양이 다르도록, 새 문서는 바로 앞 작업과 다른 테마로 시작한다 (책자 탭에서 바꿀 수 있음)
+function pickTheme() {
+  const keys = Object.keys(THEMES);
+  let last = '';
+  try { const recent = store.list()[0]; if (recent) last = (store.load(recent.id).booklet || {}).theme || ''; } catch {}
+  const pool = keys.filter(k => k !== last);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+const running = new Map(); // projectId → AbortController
+
+ipcMain.handle('translate:start', async (_e, id) => {
+  if (running.has(id)) return { ok: true, already: true };
+  const ctl = new AbortController();
+  running.set(id, ctl);
+  (async () => {
+    let project = store.load(id);
+    project.stage = 'translating';
+    const todo = batches(project);
+    let done = 0;
+    send('translate:progress', { id, state: 'running', done, batches: todo.length, stats: stats(project) });
+    try {
+      for (const batch of todo) {
+        if (ctl.signal.aborted) break;
+        const segs = batch.blocks.map(b => ({ id: b.id, type: b.type, text: b.src }));
+        // 문서 제목도 첫 묶음에 함께 번역해 책 제목 기본값으로 쓴다
+        if (!project.titleKo && batch === todo[0]) segs.push({ id: '__title', type: 'heading', text: project.title });
+        let r;
+        try {
+          r = await api.translateBatch({ docTitle: project.title, previous: previousContext(project, segs[0].id), segments: segs }, {
+            signal: ctl.signal,
+            onWait: (ms, why) => send('translate:progress', { id, state: 'waiting', waitMs: ms, message: why, done, batches: todo.length, stats: stats(project) }),
+          });
+        } catch (e) {
+          if (e.status === -1) break;
+          project = store.load(id);
+          for (const b of batch.blocks) { const t = findBlock(project, b.id); if (t && t.status === 'pending') t.status = 'failed'; }
+          project.log.push({ at: new Date().toISOString(), text: `번역 실패: ${e.message}` });
+          store.save(project);
+          if (e.status === 401) throw e;
+          continue;
+        }
+        // 화면에서 그사이 고친 내용을 덮어쓰지 않도록 저장본을 다시 읽어 합친다
+        project = store.load(id);
+        for (const seg of r.segments) {
+          if (seg.id === '__title') { project.titleKo = seg.text; continue; }
+          const t = findBlock(project, seg.id);
+          if (t && (t.status === 'pending' || t.status === 'failed')) { t.ko = seg.text; t.status = 'translated'; }
+        }
+        for (const n of r.notes || []) project.notes.push({ section: batch.sectionId, text: n });
+        store.save(project);
+        done++;
+        send('translate:progress', { id, state: 'running', done, batches: todo.length, stats: stats(project) });
+      }
+      project = store.load(id);
+      const st = stats(project);
+      project.stage = st.translated === st.total ? 'reviewing' : 'organized';
+      project.log.push({ at: new Date().toISOString(), text: ctl.signal.aborted ? '번역을 멈춤' : `번역 끝 · ${st.translated}/${st.total} 문단` });
+      store.save(project);
+      send('translate:progress', { id, state: ctl.signal.aborted ? 'stopped' : 'finished', done, batches: todo.length, stats: st });
+    } catch (e) {
+      send('translate:progress', { id, state: 'error', message: e.message, done, batches: todo.length, stats: stats(store.load(id)) });
+    } finally {
+      running.delete(id);
+    }
+  })();
+  return { ok: true };
+});
+ipcMain.handle('translate:stop', (_e, id) => { const c = running.get(id); if (c) c.abort(); return true; });
+
+function findBlock(project, blockId) {
+  for (const s of project.sections) for (const b of s.blocks) if (b.id === blockId) return b;
+  return null;
+}
+
+// ── 책자 메모 → Claude 가 고친 안 → 사람이 반영 ─────────────────
+function neighbours(project, blockId) {
+  const all = project.sections.flatMap(s => s.blocks);
+  const i = all.findIndex(b => b.id === blockId);
+  return { before: i > 0 ? (all[i - 1].ko || all[i - 1].src) : '', after: i >= 0 && i < all.length - 1 ? (all[i + 1].ko || all[i + 1].src) : '' };
+}
+const newCid = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+ipcMain.handle('comment:add', (_e, { id, blockId, note }) => {
+  const project = store.load(id);
+  const b = findBlock(project, blockId);
+  if (!b || !String(note || '').trim()) return project;
+  b.comments = b.comments || [];
+  b.comments.push({ id: newCid(), note: String(note).trim().slice(0, 2000), at: new Date().toISOString(), state: 'open' });
+  return store.save(project);
+});
+ipcMain.handle('comment:revise', async (_e, { id, blockId, commentId }) => {
+  let project = store.load(id);
+  const b = findBlock(project, blockId);
+  const c = b && (b.comments || []).find(x => x.id === commentId);
+  if (!c) return { ok: false, error: '메모를 찾지 못했어요.' };
+  const base = b.ko || '';
+  try {
+    const r = await api.revise({ docTitle: project.title, type: b.type, source: b.src, current: base, note: c.note, ...neighbours(project, blockId) });
+    project = store.load(id); // 기다리는 사이 바뀐 것과 합친다
+    const b2 = findBlock(project, blockId);
+    const c2 = (b2.comments || []).find(x => x.id === commentId);
+    if (!c2 || c2.state === 'dismissed' || c2.state === 'applied') return { ok: true, project };
+    Object.assign(c2, { state: 'proposed', proposal: r.text, explanation: r.explanation, base });
+    return { ok: true, project: store.save(project) };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+ipcMain.handle('comment:apply', (_e, { id, blockId, commentId, text }) => {
+  const project = store.load(id);
+  const b = findBlock(project, blockId);
+  const c = b && (b.comments || []).find(x => x.id === commentId);
+  if (!c) return project;
+  const next = typeof text === 'string' ? text : c.proposal;
+  if (!String(next || '').trim()) return project;
+  b.history = b.history || [];
+  b.history.push({ at: new Date().toISOString(), before: b.ko || '', after: next, note: c.note });
+  b.ko = next;
+  // 글이 바뀌었으니 감수 완료였어도 다시 감수할 문단으로 돌린다
+  b.status = 'translated';
+  c.state = 'applied';
+  c.historyAt = b.history[b.history.length - 1].at;
+  c.appliedAt = new Date().toISOString();
+  project.log.push({ at: c.appliedAt, text: `책자 메모 반영: ${c.note.slice(0, 40)}` });
+  return store.save(project);
+});
+ipcMain.handle('comment:dismiss', (_e, { id, blockId, commentId }) => {
+  const project = store.load(id);
+  const b = findBlock(project, blockId);
+  const c = b && (b.comments || []).find(x => x.id === commentId);
+  if (c) c.state = 'dismissed';
+  return store.save(project);
+});
+ipcMain.handle('block:undo', (_e, { id, blockId }) => {
+  const project = store.load(id);
+  const b = findBlock(project, blockId);
+  const h = b && b.history && b.history[b.history.length - 1];
+  if (!h) return project;
+  // 반영한 뒤 손으로 또 고쳤다면 되돌리지 않는다(그 고침을 잃지 않게)
+  if ((b.ko || '') !== h.after) return Object.assign(project, { undoRefused: true });
+  b.history.pop();
+  b.ko = h.before;
+  const c = (b.comments || []).find(x => x.historyAt === h.at);
+  if (c) { c.state = 'proposed'; delete c.historyAt; }
+  project.log.push({ at: new Date().toISOString(), text: '고친 문장을 되돌림' });
+  return store.save(project);
+});
+
+// ── 책자 PDF ────────────────────────────────────────────────
+const FONT_FILES = ['noto-serif-kr/400.css', 'noto-serif-kr/700.css', 'noto-sans-kr/200.css', 'noto-sans-kr/300.css', 'noto-sans-kr/400.css', 'noto-sans-kr/500.css', 'noto-sans-kr/700.css'];
+function bookletHtml(project) {
+  const fontCss = FONT_FILES.map(f => pathToFileURL(require.resolve(`@fontsource/${f}`)).href);
+  const css = fs.readFileSync(path.join(__dirname, 'renderer', 'booklet.css'), 'utf8');
+  return buildBookletHtml(project, { fontCss, css });
+}
+
+async function renderPdf(project) {
+  const tmp = path.join(app.getPath('temp'), `wolko-sourcebook-${project.id}.html`);
+  fs.writeFileSync(tmp, bookletHtml(project));
+  const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: true } });
+  try {
+    await pw.loadFile(tmp);
+    await pw.webContents.executeJavaScript('document.fonts.ready.then(() => true)');
+    return await pw.webContents.printToPDF({ preferCSSPageSize: true, printBackground: true });
+  } finally {
+    pw.destroy();
+    fs.rmSync(tmp, { force: true });
+  }
+}
+
+ipcMain.handle('booklet:pdf', async (_e, id) => {
+  const project = store.load(id);
+  const st = stats(project);
+  const r = await dialog.showSaveDialog(win, { title: '책자 PDF 저장', defaultPath: `${(project.booklet && project.booklet.title) || project.title}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  if (r.canceled) return { ok: false };
+  fs.writeFileSync(r.filePath, await renderPdf(store.load(id)));
+  // 저장 창이 열려 있던 사이 번역 등이 저장됐을 수 있으니 다시 읽어 합친다
+  const fresh = store.load(id);
+  if (st.approved === st.total && stats(fresh).approved === stats(fresh).total) fresh.stage = 'done';
+  fresh.log.push({ at: new Date().toISOString(), text: `책자 PDF 만듦 · ${path.basename(r.filePath)}` });
+  store.save(fresh);
+  shell.showItemInFolder(r.filePath);
+  return { ok: true, file: r.filePath };
+});
+// 목록에서 고른 여러 문서를 한 폴더에 한꺼번에 저장
+ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
+  if (!Array.isArray(ids) || !ids.length) return { ok: false, error: '고른 문서가 없어요.' };
+  const r = await dialog.showOpenDialog(win, { title: '책자 PDF 를 저장할 폴더', properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+  const dir = r.filePaths[0];
+  const files = [];
+  for (const id of ids) {
+    const project = store.load(id);
+    const base = String((project.booklet && project.booklet.title) || project.titleKo || project.title).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'booklet';
+    let file = path.join(dir, `${base}.pdf`);
+    for (let i = 2; fs.existsSync(file); i++) file = path.join(dir, `${base} (${i}).pdf`);
+    fs.writeFileSync(file, await renderPdf(project));
+    const fresh = store.load(id);
+    fresh.log.push({ at: new Date().toISOString(), text: `책자 PDF 만듦 · ${path.basename(file)}` });
+    store.save(fresh);
+    files.push(file);
+  }
+  shell.openPath(dir);
+  return { ok: true, files };
+});
+ipcMain.handle('booklet:preview', (_e, id) => bookletHtml(store.load(id)));
+
+// ── 업데이트 (확인할 때마다 NAS 에서 받아 설치 창을 연다) ─────────────
+const { createUpdater, createFolderUpdater, readUpdateUrl } = require('./lib/update');
+let lastFound = null;
+// NAS 가 맥에 연결돼 있으면 보통 이 자리에 보인다. 윈도우나 다른 자리면 처음 한 번 폴더를 골라 둔다
+const NAS_DEFAULTS = ['/Volumes/wolko/Media & Resources/Translations/월코 소스북 설치파일'];
+function updateDir() {
+  const s = readSettings();
+  if (s.updateDir) return s.updateDir;
+  return NAS_DEFAULTS.find(d => { try { return fs.statSync(d).isDirectory(); } catch { return false; } }) || '';
+}
+function getUpdater() {
+  const base = { currentVersion: app.getVersion(), platform: process.platform, downloadsDir: app.getPath('downloads') };
+  const url = process.env.SOURCEBOOK_UPDATE_URL || readUpdateUrl(process.resourcesPath);
+  const dir = updateDir();
+  if (dir || !url) return createFolderUpdater({ ...base, dir });
+  return createUpdater({ ...base, baseUrl: url });
+}
+ipcMain.handle('update:pickFolder', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'NAS 의 「월코 소스북 설치파일」 폴더를 골라 주세요', properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false };
+  writeSettings({ ...readSettings(), updateDir: r.filePaths[0] });
+  return { ok: true, dir: r.filePaths[0] };
+});
+ipcMain.handle('update:check', async () => {
+  const r = await getUpdater().check();
+  lastFound = r.state === 'available' ? r.file : null;
+  return { ...r, current: app.getVersion() };
+});
+ipcMain.handle('update:download', async () => {
+  if (!lastFound) return { ok: false, error: '먼저 업데이트를 확인해 주세요.' };
+  try {
+    const file = await getUpdater().download(lastFound, (pct) => send('update:progress', pct));
+    const err = await shell.openPath(file); // 맥: 디스크 이미지 열림, 윈도우: 설치 프로그램 실행
+    if (err) { shell.showItemInFolder(file); }
+    return { ok: true, file };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('app:version', () => app.getVersion());
+
+app.whenReady().then(async () => {
+  store = createStore(userDir());
+  tokenCache = await readToken();
+  createWindow();
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+});
+app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

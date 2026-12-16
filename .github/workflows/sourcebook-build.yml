@@ -1,0 +1,124 @@
+# 월코 소스북 설치 파일 만들기 (Windows · Mac)
+# sourcebook-v0.2.0 같은 태그를 올리거나 Actions 에서 직접 실행하면, 두 운영체제 설치 파일과 업데이트 정보(latest*.yml)가
+# 작업 결과(artifact)로 나온다. 그 파일들을 NAS 의 nas/sourcebook-updates/releases 폴더에 복사하면
+# 앱의 '업데이트 확인' 버튼이 새 버전을 찾아 내려받는다. 작업 브랜치에 앱 코드가 올라와도 시험용으로 만든다.
+name: sourcebook-build
+on:
+  workflow_dispatch:
+  push:
+    tags: ['sourcebook-v*']
+    branches: ['claude/project-thread-1w7lmh']
+    paths: ['desktop/sourcebook/**', '.github/workflows/sourcebook-build.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+          - os: macos-latest
+            target: --mac
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop/sourcebook
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/sourcebook/package-lock.json
+      - name: 업데이트 주소 확인
+        shell: bash
+        run: |
+          if [ -z "${{ vars.SOURCEBOOK_UPDATE_URL }}" ]; then echo "::warning::저장소 변수 SOURCEBOOK_UPDATE_URL 이 비어 있어, 이 설치 파일의 '업데이트 확인'은 주소 없음으로 나옵니다"; fi
+      # 실패하면 마지막 줄들을 오류 표시(annotation)로 남겨, 로그를 열지 않아도 원인이 보이게 한다
+      - name: npm ci
+        shell: bash
+        run: npm ci > ../ci.log 2>&1 || { echo "::error::$(tail -n 25 ../ci.log | tr '\n' '|' | cut -c1-3500)"; exit 1; }
+      # PDF 읽기(pdfjs)에 쓰는 @napi-rs/canvas 는 지금 기계(arm64)용만 깔린다. 유니버설 앱에는 Intel 맥용도 함께 넣는다
+      - name: 맥 두 종류용 canvas
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          v=$(node -p "require('./package-lock.json').packages['node_modules/@napi-rs/canvas'].version")
+          for a in darwin-x64 darwin-arm64; do
+            if [ ! -d node_modules/@napi-rs/canvas-$a ]; then
+              t=$(npm pack @napi-rs/canvas-$a@$v --silent)
+              mkdir -p node_modules/@napi-rs/canvas-$a && tar -xzf "$t" -C node_modules/@napi-rs/canvas-$a --strip-components=1 && rm "$t"
+            fi
+          done
+          ls node_modules/@napi-rs
+      - name: npm test
+        shell: bash
+        run: npm test > ../test.log 2>&1 || { echo "::error::$(grep -E 'not ok|Error|expected|actual' ../test.log | head -n 30 | tr '\n' '|' | cut -c1-3500)"; exit 1; }
+      - name: electron-builder
+        shell: bash
+        run: npx electron-builder ${{ matrix.target }} --publish never > ../build.log 2>&1 || { echo "::error::$(grep -iE '⨯|error|failed|cannot|not found' ../build.log | tail -n 12 | tr '\n' '|' | cut -c1-3500)"; exit 1; }
+        env:
+          SOURCEBOOK_UPDATE_URL: ${{ vars.SOURCEBOOK_UPDATE_URL || 'https://unset.invalid' }}
+          # 맥은 ad-hoc 서명(identity "-")만 한다. 정식 인증서가 생기면 CSC_LINK / CSC_KEY_PASSWORD 비밀값을 넣고 identity 를 바꾼다
+      # 맥 앱을 실제로 띄워 본다. 곧바로 꺼지면 원인(콘솔 마지막 줄, 충돌 보고서 요약)을 오류 표시로 남기고 멈춘다
+      - name: 맥 앱 실행 시험
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          app=$(ls -d dist/mac-universal/*.app | head -n1)
+          bin="$app/Contents/MacOS/$(defaults read "$PWD/$app/Contents/Info" CFBundleExecutable)"
+          codesign --verify --deep --strict "$app" > ../sign.log 2>&1 && echo "서명 확인 통과" || echo "::warning::서명 확인: $(tr '\n' '|' < ../sign.log | cut -c1-1500)"
+          npx --yes @electron/fuses read --app "$app" > ../fuses.log 2>&1 || true
+          echo "::notice::fuses: $(tr '\n' '|' < ../fuses.log | cut -c1-1500)"
+          rm -rf ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null || true
+          ud=$(mktemp -d)
+          ELECTRON_ENABLE_LOGGING=1 SOURCEBOOK_USER_DATA="$ud" "$bin" --enable-logging > ../run.log 2>&1 &
+          pid=$!
+          sleep 15
+          if kill -0 $pid 2>/dev/null; then echo "15초 동안 잘 떠 있음"; kill $pid; exit 0; fi
+          wait $pid; code=$?
+          echo "::error::앱이 곧바로 꺼짐 (종료 코드 $code). 출력: $(tail -n 30 ../run.log | tr '\n' '|' | cut -c1-3000)"
+          sleep 5
+          for f in ~/Library/Logs/DiagnosticReports/*.ips; do
+            [ -f "$f" ] || continue
+            echo "::error::충돌 보고서: $(grep -oE '"(asi|termination|exception|crashed|faultingThread)"[^}]*\}?' "$f" | head -n 8 | tr '\n' '|' | cut -c1-3000)"
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sourcebook-${{ matrix.os }}
+          path: |
+            desktop/sourcebook/dist/*.exe
+            desktop/sourcebook/dist/*.dmg
+            desktop/sourcebook/dist/*.zip
+            desktop/sourcebook/dist/*.blockmap
+            desktop/sourcebook/dist/latest*.yml
+          if-no-files-found: error
+
+  # 두 설치 파일을 비공개 초안(draft) 릴리스 하나에 모아 둔다. 초안이라 태그도 공개 페이지도 생기지 않고,
+  # 저장소 권한이 있는 사람과 NAS 로 옮기는 작업만 받을 수 있다.
+  draft-release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: 초안 릴리스에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          ls -la out
+          ver=$(grep -m1 '^version:' out/latest.yml | awk '{print $2}')
+          tag="sourcebook-v$ver"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --draft --target "${{ github.sha }}" --title "월코 소스북 $ver" --notes "Windows: .exe / Mac: .dmg (Intel·Apple 칩 공용)"
+          fi
+          gh release upload "$tag" out/* --clobber

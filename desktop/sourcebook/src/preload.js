@@ -1,0 +1,32 @@
+'use strict';
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+
+const on = (ch) => (fn) => { const h = (_e, d) => fn(d); ipcRenderer.on(ch, h); return () => ipcRenderer.removeListener(ch, h); };
+
+contextBridge.exposeInMainWorld('sourcebook', {
+  projects: {
+    list: () => ipcRenderer.invoke('project:list'),
+    load: (id) => ipcRenderer.invoke('project:load', id),
+    patch: (p) => ipcRenderer.invoke('project:patch', p),
+    remove: (id) => ipcRenderer.invoke('project:remove', id),
+    import: (file) => ipcRenderer.invoke('project:import', file ? webUtils.getPathForFile(file) : undefined),
+  },
+  auth: {
+    status: () => ipcRenderer.invoke('auth:status'),
+    login: (email, password) => ipcRenderer.invoke('auth:login', { email, password }),
+    logout: () => ipcRenderer.invoke('auth:logout'),
+    setServer: (s) => ipcRenderer.invoke('settings:server', s),
+  },
+  glossary: { get: () => ipcRenderer.invoke('glossary:get'), save: (body) => ipcRenderer.invoke('glossary:save', body) },
+  translate: { start: (id) => ipcRenderer.invoke('translate:start', id), stop: (id) => ipcRenderer.invoke('translate:stop', id), onProgress: on('translate:progress') },
+  booklet: { pdf: (id) => ipcRenderer.invoke('booklet:pdf', id), pdfMany: (ids) => ipcRenderer.invoke('booklet:pdfMany', ids), preview: (id) => ipcRenderer.invoke('booklet:preview', id) },
+  comments: {
+    add: (id, blockId, note) => ipcRenderer.invoke('comment:add', { id, blockId, note }),
+    revise: (id, blockId, commentId) => ipcRenderer.invoke('comment:revise', { id, blockId, commentId }),
+    apply: (id, blockId, commentId, text) => ipcRenderer.invoke('comment:apply', { id, blockId, commentId, text }),
+    dismiss: (id, blockId, commentId) => ipcRenderer.invoke('comment:dismiss', { id, blockId, commentId }),
+    undo: (id, blockId) => ipcRenderer.invoke('block:undo', { id, blockId }),
+  },
+  update: { pickFolder: () => ipcRenderer.invoke('update:pickFolder'), check: () => ipcRenderer.invoke('update:check'), download: () => ipcRenderer.invoke('update:download'), onProgress: on('update:progress') },
+  version: () => ipcRenderer.invoke('app:version'),
+});
