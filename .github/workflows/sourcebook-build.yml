@@ -39,13 +39,13 @@ jobs:
       # 실패하면 마지막 줄들을 오류 표시(annotation)로 남겨, 로그를 열지 않아도 원인이 보이게 한다
       - name: npm ci
         shell: bash
-        run: npm ci > ../ci.log 2>&1 || { tail -n 25 ../ci.log | sed 's/^/::error::/'; exit 1; }
+        run: npm ci > ../ci.log 2>&1 || { echo "::error::$(tail -n 25 ../ci.log | tr '\n' '|' | cut -c1-3500)"; exit 1; }
       - name: npm test
         shell: bash
-        run: npm test > ../test.log 2>&1 || { grep -E 'not ok|Error|expected|actual|at ' ../test.log | head -n 40 | sed 's/^/::error::/'; exit 1; }
+        run: npm test > ../test.log 2>&1 || { echo "::error::$(grep -E 'not ok|Error|expected|actual' ../test.log | head -n 30 | tr '\n' '|' | cut -c1-3500)"; exit 1; }
       - name: electron-builder
         shell: bash
-        run: npx electron-builder ${{ matrix.target }} --publish never > ../build.log 2>&1 || { tail -n 30 ../build.log | sed 's/^/::error::/'; exit 1; }
+        run: npx electron-builder ${{ matrix.target }} --publish never > ../build.log 2>&1 || { echo "::error::$(grep -iE '⨯|error|failed|cannot|not found' ../build.log | tail -n 12 | tr '\n' '|' | cut -c1-3500)"; exit 1; }
         env:
           SOURCEBOOK_UPDATE_URL: ${{ vars.SOURCEBOOK_UPDATE_URL || 'https://unset.invalid' }}
           # 맥은 ad-hoc 서명(identity "-")만 한다. 정식 인증서가 생기면 CSC_LINK / CSC_KEY_PASSWORD 비밀값을 넣고 identity 를 바꾼다
