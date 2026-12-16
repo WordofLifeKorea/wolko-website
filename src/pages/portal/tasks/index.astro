@@ -1,5 +1,6 @@
 ---
 // 업무관리: 프로젝트를 목표 → 갈래 → 작업 노드로 펼쳐 계획하고, 캔버스 · 개요 · 상태별 보드 · 일정으로 진행을 본다.
+// '진행상황' 탭(정해진 분만): 옛 '업무 진행상황' 페이지를 합친 것 — Notion 업무를 캘린더로 본다(public/work-status.js · work-status.css, ?view=status 로 바로 연다).
 // 포탈 계정마다 따로 저장(/api/portal/tasks). 앱은 public/tasks.js · public/tasks.css (claude.ai 의 '가지치기'를 옮겨 온 것).
 ---
 <!DOCTYPE html>
@@ -22,10 +23,12 @@
   <link rel="stylesheet" href="/wolko-header.css?v=19">
   <link rel="stylesheet" href="/wolko-ui.css?v=6">
   <link rel="stylesheet" href="/wolko-layout.css?v=17">
-  <link rel="stylesheet" href="/wolko-site.css?v=15">
-  <link rel="stylesheet" href="/tasks.css?v=5">
-  <script src="/wolko-rail.js?v=63" defer></script>
-  <script src="/tasks.js?v=8" defer></script>
+  <link rel="stylesheet" href="/wolko-site.css?v=16">
+  <link rel="stylesheet" href="/work-status.css?v=10">
+  <link rel="stylesheet" href="/tasks.css?v=6">
+  <script src="/wolko-rail.js?v=65" defer></script>
+  <script src="/work-status.js?v=14" defer></script>
+  <script src="/tasks.js?v=9" defer></script>
   <meta name="theme-color" content="#004f68">
   <style is:inline>
     /* 화면 전체를 쓰는 도구: 머리글 아래를 업무관리가 모두 채운다 */
@@ -66,6 +69,7 @@
             <button type="button" data-mode="outline" aria-pressed="false" data-ko="개요" data-en="Outline">개요</button>
             <button type="button" data-mode="board" aria-pressed="false" data-ko="보드" data-en="Board">보드</button>
             <button type="button" data-mode="schedule" aria-pressed="false" data-ko="일정" data-en="Schedule">일정</button>
+            <button type="button" data-mode="status" aria-pressed="false" id="statusTab" hidden data-ko="진행상황" data-en="Status">진행상황</button>
           </div>
           <button class="icon-btn" id="searchBtn" type="button" aria-expanded="false" data-ko-aria="노드 찾기" data-en-aria="Find nodes" data-ko-title="찾기 (Ctrl+F)" data-en-title="Find (Ctrl+F)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></svg>
@@ -203,6 +207,52 @@
           <div class="pane" id="outlinePane" hidden></div>
           <div class="pane" id="boardPane" hidden><div class="kanban" id="kanban"></div></div>
           <div class="pane" id="schedPane" hidden></div>
+          <!-- 진행상황(옛 '업무 진행상황' 페이지): 정해진 분에게만 탭이 보인다. 내용은 public/work-status.js 가 그린다(원본은 Notion, 보기 전용) -->
+          <div class="pane ws-pane" id="statusPane" hidden>
+            <div class="ws-wrap">
+              <p class="ws-loading" id="wsLoad" data-t="loading">불러오는 중…</p>
+              <section class="ws-card ws-notice" id="wsError" hidden>
+                <h2 id="wsErrorTitle"></h2>
+                <p id="wsErrorText"></p>
+                <button type="button" class="ws-btn" id="wsRetry" data-t="retry">다시 불러오기</button>
+              </section>
+              <div id="wsApp" hidden>
+                <div class="ws-top">
+                  <div>
+                    <h2 class="ws-title" data-t="pageTitle">업무 진행상황</h2>
+                    <p class="ws-sub" id="wsSub"></p>
+                  </div>
+                  <button type="button" class="ws-btn" id="wsRefresh" data-t="refresh">새로고침</button>
+                </div>
+                <p class="ws-stale" id="wsStale" role="status" hidden></p>
+                <section class="ws-card ws-cal">
+                  <div class="ws-cal-head">
+                    <div class="ws-cal-title">
+                      <h3 class="ws-h2" id="wsCalTitle"></h3>
+                      <p class="ws-summary" id="wsCalSummary"></p>
+                    </div>
+                    <div class="ws-cal-tools">
+                      <button type="button" class="ws-btn ws-btn-sm" id="wsToday" data-t="today">오늘</button>
+                      <button type="button" class="ws-btn ws-btn-sm" id="wsPrev" data-t="prev">이전</button>
+                      <button type="button" class="ws-btn ws-btn-sm" id="wsNext" data-t="next">다음</button>
+                    </div>
+                  </div>
+                  <div id="wsCalBody"></div>
+                  <div class="ws-day-detail" id="wsDayDetail" hidden></div>
+                  <p class="ws-key" id="wsKey"></p>
+                </section>
+                <section class="ws-card">
+                  <div class="ws-card-head"><h3 class="ws-h2" id="wsTodoTitle"></h3><span class="ws-count" id="wsTodoCount"></span></div>
+                  <div id="wsTodoList"></div>
+                </section>
+                <section class="ws-all" aria-labelledby="wsAllTitle">
+                  <h3 class="ws-h2 ws-all-title" id="wsAllTitle" data-t="treeTitle">전체 업무</h3>
+                  <div class="ws-areas" id="wsAreas"></div>
+                </section>
+                <p class="ws-foot" id="wsFoot"></p>
+              </div>
+            </div>
+          </div>
         </div>
 
         <aside class="panel" id="panel" data-ko-aria="상세" data-en-aria="Details"><div class="panel-in" id="panelIn"></div></aside>

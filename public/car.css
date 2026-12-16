@@ -247,7 +247,11 @@ html, body {
   color: var(--light);
   padding: 8px 0;
 }
-.cal-week { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid var(--border); }
+.cal-week {
+  display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid var(--border);
+  /* 날짜 줄은 높이를 고정해서 여러 날 막대가 날짜 숫자를 덮지 않게, 남는 높이는 맨 아래(+N 줄)로 */
+  --cal-num-row: 32px; --cal-more-row: 1fr;
+}
 .cal-daynum-cell {
   grid-row: 1 / -1; display: flex; justify-content: flex-end; align-items: flex-start; border: none;
   border-right: 1px solid var(--border); background: transparent; padding: 7px 8px 4px; cursor: pointer;
@@ -654,21 +658,37 @@ html, body {
 .cal-daynum-cell { min-height: 96px !important; }
 @media (max-width: 640px) { .cal-daynum-cell { min-height: 78px !important; } }
 
-/* ══ 폰(≤640px): 한 주만 보이는 달력 — 칸을 넉넉히, 글자는 줄여서 줄바꿈 없이 한 줄로 ══ */
+/* ══ 폰(≤640px): PC처럼 한 달 달력 — 칸은 좁으니 날짜는 가운데, 예약은 얇은 막대 두 줄, 넘치면 +N ══ */
 @media (max-width: 640px) {
-  .car-calendar { padding: 10px; border-radius: var(--ws-radius-sm, 8px); }
+  .car-calendar { padding: 10px 8px 6px; border-radius: var(--ws-radius-sm, 8px); }
+  .cal-header { margin-bottom: 6px; }
   .cal-month-label { font-size: 15px; white-space: nowrap; }
   .cal-today-btn { white-space: nowrap; }
   .cal-weekdays span { font-size: 10.5px; padding: 6px 0; white-space: nowrap; }
-  .cal-daynum-cell { min-height: 104px !important; }
-  .cal-timed, .cal-bar { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cal-timed-time { font-size: 9px; }
+  .cal-week { --cal-num-row: 25px; }
+  .cal-daynum-cell { padding: 4px 2px 2px; justify-content: center; }
+  .cal-daynum { font-size: 11.5px; }
+  .cal-daynum-cell.is-today .cal-daynum { width: 20px; height: 20px; }
+  .cal-week > :not(.cal-daynum-cell) { position: relative; z-index: 1; }
+  /* 여러 날짜 예약: 차량 색 막대(흰 글씨) · 하루 예약: 차량 색을 옅게 깐 칸(진한 글씨) */
+  .cal-bar, .cal-timed {
+    margin: 1px 1px 0; padding: 1px 3px; border-radius: 3px;
+    font: 700 9.5px/1.45 var(--f-body); white-space: nowrap; overflow: hidden; text-overflow: clip;
+  }
+  .cal-timed { background: color-mix(in srgb, var(--card-color, var(--blue)) 18%, #fff); color: var(--text); gap: 0; }
+  .cal-timed-dot, .cal-timed-time { display: none; }
+  .cal-timed > span:last-child { overflow: hidden; }
+  .cal-more-cell { margin: 0 1px; padding: 0 3px 1px; font-size: 9.5px; line-height: 1.4; text-align: center; color: var(--mid); }
   .car-day-panel .car-card, .car-day-panel .car-card * { overflow-wrap: anywhere; }
   .car-selected-date-bar { font-size: 13px; }
 }
 @media (max-width: 640px) {
   .car-tabs { scrollbar-width: none; -ms-overflow-style: none; padding-bottom: 2px; }
   .car-tabs::-webkit-scrollbar { display: none; }
-  /* 좁은 칸에서는 제목이 잘려 알아보기 어려우니 시간만 보이고, 제목은 아래 세부 예약에서 본다 */
-  .cal-timed > span:last-child:not(.cal-timed-time) { display: none; }
 }
+
+/* ══ 주 줄 높이는 칸(버튼)이 아니라 주 줄(.cal-week)에 준다 — 그래야 남는 높이가 맨 아래 줄로만 가고,
+   예약 막대가 날짜 숫자 바로 밑에 붙는다 ══ */
+.cal-week { min-height: 96px; }
+.cal-daynum-cell, .cal-more-cell { min-height: 0 !important; } /* 전역 버튼 최소 높이(36·44px)가 주 줄을 늘리지 않게 */
+@media (max-width: 640px) { .cal-week { min-height: 66px; } }

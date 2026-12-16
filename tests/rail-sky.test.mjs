@@ -36,10 +36,11 @@ test('왼쪽 메뉴 색은 평택의 해 뜨고 지는 시각을 따라 바뀐�
   assert.notEqual(at('2026-12-21T17:30:00+09:00'), 'rgb(30, 122, 176)');
 });
 
-test('메뉴 색은 평평한 한 가지 색이고, 스크립트가 없으면 원래 남색', () => {
+test('왼쪽 메뉴 · 서랍 · 포탈 첫 화면 메뉴는 모두 흰 메뉴(2026-12) — 시간대 색을 쓰지 않는다', () => {
   const css = readFileSync(new URL('../public/wolko-site.css', import.meta.url), 'utf8');
-  assert.match(css, /\.wolko-rail, \.wolko-drawer \{\s*background: var\(--ws-rail-bg, var\(--ws-navy\)\) !important;\s*background-image: none !important;/);
-  assert.match(css, /\.hub-sidebar \{ background: var\(--ws-rail-bg, var\(--ws-navy\)\) !important; background-image: none !important;/);
+  assert.match(css, /\.wolko-rail, \.wolko-drawer \{\s*background: #fff !important;\s*background-image: none !important;/);
+  assert.match(css, /\.hub-sidebar \{ background: #fff !important; background-image: none !important;/);
+  assert.doesNotMatch(css, /\.wolko-rail, \.wolko-drawer \{[^}]*--ws-rail-bg/);
 });
 
 test('가장 밝은 아침·낮 색도 흰 글자와 대비 4.5:1 이상', () => {
@@ -119,6 +120,4 @@ test('해가 지면 메뉴 아이콘 밤 모드 값(--ws-night)이 차오르고,
   assert.equal(at('08:00'), 0, '해 뜨고 나면 0');
   paintAt(Date.parse('2026-10-31T22:00:00+09:00'));
   assert.equal(props['--ws-night'], '1');
-  const css = readFileSync(new URL('../public/wolko-site.css', import.meta.url), 'utf8');
-  assert.match(css, /opacity: var\(--ws-night, 0\)/);
 });

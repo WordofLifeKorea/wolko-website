@@ -481,9 +481,50 @@ test('웹뷰 스크립트 · 포탈: 언어 전환은 사이트 토글을 쓰고
   const shell = readFileSync(new URL('../src/pages/newsletter-view.astro', import.meta.url), 'utf8');
   assert.match(shell, /localStorage\.setItem\('wolko-lang', l\)/);
   const page = readFileSync(new URL('../src/pages/portal/mypage/index.astro', import.meta.url), 'utf8');
-  for (const k of ['copyKo', 'copyEn', 'translate', 'lBoth', 'stTr', 'doneBi', 'doneTrFailed']) assert.equal((page.match(new RegExp(`\\b${k}:`, 'g')) || []).length, 2, k + ' 한/영');
+  for (const k of ['copyKo', 'copyEn', 'translate', 'lBoth', 'stTr', 'doneBi', 'doneTrFailed', 'trAll', 'trAllLead', 'stTrAll', 'trAllDone', 'trAllLost']) assert.equal((page.match(new RegExp(`\\b${k}:`, 'g')) || []).length, 2, k + ' 한/영');
   assert.match(page, /action: 'translate'|\{ id, action \}/);
   assert.match(page, /fd\.append\('pdfText'/);
+  // 번역 안 된 예전 호를 한 번에 번역하는 단추 — 하나씩 차례로 번역하기를 부른다
+  assert.match(page, /data-act="trall"/);
+  assert.match(page, /async function translateAll\(\)[\s\S]*?convertIssue\(ids\[i\], 'translate', q\)/);
+});
+
+test('번역 안 된 호 모두 번역하기: 한 호의 문제는 건너뛰고, 하루 한도에서 멈추며 그 이유를 보여 준다', async () => {
+  const page = readFileSync(new URL('../src/pages/portal/mypage/index.astro', import.meta.url), 'utf8');
+  const src = page.slice(page.indexOf('async function translateAll()'), page.indexOf('async function copyLink('));
+  const run = async results => {
+    const calls = [], toasts = [];
+    const S = { busy: false, view: 'page', lastResult: 1 };
+    const convertIssue = async (id, action, q) => {
+      calls.push([id, action, q]);
+      const r = results[calls.length - 1];
+      if (r instanceof Error) throw r;
+      return r;
+    };
+    const fn = new Function('S', 'untranslated', 'pageSlug', 'slugQ', 'setBusy', 't', 'toast', 'showPage', 'convertIssue',
+      `${src}; return translateAll;`);
+    const t = (k, ...a) => `${k}(${a.join(',')})`;
+    const all = fn(S, () => ['a', 'b', 'c', 'd'].map(id => ({ id })), () => 'kim', () => '?slug=kim', () => {}, t,
+      (m, e) => toasts.push([m, e]), () => 'shown', convertIssue);
+    const shown = await all();
+    return { calls, toasts, shown };
+  };
+  const http = (status, msg) => Object.assign(new Error(msg), { status });
+  // 404(지운 호)는 건너뛰고 계속, 연결 끊김은 따로 센다
+  let r = await run([{ trStatus: 'ready' }, http(404, '없음'), new TypeError('net'), { trStatus: 'ready' }]);
+  assert.equal(r.calls.length, 4);
+  assert.ok(r.calls.every(c => c[1] === 'translate' && c[2] === '?slug=kim'));
+  assert.equal(r.toasts.at(-1)[0], 'trAllDone(2,1) trAllLost(1)');
+  assert.equal(r.shown, 'shown');
+  // 하루 한도(429)면 멈추고 서버가 준 이유를 함께 보여 준다
+  r = await run([{ trStatus: 'ready' }, http(429, '하루 한도')]);
+  assert.equal(r.calls.length, 2);
+  assert.equal(r.toasts.at(-1)[0], 'trAllDone(1,3) 하루 한도');
+  assert.equal(r.toasts.at(-1)[1], true);
+  // 로그인이 끊기면(401) 멈춘다 — convertIssue 가 401 에 status 를 붙여 던진다
+  assert.match(page, /throw Object\.assign\(new Error\(t\('errLogin'\)\), \{ status: 401 \}\)/);
+  r = await run([http(401, '로그인')]);
+  assert.equal(r.calls.length, 1);
 });
 
 test('번역하는 사이 다시 바꾸면 끝난 번역이 새 글을 덮지 않고, 번역 중에는 다시 바꾸기 · 번역하기를 받지 않는다', async () => {
@@ -504,4 +545,49 @@ test('번역하는 사이 다시 바꾸면 끝난 번역이 새 글을 덮지 �
   assert.equal(r.stale, true);
   const after = JSON.parse(await env.CAMP_KV.get(key));
   assert.equal(after.blocks[0].text, '새로 바꾼 글'); assert.equal(after.tr, null);
+});
+
+test('예전 뉴스레터 가져오기: 마스터만, 이 사람 파일만, 올린 날짜로 기록하고 직접 정한 링크는 두며, 같은 파일은 한 번만', async () => {
+  const { env, tk, json } = await setup();
+  const gh = fakeFetch({ claude: claudeAnswer(GOOD) });
+  const legacy = '/reports/aiden-newsletter-1778759761713.pdf';
+  const up = (token, importFrom, slug = 'aiden') => {
+    const fd = new FormData();
+    fd.append('file', new File([PDF], 'aiden-newsletter-1778759761713.pdf'));
+    fd.append('imageMeta', '[]');
+    fd.append('importFrom', importFrom);
+    return Issues.onRequestPost({ env, request: new Request(`https://wolko.org/api/newsletter/issues?slug=${slug}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd }) }, gh.fn);
+  };
+  // 새 호 하나 + 직접 정한 링크
+  await upload(env, tk.me, {}, gh.fn);
+  await json(Prof, 'PUT', '/api/newsletter/profile', tk.me, { url: 'https://mailchi.mp/manual' });
+  assert.equal((await up(tk.me, legacy)).status, 403, '마스터가 아니면 안 된다');
+  assert.equal((await up(tk.master, '/reports/other-newsletter-1778759761713.pdf')).status, 400, '다른 사람 파일은 안 된다');
+  assert.equal((await up(tk.master, '/reports/aiden-newsletter-9999999999999.pdf')).status, 400, '앞날 시각은 안 된다');
+  const res = await up(tk.master, legacy);
+  assert.equal(res.status, 200);
+  const { issue } = await res.json();
+  assert.equal(issue.createdAt, new Date(1778759761713).toISOString());
+  assert.match(issue.id, /^20260514-/);
+  assert.equal(issue.importedFrom, legacy);
+  const list = await env.CAMP_KV.get('nl:issues:aiden', 'json');
+  assert.equal(list.length, 2);
+  assert.equal(list[1].id, issue.id, '예전 호는 목록 뒤로 (최근 뉴스레터가 바뀌지 않는다)');
+  assert.equal(list[1].importedFrom, legacy);
+  assert.ok(await env.CAMP_KV.get('nl:profile:aiden'), '직접 정한 링크는 그대로');
+  assert.equal((await up(tk.master, legacy)).status, 409, '같은 파일은 두 번 가져오지 않는다');
+  // 바꾸고 번역해도 importedFrom 이 남아 있어야 다시 가져오지 않는다
+  const cres = await Convert.onRequestPost({ env, request: new Request('https://wolko.org/api/newsletter/convert?slug=aiden', { method: 'POST', headers: { Authorization: `Bearer ${tk.master}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: issue.id }) }) }, gh.fn);
+  assert.equal(JSON.parse((await cres.text()).trim()).status, 'ready');
+  const after = await env.CAMP_KV.get(`nl:issue:aiden:${issue.id}`, 'json');
+  assert.equal(after.importedFrom, legacy);
+  assert.equal((await env.CAMP_KV.get('nl:issues:aiden', 'json')).find(x => x.id === issue.id).importedFrom, legacy);
+});
+
+test('내 페이지: 마스터용 예전 뉴스레터 정리는 예전 PDF 를 importFrom 으로 올리고 번역 없는 호를 번역한다', () => {
+  const page = readFileSync(new URL('../src/pages/portal/mypage/index.astro', import.meta.url), 'utf8');
+  for (const k of ['bfTitle', 'bfLead', 'bfRun', 'bfImport', 'bfImported', 'bfTr', 'bfTrDone', 'bfDone', 'bfErr', 'bfFound', 'bfNoLegacy']) assert.equal((page.match(new RegExp(`\\b${k}:`, 'g')) || []).length, 2, k + ' 한/영');
+  assert.match(page, /sendFile\(f, true, q, \{ importFrom: l\.path \}/);
+  assert.match(page, /convertIssue\(x\.id, 'translate', q\)/);
+  assert.match(page, /data-act="backfill"/);
 });

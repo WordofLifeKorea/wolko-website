@@ -5,6 +5,9 @@
  * GET    /api/newsletter/issues[?slug=]        (로그인한 연결 계정) → { slug, issues: [...], aiReady }  내 기록 (변환 중 · 실패한 호까지)
  * POST   /api/newsletter/issues[?slug=]        (로그인한 연결 계정) multipart: file(PDF · docx), images[](JPEG), imageMeta(JSON), docText(Word 글)
  *        → 원본 · 사진을 깃허브에 커밋 한 번으로 저장하고 호 기록을 만든다 { issue, url }. 이어서 /api/newsletter/convert 를 부른다.
+ *        importFrom: '/reports/{slug}-newsletter-{올린 시각 ms}.pdf' (마스터만) — 이 기능 전에 소개 페이지 편집에서 올렸던 예전 뉴스레터 PDF 를
+ *        지난 뉴스레터 기록으로 옮겨 올 때. 그 파일을 올린 날짜로 기록하고(최근 뉴스레터 순서가 바뀌지 않게), 직접 정해 둔 링크는 그대로 두며,
+ *        같은 파일은 두 번 가져오지 않는다. 예전 파일(/reports/…)은 그대로 남는다.
  * DELETE /api/newsletter/issues?id=[&slug=]    (로그인한 연결 계정) 목록에서 지우고, 올린 원본 · 사진도 사이트에서 내린다 (커밋 한 번. 저장소 기록에는 남는다)
  */
 import { portalSession } from '../../lib/hubAccounts.js';
@@ -14,6 +17,16 @@ import {
   readIndex, saveIssue, removeIssue, takeQuota, effectiveStatus, effectiveTrStatus, newId, sniffType, isJpeg,
   cleanImageMeta, commitFiles, filesBase, srcKey, issueKey, viewPath,
 } from '../../lib/newsletterIssues.js';
+
+const importMarkKey = (slug, ms) => `nl:importing:${slug}:${ms}`;
+
+/** 예전 뉴스레터 PDF 주소(/reports/{slug}-newsletter-{ms}.pdf) → 올린 시각(ms). 이 사람 파일이 아니거나 모양이 다르면 0 */
+export function legacyTime(path, slug) {
+  const m = /^\/reports\/([a-z0-9-]+)-newsletter-(\d{13})\.pdf$/.exec(String(path || ''));
+  if (!m || m[1] !== slug) return 0;
+  const ms = Number(m[2]);
+  return ms > Date.UTC(2020, 0, 1) && ms <= Date.now() ? ms : 0;
+}
 
 async function who(env, request) {
   const s = await portalSession(request, env);
@@ -73,9 +86,20 @@ export async function onRequestPost({ env, request }, fetchImpl = fetch) {
   const pdfText = srcType === 'pdf' ? String(form.get('pdfText') || '').replace(/\r\n?/g, '\n').slice(0, MAX_DOC_TEXT) : '';
 
   const slug = w.a.slug;
+  // 예전 뉴스레터 가져오기 (마스터만)
+  const importFrom = String(form.get('importFrom') || '');
+  let importedAt = 0;
+  if (importFrom) {
+    if (w.s.role !== 'master') return err('예전 뉴스레터 가져오기는 마스터만 할 수 있어요.', 403);
+    importedAt = legacyTime(importFrom, slug);
+    if (!importedAt || srcType !== 'pdf') return err('가져올 수 없는 파일이에요.');
+    // 두 창에서 함께 가져와도 한 번만: 저장(깃허브 커밋)보다 먼저 표시를 남긴다
+    if ((await env.CAMP_KV.get(importMarkKey(slug, importedAt))) || (await readIndex(env, slug)).some(x => x.importedFrom === importFrom)) return err('이미 가져온 뉴스레터예요.', 409);
+  }
   if (!(await takeQuota(env, slug, 'upload', DAILY_UPLOADS))) return err(`하루에 ${DAILY_UPLOADS}번까지 올릴 수 있어요. 내일 다시 올려 주세요.`, 429);
+  if (importedAt) await env.CAMP_KV.put(importMarkKey(slug, importedAt), '1', { expirationTtl: 3600 });
 
-  const id = newId();
+  const id = newId(importedAt || Date.now());
   const base = filesBase(slug, id);
   const originalPath = `${base}/original.${srcType}`;
   const images = imageMeta.map((m, i) => ({ ...m, src: `${base}/photo-${String(i + 1).padStart(2, '0')}.jpg` }));
@@ -86,20 +110,23 @@ export async function onRequestPost({ env, request }, fetchImpl = fetch) {
     ], `newsletter: ${slug} ${id} (${srcType}, ${images.length} photos)`, fetchImpl);
   } catch (e) {
     console.error('newsletter upload commit failed', e?.message);
+    if (importedAt) await env.CAMP_KV.delete(importMarkKey(slug, importedAt));
     return err('파일을 저장하지 못했어요. 잠시 뒤에 다시 해 주세요.', 502);
   }
 
   const now = new Date().toISOString();
   const issue = {
     id, slug, title: name.replace(/\.[^.]+$/, ''), subtitle: '', summary: '', dateLabel: '', lang: 'ko',
-    createdAt: now, updatedAt: now, createdBy: w.s.email, status: 'converting', srcType,
+    createdAt: importedAt ? new Date(importedAt).toISOString() : now, updatedAt: now, createdBy: w.s.email, status: 'converting', srcType,
     original: originalPath, originalName: name, size: bytes.length, images, cover: images[0]?.src || '', blocks: [],
+    ...(importFrom ? { importedFrom: importFrom } : {}),
   };
   // Word 글(변환 원문) · PDF 안의 글(원문 그대로인지 맞춰 보는 기준)
   if (docText || pdfText) await env.CAMP_KV.put(srcKey(slug, id), docText || pdfText);
   await saveIssue(env, issue);
   // 새 호가 "최근 뉴스레터" 버튼을 차지하도록, 포탈에 직접 정해 둔 링크는 지운다 (기존 PDF 올리기와 같은 규칙)
-  await env.CAMP_KV.delete(profileKey(slug));
+  // 예전 뉴스레터를 가져올 때는 새 소식이 아니므로 그대로 둔다
+  if (!importFrom) await env.CAMP_KV.delete(profileKey(slug));
   return ok({ issue: { ...issue, url: viewPath(slug, id) } });
 }
 

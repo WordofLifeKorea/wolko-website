@@ -25,9 +25,9 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
   <link rel="stylesheet" href="/wolko-datepicker.css?v=6">
   <link rel="stylesheet" href="/wolko-ui.css?v=6">
   <link rel="stylesheet" href="/wolko-layout.css?v=17">
-  <link rel="stylesheet" href="/wolko-site.css?v=15">
+  <link rel="stylesheet" href="/wolko-site.css?v=16">
   <script src="/wolko-datepicker.js?v=5" defer></script>
-  <script src="/wolko-rail.js?v=63" defer></script>
+  <script src="/wolko-rail.js?v=65" defer></script>
   <meta name="theme-color" content="#004f68">
   <link rel="apple-touch-icon" href="/images/WOLKO Circle.png">
   <script is:inline src="/wolko-session.js?v=2"></script>
@@ -1138,12 +1138,13 @@ import { ACCOUNTS as CFG_ACCOUNTS, WITHDRAW_ACCOUNTS as CFG_WITHDRAW, WITHDRAW_F
       window.scrollTo({ top: 0 });
     }
 
-    /* ─────────── 영수증 정기 점검 (회계 담당) ───────────
+    /* ─────────── 영수증 정기 점검 (admin@wolko.org 만) ───────────
        포탈을 열 때 30분에 한 번, 리포트의 영수증 파일이 서버·NAS에 실제로 있는지 이어서 확인하고 없는 것을 위에 알린다
        (functions/api/expense/receipt-check.js). 점검은 아무것도 지우지 않는다. */
+    const CHECK_VIEWERS = ['admin@wolko.org'];   // functions/lib/receiptIntegrity.js 와 같게
     let checking = false;
     async function receiptCheck() {
-      if (!me?.isAccountant || checking) return;
+      if (!CHECK_VIEWERS.includes(String(me?.email || '').toLowerCase()) || checking) return;   // 영수증 분실 알림은 관리자 계정에만
       checking = true;
       try {
         for (let n = 0; n < 20; n++) {   // 한 바퀴가 길면 한 번 열 때 몇 묶음씩 이어서 본다

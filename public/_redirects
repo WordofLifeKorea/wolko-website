@@ -8,6 +8,9 @@
 # 포탈 주소 이동 (옛 주소 → /portal/…)
 /portal/prayers /portal/devotion 301
 /portal/prayers/ /portal/devotion/ 301
+# 업무 진행상황 → 업무관리의 '진행상황' 탭 (2026-12)
+/portal/work-status /portal/tasks/?view=status 301
+/portal/work-status/ /portal/tasks/?view=status 301
 /campteam /portal/campteam 301
 /campteam/ /portal/campteam/ 301
 /camp-resources /portal/camp-resources 301
@@ -57,7 +60,14 @@
 /wolkoadmin/* /portal/wolkoadmin/:splat 301
 /wolkoevents/* /portal/wolkoevents/:splat 301
 
-# 자료실 비공개 (2026-10-31) — 메뉴에서 뺐고, 주소로 들어와도 홈으로 보낸다. 다시 열려면 이 세 줄을 지우고 메뉴를 되살린다.
+# 자료실 비공개 (2026-10-31) — 메뉴에서 뺐고, 주소로 들어와도 홈으로 보낸다. 다시 열려면 아래 줄들을 지우고 메뉴를 되살린다.
+# 단, 교재 내려받기(/resources/materials)는 열어 둔다(2026-12-15 결정) — 포탈에서 '교회 배포'를 켠 교재를 교회·개인이 받는 공개 페이지.
+# 그래서 /resources/* 로 한꺼번에 막지 않고 닫을 쪽만 하나씩 적는다. 자료실에 새 쪽을 만들면 여기에도 적어야 닫힌다.
 /resources / 302
 /resources/ / 302
-/resources/* / 302
+/resources/qt-book / 302
+/resources/qt-book/ / 302
+/resources/class-notes / 302
+/resources/class-notes/ / 302
+/resources/etc / 302
+/resources/etc/ / 302

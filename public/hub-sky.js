@@ -90,7 +90,7 @@
   function measure(now) {
     if (now - obsAt < 400) return; obsAt = now;
     var base = sky.getBoundingClientRect(); obstacles = [];
-    sky.querySelectorAll('#hubKicker, .hub-dash-date b, .hub-today-chip, .hub-wx-card').forEach(function (el) {
+    sky.querySelectorAll('#hubKicker, .hub-dash-date b, .ph-hero-date, .ph-stats dd, .hub-today-chip, .hub-wx-card').forEach(function (el) {
       var r = el.id === 'hubKicker' || el.tagName === 'B' ? textRect(el) : el.getBoundingClientRect();
       if (r.width > 24 && r.height > 12) obstacles.push({ l: r.left - base.left, r: r.right - base.left, t: r.top - base.top, b: r.bottom - base.top });
     });
