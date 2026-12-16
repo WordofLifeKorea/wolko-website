@@ -600,7 +600,7 @@ test('내 페이지: 마스터용 예전 뉴스레터 정리는 예전 PDF 를 i
 test('소개 페이지: 예전 PDF 단추는 웹뷰 주소 확인을 기다렸다가, 웹뷰가 있으면 그리로 가고 없을 때만 PDF 창을 연다', () => {
   const page = readFileSync(new URL('../src/pages/team/[slug].astro', import.meta.url), 'utf8');
   assert.match(page, /window\.__wolkoNewsletter = fetch\('\/api\/newsletter\/profile\?slug='/);
-  assert.match(page, /var pending = window\.__wolkoNewsletter;[\s\S]*?Promise\.race\(\[pending, late\]\)[\s\S]*?if \(!\(d && d\.enabled && d\.url\)\) return openModal\(\);[\s\S]*?if \(m && m\.canOpen\(d\.url\)\) return m\.open\(d\.url\);[\s\S]*?window\.open\(d\.url, '_blank'\);\s*if \(w\) w\.opener = null; else location\.href = d\.url;/);
+  assert.match(page, /var pending = window\.__wolkoNewsletter;[\s\S]*?Promise\.race\(\[pending, late\]\)[\s\S]*?if \(!\(d && d\.enabled && d\.url\)\) return openModal\(\);[\s\S]*?if \(m && m\.canOpen\(to\)\) return m\.open\(to\);[\s\S]*?window\.open\(d\.url, '_blank'\);\s*if \(w\) w\.opener = null; else location\.href = d\.url;/);
   assert.match(page, /if \(openBtn\.tagName !== 'BUTTON'\) return;/);
   assert.ok(page.indexOf('window.__wolkoNewsletter = fetch') < page.indexOf('var pending = window.__wolkoNewsletter'), '확인 요청이 PDF 창 스크립트보다 먼저 시작된다');
 });
@@ -615,12 +615,21 @@ test('소개 페이지: 최근 사역보고 · 최근 뉴스레터 단추는 웹
   assert.match(page, /class="tnl-modal-lang" role="group"[^']*data-lang="ko"[^']*data-lang="en"/);
   assert.match(page, /if \(en\(\) !== toEn && window\.toggleLang\) window\.toggleLang\(\);/);
   assert.match(page, /querySelector\('\.nlv-bi, \.nlv-list-all'\)/, '번역본이 있을 때만 토글');
-  assert.match(page, /class="tnl-modal-btn tnl-modal-past" hidden/);
+  assert.match(page, /class="tnl-modal-btn tnl-modal-past"[^>]* hidden>/);
+  // 단추는 웹뷰가 있으면 최근 호가 아니라 목록을, 밖 링크면 그 링크를 연다
+  const tsrc = page.match(/window\.wolkoNewsletterTarget = function \(slug, url\) \{[^\n]*\};/)[0];
+  const cOpen = page.match(/function canOpen\(url\) \{[\s\S]*?\n  \}/)[0];
+  const target = new Function('location', 'window', cOpen + ';' + tsrc + '; return window.wolkoNewsletterTarget;')({ href: 'https://wolko.org/team/chae/', origin: 'https://wolko.org' }, {});
+  assert.equal(target('chae', '/newsletter/chae/20261211-fnia'), '/newsletter/chae/');
+  const mc = 'https://us6.campaign-archive.com/home/?u=3e8c5b6ead0327ca6e63027e1&id=94a43edcd2';
+  assert.equal(target('kim', mc), mc);
+  assert.match(page, /var target = window\.wolkoNewsletterTarget\(slug, d\.url\);/);
+  assert.match(page, /if \(m && m\.canOpen\(to\)\) return m\.open\(to\);/);
   assert.match(page, /frame\.contentWindow\.location\.replace\('\/newsletter\/' \+ m\[1\] \+ '\/\?embed=1'\)/);
   assert.match(page, /a\.innerHTML = old \? old\.innerHTML : /, "'최근 사역보고' 단추는 이름 그대로 웹뷰 창을 연다");
   assert.match(page, /role', 'dialog'\); box\.setAttribute\('aria-modal', 'true'\)/);
   assert.match(page, /data-wl-close/, '뒤로가기로 닫을 때 쓸 닫기 단추');
-  assert.match(page, /if \(!m \|\| !m\.plainClick\(e\) \|\| !m\.canOpen\(d\.url\)\) return;/);
+  assert.match(page, /if \(!m \|\| !m\.plainClick\(e\) \|\| !m\.canOpen\(target\)\) return;/);
   assert.ok(page.indexOf('window.wolkoNewsletterModal =') < page.indexOf('var m = window.wolkoNewsletterModal'), '창 스크립트가 먼저 정의된다');
   // canOpen: 이 사이트의 뉴스레터 웹뷰 · 목록만 (밖 링크 · 원본 파일은 아님)
   const src = page.match(/function canOpen\(url\) \{[\s\S]*?\n  \}/)[0];
@@ -647,6 +656,11 @@ test('제목 고치기(PATCH): 원문 · 번역본 제목만 바꾸고 본문은
   const path = `/api/newsletter/issues?id=${issue.id}`;
   assert.equal((await json(Issues, 'PATCH', path, tk.me, { title: '새 제목' })).status, 409, '변환 중');
   const key = `nl:issue:aiden:${issue.id}`;
+  // 변환이 멈춘 채 오래된 호(보이기엔 실패)는 고칠 수 있고, 고친 뒤에도 다시 '변환 중'이 되지 않는다
+  const stale = await env.CAMP_KV.get(key, 'json');
+  await env.CAMP_KV.put(key, JSON.stringify({ ...stale, updatedAt: new Date(Date.now() - STALE_MS - 1000).toISOString() }));
+  assert.equal((await json(Issues, 'PATCH', path, tk.me, { title: '멈춘 호' })).status, 200);
+  assert.equal(effectiveStatus(await env.CAMP_KV.get(key, 'json')), 'failed');
   const cur = await env.CAMP_KV.get(key, 'json');
   const blocks = [{ type: 'paragraph', text: '본문 그대로' }];
   const { saveIssue } = await import('../functions/lib/newsletterIssues.js');

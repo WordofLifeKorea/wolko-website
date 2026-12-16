@@ -168,6 +168,9 @@ export async function onRequestPatch({ env, request }) {
     const trTitle = clip(b.trTitle, 120);
     if (trTitle) issue.tr = { ...issue.tr, title: trTitle };
   }
+  // 멈춘 채 남은 '변환 중 · 번역 중'은 지금 보이는 상태(실패)로 적어 둔다 — 고친 시각 때문에 다시 '변환 중'으로 보이지 않게
+  issue.status = effectiveStatus(issue);
+  if (issue.trStatus) issue.trStatus = effectiveTrStatus(issue);
   issue.updatedAt = new Date().toISOString();
   await saveIssue(env, issue);
   return ok({ id, title: issue.title, trTitle: issue.tr?.title || '' });

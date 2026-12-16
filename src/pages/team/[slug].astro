@@ -773,6 +773,11 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
   .tnl-modal .tnl-modal-bar .tnl-modal-newtab span, .tnl-modal .tnl-modal-bar .tnl-modal-x span { display: none !important; }
   .tnl-modal-newtab, .tnl-modal-x { width: 36px; padding: 0; }
 }
+@media (max-width: 380px) {
+  /* 아주 좁은 폰: 지난 소식 보기도 아이콘만 — 닫기가 잘리지 않게 */
+  .tnl-modal .tnl-modal-bar .tnl-modal-past span { display: none !important; }
+  .tnl-modal-past { width: 36px; padding: 0; }
+}
 </style>
 
 <script is:inline>
@@ -781,7 +786,7 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
 // 창 안에서 다른 호 · 목록으로 옮겨도 기록이 쌓이지 않아(newsletter-view.js 가 location.replace), 뒤로가기는 창을 닫는다(wolko-back-close.js).
 // 언어는 사이트 언어(localStorage wolko-lang)를 창 안의 웹뷰도 같이 쓴다.
 (function () {
-  var box, card, frame, newTab, closeBtn, langBox, pastBtn, lastFocus = null, inerted = [];
+  var box, card, frame, newTab, closeBtn, langBox, pastBtn, pastFocus = false, lastFocus = null, inerted = [];
   var en = function () { return document.documentElement.classList.contains('lang-en'); };
   function canOpen(url) {
     try { var u = new URL(url, location.href); return u.origin === location.origin && /^\/newsletter\/[a-z0-9-]+\//.test(u.pathname); } catch (e) { return false; }
@@ -795,7 +800,7 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
       + '<span class="tnl-modal-label" id="tnlModalLabel"><span class="wl-ko">뉴스레터</span><span class="wl-en">Newsletter</span></span>'
       + '<div class="tnl-modal-actions">'
       + '<div class="tnl-modal-lang" role="group" aria-label="언어 · Language" hidden><button type="button" data-lang="ko" aria-pressed="true" lang="ko">한국어</button><button type="button" data-lang="en" aria-pressed="false" lang="en">EN</button></div>'
-      + '<button type="button" class="tnl-modal-btn tnl-modal-past" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span class="wl-ko">지난 소식 보기</span><span class="wl-en">Past issues</span></button>'
+      + '<button type="button" class="tnl-modal-btn tnl-modal-past" aria-label="지난 소식 보기 · Past issues" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span class="wl-ko">지난 소식 보기</span><span class="wl-en">Past issues</span></button>'
       + '<a class="tnl-modal-btn tnl-modal-newtab" target="_blank" rel="noopener" aria-label="새 창으로 열기 · Open in new tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg><span class="wl-ko">새 창</span><span class="wl-en">New tab</span></a>'
       + '<button type="button" class="tnl-modal-btn tnl-modal-x" data-wl-close aria-label="닫기 · Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span class="wl-ko">닫기</span><span class="wl-en">Close</span></button>'
       + '</div></div></div>';
@@ -804,6 +809,7 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
     pastBtn = box.querySelector('.tnl-modal-past');
     // 지난 소식 보기 — 이 선교사님의 뉴스레터 목록을 창 안에 연다(목록에서 고른 호도 창 안에서 열린다)
     pastBtn.addEventListener('click', function () {
+      pastFocus = document.activeElement === pastBtn;
       try { var m = /^\/newsletter\/([a-z0-9-]+)\//.exec(frame.contentWindow.location.pathname); if (m) frame.contentWindow.location.replace('/newsletter/' + m[1] + '/?embed=1'); } catch (e) {}
     });
     langBox.addEventListener('click', function (e) { var b = e.target.closest('button[data-lang]'); if (b) setLang(b.getAttribute('data-lang') === 'en'); });
@@ -823,6 +829,8 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
       var w = frame && frame.contentWindow;
       if (w && w.document.documentElement.classList.contains('lang-en') !== en() && w.toggleLang) w.toggleLang();
     } catch (e) {}
+    // '새 창'도 지금 언어로 (창 안 주소의 ?lang 은 load 없이 바뀐다)
+    try { newTab.href = plain(frame.contentWindow.location); } catch (e) {}
     syncLang();
   }
   // 번역본이 있는 호(또는 목록)에서만 토글을 보인다
@@ -833,7 +841,9 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
     // 한 호를 볼 때, 지난 호가 있으면(웹뷰 아래 '지난 뉴스레터'가 있을 때) '지난 소식 보기'를 보인다. 목록 화면에서는 숨긴다
     var past = false;
     try { past = !!frame.contentDocument.querySelector('.nlv-more'); } catch (e) {}
+    var hadFocus = pastFocus; pastFocus = false;
     pastBtn.hidden = !past;
+    if (hadFocus && pastBtn.hidden && closeBtn) closeBtn.focus();   // 누른 단추가 목록 화면에서 사라지면 포커스를 닫기로
     syncLang();
   }
   // '새 창' 단추는 창 안에서 지금 보는 호를 가리킨다(embed 표시는 뺀다)
@@ -882,6 +892,8 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
   // 새 탭 · 가운데 클릭 · 수정 키를 누른 클릭은 브라우저에 맡긴다
   function plainClick(e) { return !(e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey); }
   window.wolkoNewsletterModal = { canOpen: canOpen, open: open, close: close, plainClick: plainClick };
+  // 소개 페이지 단추가 여는 곳: 이 사이트의 웹뷰가 있으면 그 사람의 뉴스레터 목록(/newsletter/{slug}/), 밖 링크면 그 링크
+  window.wolkoNewsletterTarget = function (slug, url) { return canOpen(url) && /^[a-z0-9-]+$/.test(slug || '') ? '/newsletter/' + slug + '/' : url; };
 })();
 </script>
 
@@ -895,20 +907,22 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
   window.__wolkoNewsletter = fetch('/api/newsletter/profile?slug=' + encodeURIComponent(slug)).then(function (r) { return r.json(); }).catch(function () { return null; });
   window.__wolkoNewsletter.then(function (d) {
     if (!d || !d.enabled || !d.url) return;
+    // 이 사이트에 올린 뉴스레터(웹뷰)가 있으면 최근 호 대신 지금까지 올린 목록을 연다. 직접 넣은 밖 링크(메일침프 등)는 그 링크로 (사용자 요청 2026-12-16)
+    var target = window.wolkoNewsletterTarget(slug, d.url);
     var old = document.getElementById('openReportBtn'), a = document.createElement('a');
-    a.href = d.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.id = 'openReportBtn'; a.className = 'mp-btn mp-btn-secondary';
+    a.href = target; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.id = 'openReportBtn'; a.className = 'mp-btn mp-btn-secondary';
     // 이 페이지의 스타일은 요소마다 붙는 data-astro-cid 표시가 있어야 적용된다 — 스크립트로 새로 만든 버튼에도 같은 표시를 달아 줘야 다른 버튼과 똑같이 보인다
     var sample = document.querySelector('.mp-btn'), cids = [];
     if (sample) for (var i = 0; i < sample.attributes.length; i++) if (sample.attributes[i].name.indexOf('data-astro-cid') === 0) cids.push(sample.attributes[i].name);
-    // 원래 있던 단추(예: '최근 사역보고')는 이름 · 아이콘을 그대로 두고 여는 곳만 웹뷰 창으로 바꾼다. 단추가 없던 사람만 '최근 뉴스레터'
-    a.innerHTML = old ? old.innerHTML : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg><span class="wl-ko">최근 뉴스레터</span><span class="wl-en">Newsletter</span>';
+    // 원래 있던 단추(예: '최근 사역보고')는 이름 · 아이콘을 그대로 두고 여는 곳만 바꾼다. 단추가 없던 사람만 '뉴스레터'
+    a.innerHTML = old ? old.innerHTML : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg><span class="wl-ko">뉴스레터</span><span class="wl-en">Newsletters</span>';
     [a].concat([].slice.call(a.querySelectorAll('*'))).forEach(function (el) { cids.forEach(function (n) { el.setAttribute(n, ''); }); });
-    // 이 사이트의 웹뷰면 눌렀을 때 뉴스레터 창(모달)으로 연다 (새 탭 · 가운데 클릭은 그대로 새 탭)
+    // 목록(웹뷰)이면 눌렀을 때 뉴스레터 창(모달)으로 연다 (새 탭 · 가운데 클릭은 그대로 새 탭)
     a.addEventListener('click', function (e) {
       var m = window.wolkoNewsletterModal;
-      if (!m || !m.plainClick(e) || !m.canOpen(d.url)) return;
+      if (!m || !m.plainClick(e) || !m.canOpen(target)) return;
       e.preventDefault();
-      m.open(d.url);
+      m.open(target);
     });
     if (old) old.replaceWith(a);
     else { var anchor = document.querySelector('a.mp-btn-primary.wl-en'); if (anchor && anchor.parentNode) anchor.parentNode.appendChild(a); }
@@ -1213,7 +1227,9 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
           waiting = false;
           if (!(d && d.enabled && d.url)) return openModal();
           var m = window.wolkoNewsletterModal;
-          if (m && m.canOpen(d.url)) return m.open(d.url);
+          var slugEl = document.querySelector('[data-team-slug]');
+          var to = window.wolkoNewsletterTarget ? window.wolkoNewsletterTarget(slugEl && slugEl.dataset.teamSlug, d.url) : d.url;
+          if (m && m.canOpen(to)) return m.open(to);
           // 밖 링크(메일침프 등)는 새 탭으로 — 막히면 이 탭에서
           var w = window.open(d.url, '_blank');
           if (w) w.opener = null; else location.href = d.url;
