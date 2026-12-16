@@ -42,11 +42,20 @@ export async function onRequestPut({ env, request }) {
   if (!s) return json({ error: '월코 포탈 계정으로 로그인해 주세요.' }, 401);
   let body;
   try { body = await request.json(); } catch { return json({ error: '잘못된 요청 형식이에요.' }, 400); }
+  if (!Array.isArray(body?.items)) return json({ error: '용어 목록이 비어 있어요.' }, 400);
   const prev = await env.CAMP_KV.get(GLOSSARY_KEY);
-  const items = mergeGlossary(normalizeGlossary(JSON.parse(prev || 'null')?.items), body?.base, body?.items);
+  const current = normalizeGlossary(JSON.parse(prev || 'null')?.items);
+  const items = mergeGlossary(current, body.base, body.items);
+  // 실수(빈 목록, 잘못된 요청)로 팀 용어집이 통째로 사라지지 않게: 절반 넘게 줄면 거절
+  if (current.length >= 6 && items.length < current.length / 2) return json({ error: `용어가 ${current.length}개에서 ${items.length}개로 크게 줄어요. 실수가 아닌지 확인해 주세요.` }, 409);
   const record = { items, updatedAt: new Date().toISOString(), updatedBy: s.email };
-  if (prev) await env.CAMP_KV.put(`${GLOSSARY_KEY}:prev`, prev);
-  await env.CAMP_KV.put(GLOSSARY_KEY, JSON.stringify(record));
+  try {
+    // 바로 앞 판은 내용이 바뀔 때만 보관해, 같은 저장이 겹쳐도 되살릴 판이 남게 한다
+    if (prev && JSON.stringify(current) !== JSON.stringify(items)) await env.CAMP_KV.put(`${GLOSSARY_KEY}:prev`, prev);
+    await env.CAMP_KV.put(GLOSSARY_KEY, JSON.stringify(record));
+  } catch {
+    return json({ error: '저장이 겹쳤어요. 잠시 뒤 다시 저장해 주세요.' }, 503);
+  }
   return json({ ...record, isDefault: false, canEdit: true });
 }
 

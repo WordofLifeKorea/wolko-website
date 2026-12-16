@@ -48,10 +48,10 @@ export async function askSourcebook(env, { userText, schema, extraSystem = '' })
     // 대체 모델(fallbacks)을 받지 않는 경로(중계 등)면 한 번만 그것 없이 다시 보낸다
     if (res.status === 400 && /fallback/i.test(await res.clone().text())) res = await post(env, body, false);
   } catch {
-    return { ok: false, status: 502, error: '번역 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.' };
+    return { ok: false, status: 500, error: '번역 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.' };
   }
   if (res.status === 429) return { ok: false, status: 429, error: '요청이 많아 잠시 쉬어야 해요. 1분 뒤 다시 시도해 주세요.', retryAfter: Number(res.headers.get('retry-after')) || 60 };
-  if (!res.ok) return { ok: false, status: 502, error: `번역 서버 오류 (${res.status})` };
+  if (!res.ok) return { ok: false, status: 500, error: `번역 서버 오류 (${res.status})` };
   const data = await res.json();
   if (data.stop_reason === 'refusal') return { ok: false, status: 422, error: '이 부분은 AI 가 처리를 거절했어요. 직접 고쳐 주세요.' };
   if (data.stop_reason === 'max_tokens') return { ok: false, status: 422, error: '답이 길어 끝까지 받지 못했어요. 더 작게 나눠 주세요.', retrySmaller: true };
@@ -61,5 +61,5 @@ export async function askSourcebook(env, { userText, schema, extraSystem = '' })
   content.forEach((b, i) => { if (b.type === 'fallback') from = i + 1; });
   const text = content.slice(from).filter(b => b.type === 'text').map(b => b.text).join('');
   try { return { ok: true, data: JSON.parse(text), model: data.model }; }
-  catch { return { ok: false, status: 502, error: '답을 읽지 못했어요. 다시 시도해 주세요.' }; }
+  catch { return { ok: false, status: 500, error: '답을 읽지 못했어요. 다시 시도해 주세요.' }; }
 }

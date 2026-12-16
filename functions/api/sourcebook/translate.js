@@ -23,9 +23,10 @@ export function validateSegments(segments) {
   const ids = new Set();
   for (const s of segments) {
     if (!s || typeof s.id !== 'string' || !s.id || typeof s.text !== 'string') return '문단 형식이 올바르지 않아요.';
+    if (s.id.length > 64) return '문단 id 가 너무 길어요.';
     if (ids.has(s.id)) return '문단 id 가 겹쳐요.';
     ids.add(s.id);
-    total += s.text.length;
+    total += s.text.length + s.id.length;
   }
   if (total > MAX_CHARS) return '한 번에 보내는 글이 너무 길어요. 더 작게 나눠 주세요.';
   return null;
@@ -37,7 +38,8 @@ export async function onRequestPost({ env, request }) {
 
   let input;
   try { input = await request.json(); } catch { return json({ error: '잘못된 요청 형식이에요.' }, 400); }
-  const segments = (input?.segments || []).map(x => ({ id: String(x?.id ?? ''), type: String(x?.type || 'paragraph'), text: typeof x?.text === 'string' ? x.text : x?.text }));
+  if (!Array.isArray(input?.segments)) return json({ error: '번역할 문단이 없어요.' }, 400);
+  const segments = input.segments.map(x => ({ id: String(x?.id ?? ''), type: String(x?.type || 'paragraph'), text: typeof x?.text === 'string' ? x.text : x?.text }));
   const bad = validateSegments(segments);
   if (bad) return json({ error: bad }, 400);
 
@@ -47,7 +49,7 @@ export async function onRequestPost({ env, request }) {
 
   const want = new Set(segments.map(x => x.id));
   const out = (parsed.segments || []).filter(x => want.has(x.id)).map(x => ({ id: x.id, text: String(x.text || '') }));
-  if (out.length !== want.size) return json({ error: '일부 문단 번역이 빠졌어요. 다시 시도해 주세요.', partial: out }, 502);
+  if (out.length !== want.size) return json({ error: '일부 문단 번역이 빠졌어요. 다시 시도해 주세요.', partial: out }, 500);  // 502 는 Cloudflare 가 본문을 자기 오류 화면으로 바꾼다
   return json({ segments: out, notes: Array.isArray(parsed.translator_notes) ? parsed.translator_notes.map(String).slice(0, 50) : [], model: r.model });
 }
 

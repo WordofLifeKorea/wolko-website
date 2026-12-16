@@ -63,7 +63,7 @@ test('translate reports a missing segment instead of silently dropping it', asyn
   const { env, token } = await envWith();
   t.mock.method(globalThis, 'fetch', async () => Response.json({ stop_reason: 'end_turn', content: [{ type: 'text', text: '{"segments":[{"id":"a","text":"가"}],"translator_notes":[]}' }] }));
   const r = await translate({ env, request: req(token, { segments: [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }] }) });
-  assert.equal(r.status, 502);
+  assert.equal(r.status, 500);
 });
 
 test('validateSegments rejects duplicates and empty input', () => {
