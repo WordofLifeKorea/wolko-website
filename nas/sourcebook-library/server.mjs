@@ -4,6 +4,9 @@
  *
  *   GET /modules            → { modules: [{ name, path, file, files: [{ path, name, size, mtime }], bytes, mtime }], scannedAt }
  *   GET /file?path=<경로>    → 파일 내용 (경로는 Translations 아래, 모듈 폴더부터 / 로 잇는다)
+ *   GET /source/list?path=<책 폴더> → { files: [{ path, size, mtime }] } 그 폴더의 source/ 안 원고 파일
+ *                             (다 짠 책자를 만든 원고·틀·글꼴. 모듈 목록의 sources 에 그런 폴더가 적혀 있다)
+ *   GET /source/file?path=<책 폴더>&file=<source 안 경로> → 원고 파일 하나
  *   GET /health             → 폴더를 읽을 수 있으면 200 ok (토큰 없이, 내용은 보여 주지 않는다)
  *   GET /updates/latest?platform=win|mac → { installer: { version, name, size, sha512 } | null }
  *                             「월코 소스북 설치파일」/<버전>/ 에서 그 운영체제의 가장 새 설치 파일 (sha512 는 latest*.yml 에서)
@@ -28,6 +31,15 @@ export const RULES = {
   maxDepth: 4,    // 모듈 폴더 아래로 몇 층까지
   maxFiles: 500,  // 모듈 하나에 보여 줄 파일 수
 };
+/** 책 폴더의 source/ (다 짠 책자를 만든 원고와 틀) — 앱이 같은 디자인으로 다시 짜려고 읽는다. 읽기만 한다 */
+export const SOURCE = {
+  dir: 'source',
+  exts: ['.py', '.txt', '.md', '.json', '.html', '.htm', '.css', '.svg', '.png', '.jpg', '.jpeg', '.otf', '.ttf', '.woff', '.woff2'],
+  skip: ['out', 'build', '__pycache__', 'node_modules'],
+  maxDepth: 2,              // source 안에서 몇 층까지 (bib/, fonts/)
+  maxFiles: 600,
+  maxBytes: 25 * 1024 * 1024, // 파일 하나
+};
 const VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 const INSTALLER_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}\.(exe|dmg)$/i;
 const PLATFORMS = { win: { ext: '.exe', yml: 'latest.yml' }, mac: { ext: '.dmg', yml: 'latest-mac.yml' } };
@@ -50,7 +62,7 @@ export function okFileName(name) {
   return !!n && !n.startsWith('.') && !n.startsWith('~$') && RULES.exts.includes(extname(n).toLowerCase());
 }
 
-async function walk(abs, rel, depth, files) {
+async function walk(abs, rel, depth, files, sources = []) {
   let entries;
   try { entries = await readdir(abs, { withFileTypes: true }); } catch { return; }
   for (const e of entries.sort(byName)) {
@@ -58,7 +70,9 @@ async function walk(abs, rel, depth, files) {
     const name = nfc(e.name);
     const path = `${rel}/${name}`;
     if (e.isDirectory()) {
-      if (depth < RULES.maxDepth && okDirName(name)) await walk(join(abs, e.name), path, depth + 1, files);
+      // 원고 폴더(source/build.py)가 있는 책 폴더는 따로 적어 둔다 (안의 파일은 목록에 넣지 않는다)
+      if (name.toLowerCase() === SOURCE.dir && await hasBuild(join(abs, e.name))) sources.push(rel);
+      if (depth < RULES.maxDepth && okDirName(name)) await walk(join(abs, e.name), path, depth + 1, files, sources);
       continue;
     }
     if (!e.isFile() || !okFileName(name)) continue;
@@ -66,6 +80,10 @@ async function walk(abs, rel, depth, files) {
     try { st = await stat(join(abs, e.name)); } catch { continue; }
     if (st.size > 0) files.push({ path, name, size: st.size, mtime: st.mtime.toISOString() });
   }
+}
+
+async function hasBuild(dir) {
+  try { return (await readdir(dir)).some(n => nfc(n).toLowerCase() === 'build.py'); } catch { return false; }
 }
 
 const summed = (m) => ({ ...m, bytes: m.files.reduce((n, f) => n + f.size, 0), mtime: m.files.reduce((t, f) => (f.mtime > t ? f.mtime : t), '') });
@@ -77,9 +95,9 @@ export async function scanLibrary(root) {
     const name = nfc(e.name);
     if (e.isDirectory()) {
       if (!okDirName(name)) continue;
-      const files = [];
-      await walk(join(root, e.name), name, 1, files);
-      if (files.length) modules.push(summed({ name, path: name, file: false, files }));
+      const files = [], sources = [];
+      await walk(join(root, e.name), name, 1, files, sources);
+      if (files.length) modules.push(summed({ name, path: name, file: false, files, sources }));
     } else if (e.isFile() && okFileName(name)) {
       let st;
       try { st = await stat(join(root, e.name)); } catch { continue; }
@@ -115,6 +133,81 @@ export async function resolvePath(root, wanted) {
     if (!real.startsWith(base + sep)) return null;
     const st = await stat(real);
     return st.isFile() ? { file: real, size: st.size, name: last } : null;
+  } catch { return null; }
+}
+
+/** 링크가 아닌 진짜 이름을 NFC 로 찾아 한 칸 내려간다 */
+async function child(abs, part, { dir = false } = {}) {
+  let entries;
+  try { entries = await readdir(abs); } catch { return null; }
+  const hit = entries.find(n => nfc(n) === part);
+  if (!hit) return null;
+  const next = join(abs, hit);
+  try {
+    const st = await lstat(next);
+    if (st.isSymbolicLink() || (dir ? !st.isDirectory() : !st.isFile())) return null;
+  } catch { return null; }
+  return next;
+}
+async function inside(root, abs) {
+  try {
+    const [base, real] = await Promise.all([realpath(root), realpath(abs)]);
+    return real.startsWith(base + sep) ? real : null;
+  } catch { return null; }
+}
+/** 책 폴더(모듈 목록과 같은 규칙의 폴더들)의 source/ 폴더. 없으면 null */
+export async function resolveSourceDir(root, folder) {
+  const s = nfc(folder || '');
+  if (!s || s.length > 1000 || /[\\\x00-\x1f]/.test(s)) return null;
+  const parts = s.split('/');
+  if (parts.length > RULES.maxDepth || parts.some(p => !p || p === '.' || p === '..' || !okDirName(p))) return null;
+  let abs = root;
+  for (const part of parts) { abs = await child(abs, part, { dir: true }); if (!abs) return null; }
+  let entries;
+  try { entries = await readdir(abs); } catch { return null; }
+  const name = entries.find(n => nfc(n).toLowerCase() === SOURCE.dir);
+  const dir = name && await child(abs, nfc(name), { dir: true });
+  if (!dir || !(await hasBuild(dir))) return null;
+  return inside(root, dir);
+}
+const okSourceDir = (n) => !!n && !n.startsWith('.') && !n.startsWith('_') && !SOURCE.skip.includes(n.toLowerCase());
+const okSourceFile = (n) => !!n && !n.startsWith('.') && SOURCE.exts.includes(extname(n).toLowerCase());
+/** source/ 안 원고 파일 목록 (source 안 경로, / 로 잇는다) */
+export async function listSource(dir) {
+  const files = [];
+  async function go(abs, rel, depth) {
+    let entries;
+    try { entries = await readdir(abs, { withFileTypes: true }); } catch { return; }
+    for (const e of entries.sort(byName)) {
+      if (files.length >= SOURCE.maxFiles) return;
+      const name = nfc(e.name);
+      const path = rel ? `${rel}/${name}` : name;
+      if (e.isDirectory()) { if (depth < SOURCE.maxDepth && okSourceDir(name)) await go(join(abs, e.name), path, depth + 1); continue; }
+      if (!e.isFile() || !okSourceFile(name)) continue;
+      let st;
+      try { st = await stat(join(abs, e.name)); } catch { continue; }
+      if (st.size > 0 && st.size <= SOURCE.maxBytes) files.push({ path, size: st.size, mtime: st.mtime.toISOString() });
+    }
+  }
+  await go(dir, '', 0);
+  return files;
+}
+/** source/ 안 파일 하나 (목록과 같은 규칙). 없으면 null */
+export async function resolveSourceFile(root, folder, file) {
+  const dir = await resolveSourceDir(root, folder);
+  const s = nfc(file || '');
+  if (!dir || !s || s.length > 500 || /[\\\x00-\x1f]/.test(s)) return null;
+  const parts = s.split('/');
+  if (parts.length > SOURCE.maxDepth + 1 || parts.some(p => !p || p === '.' || p === '..')) return null;
+  const last = parts[parts.length - 1];
+  if (!okSourceFile(last) || !parts.slice(0, -1).every(okSourceDir)) return null;
+  let abs = dir;
+  for (let i = 0; i < parts.length; i++) { abs = await child(abs, parts[i], { dir: i < parts.length - 1 }); if (!abs) return null; }
+  const real = await inside(root, abs);
+  if (!real) return null;
+  try {
+    const st = await stat(real);
+    return st.isFile() && st.size <= SOURCE.maxBytes ? { file: real, size: st.size, name: last } : null;
   } catch { return null; }
 }
 
@@ -218,6 +311,26 @@ export function createLibraryServer({ directory, token, cacheMs = 30000 }) {
         if (!hit) { res.writeHead(404).end('Not found'); return; }
         res.writeHead(200, {
           'Content-Type': TYPES[extname(hit.name).toLowerCase()] || 'application/octet-stream',
+          'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(hit.name)}`,
+          'Content-Length': hit.size,
+        });
+        if (req.method === 'HEAD') { res.end(); return; }
+        createReadStream(hit.file).on('error', () => res.destroy()).pipe(res);
+        return;
+      }
+      if (url.pathname === '/source/list') {
+        const dir = await resolveSourceDir(directory, url.searchParams.get('path'));
+        if (!dir) { res.writeHead(404).end('Not found'); return; }
+        const body = JSON.stringify({ files: await listSource(dir) });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body) });
+        res.end(req.method === 'HEAD' ? undefined : body);
+        return;
+      }
+      if (url.pathname === '/source/file') {
+        const hit = await resolveSourceFile(directory, url.searchParams.get('path'), url.searchParams.get('file'));
+        if (!hit) { res.writeHead(404).end('Not found'); return; }
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
           'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(hit.name)}`,
           'Content-Length': hit.size,
         });
