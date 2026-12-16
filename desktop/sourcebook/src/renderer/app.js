@@ -1098,12 +1098,18 @@ function renderEdition({ preview = true } = {}) {
   $('#edReplan').disabled = mine || blocked;
   if (document.activeElement !== $('#edHint')) $('#edHint').value = (ed && ed.hint) || '';
   // 팀이 NAS 에 올린 이 판 PDF (책마다 가장 최근 것)
+  // 같은 폴더에 두 번 저장해 「… (2).pdf」가 된 것도 같은 책으로 본다. 책 차례대로 놓는다.
   const seenName = new Set();
+  const pdfName = (f) => String(f.name || '').replace(/ \(\d+\)(?=\.pdf$)/i, '');
+  const bookAt = (f) => { const i = ED_BOOKS[kind].findIndex(([, n]) => pdfName(f).endsWith(`${n}.pdf`)); return i < 0 ? 99 : i; };
   const pdfs = (Array.isArray(p.files) ? p.files : []).filter(f => f.kind === 'pdf' && String(f.name || '').includes(ED_LABEL[kind]))
-    .sort((a, b) => String(b.at).localeCompare(String(a.at))).filter(f => !seenName.has(f.name) && seenName.add(f.name)).slice(0, 6);
+    .sort((a, b) => String(b.at).localeCompare(String(a.at))).filter(f => !seenName.has(pdfName(f)) && seenName.add(pdfName(f))).slice(0, 6)
+    .sort((a, b) => bookAt(a) - bookAt(b));
   $('#edFiles').hidden = !pdfs.length;
-  $('#edFiles').innerHTML = pdfs.length ? `<h3>NAS에 올린 이 판 PDF</h3>${pdfs.map(f => `<button type="button" class="btn ghost sm" data-key="${esc(f.key)}" title="${esc(`${f.name}${f.by && f.by.name ? ` · ${f.by.name}` : ''} · ${fmtTime(f.at)}`)}">${esc(String(f.name).replace(/\.pdf$/i, '').split(' - ').pop())} 받기</button>`).join('')}` : '';
-  // 세션·과 목록
+  $('#edFiles').innerHTML = pdfs.length ? `<h3>NAS에 올린 이 판 PDF</h3>${pdfs.map(f => `<button type="button" class="btn ghost sm" data-key="${esc(f.key)}" title="${esc(`${f.name}${f.by && f.by.name ? ` · ${f.by.name}` : ''} · ${fmtTime(f.at)}`)}">${esc(pdfName(f).replace(/\.pdf$/i, '').split(' - ').pop())} 받기</button>`).join('')}` : '';
+  // 세션·과 목록 (다시 그려도 키보드로 고르던 자리는 그대로)
+  const focusLi = document.activeElement && document.activeElement.closest && document.activeElement.closest('#edUnits li[data-u]');
+  const focusAt = focusLi ? { u: focusLi.dataset.u, redo: document.activeElement.classList.contains('redo') } : null;
   $('#edUnits').innerHTML = ed ? ed.units.map((u, i) => {
     const now = mine && run.kind === kind && run.index === i;
     const label = now ? '엮는 중' : u.status === 'built' ? '엮음' : u.status === 'failed' ? '엮지 못함' : '기다림';
@@ -1112,6 +1118,11 @@ function renderEdition({ preview = true } = {}) {
     const redo = (u.status !== 'planned') ? `<button type="button" class="btn ghost sm redo" ${mine || blocked ? 'disabled' : ''}>다시 쓰기</button>` : '';
     return `<li data-u="${i}" tabindex="0" class="${edv.sel && edv.sel.kind === kind && edv.sel.index === i ? 'on' : ''}" title="${esc(u.error || '')}"><span class="no">${kind === 'training' ? `S${i + 1}` : `${i + 1}과`}</span><span class="t">${esc(title)}</span><span class="st ${now ? 'now' : esc(u.status)}">${esc(label)}${sub ? ` · ${esc(sub)}` : ''}${redo}</span></li>`;
   }).join('') : '';
+  if (focusAt) {
+    const li = $(`#edUnits li[data-u="${focusAt.u}"]`);
+    const target = li && (focusAt.redo ? $('.redo:not([disabled])', li) || li : li);
+    if (target) target.focus({ preventScroll: true });
+  }
   // 확인할 것 (Claude 가 남긴 메모 — 책에는 찍히지 않는다)
   const notes = ed ? [...(ed.notes || []).map(n => [`${word} 나누기`, n]), ...ed.units.flatMap((u, i) => ((u.body && u.body.notes) || []).map(n => [kind === 'training' ? `세션 ${i + 1}` : `${i + 1}과`, n]))] : [];
   $('#edNotes').innerHTML = notes.length ? `<h3>확인할 것</h3><p class="muted small">Claude가 남긴 메모예요. 책에는 찍히지 않아요.</p><ul>${notes.map(([w, n]) => `<li><b>${esc(w)}</b> ${esc(n)}</li>`).join('')}</ul>` : '';
@@ -1256,8 +1267,11 @@ async function saveEdPartNow(s, gen, bookId, text, base) {
 /** 아직 저장하지 않은 고침을 저장 (다른 글을 고르거나 창을 닫기 전) */
 async function flushEdPart() {
   const s = edv.sel;
-  if (!s || $('#edPartBox').hidden || $('#edPartText').value === s.base) return;
-  try { await saveEdPart(); } catch (e) { toast(`고친 글을 저장하지 못했어요: ${errText(e)}`, 6000); }
+  if (s && !$('#edPartBox').hidden && $('#edPartText').value !== s.base) {
+    try { await saveEdPart(); } catch (e) { toast(`고친 글을 저장하지 못했어요: ${errText(e)}`, 6000); }
+  }
+  // 줄 서 있던 저장까지 끝난 뒤에 되돌리기 · 고친 안 받기 · 다시 쓰기가 가도록
+  await edSaveChain;
 }
 $('#edPartText').addEventListener('input', () => { clearTimeout(edSaveTimer); edSaveTimer = setTimeout(() => saveEdPart().catch(e => toast(`저장하지 못했어요: ${errText(e)}`, 6000)), 1200); });
 $('#edPartSave').addEventListener('click', () => saveEdPart().catch(e => toast(`저장하지 못했어요: ${errText(e)}`, 6000)));
