@@ -1,7 +1,8 @@
 ---
 // 교재 내려받기 — 포탈에서 '배포 표시'된 교재를 교회 · 개인이 신청해서 받는다. 받을 때 한 번만 세고, PDF 에는 이름과 확인번호가 찍힌다.
 // 서버: functions/api/materials/ (목록 · 신청 · 일회용 주소로 받기), 관리자 현황은 포탈 Resource & Media 의 '교재 배포 현황'.
-// 이 쪽은 공용 PageHero 대신 쪽 전용 머리(짙은 청록 띠 + 퍼즐 십자가 그림 + 받는 방법 세 단계)를 쓴다 — 사용자 요청(2026-12-16, "효과가 짱짱했으면").
+// 이 쪽은 공용 PageHero 대신 쪽 전용 머리(짙은 청록 띠 + 겹쳐 놓은 교재 그림 + 받는 방법 세 단계)를 쓴다 — 사용자 요청(2026-12-16, "효과가 짱짱했으면").
+// 여러 교재가 올라오는 자료실이라 특정 교재(미싱 피스 등)를 떠올리게 하는 그림은 쓰지 않는다(사용자, 2026-12-16).
 import BaseLayout from '../../layouts/BaseLayout.astro';
 ---
 
@@ -12,22 +13,17 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 >
 <div class="mt-page">
   <section class="mt-hero" aria-labelledby="mtHeroTitle">
-    <!-- 오른쪽 그림: 한 조각이 빠진 퍼즐 십자가(빠진 조각은 금빛으로 떠 있다). 꾸밈이라 읽지 않는다 -->
-    <svg class="mt-art" viewBox="-20 -80 430 520" aria-hidden="true" focusable="false">
-      <g class="mt-art-cross">
-        <rect x="104" y="4" width="92" height="92" rx="6"/>
-        <rect x="4" y="104" width="92" height="92" rx="6"/>
-        <rect x="104" y="104" width="92" height="92" rx="6"/>
-        <rect x="104" y="204" width="92" height="92" rx="6"/>
-        <rect x="104" y="304" width="92" height="92" rx="6"/>
-        <circle cx="150" cy="100" r="13"/><circle cx="100" cy="150" r="13"/><circle cx="150" cy="200" r="13"/><circle cx="150" cy="300" r="13"/>
-      </g>
-      <rect class="mt-art-slot" x="206" y="106" width="88" height="88" rx="6"/>
+    <!-- 오른쪽 그림: 부채꼴로 겹쳐 놓은 교재 세 권(자료실 느낌, 특정 교재와 상관없음). 꾸밈이라 읽지 않는다 -->
+    <svg class="mt-art" viewBox="0 0 360 380" aria-hidden="true" focusable="false">
+      <rect class="mt-art-book" x="75" y="50" width="210" height="280" rx="8" transform="rotate(-14 180 330)"/>
+      <rect class="mt-art-book" x="75" y="50" width="210" height="280" rx="8" transform="rotate(12 180 330)"/>
       <g class="mt-art-float">
-        <g transform="translate(40 -64) rotate(16 250 150)">
-          <rect class="mt-art-piece" x="204" y="104" width="92" height="92" rx="6"/>
-          <circle class="mt-art-piece" cx="200" cy="150" r="13"/>
-        </g>
+        <rect class="mt-art-book mt-art-book--front" x="75" y="50" width="210" height="280" rx="8"/>
+        <rect class="mt-art-label" x="105" y="92" width="92" height="12" rx="3"/>
+        <rect class="mt-art-line" x="105" y="124" width="150" height="8" rx="3"/>
+        <rect class="mt-art-line" x="105" y="144" width="126" height="8" rx="3"/>
+        <rect class="mt-art-line" x="105" y="164" width="96" height="8" rx="3"/>
+        <rect class="mt-art-line" x="105" y="290" width="60" height="8" rx="3"/>
       </g>
     </svg>
 
@@ -73,11 +69,12 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
   .mt-hero-title .wl-en { font-size: .82em; }
   .mt-hero-desc { margin: 26px 0 0; max-width: 560px; font-size: 18px; line-height: 1.75; color: rgba(255,255,255,.82); }
 
-  /* 퍼즐 십자가 — 오른쪽에 크게, 은은하게 */
-  .mt-art { position: absolute; z-index: 0; right: max(24px, calc(50% - 600px)); top: 112px; width: 330px; height: auto; overflow: visible; pointer-events: none; }
-  .mt-art-cross { fill: rgba(255,255,255,.08); }
-  .mt-art-slot { fill: none; stroke: rgba(233,194,122,.55); stroke-width: 2; stroke-dasharray: 7 7; }
-  .mt-art-piece { fill: var(--mt-gold); }
+  /* 겹쳐 놓은 교재 — 오른쪽에 크게, 은은하게 */
+  .mt-art { position: absolute; z-index: 0; right: max(24px, calc(50% - 600px)); top: 120px; width: 340px; height: auto; overflow: visible; pointer-events: none; }
+  .mt-art-book { fill: #125a70; stroke: rgba(255,255,255,.16); stroke-width: 1.5; }   /* 겹친 뒤 권의 선이 비치지 않게 바탕을 칠한다 */
+  .mt-art-book--front { fill: #1a6479; stroke: rgba(255,255,255,.28); }
+  .mt-art-label { fill: var(--mt-gold); }
+  .mt-art-line { fill: rgba(255,255,255,.22); }
 
   /* 받는 방법 세 단계 — 띠 아래쪽, 가는 흰 선 위에 */
   .mt-steps { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 112px 0 0; padding: 0; border-top: 1px solid rgba(255,255,255,.2); counter-reset: mtstep; }
@@ -245,7 +242,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
   @media (prefers-reduced-motion: no-preference) {
     .mt-card { animation: mtUp .22s ease; }
     @keyframes mtUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-    /* 머리 글은 차례로 떠오르고, 금빛 조각은 천천히 오르내린다 */
+    /* 머리 글은 차례로 떠오르고, 맨 앞 교재는 천천히 오르내린다 */
     .mt-hero-text > *, .mt-steps { animation: mtRise .8s cubic-bezier(.2,.7,.2,1) both; }
     .mt-hero-title { animation-delay: .08s !important; }
     .mt-hero-desc { animation-delay: .16s !important; }
