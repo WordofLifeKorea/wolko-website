@@ -68,6 +68,9 @@
 .dv-ptitle { margin: 0; color: #102936; font: 700 16px/1.45 var(--dv-serif); letter-spacing: -.02em; }
 .dv-refs { margin: 2px 0 4px; color: #6b4a2a; font: 700 13px/1.4 var(--dv-sans); }
 .dv-ptext { margin: 0; color: #1d3742; font-size: 14.5px; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; }
+.dv-pbody .dv-p, .dv-pbody .dv-ul { margin: 0 0 6px; font-size: 14.5px; line-height: 1.75; }   /* 요점 설명 안 목록 */
+.dv-pbody > :last-child { margin-bottom: 0; }
+.dv-ptext + .dv-ptext { margin-top: 6px; }
 .dv-closing { margin: 18px 0 0; padding: 14px 16px; border: 1px solid #e2cdb6; border-radius: var(--ws-radius-sm, 8px); color: #102936; font: 700 15.5px/1.7 var(--dv-serif); word-break: keep-all; }
 .dv-note { margin: 18px 0 0; color: #5f7681; font-size: 12.5px; line-height: 1.6; }
 .dv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }

@@ -49,7 +49,7 @@ test('한/영: 다른 언어 상자 · 자동 번역 표시 · 번역 중 · 첫
 });
 
 test('불러오는 버전 · 디자인 규칙 · 칸 제목 글꼴', () => {
-  assert.match(PAGE, /devotion-page\.css\?v=17/);
+  assert.match(PAGE, /devotion-page\.css\?v=18/);
   assert.match(PAGE, /devotion-page\.js\?v=20/);
   assert.doesNotMatch(CSS, /border-left\s*:/);
   assert.doesNotMatch(CSS, /inset/);
@@ -264,4 +264,21 @@ test('「## 01」 꼴 — 요점 안 여러 문단, 「## 정리」 맺음, 구�
   assert.equal(refs('10:30'), undefined, '책 이름 없는 숫자만은 구절이 아니다');
   const tail = d('01 A — x\n02 B — y\n추가 줄\n\n마무리 문단');
   assert.match(tail, /<p class="dv-ptext">y 추가 줄<\/p><\/div><\/li><\/ol><p/, '마지막 요점 뒤 빈 줄 다음 문단은 요점 밖');
+});
+
+test('맺음 앞뒤 순서 · 요점 사이 「결론:」 · 요점 안 목록 · 빈 「## 정리」 · 영어 문장 구절 오인', () => {
+  const d = load().devBody;
+  const order = d('## 01 A\nx\n## 02 B\n첫 문단.\n\n둘째 문단.\n\n정리: 끝');
+  assert.ok(order.indexOf('둘째 문단.') < order.indexOf('dv-closing'), '맺음 앞 글은 맺음 칸 위에');
+  const apply = d('01 A — x\n02 B — y\n\n## 적용\n- 할 것\n\n정리: 끝');
+  assert.ok(apply.indexOf('적용') < apply.indexOf('dv-closing'));
+  const between = d('01 A — x\n02 B — y\n결론: 시련은 온다\n03 C — z');
+  assert.equal((between.match(/<li>/g) || []).length, 3, '뒤에 다음 요점이 있으면 맺음이 아니다');
+  assert.doesNotMatch(between, /dv-closing/);
+  const lists = d('## 01 A\n- 가\n- 나\n## 02 B\n- 다\n- 라');
+  assert.equal((lists.match(/<div class="dv-pbody"><ul class="dv-ul">/g) || []).length, 2, '두 요점 모두 안에 목록');
+  const emptyClose = d('01 A — x\n02 B — y\n\n## 정리\n- 하나\n- 둘');
+  assert.match(emptyClose, /<h5 class="dv-sub">정리<\/h5>/, '맺음 글이 없으면 소제목을 남긴다');
+  assert.doesNotMatch(d('01 A\nRead John 3:16\n02 B — y'), /dv-refs/);
+  assert.match(d('01 A\n1 John 1:9\n02 B — y'), /<p class="dv-refs">1 John 1:9<\/p>/);
 });
