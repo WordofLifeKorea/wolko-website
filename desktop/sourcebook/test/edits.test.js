@@ -124,3 +124,17 @@ test('trimProject: 문단마다 최근 기록 20개, 작업 기록 300줄만 남
   assert.equal(p.log[299].at, '999');
   assert.doesNotThrow(() => trimProject({}));
 });
+
+test('patchFn replay: 같은 고침을 두 번 보내도 메모가 겹치지 않고, 끊긴 동안 이어 쓴 글은 앞 메모를 바꾼다', () => {
+  const p = book();
+  findBlock(p, 'p2').ko = '다른 분 글';
+  const first = { blocks: [{ id: 'p2', base: '둘', ko: '초안' }] };
+  patchFn(first, [], { replay: true })(p);
+  patchFn(first, [], { replay: true })(p); // 응답이 끊겨 다시 보냄
+  assert.equal(findBlock(p, 'p2').comments.length, 1);
+  patchFn({ blocks: [{ id: 'p2', base: '초안', ko: '초안을 이어 씀' }] }, [], { replay: true })(p);
+  const cs = findBlock(p, 'p2').comments;
+  assert.equal(cs.length, 1, '이어 쓴 글은 메모 하나로');
+  assert.match(cs[0].note, /초안을 이어 씀$/);
+  assert.equal(findBlock(p, 'p2').ko, '다른 분 글');
+});

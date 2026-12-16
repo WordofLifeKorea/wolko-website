@@ -81,24 +81,27 @@ test('resolveUpdateDir: 버전 폴더나 그 위 폴더를 골라도 설치파�
   assert.equal(await findUpdateDir('linux'), '');
 });
 
-test('findUpdateDir: 드라이브를 한꺼번에 살펴보고, 응답이 늦은 드라이브는 기다리지 않는다', async () => {
-  const { findUpdateDir, reachable } = require('../src/lib/update');
-  const seen = [];
-  const t0 = Date.now();
-  // 모든 드라이브가 응답하지 않아도 한 번의 제한 시간 안에 끝난다 (차례로 기다리면 23배)
-  const slow = (d, ms) => { seen.push(d); return new Promise(r => setTimeout(() => r(false), ms)); };
-  assert.equal(await findUpdateDir('win32', { exists: slow, timeoutMs: 50 }), '');
-  assert.equal(seen.length, 23);
-  assert.ok(Date.now() - t0 < 1000, '드라이브마다 차례로 기다리지 않는다');
-  // 응답한 드라이브 맨 위에서 설치파일 폴더를 찾는다
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'drv-'));
-  const setup = path.join(root, 'Translations', '월코 소스북 설치파일');
-  fs.mkdirSync(path.join(setup, '0.1.5'), { recursive: true });
-  const fake = (d) => Promise.resolve(d === 'F:\\');
-  const realResolve = require('../src/lib/update').resolveUpdateDir;
-  assert.equal(realResolve(root), setup);
-  assert.equal(await reachable(root), true);
-  assert.equal(await reachable(path.join(root, 'nope')), false);
-  assert.equal(await reachable(path.join(setup, '0.1.5', 'x'), 5), false);
-  assert.equal(await findUpdateDir('win32', { exists: (d) => fake(d) }), '', 'F: 가 응답해도 그 자리에 설치파일이 없으면 찾지 못한다');
+test('findUpdateDir: 드라이브를 한꺼번에 살펴보고, 응답한 드라이브에서만 설치파일 폴더를 찾는다', async () => {
+  const { findUpdateDir } = require('../src/lib/update');
+  const asked = [];
+  assert.equal(await findUpdateDir('win32', { probe: async (dirs, ms) => { asked.push(dirs.length, ms); return dirs.map(() => false); } }), '');
+  assert.deepEqual(asked, [23, 2500], 'D: 부터 Z: 까지 한 번에, 한 번의 제한 시간으로');
+  assert.equal(await findUpdateDir('win32', { probe: async () => { throw new Error('x'); } }), '');
+  assert.equal(await findUpdateDir('linux', { probe: async () => assert.fail('살펴볼 곳이 없으면 묻지 않는다') }), '');
+});
+
+test('probeDirs: 다른 프로세스에서 살펴보고, 답이 늦으면 그 프로세스를 끝내고 없는 것으로 본다', async () => {
+  const { probeDirs } = require('../src/lib/update');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'probe-'));
+  assert.deepEqual(await probeDirs([dir, path.join(dir, 'nope'), path.join(__filename)], 5000), [true, false, false]);
+  assert.deepEqual(await probeDirs([], 10), []);
+  if (process.platform !== 'win32') {
+    // 멈춘 드라이브 흉내: 아무 답도 하지 않는 프로세스
+    const hang = path.join(dir, 'hang.sh');
+    fs.writeFileSync(hang, '#!/bin/sh\nsleep 30\n', { mode: 0o755 });
+    const t0 = Date.now();
+    assert.deepEqual(await probeDirs([dir], 300, { execPath: hang }), [false]);
+    assert.ok(Date.now() - t0 < 2000, '제한 시간에 끝난다');
+  }
+  assert.deepEqual(await probeDirs([dir], 2000, { execPath: path.join(dir, 'no-such-binary') }), [false], '실행하지 못해도 멈추지 않는다');
 });

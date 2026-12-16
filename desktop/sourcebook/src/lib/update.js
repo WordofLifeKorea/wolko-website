@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { spawn } = require('child_process');
 
 /** electron-builder 의 latest*.yml 에서 필요한 것만 읽는다 (version, files[].url/sha512/size) */
 function parseLatestYml(text) {
@@ -117,20 +118,43 @@ function defaultUpdateDirs(platform) {
   return [];
 }
 /**
- * 폴더가 정해진 시간 안에 열리는지 본다. 끊긴 네트워크 드라이브는 statSync 가 수십 초 멈출 수 있어
- * 앱 전체가 굳지 않도록 비동기로, 시간을 넘기면 없는 것으로 본다.
+ * 여러 폴더가 열리는지 다른 프로세스에서 한꺼번에 살펴본다. 끊긴 네트워크 드라이브는 stat 이 수십 초 멈추는데,
+ * 이 프로그램 안에서 하면 파일·네트워크 작업 줄(스레드 4개)까지 막혀 앱이 굳는다. 시간이 지나면 그 프로세스를 끝내고
+ * 답하지 않은 폴더는 없는 것으로 본다. @returns {Promise<boolean[]>} dirs 와 같은 차례
  */
-function reachable(d, ms = 1500) {
-  let timer;
-  return Promise.race([
-    fs.promises.stat(d).then(s => s.isDirectory(), () => false),
-    new Promise((resolve) => { timer = setTimeout(() => resolve(false), ms); }),
-  ]).finally(() => clearTimeout(timer));
+function probeDirs(dirs, ms = 2500, { execPath = process.execPath } = {}) {
+  return new Promise((resolve) => {
+    if (!dirs.length) return resolve([]);
+    const found = new Set();
+    let child = null, done = false, buf = '';
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { if (child && child.exitCode === null) child.kill(); } catch { /* */ }
+      resolve(dirs.map(d => found.has(d)));
+    };
+    const timer = setTimeout(finish, ms);
+    const script = 'const fs=require("fs");for(const d of JSON.parse(process.argv[1]))fs.stat(d,(e,s)=>{if(!e&&s.isDirectory())process.stdout.write(JSON.stringify(d)+"\\n")});';
+    try {
+      child = spawn(execPath, ['-e', script, JSON.stringify(dirs)], {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', UV_THREADPOOL_SIZE: '32' },
+        stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true,
+      });
+    } catch { return finish(); }
+    child.stdout.on('data', (c) => {
+      buf += c;
+      for (let i; (i = buf.indexOf('\n')) >= 0; buf = buf.slice(i + 1)) { try { found.add(JSON.parse(buf.slice(0, i))); } catch { /* */ } }
+    });
+    child.on('error', finish);
+    child.on('close', finish);
+  });
 }
 /** 보통 보이는 자리를 한꺼번에 살펴보고, 응답한 자리에서만 설치파일 폴더를 찾는다 */
-async function findUpdateDir(platform, { exists = reachable, timeoutMs = 1500 } = {}) {
+async function findUpdateDir(platform, { probe = probeDirs, timeoutMs = 2500 } = {}) {
   const roots = defaultUpdateDirs(platform);
-  const ok = await Promise.all(roots.map(r => Promise.resolve(exists(r, timeoutMs)).catch(() => false)));
+  if (!roots.length) return '';
+  const ok = await Promise.resolve(probe(roots, timeoutMs)).catch(() => roots.map(() => false));
   for (let i = 0; i < roots.length; i++) {
     if (!ok[i]) continue;
     const root = roots[i];
@@ -183,4 +207,4 @@ function createFolderUpdater({ dir, currentVersion, platform, downloadsDir }) {
   return { check, download };
 }
 
-module.exports = { parseLatestYml, isNewer, pickInstaller, readUpdateUrl, createUpdater, createFolderUpdater, resolveUpdateDir, findUpdateDir, reachable };
+module.exports = { parseLatestYml, isNewer, pickInstaller, readUpdateUrl, createUpdater, createFolderUpdater, resolveUpdateDir, findUpdateDir, probeDirs };

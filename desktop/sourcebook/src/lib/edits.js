@@ -17,6 +17,20 @@ function findBlock(project, blockId) {
 const newCid = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 /**
+ * 끊긴 동안 쓴 글이 다른 분의 고침과 부딪쳤을 때, 버리지 않고 그 문단의 메모로 남긴다.
+ * 같은 고침을 두 번 보내도(응답이 끊겨 다시 보냄) 메모가 겹치지 않고, 끊긴 동안 이어 쓴 글은 앞 메모를 새 글로 바꾼다
+ */
+function keepOfflineDraft(b, p, at) {
+  b.comments = b.comments || [];
+  const open = b.comments.filter(c => c.offline && c.state === 'open');
+  if (open.some(c => c.mine === p.ko)) return;
+  const note = `인터넷이 끊긴 동안 쓴 글이에요. 그사이 이 문단이 다른 곳에서 바뀌어 바로 넣지 않았어요:\n${p.ko}`.slice(0, 2000);
+  const prev = open.find(c => c.mine === p.base);
+  if (prev) Object.assign(prev, { note, mine: p.ko, at });
+  else b.comments.push({ id: newCid(), note, at, state: 'open', offline: true, mine: p.ko });
+}
+
+/**
  * 화면에서 고친 것. base 는 화면이 고치기 시작할 때 본 글 — 그사이 다른 곳(다른 분, 전체 다듬기)에서 바뀌었으면
  * 덮어쓰지 않고 conflicts 에 모은다. 끊긴 동안 고친 것을 나중에 보낼 때(replay)는, 부딪친 글을 버리지 않고 그 문단의 책자 메모로 남긴다
  */
@@ -29,10 +43,7 @@ function patchFn({ blocks = [], sections = [], booklet, instruction }, conflicts
       if (typeof p.ko === 'string') {
         if (typeof p.base === 'string' && (b.ko || '') !== p.base && (b.ko || '') !== p.ko) {
           conflicts.push({ id: b.id, mine: p.ko, theirs: b.ko || '' });
-          if (replay && p.ko.trim()) {
-            b.comments = b.comments || [];
-            b.comments.push({ id: newCid(), note: `인터넷이 끊긴 동안 쓴 글이에요. 그사이 이 문단이 다른 곳에서 바뀌어 바로 넣지 않았어요:\n${p.ko}`.slice(0, 2000), at: now(), state: 'open' });
-          }
+          if (replay && p.ko.trim()) keepOfflineDraft(b, p, now());
           continue;
         }
         b.ko = p.ko;

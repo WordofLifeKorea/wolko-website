@@ -74,7 +74,7 @@ function createWindow() {
 }
 
 /** 화면에 「아직 저장하지 않은 입력을 저장해 달라」고 하고 끝나기를 기다린다 */
-function flushRenderer(w, limitMs = 3000) {
+function flushRenderer(w, limitMs = 5000) {
   return new Promise((resolve) => {
     const token = crypto.randomUUID();
     const done = (_e, t) => { if (t !== token) return; ipcMain.removeListener('app:flushed', done); clearTimeout(timer); resolve(); };
@@ -126,10 +126,9 @@ async function flushOutbox() {
   flushing = true;
   try {
     const r = await shelf.flush();
-    if (r.sent) {
-      send('shelf:notice', { message: `인터넷이 다시 연결돼, 끊긴 동안 고친 내용 ${r.sent}건을 팀 책장에 올렸어요.`, refresh: true });
-      for (const id of r.ids) send('shelf:changed', { id });
-    }
+    if (r.sent) send('shelf:notice', { message: `다시 연결돼, 끊긴 동안 고친 내용 ${r.sent}건을 팀 책장에 올렸어요.`, refresh: true });
+    if (r.dropped) send('shelf:notice', { message: `끊긴 동안 고친 내용 ${r.dropped}건은 책이 지워졌거나 서버가 받지 않아 올리지 못했어요. 쓴 글은 이 컴퓨터에 따로 남겨 두었어요 (shelf-cache/_dropped.json).`, refresh: true });
+    for (const id of r.ids) send('shelf:changed', { id });
   } catch { /* 다음에 다시 */ } finally { flushing = false; }
 }
 setInterval(flushOutbox, 15 * 1000);
@@ -598,15 +597,15 @@ ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
 ipcMain.handle('booklet:preview', async (_e, id) => { needLogin(); return bookletHtml(await shelf.current(id)); });
 
 // ── 업데이트 (확인할 때마다 NAS 에서 받아 설치하고 다시 연다) ─────────────
-const { createUpdater, createFolderUpdater, readUpdateUrl, resolveUpdateDir, findUpdateDir, reachable } = require('./lib/update');
+const { createUpdater, createFolderUpdater, readUpdateUrl, resolveUpdateDir, findUpdateDir, probeDirs } = require('./lib/update');
 const { installUpdate } = require('./lib/install');
 let lastFound = null;
 // NAS 가 연결돼 있으면 보통 보이는 자리(맥 /Volumes/wolko, 윈도우 NAS 드라이브)에서 찾고, 못 찾으면 처음 한 번 폴더를 골라 둔다.
 // 고른 폴더가 버전 폴더나 그 위 폴더여도 그 안의 「월코 소스북 설치파일」을 찾아 쓴다
-// 끊긴 네트워크 드라이브에서 앱이 굳지 않도록, 폴더가 잠깐 안에 열리는지 먼저 본다 (안 열리면 offline)
+// 끊긴 네트워크 드라이브에서 앱이 굳지 않도록, 폴더가 열리는지 다른 프로세스에서 먼저 본다 (잠자던 NAS 가 깨어날 시간까지 기다리고, 안 열리면 offline)
 async function updateDir() {
   const s = readSettings();
-  if (s.updateDir) return (await reachable(s.updateDir, 3000)) ? { dir: resolveUpdateDir(s.updateDir) } : { dir: s.updateDir, offline: true };
+  if (s.updateDir) return (await probeDirs([s.updateDir], 10000))[0] ? { dir: resolveUpdateDir(s.updateDir) } : { dir: s.updateDir, offline: true };
   return { dir: await findUpdateDir(process.platform) };
 }
 async function getUpdater() {
@@ -692,7 +691,8 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(Menu.buildFromTemplate([...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []), { role: 'editMenu' }, { role: 'windowMenu' }]));
   fs.mkdirSync(userDir(), { recursive: true });
   noteLaunch();
-  shelf = createShelf({ api, cacheDir: path.join(userDir(), 'shelf-cache'), device, mutations: MUTATIONS });
+  // 끊긴 동안 고친 것은 고친 사람이 로그인해 있을 때만 보낸다
+  shelf = createShelf({ api, cacheDir: path.join(userDir(), 'shelf-cache'), device, mutations: MUTATIONS, user: () => (getToken() ? readSettings().email || '' : '') });
   tokenCache = await readToken();
   createWindow();
   if (getToken()) win.webContents.once('did-finish-load', () => migrateLocal().catch(() => {}));

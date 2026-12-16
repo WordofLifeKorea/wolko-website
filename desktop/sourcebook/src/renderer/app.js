@@ -202,7 +202,7 @@ function renderPeople() {
   if (!p) return;
   const m = p._meta || {};
   const bits = [];
-  if (m.unsent) bits.push(`인터넷이 끊겨 고친 내용 ${m.unsent}건을 이 컴퓨터에 두었어요. 연결되면 저절로 팀 책장에 올려요.`);
+  if (m.unsent) bits.push(`서버에 저장하지 못해 고친 내용 ${m.unsent}건을 이 컴퓨터에 두었어요. 연결되면 저절로 팀 책장에 올려요.`);
   else if (m.offline) bits.push('인터넷이 끊겨 마지막으로 받은 책을 보여 드려요. 고친 내용은 연결되면 올려요.');
   const remote = remoteRun(m.run);
   if (remote) bits.push(runText(remote));
@@ -269,13 +269,21 @@ function renderReview() {
     if (!rows) return '';
     return `<section class="sec" data-sec="${esc(s.id)}"><div class="sec-head"><h3>${esc(s.title)}</h3><button class="btn sm approve-all">이 장 모두 감수 완료</button></div>${rows}</section>`;
   }).join('') || '<p class="muted">감수할 문단이 모두 끝났어요.</p>';
+  // 저장하지 못한 글은 다시 그려도 칸에 되살린다 (기준 글도 그때 본 글로 — 그사이 바뀐 글을 덮지 않게)
+  for (const [id, d] of drafts) {
+    const row = document.querySelector(`#review .row[data-id="${CSS.escape(id)}"]`);
+    if (!row || d.bookId !== p.id) continue;
+    const ta = $('textarea', row);
+    ta.defaultValue = d.base; ta.value = d.ko;
+    row.classList.add('unsaved');
+  }
 }
 $('#onlyOpen').addEventListener('change', renderReview);
 // 고치던 칸에서 나오면, 그사이 번역이 채운 다른 칸을 보이도록 다시 그린다
 let reviewStale = false;
 $('#review').addEventListener('focusout', () => {
   setTimeout(() => {
-    if (reviewStale && state.tab === 'review' && !(document.activeElement && document.activeElement.tagName === 'TEXTAREA') && !pending.size) { reviewStale = false; renderReview(); }
+    if (reviewStale && state.tab === 'review' && canRedrawReview()) { reviewStale = false; renderReview(); }
   }, 700);
 });
 
@@ -306,36 +314,66 @@ function showConflict(c) {
 const pending = new Map(); // 문단 id → { t: 타이머, save } (입력을 멈추면 저장)
 // 한 문단의 저장은 차례로 한다 — 앞 저장이 돌아온 뒤에 다음 저장이 그 글을 기준(base)으로 삼게
 const rowJobs = new Map();
+const drafts = new Map(); // 문단 id → { bookId, ko, base } 저장하지 못한 글
+let rowActive = 0; // 보내는 중이거나 줄 서 있는 문단 저장 수
 function inRow(id, job) {
+  rowActive++;
   const next = (rowJobs.get(id) || Promise.resolve()).then(job);
-  rowJobs.set(id, next.catch(() => {}));
+  const settled = next.then(() => {}, () => {}).finally(() => { rowActive--; });
+  rowJobs.set(id, settled);
   return next;
+}
+const errText = (e) => String((e && e.message) || e || '').replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '');
+/** 저장하지 못한 글이 있는 칸 (화면을 다시 그리면 지워지므로 건드리지 않는다) */
+const unsavedRows = () => [...drafts.values()].some(d => state.current && d.bookId === state.current.id) || [...document.querySelectorAll('#review .row textarea')].some(ta => ta.value !== ta.defaultValue);
+/** 화면을 통째로 다시 그려도 되는지 — 입력 중, 저장 대기·중, 저장하지 못한 칸이 없을 때만 */
+const canRedrawReview = () => !(document.activeElement && ['TEXTAREA', 'INPUT'].includes(document.activeElement.tagName)) && !pending.size && !rowActive && !unsavedRows();
+function saveRow(id, ta) {
+  pending.delete(id);
+  const row = ta.closest('.row');
+  return inRow(id, async () => {
+    const b = blockById(id);
+    if (!b) return;
+    const ko = ta.value;
+    if (ko === ta.defaultValue) return; // 이미 저장된 글
+    const status = b.status === 'approved' ? 'approved' : ko.trim() ? 'translated' : 'pending';
+    try {
+      const bad = await patch({ blocks: [{ id, ko, base: ta.defaultValue, status }] });
+      // 저장한 글이 이제 서버의 글이다 (그사이 더 쓴 글은 다음 저장이 이것을 기준으로 보낸다)
+      if (!bad.length) ta.defaultValue = ko;
+      if (ta.value === ta.defaultValue) { drafts.delete(id); if (row) row.classList.remove('unsaved'); }
+    } catch (e) {
+      // 저장하지 못했다: 쓴 글은 칸에 그대로 두고(다시 그리지 않음) 알린다. 다시 쓰거나 로그인하면 다시 저장한다
+      if (row) row.classList.add('unsaved');
+      drafts.set(id, { bookId: state.current && state.current.id, ko: ta.value, base: ta.defaultValue });
+      const msg = errText(e) || '저장하지 못했어요.';
+      toast(`이 문단을 저장하지 못했어요: ${msg} 쓰신 글은 칸에 그대로 있어요.`, 7000);
+      if (/로그인/.test(msg)) { state.auth.loggedIn = false; renderAuth(); if (!$('#loginDlg').open) openLogin(); }
+      throw e;
+    }
+  });
 }
 $('#review').addEventListener('input', (e) => {
   if (!e.target.matches('textarea')) return;
   const id = e.target.closest('.row').dataset.id;
   const ta = e.target;
-  const save = () => {
-    pending.delete(id);
-    return inRow(id, async () => {
-      const b = blockById(id);
-      if (!b) return;
-      const ko = ta.value;
-      if (ko === ta.defaultValue) return; // 이미 저장된 글
-      const status = b.status === 'approved' ? 'approved' : ko.trim() ? 'translated' : 'pending';
-      const bad = await patch({ blocks: [{ id, ko, base: ta.defaultValue, status }] });
-      // 저장한 글이 이제 서버의 글이다 (그사이 더 쓴 글은 다음 저장이 이것을 기준으로 보낸다)
-      if (!bad.length) ta.defaultValue = ko;
-    });
-  };
+  const save = () => saveRow(id, ta);
   if (pending.has(id)) clearTimeout(pending.get(id).t);
-  pending.set(id, { t: setTimeout(save, 600), save });
+  pending.set(id, { t: setTimeout(() => save().catch(() => {}), 600), save });
 });
-/** 아직 저장하지 않은 입력을 바로 저장한다 (창을 닫거나 프로그램을 끄기 직전) */
+/** 저장하지 못하고 남은 칸을 다시 저장한다 (로그인한 뒤) */
+function resaveUnsaved() {
+  document.querySelectorAll('#review .row').forEach(row => {
+    const ta = $('textarea', row);
+    if (ta && ta.value !== ta.defaultValue && !pending.has(row.dataset.id)) saveRow(row.dataset.id, ta).catch(() => {});
+  });
+}
+/** 아직 저장하지 않은 입력을 바로 저장하고, 보내는 중인 저장이 끝나기를 기다린다 (창을 닫거나 프로그램을 끄기 직전) */
 async function flushPending() {
   const jobs = [...pending.values()];
   for (const j of jobs) clearTimeout(j.t);
-  for (const j of jobs) { try { await j.save(); } catch { /* 알림은 따로 */ } }
+  await Promise.all(jobs.map(j => j.save().catch(() => {})));
+  await Promise.all([...rowJobs.values()]);
 }
 sb.onFlush(flushPending);
 $('#review').addEventListener('change', async (e) => {
@@ -558,7 +596,7 @@ function showFresh(project, { quietPreview = false } = {}) {
   const typing = document.activeElement && ['TEXTAREA', 'INPUT'].includes(document.activeElement.tagName);
   if (state.tab === 'review') {
     // 감수 중인 칸을 덮지 않도록, 입력 중이 아닐 때만 다시 그린다
-    if (!typing && !pending.size) renderReview();
+    if (canRedrawReview()) renderReview();
     else {
       // 입력 중인 칸은 두고, 손대지 않은 다른 칸(빈 칸, 전체 다듬기·다른 분이 바꾼 칸)에만 새 글을 채운다
       reviewStale = true;
@@ -679,6 +717,7 @@ $('#loginSubmit').addEventListener('click', async (e) => {
   renderAuth();
   $('#loginDlg').close();
   toast('로그인했어요.');
+  resaveUnsaved();
   const ids = pendingTranslate; pendingTranslate = [];
   for (const id of ids) await startTranslate(id);
   if (!state.current) refreshList();

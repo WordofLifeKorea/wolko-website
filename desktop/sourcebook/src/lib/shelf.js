@@ -35,8 +35,10 @@ function trimProject(body) {
   return body;
 }
 const ID_RE = /^[a-z0-9-]{1,64}$/;
+/** 잠깐 뒤 다시 하면 될 수 있는 오류 — 끊김, 서버 쪽 일시 오류, 너무 잦은 요청, 여러 분이 동시에 고침 */
+const temporary = (err) => !!err && (err.status === 0 || err.status === 429 || err.status >= 500 || err.busy === true);
 
-function createShelf({ api, cacheDir, device, mutations = {}, now = () => new Date().toISOString() }) {
+function createShelf({ api, cacheDir, device, mutations = {}, user = () => '', now = () => new Date().toISOString() }) {
   fs.mkdirSync(cacheDir, { recursive: true });
   const cache = new Map(); // id → { rev, project, updatedBy, updatedAt, run, viewers }
   const queues = new Map();
@@ -46,13 +48,25 @@ function createShelf({ api, cacheDir, device, mutations = {}, now = () => new Da
   };
   const listFile = path.join(cacheDir, '_list.json');
   const outboxFile = path.join(cacheDir, '_outbox.json');
-  /** 끊긴 동안 고친 것: [{ id, op, payload, at }] (적은 차례대로) */
+  const droppedFile = path.join(cacheDir, '_dropped.json');
+  /**
+   * 끊긴 동안 고친 것: [{ id, op, payload, at, key, email }] (적은 차례대로).
+   * email 은 고친 사람 — 다른 계정으로 로그인하면 그 사람 이름으로 올라가지 않게, 고친 사람이 로그인했을 때만 보낸다
+   */
   let outbox = [];
   try { outbox = JSON.parse(fs.readFileSync(outboxFile, 'utf8')).filter(x => x && ID_RE.test(String(x.id)) && mutations[x.op]); } catch { /* 없음 */ }
   function saveOutbox() {
     try { fs.writeFileSync(`${outboxFile}.tmp`, JSON.stringify(outbox)); fs.renameSync(`${outboxFile}.tmp`, outboxFile); } catch { /* */ }
   }
-  const waiting = (id) => outbox.filter(x => x.id === id).length;
+  const mine = (x) => !!x.email && x.email === user();
+  const waiting = (id) => outbox.filter(x => x.id === id && mine(x)).length;
+  /** 보낼 수 없게 된 고침도 버리지 않고 따로 적어 둔다 (사람이 찾아 다시 넣을 수 있게) */
+  function keepDropped(item, err) {
+    let list = [];
+    try { list = JSON.parse(fs.readFileSync(droppedFile, 'utf8')); } catch { /* 없음 */ }
+    list.push({ ...item, error: String((err && err.message) || err || ''), droppedAt: now() });
+    try { fs.writeFileSync(droppedFile, JSON.stringify(list.slice(-200), null, 1)); } catch { /* */ }
+  }
 
   function remember(id, entry) {
     cache.set(id, entry);
@@ -83,7 +97,9 @@ function createShelf({ api, cacheDir, device, mutations = {}, now = () => new Da
 
   /** 판이 맞을 때까지 fn 을 얹어 저장 (최대 6번). 끊겼으면 status 0 오류 */
   async function apply(id, fn) {
-    let e = cache.get(id) || fromDisk(id) || await fetchEntry(id);
+    let e = cache.get(id) || fromDisk(id);
+    // 끊긴 동안 고친 것을 얹어 둔 이 컴퓨터 판(local)은 서버 판이 아니므로, 그 위에 저장하지 않고 서버 것을 받아 얹는다
+    if (!e || e.local) e = await fetchEntry(id);
     for (let attempt = 0; attempt < 6; attempt++) {
       const p = clone(e.project);
       if (fn(p) === false) return view(e);
@@ -99,29 +115,31 @@ function createShelf({ api, cacheDir, device, mutations = {}, now = () => new Da
         throw err;
       }
     }
-    throw new Error('여러 분이 동시에 이 책을 고치고 있어 저장하지 못했어요. 잠시 뒤 다시 해 주세요.');
+    throw Object.assign(new Error('여러 분이 동시에 이 책을 고치고 있어 저장하지 못했어요. 잠시 뒤 다시 해 주세요.'), { status: 409, busy: true });
   }
 
   /**
-   * 이 책의 보낼 목록을 차례로 보낸다. 끊겼거나 로그인이 풀렸으면 멈추고 남겨 둔다.
-   * 책이 지워졌거나 받아 주지 않는 고침은 버린다. @returns 보낸 수
+   * 이 책의 보낼 목록(지금 로그인한 사람 것)을 차례로 보낸다. 끊겼거나, 서버가 잠깐 답하지 못하거나, 로그인이 풀렸으면
+   * 멈추고 남겨 둔다. 책이 지워졌거나 서버가 받지 않는 고침(너무 큼 등)만 목록에서 빼고 _dropped.json 에 따로 둔다.
+   * @returns {{ sent, dropped }}
    */
   async function drain(id) {
-    let sent = 0, fetched = false;
-    for (const item of outbox.filter(x => x.id === id)) {
+    let sent = 0, dropped = 0, fetched = false;
+    for (const item of outbox.filter(x => x.id === id && mine(x))) {
       try {
         // 끊긴 동안 얹어 둔 판은 서버 판이 아니므로, 처음 하나를 보내기 전에 서버 것을 받아 그 위에 다시 얹는다
         if (!fetched) { await fetchEntry(id); fetched = true; }
-        await apply(id, mutations[item.op](item.payload));
+        await apply(id, mutations[item.op](item.payload, item));
         sent++;
       } catch (err) {
-        if (err.status === 0 || err.status === 401) throw err;
-        // 받아 주지 않는 고침(지운 책 등)은 버린다
+        if (temporary(err) || err.status === 401) throw err;
+        keepDropped(item, err);
+        dropped++;
       }
       outbox = outbox.filter(x => x !== item);
       saveOutbox();
     }
-    return sent;
+    return { sent, dropped };
   }
 
   const shelf = {
@@ -144,6 +162,8 @@ function createShelf({ api, cacheDir, device, mutations = {}, now = () => new Da
 
     /** 서버에서 새로 받는다. 끊겼으면 마지막으로 받은 판을 읽기 전용으로 */
     async load(id) {
+      // 끊긴 동안 고친 것이 남아 있으면 먼저 보낸다 (안 그러면 받아 온 서버 판이 그 고침을 잠깐 가린다)
+      if (waiting(id)) await queued(id, () => drain(id)).catch(() => {});
       try { return view(await fetchEntry(id)); }
       catch (e) {
         if (e.status !== 0) throw e;
@@ -200,33 +220,38 @@ function createShelf({ api, cacheDir, device, mutations = {}, now = () => new Da
           if (waiting(id)) await drain(id);
           return await apply(id, fn);
         } catch (err) {
-          if (err.status !== 0) throw err;
-          // 끊겼다: 되살릴 수 있는 고침이면 이 컴퓨터 판에 얹고, 연결되면 보내도록 적어 둔다
+          if (!temporary(err)) throw err;
+          // 끊겼거나 서버가 잠깐 답하지 못했다: 되살릴 수 있는 고침이면 이 컴퓨터 판에 얹고, 되면 보내도록 적어 둔다
           const e = cache.get(id) || fromDisk(id);
-          if (!keep || !mutations[keep.op] || !e) throw Object.assign(new Error('인터넷 연결이 없어 저장하지 못했어요. 연결되면 다시 해 주세요.'), { status: 0 });
+          const email = user();
+          if (!keep || !mutations[keep.op] || !e || !email) {
+            if (err.status === 0) throw Object.assign(new Error('인터넷 연결이 없어 저장하지 못했어요. 연결되면 다시 해 주세요.'), { status: 0 });
+            throw err;
+          }
+          const item = { id, op: keep.op, payload: keep.payload, at: now(), key: crypto.randomBytes(6).toString('hex'), email };
           const p = clone(e.project);
           if (fn(p) === false) return view(e, true);
-          outbox.push({ id, op: keep.op, payload: keep.payload, at: now() });
+          outbox.push(item);
           saveOutbox();
-          const next = { ...e, project: cleanProject(p) };
+          const next = { ...e, project: cleanProject(p), local: true };
           remember(id, next);
           return view(next, true);
         }
       });
     },
 
-    /** 끊긴 동안 고친 것을 모두 보내 본다. @returns {{ sent, left, ids }} */
+    /** 끊긴 동안 고친 것(지금 로그인한 사람 것)을 모두 보내 본다. @returns {{ sent, dropped, left, ids }} */
     async flush() {
-      const ids = [...new Set(outbox.map(x => x.id))];
-      let sent = 0;
+      const ids = [...new Set(outbox.filter(mine).map(x => x.id))];
+      let sent = 0, dropped = 0;
       const done = [];
       for (const id of ids) {
-        try { const n = await queued(id, () => drain(id)); sent += n; if (n) done.push(id); }
-        catch (err) { if (err.status === 0 || err.status === 401) break; }
+        try { const r = await queued(id, () => drain(id)); sent += r.sent; dropped += r.dropped; if (r.sent || r.dropped) done.push(id); }
+        catch (err) { if (temporary(err) || err.status === 401) break; }
       }
-      return { sent, left: outbox.length, ids: done };
+      return { sent, dropped, left: outbox.filter(mine).length, ids: done };
     },
-    pending: () => outbox.length,
+    pending: () => outbox.filter(mine).length,
 
     async remove(id) { await api.deleteBook(id); forget(id); },
 
@@ -263,4 +288,4 @@ function createShelf({ api, cacheDir, device, mutations = {}, now = () => new Da
   return shelf;
 }
 
-module.exports = { createShelf, cleanProject, trimProject };
+module.exports = { createShelf, cleanProject, trimProject, temporary };
