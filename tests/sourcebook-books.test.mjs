@@ -140,6 +140,21 @@ test('한 책은 한 컴퓨터만 번역한다: 다른 컴퓨터는 409, 소식�
   assert.equal((await call(runPost, env, A, { method: 'POST', params, body: { action: 'start', kind: 'translate', device: devA } })).status, 200);
 });
 
+test('두 판 엮기도 자리를 잡는다: 다른 컴퓨터에는 엮고 있다고 알린다', async () => {
+  const { env } = setup();
+  await call(createPost, env, A, { method: 'POST', body: { project: book() } });
+  const params = { id: 'mabc-1a2b3c' };
+  assert.equal((await call(runPost, env, A, { method: 'POST', params, body: { action: 'start', kind: 'edition', device: 'device-aaaa-1111' } })).status, 200);
+  const busy = await call(runPost, env, B, { method: 'POST', params, body: { action: 'start', kind: 'translate', device: 'device-bbbb-2222' } });
+  assert.equal(busy.status, 409);
+  assert.match(busy.body.error, /이 책을 엮고 있어요/);
+  assert.equal(busy.body.busy.kind, 'edition');
+  // 모르는 종류는 번역으로 적는다
+  await call(runPost, env, A, { method: 'POST', params, body: { action: 'end', device: 'device-aaaa-1111' } });
+  await call(runPost, env, A, { method: 'POST', params, body: { action: 'start', kind: 'weird', device: 'device-aaaa-1111' } });
+  assert.equal((await call(listGet, env, B)).body.books[0].run.kind, 'translate');
+});
+
 test('누가 어느 책을 보고 있는지 책장에 보인다', async () => {
   const { env } = setup();
   await call(createPost, env, A, { method: 'POST', body: { project: book() } });

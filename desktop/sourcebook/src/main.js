@@ -16,6 +16,8 @@ const { createShelf } = require('./lib/shelf');
 const { findBlock, newCid, patchFn, commentFn, applyCommentFn } = require('./lib/edits');
 const { createApi } = require('./lib/api');
 const { buildBookletHtml, THEMES } = require('./lib/booklet');
+const E = require('./lib/editions');
+const { buildEditionHtml, bookFileLabel } = require('./lib/editionBooklet');
 
 let win;
 let shelf;
@@ -138,6 +140,7 @@ setInterval(flushOutbox, 15 * 1000);
 const MUTATIONS = {
   patch: (payload) => patchFn(payload, [], { replay: true }),
   comment: (payload) => commentFn(payload),
+  editionEdit: (payload) => editionEditFn(payload, {}, { replay: true }),
 };
 
 ipcMain.handle('project:patch', async (_e, { id, blocks = [], sections = [], booklet, instruction }) => {
@@ -269,6 +272,8 @@ const running = new Map(); // projectId → AbortController
  * @returns {Promise<{ ok: true, release: () => void } | { ok: false, error }>}
  */
 async function claimRun(id, kind) {
+  // 이 책의 앞 자리 내놓기가 아직 서버에 가는 중이면 끝날 때까지 기다린다 (늦게 닿은 내놓기가 새 자리를 지우지 않게)
+  await Promise.all([...ending].filter(e => e.bookId === id));
   let r;
   try { r = await shelf.runLock(id, 'start', kind); }
   catch (e) { return { ok: false, error: e.message }; }
@@ -276,11 +281,14 @@ async function claimRun(id, kind) {
   const beat = setInterval(() => shelf.runLock(id, 'beat', kind).catch(() => {}), 30 * 1000);
   return {
     ok: true,
+    /** 자리를 내놓는다. 내놓기 요청이 끝나면 풀리는 약속을 돌려준다 */
     release: () => {
       clearInterval(beat);
       const end = shelf.runLock(id, 'end', kind).catch(() => {});
+      end.bookId = id;
       ending.add(end);
       end.finally(() => ending.delete(end));
+      return end;
     },
   };
 }
@@ -355,7 +363,13 @@ ipcMain.handle('translate:start', async (_e, id) => {
       send('translate:progress', { id, state: 'error', message: e.message, done, batches: todo.length, stats: project ? stats(project) : null });
     } finally {
       running.delete(id);
-      claim.release();
+      const ended = claim.release();
+      // 번역이 처음으로 다 끝나면 이어서 두 판(코어 트레이닝판 · 교회 공과판)으로 엮는다 (자리를 내놓은 뒤에 다시 잡는다)
+      if (project && !ctl.signal.aborted && !project.editions && E.isFullyTranslated(project)) {
+        ended.then(() => startEditions(id, { kinds: E.KINDS, auto: true })).then((r) => {
+          if (r && !r.ok) send('shelf:notice', { message: `두 판으로 엮기를 시작하지 못했어요: ${r.error}` });
+        }).catch(() => {});
+      }
     }
   })();
   return { ok: true };
@@ -529,6 +543,178 @@ ipcMain.handle('block:undo', async (_e, { id, blockId }) => {
   return refused ? Object.assign(saved, { undoRefused: true }) : saved;
 });
 
+// ── 두 판으로 엮기 (코어 트레이닝판 · 교회 공과판) ───────────────────
+/** 엮은 글 한 곳 고치기 (끊긴 동안 고친 것도 연결되면 이것으로 다시 얹는다) */
+function editionEditFn(payload, out, { replay = false } = {}) {
+  return (p) => {
+    const r = E.editPart(p, payload);
+    Object.assign(out, r);
+    if ((r.conflict || r.missing) && replay) {
+      // 끊긴 동안 쓴 글이 그사이 바뀌었거나(다시 쓰기·다시 나누기로) 자리가 없어졌으면 덮지 않고, 쓴 글을 작업 기록에 남긴다
+      const why = r.missing ? '그사이 다시 엮어 그 자리가 없어져서' : '그사이 바뀌어';
+      if (!Array.isArray(p.log)) p.log = [];
+      p.log.push({ at: new Date().toISOString(), text: `끊긴 동안 고친 ${E.LABEL[payload.kind] || ''} 글은 ${why} 넣지 않았어요: ${String(payload.text || '').slice(0, 400)}` });
+      return;
+    }
+    if (!r.ok || r.same) return false;
+  };
+}
+
+/**
+ * 두 판 엮기. 번역을 모두 마친 책만. kinds 의 판마다: 아직 나누지 않았거나 replan 이면 나누고, 엮지 않은 세션·과를 차례로 채운다.
+ * units 를 주면 그 세션·과만 다시 쓴다. 세션·과마다 저장하므로 멈추거나 꺼져도 다음에 이어서 엮는다
+ */
+async function startEditions(id, { kinds = E.KINDS, replan = false, units = null, hint, auto = false } = {}) {
+  kinds = (Array.isArray(kinds) ? kinds : [kinds]).filter(k => E.KINDS.includes(k));
+  if (!kinds.length) return { ok: false, error: '판 종류가 올바르지 않아요.' };
+  if (running.has(id)) return { ok: false, error: '이 책은 지금 번역·다듬기·엮기 중이에요. 끝난 뒤에 다시 해 주세요.' };
+  const ctl = new AbortController();
+  running.set(id, ctl);
+  const claim = await claimRun(id, 'edition');
+  if (!claim.ok) { running.delete(id); return claim; }
+  let project;
+  try { project = await shelf.load(id); } catch (e) { running.delete(id); claim.release(); return { ok: false, error: e.message }; }
+  if (!E.isFullyTranslated(project)) { running.delete(id); claim.release(); return { ok: false, error: '번역을 모두 마친 뒤에 두 판으로 엮을 수 있어요.' }; }
+  (async () => {
+    let kind = kinds[0];
+    let index = -1;
+    const ev = (state, extra = {}) => {
+      const ed = project && E.edition(project, kind);
+      send('edition:progress', { id, kind, state, index, auto, ...E.progress(ed), ...extra });
+    };
+    const onWait = (ms, why) => ev('waiting', { waitMs: ms, message: why });
+    const failed = [];
+    try {
+      for (kind of kinds) {
+        if (ctl.signal.aborted) break;
+        index = -1;
+        let ed = E.edition(project, kind);
+        if (replan || !ed || !ed.units.length) {
+          ev('planning');
+          const hintText = String(typeof hint === 'string' ? hint : (ed && ed.hint) || '').trim().slice(0, 500);
+          const instruction = [project.instruction || '', hintText ? `나누기 지시: ${hintText}` : ''].filter(Boolean).join('\n').slice(0, 2000);
+          let r;
+          try {
+            r = await api.edition({ kind, step: 'plan', docTitle: project.titleKo || project.title, instruction, blocks: E.planBlocks(project) }, { signal: ctl.signal, onWait });
+          } catch (e) {
+            if (e.status === -1) break;
+            if (e.status === 401) throw e;
+            failed.push(`${E.LABEL[kind]} 나누기: ${e.message}`);
+            project = await shelf.update(id, (p) => { p.log.push({ at: new Date().toISOString(), text: `${E.LABEL[kind]} 나누기 실패: ${e.message}` }); });
+            continue;
+          }
+          const at = new Date().toISOString();
+          project = await shelf.update(id, (p) => {
+            const ne = E.applyPlan(p, kind, r, at);
+            ne.hint = hintText;
+            p.log.push({ at, text: `${E.LABEL[kind]} 나눔 · ${E.UNIT_WORD[kind]} ${ne.units.length}개` });
+          });
+          ed = E.edition(project, kind);
+        }
+        const plannedAt = ed.plannedAt;
+        const todo = ed.units.map((_u, i) => i).filter(i => (units ? units.includes(i) : ed.units[i].status !== 'built'));
+        for (index of todo) {
+          if (ctl.signal.aborted) break;
+          const cur = E.edition(project, kind);
+          if (!cur || cur.plannedAt !== plannedAt || !cur.units[index]) break; // 그사이 다른 곳에서 다시 나눴다
+          ev('running');
+          let r;
+          try {
+            r = await api.edition({
+              kind, step: 'unit', docTitle: project.titleKo || project.title, instruction: project.instruction || '',
+              unit: E.unitRequest(cur, index), index, count: cur.units.length, outline: E.outline(cur), blocks: E.unitBlocks(project, cur.units[index].plan.block_ids),
+            }, { signal: ctl.signal, onWait });
+          } catch (e) {
+            if (e.status === -1) break;
+            if (e.status === 401) throw e;
+            failed.push(`${E.unitName(kind, index, cur.units[index])}: ${e.message}`);
+            project = await shelf.update(id, (p) => { if (!E.failUnit(p, kind, plannedAt, index, e.message)) return false; });
+            continue;
+          }
+          project = await shelf.update(id, (p) => { if (!E.applyUnit(p, kind, plannedAt, index, r.unit)) return false; });
+          ev('running');
+        }
+      }
+      index = -1;
+      project = await shelf.update(id, (p) => {
+        const parts = kinds.map(k => { const pr = E.progress(E.edition(p, k)); return `${E.LABEL[k]} ${pr.built}/${pr.total}`; });
+        p.log.push({ at: new Date().toISOString(), text: `${ctl.signal.aborted ? '두 판 엮기 멈춤' : '두 판 엮기 끝'} · ${parts.join(' · ')}` });
+      });
+      ev(ctl.signal.aborted ? 'stopped' : 'finished', { failed });
+    } catch (e) {
+      ev('error', { message: e.message });
+    } finally {
+      running.delete(id);
+      claim.release();
+    }
+  })();
+  return { ok: true };
+}
+ipcMain.handle('edition:build', (_e, { id, kinds, replan, units, hint }) => {
+  needLogin();
+  return startEditions(id, { kinds, replan: !!replan, units: Array.isArray(units) ? units.filter(Number.isInteger) : null, hint });
+});
+ipcMain.handle('edition:edit', async (_e, payload) => {
+  needLogin();
+  const body = { kind: payload.kind, plannedAt: payload.plannedAt, index: payload.index, path: String(payload.path || ''), text: String(payload.text ?? '').slice(0, 8000), base: payload.base, note: payload.note || '' };
+  const out = {};
+  const saved = await shelf.update(payload.id, editionEditFn(body, out), { op: 'editionEdit', payload: body });
+  return Object.assign(saved, { edit: out });
+});
+ipcMain.handle('edition:undo', async (_e, { id, kind, plannedAt, index }) => {
+  needLogin();
+  let out = {};
+  const saved = await shelf.update(id, (p) => { out = E.undoUnit(p, { kind, plannedAt, index }); if (!out.ok) return false; });
+  return Object.assign(saved, { undo: out });
+});
+// 엮은 글 한 곳을 메모대로 Claude 가 고친 안 (반영은 사람이 「반영」을 눌러 edition:edit 로)
+ipcMain.handle('edition:revise', async (_e, { id, kind, plannedAt, index, path: partPath, note }) => {
+  needLogin();
+  const project = await shelf.current(id);
+  const ed = E.edition(project, kind);
+  const u = ed && ed.plannedAt === plannedAt ? ed.units[index] : null;
+  const text = u && u.body ? E.getPath(u.body, partPath) : undefined;
+  if (typeof text !== 'string') return { ok: false, error: '고칠 글을 찾지 못했어요. 그사이 다시 엮었을 수 있어요.' };
+  const where = E.describePath(kind, u.body, partPath);
+  try {
+    const r = await api.edition({
+      kind, step: 'revise', docTitle: project.titleKo || project.title,
+      part: { where: `${E.unitName(kind, index, u)} · ${where.label}`, audience: where.audience, text },
+      note: String(note || '').trim().slice(0, 2000), blocks: E.fit(E.unitBlocks(project, u.plan.block_ids), 20000),
+    });
+    return { ok: true, text: r.text, explanation: r.explanation, base: text };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+
+const EDITION_CSS = () => fs.readFileSync(path.join(__dirname, 'renderer', 'edition.css'), 'utf8');
+const fontLinks = () => FONT_FILES.map(f => pathToFileURL(require.resolve(`@fontsource/${f}`)).href);
+ipcMain.handle('edition:preview', async (_e, { id, kind, book }) => {
+  needLogin();
+  return buildEditionHtml(await shelf.current(id), kind, book, { fontCss: fontLinks(), css: EDITION_CSS(), editable: true });
+});
+// 한 판의 책을 모두(트레이닝판 2권, 공과판 2권 + 초대 카드) 한 폴더에 PDF 로 저장하고 NAS 에도 올린다
+ipcMain.handle('edition:pdf', async (_e, { id, kind }) => {
+  needLogin();
+  if (!E.KINDS.includes(kind)) return { ok: false, error: '판 종류가 올바르지 않아요.' };
+  const r = await dialog.showOpenDialog(win, { title: `${E.LABEL[kind]} PDF 를 저장할 폴더`, properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+  const project = await shelf.load(id);
+  const ed = E.edition(project, kind);
+  if (!ed || !E.progress(ed).built) return { ok: false, error: '아직 엮은 내용이 없어요.' };
+  const base = String((project.booklet && project.booklet.title) || ed.title || project.titleKo || project.title).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 100) || 'booklet';
+  const files = [];
+  for (const [book] of E.BOOKS[kind]) {
+    let file = path.join(r.filePaths[0], `${base} - ${bookFileLabel(kind, book)}.pdf`);
+    for (let i = 2; fs.existsSync(file); i++) file = path.join(r.filePaths[0], `${base} - ${bookFileLabel(kind, book)} (${i}).pdf`);
+    fs.writeFileSync(file, await htmlToPdf(buildEditionHtml(project, kind, book, { fontCss: fontLinks(), css: EDITION_CSS(), onlyBuilt: true }), `${project.id}-${book}`));
+    files.push(file);
+  }
+  await shelf.update(id, (p) => { p.log.push({ at: new Date().toISOString(), text: `${E.LABEL[kind]} PDF ${files.length}개 만듦` }); });
+  for (const f of files) shareSoon(id, f);
+  shell.openPath(r.filePaths[0]);
+  return { ok: true, files };
+});
+
 // ── 책자 PDF ────────────────────────────────────────────────
 const FONT_FILES = ['noto-serif-kr/400.css', 'noto-serif-kr/700.css', 'noto-sans-kr/200.css', 'noto-sans-kr/300.css', 'noto-sans-kr/400.css', 'noto-sans-kr/500.css', 'noto-sans-kr/700.css'];
 function bookletHtml(project) {
@@ -537,9 +723,10 @@ function bookletHtml(project) {
   return buildBookletHtml(project, { fontCss, css });
 }
 
-async function renderPdf(project) {
-  const tmp = path.join(app.getPath('temp'), `wolko-sourcebook-${project.id}.html`);
-  fs.writeFileSync(tmp, bookletHtml(project));
+const renderPdf = (project) => htmlToPdf(bookletHtml(project), project.id);
+async function htmlToPdf(html, tag) {
+  const tmp = path.join(app.getPath('temp'), `wolko-sourcebook-${tag}.html`);
+  fs.writeFileSync(tmp, html);
   const pw = new BrowserWindow({ show: false, webPreferences: { sandbox: true, javascript: true } });
   try {
     await pw.loadFile(tmp);
