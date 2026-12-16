@@ -11,6 +11,8 @@
  *
  * 표는 처음 쓸 때 만든다(camp-team/db/0045_sourcebook_books.sql 과 같은 문장) — 따로 마이그레이션을 돌리지 않아도 된다.
  */
+import { bookDesignSummary } from './sourcebookDesigns.js';
+
 export const RUN_STALE_MS = 2 * 60 * 1000;
 export const VIEW_STALE_MS = 90 * 1000;
 export const MAX_BODY_BYTES = 1_800_000; // D1 한 줄은 2,000,000바이트까지
@@ -48,8 +50,11 @@ export function summarize(project) {
   const str = (v, n = 200) => String(v ?? '').slice(0, n);
   const out = {
     title: str(project.titleKo || project.title), sourceName: str(project.sourceName), stage: str(project.stage, 20),
-    theme: str(bk.theme || 'wave', 20), series: str(bk.series), bookTitle: str(bk.title), total, translated, approved,
+    theme: str(bk.theme || 'wave', 48), series: str(bk.series), bookTitle: str(bk.title), total, translated, approved,
   };
+  // 「디자인 만들기」 디자인을 입힌 책은 책장 표지를 그 색·모양으로 그리도록 디자인 요약을 같이 둔다
+  const design = bookDesignSummary(bk);
+  if (design) out.design = design;
   // NAS 모듈 파일로 만든 책이면 그 파일 경로 (프로그램이 모듈 목록에 「책장에 있음」을 보여 준다)
   if (project.from && project.from.path) out.fromPath = str(project.from.path, 1000);
   return out;

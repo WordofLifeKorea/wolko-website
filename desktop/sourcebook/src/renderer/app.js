@@ -16,6 +16,15 @@ const THEMES = [
   ['ink', '먹', '흰 표지, 붉은 선 하나', 'linear-gradient(90deg,#fbfaf7 70%,#c42a36 70%)'],
 ];
 
+// Claude 가 만든 디자인 (lib/designs.js 를 <script> 로 읽는다). 못 읽었으면 기본 테마만 쓴다
+const W = window.WolkoDesigns || null;
+const bookDesignOf = (bk) => (W && bk ? W.bookDesign(bk) : null);
+/** 작은 표지 (디자인 창). 무늬·색은 design-motifs.css 와 styles.css 의 .cover.ds */
+function miniCoverHtml(d, { series = '', title = '', foot = '' } = {}) {
+  const m = W.miniCover(d);
+  return `<div class="cover mini ${m.cls}" style="${esc(m.style)}" aria-hidden="true">${W.MOTIF_HTML}<span class="cv-series">${esc(series)}</span><span class="cv-title">${esc(title)}</span><span class="cv-foot">${esc(foot)}</span></div>`;
+}
+
 const state = { projects: [], current: null, auth: { loggedIn: false }, progress: {}, tab: 'booklet', device: '', offline: false, loggedOut: false };
 let pendingTranslate = []; // 로그인 뒤 바로 번역할 작업들
 const memo = { blockId: null, busy: new Set() };
@@ -72,6 +81,8 @@ async function refreshList() {
     + (state.offline ? ' · 인터넷이 끊겨 마지막으로 받은 책장을 보여 드려요' : '');
   ul.innerHTML = state.projects.map(p => {
     const theme = THEME_NAME[p.theme] ? p.theme : 'wave';
+    const design = bookDesignOf({ theme: p.theme, design: p.design });
+    const look = design ? W.miniCover(design) : null;
     const remote = remoteRun(p.run);
     const busy = isBusy(p.id) || locksBook(p.run);
     const binding = !busy && p.run && p.run.kind === 'edition';
@@ -84,13 +95,13 @@ async function refreshList() {
     const seen = others(p.viewers);
     const by = p.createdBy && p.createdBy.name ? ` · ${p.createdBy.name} 올림` : '';
     return `<li class="book ${locked ? 'locked' : ''} ${busy ? 'busy' : ''}" data-id="${esc(p.id)}">
-      <button type="button" class="cover theme-${theme} ${picked.has(p.id) ? 'picked' : ''}" aria-label="${esc(title)} ${locked ? esc(stage) : '열기'}">
-        <span class="cv-series">${esc(p.series || 'WOLKO SOURCEBOOK')}</span>
+      <button type="button" class="cover ${look ? look.cls : `theme-${theme}`} ${picked.has(p.id) ? 'picked' : ''}" ${look ? `style="${esc(look.style)}"` : ''} aria-label="${esc(title)} ${locked ? esc(stage) : '열기'}">
+        ${look ? W.MOTIF_HTML : ''}<span class="cv-series">${esc(p.series || 'WOLKO SOURCEBOOK')}</span>
         <span class="cv-title">${esc(title)}</span>
-        ${theme === 'ink' ? '<span class="cv-line"></span>' : ''}${foot}
+        ${!look && theme === 'ink' ? '<span class="cv-line"></span>' : ''}${foot}
       </button>
       <input type="checkbox" class="pick" aria-label="${esc(title)} 선택" ${picked.has(p.id) ? 'checked' : ''}>
-      <span class="bk-name">${esc(title)}</span><span class="bk-meta" title="${esc(THEME_NAME[theme])} 테마">${esc(stage)}${esc(by)}</span>
+      <span class="bk-name">${esc(title)}</span><span class="bk-meta" title="${esc(design ? `${design.name} 디자인` : `${THEME_NAME[theme]} 테마`)}">${esc(stage)}${esc(by)}</span>
       ${seen.length ? `<span class="bk-who">${esc(namesOf(seen))} 님이 보는 중</span>` : ''}
     </li>`;
   }).join('') + `<li class="drop-tile"><button type="button" id="dropTile">Word·PDF를<br>여기에 놓으면<br>바로 번역해요</button></li>`;
@@ -1067,10 +1078,13 @@ function renderBooklet() {
     box.className = 'themes';
     f.prepend(box);
   }
-  const cur = THEME_NAME[bk.theme] ? bk.theme : 'wave';
-  $('#project').style.setProperty('--acc', THEME_ACC[cur]);
-  $('#bookHead').textContent = `한국어 책자 · ${THEME_NAME[cur]} 테마`;
+  // 「디자인 만들기」로 고른 디자인이 있으면 그것, 없으면 기본 테마 넷 중 하나
+  const design = bookDesignOf(bk);
+  const cur = design ? '' : (THEME_NAME[bk.theme] ? bk.theme : 'wave');
+  $('#project').style.setProperty('--acc', design ? design.colors.main : THEME_ACC[cur]);
+  $('#bookHead').textContent = `한국어 책자 · ${design ? `${design.name} 디자인` : `${THEME_NAME[cur]} 테마`}`;
   $('.themes', f).innerHTML = THEMES.map(([k, name, desc, sw]) => `<button type="button" class="theme ${k === cur ? 'on' : ''}" data-theme="${k}"><div class="sw" style="background:${sw}"></div><b>${name}</b><small>${desc}</small></button>`).join('');
+  renderDesignArea();
   for (const k of ['title', 'subtitle', 'series', 'originalCredit', 'team', 'edition']) f.elements[k].value = bk[k] || '';
   f.elements.title.placeholder = p.titleKo || p.title;
   renderSource();
@@ -1155,6 +1169,199 @@ $('#bookletForm').addEventListener('click', async (e) => {
   await patch({ booklet: { theme: t.dataset.theme } });
   renderBooklet();
 });
+// ── 디자인 만들기 ─────────────────────────────────────────
+// 「디자인 만들기」를 누르면 Claude 가 이 책에 맞는 시안 셋을 만든다. 마음에 드는 것이 없으면 다시 만들고,
+// 만든 시안은 모두 팀 서버에 쌓여 「만든 디자인」에서 누구나 다시 쓸 수 있다 (서버가 서버 키로 Claude 를 부른다)
+const dz = { list: [], loaded: false, at: 0, loading: null, gen: 0, listError: '', stale: false, bookId: null,
+  making: new Set(), drafts: new Map(), errors: new Map(), shown: '' };
+/** 시안 미리보기: 표지와 첫 장을 나란히 (A5 두 쪽 = 148mm × 2 + 사이 24px) */
+const THUMB_W = 1143;
+const THUMB_H = 794;
+const THUMB_CSS = `<style>@media screen{html{background:transparent;overflow:hidden}body{margin:0;width:${THUMB_W}px;height:${THUMB_H}px;display:flex;gap:24px;align-items:flex-start;overflow:hidden}.front{display:none}.cover{flex:none;width:148mm;margin:0}.chapter{flex:none;width:148mm;height:210mm;padding:20mm 18mm;background:#fff;overflow:hidden}.chapter~.chapter{display:none}}</style>`;
+const bookTitleOf = (p) => (p && ((p.booklet && p.booklet.title) || p.titleKo || p.title)) || '';
+
+function renderDesignArea() {
+  const f = $('#bookletForm');
+  if (!W || !state.current) return;
+  let box = $('.ds-area', f);
+  if (!box) { box = document.createElement('div'); box.className = 'ds-area'; $('.themes', f).after(box); }
+  const p = state.current;
+  const design = bookDesignOf(p.booklet);
+  const making = dz.making.has(p.id);
+  box.innerHTML = `${design ? `<div class="ds-current">${miniCoverHtml(design, { title: bookTitleOf(p) })}<div class="ds-current-text"><b>${esc(design.name)}</b><small>Claude가 만든 디자인${design.mood ? ` · ${esc(design.mood)}` : ''}</small></div></div>` : ''}
+    <div class="ds-buttons"><button type="button" class="btn sm" id="dsOpenMake">${making ? '시안 만드는 중' : '디자인 만들기'}</button><button type="button" class="btn sm ghost" id="dsOpenList">만든 디자인</button></div>`;
+}
+$('#bookletForm').addEventListener('click', (e) => {
+  if (e.target.closest('#dsOpenMake')) openDesigns({ make: true });
+  else if (e.target.closest('#dsOpenList')) openDesigns();
+});
+
+function openDesigns({ make = false } = {}) {
+  if (!W || !state.current) return;
+  if (!state.auth.loggedIn) { openLogin(); return; }
+  const id = state.current.id;
+  // 다른 책으로 바꾸면 바라는 느낌 칸도 비운다 (앞 책의 느낌이 이 책 시안에 섞이지 않게)
+  if (dz.bookId !== id) { dz.bookId = id; dz.shown = ''; $('#dsHint').value = ''; }
+  $('#dsWhere').textContent = `「${bookTitleOf(state.current)}」에 맞춰 Claude가 시안을 만들어요. 만든 시안은 모두 팀 목록에 남아요.`;
+  renderDesignDlg();
+  if (!$('#designDlg').open) $('#designDlg').showModal();
+  loadDesigns();
+  // 이미 이 책의 시안이 나와 있으면 그것을 보여 준다 (더 만들기는 창 안의 버튼으로)
+  if (make && !dz.making.has(id) && !(dz.drafts.get(id) || []).length) makeDesigns(id);
+}
+$('#dsClose').addEventListener('click', () => $('#designDlg').close());
+$('#dsMake').addEventListener('click', () => { if (dz.bookId) makeDesigns(dz.bookId); });
+$('#dsHint').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#dsMake').click(); } });
+
+async function makeDesigns(id) {
+  if (dz.making.has(id)) return;
+  const gen = dz.gen;
+  const title = bookTitleOf(state.projects.find(b => b.id === id) || (state.current && state.current.id === id ? state.current : null)) || '이 책';
+  dz.making.add(id);
+  dz.errors.delete(id);
+  renderDesignDlg(); renderDesignArea();
+  let r;
+  try { r = await sb.designs.make(id, $('#dsHint').value.trim()); } catch (e) { r = { ok: false, error: e.message }; }
+  if (gen !== dz.gen) return; // 그사이 로그아웃했다
+  dz.making.delete(id);
+  const here = $('#designDlg').open && dz.bookId === id;
+  if (r.ok) {
+    dz.drafts.set(id, r.designs);
+    // 서버 목록을 다시 받기 전에도 새 시안이 목록 맨 앞에 보이게
+    dz.list = [...r.designs, ...dz.list.filter(d => !r.designs.some(x => x.id === d.id))];
+    if (!here) toast(`「${title}」 디자인 시안 3개가 나왔어요. 책자 탭의 「만든 디자인」에서 골라 주세요.`, 7000);
+  } else {
+    dz.errors.set(id, r.error || '시안을 만들지 못했어요.');
+    if (!here) toast(`디자인 시안을 만들지 못했어요: ${r.error}`, 7000);
+  }
+  renderDesignDlg(); renderDesignArea();
+}
+
+function loadDesigns({ force = false } = {}) {
+  if (dz.loading) return dz.loading;
+  if (!force && dz.loaded && Date.now() - dz.at < 30000) { renderSaved(); return Promise.resolve(); }
+  const gen = dz.gen;
+  const job = sb.designs.list().then((r) => {
+    if (gen !== dz.gen) return;
+    dz.list = r.designs || [];
+    dz.listError = r.error || '';
+    dz.stale = !!r.stale;
+    dz.loaded = true; dz.at = Date.now();
+  }).catch((e) => { if (gen === dz.gen) dz.listError = e.message; })
+    .finally(() => { if (dz.loading === job) dz.loading = null; renderSaved(); });
+  dz.loading = job;
+  return job;
+}
+
+function renderDesignDlg() {
+  const id = dz.bookId;
+  if (!id) return;
+  const making = dz.making.has(id);
+  const drafts = dz.drafts.get(id) || [];
+  $('#dsMake').disabled = making;
+  $('#dsMake').textContent = drafts.length ? '새 시안 3개 더 만들기' : '시안 3개 만들기';
+  const err = dz.errors.get(id);
+  const st = $('#dsStatus');
+  st.classList.toggle('err', !!err && !making);
+  st.textContent = making ? 'Claude가 이 책에 맞는 시안 3개를 만들고 있어요. 1분쯤 걸려요. 창을 닫아도 계속 만들어요.'
+    : err ? `시안을 만들지 못했어요: ${err}`
+      : drafts.length ? '마음에 드는 시안의 「이 디자인 쓰기」를 누르세요. 마음에 드는 것이 없으면 바라는 느낌을 적고 새 시안을 만들어 보세요. 앞의 시안은 아래 목록에 남아요.'
+        : '「시안 3개 만들기」를 누르면 Claude가 이 책의 제목과 내용을 보고 서로 다른 시안 셋을 만들어요.';
+  // 시안 칸은 바뀔 때만 다시 그린다 (미리보기 깜박임 방지)
+  const key = making ? `${id}:making` : `${id}:${drafts.map(d => d.id).join(',')}:${currentDesignId()}`;
+  if (key !== dz.shown) {
+    dz.shown = key;
+    const box = $('#dsDrafts');
+    if (making) box.innerHTML = [1, 2, 3].map(n => `<div class="ds-card wait"><div class="ds-thumb"><span>시안 ${n}</span></div><div class="ds-card-text"><b>만드는 중</b><small>색과 표지 모양을 고르고 있어요</small></div></div>`).join('');
+    else if (!drafts.length) box.innerHTML = '';
+    else {
+      const on = currentDesignId();
+      box.innerHTML = drafts.map((d, i) => `<article class="ds-card" data-id="${esc(d.id)}">
+        <div class="ds-thumb"><iframe tabindex="-1" title="시안 ${i + 1} 미리보기"></iframe></div>
+        <div class="ds-card-text"><b>${esc(d.name)}</b><small>${esc(d.mood)}</small><small class="ds-about">${esc(W.describe(d))}</small></div>
+        <button type="button" class="btn sm ${d.id === on ? '' : 'primary'} ds-use" ${d.id === on ? 'disabled' : ''}>${d.id === on ? '지금 쓰는 디자인' : '이 디자인 쓰기'}</button>
+      </article>`).join('');
+      fitThumbs();
+      drafts.forEach(async (d, i) => {
+        let html = '';
+        try { html = await sb.designs.sample(id, d); } catch { /* 미리보기만 못 보여 준다 */ }
+        const frame = box.querySelectorAll('.ds-card iframe')[i];
+        if (html && frame && frame.isConnected) frame.srcdoc = html.replace('</head>', `${THUMB_CSS}</head>`);
+      });
+    }
+  }
+  renderSaved();
+}
+/** 미리보기(두 쪽, THUMB_W px)를 칸 너비에 맞게 줄인다 */
+function fitThumbs() {
+  for (const t of document.querySelectorAll('#dsDrafts .ds-thumb')) t.style.setProperty('--k', String(t.clientWidth / THUMB_W));
+}
+new ResizeObserver(fitThumbs).observe($('#dsDrafts'));
+const currentDesignId = () => {
+  const d = state.current && state.current.id === dz.bookId ? bookDesignOf(state.current.booklet) : null;
+  return d ? d.id || '' : '';
+};
+
+function renderSaved() {
+  const ul = $('#dsSaved');
+  const id = dz.bookId;
+  if (!id) return;
+  const drafts = new Set((dz.drafts.get(id) || []).map(d => d.id));
+  const list = dz.list.filter(d => !drafts.has(d.id)); // 위 시안 칸에 보이는 것은 빼고
+  const on = currentDesignId();
+  const p = state.current && state.current.id === id ? state.current : null;
+  $('#dsCount').textContent = list.length ? `${list.length}개` : '';
+  const note = $('#dsSavedNote');
+  note.hidden = !(dz.listError || !list.length);
+  note.textContent = dz.listError ? (dz.stale ? `인터넷이 끊겨 마지막으로 받은 목록이에요. (${dz.listError})` : `목록을 받지 못했어요: ${dz.listError}`)
+    : !dz.loaded ? '목록을 받는 중이에요.' : '아직 만든 디자인이 없어요.';
+  ul.innerHTML = list.map(d => `<li class="ds-item ${d.id === on ? 'on' : ''}" data-id="${esc(d.id)}">
+    ${miniCoverHtml(d, { series: p ? (p.booklet && p.booklet.series) || '' : '', title: p ? bookTitleOf(p) : d.name })}
+    <div class="ds-item-text"><b>${esc(d.name)}</b><small>${esc([d.createdName, fmtDay(d.createdAt)].filter(Boolean).join(' · '))}</small>${d.bookTitle ? `<small class="ds-for">「${esc(d.bookTitle)}」에 맞춰 만듦</small>` : ''}</div>
+    <div class="ds-item-actions"><button type="button" class="btn sm ${d.id === on ? '' : 'primary'} ds-use" ${d.id === on ? 'disabled' : ''}>${d.id === on ? '쓰는 중' : '쓰기'}</button><button type="button" class="btn sm ghost ds-del">지우기</button></div>
+  </li>`).join('');
+}
+
+$('#designDlg').addEventListener('click', async (e) => {
+  const use = e.target.closest('.ds-use');
+  const del = e.target.closest('.ds-del');
+  if (!use && !del) return;
+  const el = e.target.closest('[data-id]');
+  const d = el && dz.list.find(x => x.id === el.dataset.id) || (dz.drafts.get(dz.bookId) || []).find(x => el && x.id === el.dataset.id);
+  if (!d) return;
+  if (use) await useDesign(d);
+  else await removeDesign(d);
+});
+async function useDesign(d) {
+  const id = dz.bookId;
+  const spec = W.normalizeDesign(d);
+  if (!spec || !spec.id) return;
+  try {
+    await patch({ booklet: { theme: W.themeKey(spec.id), design: spec } }, id);
+  } catch (e) { toast(`디자인을 입히지 못했어요: ${e.message}`, 5000); return; }
+  if (state.current && state.current.id === id && state.tab === 'booklet') renderBooklet();
+  $('#designDlg').close();
+  toast(`「${spec.name}」 디자인을 입혔어요. 책자 PDF와 두 판 책에도 이 디자인이 들어가요.`, 5000);
+  refreshList();
+}
+async function removeDesign(d) {
+  if (!confirm(`「${d.name}」 디자인을 팀 목록에서 지울까요?\n이미 이 디자인을 입힌 책은 모양이 그대로예요.`)) return;
+  const r = await sb.designs.remove(d.id);
+  if (!r.ok) { toast(`지우지 못했어요: ${r.error}`, 5000); return; }
+  dz.list = dz.list.filter(x => x.id !== d.id);
+  for (const [k, v] of dz.drafts) dz.drafts.set(k, v.filter(x => x.id !== d.id));
+  dz.shown = '';
+  renderDesignDlg();
+}
+/** 로그아웃하면 디자인 목록·시안을 비운다 (다른 계정으로 들어와도 섞이지 않게) */
+function resetDesigns() {
+  dz.gen++;
+  dz.list = []; dz.loaded = false; dz.at = 0; dz.listError = ''; dz.stale = false; dz.loading = null;
+  dz.making.clear(); dz.drafts.clear(); dz.errors.clear(); dz.shown = ''; dz.bookId = null;
+  $('#dsHint').value = '';
+  if ($('#designDlg').open) $('#designDlg').close();
+}
+
 $('#bookletForm').addEventListener('change', async (e) => {
   if (!e.target.name) return;
   await patch({ booklet: { [e.target.name]: e.target.value } });
@@ -1338,7 +1545,7 @@ function openLogin() {
   $('#loginDlg').showModal();
 }
 $('#accountBtn').addEventListener('click', async () => {
-  if (state.auth.loggedIn) { if (confirm('로그아웃할까요?')) { await settleEdits(); await sb.auth.logout(); state.auth.loggedIn = false; renderAuth(); showLibrary(); } return; }
+  if (state.auth.loggedIn) { if (confirm('로그아웃할까요?')) { await settleEdits(); await sb.auth.logout(); resetDesigns(); state.auth.loggedIn = false; renderAuth(); showLibrary(); } return; }
   openLogin();
 });
 // 엔터는 폼의 첫 제출 단추를 누른 것과 같아서, 닫기는 제출 단추가 아니게 두고 엔터가 로그인이 되게 한다

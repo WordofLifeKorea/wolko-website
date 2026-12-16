@@ -4,11 +4,14 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data:; style-src 'self' 'unsafe-inline' file:; font-src 'self' file: data:; script-src 'self'; frame-src 'self' about: file:">
 <title>WOLKO Publisher</title>
+<link rel="stylesheet" href="../../node_modules/@fontsource/noto-sans-kr/300.css">
 <link rel="stylesheet" href="../../node_modules/@fontsource/noto-sans-kr/400.css">
 <link rel="stylesheet" href="../../node_modules/@fontsource/noto-sans-kr/500.css">
 <link rel="stylesheet" href="../../node_modules/@fontsource/noto-sans-kr/700.css">
 <link rel="stylesheet" href="../../node_modules/@fontsource/noto-serif-kr/400.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/noto-serif-kr/700.css">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="design-motifs.css">
 </head>
 <body>
 <!-- 첫 화면: 책장 (표지로 고르기) -->
@@ -254,7 +257,26 @@
   <div id="modFiles" class="mod-files"></div>
 </dialog>
 
+<dialog id="designDlg" class="dlg wide-dlg mod-dlg ds-dlg" aria-labelledby="dsTitle">
+  <div class="mod-dlg-head">
+    <div><h2 id="dsTitle">디자인 만들기</h2><p id="dsWhere" class="muted small"></p></div>
+    <button type="button" id="dsClose" class="btn ghost sm">닫기</button>
+  </div>
+  <div class="ds-body">
+    <div class="ds-make">
+      <input id="dsHint" maxlength="300" placeholder="바라는 느낌이 있으면 적어 주세요 (예: 따뜻한 가을 느낌, 청소년용으로 밝게)" aria-label="바라는 느낌">
+      <button type="button" id="dsMake" class="btn primary sm">시안 3개 만들기</button>
+    </div>
+    <p id="dsStatus" class="muted small ds-status" role="status"></p>
+    <div id="dsDrafts" class="ds-drafts"></div>
+    <h3 class="ds-saved-h">팀이 만든 디자인 <span id="dsCount" class="muted small"></span></h3>
+    <p id="dsSavedNote" class="muted small" hidden></p>
+    <ul id="dsSaved" class="ds-saved"></ul>
+  </div>
+</dialog>
+
 <div id="toast" class="toast" hidden></div>
+<script src="../lib/designs.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

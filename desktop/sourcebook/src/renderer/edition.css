@@ -149,3 +149,58 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .back-c dt { color: #6b7478; }
 .back-c dd { margin: 0; border-bottom: .5pt solid #b9c2c5; height: 4.6mm; }
 .back-c .c-foot { margin-top: auto; font-size: 6.5pt; color: #6b7478; letter-spacing: .06em; }
+
+/* ── Claude 가 만든 디자인 (body.ds — lib/designs.js 가 거른 색과 정해진 낱말만 들어온다, 무늬는 design-motifs.css) ── */
+.ds { --ds-r: 2mm; --ds-r-sm: 1mm; }
+.ds-corner-square { --ds-r: 0; --ds-r-sm: 0; }
+.ds .cv-shape { display: none; }
+/* 표지 짜임 — solid 는 기본(지침서·교사용은 색 표지, 노트·학생용은 밝은 표지) */
+.ds-cover-light .cover, .ds-cover-frame .cover, .ds-cover-band .cover { background: var(--c3); color: var(--c1); }
+.ds-cover-frame .cover { box-shadow: inset 0 0 0 8mm var(--c3), inset 0 0 0 8.8mm var(--c1); padding: 26mm 25mm 24mm; }
+.ds-cover-band .cv-main { background: var(--c1); color: #fff; margin-left: -20mm; margin-right: -20mm; padding: 12mm 20mm 13mm; }
+.ds-cover-split .cover { background: linear-gradient(180deg, var(--c1) 0 60%, var(--c3) 60%); color: #fff; }
+.ds-cover-split .cv-name, .ds-cover-split .cv-foot { color: var(--c1); }
+/* 판 이름(코어 트레이닝판·교회 공과판) 색: 주색 바탕 위에서는 강조색(읽히지 않으면 흰색), 밝은 바탕 위에서는 주색 */
+.ds .cover .cv-kind { color: var(--c2t); opacity: 1; }
+.ds .cover-light .cv-kind, .ds-cover-light .cover .cv-kind, .ds-cover-frame .cover .cv-kind { color: var(--c1); opacity: .8; }
+.ds-cover-band .cover .cv-kind, .ds-cover-split .cover .cv-kind { color: var(--c2t); opacity: 1; }
+/* 제목 자리 */
+.ds-align-top .cv-main { margin-top: 14mm; margin-bottom: auto; }
+.ds-align-center .cv-main { margin-top: auto; margin-bottom: auto; }
+.ds-align-bottom .cv-main { margin-top: auto; margin-bottom: 10mm; }
+.ds.ds-cover-split .cv-main { margin-top: auto; margin-bottom: 84mm; }
+.ds.ds-cover-split .cover-light .cv-main { margin-bottom: 66mm; }
+/* 제목·본문 글꼴 */
+.ds-title-serif .cover h1, .ds-title-serif .u-head h2, .ds-title-serif .step-h, .ds-title-serif .toc-title { font-family: 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif; font-weight: 700; }
+.ds-title-sans .cover h1 { letter-spacing: -.03em; }
+.ds-title-sans-light .cover h1 { font-weight: 300; font-size: 33pt; line-height: 1.25; }
+.ds-title-sans-light .u-head h2 { font-weight: 500; }
+.ds-body-serif { font-family: 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif; font-size: 10.3pt; line-height: 1.8; }
+.ds-body-serif .lb, .ds-body-serif .u-no, .ds-body-serif .toc .num, .ds-body-serif .flow, .ds-body-serif .facts th, .ds-body-serif .timeline, .ds-body-serif .cv-top, .ds-body-serif .cv-foot { font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+/* 세션·과 머리 — band 는 기본 모양(색 띠) */
+.ds .u-head { border-radius: var(--ds-r); }
+.ds-head-rule .u-head, .ds-head-number .u-head, .ds-head-tab .u-head { background: transparent; color: var(--ink); border-radius: 0; padding-left: 0; padding-right: 0; }
+.ds-head-rule .u-head, .ds-head-number .u-head, .ds-head-tab .u-head { padding-top: 4mm; }
+.ds-head-rule .u-head { border-top: 3pt solid var(--c1); }
+.ds-head-rule .u-head h2 { color: var(--c1); }
+.ds-head-rule .u-no { color: var(--c1); }
+.ds-head-rule .u-min, .ds-head-number .u-min, .ds-head-tab .u-min { right: 0; color: var(--c1); }
+.ds-head-number .u-head { padding-top: 0; padding-bottom: 4mm; border-bottom: .8pt solid var(--c1); }
+.ds-head-number .u-no { display: block; font-size: 28pt; font-weight: 200; letter-spacing: -.01em; line-height: 1.1; color: var(--c1); }
+.ds-head-number .u-min { top: 2mm; }
+.ds-head-tab .u-head { padding-top: 0; padding-bottom: 3.5mm; border-bottom: 1.6pt solid var(--c2); }
+.ds-head-tab .u-no { display: inline-block; background: var(--c1); color: #fff; padding: 1.2mm 3.2mm; line-height: 1.3; border-radius: var(--ds-r-sm); }
+.ds-head-tab .u-min { top: 0; }
+.ds-head-number .u-step, .ds-head-rule .u-step, .ds-head-tab .u-step { color: var(--c1); opacity: .85; }
+/* 주색 위의 세션·과 번호와 초대 카드 꼬리는 주색 위에서 읽히는 강조색(--c2t), 흰 종이 위 단계 번호는 --accent.
+   노트·학생용 머리는 밝은 바탕이라 원래 규칙(주색)을 그대로 둔다 */
+.ds-head-band:not(.book-participant):not(.book-student) .u-no, .ds .front-c .c-foot { color: var(--c2t); }
+.ds:not(.book-student) .step-h .n { color: var(--accent); }
+/* 상자 (성경·암송·묵상·활동·결단·흐름 안내) */
+.ds .scripture, .ds .memory, .ds .devotion, .ds .activity, .ds .commit, .ds .goalbox, .ds .discuss, .ds .tip, .ds .memo-box, .ds .for-student, .ds .momentum, .ds .intro-steps li, .ds .tnote { border-radius: var(--ds-r); }
+.ds .flow span, .ds .mini-card, .ds .ans { border-radius: var(--ds-r-sm); }
+.ds-box-outline .scripture, .ds-box-outline .memory, .ds-box-outline .devotion, .ds-box-outline .activity, .ds-box-outline .commit, .ds-box-outline .intro-steps li { background: transparent; border: .8pt solid var(--ds-line); }
+.ds-box-rule .scripture, .ds-box-rule .memory, .ds-box-rule .devotion, .ds-box-rule .activity, .ds-box-rule .commit, .ds-box-rule .intro-steps li { background: transparent; border: 0; border-top: 1pt solid var(--c1); border-bottom: 1pt solid var(--c1); border-radius: 0; padding-left: 1mm; padding-right: 1mm; }
+/* 흐름 표는 줄이 겹치지 않게 칸마다 아랫줄만 (첫 칸은 윗줄도) */
+.ds-box-rule .intro-steps li { border-top: 0; }
+.ds-box-rule .intro-steps li:first-child { border-top: 1pt solid var(--c1); }

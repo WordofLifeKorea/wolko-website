@@ -19,6 +19,7 @@ const { buildBookletHtml, THEMES } = require('./lib/booklet');
 const E = require('./lib/editions');
 const { buildEditionHtml, bookFileLabel } = require('./lib/editionBooklet');
 const F = require('./lib/finished');
+const D = require('./lib/designs');
 const M = require('./lib/manuscript');
 const pybuild = require('./lib/pybuild');
 
@@ -1107,7 +1108,9 @@ ipcMain.handle('edition:revise', async (_e, { id, kind, plannedAt, index, path: 
   } catch (e) { return { ok: false, error: e.message }; }
 });
 
-const EDITION_CSS = () => fs.readFileSync(path.join(__dirname, 'renderer', 'edition.css'), 'utf8');
+// 「디자인 만들기」 표지 무늬(design-motifs.css)는 A5 책자와 두 판 책자가 함께 쓴다
+const DESIGN_CSS = () => fs.readFileSync(path.join(__dirname, 'renderer', 'design-motifs.css'), 'utf8');
+const EDITION_CSS = () => `${fs.readFileSync(path.join(__dirname, 'renderer', 'edition.css'), 'utf8')}\n${DESIGN_CSS()}`;
 const fontLinks = () => FONT_FILES.map(f => pathToFileURL(require.resolve(`@fontsource/${f}`)).href);
 ipcMain.handle('edition:preview', async (_e, { id, kind, book }) => {
   needLogin();
@@ -1140,7 +1143,7 @@ ipcMain.handle('edition:pdf', async (_e, { id, kind }) => {
 const FONT_FILES = ['noto-serif-kr/400.css', 'noto-serif-kr/700.css', 'noto-sans-kr/200.css', 'noto-sans-kr/300.css', 'noto-sans-kr/400.css', 'noto-sans-kr/500.css', 'noto-sans-kr/700.css'];
 function bookletHtml(project) {
   const fontCss = FONT_FILES.map(f => pathToFileURL(require.resolve(`@fontsource/${f}`)).href);
-  const css = fs.readFileSync(path.join(__dirname, 'renderer', 'booklet.css'), 'utf8');
+  const css = `${fs.readFileSync(path.join(__dirname, 'renderer', 'booklet.css'), 'utf8')}\n${DESIGN_CSS()}`;
   return buildBookletHtml(project, { fontCss, css });
 }
 
@@ -1228,6 +1231,91 @@ ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
   return { ok: true, files, failed };
 });
 ipcMain.handle('booklet:preview', async (_e, id) => { needLogin(); return bookletHtml(await shelf.current(id)); });
+
+// ── 디자인 만들기 ──────────────────────────────────────────
+// Claude 가 이 책에 맞는 시안 셋을 만든다 (서버가 서버 키로 부르고, 만든 시안은 모두 팀 서버에 쌓인다).
+// 책에 입히면 booklet.theme = 'd-<id>', booklet.design = 걸러 낸 사본 (lib/designs.js)
+const designsCacheFile = () => path.join(userDir(), 'designs-cache.json');
+const cleanDesigns = (list) => (Array.isArray(list) ? list : []).map((d) => {
+  const spec = D.normalizeDesign(d);
+  if (!spec || !spec.id) return null;
+  const who = (v, n) => String(v || '').slice(0, n);
+  return { ...spec, batch: who(d.batch, 40), bookId: who(d.bookId, 64), bookTitle: who(d.bookTitle, 200), hint: who(d.hint, 300), createdBy: who(d.createdBy, 200), createdName: who(d.createdName, 80), createdAt: who(d.createdAt, 40) };
+}).filter(Boolean);
+ipcMain.handle('designs:list', async () => {
+  if (!getToken()) return { designs: [], loggedOut: true };
+  try {
+    const r = await api.listDesigns();
+    const designs = cleanDesigns(r.designs);
+    try { fs.writeFileSync(designsCacheFile(), JSON.stringify({ server: readSettings().server, designs })); } catch { /* */ }
+    return { designs, me: r.me || '' };
+  } catch (e) {
+    if (e.status === 401) return { designs: [], loggedOut: true, error: e.message };
+    // 끊겼으면 마지막으로 받은 목록 (입히기는 책 사본으로 되니 그대로 쓸 수 있다)
+    let cached = null;
+    try { cached = JSON.parse(fs.readFileSync(designsCacheFile(), 'utf8')); } catch { /* 없음 */ }
+    if (cached && cached.server === readSettings().server) return { designs: cleanDesigns(cached.designs), stale: true, error: e.message };
+    return { designs: [], error: e.message };
+  }
+});
+/** 장 제목 (차례) */
+const chapterTitles = (project) => project.sections.map((sec) => {
+  const h = sec.blocks.find(b => b.type === 'heading');
+  return String(h ? (h.ko || h.src) : (sec.titleKo || sec.title || '')).replace(/\*\*?/g, '').trim();
+}).filter(Boolean);
+/** 본문 맛보기 (번역된 글 먼저, 1500자까지) */
+function sampleText(project) {
+  let out = '';
+  for (const sec of project.sections) {
+    for (const b of sec.blocks) {
+      if (out.length >= 1500) return out.slice(0, 1500);
+      if (['paragraph', 'quote', 'scripture', 'question', 'list'].includes(b.type)) out += `${String(b.ko || b.src || '').replace(/\*\*?/g, '')}\n`;
+    }
+  }
+  return out.slice(0, 1500);
+}
+ipcMain.handle('designs:make', async (_e, { id, hint }) => {
+  needLogin();
+  try {
+    const project = await shelf.current(id);
+    const bk = project.booklet || {};
+    const body = {
+      bookId: project.id, title: String(bk.title || project.titleKo || project.title || '').slice(0, 200),
+      subtitle: String(bk.subtitle || '').slice(0, 200), series: String(bk.series || '').slice(0, 120),
+      outline: chapterTitles(project).slice(0, 16), sample: sampleText(project),
+      hint: String(hint || '').trim().slice(0, 300),
+    };
+    const current = D.bookDesign(bk);
+    if (current) body.current = current;
+    // 보내자마자 연결이 끊겼거나 서버가 잠깐 안 되면(502) 한 번 더. 오래 기다리다 끊긴 것은 서버가 이미
+    // 만들어 저장했을 수 있으니 다시 보내지 않는다 (Claude 오류로 실패하면 서버는 아무것도 저장하지 않는다)
+    for (let attempt = 0; ; attempt++) {
+      const started = Date.now();
+      try {
+        const r = await api.makeDesigns(body);
+        return { ok: true, designs: cleanDesigns(r.designs) };
+      } catch (e) {
+        const quickDrop = e.status === 0 && Date.now() - started < 15000;
+        if (attempt >= 1 || !(quickDrop || e.status === 502)) return { ok: false, error: e.message, status: e.status };
+        await wait(3000);
+      }
+    }
+  } catch (e) { return { ok: false, error: e.message, status: e.status }; }
+});
+ipcMain.handle('designs:remove', async (_e, designId) => {
+  needLogin();
+  try { await api.deleteDesign(String(designId || '')); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; }
+});
+/** 시안 미리보기: 이 책의 표지와 첫 장을 그 디자인으로 (A5 책자, 앞 두 장만) */
+ipcMain.handle('designs:sample', async (_e, { id, design }) => {
+  needLogin();
+  const d = D.normalizeDesign(design);
+  if (!d) return '';
+  const project = await shelf.current(id);
+  const chapters = project.sections.filter(sec => sec.blocks.some(b => b.ko || b.src)).slice(0, 1)
+    .map(sec => ({ ...sec, blocks: sec.blocks.slice(0, 18) }));
+  return bookletHtml({ ...project, sections: chapters, booklet: { ...(project.booklet || {}), theme: D.themeKey(d.id || 'preview'), design: d } });
+});
 
 // ── 업데이트 (확인할 때마다 NAS 에서 받아 설치하고 다시 연다) ─────────────
 const { createUpdater, createFolderUpdater, createServerUpdater, readUpdateUrl, resolveUpdateDir, findUpdateDir, probeDirs, hasVersions } = require('./lib/update');

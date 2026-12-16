@@ -3,6 +3,8 @@
  * 책자 HTML — A5 판형, 표지 · 판권 · 차례 · 장 표지 · 본문. Electron(Chromium)의 printToPDF 로 PDF 가 된다.
  * 글꼴은 프로그램에 들어 있는 본명조 계열(Noto Serif KR) · 본고딕 계열(Noto Sans KR)을 쓴다.
  */
+const D = require('./designs');
+
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** **굵게** · *기울임* 을 태그로 (먼저 이스케이프) */
 /** 곧은 따옴표를 둥근 따옴표로 */
@@ -60,6 +62,9 @@ function renderBlocks(blocks) {
 function buildBookletHtml(project, { fontCss = [], css = '' } = {}) {
   const meta = Object.assign({ subtitle: '', series: '', originalCredit: 'Word of Life Fellowship', team: '월코 미디어·소스 팀', edition: '' }, project.booklet || {});
   const title = meta.title || project.titleKo || project.title;
+  // 「디자인 만들기」로 고른 디자인이 있으면 그 색·모양, 없으면 기본 테마 넷 중 하나
+  const design = D.bookDesign(meta);
+  const bodyClass = design ? `theme-custom ${D.designClasses(design)}` : `theme-${esc(THEMES[meta.theme] ? meta.theme : 'wave')}`;
   const year = new Date().getFullYear();
   const chapters = project.sections.filter(s => s.blocks.some(b => b.type !== 'heading' || b.ko || b.src));
   const headingOf = (s) => s.blocks.find(b => b.type === 'heading');
@@ -80,9 +85,10 @@ function buildBookletHtml(project, { fontCss = [], css = '' } = {}) {
   return `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>${esc(title)}</title>
 ${fontCss.map(h => `<link rel="stylesheet" href="${esc(h)}">`).join('\n')}
-<style>${css}</style></head>
-<body class="theme-${esc(THEMES[meta.theme] ? meta.theme : 'wave')}">
+<style>${css}${design ? `\n${D.designRootCss(design)}` : ''}</style></head>
+<body class="${bodyClass}">
 <section class="cover">
+${design ? D.MOTIF_HTML : ''}
   <div class="cover-top">${meta.series ? `<span class="series">${esc(meta.series)}</span>` : ''}</div>
   <div class="cover-main">
     <h1>${inline(title)}</h1>

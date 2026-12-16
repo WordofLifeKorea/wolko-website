@@ -5,6 +5,7 @@
  * fn 이 false 를 돌려주면 저장하지 않는다.
  */
 const { stats } = require('./organize');
+const D = require('./designs');
 
 const STATUSES = ['pending', 'translated', 'approved', 'failed'];
 const TYPES = ['heading', 'subheading', 'paragraph', 'list', 'quote', 'scripture', 'question', 'note'];
@@ -57,6 +58,9 @@ function patchFn({ blocks = [], sections = [], booklet, instruction }, conflicts
     if (booklet && typeof booklet === 'object') {
       project.booklet = project.booklet || {};
       for (const k of BOOKLET_KEYS) if (typeof booklet[k] === 'string') project.booklet[k] = booklet[k].slice(0, 200);
+      // 「디자인 만들기」 디자인: 값 사본을 걸러서 같이 둔다. 기본 테마로 바꾸면 사본은 지운다
+      if (booklet.design && typeof booklet.design === 'object') { const d = D.normalizeDesign(booklet.design); if (d) project.booklet.design = d; }
+      if (typeof booklet.theme === 'string' && !D.isDesignTheme(project.booklet.theme)) delete project.booklet.design;
     }
     if (typeof instruction === 'string') project.instruction = instruction.slice(0, 2000);
     const st = stats(project);
