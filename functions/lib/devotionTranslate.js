@@ -9,7 +9,7 @@
  */
 import { callClaude, DEFAULT_MODEL } from './campteamAi.js';
 import { anthropicRoute } from './anthropicRoute.js';
-import { applyGlossary, glossaryPairs } from './prayerTranslate.js';
+import { applyGlossary, glossaryPairs, missionaryTitle, MISSIONARY_RULE } from './prayerTranslate.js';
 
 export const TR_FIELDS = ['title', 'speaker', 'verseRef', 'verseText', 'body', 'notes', 'meeting'];
 export const DEVOTION_TR_TIMEOUT_MS = 20000;
@@ -49,6 +49,7 @@ function buildPrompt(fields, to) {
     'Keep the formatting exactly: lines starting with "## " stay headings, "- " list items stay list items, "- [ ] " and "- [x] " to-do markers stay unchanged, and keep every line break.',
     'Keep dates, times, numbers, links, names and Bible references exactly (translate only book names where natural).',
     `Always use these exact names and titles: ${glossaryPairs()}.`,
+    MISSIONARY_RULE,
     'Output ONE JSON object only (no markdown) with exactly the same keys as the input "fields" object, each value the translated string.',
   ].join('\n');
   return { system, user: JSON.stringify({ to, fields }) };
@@ -69,7 +70,7 @@ export async function translateFields(env, fields, to, { fetchImpl, timeoutMs = 
     const out = {};
     for (const k of keys) {
       if (typeof obj?.[k] !== 'string') return null;
-      let v = applyGlossary(obj[k], to).replace(/\r\n?/g, '\n').trim();
+      let v = missionaryTitle(fields[k], applyGlossary(obj[k], to), to).replace(/\r\n?/g, '\n').trim();
       if (ONE_LINE.has(k)) v = v.replace(/\s+/g, ' ');
       out[k] = v;
     }
