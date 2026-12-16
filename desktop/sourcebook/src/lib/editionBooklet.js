@@ -8,12 +8,16 @@
  */
 const { inline } = require('./booklet');
 const { LABEL, BOOKS, splitBlanks, stripBlanks, describePath, unitName } = require('./editions');
+const D = require('./designs');
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const two = (n) => String(n).padStart(2, '0');
 const has = (s) => !!String(s || '').trim();
 
-/** 공과판 색은 책 테마를 따라 바뀐다. 트레이닝판은 월코 교사 교육 자료의 청록·노랑·크림 */
+/**
+ * 공과판 색은 책 테마를 따라 바뀐다. 트레이닝판은 월코 교사 교육 자료의 청록·노랑·크림.
+ * 「디자인 만들기」로 고른 디자인(design)이 있으면 두 판 모두 그 색을 쓴다.
+ */
 const PALETTES = {
   training: { c1: '#0F4C5C', c2: '#F2B134', c3: '#FBF6EA', ink: '#1d2b30' },
   wave: { c1: '#1E5AA8', c2: '#F5B83D', c3: '#EEF4FB', ink: '#1b2633' },
@@ -21,7 +25,8 @@ const PALETTES = {
   field: { c1: '#3D6838', c2: '#E3B43F', c3: '#F1F5EC', ink: '#1f2a1d' },
   ink: { c1: '#26333B', c2: '#D2463C', c3: '#F4F3EF', ink: '#1c2226' },
 };
-function palette(kind, theme) {
+function palette(kind, theme, design) {
+  if (design) { const c = design.colors; return { c1: c.main, c2: c.accent, c3: c.paper, ink: c.ink }; }
   if (kind === 'training') return PALETTES.training;
   return PALETTES[theme] && theme !== 'training' ? PALETTES[theme] : PALETTES.wave;
 }
@@ -55,11 +60,11 @@ function makeTools(editable, kind, ed) {
 }
 
 // ── 공통: 표지 · 차례 ──────────────────────────────────────
-function cover({ kind, book, title, theme, meta }) {
+function cover({ kind, book, title, meta, design }) {
   const bookName = Object.fromEntries(BOOKS[kind])[book];
   const series = kind === 'training' ? 'WOLKO CORE TRAINING' : 'WOLKO 교회 공과';
   const learner = book === 'participant' || book === 'student';
-  return `<section class="cover ${learner ? 'cover-light' : 'cover-dark'}">
+  return `<section class="cover ${learner ? 'cover-light' : 'cover-dark'}">${design ? D.MOTIF_HTML : ''}
   <div class="cv-top"><span class="cv-series">${esc(series)}</span><span class="cv-book">${esc(bookName)}</span></div>
   <div class="cv-main">
     <p class="cv-kind">${esc(LABEL[kind])}</p>
@@ -223,7 +228,8 @@ function buildEditionHtml(project, kind, book, { fontCss = [], css = '', editabl
   if (!ed || !BOOKS[kind].some(([k]) => k === book)) throw new Error('엮은 판이 없어요.');
   const meta = Object.assign({ subtitle: '', originalCredit: 'Word of Life Fellowship', team: '월코 미디어·소스 팀', edition: '' }, project.booklet || {});
   const title = ed.title || meta.title || project.titleKo || project.title;
-  const pal = palette(kind, meta.theme);
+  const design = D.bookDesign(meta);
+  const pal = palette(kind, meta.theme, design);
   const { de } = makeTools(editable, kind, ed);
   let body;
   if (book === 'cards') body = cardsPages(ed, de);
@@ -233,14 +239,14 @@ function buildEditionHtml(project, kind, book, { fontCss = [], css = '', editabl
       if (kind === 'training') return trainingUnit(u, i, book, de);
       return book === 'teacher' ? teacherUnit(u, i, de) : studentUnit(u, i, de);
     }).join('\n');
-    body = [cover({ kind, book, title, theme: meta.theme, meta }), toc({ kind, ed, project, meta }), book === 'teacher' ? teacherIntro() : '', units].join('\n');
+    body = [cover({ kind, book, title, meta, design }), toc({ kind, ed, project, meta }), book === 'teacher' ? teacherIntro() : '', units].join('\n');
   }
-  const vars = `:root{--c1:${pal.c1};--c2:${pal.c2};--c3:${pal.c3};--ink:${pal.ink}}`;
+  const vars = design ? D.designRootCss(design) : `:root{--c1:${pal.c1};--c2:${pal.c2};--c3:${pal.c3};--ink:${pal.ink}}`;
   return `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>${esc(stripBlanks(title))} · ${esc(LABEL[kind])}</title>
 ${fontCss.map(h => `<link rel="stylesheet" href="${esc(h)}">`).join('\n')}
 <style>${vars}\n${css}</style></head>
-<body class="ed ed-${kind} book-${book}">
+<body class="ed ed-${kind} book-${book}${design ? ` ${D.designClasses(design)}` : ''}">
 ${body}
 </body></html>`;
 }

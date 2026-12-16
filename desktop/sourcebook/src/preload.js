@@ -45,6 +45,13 @@ contextBridge.exposeInMainWorld('sourcebook', {
     pdf: (id, kind) => ipcRenderer.invoke('edition:pdf', { id, kind }),
     onProgress: on('edition:progress'),
   },
+  // 디자인 만들기: Claude 가 만든 시안 셋, 팀이 만든 디자인 목록, 시안 미리보기(표지와 첫 장)
+  designs: {
+    list: () => ipcRenderer.invoke('designs:list'),
+    make: (id, hint) => ipcRenderer.invoke('designs:make', { id, hint }),
+    remove: (designId) => ipcRenderer.invoke('designs:remove', designId),
+    sample: (id, design) => ipcRenderer.invoke('designs:sample', { id, design }),
+  },
   booklet: { pdf: (id) => ipcRenderer.invoke('booklet:pdf', id), pdfMany: (ids) => ipcRenderer.invoke('booklet:pdfMany', ids), preview: (id) => ipcRenderer.invoke('booklet:preview', id) },
   comments: {
     add: (id, blockId, note) => ipcRenderer.invoke('comment:add', { id, blockId, note }),
