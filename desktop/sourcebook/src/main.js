@@ -13,6 +13,7 @@ const { parseFile } = require('./lib/parse');
 const { organize, stats } = require('./lib/organize');
 const { batches, reviseBatches, previousContext } = require('./lib/chunk');
 const { createShelf } = require('./lib/shelf');
+const { findBlock, newCid, patchFn, commentFn, applyCommentFn } = require('./lib/edits');
 const { createApi } = require('./lib/api');
 const { buildBookletHtml, THEMES } = require('./lib/booklet');
 
@@ -133,51 +134,7 @@ async function flushOutbox() {
 }
 setInterval(flushOutbox, 15 * 1000);
 
-// 화면에서 고친 것만 합친다 — 번역이 도는 중이거나 다른 분이 고치는 중에도 서로 덮어쓰지 않게.
-// base 는 화면이 고치기 시작할 때 본 글이다. 그사이 다른 곳(다른 분, 전체 다듬기)에서 바뀌었으면 덮어쓰지 않고 알려 준다
-/**
- * 화면에서 고친 것을 책에 얹는 고침. conflicts 에는 그사이 다른 곳에서 바뀐 문단을 모은다.
- * 끊긴 동안 고친 것을 나중에 보낼 때(replay)는, 부딪친 글을 버리지 않고 그 문단의 책자 메모로 남긴다
- */
-function patchFn({ blocks = [], sections = [], booklet, instruction }, conflicts = [], { replay = false } = {}) {
-  return (project) => {
-    conflicts.length = 0;
-    for (const p of blocks) {
-      const b = findBlock(project, p.id);
-      if (!b) continue;
-      if (typeof p.ko === 'string') {
-        if (typeof p.base === 'string' && (b.ko || '') !== p.base && (b.ko || '') !== p.ko) {
-          conflicts.push({ id: b.id, mine: p.ko, theirs: b.ko || '' });
-          if (replay && p.ko.trim()) {
-            b.comments = b.comments || [];
-            b.comments.push({ id: newCid(), note: `인터넷이 끊긴 동안 쓴 글이에요. 그사이 이 문단이 다른 곳에서 바뀌어 바로 넣지 않았어요:\n${p.ko}`.slice(0, 2000), at: new Date().toISOString(), state: 'open' });
-          }
-          continue;
-        }
-        b.ko = p.ko;
-      }
-      if (['pending', 'translated', 'approved', 'failed'].includes(p.status)) b.status = p.status;
-      if (['heading', 'subheading', 'paragraph', 'list', 'quote', 'scripture', 'question', 'note'].includes(p.type)) b.type = p.type;
-    }
-    for (const p of sections) { const s = project.sections.find(x => x.id === p.id); if (s && typeof p.title === 'string') s.title = p.title; }
-    if (booklet && typeof booklet === 'object') {
-      project.booklet = project.booklet || {};
-      for (const k of ['title', 'subtitle', 'series', 'originalCredit', 'team', 'edition', 'theme']) if (typeof booklet[k] === 'string') project.booklet[k] = booklet[k].slice(0, 200);
-    }
-    if (typeof instruction === 'string') project.instruction = instruction.slice(0, 2000);
-    const st = stats(project);
-    if (st.total && st.approved === st.total && project.stage !== 'done') project.stage = 'approved';
-  };
-}
-/** 메모 남기기 (같은 메모를 두 번 넣지 않게 id 를 미리 정한다) */
-function commentFn({ blockId, note, cid, at }) {
-  return (p) => {
-    const b = findBlock(p, blockId);
-    if (!b || !note || (b.comments || []).some(c => c.id === cid)) return false;
-    b.comments = b.comments || [];
-    b.comments.push({ id: cid, note, at, state: 'open' });
-  };
-}
+// 화면에서 고친 것만 합친다 — 번역이 도는 중이거나 다른 분이 고치는 중에도 서로 덮어쓰지 않게 (lib/edits.js)
 /** 끊긴 동안 적어 둔 고침을 연결된 뒤 다시 만드는 법 */
 const MUTATIONS = {
   patch: (payload) => patchFn(payload, [], { replay: true }),
@@ -272,7 +229,8 @@ ipcMain.handle('auth:login', async (_e, { email, password }) => {
   flushOutbox();
   return { ok: true, email: r.email, role: r.role };
 });
-ipcMain.handle('auth:logout', async () => { await writeToken(''); tokenCache = ''; return true; });
+// 로그아웃 전에 번역을 멈추고 자리를 내놓는다 (토큰이 없으면 서버에 알릴 수 없어 2분 동안 자리가 남는다)
+ipcMain.handle('auth:logout', async () => { await stopAll(5000); await writeToken(''); tokenCache = ''; return true; });
 /** 서버 주소는 https 만(시험용 내 컴퓨터 주소는 예외). 주소가 바뀌면 로그인 토큰을 지워 다른 곳으로 보내지 않는다. */
 function cleanServer(v) {
   const raw = String(v || '').trim().replace(/\/+$/, '');
@@ -287,7 +245,7 @@ ipcMain.handle('settings:server', async (_e, server) => {
   const s = readSettings();
   let next;
   try { next = cleanServer(server); } catch (e) { return { ok: false, error: e.message }; }
-  if ((s.server || '') !== next) { await writeToken(''); tokenCache = ''; }
+  if ((s.server || '') !== next) { await stopAll(5000); await writeToken(''); tokenCache = ''; }
   s.server = next;
   writeSettings(s);
   return { ok: true, server: next };
@@ -504,10 +462,6 @@ ipcMain.handle('revise:undoAll', async (_e, { id }) => {
 
 ipcMain.handle('translate:stop', (_e, id) => { const c = running.get(id); if (c) c.abort(); return true; });
 
-function findBlock(project, blockId) {
-  for (const s of project.sections) for (const b of s.blocks) if (b.id === blockId) return b;
-  return null;
-}
 
 // ── 책자 메모 → Claude 가 고친 안 → 사람이 반영 ─────────────────
 function neighbours(project, blockId) {
@@ -515,7 +469,6 @@ function neighbours(project, blockId) {
   const i = all.findIndex(b => b.id === blockId);
   return { before: i > 0 ? (all[i - 1].ko || all[i - 1].src) : '', after: i >= 0 && i < all.length - 1 ? (all[i + 1].ko || all[i + 1].src) : '' };
 }
-const newCid = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 ipcMain.handle('comment:add', (_e, { id, blockId, note }) => {
   needLogin();
@@ -543,25 +496,11 @@ ipcMain.handle('comment:revise', async (_e, { id, blockId, commentId }) => {
     return { ok: false, error: e.message };
   }
 });
-ipcMain.handle('comment:apply', (_e, { id, blockId, commentId, text }) => {
+ipcMain.handle('comment:apply', async (_e, { id, blockId, commentId, text }) => {
   needLogin();
-  const at = new Date().toISOString();
-  return shelf.update(id, (p) => {
-    const b = findBlock(p, blockId);
-    const c = b && (b.comments || []).find(x => x.id === commentId);
-    if (!c) return false;
-    const next = typeof text === 'string' ? text : c.proposal;
-    if (!String(next || '').trim()) return false;
-    b.history = b.history || [];
-    b.history.push({ at, before: b.ko || '', after: next, note: c.note });
-    b.ko = next;
-    // 글이 바뀌었으니 감수 완료였어도 다시 감수할 문단으로 돌린다
-    b.status = 'translated';
-    c.state = 'applied';
-    c.historyAt = at;
-    c.appliedAt = at;
-    p.log.push({ at, text: `책자 메모 반영: ${c.note.slice(0, 40)}` });
-  });
+  const out = {};
+  const saved = await shelf.update(id, applyCommentFn({ blockId, commentId, text, at: new Date().toISOString() }, out));
+  return out.conflict ? Object.assign(saved, { applyConflict: true }) : saved;
 });
 ipcMain.handle('comment:dismiss', (_e, { id, blockId, commentId }) => {
   needLogin();
@@ -659,20 +598,22 @@ ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
 ipcMain.handle('booklet:preview', async (_e, id) => { needLogin(); return bookletHtml(await shelf.current(id)); });
 
 // ── 업데이트 (확인할 때마다 NAS 에서 받아 설치하고 다시 연다) ─────────────
-const { createUpdater, createFolderUpdater, readUpdateUrl, resolveUpdateDir, findUpdateDir } = require('./lib/update');
+const { createUpdater, createFolderUpdater, readUpdateUrl, resolveUpdateDir, findUpdateDir, reachable } = require('./lib/update');
 const { installUpdate } = require('./lib/install');
 let lastFound = null;
 // NAS 가 연결돼 있으면 보통 보이는 자리(맥 /Volumes/wolko, 윈도우 NAS 드라이브)에서 찾고, 못 찾으면 처음 한 번 폴더를 골라 둔다.
 // 고른 폴더가 버전 폴더나 그 위 폴더여도 그 안의 「월코 소스북 설치파일」을 찾아 쓴다
-function updateDir() {
+// 끊긴 네트워크 드라이브에서 앱이 굳지 않도록, 폴더가 잠깐 안에 열리는지 먼저 본다 (안 열리면 offline)
+async function updateDir() {
   const s = readSettings();
-  if (s.updateDir) return resolveUpdateDir(s.updateDir);
-  return findUpdateDir(process.platform);
+  if (s.updateDir) return (await reachable(s.updateDir, 3000)) ? { dir: resolveUpdateDir(s.updateDir) } : { dir: s.updateDir, offline: true };
+  return { dir: await findUpdateDir(process.platform) };
 }
-function getUpdater() {
+async function getUpdater() {
   const base = { currentVersion: app.getVersion(), platform: process.platform, downloadsDir: app.getPath('downloads') };
   const url = process.env.SOURCEBOOK_UPDATE_URL || readUpdateUrl(process.resourcesPath);
-  const dir = updateDir();
+  const { dir, offline } = await updateDir();
+  if (offline) return { check: async () => ({ state: 'offline', dir }), download: async () => { throw new Error('NAS 폴더를 열지 못했어요. NAS 연결을 확인해 주세요.'); } };
   if (dir || !url) return createFolderUpdater({ ...base, dir });
   return createUpdater({ ...base, baseUrl: url });
 }
@@ -684,7 +625,7 @@ ipcMain.handle('update:pickFolder', async () => {
   return { ok: true, dir };
 });
 ipcMain.handle('update:check', async () => {
-  const r = await getUpdater().check();
+  const r = await (await getUpdater()).check();
   lastFound = r.state === 'available' ? r.file : null;
   return { ...r, current: app.getVersion() };
 });
@@ -704,7 +645,7 @@ async function okToStop() {
 ipcMain.handle('update:download', async () => {
   if (!lastFound && !readyFile) return { ok: false, error: '먼저 업데이트를 확인해 주세요.' };
   try {
-    const file = (readyFile && fs.existsSync(readyFile)) ? readyFile : await getUpdater().download(lastFound, (pct) => send('update:progress', pct));
+    const file = (readyFile && fs.existsSync(readyFile)) ? readyFile : await (await getUpdater()).download(lastFound, (pct) => send('update:progress', pct));
     readyFile = file;
     if (!(await okToStop())) return { ok: false, later: true, error: '번역이 끝난 뒤 「업데이트 확인」을 다시 눌러 주세요.' };
     // 받은 파일로 바로 설치하고 다시 연다. 그럴 수 없는 자리면 예전처럼 설치 창을 열어 준다

@@ -116,9 +116,24 @@ function defaultUpdateDirs(platform) {
   if (platform === 'win32') return 'DEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(l => `${l}:\\`);
   return [];
 }
-function findUpdateDir(platform, exists = (d) => { try { return fs.statSync(d).isDirectory(); } catch { return false; } }) {
-  for (const root of defaultUpdateDirs(platform)) {
-    if (!exists(root)) continue;
+/**
+ * 폴더가 정해진 시간 안에 열리는지 본다. 끊긴 네트워크 드라이브는 statSync 가 수십 초 멈출 수 있어
+ * 앱 전체가 굳지 않도록 비동기로, 시간을 넘기면 없는 것으로 본다.
+ */
+function reachable(d, ms = 1500) {
+  let timer;
+  return Promise.race([
+    fs.promises.stat(d).then(s => s.isDirectory(), () => false),
+    new Promise((resolve) => { timer = setTimeout(() => resolve(false), ms); }),
+  ]).finally(() => clearTimeout(timer));
+}
+/** 보통 보이는 자리를 한꺼번에 살펴보고, 응답한 자리에서만 설치파일 폴더를 찾는다 */
+async function findUpdateDir(platform, { exists = reachable, timeoutMs = 1500 } = {}) {
+  const roots = defaultUpdateDirs(platform);
+  const ok = await Promise.all(roots.map(r => Promise.resolve(exists(r, timeoutMs)).catch(() => false)));
+  for (let i = 0; i < roots.length; i++) {
+    if (!ok[i]) continue;
+    const root = roots[i];
     const d = resolveUpdateDir(root);
     if (d !== root || hasVersions(root)) return d;
   }
@@ -168,4 +183,4 @@ function createFolderUpdater({ dir, currentVersion, platform, downloadsDir }) {
   return { check, download };
 }
 
-module.exports = { parseLatestYml, isNewer, pickInstaller, readUpdateUrl, createUpdater, createFolderUpdater, resolveUpdateDir, findUpdateDir };
+module.exports = { parseLatestYml, isNewer, pickInstaller, readUpdateUrl, createUpdater, createFolderUpdater, resolveUpdateDir, findUpdateDir, reachable };

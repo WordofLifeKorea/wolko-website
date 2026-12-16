@@ -16,7 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const TRANSIENT = new Set(['conflicts', 'undoRefused']);
+const TRANSIENT = new Set(['conflicts', 'undoRefused', 'applyConflict']);
 /** 프로그램 안에서만 쓰는 값(_meta 등)은 서버에 보내지 않는다 */
 function cleanProject(p) {
   const out = {};
@@ -24,6 +24,16 @@ function cleanProject(p) {
   return out;
 }
 const clone = (x) => JSON.parse(JSON.stringify(x));
+const KEEP_HISTORY = 20; // 문단마다 되돌리기 기록은 마지막 20개만
+const KEEP_LOG = 300;    // 작업 기록은 마지막 300줄만
+/** 책이 서버 한도(약 1.8MB)를 넘지 않게, 오래된 되돌리기 기록과 작업 기록을 덜어 낸다 (body 를 바꾼다) */
+function trimProject(body) {
+  for (const s of Array.isArray(body.sections) ? body.sections : []) {
+    for (const b of Array.isArray(s.blocks) ? s.blocks : []) if (Array.isArray(b.history) && b.history.length > KEEP_HISTORY) b.history = b.history.slice(-KEEP_HISTORY);
+  }
+  if (Array.isArray(body.log) && body.log.length > KEEP_LOG) body.log = body.log.slice(-KEEP_LOG);
+  return body;
+}
 const ID_RE = /^[a-z0-9-]{1,64}$/;
 
 function createShelf({ api, cacheDir, device, mutations = {}, now = () => new Date().toISOString() }) {
@@ -77,7 +87,7 @@ function createShelf({ api, cacheDir, device, mutations = {}, now = () => new Da
     for (let attempt = 0; attempt < 6; attempt++) {
       const p = clone(e.project);
       if (fn(p) === false) return view(e);
-      const body = cleanProject(p);
+      const body = trimProject(cleanProject(p));
       body.updatedAt = now();
       try {
         const r = await api.putBook(id, e.rev, body);
@@ -166,7 +176,7 @@ function createShelf({ api, cacheDir, device, mutations = {}, now = () => new Da
 
     /** 새 책. 이미 같은 책이 있으면(예전 컴퓨터 책을 다시 올린 경우) 서버 것을 받아 온다 */
     async create(project) {
-      const body = cleanProject(project);
+      const body = trimProject(clone(cleanProject(project)));
       body.updatedAt = now();
       try {
         const r = await api.createBook(body);
@@ -253,4 +263,4 @@ function createShelf({ api, cacheDir, device, mutations = {}, now = () => new Da
   return shelf;
 }
 
-module.exports = { createShelf, cleanProject };
+module.exports = { createShelf, cleanProject, trimProject };

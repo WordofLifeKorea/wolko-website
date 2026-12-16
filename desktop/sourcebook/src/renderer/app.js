@@ -84,7 +84,7 @@ async function refreshList() {
       </button>
       <input type="checkbox" class="pick" aria-label="${esc(title)} 선택" ${picked.has(p.id) ? 'checked' : ''}>
       <span class="bk-name">${esc(title)}</span><span class="bk-meta" title="${esc(THEME_NAME[theme])} 테마">${esc(stage)}${esc(by)}</span>
-      ${seen.length ? `<span class="bk-who">● ${esc(namesOf(seen))} 님이 보는 중</span>` : ''}
+      ${seen.length ? `<span class="bk-who">${esc(namesOf(seen))} 님이 보는 중</span>` : ''}
     </li>`;
   }).join('') + `<li class="drop-tile"><button type="button" id="dropTile">Word·PDF를<br>여기에 놓으면<br>바로 번역해요</button></li>`;
   for (const id of [...picked]) if (!state.projects.some(p => p.id === id)) picked.delete(id);
@@ -207,7 +207,7 @@ function renderPeople() {
   const remote = remoteRun(m.run);
   if (remote) bits.push(runText(remote));
   const seen = others(m.viewers);
-  if (seen.length) bits.push(`● ${namesOf(seen)} 님이 함께 보는 중`);
+  if (seen.length) bits.push(`${namesOf(seen)} 님이 함께 보는 중`);
   const el = $('#pPeople');
   el.textContent = bits.join(' · ');
   el.hidden = !bits.length;
@@ -217,7 +217,7 @@ function renderPeople() {
   for (const [btn, kind] of [['#srcFileBtn', 'source'], ['#pdfFileBtn', 'pdf']]) {
     const f = latest(kind);
     $(btn).hidden = !f;
-    if (f) { $(btn).dataset.key = f.key; $(btn).title = `${f.name}${f.by ? ` · ${f.by}` : ''} · ${fmtTime(f.at)} (NAS)`; }
+    if (f) { $(btn).dataset.key = f.key; $(btn).title = `${f.name}${f.by && f.by.name ? ` · ${f.by.name}` : ''} · ${fmtTime(f.at)} (NAS)`; }
   }
 }
 
@@ -304,18 +304,29 @@ function showConflict(c) {
 
 // 번역 고침 — 입력이 멈추면 저장
 const pending = new Map(); // 문단 id → { t: 타이머, save } (입력을 멈추면 저장)
+// 한 문단의 저장은 차례로 한다 — 앞 저장이 돌아온 뒤에 다음 저장이 그 글을 기준(base)으로 삼게
+const rowJobs = new Map();
+function inRow(id, job) {
+  const next = (rowJobs.get(id) || Promise.resolve()).then(job);
+  rowJobs.set(id, next.catch(() => {}));
+  return next;
+}
 $('#review').addEventListener('input', (e) => {
   if (!e.target.matches('textarea')) return;
   const id = e.target.closest('.row').dataset.id;
   const ta = e.target;
-  const save = async () => {
+  const save = () => {
     pending.delete(id);
-    const b = blockById(id);
-    if (!b) return;
-    const ko = ta.value;
-    const status = b.status === 'approved' ? 'approved' : ko.trim() ? 'translated' : 'pending';
-    const bad = await patch({ blocks: [{ id, ko, base: ta.defaultValue, status }] });
-    if (!bad.length && ta.value === ko) ta.defaultValue = ko;
+    return inRow(id, async () => {
+      const b = blockById(id);
+      if (!b) return;
+      const ko = ta.value;
+      if (ko === ta.defaultValue) return; // 이미 저장된 글
+      const status = b.status === 'approved' ? 'approved' : ko.trim() ? 'translated' : 'pending';
+      const bad = await patch({ blocks: [{ id, ko, base: ta.defaultValue, status }] });
+      // 저장한 글이 이제 서버의 글이다 (그사이 더 쓴 글은 다음 저장이 이것을 기준으로 보낸다)
+      if (!bad.length) ta.defaultValue = ko;
+    });
   };
   if (pending.has(id)) clearTimeout(pending.get(id).t);
   pending.set(id, { t: setTimeout(save, 600), save });
@@ -339,13 +350,14 @@ $('#review').addEventListener('click', async (e) => {
     const b = blockById(row.dataset.id);
     const ta = $('textarea', row);
     if (b.status !== 'approved' && !ta.value.trim()) { toast('번역이 비어 있어요.'); return; }
-    const bad = await patch({ blocks: [{ id: b.id, ko: ta.value, base: ta.defaultValue, status: b.status === 'approved' ? 'translated' : 'approved' }] });
+    if (pending.has(b.id)) clearTimeout(pending.get(b.id).t), pending.delete(b.id);
+    const bad = await inRow(b.id, () => patch({ blocks: [{ id: b.id, ko: ta.value, base: ta.defaultValue, status: b.status === 'approved' ? 'translated' : 'approved' }] }));
     if (!bad.length) renderReview();
   } else if (e.target.matches('.keep-mine') && row) {
     const box = e.target.closest('.conflict');
     const ta = $('textarea', row);
     const mine = box.dataset.mine;
-    const bad = await patch({ blocks: [{ id: row.dataset.id, ko: mine, base: ta.defaultValue, status: 'translated' }] });
+    const bad = await inRow(row.dataset.id, () => patch({ blocks: [{ id: row.dataset.id, ko: mine, base: ta.defaultValue, status: 'translated' }] }));
     if (!bad.length) { ta.value = ta.defaultValue = mine; box.remove(); }
   } else if (e.target.matches('.approve-all')) {
     const sec = state.current.sections.find(s => s.id === e.target.closest('.sec').dataset.sec);
@@ -903,7 +915,11 @@ $('#memoList').addEventListener('click', async (e) => {
   const id = state.current.id;
   if (e.target.matches('.ask')) return askClaude(blockId, commentId);
   if (e.target.matches('.dismiss')) return afterMemoChange(await sb.comments.dismiss(id, blockId, commentId));
-  if (e.target.matches('.apply')) return afterMemoChange(await sb.comments.apply(id, blockId, commentId, $('.proposal', li).innerText.trim()));
+  if (e.target.matches('.apply')) {
+    const p = await sb.comments.apply(id, blockId, commentId, $('.proposal', li).innerText.trim());
+    if (p.applyConflict) toast('Claude가 안을 만든 뒤 이 문단이 다른 곳에서 바뀌었어요. 덮어쓰지 않았으니 「다시 고치기」로 지금 글에 맞춘 안을 받아 주세요.', 8000);
+    return afterMemoChange(p);
+  }
   if (e.target.matches('.undo')) {
     const p = await sb.comments.undo(id, blockId);
     if (p.undoRefused) { toast('반영한 뒤 손으로 더 고친 문단이라 되돌리지 않았어요. 번역·감수 탭에서 직접 고쳐 주세요.', 6000); return; }

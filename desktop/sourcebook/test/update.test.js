@@ -63,7 +63,7 @@ test('주소 없이 만든 설치 파일의 업데이트 주소는 비어 있는
   assert.equal(readUpdateUrl(dir), 'https://updates.wolko.org');
 });
 
-test('resolveUpdateDir: 버전 폴더나 그 위 폴더를 골라도 설치파일 폴더를 찾는다', () => {
+test('resolveUpdateDir: 버전 폴더나 그 위 폴더를 골라도 설치파일 폴더를 찾는다', async () => {
   const { resolveUpdateDir, findUpdateDir, createFolderUpdater } = require('../src/lib/update');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nas-'));
   // NAS 에서 한글 폴더 이름이 다른 글자 형태(NFD)로 보여도 찾는다
@@ -76,6 +76,29 @@ test('resolveUpdateDir: 버전 폴더나 그 위 폴더를 골라도 설치파�
   assert.equal(resolveUpdateDir(root), setup);
   const other = fs.mkdtempSync(path.join(os.tmpdir(), 'other-'));
   assert.equal(resolveUpdateDir(other), other, '못 찾으면 고른 폴더 그대로');
-  assert.equal(findUpdateDir('linux'), '');
-  return createFolderUpdater({ dir: other, currentVersion: '0.1.5', platform: 'win32', downloadsDir: other }).check().then(r => assert.equal(r.state, 'empty'));
+  const r = await createFolderUpdater({ dir: other, currentVersion: '0.1.5', platform: 'win32', downloadsDir: other }).check();
+  assert.equal(r.state, 'empty');
+  assert.equal(await findUpdateDir('linux'), '');
+});
+
+test('findUpdateDir: 드라이브를 한꺼번에 살펴보고, 응답이 늦은 드라이브는 기다리지 않는다', async () => {
+  const { findUpdateDir, reachable } = require('../src/lib/update');
+  const seen = [];
+  const t0 = Date.now();
+  // 모든 드라이브가 응답하지 않아도 한 번의 제한 시간 안에 끝난다 (차례로 기다리면 23배)
+  const slow = (d, ms) => { seen.push(d); return new Promise(r => setTimeout(() => r(false), ms)); };
+  assert.equal(await findUpdateDir('win32', { exists: slow, timeoutMs: 50 }), '');
+  assert.equal(seen.length, 23);
+  assert.ok(Date.now() - t0 < 1000, '드라이브마다 차례로 기다리지 않는다');
+  // 응답한 드라이브 맨 위에서 설치파일 폴더를 찾는다
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'drv-'));
+  const setup = path.join(root, 'Translations', '월코 소스북 설치파일');
+  fs.mkdirSync(path.join(setup, '0.1.5'), { recursive: true });
+  const fake = (d) => Promise.resolve(d === 'F:\\');
+  const realResolve = require('../src/lib/update').resolveUpdateDir;
+  assert.equal(realResolve(root), setup);
+  assert.equal(await reachable(root), true);
+  assert.equal(await reachable(path.join(root, 'nope')), false);
+  assert.equal(await reachable(path.join(setup, '0.1.5', 'x'), 5), false);
+  assert.equal(await findUpdateDir('win32', { exists: (d) => fake(d) }), '', 'F: 가 응답해도 그 자리에 설치파일이 없으면 찾지 못한다');
 });

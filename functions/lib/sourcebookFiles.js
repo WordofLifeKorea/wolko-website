@@ -7,7 +7,7 @@
 import { nasStorageConfig, nasFileRequest } from './teachNasStorage.js';
 
 export const MAX_FILE_BYTES = 95 * 1024 * 1024; // Workers 요청 본문 한도(100MB) 안쪽
-export const FILE_KEY_RE = /^nas-[a-f0-9-]{36}\.(docx|pdf|txt|md)$/;
+export const FILE_KEY_RE = /^private-[a-f0-9-]{36}\.(docx|pdf|txt|md)$/; // private- 는 로그인 없이 받는 teach/file 길로는 열리지 않는다
 export const FILE_KINDS = ['source', 'pdf'];
 const TYPES = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8' };
 
@@ -42,5 +42,5 @@ export function fileStore(env) {
   };
 }
 
-export const newFileKey = (name) => `nas-${crypto.randomUUID()}.${extOf(name)}`;
+export const newFileKey = (name) => `private-${crypto.randomUUID()}.${extOf(name)}`;
 export const contentType = (key) => TYPES[extOf(key)] || 'application/octet-stream';

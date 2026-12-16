@@ -8,6 +8,7 @@ import { onRequestGet as bookGet, onRequestPut as bookPut, onRequestDelete as bo
 import { onRequestPost as runPost } from '../functions/api/sourcebook/books/[id]/run.js';
 import { onRequestPost as presencePost } from '../functions/api/sourcebook/presence.js';
 import { runLock, summarize, cleanBody, RUN_STALE_MS } from '../functions/lib/sourcebookBooks.js';
+import { onRequestGet as teachFileGet } from '../functions/api/teach/file/[key].js';
 
 const SECRET = 'test-secret';
 const A = 'staff@wolko.org', B = 'helper@wolko.org';
@@ -197,7 +198,11 @@ test('원본 파일은 NAS 통로로 올라가고, 책에 적힌 파일만 다�
   await call(createPost, env, A, { method: 'POST', body: { project: book() } });
   const up = await upload(env, A, 'mabc-1a2b3c');
   assert.equal(up.status, 201);
-  assert.match(up.body.key, /^nas-[a-f0-9-]{36}\.docx$/);
+  assert.match(up.body.key, /^private-[a-f0-9-]{36}\.docx$/);
+  // 로그인 없이 받는 공개 길(teach/file)로는 열리지 않는다
+  const pub = await teachFileGet({ env, request: new Request('https://x'), params: { key: up.body.key } });
+  assert.notEqual(pub.status, 200);
+  assert.equal(nas.calls.length, 1, '공개 길은 NAS 에 묻지도 않는다');
   assert.equal(up.body.name, '원본 Dare.docx');
   assert.equal(up.body.by.name, '김스태프');
   assert.equal(nas.calls[0].url, `https://nas.example.org/files/${up.body.key}`);
