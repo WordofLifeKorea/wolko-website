@@ -625,10 +625,15 @@ test('소개 페이지: 최근 사역보고 · 최근 뉴스레터 단추는 웹
   const mc = 'https://us6.campaign-archive.com/home/?u=3e8c5b6ead0327ca6e63027e1&id=94a43edcd2';
   assert.equal(target('kim', mc), mc);
   assert.equal(target('chae', '/newsletter/chae-kim/20261211-fnia'), '/newsletter/chae-kim/', '링크가 가리키는 사람의 목록');
-  assert.match(page, /var target = window\.wolkoNewsletterTarget\(slug, d\.url\);/);
+  assert.match(page, /target = window\.wolkoNewsletterTarget\(slug, url\);/);
+  // 한 번 확인된 단추는 기억해 두었다가 바로 띄우고(wolko-nl-btn:{slug}), 서버 답으로 고치거나 원래 단추로 되돌린다
+  assert.match(page, /var KEY = 'wolko-nl-btn:' \+ slug;/);
+  assert.match(page, /if \(saved && typeof saved\.url === 'string'[^\n]*\) show\(saved\.url\);/);
+  assert.match(page, /else \{ hide\(\); try \{ localStorage\.removeItem\(KEY\); \} catch \(e\) \{\} \}/);
+  assert.match(page, /var openBtn = window\.__wolkoReportOrig \|\| document\.getElementById\('openReportBtn'\);/);
   assert.match(page, /if \(m && m\.canOpen\(to\)\) return m\.open\(to\);/);
   assert.match(page, /frame\.contentWindow\.location\.replace\('\/newsletter\/' \+ m\[1\] \+ '\/\?embed=1'\)/);
-  assert.match(page, /a\.innerHTML = old \? old\.innerHTML : /, "'최근 사역보고' 단추는 이름 그대로 웹뷰 창을 연다");
+  assert.match(page, /el\.innerHTML = orig \? orig\.innerHTML : /, "'최근 사역보고' 단추는 이름 그대로 웹뷰 창을 연다");
   assert.match(page, /role', 'dialog'\); box\.setAttribute\('aria-modal', 'true'\)/);
   assert.match(page, /data-wl-close/, '뒤로가기로 닫을 때 쓸 닫기 단추');
   assert.match(page, /if \(!m \|\| !m\.plainClick\(e\) \|\| !m\.canOpen\(target\)\) return;/);
@@ -684,4 +689,26 @@ test('제목 고치기(PATCH): 원문 · 번역본 제목만 바꾸고 본문은
   assert.equal((await env.CAMP_KV.get(key, 'json')).tr.title, 'News from the Chae Family');
   const page = readFileSync(new URL('../src/pages/portal/mypage/index.astro', import.meta.url), 'utf8');
   for (const k of ['retitle', 'pTitle', 'pTrTitle', 'tRetitled']) assert.equal((page.match(new RegExp(`\\b${k}:`, 'g')) || []).length, 2, k + ' 한/영');
+});
+
+test('연결 확인(isLinked)은 메타데이터의 slug 로 거르고, 예전 기록에는 메타데이터를 달아 둔다', async () => {
+  const { isLinked, putLink } = await import('../functions/lib/newsletter.js');
+  const store = new Map(); let gets = 0;
+  const env = { CAMP_KV: {
+    async get(k, t) { gets++; const v = store.get(k); return v ? (t === 'json' ? JSON.parse(v.value) : v.value) : null; },
+    async put(k, value, o = {}) { store.set(k, { value, metadata: o.metadata || null }); },
+    async list({ prefix }) { return { keys: [...store.entries()].filter(([k]) => k.startsWith(prefix)).map(([name, v]) => ({ name, ...(v.metadata ? { metadata: v.metadata } : {}) })) }; },
+  } };
+  store.set('nl:link:old@x.org', { value: JSON.stringify({ slug: 'song' }), metadata: null });   // 메타데이터 없는 예전 기록
+  await putLink(env, 'a@x.org', { slug: 'chae' });
+  await putLink(env, 'b@x.org', { slug: 'min' });
+  assert.equal(await isLinked(env, 'song'), true);
+  assert.deepEqual(store.get('nl:link:old@x.org').metadata, { slug: 'song' }, '예전 기록에 메타데이터를 단다');
+  assert.equal(JSON.parse(store.get('nl:link:old@x.org').value).slug, 'song', '값은 그대로');
+  gets = 0;
+  assert.equal(await isLinked(env, 'min'), true);
+  assert.equal(gets, 1, '맞는 기록 하나만 읽는다');
+  gets = 0;
+  assert.equal(await isLinked(env, 'nobody'), false);
+  assert.equal(gets, 0, '없는 페이지는 아무것도 읽지 않는다');
 });

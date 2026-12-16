@@ -918,27 +918,53 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
   if (!slug) return;
   // 아래 PDF 보기(사역보고 창)도 이 답을 기다렸다가, 웹뷰가 있으면 그쪽으로 간다 — 답이 오기 전에 눌러도 예전 PDF 가 뜨지 않게
   window.__wolkoNewsletter = fetch('/api/newsletter/profile?slug=' + encodeURIComponent(slug)).then(function (r) { return r.json(); }).catch(function () { return null; });
-  window.__wolkoNewsletter.then(function (d) {
-    if (!d || !d.enabled || !d.url) return;
-    // 이 사이트에 올린 뉴스레터(웹뷰)가 있으면 최근 호 대신 지금까지 올린 목록을 연다. 직접 넣은 밖 링크(메일침프 등)는 그 링크로 (사용자 요청 2026-12-16)
-    var target = window.wolkoNewsletterTarget(slug, d.url);
-    var old = document.getElementById('openReportBtn'), a = document.createElement('a');
-    a.href = target; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.id = 'openReportBtn'; a.className = 'mp-btn mp-btn-secondary';
-    // 이 페이지의 스타일은 요소마다 붙는 data-astro-cid 표시가 있어야 적용된다 — 스크립트로 새로 만든 버튼에도 같은 표시를 달아 줘야 다른 버튼과 똑같이 보인다
+  var KEY = 'wolko-nl-btn:' + slug;
+  var orig = document.getElementById('openReportBtn');   // 파일에 적힌 원래 단추 — 서버가 '뉴스레터 없음'이라고 하면 이것으로 되돌린다
+  window.__wolkoReportOrig = orig;                        // 아래 PDF 창 스크립트가 이 단추에 붙는다(그 사이 바뀌었어도)
+  var a = null, target = '';
+  // 이 페이지의 스타일은 요소마다 붙는 data-astro-cid 표시가 있어야 적용된다 — 스크립트로 새로 만든 버튼에도 같은 표시를 달아 줘야 다른 버튼과 똑같이 보인다
+  function make() {
+    var el = document.createElement('a');
+    el.target = '_blank'; el.rel = 'noopener noreferrer'; el.id = 'openReportBtn'; el.className = 'mp-btn mp-btn-secondary';
     var sample = document.querySelector('.mp-btn'), cids = [];
     if (sample) for (var i = 0; i < sample.attributes.length; i++) if (sample.attributes[i].name.indexOf('data-astro-cid') === 0) cids.push(sample.attributes[i].name);
     // 원래 있던 단추(예: '최근 사역보고')는 이름 · 아이콘을 그대로 두고 여는 곳만 바꾼다. 단추가 없던 사람만 '뉴스레터'
-    a.innerHTML = old ? old.innerHTML : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg><span class="wl-ko">뉴스레터</span><span class="wl-en">Newsletters</span>';
-    [a].concat([].slice.call(a.querySelectorAll('*'))).forEach(function (el) { cids.forEach(function (n) { el.setAttribute(n, ''); }); });
-    // 목록(웹뷰)이면 눌렀을 때 뉴스레터 창(모달)으로 연다 (새 탭 · 가운데 클릭은 그대로 새 탭)
-    a.addEventListener('click', function (e) {
+    el.innerHTML = orig ? orig.innerHTML : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg><span class="wl-ko">뉴스레터</span><span class="wl-en">Newsletters</span>';
+    [el].concat([].slice.call(el.querySelectorAll('*'))).forEach(function (x) { cids.forEach(function (n) { x.setAttribute(n, ''); }); });
+    // 목록(웹뷰)이면 눌렀을 때 뉴스레터 창(모달)으로 연다 (새 탭 · 가운데 클릭은 그대로 새 탭).
+    // 서버 확인 전에 기억으로 띄운 단추를 눌러도 바로 연다 — 여는 곳은 그 사람의 목록(/newsletter/{slug}/)이라 호가 지워졌어도 틀린 곳이 아니다
+    el.addEventListener('click', function (e) {
       var m = window.wolkoNewsletterModal;
       if (!m || !m.plainClick(e) || !m.canOpen(target)) return;
       e.preventDefault();
       m.open(target);
     });
-    if (old) old.replaceWith(a);
-    else { var anchor = document.querySelector('a.mp-btn-primary.wl-en'); if (anchor && anchor.parentNode) anchor.parentNode.appendChild(a); }
+    return el;
+  }
+  function show(url) {
+    // 이 사이트에 올린 뉴스레터(웹뷰)가 있으면 최근 호 대신 지금까지 올린 목록을 연다. 직접 넣은 밖 링크(메일침프 등)는 그 링크로 (사용자 요청 2026-12-16)
+    target = window.wolkoNewsletterTarget(slug, url);
+    if (!a) {
+      a = make();
+      if (orig && orig.isConnected) orig.replaceWith(a);
+      else { var anchor = document.querySelector('a.mp-btn-primary.wl-en'); if (anchor && anchor.parentNode) anchor.parentNode.appendChild(a); }
+    }
+    a.href = target;
+  }
+  function hide() {
+    if (!a) return;
+    if (orig) a.replaceWith(orig); else a.remove();
+    a = null;
+  }
+  // 1) 지난번에 확인한 단추를 페이지가 열리자마자 띄운다 (사용자 요청 2026-12-16 — 확인을 기다리느라 늦게 뜨지 않게)
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
+  if (saved && typeof saved.url === 'string' && (/^\/(?!\/)/.test(saved.url) || /^https?:\/\//i.test(saved.url))) show(saved.url);
+  // 2) 서버 답으로 맞추고 기억해 둔다. 연결이 안 되면 지금 모습 그대로 둔다
+  window.__wolkoNewsletter.then(function (d) {
+    if (!d || typeof d.enabled !== 'boolean') return;
+    if (d.enabled && d.url) { show(d.url); try { localStorage.setItem(KEY, JSON.stringify({ url: d.url })); } catch (e) {} }
+    else { hide(); try { localStorage.removeItem(KEY); } catch (e) {} }
   }).catch(function () {});
 })();
 </script>
@@ -1158,7 +1184,7 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
     <script define:vars={{ reportUrl: d.report_url }}>
     (function() {
       var modal   = document.getElementById('reportModal');
-      var openBtn = document.getElementById('openReportBtn');
+      var openBtn = window.__wolkoReportOrig || document.getElementById('openReportBtn');   // 원래 단추(위 스크립트가 기억으로 먼저 바꿔 두었어도)
       var closeBtn= document.getElementById('closeReportBtn');
       var canvas  = document.getElementById('reportCanvas');
       var ctx     = canvas ? canvas.getContext('2d') : null;
@@ -1167,7 +1193,7 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
       var counter = document.getElementById('reportCounter');
       // External links (Mailchimp etc.) are rendered as <a> tags — no modal needed
       if (!modal || !openBtn || !reportUrl.endsWith('.pdf')) return;
-      // 웹뷰 확인 답이 먼저 와서 단추가 이미 웹뷰 링크로 바뀌었으면 PDF 창은 쓰지 않는다
+      // 원래 단추가 PDF 단추일 때만 PDF 창을 붙인다(웹뷰 단추로 바뀌어 있어도, 서버가 '없음'이라고 하면 이 단추로 되돌아온다)
       if (openBtn.tagName !== 'BUTTON') return;
 
       var pdfDoc = null, curPage = 1, totalPages = 0, rendering = false;

@@ -5,7 +5,7 @@
  * DELETE /api/newsletter/links?email=    마스터만
  */
 import { portalSession, normalizeEmail, isValidEmail, listAccounts } from '../../lib/hubAccounts.js';
-import { LINK_PREFIX, SLUG_RE, linkKey, clip, err, ok } from '../../lib/newsletter.js';
+import { LINK_PREFIX, SLUG_RE, linkKey, putLink, clip, err, ok } from '../../lib/newsletter.js';
 
 const isAdmin = s => s.role === 'master'; // 연결 지정 · 계정 목록은 마스터만
 
@@ -32,7 +32,7 @@ export async function onRequestPut({ env, request }) {
   const email = normalizeEmail(b?.email);
   if (!isValidEmail(email)) return err('이메일 형식을 확인해 주세요.');
   if (!SLUG_RE.test(String(b?.slug || ''))) return err('연결할 소개 페이지를 골라 주세요.');
-  await env.CAMP_KV.put(linkKey(email), JSON.stringify({ slug: b.slug, displayName: clip(b.displayName, 60) || b.slug, linkedBy: s.email, linkedAt: new Date().toISOString() }));
+  await putLink(env, email, { slug: b.slug, displayName: clip(b.displayName, 60) || b.slug, linkedBy: s.email, linkedAt: new Date().toISOString() });
   return ok();
 }
 
