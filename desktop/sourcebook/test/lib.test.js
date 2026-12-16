@@ -5,7 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { parseFile, parseText } = require('../src/lib/parse');
-const { organize, classify, stats } = require('../src/lib/organize');
+const { organize, classify, stats, isKoreanDoc, keepKorean } = require('../src/lib/organize');
 const { batches, previousContext } = require('../src/lib/chunk');
 const { buildBookletHtml, splitReference, inline } = require('../src/lib/booklet');
 const { createStore } = require('../src/lib/store');
@@ -99,4 +99,16 @@ test('API: 너무 길면 반으로 나눠 다시, 429 는 기다렸다 다시', 
   await api2.translateBatch({ segments: [{ id: 'a', text: 'a' }] }, { onWait: (ms) => waits.push(ms) });
   assert.equal(waits.length, 1);
   await assert.rejects(createApi({ getServer: () => '', getToken: () => '' }).getGlossary(), /로그인/);
+});
+
+test('이미 한국어인 문서는 알아보고 번역문 칸에 그대로 옮긴다', () => {
+  const ko = organize([{ tag: 'h1', text: '놓치고 있는 한 조각' }, { tag: 'p', text: '예수님은 친구들을 보셨어요. (요한복음 3:16, NIV)' }, { tag: 'p', text: 'Dare to Share 모임에서 함께 나눠요.' }], '노트');
+  assert.equal(isKoreanDoc(ko.sections), true);
+  keepKorean(ko.sections);
+  const blocks = ko.sections.flatMap(s => s.blocks);
+  assert.ok(blocks.every(b => b.ko === b.src && b.status === 'translated'));
+  assert.equal(stats({ sections: ko.sections }).translated, blocks.length);
+  const en = organize([{ tag: 'h1', text: 'The Missing Piece' }, { tag: 'p', text: 'Jesus saw his friends. 예수님' }], 'notes');
+  assert.equal(isKoreanDoc(en.sections), false);
+  assert.equal(isKoreanDoc([{ blocks: [{ src: '1 2 3' }] }]), false);
 });

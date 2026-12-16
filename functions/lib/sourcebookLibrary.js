@@ -1,0 +1,48 @@
+/**
+ * 월코 소스북 NAS 모듈 — NAS 의 Translations 폴더(모듈마다 폴더 하나)를 프로그램 책장에 보여 준다.
+ * NAS 에서는 읽기 전용 모듈 서비스(nas/sourcebook-library, docs/sourcebook-library-nas.md)가 폴더를 읽고,
+ * 홈페이지 서버는 그 서비스를 비밀 토큰으로 불러 포탈에 로그인한 프로그램에 전한다. 토큰은 서버에만 둔다.
+ * 설정: Cloudflare Pages 비밀값 SOURCEBOOK_LIBRARY_URL(https 주소) · SOURCEBOOK_LIBRARY_TOKEN. 없으면 「아직 연결 안 됨」.
+ */
+export const LIBRARY_EXT_RE = /\.(pdf|docx|md|txt)$/i;
+
+/** 설정. 둘 다 없으면 null, 잘못됐으면 throw */
+export function libraryConfig(env) {
+  if (!env.SOURCEBOOK_LIBRARY_URL && !env.SOURCEBOOK_LIBRARY_TOKEN) return null;
+  const url = new URL(env.SOURCEBOOK_LIBRARY_URL);
+  if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash
+    || !env.SOURCEBOOK_LIBRARY_TOKEN || env.SOURCEBOOK_LIBRARY_TOKEN.length < 32) throw new Error('Invalid sourcebook library configuration');
+  return { origin: url.origin, token: env.SOURCEBOOK_LIBRARY_TOKEN };
+}
+
+/** 프로그램이 달라고 한 파일 경로 (Translations 아래, / 로 잇는다). 이상하면 null — NAS 서비스가 한 번 더 확인한다 */
+export function cleanLibraryPath(value) {
+  const s = String(value ?? '').normalize('NFC');
+  if (!s || s.length > 1000 || /[\\\x00-\x1f]/.test(s) || !LIBRARY_EXT_RE.test(s)) return null;
+  if (s.split('/').some(p => !p || p === '.' || p === '..' || p.startsWith('.'))) return null;
+  return s;
+}
+
+const str = (v, n = 300) => String(v ?? '').normalize('NFC').slice(0, n);
+const num = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.floor(Number(v)) : 0);
+
+/** NAS 서비스가 준 목록에서 쓸 값만 남긴다 */
+export function cleanModules(data) {
+  const modules = [];
+  for (const m of Array.isArray(data?.modules) ? data.modules : []) {
+    if (!m || typeof m !== 'object' || !str(m.name) || !str(m.path)) continue;
+    const files = (Array.isArray(m.files) ? m.files : [])
+      .filter(f => f && cleanLibraryPath(f.path))
+      .map(f => ({ path: cleanLibraryPath(f.path), name: str(f.name, 200), size: num(f.size), mtime: str(f.mtime, 40) }));
+    if (!files.length) continue;
+    modules.push({ name: str(m.name, 200), path: str(m.path, 500), file: !!m.file, files, bytes: num(m.bytes), mtime: str(m.mtime, 40) });
+  }
+  return { modules, scannedAt: str(data?.scannedAt, 40) };
+}
+
+/** NAS 모듈 서비스에 묻는다 (토큰은 여기서만 붙는다) */
+export function libraryRequest(config, pathname, { method = 'GET' } = {}, fetcher = fetch) {
+  return fetcher(`${config.origin}${pathname}`, {
+    method, headers: { Authorization: `Bearer ${config.token}` }, redirect: 'manual', signal: AbortSignal.timeout(60000),
+  });
+}

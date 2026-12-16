@@ -46,10 +46,13 @@ export function summarize(project) {
   }
   const bk = project.booklet || {};
   const str = (v, n = 200) => String(v ?? '').slice(0, n);
-  return {
+  const out = {
     title: str(project.titleKo || project.title), sourceName: str(project.sourceName), stage: str(project.stage, 20),
     theme: str(bk.theme || 'wave', 20), series: str(bk.series), bookTitle: str(bk.title), total, translated, approved,
   };
+  // NAS 모듈 파일로 만든 책이면 그 파일 경로 (프로그램이 모듈 목록에 「책장에 있음」을 보여 준다)
+  if (project.from && project.from.path) out.fromPath = str(project.from.path, 1000);
+  return out;
 }
 
 /** 들어온 책이 저장할 만한 모양인지. 잘못이면 오류 문장 */

@@ -63,4 +63,22 @@ function stats(project) {
   return { total, translated, approved, words };
 }
 
-module.exports = { organize, classify, stats };
+/**
+ * 이미 한국어로 된 문서인지 (NAS 모듈에는 손으로 옮긴 한국어 원고가 많다). 글자 중 한글이 60% 를 넘으면 한국어로 본다.
+ * 한국어 문서는 번역하지 않고 문단을 그대로 옮겨 「번역됨」으로 둔다 — 그러면 바로 두 판으로 엮을 수 있다.
+ */
+function isKoreanDoc(sections) {
+  let hangul = 0, latin = 0;
+  for (const s of sections) for (const b of s.blocks) {
+    hangul += (b.src.match(/[\uAC00-\uD7A3\u3131-\u318E]/g) || []).length;
+    latin += (b.src.match(/[A-Za-z]/g) || []).length;
+  }
+  return hangul + latin > 0 && hangul / (hangul + latin) > 0.6;
+}
+/** 한국어 문서의 문단을 번역문 칸에 그대로 옮긴다 (sections 를 바꾼다) */
+function keepKorean(sections) {
+  for (const s of sections) for (const b of s.blocks) { b.ko = b.src; b.status = 'translated'; }
+  return sections;
+}
+
+module.exports = { organize, classify, stats, isKoreanDoc, keepKorean };

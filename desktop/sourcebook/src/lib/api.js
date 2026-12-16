@@ -102,6 +102,9 @@ function createApi({ getServer, getToken, fetchImpl = fetch }) {
       headers: { 'content-type': 'application/octet-stream', 'X-Wolko-Filename': encodeURIComponent(name), 'X-Sourcebook-Kind': kind },
     }),
     downloadFile: (id, key) => call(`/api/sourcebook/books/${encodeURIComponent(id)}/files/${encodeURIComponent(key)}`, { binary: true, timeout: 10 * 60 * 1000 }),
+    // ── NAS 모듈 (Translations 폴더, NAS 모듈 서비스를 서버가 대신 부른다) ──
+    listModules: () => call('/api/sourcebook/modules', { timeout: 60000 }),
+    downloadModuleFile: (p) => call(`/api/sourcebook/modules/file?path=${encodeURIComponent(p)}`, { binary: true, timeout: 10 * 60 * 1000 }),
   };
 }
 

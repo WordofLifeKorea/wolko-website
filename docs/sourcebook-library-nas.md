@@ -1,0 +1,93 @@
+# 월코 소스북 모듈 서비스 (NAS)
+
+NAS 의 `wolko / Media & Resources / Translations` 폴더에 있는 모듈을 월코 소스북 프로그램
+책장의 「NAS 모듈」 칸에 보여 주는 작은 읽기 전용 서비스입니다.
+
+```
+프로그램 ──(포탈 로그인)──> 홈페이지 서버 /api/sourcebook/modules ──(비밀 토큰)──> NAS 모듈 서비스 ──(읽기만)──> Translations 폴더
+```
+
+- 프로그램은 NAS 에 직접 닿지 않습니다. 포탈 계정으로 홈페이지 서버를 거칩니다.
+- 서비스는 Translations 폴더를 **읽기 전용**으로 붙여 쓰기·지우기를 할 수 없습니다.
+- 보여 주는 것: 맨 위 폴더(모듈 하나)와 그 안의 PDF·Word(.docx)·.md·.txt, 맨 위의 낱개 문서.
+- 빼는 것: `월코 소스북 설치파일`, 숨김(`.`)·`_` 로 시작하는 이름, `source`·`src`·`에셋`·`assets`·`fonts`·`tools`·`bib`
+  같은 작업 폴더, Word 임시 잠금 파일(`~$`). 모듈 폴더 아래 4층까지, 모듈마다 500개까지.
+- 설치 전에는 프로그램에서 「NAS 모듈」 칸이 보이지 않을 뿐, 다른 기능은 그대로입니다.
+
+이미 쓰고 있는 파일 게이트웨이(`files.wolko.org`, `nas/camp-files`)와는 따로 돌아갑니다.
+그 게이트웨이와 docs.wolko.org 설정은 바꾸지 않습니다.
+
+## 설치 (DSM 관리자)
+
+1. **폴더 만들기.** File Station 에서 `docker` 공유 폴더 안에 `wolko-sourcebook-library` 폴더를 만듭니다.
+   (`/volume1/docker/wolko-sourcebook-library`)
+
+2. **파일 넣기.** 저장소의 `nas/sourcebook-library/` 에서 `server.mjs`, `compose.yaml` 두 파일을 그 폴더에 넣습니다.
+
+3. **`.env` 만들기.** 같은 폴더에 `.env` 파일을 만들고 두 줄을 적습니다 (`.env.example` 참고).
+
+   ```
+   SOURCEBOOK_LIBRARY_TOKEN=<새로 만든 무작위 값, 32자 이상>
+   TRANSLATIONS_DIR="/volume1/wolko/Media & Resources/Translations"
+   ```
+
+   - 토큰은 맥 터미널에서 `openssl rand -hex 32` 로 새로 만듭니다. 다른 비밀번호나 `TEACH_NAS_TOKEN` 을 다시 쓰지 않습니다.
+     채팅·메일·문서에 붙여 넣지 말고, 이 `.env` 와 아래 6단계의 홈페이지 비밀값 두 곳에만 둡니다.
+   - Translations 경로는 File Station 에서 Translations 폴더 → 속성 → 위치로 확인해 그대로 적습니다
+     (`wolko` 공유 폴더가 다른 볼륨에 있으면 `/volume2/...` 처럼 바뀝니다). 경로에 빈칸과 `&` 가 있으니 큰따옴표로 감쌉니다.
+
+4. **컨테이너 시작.** Container Manager → 프로젝트 → 만들기. 프로젝트 이름 `wolko-sourcebook-library`,
+   경로는 1단계 폴더, 소스는 「기존 docker-compose.yml 사용」으로 `compose.yaml` 을 고르고 빌드·시작합니다.
+   - `node:24-alpine` 이미지를 그대로 쓰므로 따로 빌드할 것은 없습니다.
+   - 서비스는 NAS 안쪽 `127.0.0.1:8090` 에만 열립니다. 공유기 포트 포워딩은 하지 않습니다.
+   - 메모리는 128MiB 로 묶여 있고, 리눅스 권한은 「읽기」 하나만 남기고 모두 뺐습니다.
+
+5. **확인.** DSM 에 SSH 로 들어가서:
+
+   ```
+   curl -s http://127.0.0.1:8090/health
+   ```
+
+   (SSH 가 꺼져 있으면 Container Manager → 컨테이너 → 터미널에서 `wget -qO- http://127.0.0.1:8080/health`)
+
+   - `ok` 가 나오면 됩니다.
+   - `library unreadable` (503) 이면 컨테이너가 Translations 폴더를 읽지 못하는 것입니다.
+     `.env` 의 경로를 다시 확인하고, 그래도 안 되면 `compose.yaml` 의 `user: "0:0"` 을 Translations 를 읽을 수 있는
+     DSM 사용자의 `UID:GID` 로 바꿉니다 (SSH 에서 `id <사용자이름>` 으로 확인). 바꾼 뒤 프로젝트를 다시 시작합니다.
+   - 토큰 없이 `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/modules` 를 부르면 `401` 이어야 합니다.
+
+6. **터널 주소 연결.** 기존 `wolko-docs-nas` Cloudflare Tunnel 에 공개 호스트 이름을 하나 더합니다.
+   - Cloudflare Zero Trust → Networks → Tunnels → `wolko-docs-nas` → Public Hostname 추가
+   - 호스트: `library.wolko.org`
+   - 서비스: `http://wolko-sourcebook-library-sourcebook-library-1:8080`
+     (Container Manager 에 보이는 컨테이너 이름이 다르면 그 이름으로 적습니다)
+   - 서비스는 `compose.yaml` 이 `wolko-docs_default` 네트워크에 붙여 두어서 터널 컨테이너가 이름으로 찾을 수 있습니다.
+     docs.wolko.org·files.wolko.org 경로와 터널 토큰은 그대로 둡니다.
+
+7. **홈페이지 비밀값.** Cloudflare Pages → 월코 홈페이지 프로젝트 → 설정 → 환경 변수(프로덕션)에
+   **암호화**로 두 값을 넣고 다시 배포합니다.
+
+   | 이름 | 값 |
+   | --- | --- |
+   | `SOURCEBOOK_LIBRARY_URL` | `https://library.wolko.org` (끝에 경로 없이) |
+   | `SOURCEBOOK_LIBRARY_TOKEN` | 3단계 `.env` 와 같은 토큰 |
+
+   환경 변수는 새 배포부터 적용됩니다. Pages → 배포 → 최근 배포 「다시 시도」 또는 다음 main 배포를 기다립니다.
+
+8. **프로그램에서 확인.** 월코 소스북 0.1.7 이상에서 로그인하면 책장 위에 「NAS 모듈」 칸이 나옵니다.
+   모듈을 누르면 문서 목록이 열리고, 「받기」는 내려받기 폴더에 저장, 「책 만들기」는 책장에 새 책을 만듭니다.
+   한국어 문서는 번역하지 않고 그대로 옮긴 뒤 두 판(코어 트레이닝판·교회 공과판)으로 엮습니다.
+
+## 운영
+
+- 목록은 30초마다 새로 읽습니다. NAS 에 새 모듈 폴더를 넣으면 잠시 뒤 프로그램에 보입니다
+  (프로그램은 1분에 한 번 넘지 않게 목록을 받습니다).
+- NAS 가 꺼져 있으면 프로그램은 마지막으로 받은 목록을 보여 주고 「NAS 에 닿지 못했어요」라고 알립니다.
+- 「NAS 모듈」 칸을 끄려면 Pages 비밀값 두 개를 지우고 다시 배포합니다. 컨테이너는 멈춰도 다른 서비스에 영향이 없습니다.
+- 토큰을 바꿀 때는 `.env` 와 Pages 비밀값을 함께 바꾸고, 프로젝트 재시작과 Pages 재배포를 둘 다 합니다.
+- Container Manager 와 `node:24-alpine` 이미지는 NAS 업데이트 때 함께 최신으로 유지합니다.
+
+## 참고
+
+- Container Manager 프로젝트: https://kb.synology.com/en-uk/DSM/help/ContainerManager/docker_project?version=7
+- Cloudflare Tunnel: https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/
