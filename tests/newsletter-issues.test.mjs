@@ -599,7 +599,7 @@ test('내 페이지: 마스터용 예전 뉴스레터 정리는 예전 PDF 를 i
 test('소개 페이지: 예전 PDF 단추는 웹뷰 주소 확인을 기다렸다가, 웹뷰가 있으면 그리로 가고 없을 때만 PDF 창을 연다', () => {
   const page = readFileSync(new URL('../src/pages/team/[slug].astro', import.meta.url), 'utf8');
   assert.match(page, /window\.__wolkoNewsletter = fetch\('\/api\/newsletter\/profile\?slug='/);
-  assert.match(page, /var pending = window\.__wolkoNewsletter;[\s\S]*?Promise\.race\(\[pending, late\]\)[\s\S]*?if \(!\(d && d\.enabled && d\.url\)\) return openModal\(\);[\s\S]*?if \(m && m\.canOpen\(d\.url\)\) m\.open\(d\.url\); else location\.href = d\.url;/);
+  assert.match(page, /var pending = window\.__wolkoNewsletter;[\s\S]*?Promise\.race\(\[pending, late\]\)[\s\S]*?if \(!\(d && d\.enabled && d\.url\)\) return openModal\(\);[\s\S]*?if \(m && m\.canOpen\(d\.url\)\) return m\.open\(d\.url\);[\s\S]*?window\.open\(d\.url, '_blank'\);\s*if \(w\) w\.opener = null; else location\.href = d\.url;/);
   assert.match(page, /if \(openBtn\.tagName !== 'BUTTON'\) return;/);
   assert.ok(page.indexOf('window.__wolkoNewsletter = fetch') < page.indexOf('var pending = window.__wolkoNewsletter'), '확인 요청이 PDF 창 스크립트보다 먼저 시작된다');
 });
@@ -608,6 +608,8 @@ test('소개 페이지: 최근 뉴스레터 단추 · 지난 뉴스레터 카드
   const page = readFileSync(new URL('../src/pages/team/[slug].astro', import.meta.url), 'utf8');
   assert.match(page, /window\.wolkoNewsletterModal = \{ canOpen: canOpen, open: open, close: close, plainClick: plainClick \};/);
   assert.match(page, /u\.searchParams\.set\('embed', '1'\)/);
+  assert.match(page, /u\.searchParams\.delete\('lang'\);/, '창 안의 웹뷰가 사이트 언어를 바꾸지 않는다');
+  assert.match(page, /lastFocus !== document\.body/);
   assert.match(page, /role', 'dialog'\); box\.setAttribute\('aria-modal', 'true'\)/);
   assert.match(page, /data-wl-close/, '뒤로가기로 닫을 때 쓸 닫기 단추');
   assert.match(page, /e\.target\.closest\('a\.tnl-item, a\.tnl-all'\)/);

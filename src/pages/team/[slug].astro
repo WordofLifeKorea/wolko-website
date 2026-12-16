@@ -793,7 +793,7 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
 // 창 안에서 다른 호 · 목록으로 옮겨도 기록이 쌓이지 않아(newsletter-view.js 가 location.replace), 뒤로가기는 창을 닫는다(wolko-back-close.js).
 // 언어는 사이트 언어(localStorage wolko-lang)를 창 안의 웹뷰도 같이 쓴다.
 (function () {
-  var box, card, frame, newTab, closeBtn, lastFocus = null;
+  var box, card, frame, newTab, closeBtn, lastFocus = null, inerted = [];
   var en = function () { return document.documentElement.classList.contains('lang-en'); };
   function canOpen(url) {
     try { var u = new URL(url, location.href); return u.origin === location.origin && /^\/newsletter\/[a-z0-9-]+\//.test(u.pathname); } catch (e) { return false; }
@@ -824,6 +824,8 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
     if (!canOpen(url)) { location.href = url; return; }
     build();
     var u = new URL(url, location.href);
+    // 창 안에서는 언어를 사이트 언어 그대로 쓴다 — 주소의 ?lang 이 사이트 언어(이 탭 전체)를 바꾸지 않게 뺀다
+    u.searchParams.delete('lang');
     newTab.href = plain(u);
     u.searchParams.set('embed', '1');
     // 열 때마다 새 iframe — 있던 iframe 의 주소를 바꾸면 브라우저 기록이 한 칸 쌓여 뒤로가기가 창을 바로 닫지 못한다
@@ -835,7 +837,12 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
     frame.src = u.pathname + u.search;
     frame.addEventListener('load', function () { try { newTab.href = plain(frame.contentWindow.location); } catch (e) {} });
     card.appendChild(frame);
-    if (box.hidden) lastFocus = document.activeElement;
+    if (box.hidden) {
+      lastFocus = document.activeElement;
+      // 창 뒤의 페이지는 Tab 으로 가지 않게 잠시 막는다(닫으면 풀린다)
+      inerted = [].filter.call(document.body.children, function (el) { return el !== box && !el.inert; });
+      inerted.forEach(function (el) { el.inert = true; });
+    }
     box.hidden = false;
     closeBtn.focus();
   }
@@ -843,7 +850,10 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
     if (!box || box.hidden) return;
     box.hidden = true;
     if (frame) { frame.remove(); frame = null; }
-    var back = lastFocus && lastFocus.isConnected ? lastFocus : document.getElementById('openReportBtn');
+    inerted.forEach(function (el) { el.inert = false; });
+    inerted = [];
+    // 눌렀던 단추로 포커스를 돌려준다. 그 단추가 그사이 바뀌었으면(웹뷰 링크로) 새 단추로
+    var back = lastFocus && lastFocus !== document.body && lastFocus.isConnected ? lastFocus : document.getElementById('openReportBtn');
     lastFocus = null;
     if (back && back.focus) back.focus();
   }
@@ -1215,7 +1225,10 @@ const verseRefKo = d.verse_ref ? enRefToKo(d.verse_ref) : null;
           waiting = false;
           if (!(d && d.enabled && d.url)) return openModal();
           var m = window.wolkoNewsletterModal;
-          if (m && m.canOpen(d.url)) m.open(d.url); else location.href = d.url;
+          if (m && m.canOpen(d.url)) return m.open(d.url);
+          // 밖 링크(메일침프 등)는 새 탭으로 — 막히면 이 탭에서
+          var w = window.open(d.url, '_blank');
+          if (w) w.opener = null; else location.href = d.url;
         });
       });
       // 닫기

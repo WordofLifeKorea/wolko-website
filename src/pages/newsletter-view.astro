@@ -8,7 +8,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   <Fragment slot="head">
     <link rel="stylesheet" href="/newsletter-view.css?v=5">
     <!-- 공유 링크의 언어(?lang=ko|en)를 먼저 사이트 언어로 정해 둔다 → 아래 사이트 스크립트가 화면을 그 언어로 연다 -->
-    <script is:inline>(function () { try { var l = new URLSearchParams(location.search).get('lang'); if (l === 'ko' || l === 'en') localStorage.setItem('wolko-lang', l); } catch (e) {} })();</script>
+    <script is:inline>(function () { try { var q = new URLSearchParams(location.search), l = q.get('lang'); if (q.get('embed') === '1') return; if (l === 'ko' || l === 'en') localStorage.setItem('wolko-lang', l); } catch (e) {} })();</script>
   </Fragment>
   <div id="nlv-root"></div>
   <script is:inline src="/newsletter-view.js?v=7" defer></script>

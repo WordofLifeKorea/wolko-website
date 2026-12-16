@@ -30,6 +30,8 @@
   /* 소개 페이지의 뉴스레터 창(모달) 안(?embed=1)에서 — 다른 호 · 목록은 창 안에서 바꿔 보여 주되 기록을 쌓지 않는다(location.replace → 뒤로가기는 창을 닫는다).
      소개 페이지로 가는 링크는 창만 닫고, 그 밖의 링크는 창 밖(바깥 페이지)에서 연다. Esc 도 창을 닫는다. */
   if (document.documentElement.classList.contains('nlv-embed')) {
+    // '소개 페이지 보기'를 숨기고 나면 빈 칸만 남는 경우 그 칸을 뺀다
+    [].forEach.call(document.querySelectorAll('.nlv-cta'), function (c) { if (!c.querySelector('.nlv-btn-primary')) c.remove(); });
     var host = null;
     try { if (window.parent !== window && window.parent.location.origin === location.origin) host = window.parent; } catch (e) { host = null; }
     var hostModal = function () { try { return host && host.wolkoNewsletterModal; } catch (e) { return null; } };
