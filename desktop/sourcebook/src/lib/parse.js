@@ -172,14 +172,20 @@ function pageLines(rows, page) {
 
 /**
  * 쪽마다 위·아래 끝에 되풀이되는 짧은 줄(책 이름, 단원 이름, 쪽 번호 붙은 머리글)을 뺀다.
- * 쪽 위아래 12% 안에 있고, 본문보다 크지 않고, 숫자를 빼고 같은 글이 세 쪽 넘게, 다섯 쪽에 한 번꼴 넘게 나오면 머리글로 본다
+ * 쪽 위아래 12% 안에 있고, 본문보다 크지 않고, 같은 글(쪽 번호는 빼고)이 세 쪽 넘게, 다섯 쪽에 한 번꼴 넘게 나오면 머리글로 본다
  * (과마다 쪽 위에 오는 「1 열기」 같은 큰 제목은 남긴다)
  */
 function dropRunningLines(lines, heights) {
   const pages = Object.keys(heights).length;
   const sizes = lines.map(l => l.size).sort((a, b) => a - b);
   const body = sizes[Math.floor(sizes.length / 2)] || 10;
-  const key = (l) => l.text.replace(/\d+/g, '#').replace(/\s+/g, ' ').trim();
+  // 숫자(쪽 번호·단원 번호)는 빼고 견준다. 다만 「Day 3」「Session 2」「3과」처럼 숫자 말고 한 낱말뿐인 줄은
+  // 쪽마다 바뀌는 차례 이름일 수 있어 숫자까지 같아야 같은 줄로 본다
+  const key = (l) => {
+    const t = l.text.replace(/\s+/g, ' ').trim();
+    const rest = t.replace(/\d+/g, ' ').replace(/[\s|·•\-–—.,:/()]+/g, ' ').trim();
+    return !rest || rest.includes(' ') ? t.replace(/\d+/g, '#') : t; // 「- 3 -」처럼 숫자뿐이면 쪽 번호
+  };
   const inEdge = (l) => { const h = heights[l.page] || 0; return h > 0 && l.text.length <= 60 && l.size <= body * 1.05 && (l.y > h * 0.88 || l.y < h * 0.12); };
   const seen = new Map();
   for (const l of lines) if (inEdge(l)) { const k = key(l); if (!seen.has(k)) seen.set(k, new Set()); seen.get(k).add(l.page); }

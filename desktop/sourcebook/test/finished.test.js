@@ -61,6 +61,11 @@ test('완성본: 책장 목록만으로 「책장에 있음」을 알아보고, 
   const after = F.finishedItems(added, 'Missing Piece/12과 공과책', false).items;
   assert.equal(F.itemsChanged(before, after), true);
   assert.ok(after.some(i => i.label === '전도 카드'));
+  assert.equal(F.describeChange(before, after), '새 판 1개');
+  // 교사용은 다시 뽑고, 초등용(본판·인쇄소용)은 빠짐
+  const moved = F.finishedItems(rebuilt, 'Missing Piece/12과 공과책', false).items.filter(i => !i.name.includes('초등용'));
+  assert.equal(F.describeChange(before, moved), '바뀐 판 1개, 빠진 판 2개');
+  assert.equal(F.describeChange(before, before), '');
 });
 
 test('공통 앞부분은 낱말 가운데서 끊지 않는다', () => {

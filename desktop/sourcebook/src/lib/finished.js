@@ -103,4 +103,14 @@ function itemsChanged(before, after) {
   return key(before) !== key(after);
 }
 
-module.exports = { finishedRef, inFinished, shelfHas, finishedItems, itemsChanged, commonPrefix, isPdf };
+/** 무엇이 바뀌었는지 한 줄로 (「새 판 1개, 바뀐 판 2개」) */
+function describeChange(before, after) {
+  const old = new Map((before || []).map(i => [i.path, i]));
+  const now = new Set((after || []).map(i => i.path));
+  const added = (after || []).filter(i => !old.has(i.path)).length;
+  const changed = (after || []).filter(i => old.has(i.path) && (old.get(i.path).mtime !== i.mtime || old.get(i.path).size !== i.size)).length;
+  const gone = [...old.keys()].filter(k => !now.has(k)).length;
+  return [added && `새 판 ${added}개`, changed && `바뀐 판 ${changed}개`, gone && `빠진 판 ${gone}개`].filter(Boolean).join(', ');
+}
+
+module.exports = { finishedRef, inFinished, shelfHas, finishedItems, itemsChanged, describeChange, commonPrefix, isPdf };

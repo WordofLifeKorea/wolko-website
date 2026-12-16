@@ -47,6 +47,21 @@ test('PDF: 띄어쓰기를 제어 문자(\\u0001)로 담은 PDF 도 띄어 읽�
   assert.deepEqual(pdfBlocks(lines).map(b => b.tag), ['h1', 'p']);
 });
 
+test('PDF: 쪽마다 위에 오는 「Day 1」「Day 2」 같은 차례 이름은 머리글로 빼지 않는다 (쪽 번호 꼬리글은 뺀다)', () => {
+  const it = (str, x, y, size = 10) => ({ str, transform: [size, 0, 0, size, x, y], width: str.length * size * 0.5 });
+  const pages = [];
+  for (let d = 1; d <= 6; d++) pages.push({ height: 792, items: [
+    it(`Day ${d}`, 72, 740),
+    it(`Read John ${d}. This is the body text of the devotional for day ${d}.`, 72, 700),
+    it('More body text continues on this line with enough words.', 72, 686),
+    it(`Dare to Share | ${d + 10}`, 72, 40),
+    it(`- ${d + 10} -`, 300, 20),
+  ] });
+  const texts = pdfLines(pages).map(l => l.text);
+  for (let d = 1; d <= 6; d++) assert.ok(texts.includes(`Day ${d}`), `Day ${d} 가 남아야 한다`);
+  assert.ok(!texts.some(t => t.startsWith('Dare to Share') || /^- \d+ -$/.test(t)), texts.join(' / '));
+});
+
 test('텍스트 파일: 제목·목록·인용', () => {
   const { blocks } = parseText('# Title\n\nHello world.\n\n- one\n- two\n\n> quoted');
   assert.deepEqual(blocks.map(b => b.tag), ['h1', 'p', 'li', 'li', 'quote']);
