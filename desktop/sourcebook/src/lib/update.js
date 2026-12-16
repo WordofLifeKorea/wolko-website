@@ -250,4 +250,4 @@ function createFolderUpdater({ dir, currentVersion, platform, downloadsDir }) {
   return { check, download };
 }
 
-module.exports = { parseLatestYml, isNewer, pickInstaller, readUpdateUrl, createUpdater, createFolderUpdater, createServerUpdater, resolveUpdateDir, findUpdateDir, probeDirs };
+module.exports = { parseLatestYml, isNewer, pickInstaller, readUpdateUrl, createUpdater, createFolderUpdater, createServerUpdater, resolveUpdateDir, findUpdateDir, probeDirs, hasVersions };

@@ -988,6 +988,7 @@ $('#updateBtn').addEventListener('click', async () => {
     if (ASK[r.state] && confirm(ASK[r.state])) {
       const f = await sb.update.pickFolder();
       if (f.ok) r = await sb.update.check();
+      else if (f.error) { toast(f.error, 7000); return; }
       else if (r.state === 'error') return;
     } else if (ASK.error && r.state === 'error') return;
     if (r.state === 'latest') toast(`최신 버전이에요 (${r.current}).`);

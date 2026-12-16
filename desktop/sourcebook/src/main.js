@@ -851,7 +851,7 @@ ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
 ipcMain.handle('booklet:preview', async (_e, id) => { needLogin(); return bookletHtml(await shelf.current(id)); });
 
 // ── 업데이트 (확인할 때마다 NAS 에서 받아 설치하고 다시 연다) ─────────────
-const { createUpdater, createFolderUpdater, createServerUpdater, readUpdateUrl, resolveUpdateDir, findUpdateDir, probeDirs } = require('./lib/update');
+const { createUpdater, createFolderUpdater, createServerUpdater, readUpdateUrl, resolveUpdateDir, findUpdateDir, probeDirs, hasVersions } = require('./lib/update');
 const { installUpdate, macBundle } = require('./lib/install');
 /**
  * 맥에서 0.1.8(WOLKO Publisher.app)을 손으로 끌어 넣으면 예전 이름 앱(Wolko Sourcebook.app)이 옆에 그대로 남는다.
@@ -867,6 +867,9 @@ async function tidyOldMacApp() {
   try { plist = fs.readFileSync(path.join(old, 'Contents', 'Info.plist'), 'utf8'); } catch { return; }
   const id = (/<key>CFBundleIdentifier<\/key>\s*<string>([^<]+)<\/string>/.exec(plist) || [])[1];
   if (id !== 'org.wolko.sourcebook') return;
+  // 예전 앱이 아직 켜져 있으면(손으로 새 앱을 끌어 넣은 직후) 옮기지 않는다 — 다음에 켤 때 다시 본다
+  const busy = require('child_process').spawnSync('pgrep', ['-f', `${old}/Contents/MacOS/`], { stdio: 'ignore' });
+  if (busy.status !== 1) return;
   try {
     await shell.trashItem(old);
     send('shelf:notice', { message: '예전 이름의 앱(Wolko Sourcebook)을 휴지통으로 옮겼어요. Dock 에 예전 아이콘이 남아 있으면 빼고 WOLKO Publisher 를 넣어 주세요.' });
@@ -900,6 +903,8 @@ ipcMain.handle('update:pickFolder', async () => {
   const r = await dialog.showOpenDialog(win, { title: 'NAS 의 「월코 소스북 설치파일」 폴더를 골라 주세요', properties: ['openDirectory'] });
   if (r.canceled || !r.filePaths[0]) return { ok: false };
   const dir = resolveUpdateDir(r.filePaths[0]);
+  // 버전 폴더가 없는 엉뚱한 폴더를 기억해 두면 그 뒤로 홈페이지 길도 막히므로 저장하지 않는다
+  if (!hasVersions(dir)) return { ok: false, error: '고른 폴더에서 설치 파일을 찾지 못했어요. NAS 의 「월코 소스북 설치파일」 폴더를 골라 주세요.' };
   writeSettings({ ...readSettings(), updateDir: dir });
   return { ok: true, dir };
 });
