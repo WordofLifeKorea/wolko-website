@@ -3,19 +3,23 @@
  * 월코 소스북 — 메인 프로세스.
  * 파일 읽기·저장, 서버 통신(로그인 토큰은 운영체제 보안 저장소로 암호화), 번역 진행, 책자 PDF, 자동 업데이트.
  */
-const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
 const { parseFile } = require('./lib/parse');
 const { organize, stats } = require('./lib/organize');
-const { batches, previousContext } = require('./lib/chunk');
+const { batches, reviseBatches, previousContext } = require('./lib/chunk');
 const { createStore } = require('./lib/store');
 const { createApi } = require('./lib/api');
 const { buildBookletHtml, THEMES } = require('./lib/booklet');
 
 let win;
 let store;
+// 앱 안쪽 이름(실행 파일·번들)은 영문으로 두고(맥에서 한글 파일 이름의 글자 형태가 달라 실행이 깨지는 것을 피함),
+// 사용자 폴더와 화면에 보이는 이름은 예전처럼 '월코 소스북'으로 둔다 — 윈도우에서 쓰던 작업도 그대로 이어진다
+app.setName('월코 소스북');
+app.setPath('userData', path.join(app.getPath('appData'), '월코 소스북'));
 // 시험용: 사용자 폴더를 따로 쓰게 한다
 if (process.env.SOURCEBOOK_USER_DATA) app.setPath('userData', process.env.SOURCEBOOK_USER_DATA);
 const userDir = () => app.getPath('userData');
@@ -50,6 +54,8 @@ function createWindow() {
     backgroundColor: '#f6f8f9',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  // 처음부터 화면 크기에 맞춰 크게 연다
+  if (!process.env.SOURCEBOOK_USER_DATA) win.maximize();
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -72,12 +78,17 @@ async function importFile(file) {
 ipcMain.handle('project:list', () => store.list());
 ipcMain.handle('project:load', (_e, id) => store.load(id));
 // 화면에서 고친 것만 합친다 — 번역이 도는 중에도 서로 덮어쓰지 않게
-ipcMain.handle('project:patch', (_e, { id, blocks = [], sections = [], booklet }) => {
+// base 는 화면이 고치기 시작할 때 본 글이다. 그사이 다른 곳(전체 다듬기 등)에서 바뀌었으면 덮어쓰지 않고 알려 준다
+ipcMain.handle('project:patch', (_e, { id, blocks = [], sections = [], booklet, instruction }) => {
   const project = store.load(id);
+  const conflicts = [];
   for (const p of blocks) {
     const b = findBlock(project, p.id);
     if (!b) continue;
-    if (typeof p.ko === 'string') b.ko = p.ko;
+    if (typeof p.ko === 'string') {
+      if (typeof p.base === 'string' && (b.ko || '') !== p.base && (b.ko || '') !== p.ko) { conflicts.push({ id: b.id, mine: p.ko, theirs: b.ko || '' }); continue; }
+      b.ko = p.ko;
+    }
     if (['pending', 'translated', 'approved', 'failed'].includes(p.status)) b.status = p.status;
     if (['heading', 'subheading', 'paragraph', 'list', 'quote', 'scripture', 'question', 'note'].includes(p.type)) b.type = p.type;
   }
@@ -86,9 +97,11 @@ ipcMain.handle('project:patch', (_e, { id, blocks = [], sections = [], booklet }
     project.booklet = project.booklet || {};
     for (const k of ['title', 'subtitle', 'series', 'originalCredit', 'team', 'edition', 'theme']) if (typeof booklet[k] === 'string') project.booklet[k] = booklet[k].slice(0, 200);
   }
+  if (typeof instruction === 'string') project.instruction = instruction.slice(0, 2000);
   const st = stats(project);
   if (st.total && st.approved === st.total && project.stage !== 'done') project.stage = 'approved';
-  return store.save(project);
+  const saved = store.save(project);
+  return conflicts.length ? Object.assign(saved, { conflicts }) : saved;
 });
 ipcMain.handle('project:remove', (_e, id) => { store.remove(id); return true; });
 ipcMain.handle('project:import', async (_e, filePath) => {
@@ -169,7 +182,7 @@ ipcMain.handle('translate:start', async (_e, id) => {
         if (!project.titleKo && batch === todo[0]) segs.push({ id: '__title', type: 'heading', text: project.title });
         let r;
         try {
-          r = await api.translateBatch({ docTitle: project.title, previous: previousContext(project, segs[0].id), segments: segs }, {
+          r = await api.translateBatch({ docTitle: project.title, previous: previousContext(project, segs[0].id), segments: segs, instruction: project.instruction || '' }, {
             signal: ctl.signal,
             onWait: (ms, why) => send('translate:progress', { id, state: 'waiting', waitMs: ms, message: why, done, batches: todo.length, stats: stats(project) }),
           });
@@ -208,6 +221,90 @@ ipcMain.handle('translate:start', async (_e, id) => {
   })();
   return { ok: true };
 });
+// ── 책 전체 지시로 이미 번역된 문단을 한꺼번에 다듬기 (되돌릴 수 있게 문단마다 기록) ─────
+ipcMain.handle('revise:all', async (_e, { id, instruction }) => {
+  if (running.has(id)) return { ok: false, error: '번역이나 다듬기가 이미 진행 중이에요.' };
+  const text = String(instruction || '').trim().slice(0, 2000);
+  if (!text) return { ok: false, error: '지시를 써 주세요.' };
+  let project = store.load(id);
+  project.instruction = text;
+  store.save(project);
+  const todo = reviseBatches(project);
+  if (!todo.length) return { ok: false, error: '다듬을 번역이 아직 없어요.' };
+  const ctl = new AbortController();
+  running.set(id, ctl);
+  const runAt = new Date().toISOString();
+  (async () => {
+    let done = 0, changed = 0;
+    const ev = (state, extra = {}) => send('translate:progress', { id, kind: 'revise', state, done, batches: todo.length, changed, stats: stats(store.load(id)), ...extra });
+    ev('running');
+    try {
+      for (const batch of todo) {
+        if (ctl.signal.aborted) break;
+        const segs = batch.blocks.map(b => ({ id: b.id, type: b.type, text: b.src, current: b.ko }));
+        let r;
+        try {
+          r = await api.translateBatch({ docTitle: project.title, segments: segs, instruction: text }, { signal: ctl.signal, onWait: (ms, why) => ev('waiting', { waitMs: ms, message: why }) });
+        } catch (e) {
+          if (e.status === -1) break;
+          if (e.status === 401) throw e;
+          project = store.load(id);
+          project.log.push({ at: new Date().toISOString(), text: `전체 다듬기 일부 실패: ${e.message}` });
+          store.save(project);
+          continue;
+        }
+        project = store.load(id);
+        for (const seg of r.segments) {
+          const b = findBlock(project, seg.id);
+          const before = segs.find(x => x.id === seg.id);
+          // 그사이 손으로 고친 문단은 건드리지 않는다
+          if (!b || !before || b.ko !== before.current || !seg.text.trim() || seg.text === b.ko) continue;
+          b.history = b.history || [];
+          b.history.push({ at: new Date().toISOString(), before: b.ko, after: seg.text, status: b.status, note: `전체 지시: ${text.slice(0, 80)}`, runAt });
+          b.ko = seg.text;
+          if (b.status === 'approved') b.status = 'translated';
+          changed++;
+        }
+        // 도중에 꺼지거나 로그인이 풀려도 이번에 바꾼 문단을 되돌릴 수 있게, 바꿀 때마다 적어 둔다
+        if (changed) project.lastRevise = { at: runAt, instruction: text, changed };
+        store.save(project);
+        done++;
+        ev('running');
+      }
+      project = store.load(id);
+      // 하나도 바꾸지 않았으면 앞선 다듬기의 되돌리기를 그대로 남겨 둔다
+      if (changed) project.lastRevise = { at: runAt, instruction: text, changed };
+      project.log.push({ at: new Date().toISOString(), text: `${ctl.signal.aborted ? '전체 다듬기 멈춤' : '전체 다듬기 끝'} · ${changed}문단 고침 · 지시: ${text.slice(0, 60)}` });
+      store.save(project);
+      ev(ctl.signal.aborted ? 'stopped' : 'finished');
+    } catch (e) {
+      ev('error', { message: e.message });
+    } finally {
+      running.delete(id);
+    }
+  })();
+  return { ok: true };
+});
+ipcMain.handle('revise:undoAll', (_e, { id }) => {
+  if (running.has(id)) return { ok: false, error: '다듬기가 끝난 뒤에 되돌릴 수 있어요.' };
+  const project = store.load(id);
+  const runAt = project.lastRevise && project.lastRevise.at;
+  if (!runAt) return { ok: false, error: '되돌릴 전체 다듬기가 없어요.' };
+  let undone = 0, kept = 0;
+  for (const s of project.sections) for (const b of s.blocks) {
+    const h = b.history && b.history[b.history.length - 1];
+    if (!h || h.runAt !== runAt) continue;
+    if (b.ko !== h.after) { kept++; continue; } // 그 뒤 손으로 고친 문단은 그대로 둔다
+    b.history.pop(); b.ko = h.before; undone++;
+    if (h.status) b.status = h.status; // 감수 완료였던 문단은 감수 완료로 돌린다
+  }
+  project.lastRevise = null;
+  const st = stats(project);
+  if (st.total && st.approved === st.total && project.stage !== 'done') project.stage = 'approved';
+  project.log.push({ at: new Date().toISOString(), text: `전체 다듬기 되돌림 · ${undone}문단${kept ? ` (손으로 더 고친 ${kept}문단은 그대로)` : ''}` });
+  return { ok: true, undone, kept, project: store.save(project) };
+});
+
 ipcMain.handle('translate:stop', (_e, id) => { const c = running.get(id); if (c) c.abort(); return true; });
 
 function findBlock(project, blockId) {
@@ -348,8 +445,9 @@ ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
 });
 ipcMain.handle('booklet:preview', (_e, id) => bookletHtml(store.load(id)));
 
-// ── 업데이트 (확인할 때마다 NAS 에서 받아 설치 창을 연다) ─────────────
+// ── 업데이트 (확인할 때마다 NAS 에서 받아 설치하고 다시 연다) ─────────────
 const { createUpdater, createFolderUpdater, readUpdateUrl } = require('./lib/update');
+const { installUpdate } = require('./lib/install');
 let lastFound = null;
 // NAS 가 맥에 연결돼 있으면 보통 이 자리에 보인다. 윈도우나 다른 자리면 처음 한 번 폴더를 골라 둔다
 const NAS_DEFAULTS = ['/Volumes/wolko/Media & Resources/Translations/월코 소스북 설치파일'];
@@ -380,14 +478,19 @@ ipcMain.handle('update:download', async () => {
   if (!lastFound) return { ok: false, error: '먼저 업데이트를 확인해 주세요.' };
   try {
     const file = await getUpdater().download(lastFound, (pct) => send('update:progress', pct));
+    // 받은 파일로 바로 설치하고 다시 연다. 그럴 수 없는 자리면 예전처럼 설치 창을 열어 준다
+    const r = installUpdate(file, { logDir: app.getPath('logs') });
+    if (r.mode === 'auto') { setTimeout(() => app.quit(), 800); return { ok: true, file, mode: 'auto' }; }
     const err = await shell.openPath(file); // 맥: 디스크 이미지 열림, 윈도우: 설치 프로그램 실행
     if (err) { shell.showItemInFolder(file); }
-    return { ok: true, file };
+    return { ok: true, file, mode: 'manual' };
   } catch (e) { return { ok: false, error: e.message }; }
 });
 ipcMain.handle('app:version', () => app.getVersion());
 
 app.whenReady().then(async () => {
+  // 기본 메뉴의 화면 확대(⌘+/−)를 빼서, 그 키가 책자 확대로 가게 한다. 복사·붙여넣기 메뉴는 남긴다
+  Menu.setApplicationMenu(Menu.buildFromTemplate([...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []), { role: 'editMenu' }, { role: 'windowMenu' }]));
   store = createStore(userDir());
   tokenCache = await readToken();
   createWindow();

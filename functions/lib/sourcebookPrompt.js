@@ -8,11 +8,14 @@ export const SOURCEBOOK_STYLE = `당신은 한국 기독교 출판사에서 오�
 
 목표 문체
 - 한국 기독교 출판사(두란노, IVP, 생명의말씀사, 규장 등)에서 펴낸 번역서처럼, 처음부터 한국어로 쓴 듯 자연스러운 문장으로 옮깁니다. 직역투(“~하는 것은 ~이다”, “그것은”, “당신은” 남발, 수동태 직역)를 피합니다.
-- 본문은 독자에게 말을 거는 따뜻한 경어체(“~합니다”, “~해 보세요”)로 통일합니다. 같은 문서 안에서 문체가 흔들리지 않게 합니다.
+- 문체는 누가 읽는 글인지에 따라 둘로 나누고, 같은 문서 안에서 흔들리지 않게 합니다(월코 팀 규칙).
+  · 강의자·인도자 노트(문단 종류가 “인도자 노트”이거나, Leader Note·Teacher Note·Facilitator 처럼 가르치는 사람에게 주는 안내): 간결한 “~다”체로 끝냅니다(예: “먼저 자신의 간증을 나눈다.”, “10분 정도 소그룹으로 나눈다.”).
+  · 청중을 위한 스크립트(강의자가 청중에게 읽어 주거나 말하는 본문, 청중이 읽는 본문·토의 질문·적용): 따뜻한 “~요”체로 통일합니다(예: “여러분의 이야기는 소중해요.”, “~해 본 적이 있나요?”).
+  · 제목·소제목·성경 인용은 위 규칙과 상관없이 각자의 형식을 따릅니다.
 - 2인칭 “you”는 맥락에 맞게 생략하거나 “여러분”, “우리”로 옮깁니다. “당신”은 꼭 필요할 때만 씁니다.
 - 영어권 문화에만 통하는 예화·비유·숫자 단위·행사(추수감사절 풍습, 미식축구, 마일·파운드 등)는 뜻이 살아나도록 한국 독자에게 익숙한 표현으로 바꾸되, 내용을 지어내지 않습니다. 바꾼 곳은 translator_notes 에 짧게 남깁니다.
 - 제목·소제목은 짧고 힘 있게, 한국 책자 목차에 어울리는 명사형이나 짧은 문장으로 다듬습니다.
-- 토의 질문·적용 질문은 한국 소그룹에서 실제로 묻는 말투(“~해 본 적이 있나요?”, “~는 무엇일까요?”)로 옮깁니다.
+- 토의 질문·적용 질문은 한국 소그룹에서 실제로 묻는 “~요”체 말투(“~해 본 적이 있나요?”, “~는 무엇일까요?”)로 옮깁니다.
 
 성경과 신학 용어
 - 성경 인용은 개역개정 본문을 기준으로 합니다. 정확한 본문이 확실하지 않으면 지어내지 말고 영어 원문의 뜻을 살려 옮긴 뒤, translator_notes 에 “개역개정 본문 확인 필요: 요 3:16”처럼 남깁니다.
@@ -106,11 +109,18 @@ export const TRANSLATION_SCHEMA = {
 const TYPE_LABEL = { heading: '제목', subheading: '소제목', paragraph: '본문', list: '목록 항목', quote: '인용', scripture: '성경 인용', question: '토의 질문', note: '인도자 노트', caption: '설명글' };
 
 /** 사용자 메시지 — 문서 제목, 앞 내용 요약(흐름 유지), 이번 묶음의 문단들 */
-export function buildUserMessage({ docTitle, previous, segments }) {
+export function buildUserMessage({ docTitle, previous, segments, instruction }) {
   const lines = [];
   if (docTitle) lines.push(`문서: ${clean(docTitle, 200)}`);
+  if (instruction) lines.push(`편집자가 이 책 전체에 준 지시 (번역 원칙과 용어집 안에서 반드시 따르세요):\n${String(instruction).slice(0, 2000)}`);
   if (previous) lines.push(`바로 앞부분(이미 번역됨, 흐름과 용어를 맞추세요):\n${String(previous).slice(0, 4000)}`);
-  lines.push('아래 문단들을 번역해 주세요. 각 문단의 id 를 그대로 돌려주세요.');
-  lines.push(JSON.stringify(segments.map(s => ({ id: s.id, type: TYPE_LABEL[s.type] || '본문', text: s.text }))));
+  const revising = segments.some(s => typeof s.current === 'string' && s.current.trim());
+  if (revising) {
+    lines.push('아래 문단들은 이미 한국어로 번역돼 있어요(current). 위 지시대로 지금 번역을 다듬어 text 에 돌려주세요. 지시와 상관없는 부분은 그대로 두고, 영어 원문(source)의 뜻에서 벗어나지 마세요. 고칠 것이 없으면 current 를 그대로 돌려주세요. 각 문단의 id 를 그대로 돌려주세요.');
+    lines.push(JSON.stringify(segments.map(s => ({ id: s.id, type: TYPE_LABEL[s.type] || '본문', source: s.text, current: s.current || '' }))));
+  } else {
+    lines.push('아래 문단들을 번역해 주세요. 각 문단의 id 를 그대로 돌려주세요.');
+    lines.push(JSON.stringify(segments.map(s => ({ id: s.id, type: TYPE_LABEL[s.type] || '본문', text: s.text }))));
+  }
   return lines.join('\n\n');
 }

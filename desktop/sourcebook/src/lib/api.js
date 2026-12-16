@@ -39,17 +39,17 @@ function createApi({ getServer, getToken, fetchImpl = fetch }) {
    * 번역 한 묶음. 429·5xx 는 기다렸다 다시(최대 4번), 너무 길다는 답이면 반으로 나눠 다시 보낸다.
    * @returns {{segments:{id,text}[], notes:string[]}}
    */
-  async function translateBatch({ docTitle, previous, segments }, { signal, onWait } = {}) {
+  async function translateBatch({ docTitle, previous, segments, instruction }, { signal, onWait } = {}) {
     for (let attempt = 0; ; attempt++) {
       if (signal && signal.aborted) throw new ApiError('멈췄어요.', -1);
       try {
-        return await call('/api/sourcebook/translate', { method: 'POST', body: { docTitle, previous, segments }, signal });
+        return await call('/api/sourcebook/translate', { method: 'POST', body: { docTitle, previous, segments, ...(instruction ? { instruction } : {}) }, signal });
       } catch (e) {
         if (e.status === -1) throw e;
         if (e.body && e.body.retrySmaller && segments.length > 1) {
           const half = Math.ceil(segments.length / 2);
-          const a = await translateBatch({ docTitle, previous, segments: segments.slice(0, half) }, { signal, onWait });
-          const b = await translateBatch({ docTitle, previous: a.segments.map(s => s.text).join('\n'), segments: segments.slice(half) }, { signal, onWait });
+          const a = await translateBatch({ docTitle, previous, instruction, segments: segments.slice(0, half) }, { signal, onWait });
+          const b = await translateBatch({ docTitle, instruction, previous: a.segments.map(s => s.text).join('\n'), segments: segments.slice(half) }, { signal, onWait });
           return { segments: [...a.segments, ...b.segments], notes: [...a.notes, ...b.notes] };
         }
         const retryable = e.status === 0 || e.status === 429 || e.status >= 500;
