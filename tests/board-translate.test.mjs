@@ -225,3 +225,26 @@ test('일정 번역: 계속 쓰이는 글도 번역한 지 오래되면 새로 �
   const kept = JSON.parse(env.values.get(TR_KV)).map['title|en|스태프 기도 모임'];
   assert.equal(kept.made, day, '날짜만 새로 찍어 30일 뒤 다시 해 본다');
 });
+
+test('일정 번역: 영어 호칭(Mr. Jacob)으로 적힌 스태프는 한국어로 「○○ 선교사님」 — 새 번역도, 담아 둔 옛 번역도', async () => {
+  const env = memoryEnv({ ANTHROPIC_API_KEY: 'k' });
+  const title = 'Staff Devo - Mr. Jacob';
+  let seen;
+  const fetchImpl = async (url, init) => { seen = JSON.parse(init.body); return sse(JSON.stringify([{ i: 0, text: '스태프 디보 - 제이콥 선생님' }])); };
+  const [e] = await translateEvents(env, [{ title, allDay: false, start: '2026-12-16T09:30:00+09:00', end: '2026-12-16T10:00:00+09:00', location: '' }], NOW, { fetchImpl });
+  assert.equal(e.ko.title, '스태프 디보 - 제이콥 선교사님');
+  assert.match(seen.system, /선교사님/);
+  // 바로잡기 전에 담아 둔 번역도 보여 줄 때 바로잡힌다
+  resetTranslateMemory();
+  const env2 = memoryEnv();
+  env2.values.set(TR_KV, JSON.stringify({ map: { [`title|ko|${title}`]: { to: 'ko', text: '스태프 디보 - 제이콥 선생님', at: 20000, made: 20000 } } }));
+  const [e2] = await translateEvents(env2, [{ title, allDay: true, start: '2026-12-16', end: '2026-12-17', location: '' }], NOW);
+  assert.equal(e2.ko.title, '스태프 디보 - 제이콥 선교사님');
+});
+
+test('호칭 바로잡기: 원문에 영어 호칭이 없으면 「선생님」을 그대로 둔다(교회학교 선생님 등)', async () => {
+  const { missionaryTitle } = await import('../functions/lib/prayerTranslate.js');
+  assert.equal(missionaryTitle('Sunday school teachers meeting', '교회학교 선생님 모임', 'ko'), '교회학교 선생님 모임');
+  assert.equal(missionaryTitle('Lunch with Ms. Ella', '엘라 선생님과 점심', 'ko'), '엘라 선교사님과 점심');
+  assert.equal(missionaryTitle('스태프 디보 - 제이콥 선교사님', 'Staff Devo - Mr. Jacob', 'en'), 'Staff Devo - Mr. Jacob');
+});

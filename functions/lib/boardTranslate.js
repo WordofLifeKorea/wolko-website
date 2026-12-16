@@ -8,7 +8,7 @@
  */
 import { callClaude, DEFAULT_MODEL } from './campteamAi.js';
 import { anthropicRoute } from './anthropicRoute.js';
-import { glossaryPairs, applyGlossary, detectLang } from './prayerTranslate.js';
+import { glossaryPairs, applyGlossary, detectLang, missionaryTitle, MISSIONARY_RULE } from './prayerTranslate.js';
 import { parseTranslations } from './crsTranslate.js';
 
 export const TR_KV = 'board:event-tr';
@@ -46,6 +46,7 @@ export function buildPrompt(items) {
     '- Personal names: Korean → English uses Revised Romanization in "Given-name Family-name" order; English → Korean is a natural phonetic transliteration.',
     '- If the text already says the same thing in both languages, return only the target-language part.',
     `- Always use these exact names and titles: ${glossaryPairs()}.`,
+    `- ${MISSIONARY_RULE}`,
     'Each item is translated on its own: never let one item change another. Do not add or remove information. If an item cannot be translated (only digits, a URL, an acronym), return it unchanged.',
     'Output ONE JSON array only (no markdown), one element per input item in the same order: [{"i":0,"text":"..."}, ...]',
   ].join('\n');
@@ -95,7 +96,7 @@ const sameText = text => text.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
 /** 받은 답을 거른다 — 원문보다 터무니없이 길거나, 서로 다른 글 셋 이상이 똑같은 답이면(한 글이 다른 글의 번역을 바꾸려 든 흔적) 버린다 */
 function cleanAnswers(todo, got) {
   const out = todo.map((t, i) => {
-    const text = oneLine(got?.[i] && applyGlossary(got[i], t.to));
+    const text = oneLine(got?.[i] && missionaryTitle(t.text, applyGlossary(got[i], t.to), t.to));
     return text && text.length <= t.text.length * 4 + 24 ? text : '';
   });
   const count = new Map();
@@ -149,7 +150,7 @@ function attach(events, store) {
       for (const to of ['ko', 'en']) {
         const tr = store.map[keyOf(kind, to, text)];
         if (!tr || typeof tr.text !== 'string' || !tr.text || tr.text === text) continue;
-        out[to] = { ...(out[to] || {}), [field]: applyGlossary(tr.text, to) };   // 담아 둔 옛 번역도 지금 용어집대로(예: 직원 경건회 → 스태프 디보)
+        out[to] = { ...(out[to] || {}), [field]: missionaryTitle(text, applyGlossary(tr.text, to), to) };   // 담아 둔 옛 번역도 지금 용어집대로(예: 직원 경건회 → 스태프 디보, 제이콥 선생님 → 제이콥 선교사님)
       }
     }
     return out;

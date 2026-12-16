@@ -45,6 +45,16 @@ export function applyGlossary(text, to) {
   }
   return s;
 }
+/** 영어 호칭(Mr. · Mrs. · Ms. · Miss + 이름)으로 적힌 사람은 월코 스태프 — 선교사다. 한국어로는 「제이콥 선교사님」처럼 쓰고
+ *  「선생님」 · 「씨」로 옮기지 않는다(2026-12-16 요청: 사무실 화면의 「스태프 디보 - 제이콥 선생님」). 용어집에 있는 분(Mrs. Han → 한권사님)은 용어집대로. */
+export const MISSIONARY_RULE = 'An English honorific with a name (Mr., Mrs., Ms. or Miss + name, for example "Mr. Jacob") names a Word of Life staff member, who is a missionary: in Korean write the name followed by 선교사님 (Mr. Jacob → 제이콥 선교사님), never 선생님 or 씨. Names in the exact list above keep their listed Korean.';
+const EN_HONORIFIC = /\b(?:Mr|Mrs|Ms|Miss)\.?\s+[A-Z]/;
+/** 원문에 영어 호칭이 있으면 한국어 번역의 「○○ 선생님」을 「○○ 선교사님」으로 바로잡는다(예전에 담아 둔 번역도) — to 는 번역된 언어 */
+export function missionaryTitle(source, translated, to) {
+  const s = String(translated ?? '');
+  if (to !== 'ko' || !EN_HONORIFIC.test(String(source ?? ''))) return s;
+  return s.replace(/([가-힣]+)\s*선생님/g, '$1 선교사님');
+}
 /** 저장된 번역({ lang, title, text })에도 용어집을 입힌다 — 예전에 잘못 옮겨 둔 번역도 보여 줄 때 바로잡힌다 */
 export const fixTranslation = tr => (tr && tr.lang ? { ...tr, title: applyGlossary(tr.title, tr.lang), text: applyGlossary(tr.text, tr.lang) } : tr);
 

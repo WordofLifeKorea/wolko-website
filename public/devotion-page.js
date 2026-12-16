@@ -22,6 +22,7 @@
       empty: '아직 올라온 모임 기록이 없어요.', noMatch: '조건에 맞는 모임 기록이 없어요.', needBody: '디보션 내용이나 광고 · 기도제목, 미팅 기록 중 하나를 적어 주세요.',
       sessionEnd: '로그인이 끝났어요. 다시 로그인해 주세요.', failed: '불러오지 못했어요.',
       devotion: '디보션', meeting: '광고 · 기도제목', mtg: '미팅', edited: '고침',
+      colDev: '디보션', colOther: '광고 · 기도제목 · 미팅', colEmpty: '이 달에는 없어요.',
       weekday: ['일', '월', '화', '수', '목', '금', '토'], date: function (y, m, d, w) { return m + '월 ' + d + '일 (' + w + ')'; },
       year: function (y) { return y + '년'; }, month: function (y, m) { return m + '월'; },
     },
@@ -40,6 +41,7 @@
       empty: 'No meeting notes yet.', noMatch: 'No meeting notes match.', needBody: 'Please fill in the devotion, announcements or meeting minutes.',
       sessionEnd: 'Your session ended. Please sign in again.', failed: 'Could not load.',
       devotion: 'Devotion', meeting: 'Announcements · Prayer', mtg: 'Meeting', edited: 'edited',
+      colDev: 'Devotions', colOther: 'Announcements · Prayer · Meetings', colEmpty: 'None this month.',
       weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], date: function (y, m, d, w) { return w + ', ' + new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }); },
       year: function (y) { return String(y); }, month: function (y, m) { return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }); },
     },
@@ -324,11 +326,14 @@
     return heads;
   }
   /** 날짜 하나의 칸들 — 디보션, 광고 · 기도제목, 미팅을 한 칸에 이어 붙이지 않고 저마다 따로 펼치는 칸으로 둔다.
-      수정 · 삭제 단추는 그 글이 보이는 칸마다 둔다(글 하나가 여러 칸에 걸쳐 있어도 어느 칸에서든 고칠 수 있게). */
-  function groupCards(g, q, def) {
+      수정 · 삭제 단추는 그 글이 보이는 칸마다 둔다(글 하나가 여러 칸에 걸쳐 있어도 어느 칸에서든 고칠 수 있게).
+      only: 이 종류만 그린다(「전체」의 두 열 — 왼쪽 디보션, 오른쪽 광고 · 기도제목 · 미팅). 그릴 칸이 없으면 빈 글 */
+  function groupCards(g, q, def, only) {
     var uniq = function (list) { return list.filter(function (v, i, a) { return v && a.indexOf(v) === i; }).slice(0, 4); };
-    var kinds = kindsOf(g);
-    var hit = q ? kinds.filter(function (k) { return kindHay(g, k).indexOf(q) >= 0; }) : [];   // 찾는 말이 든 칸만 펼친다(어느 칸인지 가릴 수 없으면 모두)
+    var all = kindsOf(g), kinds = all.filter(function (k) { return !only || only.indexOf(k) >= 0; });
+    if (!kinds.length) return '';
+    // 찾는 말이 든 칸만 펼친다(어느 칸인지 가릴 수 없으면 모두). 두 열로 나눠 그려도 그날 모든 칸을 보고 고른다 — 다른 열 칸에 든 말로 이 열 칸이 열리지 않게
+    var hit = q ? all.filter(function (k) { return kindHay(g, k).indexOf(q) >= 0; }) : [];
     return '<div class="dv-day" data-date="' + esc(g.date) + '">' + kinds.map(function (kind) {
       var titles = [], speakers = [], label, body;
       if (kind === 'devotion') {
@@ -369,13 +374,21 @@
     if (!openIds) openIds = {};
     shown = {};
     var def = defaultKey();
-    // 연도 → 월 → 날짜 칸
-    var html = '', curY = '', curM = '';
-    groups.forEach(function (g) {
-      var y = g.date.slice(0, 4), m = g.date.slice(5, 7);
-      if (y !== curY) { if (curY) html += '</div></section>'; html += '<section class="dv-year"><h3 class="dv-year-title">' + esc(t('year', Number(y))) + '</h3><div class="dv-year-body">'; curY = y; curM = ''; }
-      if (m !== curM) { html += '<h4 class="dv-month-title">' + esc(t('month', Number(y), Number(m))) + '</h4>'; curM = m; }
-      html += groupCards(g, q, def);
+    // 연도 → 월 → 날짜 칸. 「전체」에서는 달마다 두 열로 나눈다 — 왼쪽 디보션, 오른쪽 광고 · 기도제목 · 미팅(둘 다 최신 날짜부터).
+    // 폰처럼 좁으면 두 열이 위아래로 쌓인다(디보션 먼저, 열 이름이 소제목). 탭을 고르면 예전처럼 한 줄 목록
+    var html = '', curY = '', months = [];
+    groups.forEach(function (g) { var ym = g.date.slice(0, 7), last = months[months.length - 1]; if (!last || last.ym !== ym) months.push(last = { ym: ym, groups: [] }); last.groups.push(g); });
+    var col = function (cls, head, body) {
+      return '<div class="dv-col ' + cls + (body ? '' : ' is-empty') + '"><h5 class="dv-col-h">' + esc(head) + '</h5>' + (body || '<p class="dv-col-empty">' + esc(t('colEmpty')) + '</p>') + '</div>';
+    };
+    months.forEach(function (mo) {
+      var y = mo.ym.slice(0, 4), m = mo.ym.slice(5, 7);
+      if (y !== curY) { if (curY) html += '</div></section>'; html += '<section class="dv-year"><h3 class="dv-year-title">' + esc(t('year', Number(y))) + '</h3><div class="dv-year-body">'; curY = y; }
+      html += '<h4 class="dv-month-title">' + esc(t('month', Number(y), Number(m))) + '</h4>';
+      if (filter !== 'all') { html += mo.groups.map(function (g) { return groupCards(g, q, def); }).join(''); return; }
+      var left = mo.groups.map(function (g) { return groupCards(g, q, def, ['devotion']); }).join('');
+      var right = mo.groups.map(function (g) { return groupCards(g, q, def, ['notes', 'meeting']); }).join('');
+      html += '<div class="dv-cols">' + col('is-dev', t('colDev'), left) + col('is-other', t('colOther'), right) + '</div>';
     });
     if (curY) html += '</div></section>';
     $('dvList').innerHTML = html;
@@ -452,9 +465,10 @@
         kindsWritten.forEach(function (k) { openIds[shownDate + '|' + k] = 1; });
       }
       closeForm(); render();
-      // 방금 적은 첫 칸으로 간다(지금 탭에 그 칸이 안 보이면 그날 묶음으로)
-      var day = shownDate && document.querySelector('.dv-day[data-date="' + shownDate.replace(/"/g, '') + '"]');
-      var el = day && (kindsWritten.map(function (k) { return day.querySelector('.dv-item.is-' + k); }).filter(Boolean)[0] || day);
+      // 방금 적은 첫 칸으로 간다(지금 탭에 그 칸이 안 보이면 그날 묶음으로). 두 열이면 같은 날 묶음이 열마다 하나씩 있다
+      var safeDate = shownDate && shownDate.replace(/["\\]/g, '');
+      var day = safeDate && document.querySelector('.dv-day[data-date="' + safeDate + '"]');
+      var el = day && (kindsWritten.map(function (k) { return document.querySelector('.dv-item[data-key="' + safeDate + '|' + k + '"]'); }).filter(Boolean)[0] || day);
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) { $('formError').textContent = err.message; }
     btn.disabled = false; applyText();

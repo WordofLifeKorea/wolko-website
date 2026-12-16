@@ -23,8 +23,10 @@ export async function page(env, request, view) {
   const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60', 'X-Robots-Tag': 'noindex' };
   let shell = null;
   try { shell = await env.ASSETS.fetch(new URL('/newsletter-view/', url)); if (!shell.ok) shell = null; } catch { shell = null; }
+  // ?embed=1 — 소개 페이지의 뉴스레터 창(모달) 안에 넣어 보여 줄 때. 사이트 머리 · 바닥 없이 뉴스레터만 (newsletter-view.css 의 .nlv-embed)
+  const embed = url.searchParams.get('embed') === '1';
   if (!shell) {
-    return new Response(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(view.title)}</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/newsletter-view.css"></head><body><div id="nlv-root">${view.html}</div></body></html>`, { headers });
+    return new Response(`<!DOCTYPE html><html lang="ko"${embed ? ' class="nlv-embed"' : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(view.title)}</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/newsletter-view.css"></head><body><div id="nlv-root">${view.html}</div></body></html>`, { headers });
   }
   const setContent = v => ({ element(el) { el.setAttribute('content', v); } });
   const rw = new HTMLRewriter()
@@ -38,7 +40,10 @@ export async function page(env, request, view) {
   // 링크 미리보기 언어는 보여 줄 글의 언어로. 문서 언어(html lang)는 공유 링크의 언어(?lang)로 열 때만 바꾼다
   // (그 밖에는 방문자가 고른 사이트 언어를 사이트 스크립트가 맞춘다)
   if (view.lang) rw.on('meta[property="og:locale"]', setContent(view.lang === 'en' ? 'en_US' : 'ko_KR'));
-  if (view.langParam) rw.on('html', { element(el) { el.setAttribute('lang', view.lang); } });
+  if (view.langParam || embed) rw.on('html', { element(el) {
+    if (view.langParam) el.setAttribute('lang', view.lang);
+    if (embed) el.setAttribute('class', ((el.getAttribute('class') || '') + ' nlv-embed').trim());
+  } });
   if (view.image) rw.on('meta[property="og:image"]', setContent(abs(view.image)))
     .on('meta[property="og:image:width"]', { element(el) { el.remove(); } })
     .on('meta[property="og:image:height"]', { element(el) { el.remove(); } });

@@ -1,0 +1,31 @@
+# 월코 소스북 업데이트 서버 (NAS)
+# ./releases 에 electron-builder 가 만든 파일(latest.yml, latest-mac.yml, *.exe, *.dmg, *.zip, *.blockmap)을 복사하면
+# 켜져 있는 프로그램들이 새 버전을 받아 간다. 바깥 주소는 기존 docs 터널에 이 서비스를 연결해 HTTPS 로 연다.
+services:
+  sourcebook-updates:
+    image: node:24-alpine
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      RELEASES_DIR: /releases
+    volumes:
+      - ./server.mjs:/app/server.mjs:ro
+      - ./releases:/releases:ro
+    ports:
+      - "127.0.0.1:8089:8080"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    pids_limit: 32
+    networks:
+      - default
+      - docs-tunnel
+networks:
+  docs-tunnel:
+    external: true
+    name: wolko-docs_default

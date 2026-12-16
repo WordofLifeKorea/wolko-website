@@ -34,11 +34,8 @@ export async function authorFor(env, session, requestedSlug) {
   const isMaster = session.role === 'master'; // 다른 사람 페이지를 대신 관리할 수 있는 건 마스터뿐 (관리자도 본인 페이지만)
   if (requestedSlug && SLUG_RE.test(requestedSlug) && requestedSlug !== own?.slug) {
     if (!isMaster) return null;
-    const list = await env.CAMP_KV.list({ prefix: LINK_PREFIX });
-    for (const k of list.keys) {
-      const l = await env.CAMP_KV.get(k.name, 'json');
-      if (l?.slug === requestedSlug) return { slug: l.slug, displayName: l.displayName || l.slug, email: k.name.slice(LINK_PREFIX.length) };
-    }
+    const hit = await findLink(env, requestedSlug);
+    if (hit) return { slug: hit.link.slug, displayName: hit.link.displayName || hit.link.slug, email: hit.name.slice(LINK_PREFIX.length) };
     return { slug: requestedSlug, displayName: requestedSlug, email: session.email };
   }
   return own ? { slug: own.slug, displayName: own.displayName || own.slug, email: normalizeEmail(session.email) } : null;
@@ -46,7 +43,25 @@ export async function authorFor(env, session, requestedSlug) {
 
 /** 이 소개 페이지에 연결된 계정이 있는지 */
 export async function isLinked(env, slug) {
+  return !!(await findLink(env, slug));
+}
+
+/** 연결 기록 저장 — 목록(list)만 읽어도 어느 페이지인지 알 수 있게 slug 를 메타데이터로도 단다 */
+export async function putLink(env, email, link) {
+  await env.CAMP_KV.put(linkKey(email), JSON.stringify(link), { metadata: { slug: link.slug } });
+}
+
+/** 이 소개 페이지(slug)에 연결된 기록 하나 → { name, link } | null
+ *  공개 소개 페이지가 열릴 때마다 부르므로 빨라야 한다: 메타데이터에 slug 가 있는 기록은 목록만 보고 거른다.
+ *  메타데이터가 없는 예전 기록은 읽어서 본다(다시 연결하면 메타데이터가 붙는다). 여기서 기록을 고쳐 쓰지는 않는다 —
+ *  KV 목록은 1분쯤 늦을 수 있어서, 방금 지운 · 바꾼 연결을 옛 값으로 되살릴 수 있다. */
+export async function findLink(env, slug) {
   const list = await env.CAMP_KV.list({ prefix: LINK_PREFIX });
-  for (const k of list.keys) { const l = await env.CAMP_KV.get(k.name, 'json'); if (l?.slug === slug) return true; }
-  return false;
+  for (const k of list.keys) {
+    const ms = k.metadata && k.metadata.slug;
+    if (ms && ms !== slug) continue;
+    const l = await env.CAMP_KV.get(k.name, 'json');
+    if (l?.slug === slug) return { name: k.name, link: l };
+  }
+  return null;
 }

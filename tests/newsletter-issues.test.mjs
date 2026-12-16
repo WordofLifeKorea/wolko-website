@@ -207,6 +207,10 @@ test('공개 목록은 변환 중인 호를 빼고, 지우면 목록과 웹뷰�
   const arch = await View.onRequestGet({ env, request: new Request('https://wolko.org/newsletter/aiden/'), params: { path: ['aiden'] } });
   assert.equal(arch.status, 200);
   assert.equal((await View.onRequestGet({ env, request: new Request('https://wolko.org/newsletter/../x'), params: { path: ['..', 'x'] } })).status, 404);
+  // 소개 페이지의 뉴스레터 창(모달) 안에서 열 때(?embed=1)는 html 에 nlv-embed 표시를 단다 — 사이트 머리 · 바닥을 숨긴다
+  const emb = await (await View.onRequestGet({ env, request: new Request('https://wolko.org/newsletter/aiden/?embed=1'), params: { path: ['aiden'] } })).text();
+  assert.match(emb, /<html lang="ko" class="nlv-embed">/);
+  assert.doesNotMatch(await arch.text(), /nlv-embed/);
 });
 
 test('오래 변환 중으로 남은 호는 실패로 본다', () => {
@@ -278,7 +282,8 @@ test('포탈 내 페이지: 파일 고르기는 PDF · Word 를 받고 지난 �
   assert.match(src, /\/api\/newsletter\/convert/);
   assert.match(src, /histTitle/);
   const team = readFileSync(new URL('../src/pages/team/[slug].astro', import.meta.url), 'utf8');
-  assert.match(team, /id="tnlSection" hidden/);
+  // 소개 페이지에는 따로 '지난 뉴스레터' 칸을 두지 않는다(사용자 요청 2026-12-16) — 지난 호는 '최근 사역보고' 창 안에서 본다
+  assert.doesNotMatch(team, /tnlSection|tnl-item/);
 });
 
 test('변환하는 사이에 지운 호는 되살아나지 않고, 버튼도 그 호를 가리키지 않는다', async () => {
@@ -590,4 +595,120 @@ test('내 페이지: 마스터용 예전 뉴스레터 정리는 예전 PDF 를 i
   assert.match(page, /sendFile\(f, true, q, \{ importFrom: l\.path \}/);
   assert.match(page, /convertIssue\(x\.id, 'translate', q\)/);
   assert.match(page, /data-act="backfill"/);
+});
+
+test('소개 페이지: 예전 PDF 단추는 웹뷰 주소 확인을 기다렸다가, 웹뷰가 있으면 그리로 가고 없을 때만 PDF 창을 연다', () => {
+  const page = readFileSync(new URL('../src/pages/team/[slug].astro', import.meta.url), 'utf8');
+  assert.match(page, /window\.__wolkoNewsletter = fetch\('\/api\/newsletter\/profile\?slug='/);
+  assert.match(page, /var pending = window\.__wolkoNewsletter;[\s\S]*?Promise\.race\(\[pending, late\]\)[\s\S]*?if \(!\(d && d\.enabled && d\.url\)\) return openModal\(\);[\s\S]*?if \(m && m\.canOpen\(to\)\) return m\.open\(to\);[\s\S]*?window\.open\(d\.url, '_blank'\);\s*if \(w\) w\.opener = null; else location\.href = d\.url;/);
+  assert.match(page, /if \(openBtn\.tagName !== 'BUTTON'\) return;/);
+  assert.ok(page.indexOf('window.__wolkoNewsletter = fetch') < page.indexOf('var pending = window.__wolkoNewsletter'), '확인 요청이 PDF 창 스크립트보다 먼저 시작된다');
+});
+
+test('소개 페이지: 최근 사역보고 · 최근 뉴스레터 단추는 웹뷰를 뉴스레터 창(모달) 안에 연다', async () => {
+  const page = readFileSync(new URL('../src/pages/team/[slug].astro', import.meta.url), 'utf8');
+  assert.match(page, /window\.wolkoNewsletterModal = \{ canOpen: canOpen, open: open, close: close, plainClick: plainClick \};/);
+  assert.match(page, /u\.searchParams\.set\('embed', '1'\)/);
+  assert.match(page, /u\.searchParams\.delete\('lang'\);/, '창 안의 웹뷰가 사이트 언어를 바꾸지 않는다');
+  assert.match(page, /lastFocus !== document\.body/);
+  // 창 위 한/영 토글(사이트 언어와 함께) · 지난 소식 보기 (사용자 요청 2026-12-16)
+  assert.match(page, /class="lang-toggle tnl-modal-lang"[^']*hidden><span class="lang-slider"/, '사이트 머리 토글과 같은 모양');
+  assert.match(page, /flags\/kr\.svg[\s\S]*?flags\/us\.svg/);
+  assert.match(page, /if \(en\(\) !== toEn && window\.toggleLang\) window\.toggleLang\(\);/);
+  assert.match(page, /querySelector\('\.nlv-bi, \.nlv-list-all'\)/, '번역본이 있을 때만 토글');
+  assert.match(page, /class="tnl-modal-btn tnl-modal-past"[^>]* hidden>/);
+  // 단추는 웹뷰가 있으면 최근 호가 아니라 목록을, 밖 링크면 그 링크를 연다
+  const tsrc = page.match(/window\.wolkoNewsletterTarget = function \(slug, url\) \{[\s\S]*?\n  \};/)[0];
+  const cOpen = page.match(/function canOpen\(url\) \{[\s\S]*?\n  \}/)[0];
+  const target = new Function('location', 'window', cOpen + ';' + tsrc + '; return window.wolkoNewsletterTarget;')({ href: 'https://wolko.org/team/chae/', origin: 'https://wolko.org' }, {});
+  assert.equal(target('chae', '/newsletter/chae/20261211-fnia'), '/newsletter/chae/');
+  const mc = 'https://us6.campaign-archive.com/home/?u=3e8c5b6ead0327ca6e63027e1&id=94a43edcd2';
+  assert.equal(target('kim', mc), mc);
+  assert.equal(target('chae', '/newsletter/chae-kim/20261211-fnia'), '/newsletter/chae-kim/', '링크가 가리키는 사람의 목록');
+  assert.match(page, /target = window\.wolkoNewsletterTarget\(slug, url\);/);
+  // 한 번 확인된 단추는 기억해 두었다가 바로 띄우고(wolko-nl-btn:{slug}), 서버 답으로 고치거나 원래 단추로 되돌린다
+  assert.match(page, /var KEY = 'wolko-nl-btn:' \+ slug;/);
+  assert.match(page, /if \(saved && typeof saved\.url === 'string'[^\n]*\) show\(saved\.url\);/);
+  assert.match(page, /else \{ hide\(\); try \{ localStorage\.removeItem\(KEY\); \} catch \(e\) \{\} \}/);
+  assert.match(page, /var openBtn = window\.__wolkoReportOrig \|\| document\.getElementById\('openReportBtn'\);/);
+  assert.match(page, /if \(m && m\.canOpen\(to\)\) return m\.open\(to\);/);
+  assert.match(page, /frame\.contentWindow\.location\.replace\('\/newsletter\/' \+ m\[1\] \+ '\/\?embed=1'\)/);
+  assert.match(page, /el\.innerHTML = orig \? orig\.innerHTML : /, "'최근 사역보고' 단추는 이름 그대로 웹뷰 창을 연다");
+  assert.match(page, /role', 'dialog'\); box\.setAttribute\('aria-modal', 'true'\)/);
+  assert.match(page, /data-wl-close/, '뒤로가기로 닫을 때 쓸 닫기 단추');
+  assert.match(page, /if \(!m \|\| !m\.plainClick\(e\) \|\| !m\.canOpen\(target\)\) return;/);
+  assert.ok(page.indexOf('window.wolkoNewsletterModal =') < page.indexOf('var m = window.wolkoNewsletterModal'), '창 스크립트가 먼저 정의된다');
+  // canOpen: 이 사이트의 뉴스레터 웹뷰 · 목록만 (밖 링크 · 원본 파일은 아님)
+  const src = page.match(/function canOpen\(url\) \{[\s\S]*?\n  \}/)[0];
+  const canOpen = new Function('location', src + '; return canOpen;')({ href: 'https://wolko.org/team/chae/', origin: 'https://wolko.org' });
+  assert.equal(canOpen('/newsletter/chae/20261211-fnia'), true);
+  assert.equal(canOpen('/newsletter/chae/'), true);
+  assert.equal(canOpen('https://us1.campaign-archive.com/?u=1'), false);
+  assert.equal(canOpen('/newsletter-files/chae/x/original.pdf'), false);
+  assert.equal(canOpen('//evil.example/newsletter/a/'), false);
+  // 웹뷰 쪽: embed 일 때 css 가 사이트 머리 · 바닥을 숨기고, 스크립트는 다른 호를 기록 없이(location.replace) 바꾼다
+  const css = readFileSync(new URL('../public/newsletter-view.css', import.meta.url), 'utf8');
+  assert.match(css, /\.nlv-embed #mainNav[^{]*\.nlv-embed \.footer \{ display: none !important; \}/);
+  const js = readFileSync(new URL('../public/newsletter-view.js', import.meta.url), 'utf8');
+  assert.match(js, /u\.searchParams\.set\('embed', '1'\); location\.replace\(u\.href\)/);
+  const shell = readFileSync(new URL('../src/pages/newsletter-view.astro', import.meta.url), 'utf8');
+  assert.match(shell, /newsletter-view\.css\?v=5/);
+  assert.match(shell, /newsletter-view\.js\?v=7/);
+});
+
+test('제목 고치기(PATCH): 원문 · 번역본 제목만 바꾸고 본문은 그대로, 변환 중에는 막는다', async () => {
+  const { env, tk, json } = await setup();
+  const gh = fakeFetch();
+  const { issue } = await (await upload(env, tk.me, {}, gh.fn)).json();
+  const path = `/api/newsletter/issues?id=${issue.id}`;
+  assert.equal((await json(Issues, 'PATCH', path, tk.me, { title: '새 제목' })).status, 409, '변환 중');
+  const key = `nl:issue:aiden:${issue.id}`;
+  // 변환이 멈춘 채 오래된 호(보이기엔 실패)는 고칠 수 있고, 고친 뒤에도 다시 '변환 중'이 되지 않는다
+  const stale = await env.CAMP_KV.get(key, 'json');
+  await env.CAMP_KV.put(key, JSON.stringify({ ...stale, updatedAt: new Date(Date.now() - STALE_MS - 1000).toISOString() }));
+  assert.equal((await json(Issues, 'PATCH', path, tk.me, { title: '멈춘 호' })).status, 200);
+  assert.equal(effectiveStatus(await env.CAMP_KV.get(key, 'json')), 'failed');
+  const cur = await env.CAMP_KV.get(key, 'json');
+  const blocks = [{ type: 'paragraph', text: '본문 그대로' }];
+  const { saveIssue } = await import('../functions/lib/newsletterIssues.js');
+  await saveIssue(env, { ...cur, status: 'ready', lang: 'ko', blocks, trStatus: 'ready', tr: { lang: 'en', title: 'Old', blocks: [{ type: 'paragraph', text: 'same' }] } });
+  assert.equal((await json(Issues, 'PATCH', path, tk.other, { title: 'x' })).status, 403, '남의 호');
+  assert.equal((await json(Issues, 'PATCH', path, tk.me, { title: '   ' })).status, 400, '빈 제목');
+  const r = await json(Issues, 'PATCH', path + '&slug=aiden', tk.master, { title: '채병국 선교사 가족 소식', trTitle: 'News from the Chae Family' });
+  assert.equal(r.status, 200, '마스터는 대신 고친다');
+  const after = await env.CAMP_KV.get(key, 'json');
+  assert.equal(after.title, '채병국 선교사 가족 소식');
+  assert.equal(after.tr.title, 'News from the Chae Family');
+  assert.deepEqual(after.blocks, blocks, '본문은 그대로');
+  assert.deepEqual(after.tr.blocks, [{ type: 'paragraph', text: 'same' }]);
+  const pub = await (await json(Issues, 'GET', '/api/newsletter/issues?slug=aiden')).json();
+  assert.equal(pub.issues[0].title, '채병국 선교사 가족 소식');
+  assert.equal(pub.issues[0].tr.title, 'News from the Chae Family');
+  // trTitle 을 빼면 번역본 제목은 그대로
+  await json(Issues, 'PATCH', path, tk.me, { title: '다시' });
+  assert.equal((await env.CAMP_KV.get(key, 'json')).tr.title, 'News from the Chae Family');
+  const page = readFileSync(new URL('../src/pages/portal/mypage/index.astro', import.meta.url), 'utf8');
+  for (const k of ['retitle', 'pTitle', 'pTrTitle', 'tRetitled']) assert.equal((page.match(new RegExp(`\\b${k}:`, 'g')) || []).length, 2, k + ' 한/영');
+});
+
+test('연결 확인(isLinked)은 메타데이터의 slug 로 거르고, 공개 확인에서는 기록을 쓰지 않는다', async () => {
+  const { isLinked, putLink } = await import('../functions/lib/newsletter.js');
+  const store = new Map(); let gets = 0;
+  const env = { CAMP_KV: {
+    async get(k, t) { gets++; const v = store.get(k); return v ? (t === 'json' ? JSON.parse(v.value) : v.value) : null; },
+    async put(k, value, o = {}) { store.set(k, { value, metadata: o.metadata || null }); },
+    async list({ prefix }) { return { keys: [...store.entries()].filter(([k]) => k.startsWith(prefix)).map(([name, v]) => ({ name, ...(v.metadata ? { metadata: v.metadata } : {}) })) }; },
+  } };
+  store.set('nl:link:old@x.org', { value: JSON.stringify({ slug: 'song' }), metadata: null });   // 메타데이터 없는 예전 기록
+  await putLink(env, 'a@x.org', { slug: 'chae' });
+  await putLink(env, 'b@x.org', { slug: 'min' });
+  assert.equal(await isLinked(env, 'song'), true, '메타데이터 없는 예전 기록도 찾는다');
+  assert.equal(store.get('nl:link:old@x.org').metadata, null, '공개 확인에서는 쓰지 않는다');
+  store.delete('nl:link:old@x.org');
+  gets = 0;
+  assert.equal(await isLinked(env, 'min'), true);
+  assert.equal(gets, 1, '맞는 기록 하나만 읽는다');
+  gets = 0;
+  assert.equal(await isLinked(env, 'nobody'), false);
+  assert.equal(gets, 0, '없는 페이지는 아무것도 읽지 않는다');
 });

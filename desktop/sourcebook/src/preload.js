@@ -1,0 +1,56 @@
+'use strict';
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+
+const on = (ch) => (fn) => { const h = (_e, d) => fn(d); ipcRenderer.on(ch, h); return () => ipcRenderer.removeListener(ch, h); };
+
+contextBridge.exposeInMainWorld('sourcebook', {
+  projects: {
+    list: () => ipcRenderer.invoke('project:list'),
+    load: (id) => ipcRenderer.invoke('project:load', id),
+    patch: (p) => ipcRenderer.invoke('project:patch', p),
+    remove: (id) => ipcRenderer.invoke('project:remove', id),
+    import: (file) => ipcRenderer.invoke('project:import', file ? webUtils.getPathForFile(file) : undefined),
+    poll: (id, rev) => ipcRenderer.invoke('project:poll', { id, rev }),
+    presence: (id) => ipcRenderer.invoke('project:presence', id || null),
+    onChanged: on('shelf:changed'),
+    onNotice: on('shelf:notice'),
+  },
+  files: { download: (id, key) => ipcRenderer.invoke('file:download', { id, key }) },
+  modules: {
+    list: () => ipcRenderer.invoke('modules:list'),
+    download: (p) => ipcRenderer.invoke('modules:download', { path: p }),
+    makeBook: (p, module) => ipcRenderer.invoke('modules:makeBook', { path: p, module }),
+  },
+  auth: {
+    status: () => ipcRenderer.invoke('auth:status'),
+    login: (email, password) => ipcRenderer.invoke('auth:login', { email, password }),
+    logout: () => ipcRenderer.invoke('auth:logout'),
+    setServer: (s) => ipcRenderer.invoke('settings:server', s),
+  },
+  glossary: { get: () => ipcRenderer.invoke('glossary:get'), save: (body) => ipcRenderer.invoke('glossary:save', body) },
+  translate: { start: (id) => ipcRenderer.invoke('translate:start', id), stop: (id) => ipcRenderer.invoke('translate:stop', id), onProgress: on('translate:progress') },
+  revise: { all: (id, instruction) => ipcRenderer.invoke('revise:all', { id, instruction }), undoAll: (id) => ipcRenderer.invoke('revise:undoAll', { id }) },
+  editions: {
+    build: (id, opts = {}) => ipcRenderer.invoke('edition:build', { id, ...opts }),
+    stop: (id) => ipcRenderer.invoke('translate:stop', id),
+    preview: (id, kind, book) => ipcRenderer.invoke('edition:preview', { id, kind, book }),
+    edit: (p) => ipcRenderer.invoke('edition:edit', p),
+    undo: (p) => ipcRenderer.invoke('edition:undo', p),
+    revise: (p) => ipcRenderer.invoke('edition:revise', p),
+    pdf: (id, kind) => ipcRenderer.invoke('edition:pdf', { id, kind }),
+    onProgress: on('edition:progress'),
+  },
+  booklet: { pdf: (id) => ipcRenderer.invoke('booklet:pdf', id), pdfMany: (ids) => ipcRenderer.invoke('booklet:pdfMany', ids), preview: (id) => ipcRenderer.invoke('booklet:preview', id) },
+  comments: {
+    add: (id, blockId, note) => ipcRenderer.invoke('comment:add', { id, blockId, note }),
+    revise: (id, blockId, commentId) => ipcRenderer.invoke('comment:revise', { id, blockId, commentId }),
+    apply: (id, blockId, commentId, text) => ipcRenderer.invoke('comment:apply', { id, blockId, commentId, text }),
+    dismiss: (id, blockId, commentId) => ipcRenderer.invoke('comment:dismiss', { id, blockId, commentId }),
+    undo: (id, blockId) => ipcRenderer.invoke('block:undo', { id, blockId }),
+  },
+  update: { pickFolder: () => ipcRenderer.invoke('update:pickFolder'), check: () => ipcRenderer.invoke('update:check'), download: () => ipcRenderer.invoke('update:download'), onProgress: on('update:progress') },
+  version: () => ipcRenderer.invoke('app:version'),
+  launchInfo: () => ipcRenderer.invoke('app:launchInfo'),
+  // 창을 닫기 직전: 아직 저장하지 않은 입력을 저장하고 알린다
+  onFlush: (fn) => ipcRenderer.on('app:flush', async (_e, token) => { try { await fn(); } finally { ipcRenderer.send('app:flushed', token); } }),
+});

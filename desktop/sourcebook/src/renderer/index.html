@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data:; style-src 'self' 'unsafe-inline' file:; font-src 'self' file: data:; script-src 'self'; frame-src 'self' about: file:">
+<title>월코 소스북</title>
+<link rel="stylesheet" href="../../node_modules/@fontsource/noto-sans-kr/400.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/noto-sans-kr/500.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/noto-sans-kr/700.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/noto-serif-kr/400.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- 첫 화면: 책장 (표지로 고르기) -->
+<section id="library" class="library">
+  <header class="top">
+    <div class="brand-nav">
+      <strong class="brand">월코 소스북</strong>
+      <nav class="nav"><span class="on">책장</span><button id="glossaryBtn" class="navlink">용어집</button></nav>
+    </div>
+    <div class="top-right">
+      <button id="accountBtn" class="btn ghost">로그인</button>
+      <button id="updateBtn" class="btn ghost">업데이트 확인</button>
+      <span id="appVer" class="ver"></span>
+    </div>
+  </header>
+  <div class="lib-head">
+    <div><h1>책장</h1><p id="libSummary" class="muted"></p></div>
+    <div class="lib-actions">
+      <label class="pick-all"><input type="checkbox" id="pickAll" aria-label="모두 선택"> 모두 선택</label>
+      <span id="pickCount" class="muted"></span>
+      <span id="bulkBar" class="bulk" hidden>
+        <button id="bulkTranslate" class="btn">번역</button>
+        <button id="bulkPdf" class="btn">PDF 저장</button>
+        <button id="bulkRemove" class="btn danger">지우기</button>
+      </span>
+      <button id="importBtn" class="btn primary">문서 올리기</button>
+    </div>
+  </div>
+  <!-- NAS 의 Translations 폴더 (NAS 모듈 서비스가 연결돼 있을 때만 보인다) -->
+  <section id="nasMods" class="nas-mods" aria-labelledby="nasModsH" hidden>
+    <div class="nas-head"><h2 id="nasModsH">NAS 모듈</h2><p id="nasSummary" class="muted small"></p><button type="button" id="nasToggle" class="btn ghost sm" aria-controls="modules" aria-expanded="true">접기</button></div>
+    <ul id="modules" class="mod-list"></ul>
+  </section>
+  <ul id="projects" class="shelf"></ul>
+  <footer class="lib-steps">
+    <div><b>01 올리기</b><span>Word·PDF를 끌어다 놓으면 바로 번역을 시작해요</span></div>
+    <div><b>02 번역</b><span>표지 아래 막대가 번역 진행이에요</span></div>
+    <div><b>03 책자</b><span>표지를 누르면 원문과 책자를 나란히 보며 다듬어요</span></div>
+  </footer>
+</section>
+
+<!-- 편집 화면: 원문과 책자를 나란히 -->
+<section id="project" class="editor" hidden>
+  <header class="ed-top">
+    <div class="ed-title">
+      <button id="backBtn" class="btn ghost">책장</button>
+      <div><h1 id="pTitle"></h1><p id="pSource" class="muted"></p><p id="pPeople" class="people" hidden></p></div>
+    </div>
+    <div class="ed-actions">
+      <span id="progressText" class="muted"></span>
+      <button id="translateBtn" class="btn">번역 시작</button>
+      <button id="pdfBtn" class="btn primary">PDF 만들기</button>
+    </div>
+  </header>
+  <div class="bar"><span id="barTranslated"></span><span id="barApproved"></span></div>
+  <nav class="tabs" role="tablist">
+    <button data-tab="booklet" class="tab on">책자</button>
+    <button data-tab="ed-training" class="tab">코어 트레이닝판</button>
+    <button data-tab="ed-lesson" class="tab">교회 공과판</button>
+    <button data-tab="review" class="tab">번역문 고치기</button>
+    <button data-tab="notes" class="tab">번역 메모·기록</button>
+    <button data-tab="outline" class="tab">정리된 구조</button>
+    <span class="tabs-end"><button id="srcFileBtn" class="btn ghost sm" hidden>원본 받기</button><button id="pdfFileBtn" class="btn ghost sm" hidden>팀 책자 PDF 받기</button><button id="removeBtn" class="btn ghost danger sm">이 문서 지우기</button></span>
+  </nav>
+
+  <div id="tab-booklet" class="tabpane ed-grid">
+    <section class="col-src">
+      <h2 class="col-h">ENGLISH ORIGINAL</h2>
+      <div id="srcList" class="src-list"></div>
+    </section>
+    <section class="col-book">
+      <div class="col-h-row"><h2 class="col-h" id="bookHead">한국어 책자</h2><div class="zoom" role="group" aria-label="확대"><button id="zoomOut" class="btn ghost sm" aria-label="작게">−</button><button id="zoomFit" class="btn ghost sm" title="창 너비에 맞추기">맞춤</button><span id="zoomPct" class="zoom-pct">100%</span><button id="zoomIn" class="btn ghost sm" aria-label="크게">+</button><button id="refreshPreview" class="btn ghost sm">새로 보기</button></div></div>
+      <iframe id="preview" class="preview" title="책자 미리보기"></iframe>
+    </section>
+    <aside class="col-side">
+      <form id="bookletForm" class="booklet-form">
+        <details class="bk-info"><summary>책 정보</summary>
+          <label>책 제목<input name="title" placeholder="비워 두면 문서 제목"></label>
+          <label>부제<input name="subtitle"></label>
+          <label>시리즈 이름<input name="series" placeholder="예: DARE TO SHARE 한국어판"></label>
+          <label>원저작 표기<input name="originalCredit"></label>
+          <label>번역·편집<input name="team"></label>
+          <label>판 표기<input name="edition" placeholder="예: 첫판"></label>
+        </details>
+      </form>
+      <div class="instr-panel">
+        <h3>책 전체 지시</h3>
+        <p class="muted small">책 전체에 바라는 점을 쓰면 Claude가 번역된 문단을 모두 그 지시대로 다듬어요. 앞으로 번역할 때도 이 지시를 따라요.</p>
+        <textarea id="instrText" placeholder="예: '-해요'체로 통일하고, 청소년 눈높이로 쉽게"></textarea>
+        <div class="memo-actions"><button id="instrUndo" class="btn sm ghost" hidden>전체 다듬기 되돌리기</button><button id="instrSave" class="btn sm">지시만 저장</button><button id="instrRun" class="btn sm primary">전체에 반영</button></div>
+      </div>
+      <div class="memo-panel">
+        <div class="memo-head"><h3>책자 메모</h3><button id="reviseAll" class="btn sm">열린 메모 모두 Claude에게</button></div>
+        <p class="muted small">원문이나 책자에서 고칠 문단을 누르고 메모를 남기세요. Claude가 고친 안을 보여 주면, 보고 반영해요.</p>
+        <div id="memoCompose" class="memo-compose" hidden>
+          <blockquote id="memoTarget"></blockquote>
+          <textarea id="memoText" placeholder="예: 너무 딱딱해요. 청소년에게 말하듯 부드럽게"></textarea>
+          <div class="memo-actions"><button id="memoCancel" class="btn sm ghost">닫기</button><button id="memoSave" class="btn sm">메모만 남기기</button><button id="memoAsk" class="btn sm primary">Claude에게 맡기기</button></div>
+        </div>
+        <ol id="memoList" class="memo-list"></ol>
+      </div>
+    </aside>
+  </div>
+  <!-- 두 판: 코어 트레이닝판 · 교회 공과판 (한 칸을 같이 쓴다) -->
+  <div id="tab-edition" class="tabpane ed-grid ed-edition" hidden>
+    <section class="col-src ed-left">
+      <h2 class="col-h" id="edHead">코어 트레이닝판</h2>
+      <p id="edStatus" class="ed-status"></p>
+      <div class="ed-btns"><button id="edBuild" class="btn sm primary">엮기</button><button id="edPdf" class="btn sm">이 판 PDF 만들기</button></div>
+      <div id="edFiles" class="ed-files" hidden></div>
+      <ol id="edUnits" class="ed-units"></ol>
+      <details class="ed-replan">
+        <summary>다시 나누기</summary>
+        <p id="edReplanNote" class="muted small">세션·과를 처음부터 다시 나누고 새로 엮어요. 지금 엮은 내용과 고친 글은 사라져요.</p>
+        <input id="edHint" aria-label="나누기 지시" placeholder="예: 6과로 나눠 주세요">
+        <button id="edReplan" class="btn sm">다시 나누고 엮기</button>
+      </details>
+      <div id="edNotes" class="ed-notes"></div>
+    </section>
+    <section class="col-book">
+      <div class="col-h-row"><div id="edBooks" class="seg" role="group" aria-label="책 고르기"></div><div class="zoom" role="group" aria-label="확대"><button id="edZoomOut" class="btn ghost sm" aria-label="작게">−</button><button id="edZoomFit" class="btn ghost sm" title="창 너비에 맞추기">맞춤</button><span id="edZoomPct" class="zoom-pct">100%</span><button id="edZoomIn" class="btn ghost sm" aria-label="크게">+</button></div></div>
+      <iframe id="edPreview" class="preview" title="판 미리보기"></iframe>
+    </section>
+    <aside class="col-side">
+      <div class="ed-part">
+        <h3>고치기</h3>
+        <p id="edPartHint" class="muted small">미리보기에서 고칠 글을 누르세요. 직접 고치거나 Claude에게 맡길 수 있어요.</p>
+        <div id="edPartBox" hidden>
+          <p id="edPartWhere" class="ed-where"></p>
+          <textarea id="edPartText" rows="6"></textarea>
+          <p class="muted small">[[낱말]]은 빈칸이에요. 강사용·교사용에는 정답으로, 참가자·학생용에는 빈칸으로 찍혀요.</p>
+          <div class="memo-actions"><button id="edPartUndo" class="btn sm ghost">이 세션·과 마지막 고침 되돌리기</button><button id="edPartSave" class="btn sm primary">저장</button></div>
+          <h3 class="ed-ask-h">Claude에게 맡기기</h3>
+          <textarea id="edAskNote" rows="3" placeholder="예: 학생에게 말하듯 더 쉽게"></textarea>
+          <div class="memo-actions"><button id="edAsk" class="btn sm">고친 안 받기</button></div>
+          <div id="edProposal" class="ed-proposal" hidden>
+            <small id="edPropLabel">Claude가 고친 안</small>
+            <div id="edPropText" class="proposal" contenteditable="true" spellcheck="false"></div>
+            <p id="edPropWhy" class="why"></p>
+            <div class="memo-actions"><button id="edPropDrop" class="btn sm ghost">버리기</button><button id="edPropApply" class="btn sm primary">반영</button></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+  <div id="tab-review" class="tabpane pad" hidden>
+    <div class="filter"><label><input type="checkbox" id="onlyOpen"> 감수 안 끝난 문단만</label></div>
+    <div id="review"></div>
+  </div>
+  <div id="tab-outline" class="tabpane pad" hidden><div id="outline"></div></div>
+  <div id="tab-notes" class="tabpane pad" hidden>
+    <h3>번역 메모</h3><ul id="notes" class="list-plain"></ul>
+    <h3>작업 기록</h3><ul id="log" class="list-plain"></ul>
+  </div>
+</section>
+
+<dialog id="loginDlg" class="dlg">
+  <form method="dialog" id="loginForm">
+    <h2>월코 포탈 계정으로 로그인</h2>
+    <p class="muted">홈페이지 포탈에서 쓰는 이메일과 비밀번호예요. 번역은 월코 서버를 거쳐 이루어지고, 이 컴퓨터에는 API 키가 저장되지 않아요.</p>
+    <label>이메일<input name="email" type="email" required autocomplete="username"></label>
+    <label>비밀번호<input name="password" type="password" required autocomplete="current-password"></label>
+    <details><summary>서버 주소</summary><label>주소<input name="server" placeholder="https://wolko.org"></label></details>
+    <p id="loginErr" class="err" hidden></p>
+    <div class="dlg-actions"><button type="button" id="loginCancel" class="btn ghost">닫기</button><button type="submit" id="loginSubmit" class="btn primary" value="default">로그인</button></div>
+  </form>
+</dialog>
+
+<dialog id="glossaryDlg" class="dlg wide-dlg">
+  <form method="dialog">
+    <h2>월코 용어집</h2>
+    <p id="glossaryInfo" class="muted"></p>
+    <div class="gloss-tools"><input id="glossSearch" placeholder="찾기"><button type="button" id="glossAdd" class="btn ghost">줄 더하기</button></div>
+    <div class="gloss-wrap"><table class="gloss"><thead><tr><th>영어</th><th>한국어</th><th>그대로 두기</th><th>메모</th><th></th></tr></thead><tbody id="glossBody"></tbody></table></div>
+    <p id="glossErr" class="err" hidden></p>
+    <div class="dlg-actions"><button type="button" id="glossClose" class="btn ghost">닫기</button><button type="button" id="glossSave" class="btn primary">저장</button></div>
+  </form>
+</dialog>
+
+<dialog id="moduleDlg" class="dlg wide-dlg mod-dlg" aria-labelledby="modTitle">
+  <div class="mod-dlg-head">
+    <div><h2 id="modTitle"></h2><p id="modWhere" class="muted small"></p></div>
+    <button type="button" id="modClose" class="btn ghost sm">닫기</button>
+  </div>
+  <p class="muted small mod-help">「책 만들기」를 누르면 그 파일로 책장에 새 책을 만들어요. 영어 문서는 번역을 시작하고, 이미 한국어인 문서는 그대로 옮겨 두 판으로 엮어요.</p>
+  <div id="modFiles" class="mod-files"></div>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
