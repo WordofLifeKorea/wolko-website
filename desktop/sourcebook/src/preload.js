@@ -27,6 +27,6 @@ contextBridge.exposeInMainWorld('sourcebook', {
     dismiss: (id, blockId, commentId) => ipcRenderer.invoke('comment:dismiss', { id, blockId, commentId }),
     undo: (id, blockId) => ipcRenderer.invoke('block:undo', { id, blockId }),
   },
-  update: { onStatus: on('update:status'), install: () => ipcRenderer.invoke('update:install') },
+  update: { check: () => ipcRenderer.invoke('update:check'), download: () => ipcRenderer.invoke('update:download'), onProgress: on('update:progress') },
   version: () => ipcRenderer.invoke('app:version'),
 });

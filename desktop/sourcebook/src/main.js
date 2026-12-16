@@ -318,29 +318,34 @@ ipcMain.handle('booklet:pdf', async (_e, id) => {
 });
 ipcMain.handle('booklet:preview', (_e, id) => bookletHtml(store.load(id)));
 
-// ── 자동 업데이트 ────────────────────────────────────────────
-function setupUpdates() {
-  if (!app.isPackaged) { send('update:status', { state: 'dev' }); return; }
-  const { autoUpdater } = require('electron-updater');
-  autoUpdater.autoDownload = true;
-  autoUpdater.autoInstallOnAppQuit = true;
-  autoUpdater.on('checking-for-update', () => send('update:status', { state: 'checking' }));
-  autoUpdater.on('update-available', (i) => send('update:status', { state: 'downloading', version: i.version }));
-  autoUpdater.on('update-not-available', () => send('update:status', { state: 'latest', version: app.getVersion() }));
-  autoUpdater.on('download-progress', (p) => send('update:status', { state: 'downloading', percent: Math.round(p.percent) }));
-  autoUpdater.on('update-downloaded', (i) => send('update:status', { state: 'ready', version: i.version }));
-  autoUpdater.on('error', (e) => send('update:status', { state: /ENOTFOUND|ECONNREFUSED|ETIMEDOUT|net::/i.test(String(e && e.message)) ? 'offline' : 'error' }));
-  autoUpdater.checkForUpdates().catch(() => {});
-  setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 4 * 60 * 60 * 1000);
-  ipcMain.handle('update:install', () => autoUpdater.quitAndInstall());
+// ── 업데이트 (확인할 때마다 NAS 에서 받아 설치 창을 연다) ─────────────
+const { createUpdater, readUpdateUrl } = require('./lib/update');
+let updater;
+let lastFound = null;
+function getUpdater() {
+  if (!updater) updater = createUpdater({ baseUrl: process.env.SOURCEBOOK_UPDATE_URL || readUpdateUrl(process.resourcesPath), currentVersion: app.getVersion(), platform: process.platform, downloadsDir: app.getPath('downloads') });
+  return updater;
 }
+ipcMain.handle('update:check', async () => {
+  const r = await getUpdater().check();
+  lastFound = r.state === 'available' ? r.file : null;
+  return { ...r, current: app.getVersion() };
+});
+ipcMain.handle('update:download', async () => {
+  if (!lastFound) return { ok: false, error: '먼저 업데이트를 확인해 주세요.' };
+  try {
+    const file = await getUpdater().download(lastFound, (pct) => send('update:progress', pct));
+    const err = await shell.openPath(file); // 맥: 디스크 이미지 열림, 윈도우: 설치 프로그램 실행
+    if (err) { shell.showItemInFolder(file); }
+    return { ok: true, file };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
 ipcMain.handle('app:version', () => app.getVersion());
 
 app.whenReady().then(async () => {
   store = createStore(userDir());
   tokenCache = await readToken();
   createWindow();
-  win.webContents.once('did-finish-load', setupUpdates);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

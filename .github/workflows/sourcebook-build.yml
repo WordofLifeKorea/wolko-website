@@ -1,11 +1,14 @@
 # 월코 소스북 설치 파일 만들기 (Windows · Mac)
 # sourcebook-v0.2.0 같은 태그를 올리거나 Actions 에서 직접 실행하면, 두 운영체제 설치 파일과 업데이트 정보(latest*.yml)가
-# 작업 결과(artifact)로 나온다. 그 파일들을 NAS 의 nas/sourcebook-updates/releases 폴더에 복사하면 자동 업데이트된다.
+# 작업 결과(artifact)로 나온다. 그 파일들을 NAS 의 nas/sourcebook-updates/releases 폴더에 복사하면
+# 앱의 '업데이트 확인' 버튼이 새 버전을 찾아 내려받는다. 작업 브랜치에 앱 코드가 올라와도 시험용으로 만든다.
 name: sourcebook-build
 on:
   workflow_dispatch:
   push:
     tags: ['sourcebook-v*']
+    branches: ['claude/project-thread-1w7lmh']
+    paths: ['desktop/sourcebook/**', '.github/workflows/sourcebook-build.yml']
 permissions:
   contents: read
 jobs:
@@ -31,14 +34,13 @@ jobs:
       - name: 업데이트 주소 확인
         shell: bash
         run: |
-          if [ -z "${{ vars.SOURCEBOOK_UPDATE_URL }}" ]; then echo "저장소 변수 SOURCEBOOK_UPDATE_URL 을 먼저 넣어 주세요"; exit 1; fi
+          if [ -z "${{ vars.SOURCEBOOK_UPDATE_URL }}" ]; then echo "::warning::저장소 변수 SOURCEBOOK_UPDATE_URL 이 비어 있어, 이 설치 파일의 '업데이트 확인'은 주소 없음으로 나옵니다"; fi
       - run: npm ci
       - run: npm test
       - run: npx electron-builder ${{ matrix.target }} --publish never
         env:
-          SOURCEBOOK_UPDATE_URL: ${{ vars.SOURCEBOOK_UPDATE_URL }}
-          # 맥 서명·공증 인증서가 준비되면 CSC_LINK / CSC_KEY_PASSWORD / APPLE_* 비밀값을 넣고 이 줄을 지운다
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          SOURCEBOOK_UPDATE_URL: ${{ vars.SOURCEBOOK_UPDATE_URL || 'https://unset.invalid' }}
+          # 맥은 ad-hoc 서명(identity "-")만 한다. 정식 인증서가 생기면 CSC_LINK / CSC_KEY_PASSWORD 비밀값을 넣고 identity 를 바꾼다
       - uses: actions/upload-artifact@v4
         with:
           name: sourcebook-${{ matrix.os }}

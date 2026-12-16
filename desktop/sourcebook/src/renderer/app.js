@@ -339,20 +339,27 @@ $('#glossSave').addEventListener('click', async () => {
   toast(`용어집을 저장했어요 (${r.items.length}개).`);
 });
 
-// ── 업데이트 ─────────────────────────────────────────────
-sb.update.onStatus((u) => {
-  const el = $('#update');
-  const map = { checking: '업데이트 확인 중', latest: `최신 버전 ${u.version || ''}`, downloading: `새 버전 받는 중${u.percent ? ` ${u.percent}%` : ''}`, ready: `새 버전 ${u.version} 설치 준비됨 · 다시 시작`, offline: '', error: '업데이트를 받지 못했어요' };
-  const text = map[u.state];
-  el.hidden = !text;
-  if (!text) return;
-  if (u.state === 'ready') {
-    const btn = document.createElement('button');
-    btn.id = 'update'; btn.className = 'chip'; btn.textContent = text;
-    btn.addEventListener('click', () => sb.update.install());
-    el.replaceWith(btn);
-  } else el.textContent = text;
-  if (u.state === 'latest') setTimeout(() => { $('#update').hidden = true; }, 5000);
+// ── 업데이트 (누를 때마다 NAS 확인 → 새 버전이면 받아서 설치 창 열기) ─────────
+let updateBusy = false;
+$('#updateBtn').addEventListener('click', async () => {
+  if (updateBusy) return;
+  const btn = $('#updateBtn');
+  updateBusy = true; btn.disabled = true; btn.textContent = '확인 중…';
+  try {
+    const r = await sb.update.check();
+    if (r.state === 'latest') toast(`최신 버전이에요 (${r.current}).`);
+    else if (r.state === 'unset') toast('업데이트 서버 주소가 설정되지 않은 판이에요.');
+    else if (r.state === 'offline') toast('업데이트 서버에 연결하지 못했어요. 인터넷이나 NAS 상태를 확인해 주세요.', 5000);
+    else if (r.state === 'error') toast('업데이트 정보를 읽지 못했어요.', 5000);
+    else if (r.state === 'available' && confirm(`새 버전 ${r.version} 이(가) 있어요 (지금 ${r.current}). 받아서 설치할까요?\n받은 뒤 설치 창이 열리면 안내대로 진행해 주세요. 작업 내용은 그대로 남아요.`)) {
+      btn.textContent = '받는 중…';
+      const off = sb.update.onProgress((p) => { btn.textContent = `받는 중 ${p}%`; });
+      const d = await sb.update.download();
+      off();
+      if (d.ok) toast('새 버전을 받아 설치 창을 열었어요. 이 프로그램을 닫고 설치를 마쳐 주세요. (맥은 열린 창에서 앱을 응용 프로그램 폴더로 끌어 놓으면 돼요)', 10000);
+      else toast(d.error, 6000);
+    }
+  } finally { updateBusy = false; btn.disabled = false; btn.textContent = '업데이트 확인'; }
 });
 
 (async () => {
