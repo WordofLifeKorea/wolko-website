@@ -123,7 +123,8 @@ jobs:
         run: |
           src=$(ls -d dist/mac-universal/*.app | head -n1)
           dmg=$(ls dist/*.dmg | head -n1)
-          work=$(mktemp -d); mkdir -p "$work/Applications"
+          # mktemp 는 /var/... 를 주지만 다시 켜진 앱은 /private/var/... 로 돌므로 실제 경로로 맞춘다
+          work=$(cd "$(mktemp -d)" && pwd -P); mkdir -p "$work/Applications"
           ditto "$src" "$work/Applications/Wolko Sourcebook.app"
           cp "$dmg" "$work/update.dmg"   # 업데이트가 끝나면 받은 파일을 지우므로 사본을 쓴다
           before=$(stat -f %i "$work/Applications/Wolko Sourcebook.app/Contents/Info.plist")
@@ -139,8 +140,9 @@ jobs:
           ulog=$(find ~/Library/Logs -name wolko-sourcebook-update.log 2>/dev/null | head -n1)
           echo "update log:"; [ -n "$ulog" ] && sed 's/^/  /' "$ulog"
           after=$(stat -f %i "$work/Applications/Wolko Sourcebook.app/Contents/Info.plist" 2>/dev/null || echo none)
-          pids=$(pgrep -f "$work/Applications/Wolko Sourcebook.app/Contents/MacOS/Wolko Sourcebook" | grep -vx "$first" | tr '\n' ' ')
-          st=$(ps -p $first -o stat= 2>/dev/null | tr -d ' ')   # 끝난 처음 앱은 좀비(Z)로 남을 수 있다
+          # 찾는 것이 없어도 pipefail 로 단계가 말없이 끝나지 않게 || true
+          pids=$( (pgrep -f "$work/Applications/Wolko Sourcebook.app/Contents/MacOS/Wolko Sourcebook" || true) | (grep -vx "$first" || true) | tr '\n' ' ')
+          st=$( (ps -p $first -o stat= 2>/dev/null || true) | tr -d ' ')   # 끝난 처음 앱은 좀비(Z)로 남을 수 있다
           fail() { echo "::error::$1 | 앱 출력: $(tail -n 15 ../update-run.log | tr '\n' '|' | cut -c1-1500) | 업데이트 기록: $( [ -n "$ulog" ] && tr '\n' '|' < "$ulog" | cut -c1-1500)"; pkill -f "Wolko Sourcebook" || true; exit 1; }
           [ -n "$log" ] && [ "$(wc -l < "$log")" -ge 2 ] || fail "업데이트 뒤 앱이 다시 켜지지 않음"
           [ -n "$st" ] && [[ "$st" != Z* ]] && fail "처음 앱이 꺼지지 않음"
