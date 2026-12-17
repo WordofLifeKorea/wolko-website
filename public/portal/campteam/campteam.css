@@ -625,6 +625,15 @@ html.dlg-open main dialog, html.al-open main dialog, dialog { pointer-events: au
 .ct-hero[data-tod="0"]::after,.ct-hero[data-tod="2"]::after{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;border-radius:inherit}
 .ct-hero[data-tod="0"]::after{background:linear-gradient(180deg,rgba(255,196,130,.22),transparent 70%)}
 .ct-hero[data-tod="2"]::after{background:linear-gradient(180deg,rgba(255,120,90,.2),rgba(120,70,160,.14) 80%)}
+/* 낮 하늘(맑음·구름·안개·눈 — 밝은 파랑·회색)에서도 인사·날짜·안내 글자가 읽히게: 카드 왼쪽(글자 쪽)에만 아주 옅은 짙은 남색 막(구름·해 그림 위, 글자 아래)을 깔고 오른쪽(해·날씨 카드 쪽)으로 부드럽게 사라지게 한다. 글자 그림자도 또렷하게.
+   흰 글자 대비 4.5:1 이상이 되는 진하기로 계산(안개·눈·맑은 한낮 0.42, 구름 0.34, 비 0.16). 폭풍·밤·새벽·노을은 이미 어두워 막이 없다. 하늘 CSS(hub-sky.css)는 월코 포털과 같이 쓰므로 여기서만 덮는다.
+   좁은 화면(900px 미만)은 글자가 카드 전체 폭을 쓰므로 막도 전체에 고르게 깐다 */
+.ct-hero[data-day="1"]:not([data-kind="storm"])::before{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;--scrim:.42;background:linear-gradient(90deg,rgba(6,30,64,var(--scrim)) 0,rgba(6,30,64,var(--scrim)) 42%,rgba(6,30,64,0) 66%);-webkit-mask-image:linear-gradient(180deg,#000 0,#000 72%,transparent 100%);mask-image:linear-gradient(180deg,#000 0,#000 72%,transparent 100%)}
+.ct-hero[data-day="1"][data-kind="cloudy"]::before{--scrim:.34}
+.ct-hero[data-day="1"][data-kind="rain"]::before{--scrim:.16}
+@media(max-width:899px){.ct-hero[data-day="1"]:not([data-kind="storm"])::before{background:rgba(6,30,64,var(--scrim))}}
+.ct-hero[data-day="1"] .hub-greeting,.ct-hero[data-day="1"][data-kind="snow"] .hub-greeting{text-shadow:0 1px 2px rgba(0,25,55,.4),0 2px 14px rgba(0,30,60,.3)}
+.ct-hero[data-day="1"] .hub-dash-date,.ct-hero[data-day="1"] .hub-sky-tip{text-shadow:0 1px 2px rgba(0,25,55,.45),0 1px 8px rgba(0,30,60,.3)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* ── 오늘 내가 할 일: 고정 카드 + 상태 색 (붉음=마감 지남, 주황=오늘 할 일, 초록=모두 끝) ── */
