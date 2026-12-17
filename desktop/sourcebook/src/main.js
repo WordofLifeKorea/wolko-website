@@ -529,13 +529,14 @@ async function fetchFinishedPdf(p) {
 const recentPdf = new Map(); // 책 파일 경로 → { at, job } — 보기·받기·시안·틀 색이 잇달아 같은 PDF 를 받지 않게
 /**
  * 완성본 책의 PDF 하나를 이 컴퓨터에 받아 둔 파일 { file, stale } — 보기·받기·색 입히기가 모두 이것으로 읽는다.
- * 받는 중이면 그 일을 같이 기다리고, 다 받은 지 1분 안이면 그 파일을 다시 쓴다 (다시 받으면 앞 파일은 지워진다)
+ * 받는 중이면 그 일을 같이 기다리고(2분까지), 다 받은 지 1분 안이면 그 파일을 다시 쓴다 (다시 받으면 앞 파일은 지워진다)
  */
 function finishedPdfFile(project, item) {
   const k = item.path;
   const r = recentPdf.get(k);
-  if (r && (!r.at || Date.now() - r.at < 60000)) return r.job;
-  const entry = { at: 0, job: null };
+  // 받는 중이면 같이 기다린다 (단 2분 넘게 받는 중이면 멈춘 것일 수 있어 새로 받아 본다)
+  if (r && (r.at ? Date.now() - r.at < 60000 : Date.now() - r.started < 120000)) return r.job;
+  const entry = { at: 0, started: Date.now(), job: null };
   const forget = () => { if (recentPdf.get(k) === entry) recentPdf.delete(k); };
   entry.job = fetchFinishedPdf(item.path).then((got) => {
     if (got.stale) forget(); else entry.at = Date.now(); // NAS 에 못 닿은 때는 다음에 다시 받아 본다
@@ -558,7 +559,7 @@ function pdfJob(data, timeoutMs = 300000) {
     let done = false;
     const finish = (fn) => { if (done) return; done = true; clearTimeout(timer); try { child.kill(); } catch { /* 이미 끝남 */ } fn(); };
     const timer = setTimeout(() => finish(() => reject(new Error('PDF 가 너무 커서 시간 안에 색을 바꾸지 못했어요.'))), timeoutMs);
-    child.once('message', (m) => finish(() => (m && m.ok ? resolve(m) : reject(Object.assign(new Error((m && m.error) || 'PDF 색을 바꾸지 못했어요.'), { encrypted: !!(m && m.encrypted) })))));
+    child.once('message', (m) => finish(() => (m && m.ok ? resolve(m) : reject(Object.assign(new Error((m && m.error) || 'PDF 색을 바꾸지 못했어요.'), { encrypted: !!(m && m.encrypted), code: (m && m.code) || undefined })))));
     child.once('exit', (code) => finish(() => reject(new Error(`PDF 를 다루던 프로세스가 멈췄어요 (${code}).`))));
     child.postMessage(data);
   });

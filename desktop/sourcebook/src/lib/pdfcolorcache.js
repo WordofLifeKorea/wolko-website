@@ -73,19 +73,22 @@ function createColorCache({ run, maxJobs = 2, keepSources = 2, keepTags = 4 }) {
         await preparing.get(dir);
       }
       touch(dir);
-      prune(root, dir);
+      pruneSources(root, dir);
     });
     return { hash, dir, src, name: path.basename(file) };
   }
-  /** 오래된 원본 해시 폴더·디자인 폴더를 지운다 (일이 도는 것과 막 쓴 것은 남긴다) */
-  function prune(root, keep) {
-    const byAge = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => ({ p: path.join(d, e.name), t: fs.statSync(path.join(d, e.name)).mtimeMs })).sort((a, b) => b.t - a.t); } catch { return []; } };
+  const byAge = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => ({ p: path.join(d, e.name), t: fs.statSync(path.join(d, e.name)).mtimeMs })).sort((a, b) => b.t - a.t); } catch { return []; } };
+  /** 오래된 원본 해시 폴더를 지운다 (일이 도는 것과 막 쓴 것은 남긴다) */
+  function pruneSources(root, keep) {
     for (const [i, x] of byAge(root).entries()) {
       if (i < keepSources || x.p === keep || busy.has(x.p)) continue;
       fs.rm(x.p, { recursive: true, force: true }, () => {});
     }
-    for (const [i, x] of byAge(keep).entries()) {
-      if (i < keepTags || [...jobs.keys()].some(k => k.startsWith(x.p + path.sep))) continue;
+  }
+  /** 오래 안 쓴 디자인 폴더를 지운다 — 지금 쓰려는 것(keep)과 만드는 중인 것은 남긴다 (keep 은 시각을 새로 한 뒤에 부른다) */
+  function pruneTags(dir, keep) {
+    for (const [i, x] of byAge(dir).entries()) {
+      if (i < keepTags || x.p === keep || [...jobs.keys()].some(k => k.startsWith(x.p + path.sep))) continue;
       fs.rm(x.p, { recursive: true, force: true }, () => {});
     }
   }
@@ -117,12 +120,13 @@ function createColorCache({ run, maxJobs = 2, keepSources = 2, keepTags = 4 }) {
     const out = path.join(tagDir, name);
     const none = path.join(tagDir, '.no-brand-colors');
     // 쓴 디자인 폴더는 시각을 새로 해, 정리할 때 지금 쓰는 디자인이 먼저 지워지지 않게
-    if (fs.existsSync(out)) { touch(tagDir); return { file: out, changed: true }; }
-    if (fs.existsSync(none)) { touch(tagDir); return { file: null, changed: false }; }
+    if (fs.existsSync(out)) { touch(tagDir); pruneTags(dir, tagDir); return { file: out, changed: true }; }
+    if (fs.existsSync(none)) { touch(tagDir); pruneTags(dir, tagDir); return { file: null, changed: false }; }
     if (!jobs.has(out)) {
       const job = hold(dir, () => limited(async () => {
         needSource(src);
         fs.mkdirSync(tagDir, { recursive: true });
+        pruneTags(dir, tagDir);
         const r = await run({ job: 'recolor', inFile: src, outFile: out, design, palette: bookPalette || undefined });
         if (!r.changed) { fs.writeFileSync(none, ''); return { file: null, changed: false }; }
         return { file: out, changed: true };

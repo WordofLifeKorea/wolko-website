@@ -26,6 +26,7 @@ process.parentPort.once('message', async (e) => {
     }
     process.parentPort.postMessage({ ok: true, changed: r.changed, palette: r.palette, stats: r.stats });
   } catch (err) {
-    process.parentPort.postMessage({ ok: false, error: (err && err.message) || String(err), encrypted: !!(err && err.encrypted) });
+    if (outFile) fs.rm(`${outFile}.part`, { force: true }, () => {}); // 쓰다 멈춘 반쪽 파일
+    process.parentPort.postMessage({ ok: false, error: (err && err.message) || String(err), encrypted: !!(err && err.encrypted), code: (err && err.code) || '' });
   }
 });

@@ -193,6 +193,22 @@ test('지금 쓰는 디자인 사본은 정리할 때 남는다 (쓸 때마다 �
   } finally { s.done(); }
 });
 
+test('디자인을 여럿 입혀 본 뒤 처음 것으로 돌아가도 돌려준 사본은 지워지지 않는다', async () => {
+  const s = setup();
+  try {
+    const cache = createColorCache({ run: s.run, keepTags: 2 });
+    const f = s.download('1');
+    const pals = [null, { main: { r: 1, g: 0, b: 0 } }, { main: { r: 0, g: 1, b: 0 } }];
+    const first = await colorOf(cache, f, s.root, DESIGN);
+    for (const p of pals.slice(1)) { await sleep(15); await colorOf(cache, f, s.root, DESIGN, p); }
+    await sleep(15);
+    const back = await colorOf(cache, f, s.root, DESIGN); // 가장 오래된 디자인으로 돌아감
+    await sleep(80); // 지우기는 뒤에서 한다
+    assert.equal(back.file, first.file);
+    assert.equal(fs.existsSync(back.file), true, '돌려준 사본은 남는다');
+  } finally { s.done(); }
+});
+
 test('옮겨 둔 원본이 그 사이 지워졌으면 알기 쉬운 말로 알린다', async () => {
   const s = setup();
   try {
