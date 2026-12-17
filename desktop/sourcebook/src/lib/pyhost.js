@@ -60,7 +60,16 @@ def _pieces(raw, base, is_f, is_raw):
                     j += 1
                 cut(start, i); i = start = j; continue
         if c == '\\' and not is_raw:
-            cut(start, i); i = start = i + 2; continue
+            nx, k = raw[i+1:i+2], i + 2  # 이스케이프 하나를 통째로 (\xhh \uhhhh \Uhhhhhhhh \N{…} \ooo)
+            if nx == 'x': k = i + 4
+            elif nx == 'u': k = i + 6
+            elif nx == 'U': k = i + 10
+            elif nx == 'N':
+                j = raw.find('}', i); k = n if j < 0 else j + 1
+            elif nx and nx in '01234567':
+                k = i + 1
+                while k < n and k < i + 4 and raw[k] in '01234567': k += 1
+            cut(start, i); i = start = min(k, n); continue
         if c == '\n':
             cut(start, i); i = start = i + 1; continue
         i += 1
@@ -79,7 +88,7 @@ def _literals(src, a, b):
         pre, q = m.group(1).lower(), m.group(2)
         body = m.end(); j = body
         while j < b:
-            if src[j] == '\\' and 'r' not in pre: j += 2; continue
+            if src[j] == '\\': j += 2; continue  # r"…" 안에서도 \" 는 글을 끝내지 않는다
             if src.startswith(q, j): break
             j += 1
         if 'b' not in pre:
@@ -109,6 +118,7 @@ def scan(src, fname):
         if not ((isinstance(node, ast.Constant) and isinstance(node.value, str)) or isinstance(node, ast.JoinedStr)): continue
         a, b = off(node.lineno, node.col_offset), off(node.end_lineno, node.end_col_offset)
         for (s, e, is_f, is_raw, q) in _literals(src, a, b):
+            if is_raw: continue  # r"…" 는 \ 를 그대로 둬서 고친 글을 안전하게 되돌려 쓸 수 없다
             for (x, y) in _pieces(src[s:e], s, is_f, is_raw):
                 if (x, y) in seen: continue
                 t = src[x:y]
@@ -120,17 +130,16 @@ def scan(src, fname):
 def escape(text, fs, q):
     t = ' '.join(str(text).split())
     t = t.replace('\\', '\\\\')
-    if q in ('"', "'"): t = t.replace(q, '\\' + q)
-    else: t = t.replace(q, '\\' + q[0] + q[1:])
+    t = t.replace(q[0], '\\' + q[0])  # 세 겹 따옴표도 따옴표 하나하나를 (글 끝의 " 가 닫는 따옴표와 붙지 않게)
     if fs: t = t.replace('{', '{{').replace('}', '}}')
-    return t.replace('<', '&lt;').replace('>', '&gt;')
+    return t.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
 
 def apply(src, fname, edits):
     """edits: [{f, s, o, t}] — 그 자리에 원래 글(o)이 그대로 있을 때만 바꾼다. (바뀐 src, 못 넣은 것들)"""
     units = {(u['s'], u['t']): u for u in scan(src, fname)}
     by_text = {}
     for u in units.values(): by_text.setdefault(u['t'], []).append(u)
-    todo, miss = [], []
+    todo, miss = {}, []
     for ed in edits:
         if ed.get('f') != fname: continue
         u = units.get((ed['s'], ed['o']))
@@ -138,8 +147,8 @@ def apply(src, fname, edits):
             c = by_text.get(ed['o'], [])
             u = c[0] if len(c) == 1 else None
         if not u: miss.append(ed); continue
-        todo.append((u, ed['t']))
-    for u, t in sorted(todo, key=lambda x: -x[0]['s']):
+        todo[u['s']] = (u, ed['t'])  # 한 토막에 여럿이면 나중 것
+    for u, t in sorted(todo.values(), key=lambda x: -x[0]['s']):
         src = src[:u['s']] + escape(t, u['fs'], u['q']) + src[u['e']:]
     return src, miss
 
@@ -186,9 +195,10 @@ def _gbuild(arg):
             open(p, 'w', encoding='utf-8').write(s2)
         for n in os.listdir(SRC):  # 원고 폴더에 원래 있던 HTML 은 비켜 두고, 틀이 새로 쓴 것만 모은다
             if html(n): shutil.move(os.path.join(SRC, n), os.path.join(hold, n))
-        mods = {n[:-3] for n in files}
-        for m in [k for k in list(sys.modules) if k in mods]:
-            del sys.modules[m]
+        for k, m in list(sys.modules.items()):  # 이 원고(다른 책 원고 포함 /src 아래)에서 읽은 모듈은 모두 새로
+            f = getattr(m, '__file__', None) or ''
+            if k in ('build', 'core', 'bib') or f.startswith(SRC + '/'):
+                del sys.modules[k]
         if SRC not in sys.path:
             sys.path.insert(0, SRC)
         os.chdir(SRC)

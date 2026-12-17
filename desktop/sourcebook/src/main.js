@@ -450,9 +450,12 @@ function textEditions(project, info) {
 }
 /** 'text' 꼴: 고친 글을 얹은 토막들 */
 function textUnits(project, info) {
-  const edits = (project.manuscript && project.manuscript.edits) || [];
-  const at = new Map(edits.map(e => [`${e.f}:${e.s}`, e.t]));
-  return info.units.map(u => (at.has(`${u.f}:${u.s}`) ? { ...u, t: at.get(`${u.f}:${u.s}`), edited: true } : u));
+  const { at } = M.resolveEdits(info.units, (project.manuscript && project.manuscript.edits) || []);
+  return info.units.map((u, i) => (at.has(i) ? { ...u, t: at.get(i).t, edited: true } : u));
+}
+/** 'text' 꼴: 앱에서 고쳤지만 NAS 원고가 바뀌어 지금 원고에서 자리를 찾지 못한 글 수 */
+function textMissed(project, info) {
+  return M.resolveEdits(info.units, (project.manuscript && project.manuscript.edits) || []).missed.length;
 }
 /** 원래 틀이 만든 이 컴퓨터 밖 글꼴 주소(file:///Users/…/X.otf)를 받아 둔 원고의 fonts/ 에서 같은 이름으로 찾아 바꾼다 */
 function localFonts(html, srcDir) {
@@ -490,7 +493,7 @@ ipcMain.handle('manuscript:open', async (_e, { id }) => {
       if (!eds.length) return { ok: false, error: '원고 틀이 짜는 책자 중 이 책의 PDF 와 맞는 것을 찾지 못했어요.' };
       const first = info.outputs.find(o => o.name === eds[0].ed);
       return {
-        ok: true, kind: 'text', project, folder, stale: info.stale, edited: msEdited(project),
+        ok: true, kind: 'text', project, folder, stale: info.stale, edited: msEdited(project), missed: textMissed(project, info),
         editions: eds.map(e => ({ ed: e.ed, label: e.label })), lessons: M.heroes(first ? first.html : ''),
       };
     }
@@ -512,10 +515,19 @@ async function saveUnit(id, folder, info, unit, value) {
   // 「같은 글 모두」: 지금 글이 같은 토막들을 함께 (차례와 과 머리처럼 틀이 같은 글을 두 곳에 적어 둔 것)
   const now = textUnits(current, info);
   const mine = now.find(x => x.f === u.f && x.s === u.s);
-  const targets = unit.all && mine ? info.units.filter((x, i) => now[i].t === mine.t) : [u];
-  const hit = (e) => targets.some(x => x.f === e.f && x.s === e.s);
+  // 고른 뒤 먼저 이 토막만 저장했다면 지금 글은 이미 바뀌었다 — 고를 때의 글(same)과 같은 곳들을
+  const want = unit.all ? (typeof unit.same === 'string' ? unit.same : mine && mine.t) : null;
+  const targets = want != null ? info.units.filter((x, i) => x === u || now[i].t === want) : [u];
+  const tset = new Set(targets.map(x => info.units.indexOf(x)));
+  // 지금 원고 자리로 맞춰 다시 적는다 (원고가 바뀌어 자리를 못 찾은 것은 그대로 둔다 — 원고가 돌아오면 다시 얹힌다)
   const merge = (list) => {
-    const out = (list || []).filter(e => !hit(e));
+    const { at, missed } = M.resolveEdits(info.units, list || []);
+    const out = [...missed];
+    for (const [i, e] of [...at.entries()].sort((a, b) => a[0] - b[0])) {
+      if (tset.has(i)) continue;
+      const x = info.units[i];
+      out.push({ f: x.f, s: x.s, o: x.t, t: e.t });
+    }
     for (const x of targets) if (t !== x.t) out.push({ f: x.f, s: x.s, o: x.t, t });
     return out;
   };
@@ -541,7 +553,7 @@ ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value }) => 
     const info = await sourceInfo(folder);
     if (info.kind === 'text') {
       if (!at || typeof at.f !== 'string' || !Number.isInteger(at.s)) return { ok: false, error: '없는 글이에요.' };
-      return saveUnit(id, folder, info, { f: at.f, s: at.s, all: !!at.all }, value);
+      return saveUnit(id, folder, info, { f: at.f, s: at.s, all: !!at.all, same: typeof at.same === 'string' ? at.same.slice(0, 3000) : undefined }, value);
     }
     const base = (current.manuscript && current.manuscript.lessons) || info.lessons;
     if (!Number.isInteger(index) || !base[index]) return { ok: false, error: '없는 과예요.' };

@@ -259,7 +259,15 @@ const fv = {
 const edited = (p) => !!(p && p.manuscript && (p.manuscript.lessons || (p.manuscript.edits && p.manuscript.edits.length)));
 const isTextMs = () => !!(fv.ms && fv.ms.kind === 'text');
 /** 판 이름: 12과 꼴은 교사용·초등용·중고등용, 글 토막 꼴은 맞춘 완성본 PDF 이름(인도자용·학생용…) */
-document.querySelector('#finView aside').addEventListener('change', (e) => { if (e.target.id === 'fvSame') fv.sameAll = e.target.checked; });
+// 「함께 바꾸기」: 이 토막에만 걸린다. 고른 뒤에 눌러도 지금 쓴 글로 다시 저장한다
+document.querySelector('#finView aside').addEventListener('change', (e) => {
+  if (e.target.id !== 'fvSame') return;
+  const u = fv.sel && fv.sel.unit;
+  if (!u) return;
+  fv.sameFor = e.target.checked ? `${u.f}:${u.s}` : null;
+  const ta = $('#fvField textarea[data-unit]');
+  if (e.target.checked && ta) ta.dispatchEvent(new Event('input', { bubbles: true }));
+});
 const edName = (ed) => (fv.ms && fv.ms.names && fv.ms.names[ed]) || ED_NAMES[ed] || ed;
 const overText = (label, over) => (over && over.length ? `${label} ${over.join('·')}쪽에서 글이 쪽 밖으로 넘쳐요. 넘친 글은 잘려 보이니 줄여 주세요.` : '');
 const fvStatus = (t, warn = false) => { $('#fvStatus').textContent = t || ''; $('#fvStatus').classList.toggle('warn', !!warn); };
@@ -302,7 +310,7 @@ async function openFinished(id) {
     if (seq !== fv.seq) return;
     if (m.ok) {
       fv.ms = m.kind === 'text'
-        ? { kind: 'text', lessons: m.lessons || [], editions: m.editions.map(e => e.ed), names: Object.fromEntries(m.editions.map(e => [e.ed, e.label])), folder: m.folder, edited: m.edited, stale: m.stale }
+        ? { kind: 'text', lessons: m.lessons || [], editions: m.editions.map(e => e.ed), names: Object.fromEntries(m.editions.map(e => [e.ed, e.label])), folder: m.folder, edited: m.edited, stale: m.stale, missed: m.missed || 0 }
         : { kind: 'lessons', lessons: m.lessons, editions: ED_ORDER.filter(e => (m.editions || []).includes(e)), folder: m.folder, edited: m.edited, stale: m.stale };
       if (m.project) fv.project = m.project;
       fv.ed = fv.ms.editions[0] || null;
@@ -373,7 +381,7 @@ async function showFvPdf(p) {
 function renderFvEds() {
   const pdfs = fv.ms ? [] : fvPdfItems();
   $('#fvEds').innerHTML = fv.ms
-    ? fv.ms.editions.map(e => `<button type="button" data-ed="${e}" class="${fv.ed === e ? 'on' : ''}" aria-pressed="${fv.ed === e}">${esc(edName(e))}</button>`).join('')
+    ? fv.ms.editions.map(e => `<button type="button" data-ed="${esc(e)}" class="${fv.ed === e ? 'on' : ''}" aria-pressed="${fv.ed === e}">${esc(edName(e))}</button>`).join('')
     : pdfs.map(i => `<button type="button" data-pdf="${esc(i.path)}" class="${fv.pdfPath === i.path ? 'on' : ''}" aria-pressed="${fv.pdfPath === i.path}">${esc(i.label)}</button>`).join('');
   $('#fvPdf').hidden = $('#fvPrint').hidden = !(fv.ms && fv.ed);
   if (fv.ms && fv.ed) $('#fvPdf').textContent = `${edName(fv.ed)} PDF 받기`;
@@ -427,7 +435,7 @@ function renderFvUnit() {
   $('#fvAt').textContent = `${l ? `${l.no}과 「${l.title}」 쪽 · ` : ''}원고 ${u.f} ${u.line}째 줄`;
   $('#fvField').innerHTML = `<div class="ms-field" data-unit="${esc(`${u.f}:${u.s}`)}"><span class="ms-label">글</span>`
     + `<textarea rows="3" data-unit="${esc(`${u.f}:${u.s}`)}">${esc(u.t)}</textarea>`
-    + (u.uses > 1 ? `<label class="ms-same"><input type="checkbox" id="fvSame"${fv.sameAll ? ' checked' : ''}> 원고에 같은 글이 ${u.uses - 1}곳 더 있어요. 함께 바꾸기</label>` : '')
+    + (u.uses > 1 ? `<label class="ms-same"><input type="checkbox" id="fvSame"${fv.sameFor === `${u.f}:${u.s}` ? ' checked' : ''}> 원고에 같은 글이 ${u.uses - 1}곳 더 있어요. 함께 바꾸기</label>` : '')
     + `<span class="ms-note">원고 틀이 이 글을 여러 쪽에 쓰면 그 쪽들도 함께 바뀌어요.${u.edited && u.orig ? ` 처음 글: 「${esc(u.orig)}」` : ''}</span>`
     + '<span class="ms-err" hidden></span></div>';
   const target = $('#fvField').querySelector('textarea');
@@ -528,7 +536,7 @@ async function fvSaveUnit(key) {
   const boxOf = () => [...document.querySelectorAll('#finView .fv-form .ms-field[data-unit]')].find(b => b.dataset.unit === key.slice(2));
   let box = boxOf();
   if (box) { box.classList.add('saving'); box.classList.remove('saved'); }
-  const job = sb.manuscript.save(id, null, { f: d.f, s: d.s, all: !!d.all }, d.value).catch(e => ({ ok: false, error: errText(e) }));
+  const job = sb.manuscript.save(id, null, { f: d.f, s: d.s, all: !!d.all, same: d.same }, d.value).catch(e => ({ ok: false, error: errText(e) }));
   fv.pending.set(key, job);
   const r = await job;
   if (fv.pending.get(key) === job) fv.pending.delete(key);
@@ -555,7 +563,7 @@ document.querySelector('#finView aside').addEventListener('input', (e) => {
     const key = `u:${el.dataset.unit}`;
     const at = el.dataset.unit.lastIndexOf(':');
     clearTimeout(fv.timers.get(key));
-    fv.drafts.set(key, { f: el.dataset.unit.slice(0, at), s: Number(el.dataset.unit.slice(at + 1)), value: el.value, all: !!($('#fvSame') && $('#fvSame').checked) });
+    fv.drafts.set(key, { f: el.dataset.unit.slice(0, at), s: Number(el.dataset.unit.slice(at + 1)), value: el.value, all: !!($('#fvSame') && $('#fvSame').checked), same: fv.sel && fv.sel.unit ? fv.sel.unit.base : undefined });
     fv.timers.set(key, setTimeout(() => fvSaveUnit(key), 700));
     return;
   }
@@ -630,7 +638,8 @@ async function refreshFvPreview() {
   $('#fvPdfFrame').hidden = true; fr.hidden = false;
   fr.srcdoc = r.html.replace('</head>', `${FV_SCREEN_CSS}${over ? `<style>${over}{outline:3px solid #c42a36;outline-offset:-3px}</style>` : ''}</head>`)
     .replace(/<body([^>]*)>/, `<body$1 data-fv="${esc(`${id}:${ed}`)}">`);
-  fvStatus(overText(edName(ed), fv.over) || (fv.ms.stale ? 'NAS 에 닿지 못해 지난번에 받은 원고 틀로 짰어요.' : '글을 누르면 오른쪽에서 고칠 수 있어요. 고치면 바로 팀 책장에 저장되고 다시 짜요.'), fv.over.length > 0);
+  const lost = fv.ms.missed ? `앱에서 고친 글 ${fv.ms.missed}곳은 NAS 원고가 바뀌어 자리를 찾지 못해 이 판에 빠졌어요. 그 글을 다시 눌러 고쳐 주세요.` : '';
+  fvStatus(overText(edName(ed), fv.over) || lost || (fv.ms.stale ? 'NAS 에 닿지 못해 지난번에 받은 원고 틀로 짰어요.' : '글을 누르면 오른쪽에서 고칠 수 있어요. 고치면 바로 팀 책장에 저장되고 다시 짜요.'), fv.over.length > 0 || !!lost);
 }
 function fitFv() {
   const fr = $('#fvPreview');
@@ -700,6 +709,7 @@ $('#fvPreview').addEventListener('load', () => {
         : '이 글은 원고 칸에서 찾지 못했어요. 성경 본문·차례·쪽 번호처럼 틀이 만드는 글일 수 있어요.' + (fv.lesson >= 0 ? ' 아래 칸 목록에서 고를 수도 있어요.' : '');
       return;
     }
+    if (r.at.unit) r.at.unit.base = r.at.unit.t; // 「함께 바꾸기」는 고를 때의 글과 같은 곳들을
     fv.lesson = r.at.unit ? prefer : r.at.index; fv.sel = r.at; fv.proposal = null;
     $('#fvAskNote').value = '';
     renderFvLessons(); renderFvSide();

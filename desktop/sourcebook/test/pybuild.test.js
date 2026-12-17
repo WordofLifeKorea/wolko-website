@@ -108,3 +108,55 @@ test('buildAll: build.py 를 그대로 돌려 나온 HTML 들, 고친 토막·�
   // 원래 원고 폴더에 있던 HTML(note.html)은 틀이 만든 것으로 치지 않는다
   assert.ok(!again.outputs.some(o => o.name === 'note'));
 });
+
+const ESC = path.join(__dirname, 'fixtures', 'mini-esc');
+
+test('readUnits: \\u 이스케이프는 통째로 건너뛰고, r"…" 는 고칠 토막으로 내지 않는다', { timeout: 120000 }, async () => {
+  const units = await pybuild.readUnits(ESC);
+  const texts = units.map(u => u.t);
+  assert.ok(texts.includes('첫 글입니다'), texts.join('|'));
+  assert.ok(!texts.some(t => /00a0/.test(t)));
+  assert.ok(texts.includes('셋째 글'));
+  assert.strictEqual(texts.filter(t => t === '같은 글').length, 2);
+  assert.ok(!texts.some(t => /원시|입니다"/.test(t) && t !== '첫 글입니다'), 'r"…" 안 글은 아니다 (그리고 \\" 에서 끝나지 않는다)');
+});
+
+test('buildAll: 고친 글이 원고 문법을 깨지 않는다 (\\u 뒤·세 겹 따옴표 끝의 "·&)', { timeout: 120000 }, async () => {
+  const units = await pybuild.readUnits(ESC);
+  const pick = (t) => units.find(u => u.t === t);
+  const a = pick('첫 글입니다'); const b = pick('셋째 글'); const d = units.filter(u => u.t === '같은 글')[0];
+  const r = await pybuild.buildAll(ESC, { edits: [
+    { f: a.f, s: a.s, o: a.t, t: '새 글' },
+    { f: b.f, s: b.s, o: b.t, t: '끝에 따옴표"' },
+    { f: d.f, s: d.s, o: d.t, t: '너 & 나' },
+  ] });
+  const h = r.outputs[0].html;
+  assert.ok(h.includes('<p>\u00a0새 글</p>'), h);
+  assert.ok(h.includes('<p>끝에 따옴표"</p>'));
+  assert.ok(h.includes('<p>너 &amp; 나</p>'));
+  assert.ok(h.includes('<p>같은 글</p>'), '다른 한 곳은 그대로');
+  assert.ok(h.includes('<p>원시 \\"글\\" 입니다</p>'));
+});
+
+test('buildAll: NAS 원고가 바뀌어 자리가 밀려도 한 토막에 두 번 넣지 않고, 못 찾은 것은 missed 로', { timeout: 120000 }, async () => {
+  const fs = require('fs');
+  const os = require('os');
+  const units = await pybuild.readUnits(ESC);
+  const b = units.find(u => u.t === '셋째 글');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'esc-'));
+  for (const n of fs.readdirSync(ESC)) fs.copyFileSync(path.join(ESC, n), path.join(tmp, n));
+  const p = path.join(tmp, 'esc.py');
+  fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace('A = ', 'Z = "새로 넣은 줄"\nA = '));
+  const now = (await pybuild.readUnits(tmp)).find(u => u.t === '셋째 글');
+  assert.notStrictEqual(now.s, b.s);
+  const r = await pybuild.buildAll(tmp, { edits: [
+    { f: b.f, s: b.s, o: b.t, t: '예전 자리에서 고친 것이 아주 길게 늘어났어요' },
+    { f: now.f, s: now.s, o: now.t, t: '새로 고친 것' },
+    { f: b.f, s: 3, o: '같은 글', t: '두 곳이라 못 고름' },
+  ] });
+  const h = r.outputs[0].html;
+  assert.ok(h.includes('<p>새로 고친 것</p>'), h);
+  assert.ok(!h.includes('예전 자리에서'));
+  assert.deepStrictEqual(r.missed.map(m => m.o), ['같은 글']);
+  fs.rmSync(tmp, { recursive: true, force: true });
+});

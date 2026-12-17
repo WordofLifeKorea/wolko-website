@@ -116,3 +116,31 @@ test('locateUnit: 같은 글이 여럿이면 그 쪽에 보이는 이웃 글로 
   assert.strictEqual(M.locateUnit(units, '둘째 과의 목표 문장이에요', ''), 5, '조금 다른 글은 가장 길게 겹치는 것');
   assert.strictEqual(M.locateUnit(units, '전혀 다른 글', ''), -1);
 });
+
+test('mapOutputs: 판이 아닌 PDF(표지)는 짝짓지 않고, 판 하나에 PDF 하나', () => {
+  const outputs = [
+    { name: 'A_l', html: '<title>M</title><body data-foot="M · 인도자용"> 인도자용' },
+    { name: 'A_s', html: '<title>M</title><body data-foot="M · 학생용"> 학생용' },
+  ];
+  const items = [
+    { path: 'M/추천안 - 인도자용.pdf', label: '인도자용' },
+    { path: 'M/추천안 - 학생용.pdf', label: '학생용' },
+    { path: 'M/추천안 - 표지.pdf', label: '표지' },
+    { path: 'M/추천안 - 인도자용 (옛판).pdf', label: '인도자용 (옛판)' },
+  ];
+  const r = M.mapOutputs(outputs, items);
+  assert.deepStrictEqual(r.map(x => [x.label, x.ed]), [['인도자용', 'A_l'], ['학생용', 'A_s']]);
+});
+
+test('resolveEdits: 자리·원래 글이 맞으면 그 토막, 밀렸으면 하나뿐인 같은 글, 한 토막에 여럿이면 나중 것', () => {
+  const units = [{ f: 'a.py', s: 10, t: '하나' }, { f: 'a.py', s: 30, t: '둘' }, { f: 'a.py', s: 50, t: '둘' }, { f: 'b.py', s: 10, t: '하나' }];
+  const { at, missed } = M.resolveEdits(units, [
+    { f: 'a.py', s: 5, o: '하나', t: '예전 자리' },       // 밀림 → a.py 에 하나뿐인 「하나」
+    { f: 'a.py', s: 10, o: '하나', t: '지금 자리' },      // 같은 토막 → 나중 것
+    { f: 'a.py', s: 50, o: '둘', t: '둘째 둘' },
+    { f: 'a.py', s: 7, o: '둘', t: '두 곳이라 못 고름' }, // 밀렸는데 같은 글이 둘
+    { f: 'a.py', s: 99, o: '없음', t: 'x' },
+  ]);
+  assert.deepStrictEqual([...at.entries()].map(([i, e]) => [i, e.t]).sort(), [[0, '지금 자리'], [2, '둘째 둘']]);
+  assert.deepStrictEqual(missed.map(e => e.t), ['두 곳이라 못 고름', 'x']);
+});

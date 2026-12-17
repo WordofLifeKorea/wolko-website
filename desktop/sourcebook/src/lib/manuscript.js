@@ -217,21 +217,54 @@ function lessonCount(p) { const m = String(p || '').match(/(\d{1,2})\s*과/); re
  */
 function mapOutputs(outputs, items) {
   const labels = (items || []).map(i => i.label).filter(Boolean);
-  const out = [];
-  for (const it of items || []) {
+  const pairs = [];
+  (items || []).forEach((it, ii) => {
+    if (!it.label) return;
     const n = lessonCount(it.path);
-    let best = null;
     for (const o of outputs || []) {
       const h = String(o.html || '');
       const head = `${(h.match(/<title>[^<]*<\/title>/i) || [''])[0]} ${(h.match(/data-foot="([^"]*)"/i) || [, ''])[1]}`;
-      let sc = (it.label && head.includes(it.label) ? 100 : 0) + countOf(h, it.label);
+      const inHead = head.includes(it.label);
+      const times = countOf(h, it.label);
+      if (!inHead && !times) continue; // 이름(인도자용·학생용…)이 그 HTML 에 없으면 그 판이 아니다 (표지 PDF 같은 것)
+      let sc = (inHead ? 100 : 0) + times;
       for (const l of labels) if (l !== it.label && !String(it.label).includes(l)) sc -= countOf(h, l);
       if (n) sc += heroCount(h) === n ? 50 : -50;
-      if (!best || sc > best.sc) best = { sc, name: o.name };
+      if (sc <= 0) continue;
+      pairs.push({ sc, ii, name: o.name });
     }
-    if (best) out.push({ path: it.path, label: it.label, ed: best.name });
+  });
+  // 점수 높은 짝부터: PDF 하나에 판 하나, 판 하나에 PDF 하나
+  pairs.sort((a, b) => b.sc - a.sc);
+  const usedItem = new Set(), usedOut = new Set(), got = new Map();
+  for (const p of pairs) {
+    if (usedItem.has(p.ii) || usedOut.has(p.name)) continue;
+    usedItem.add(p.ii); usedOut.add(p.name); got.set(p.ii, p.name);
   }
-  return out;
+  return (items || []).map((it, ii) => (got.has(ii) ? { path: it.path, label: it.label, ed: got.get(ii) } : null)).filter(Boolean);
+}
+/**
+ * 앱에서 고친 글(edits [{ f, s, o, t }])을 지금 NAS 원고의 토막(units [{ f, s, t }])에 얹는다 — 파이썬 apply 와 같은 규칙:
+ * 그 자리(s)에 원래 글(o)이 그대로 있으면 그 토막, 아니면 같은 글이 원고에 하나뿐일 때 그것. 한 토막에 여럿이면 나중 것.
+ * { at: Map(토막 차례 → edit), missed: [못 얹은 edit] }
+ */
+function resolveEdits(units, edits) {
+  const at = new Map();
+  const missed = [];
+  const exact = new Map();
+  const byText = new Map();
+  (units || []).forEach((u, i) => {
+    exact.set(`${u.f}\u0000${u.s}\u0000${u.t}`, i);
+    const k = `${u.f}\u0000${u.t}`;
+    byText.set(k, byText.has(k) ? -1 : i);
+  });
+  for (const e of edits || []) {
+    let i = exact.get(`${e.f}\u0000${e.s}\u0000${e.o}`);
+    if (i === undefined) { const j = byText.get(`${e.f}\u0000${e.o}`); i = j === undefined || j < 0 ? undefined : j; }
+    if (i === undefined) { missed.push(e); continue; }
+    at.set(i, e);
+  }
+  return { at, missed };
 }
 /** 판(ed) 이름으로 틀이 짠 HTML 고르기. 인쇄소용(bleed)이면 그 이름 뒤에 붙은 것(A_l_bleed)을 먼저 */
 function pickOutput(outputs, edition, bleed = 0) {
@@ -299,4 +332,4 @@ function locateUnit(units, text, context = '') {
   return best;
 }
 
-module.exports = { mapOutputs, pickOutput, heroes, locateUnit, lessonCount, LABELS, GROUPS, kindOf, isRef, refText, parseRef, lessonFields, setField, getAt, chaptersUsed, editionOf, norm, locate };
+module.exports = { mapOutputs, resolveEdits, pickOutput, heroes, locateUnit, lessonCount, LABELS, GROUPS, kindOf, isRef, refText, parseRef, lessonFields, setField, getAt, chaptersUsed, editionOf, norm, locate };
