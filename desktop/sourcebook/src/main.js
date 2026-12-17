@@ -20,6 +20,8 @@ const E = require('./lib/editions');
 const { buildEditionHtml, bookFileLabel } = require('./lib/editionBooklet');
 const F = require('./lib/finished');
 const D = require('./lib/designs');
+const FD = require('./lib/findesign');
+const { templateSvg } = require('./lib/templatesvg');
 const M = require('./lib/manuscript');
 const pybuild = require('./lib/pybuild');
 
@@ -601,7 +603,7 @@ const reportOver = (text) => (String(text || '').match(/over=([^\s]*)/) || [, ''
  * 고친 원고(없으면 NAS 원고)로 판 하나를 짜서 숨은 샌드박스 창에 띄운다 (원래 틀의 검사 스크립트가 쓰는 줄을 그리고 넘친 쪽을 적을 때까지).
  * bleed 3 이면 인쇄소용(재단 여백 3mm). { win, over: [넘친 쪽], outDir } — win 은 부른 쪽이 닫는다
  */
-async function layoutEdition(project, edition, bleed = 0) {
+async function layoutEdition(project, edition, bleed = 0, { recolor = true } = {}) {
   const folder = sourceFolder(project, []) || sourceFolder(project, (await moduleList()).modules);
   if (!folder) throw new Error('원고 폴더를 찾지 못했어요.');
   const info = await sourceInfo(folder);
@@ -618,6 +620,16 @@ async function layoutEdition(project, edition, bleed = 0) {
     if (!['t', 'el', 'mh'].includes(edition)) throw new Error('없는 판이에요.');
     const lessons = (project.manuscript && project.manuscript.lessons) || null;
     html = await pybuild.buildHtml(info.srcDir, { edition, bleed, lessons });
+  }
+  // 「디자인 만들기」로 고른 디자인이 있으면 틀의 색만 그 디자인 색으로 (쪽 짜임·글꼴은 원래 틀 그대로).
+  // 틀의 색은 짜기 전 HTML(.svg 그림을 넣은 것)에서 찾는다 — 화면 미리보기도 이 palette 로 칠해서 PDF 와 같은 색이 된다
+  const design = recolor ? D.bookDesign(project.booklet) : null;
+  const svg = templateSvg(info.srcDir); // 미리보기는 짠 뒤에 그림을 넣는다 — 같은 읽기(한 번 읽은 그림)를 쓴다
+  let palette = null;
+  if (design || !recolor) {
+    const inl = FD.mapMarkup(html, (v) => v, svg);
+    palette = FD.templatePalette(inl);
+    if (design) html = FD.recolorHtml(inl, design, { palette });
   }
   html = localFonts(html, info.srcDir);
   const outDir = path.join(msRoot(folder), 'out');
@@ -642,7 +654,7 @@ async function layoutEdition(project, edition, bleed = 0) {
         setTimeout(wait, 100);
       })();
     }))`);
-    return { win, over: reportOver(report), outDir, info };
+    return { win, over: reportOver(report), outDir, info, palette, svg };
   } catch (e) { win.destroy(); throw e; } finally { fs.rm(htmlFile, { force: true }, () => {}); }
 }
 /** 판 이름 (12과 꼴은 교사용·초등용·중고등용, 글 토막 꼴은 그 판에 맞춘 완성본 PDF 의 이름) */
@@ -671,10 +683,12 @@ ipcMain.handle('manuscript:preview', async (_e, { id, edition }) => {
   needLogin();
   try {
     const project = await shelf.load(id);
-    const { win, over } = await layoutEdition(project, edition, 0);
+    // 원래 색으로 짜서(쪽 나누기는 색과 상관없다) 원래 색 책자를 돌려준다 (틀의 .svg 그림은 그 안에 넣어 둔다).
+    // 디자인 색은 화면이 받은 때의 디자인으로 입힌다 — 짜는 사이에 디자인을 바꿔도 새 색이 남고, 시안 미리보기도 이 책자로 그린다
+    const { win, over, palette, svg } = await layoutEdition(project, edition, 0, { recolor: false });
     try {
-      const html = await win.webContents.executeJavaScript(`(() => { document.querySelectorAll('script').forEach(s => s.remove()); return '<!DOCTYPE html>' + document.documentElement.outerHTML; })()`);
-      return { ok: true, html, over, rev: project.rev };
+      const laid = await win.webContents.executeJavaScript(`(() => { document.querySelectorAll('script').forEach(s => s.remove()); return '<!DOCTYPE html>' + document.documentElement.outerHTML; })()`);
+      return { ok: true, html: FD.mapMarkup(laid, (v) => v, svg), palette, over, rev: project.rev };
     } finally { win.destroy(); }
   } catch (e) { return { ok: false, error: e.message }; }
 });
@@ -1466,15 +1480,32 @@ function sampleText(project) {
   }
   return out.slice(0, 1500);
 }
+/** 완성본: 과 제목과 원고 맛보기 (원래 틀의 원고에서 — 못 읽으면 빈 것) */
+async function finishedText(project) {
+  try {
+    const folder = sourceFolder(project, []) || sourceFolder(project, (await moduleList()).modules);
+    if (!folder) return { outline: [], sample: '' };
+    const info = await sourceInfo(folder);
+    const strip = (v) => String(v).replace(/<[^>]*>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
+    if (info.kind === 'text') return { outline: [], sample: textUnits(project, info).map(u => strip(u.t)).filter(t => t.length > 1).join('\n').slice(0, 1500) };
+    const lessons = (project.manuscript && project.manuscript.lessons) || info.lessons || [];
+    const words = [];
+    const walk = (v) => { if (words.join('\n').length > 1500) return; if (typeof v === 'string') { const t = strip(v); if (t.length > 1) words.push(t); } else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
+    lessons.slice(0, 2).forEach(walk);
+    return { outline: lessons.map(l => strip((l && l.title) || '')).filter(Boolean), sample: words.join('\n').slice(0, 1500) };
+  } catch { return { outline: [], sample: '' }; }
+}
 ipcMain.handle('designs:make', async (_e, { id, hint }) => {
   needLogin();
   try {
     const project = await shelf.current(id);
     const bk = project.booklet || {};
+    // 완성본은 책 글이 원래 틀의 원고에 있다
+    const text = project.stage === 'finished' ? await finishedText(project) : { outline: chapterTitles(project), sample: sampleText(project) };
     const body = {
       bookId: project.id, title: String(bk.title || project.titleKo || project.title || '').slice(0, 200),
       subtitle: String(bk.subtitle || '').slice(0, 200), // 시리즈 이름은 새 책 작업 지시문에 따라 보내지 않는다
-      outline: chapterTitles(project).slice(0, 16), sample: sampleText(project),
+      outline: text.outline.slice(0, 16), sample: text.sample,
       hint: String(hint || '').trim().slice(0, 300),
     };
     const current = D.bookDesign(bk);

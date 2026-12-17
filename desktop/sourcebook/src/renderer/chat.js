@@ -97,15 +97,19 @@
   }
   function fvScreen() {
     const book = $('#fvTitle').textContent;
-    // 완성본 디자인은 NAS 원고 틀이 정한다 (여기서는 design 을 보내지 않아 Claude 가 디자인을 내지 않는다)
+    // 원고가 없는 완성본은 디자인도 바꿀 수 없다 (design 을 보내지 않아 Claude 가 디자인을 내지 않는다)
     const FIXED = ' 완성본의 디자인은 NAS 원고 틀이 정해서 여기서는 바꿀 수 없어요.';
     if (!fv.ms) return { where: '완성본', book, note: `${fv.note || '이 책은 원고가 없어 PDF 로만 볼 수 있어요. 여기서는 고칠 수 없어요.'}${FIXED}` };
+    // 원고가 있으면 디자인 만들기와 같은 길로 디자인 색을 입힐 수 있다 (lib/findesign.js — 쪽 짜임·글꼴은 원래 틀 그대로)
+    const canDesign = !!(fv.project && W && FD);
+    const des = canDesign ? { design: designNow(fv.project), designBook: fv.id } : {};
+    const NOTE = canDesign ? ' 완성본에 새 디자인을 입히면 원래 틀의 쪽 짜임·표지 모양·글꼴은 그대로이고 색(주색·강조색·글자색)만 바뀌어요.' : FIXED;
     if (isTextMs()) {
       const u = fv.sel && fv.sel.unit;
       const items = u ? [{ id: 'u1', label: `원고 ${u.f} ${u.line}째 줄`, text: u.t, pri: -1, target: { kind: 'fvu', bookId: fv.id, key: `${u.f}:${u.s}`, base: u.t, label: `원고 ${u.f} ${u.line}째 줄` } }] : [];
       return {
-        where: whereNow(), book, items, selected: u ? 'u1' : '', extra: frameText($('#fvPreview')),
-        note: `다 짠 완성본 책자예요. 고칠 수 있는 글은 미리보기에서 누른 한 토막뿐이에요${u ? '' : '(지금은 누른 글이 없어요)'}. 다른 글을 고치려면 미리보기에서 그 글을 눌러 달라고 하세요.${FIXED}`,
+        where: whereNow(), book, items, selected: u ? 'u1' : '', extra: frameText($('#fvPreview')), ...des,
+        note: `다 짠 완성본 책자예요. 고칠 수 있는 글은 미리보기에서 누른 한 토막뿐이에요${u ? '' : '(지금은 누른 글이 없어요)'}. 다른 글을 고치려면 미리보기에서 그 글을 눌러 달라고 하세요.${NOTE}`,
       };
     }
     const items = [];
@@ -127,7 +131,7 @@
       else f.value.forEach((v, j) => [0, 1].forEach(k => add(v[k], j, k, ` ${j + 1}번 ${(f.hint || [])[k] || (k ? '뒤' : '앞')}`)));
     }));
     const list = fv.ms.lessons.map(l => `- ${l.no}과 ${l.title}${l.unit ? ` (${l.unit})` : ''}`).join('\n');
-    return { where: whereNow(), book, selected, items, extra: `과 목록:\n${list}`, note: `다 짠 완성본 책자의 원고예요. 원고 칸을 고치면 같은 디자인으로 다시 짜요. {낱말} 은 빈칸 정답 표기예요.${FIXED}` };
+    return { where: whereNow(), book, selected, items, extra: `과 목록:\n${list}`, ...des, note: `다 짠 완성본 책자의 원고예요. 원고 칸을 고치면 같은 디자인으로 다시 짜요. {낱말} 은 빈칸 정답 표기예요.${NOTE}` };
   }
   function screenNow() {
     const v = view();
