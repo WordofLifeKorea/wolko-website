@@ -140,35 +140,55 @@ async function importModule(src) {
   try {
     const groups = await MP.scanSource(src, work);
     for (const g of groups) {
-      const mod = MP.analyzeModule(g.files, g.name || path.basename(src));
-      if (!mod.lessons.length) { out.push({ ok: false, file: g.name || path.basename(src), error: '이 묶음에서 책으로 엮을 문서(Word·PDF)를 찾지 못했어요.' }); continue; }
-      const { sections, images, failed } = await MP.readModule(mod);
-      if (!sections.length) { out.push({ ok: false, file: mod.title, error: `문서를 읽지 못했어요. ${failed.slice(0, 3).join(' / ')}` }); continue; }
-      const note = MP.summary(mod);
-      const at = new Date().toISOString();
-      const project = {
-        id: shelf.newId(), title: mod.title, sourceName: path.basename(src), createdAt: at,
-        stage: 'organized', images, sections, notes: [], files: [], instruction: MP.instructionFor(mod), module: MP.moduleInfo(mod, path.basename(src)),
-        booklet: { theme: await pickTheme(), title: '', subtitle: '', series: '', originalCredit: 'Word of Life Fellowship', team: '월코 미디어·소스 팀' },
-        log: [{ at, text: `모듈 넣음 (${path.basename(src)}) · ${note} · 장 ${sections.length}개, 문단 ${sections.reduce((n, s) => n + s.blocks.length, 0)}개로 정리${failed.length ? ` · 읽지 못한 문서 ${failed.length}개: ${failed.join(' / ')}` : ''}` }],
-      };
-      const saved = await shelf.create(project);
-      out.push({ ok: true, project: saved, note, failed });
-      // 원본 문서와 표지 그림은 NAS 에 둔다 (차례로, 못 올려도 책은 그대로 쓸 수 있다)
-      const uploads = [...mod.lessons.flatMap(l => MP.ROLES.map(r => l.docs[r]).filter(Boolean)), ...mod.art.slice(0, 1)].map(d => d.abs).filter(Boolean);
-      const copies = path.join(tmpRoot, `up-${project.id}`);
-      fs.mkdirSync(copies, { recursive: true });
-      const queued = uploads.map((f) => { const c = path.join(copies, path.basename(f)); fs.copyFileSync(f, c); return c; });
-      (async () => {
-        let last = null;
-        const missed = [];
-        for (const f of queued) {
-          try { last = await shelf.uploadFile(project.id, f, 'source'); } catch (e) { missed.push(`${path.basename(f)} (${e.message})`); }
+      // 한 모듈이 잘못돼도 앞서 만든 책과 다음 모듈은 그대로 둔다
+      try {
+        const mod = MP.analyzeModule(g.files, g.name || path.basename(src));
+        if (!mod.lessons.length) { out.push({ ok: false, file: g.name || path.basename(src), error: '이 묶음에서 책으로 엮을 문서(Word·PDF)를 찾지 못했어요.' }); continue; }
+        const read = await MP.readModule(mod);
+        const { images, failed } = read;
+        if (!read.sections.length) { out.push({ ok: false, file: mod.title, error: `문서를 읽지 못했어요. ${failed.slice(0, 3).join(' / ')}` }); continue; }
+        // 번역을 마친 책이 서버 한도를 넘을 것 같으면 덜 필요한 문서(부모님 편지 → 인도 가이드)부터 뺀다
+        const fit = MP.fitBook(read.sections);
+        const sections = fit.sections;
+        for (const l of mod.lessons) for (const r of fit.dropped) delete l.docs[r];
+        const fitNote = fit.dropped.length ? ` · 책이 너무 커지지 않게 ${fit.dropped.map(r => MP.ROLE_LABEL[r]).join('·')}는 넣지 않음` : '';
+        const bigNote = fit.tooBig ? ' · 그래도 커서 번역 뒤 저장 한도에 걸릴 수 있어요 (모듈을 둘로 나눠 넣어 주세요)' : '';
+        // 이미 한국어로 옮긴 모듈(NAS 원고 등)은 한국어 문단을 그대로 둔다
+        const korean = isKoreanDoc(sections);
+        const kept = korean ? keepKorean(sections) : null;
+        const note = MP.summary(mod) + fitNote + bigNote;
+        const at = new Date().toISOString();
+        const project = {
+          id: shelf.newId(), title: mod.title, sourceName: path.basename(src), createdAt: at,
+          stage: 'organized', images, sections, notes: [], files: [], instruction: MP.instructionFor(mod), module: MP.moduleInfo(mod, path.basename(src)),
+          booklet: { theme: await pickTheme(), title: '', subtitle: '', series: '', originalCredit: 'Word of Life Fellowship', team: '월코 미디어·소스 팀' },
+          log: [{ at, text: `모듈 넣음 (${path.basename(src)}) · ${note} · 장 ${sections.length}개, 문단 ${sections.reduce((n, s) => n + s.blocks.length, 0)}개로 정리${kept ? ` · 한국어 문단 ${kept.kept}개는 그대로 옮김` : ''}${failed.length ? ` · 읽지 못한 문서 ${failed.length}개: ${failed.join(' / ')}` : ''}` }],
+        };
+        if (korean) { project.sourceLang = 'ko'; project.titleKo = project.title; }
+        const saved = await shelf.create(project);
+        out.push({ ok: true, project: saved, note, failed });
+        // 원본 문서와 표지 그림은 NAS 에 둔다 (차례로, 못 올려도 책은 그대로 쓸 수 있다)
+        // 푼 자리는 곧 지우므로 올릴 파일은 따로 옮겨 둔다 (이름이 같은 파일이 덮이지 않게 하나씩 폴더에). 못 옮겨도 책은 이미 만들어졌다
+        const uploads = [...mod.lessons.flatMap(l => MP.ROLES.map(r => l.docs[r]).filter(Boolean)), ...mod.art.slice(0, 1)].map(d => d.abs).filter(Boolean);
+        const copies = path.join(tmpRoot, `up-${project.id}`);
+        let queued = [];
+        try {
+          queued = uploads.map((f, i) => { const dir = path.join(copies, String(i)); fs.mkdirSync(dir, { recursive: true }); const c = path.join(dir, path.basename(f)); fs.copyFileSync(f, c); return c; });
+        } catch (e) {
+          send('shelf:notice', { message: `「${mod.title}」 원본 파일을 NAS 에 올릴 준비를 하지 못했어요 (${e.message}). 책은 그대로 쓸 수 있어요.` });
+          queued = [];
         }
-        if (last) send('shelf:changed', { id: project.id, rev: last._meta.rev });
-        if (missed.length) send('shelf:notice', { message: `「${mod.title}」 원본 파일 ${missed.length}개는 NAS 에 올리지 못했어요. 책은 그대로 쓸 수 있어요.` });
-        fs.rm(copies, { recursive: true, force: true }, () => {});
-      })();
+        if (queued.length) (async () => {
+          let last = null;
+          const missed = [];
+          for (const f of queued) {
+            try { last = await shelf.uploadFile(project.id, f, 'source'); } catch (e) { missed.push(`${path.basename(f)} (${e.message})`); }
+          }
+          if (last) send('shelf:changed', { id: project.id, rev: last._meta.rev });
+          if (missed.length) send('shelf:notice', { message: `「${mod.title}」 원본 파일 ${missed.length}개는 NAS 에 올리지 못했어요. 책은 그대로 쓸 수 있어요.` });
+          fs.rm(copies, { recursive: true, force: true }, () => {});
+        })();
+      } catch (e) { out.push({ ok: false, file: g.name || path.basename(src), error: e.message }); }
     }
   } finally {
     fs.rm(work, { recursive: true, force: true }, () => {});

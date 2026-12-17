@@ -184,11 +184,12 @@ const MAX_TOTAL = 800 * 1024 * 1024;
  * zip 을 dest 에 풀고 [{ rel, abs, size }] 를 돌려준다. zip 안 zip 도 한 번 더 푼다.
  * 경로가 dest 밖으로 나가는 항목(../), 너무 큰 항목은 건너뛴다.
  */
-async function unzipTo(zipFile, dest, { depth = 0, prefix = '' } = {}) {
+const MAX_ZIP = 1900 * 1024 * 1024; // zip 은 통째로 읽어 푼다 (Node 가 한 번에 읽을 수 있는 2GB 안쪽)
+async function unzipTo(zipFile, dest, { depth = 0, prefix = '', budget = { total: 0 } } = {}) {
   const JSZip = require('jszip');
+  if (fs.statSync(zipFile).size > MAX_ZIP) throw new Error('zip 이 너무 커서(2GB 가까이) 바로 풀 수 없어요. zip 을 먼저 풀어 그 폴더를 넣어 주세요.');
   const zip = await JSZip.loadAsync(fs.readFileSync(zipFile));
   const out = [];
-  let total = 0;
   for (const entry of Object.values(zip.files)) {
     if (entry.dir) continue;
     const rel = norm(entry.name).replace(/\\/g, '/').replace(/^\/+/, '');
@@ -200,12 +201,13 @@ async function unzipTo(zipFile, dest, { depth = 0, prefix = '' } = {}) {
     const abs = path.resolve(dest, prefix, rel);
     if (!abs.startsWith(path.resolve(dest) + path.sep)) continue;
     const data = await entry.async('nodebuffer');
-    total += data.length;
-    if (total > MAX_TOTAL) throw new Error('zip 이 너무 커요 (책에 쓸 파일만 800MB 넘음).');
+    if (data.length > MAX_ENTRY) { out.push({ rel: full, abs: '', size: data.length }); continue; }
+    budget.total += data.length;
+    if (budget.total > MAX_TOTAL) throw new Error('zip 이 너무 커요 (책에 쓸 파일만 800MB 넘음). zip 을 먼저 풀어 필요한 폴더만 넣어 주세요.');
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     fs.writeFileSync(abs, data);
     if (ext === '.zip') {
-      if (depth < 1) out.push(...await unzipTo(abs, dest, { depth: depth + 1, prefix: `${prefix}${rel.replace(/\.zip$/i, '')}/` }));
+      if (depth < 1) out.push(...await unzipTo(abs, dest, { depth: depth + 1, prefix: `${prefix}${rel.replace(/\.zip$/i, '')}/`, budget }));
       continue;
     }
     out.push({ rel: full, abs, size: data.length });
@@ -282,7 +284,7 @@ async function readModule(mod) {
       const d = l.docs[role];
       if (!d) continue;
       try {
-        const r = await parseFile(d.abs, { blankTabs: true });
+        const r = await parseFile(d.abs, { blankTabs: role === 'student' ? 'all' : 'loose' });
         if (r.scanned || !r.blocks.length) { failed.push(`${d.name}: 글자를 찾지 못함`); continue; }
         images += r.images || 0;
         const blocks = role === 'lesson' ? labelLessonFront(r.blocks) : r.blocks;
@@ -291,6 +293,25 @@ async function readModule(mod) {
     }
   }
   return { sections: mergeSections(parts), images, failed };
+}
+
+/**
+ * 번역을 마친 책이 서버 한도(약 1.8MB)를 넘지 않도록, 원문 크기로 번역 뒤 크기를 어림해 넘칠 것 같으면
+ * 덜 필요한 문서부터 뺀다: 부모님 편지 → 소그룹 인도 가이드(질문은 교사용 대본 끝에도 있다). 뺀 쓰임을 돌려준다.
+ * 어림: 영어 원문 JSON 한 바이트에 한국어 번역·상태·두 판이 붙어 약 2.6배
+ */
+const BOOK_BUDGET = 1_400_000;
+function fitBook(sections, budget = BOOK_BUDGET) {
+  const dropped = [];
+  const est = (list) => Buffer.byteLength(JSON.stringify(list)) * 2.6;
+  let list = sections;
+  for (const role of ['parent', 'leader']) {
+    if (est(list) <= budget) break;
+    if (!list.some(s => s.role === role)) continue;
+    list = list.filter(s => s.role !== role);
+    dropped.push(role);
+  }
+  return { sections: list, dropped, tooBig: est(list) > budget };
 }
 
 /** 책 전체 지시 (번역과 두 판 엮기에 함께 간다 — 편집 화면 「책 전체 지시」 칸에서 고칠 수 있다) */
@@ -317,11 +338,12 @@ function instructionFor(mod) {
 function alignUnits(project, ed) {
   const lessons = project && project.module && Array.isArray(project.module.lessons) ? project.module.lessons : null;
   if (!lessons || !ed || !Array.isArray(ed.units) || ed.units.length !== lessons.length) return false;
+  let hit = false;
   ed.units.forEach((u, i) => {
     const ids = (project.sections || []).filter(s => s.lesson === lessons[i].no).flatMap(s => (s.blocks || []).map(b => b.id));
-    if (ids.length) u.plan.block_ids = ids;
+    if (ids.length) { u.plan.block_ids = ids; hit = true; }
   });
-  return true;
+  return hit;
 }
 
 /** 화면·작업 기록에 보일 한 줄 요약 */
@@ -343,5 +365,5 @@ function moduleInfo(mod, source) {
 
 module.exports = {
   ROLES, ROLE_LABEL, classify, cleanTitle, analyzeModule, groupModules, walkDir, unzipTo, scanSource,
-  labelLessonFront, mergeSections, readModule, alignUnits, instructionFor, summary, moduleInfo, junk,
+  labelLessonFront, mergeSections, readModule, alignUnits, fitBook, instructionFor, summary, moduleInfo, junk,
 };

@@ -145,3 +145,66 @@ test('zip 을 풀 때 덤 파일·밖으로 나가는 경로는 버리고, PPT �
   const mod = MP.analyzeModule(groups[0].files, groups[0].name);
   assert.deepStrictEqual(mod.lessons.map(l => l.no), [1, 2]);
 });
+
+// ── 2인 검토 뒤 더한 시험 ─────────────────────────────────
+const { parseFile, markTabBlanks } = require('../src/lib/parse');
+
+test('탭 빈칸: 학생 노트는 낱말 사이 탭 모두, 다른 문서는 이어진 탭·문장부호 앞 탭만', () => {
+  assert.strictEqual(markTabBlanks('<p>had \t. (John 4)</p>', 'all'), '<p>had ______ . (John 4)</p>');
+  assert.strictEqual(markTabBlanks('<p>Your\tShould</p>', 'all'), '<p>Your ______ Should</p>');
+  assert.strictEqual(markTabBlanks('<p>I was \t\t\t and \t\t\t. </p>', 'loose'), '<p>I was ______ and ______ . </p>');
+  assert.strictEqual(markTabBlanks('<p>Opening Game\t(5 minutes)</p>', 'loose'), '<p>Opening Game (5 minutes)</p>');
+  assert.strictEqual(markTabBlanks('<p>\tWhat would you do?</p>', 'all'), '<p>\tWhat would you do?</p>', '줄 처음 탭은 빈칸이 아니다');
+});
+
+/** 본부 서식을 쓴 작은 Word 파일 */
+async function makeDocx(file, paras) {
+  const JSZip = require('jszip');
+  const z = new JSZip();
+  z.file('[Content_Types].xml', '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>');
+  z.file('_rels/.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  z.file('word/_rels/document.xml.rels', '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const styles = [['LessonTitle', 'Lesson Title'], ['Centerboxincolor', 'Center box in color'], ['TeachersNote', "Teacher's Note"]];
+  z.file('word/styles.xml', `<?xml version="1.0"?><w:styles ${W}>${styles.map(([id, n]) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${n.replace("'", '&apos;')}"/></w:style>`).join('')}</w:styles>`);
+  const run = (t) => t.split('\t').map(x => `<w:r><w:t xml:space="preserve">${x}</w:t></w:r>`).join('<w:r><w:tab/></w:r>');
+  z.file('word/document.xml', `<?xml version="1.0"?><w:document ${W}><w:body>${paras.map(([st, t]) => `<w:p>${st ? `<w:pPr><w:pStyle w:val="${st}"/></w:pPr>` : ''}${run(t)}</w:p>`).join('')}</w:body></w:document>`);
+  fs.writeFileSync(file, await z.generateAsync({ type: 'nodebuffer' }));
+}
+
+test('본부 서식: Lesson Title → 문서 제목, Center box → 장 제목, Teacher\'s Note → 인도자 노트, 학생 노트 탭 → 빈칸', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'moddocx-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const l = path.join(dir, 'L', '3EN5555-01L - Run-Lesson.docx');
+  const sn = path.join(dir, 'L', '3EN5555-01SN - Run-Student Notes.docx');
+  fs.mkdirSync(path.dirname(l));
+  await makeDocx(l, [['LessonTitle', 'Run Well'], ['', 'Christian Basics'], ['', 'Students will learn.'], ['', 'Keep going.'], ['', 'Hebrews 12:1'], ['Centerboxincolor', 'HOOK'], ['TeachersNote', 'Teacher’s Note: Keep the energy high.'], ['', 'Opening Game\t(5 minutes)']]);
+  await makeDocx(sn, [['', 'Run Well'], ['', 'We run with\t.']]);
+  const lesson = await parseFile(l, { blankTabs: 'loose' });
+  assert.deepStrictEqual(lesson.blocks.map(b => b.tag), ['title', 'p', 'p', 'p', 'p', 'h2', 'note', 'p']);
+  assert.strictEqual(lesson.blocks[7].text, 'Opening Game (5 minutes)');
+  const mod = MP.analyzeModule([l, sn].map(f => ({ rel: path.relative(dir, f), abs: f, size: 1 })), 'Run');
+  const { sections } = await MP.readModule(mod);
+  assert.deepStrictEqual(sections.map(s => s.title), ['1과 · 교사용 대본 · Run', '1과 · 교사용 대본 · HOOK', '1과 · 학생 노트 · Run']);
+  assert.match(sections[0].blocks[3].src, /^\*\*Key Verse:\*\* Hebrews 12:1/);
+  assert.strictEqual(sections[1].blocks[1].type, 'note');
+  assert.strictEqual(sections[2].blocks[1].src, 'We run with ______.');
+});
+
+test('책이 서버 한도를 넘을 것 같으면 부모님 편지 → 인도 가이드 차례로 뺀다', () => {
+  const sec = (role, n) => ({ id: role, role, lesson: 1, blocks: [{ id: `${role}-b1`, src: 'x'.repeat(n) }] });
+  const all = [sec('lesson', 1000), sec('leader', 1000), sec('student', 500), sec('parent', 1000)];
+  assert.deepStrictEqual(MP.fitBook(all, 1e9).dropped, []);
+  const size = (list) => Buffer.byteLength(JSON.stringify(list)) * 2.6;
+  const r = MP.fitBook(all, size(all.filter(s => s.role !== 'parent')) + 1);
+  assert.deepStrictEqual(r.dropped, ['parent']);
+  const r2 = MP.fitBook(all, 10);
+  assert.deepStrictEqual(r2.dropped, ['parent', 'leader']);
+  assert.strictEqual(r2.tooBig, true);
+});
+
+test('과 표시가 없는 책은 두 판 나누기를 그대로 둔다', () => {
+  const ed = { units: [{ plan: { block_ids: ['a'] } }] };
+  assert.strictEqual(MP.alignUnits({ sections: [{ id: 's1', blocks: [{ id: 's1-b1' }] }], module: { lessons: [{ no: 1 }] } }, ed), false);
+  assert.deepStrictEqual(ed.units[0].plan.block_ids, ['a']);
+});

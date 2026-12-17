@@ -59,7 +59,10 @@ function htmlToBlocks(html) {
 }
 
 /**
- * blankTabs: 본부 모듈 학생 노트처럼 밑줄 친 탭으로 빈칸을 그린 문서 — 탭을 ______ 로 남긴다 (모듈 넣기에서만).
+ * blankTabs: 본부 모듈처럼 밑줄 친 탭으로 빈칸을 그린 문서 — 빈칸 탭을 ______ 로 남긴다 (모듈 넣기에서만).
+ *   'all'   학생 노트: 낱말 사이 탭은 모두 빈칸 (「had\t.」, 「Your\tShould」)
+ *   'loose' 그 밖의 문서: 탭 둘 넘게 이어지거나(「I was\t\t\t and」) 탭 뒤가 문장부호일 때만 — 들여쓰기·「Game\t(5분)」 같은 맞춤 탭은 띄어쓰기로
+ *   줄 처음·끝 탭은 어느 쪽이든 빈칸으로 보지 않는다
  * Word of Life 본부 서식(Lesson Title, Center box in color, Teacher's Note)도 제목·인도자 노트로 알아본다.
  */
 async function parseDocx(file, { blankTabs = false } = {}) {
@@ -75,8 +78,15 @@ async function parseDocx(file, { blankTabs = false } = {}) {
       "p[style-name='Teacher\\'s Note'] => p.tnote:fresh",
     ],
   });
-  const html = blankTabs ? res.value.replace(/[ ]*\t+[ ]*/g, ' ______ ') : res.value;
-  return htmlToBlocks(html);
+  return htmlToBlocks(blankTabs ? markTabBlanks(res.value, blankTabs) : res.value);
+}
+/** 위 blankTabs 규칙대로 HTML 안 탭을 ______ 로 (태그 경계를 넘는 탭은 그대로 두어 띄어쓰기가 된다) */
+function markTabBlanks(html, mode) {
+  return html.replace(/([^\s>])([ ]*)(\t+)([ ]*)(?=[^\s<])/g, (all, before, _a, tabs, _b, offset, str) => {
+    const next = str[offset + all.length];
+    const blank = mode === 'all' || tabs.length >= 2 || /[.,;:!?)”"]/.test(next);
+    return blank ? `${before} ______ ` : `${before} `;
+  });
 }
 
 function parseText(raw) {
@@ -278,4 +288,4 @@ async function parseFile(file, opts = {}) {
   throw new Error('Word(.docx), PDF, 텍스트(.txt, .md) 파일만 올릴 수 있어요.');
 }
 
-module.exports = { parseFile, parseText, htmlToBlocks, pdfLines, pdfBlocks, cleanPdfText };
+module.exports = { parseFile, parseText, htmlToBlocks, markTabBlanks, pdfLines, pdfBlocks, cleanPdfText };
