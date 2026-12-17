@@ -1081,11 +1081,18 @@ ipcMain.handle('translate:start', async (_e, id) => {
       project = await shelf.update(id, (p) => { p.stage = 'translating'; });
       todo = batches(project);
       send('translate:progress', { id, state: 'running', done, batches: todo.length, stats: stats(project) });
-      // 묶음 몇 개를 함께 보낸다 (앞 묶음 번역이 아직이면 그 문단은 흐름 참고에서 빠질 뿐, 장마다 묶음이 나뉘어 있다)
-      await runPool(todo, PARALLEL, async (batch, bi) => {
+      // 장(section) 몇 개를 함께 번역한다. 한 장 안의 묶음은 차례대로 보내 앞 묶음 번역을 흐름 참고(previous)로 넘긴다
+      // (묶음을 아무렇게나 함께 보내면 바로 앞 묶음이 아직 번역 중이라 흐름 참고가 늘 비어 버린다)
+      const lanes = [];
+      for (const batch of todo) {
+        const lane = lanes[lanes.length - 1];
+        if (lane && lane[0].sectionId === batch.sectionId) lane.push(batch); else lanes.push([batch]);
+      }
+      await runPool(lanes, PARALLEL, async (lane) => { for (const batch of lane) {
+        if (ctl.signal.aborted) return;
         const segs = batch.blocks.map(b => ({ id: b.id, type: b.type, text: b.src }));
         // 문서 제목도 첫 묶음에 함께 번역해 책 제목 기본값으로 쓴다
-        if (!project.titleKo && bi === 0) segs.push({ id: '__title', type: 'heading', text: project.title });
+        if (!project.titleKo && batch === todo[0]) segs.push({ id: '__title', type: 'heading', text: project.title });
         let r;
         try {
           r = await api.translateBatch({ docTitle: project.title, previous: previousContext(project, segs[0].id), segments: segs, instruction: project.instruction || '' }, {
@@ -1094,12 +1101,13 @@ ipcMain.handle('translate:start', async (_e, id) => {
           });
         } catch (e) {
           if (e.status === -1) return;
+          // 로그인이 풀렸으면 함께 가던 요청도 바로 멈춰 곧장 알린다
+          if (e.status === 401) { ctl.abort(); throw e; }
           project = await shelf.update(id, (p) => {
             for (const b of batch.blocks) { const t = findBlock(p, b.id); if (t && t.status === 'pending') t.status = 'failed'; }
             p.log.push({ at: new Date().toISOString(), text: `번역 실패: ${e.message}` });
           });
-          if (e.status === 401) throw e;
-          return;
+          continue;
         }
         // 그사이 화면이나 다른 분이 고친 내용을 덮어쓰지 않도록 지금 판에 합친다 (빈 문단만 채운다)
         project = await shelf.update(id, (p) => {
@@ -1112,7 +1120,7 @@ ipcMain.handle('translate:start', async (_e, id) => {
         });
         done++;
         send('translate:progress', { id, state: 'running', done, batches: todo.length, stats: stats(project) });
-      }, { stop: () => ctl.signal.aborted });
+      } }, { stop: () => ctl.signal.aborted });
       project = await shelf.update(id, (p) => {
         const st = stats(p);
         p.stage = st.translated === st.total ? 'reviewing' : 'organized';
@@ -1165,7 +1173,7 @@ ipcMain.handle('revise:all', async (_e, { id, instruction }) => {
           r = await api.translateBatch({ docTitle: project.title, segments: segs, instruction: text }, { signal: ctl.signal, onWait: (ms, why) => ev('waiting', { waitMs: ms, message: why }) });
         } catch (e) {
           if (e.status === -1) return;
-          if (e.status === 401) throw e;
+          if (e.status === 401) { ctl.abort(); throw e; }
           project = await shelf.update(id, (p) => { p.log.push({ at: new Date().toISOString(), text: `전체 다듬기 일부 실패: ${e.message}` }); });
           return;
         }
@@ -1447,7 +1455,7 @@ async function startEditions(id, { kinds = E.KINDS, replan = false, units = null
           } catch (e) {
             mark(kind, index, false);
             if (e.status === -1) return;
-            if (e.status === 401) { fatal = fatal || e; return; }
+            if (e.status === 401) { fatal = fatal || e; ctl.abort(); return; }
             failed.push(`${E.unitName(kind, index, cur.units[index])}: ${e.message}`);
             project = await shelf.update(id, (p) => { if (!E.failUnit(p, kind, plannedAt, index, e.message)) return false; });
             ev('running', { kind });
@@ -1474,7 +1482,7 @@ async function startEditions(id, { kinds = E.KINDS, replan = false, units = null
       // 먼저 강의안이 아닌 판들을 함께, 그다음 강의안
       for (const group of [kinds.filter(k => k !== 'lecture'), kinds.filter(k => k === 'lecture')]) {
         if (stop() || !group.length) continue;
-        await Promise.all(group.map(k => buildKind(k).catch((e) => { fatal = fatal || e; })));
+        await Promise.all(group.map(k => buildKind(k).catch((e) => { fatal = fatal || e; ctl.abort(); })));
         if (fatal) throw fatal;
       }
       if (fatal) throw fatal;

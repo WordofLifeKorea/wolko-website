@@ -55,11 +55,26 @@ test('createLimiter: 여러 곳에서 불러도 모두 합쳐 limit 개까지만
   assert.deepStrictEqual(out.map(o => o.status === 'fulfilled' ? o.value : `!${o.reason.message}`), ['a', 'b', '!c', 'd', 'e']);
 });
 
+test('createLimiter: 곧바로 끝나는 일(마이크로태스크)만 몰려도 limit 를 넘지 않는다', async () => {
+  const gate = createLimiter(3);
+  let now = 0, most = 0;
+  const jobs = [];
+  for (let i = 0; i < 12; i++) jobs.push(gate(async () => { now++; most = Math.max(most, now); await null; now--; }));
+  // 앞 일이 끝나는 사이에 새로 부르는 쪽도 섞는다
+  for (let i = 0; i < 6; i++) { await null; jobs.push(gate(async () => { now++; most = Math.max(most, now); await null; now--; })); }
+  await Promise.all(jobs);
+  assert.strictEqual(most, 3);
+});
+
 test('번역·다듬기·엮기는 Claude 요청을 함께 보낸다 (main.js)', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
   assert.match(src, /const PARALLEL = 3;/);
-  // 번역·전체 다듬기·엮기 세션·과
-  assert.strictEqual((src.match(/await runPool\(todo, PARALLEL,/g) || []).length, 3);
+  // 전체 다듬기·엮기 세션·과는 묶음을 함께
+  assert.strictEqual((src.match(/await runPool\(todo, PARALLEL,/g) || []).length, 2);
+  // 번역은 장을 함께, 한 장 안의 묶음은 차례대로 (흐름 참고가 비지 않게)
+  assert.match(src, /await runPool\(lanes, PARALLEL, async \(lane\) => \{ for \(const batch of lane\)/);
+  // 로그인이 풀리면 함께 가던 요청도 멈춘다
+  assert.ok((src.match(/ctl\.abort\(\)/g) || []).length >= 4);
   const se = src.slice(src.indexOf('async function startEditions'), src.indexOf("ipcMain.handle('edition:build'"));
   // 판이 여럿이어도 요청은 문지기 하나로 모두 합쳐 PARALLEL 개까지
   assert.match(se, /const gate = createLimiter\(PARALLEL\)/);

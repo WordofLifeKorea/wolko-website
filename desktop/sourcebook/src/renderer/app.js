@@ -2148,7 +2148,11 @@ function renderEdition({ preview = true } = {}) {
   // 공과판을 그사이 다시 나눴으면 4주 강의안 묶음이 예전 것 — 말없이 지우지 않고 알린다
   const stale = kind === 'lecture' && ed && lessonEd && ed.fromPlannedAt && ed.fromPlannedAt !== lessonEd.plannedAt;
   if (stale) text += ' · 교회 공과판을 다시 나눠서 이 묶음은 예전 과 차례예요. 「다시 묶고 엮기」로 새로 묶을 수 있어요.';
-  if (mine && edRunKind(run, kind) && ed) text += run.state === 'waiting' ? ` · 잠시 기다리는 중 (${Math.round((run.waitMs || 0) / 1000)}초)` : run.state === 'planning' ? ' · 다시 나누는 중' : ' · 엮는 중';
+  if (mine && edRunKind(run, kind) && ed) {
+    // 여러 판을 함께 엮어 마지막 소식(run.state)은 다른 판 것일 수 있다 — 이 판이 나누는 중인지는 active 로, 기다림은 이 판 소식일 때만
+    const planning = Array.isArray(run.active) ? run.active.some(a => a.kind === kind && a.index === -1) : run.state === 'planning';
+    text += planning ? ' · 다시 나누는 중' : run.state === 'waiting' && run.kind === kind ? ` · 잠시 기다리는 중 (${Math.round((run.waitMs || 0) / 1000)}초)` : ' · 엮는 중';
+  }
   if (remote && remote.kind === 'edition') text += ` · ${runText(remote)}`;
   $('#edStatus').textContent = text;
   $('#edStatus').classList.toggle('warn', !!pr.failed || !!stale);

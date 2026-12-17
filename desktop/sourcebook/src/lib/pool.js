@@ -26,10 +26,11 @@ function createLimiter(limit) {
   const max = Math.max(1, Number(limit) || 1);
   let active = 0;
   const waiting = [];
-  const release = () => { active--; const next = waiting.shift(); if (next) next(); };
+  // 자리를 비우면 기다리던 쪽에 그 자리를 바로 넘긴다 (세었다 다시 세는 사이에 다른 쪽이 끼어들어 limit 를 넘지 않게)
+  const release = () => { const next = waiting.shift(); if (next) next(); else active--; };
   return async function gate(fn) {
     if (active >= max) await new Promise(resolve => waiting.push(resolve));
-    active++;
+    else active++;
     try { return await fn(); } finally { release(); }
   };
 }
