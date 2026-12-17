@@ -9,7 +9,8 @@
  * Body (한 곳 고치기): { kind, step: 'revise', docTitle?, part: { where, audience?, text }, note, blocks?: [근거 문단] }
  * 응답 (한 곳 고치기): { text, explanation, model }
  *
- * 번역본 한 권을 코어 트레이닝판(강사용 지침서·참가자 노트)과 교회 공과판(교사용·학생용·초대 카드)으로 다시 엮는다.
+ * 번역본 한 권을 코어 트레이닝판(강사용 지침서·참가자 노트)과 교회 공과판(교사용·초등용·중고등용·초대 카드),
+ * 4주 강의안(공과 세 과를 한 시간 강의로, 나누기는 앱이 한다)으로 다시 엮는다.
  * 지침·스키마는 functions/lib/sourcebookEditions.js, Claude 호출은 sourcebookClaude.js (키는 서버에만)
  */
 import { portalSession } from '../../lib/hubAccounts.js';

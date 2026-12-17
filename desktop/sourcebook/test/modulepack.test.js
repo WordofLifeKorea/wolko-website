@@ -55,7 +55,9 @@ test('Accelerate 묶음 → 4과, 과마다 Word 문서 넷, 표지 그림은 �
   assert.ok(!mod.art.some(a => a.rel.includes('__MACOSX')));
   assert.ok(mod.skipped.some(s => s.role === 'slides') && mod.skipped.some(s => s.role === 'overview'));
   assert.match(MP.summary(mod), /^Accelerate · 4과 · 문서 16개/);
-  assert.match(MP.instructionFor(mod), /4과로 두고, 12과 기본보다 이 지시가 먼저/);
+  assert.match(MP.instructionFor(mod), /원문 4과를 공과 12과\(12주\)로 만든다/);
+  assert.match(MP.instructionFor(mod), /- 공과 1~3과: 원문 1과 「[^」]+」 \(여는 이야기·본론 첫 대목/);
+  assert.match(MP.instructionFor(mod), /- 공과 10~12과: 원문 4과/);
   assert.ok(MP.instructionFor(mod).length < 2000, '책 전체 지시 칸 한도 안');
 });
 
@@ -211,4 +213,68 @@ test('과 표시가 없는 책은 두 판 나누기를 그대로 둔다', () => 
   const ed = { units: [{ plan: { block_ids: ['a'] } }] };
   assert.strictEqual(MP.alignUnits({ sections: [{ id: 's1', blocks: [{ id: 's1-b1' }] }], module: { lessons: [{ no: 1 }] } }, ed), false);
   assert.deepStrictEqual(ed.units[0].plan.block_ids, ['a']);
+});
+
+test('어떤 모듈이든 12과: 원문 과가 적으면 나누고, 많으면 묶는다', () => {
+  const shape = (n) => MP.lessonMap(n).map(m => `${m.chapters.join('+')}:${m.part}/${m.parts}`);
+  assert.deepStrictEqual(shape(4), ['0:1/3', '0:2/3', '0:3/3', '1:1/3', '1:2/3', '1:3/3', '2:1/3', '2:2/3', '2:3/3', '3:1/3', '3:2/3', '3:3/3']);
+  assert.deepStrictEqual(shape(12), Array.from({ length: 12 }, (_, i) => `${i}:1/1`));
+  assert.deepStrictEqual(shape(24).slice(0, 2), ['0+1:1/1', '2+3:1/1']);
+  for (const n of [1, 2, 3, 5, 6, 7, 11, 13, 30]) {
+    const m = MP.lessonMap(n);
+    assert.strictEqual(m.length, 12, `${n}과 → 12과`);
+    const covered = [...new Set(m.flatMap(x => x.chapters))];
+    assert.deepStrictEqual(covered, Array.from({ length: n }, (_, i) => i), `${n}과 모두 한 번씩, 차례대로`);
+  }
+  const lessons = [{ no: 1, title: 'Your Story' }, { no: 2, title: 'Gospel Conversations' }];
+  assert.match(MP.partHint(MP.lessonMap(4)[1], lessons), /원문 1과 「Your Story」을 3과로 나눈 2번째 과: 본론의 나머지 대목/);
+  assert.match(MP.partHint({ chapters: [0, 1], part: 1, parts: 1 }, lessons), /원문 1~2과\(「Your Story」, 「Gospel Conversations」\)를 한 과로 묶는다/);
+  // 원문 과가 아주 많아도 책 전체 지시 한도 안
+  const big = { title: 'Big', lessons: Array.from({ length: 40 }, (_, i) => ({ no: i + 1, title: `A very long lesson title number ${i + 1}`, docs: { lesson: 'x' } })) };
+  assert.ok(MP.instructionFor(big).length < 1500);
+});
+
+test('모듈 책의 공과 나누기를 12과로 맞추고, 트레이닝판은 원문 과마다', () => {
+  const sections = [1, 2, 3, 4].flatMap(no => [1, 2].map(k => ({ id: `s${no}${k}`, lesson: no, blocks: [{ id: `s${no}${k}-b1` }, { id: `s${no}${k}-b2` }] })));
+  const module = { title: 'Accelerate', lessons: ['Your Story', 'Gospel Conversations', 'Life-Change', 'Accountability'].map((t, i) => ({ no: i + 1, title: t, docs: { lesson: 'a' } })) };
+  const project = { sections, module };
+  const unit = (t) => ({ plan: { title: t, block_ids: ['x'] }, body: null, status: 'planned' });
+  // 나누기가 12과로 나눴으면 제목 등은 두고 근거 문단과 다룰 부분만
+  const twelve = { units: Array.from({ length: 12 }, (_, i) => unit(`과 ${i + 1}`)), notes: [] };
+  assert.strictEqual(MP.shapeUnits(project, 'lesson', twelve), 'aligned');
+  assert.strictEqual(twelve.units[4].plan.title, '과 5');
+  assert.deepStrictEqual(twelve.units[4].plan.block_ids, ['s21-b1', 's21-b2', 's22-b1', 's22-b2']);
+  assert.match(twelve.units[4].plan.source_part, /원문 2과 「Gospel Conversations」을 3과로 나눈 2번째 과/);
+  // 4과로 나눴으면(예전 지시) 원문에 맞춰 12과로 다시 짠다
+  const four = { units: [1, 2, 3, 4].map(i => unit(`${i}`)), notes: ['원래 메모'] };
+  assert.strictEqual(MP.shapeUnits(project, 'lesson', four), 'rebuilt');
+  assert.strictEqual(four.units.length, 12);
+  assert.deepStrictEqual(four.units.map(u => u.plan.title).slice(0, 4), ['Your Story (1/3)', 'Your Story (2/3)', 'Your Story (3/3)', 'Gospel Conversations (1/3)']);
+  assert.ok(four.units.every(u => u.status === 'planned' && u.body === null && u.plan.block_ids.length === 4));
+  assert.match(four.notes[1], /4과로 나눠서, 원문 4과에 맞춰 12과로/);
+  // 트레이닝판: 세션 수가 원문 과 수와 같을 때만 과마다 맞춤
+  const tr = { units: [1, 2, 3, 4].map(i => unit(`${i}`)) };
+  assert.strictEqual(MP.shapeUnits(project, 'training', tr), 'aligned');
+  assert.deepStrictEqual(tr.units[3].plan.block_ids, ['s41-b1', 's41-b2', 's42-b1', 's42-b2']);
+  assert.strictEqual(MP.shapeUnits(project, 'training', twelve), '');
+  assert.strictEqual(MP.shapeUnits({ sections }, 'lesson', four), '', '모듈 책이 아니면 그대로');
+  assert.strictEqual(MP.shapeUnits(project, 'lecture', four), '');
+});
+
+test('0.2.10 모듈 책의 지시를 12과 지시로 바꾸고, 사람이 더한 줄은 남긴다', () => {
+  const module = { title: 'Accelerate', lessons: [1, 2, 3, 4].map(no => ({ no, title: `L${no}`, docs: { lesson: 'a', leader: 'b' } })) };
+  const old = [
+    '이 책은 Word of Life 본부 모듈 「Accelerate」(4과)를 통째로 옮긴 것이다. 원문의 과 하나가 공과·트레이닝의 한 과(세션)다. 과 수와 차례는 원문대로 4과로 두고, 12과 기본보다 이 지시가 먼저다.',
+    '원문은 과마다 교사용 대본, 소그룹 인도 가이드이(가) 있고, 장 이름 앞의 「n과 · 쓰임」으로 어느 과·어느 문서인지 알 수 있다.',
+    '교사용 대본이 그 과의 중심이다.',
+    '편집자가 더한 줄: 존댓말을 부드럽게.',
+  ].join('\n');
+  const next = MP.upgradeInstruction({ module, instruction: old });
+  assert.match(next, /원문 4과를 공과 12과\(12주\)로/);
+  assert.doesNotMatch(next, /12과 기본보다 이 지시가 먼저/);
+  assert.match(next, /편집자가 더한 줄: 존댓말을 부드럽게\./);
+  assert.strictEqual((next.match(/원문은 과마다/g) || []).length, 1);
+  assert.ok(next.length <= 2000);
+  assert.strictEqual(MP.upgradeInstruction({ module, instruction: next }), null, '이미 바꿨으면 그대로');
+  assert.strictEqual(MP.upgradeInstruction({ instruction: old }), null, '모듈 책이 아니면 그대로');
 });

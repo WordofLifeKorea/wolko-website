@@ -31,7 +31,7 @@ const state = { projects: [], current: null, auth: { loggedIn: false }, progress
 let pendingTranslate = []; // 로그인 뒤 바로 번역할 작업들
 const memo = { blockId: null, busy: new Set() };
 // 두 판 화면: 고른 책(판마다), 고르고 있는 글, Claude 가 고친 안, 엮기 진행
-const edv = { book: { training: 'leader', lesson: 'teacher' }, sel: null, proposal: null, scrollY: 0, progress: {}, asking: false };
+const edv = { book: { training: 'leader', lesson: 'teacher', lecture: 'leader' }, sel: null, proposal: null, scrollY: 0, progress: {}, asking: false };
 
 function toast(msg, ms = 3200) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
@@ -51,7 +51,7 @@ const THEME_ACC = { wave: '#004f68', dawn: '#7a2632', field: '#3f5a3a', ink: '#c
 const isBusy = (id) => { const r = state.progress[id]; return !!(r && (r.state === 'running' || r.state === 'waiting')); };
 /** 다른 컴퓨터(팀원)에서 번역·다듬기 중이면 그 정보 */
 const remoteRun = (run) => (run && run.device && run.device !== state.device ? run : null);
-const RUN_VERB = { revise: '다듬는', edition: '두 판으로 엮는' };
+const RUN_VERB = { revise: '다듬는', edition: '판으로 엮는' };
 const runText = (run) => `${run.name || '다른 분'} 님이 ${RUN_VERB[run.kind] || '번역하는'} 중`;
 /** 두 판 엮기는 번역이 끝난 책에서 돌므로 표지를 잠그지 않는다 */
 const locksBook = (run) => !!run && run.kind !== 'edition';
@@ -91,7 +91,7 @@ async function refreshList() {
     // 번역이 100% 끝날 때까지 표지를 회색으로 잠가 둔다 (진행률은 보여 주지 않는다)
     const locked = busy || (p.total > 0 && p.translated < p.total);
     const kind = remote ? remote.kind : ((state.progress[p.id] || {}).kind || (p.run && p.run.kind));
-    const stage = p.stage === 'finished' ? '완성본' : remote ? runText(remote) : binding ? '두 판으로 엮는 중' : busy ? (kind === 'revise' ? '다듬는 중' : '번역 중') : locked ? '번역 멈춤' : (STAGES[stageIndex(p.stage)] || STAGES[0])[1];
+    const stage = p.stage === 'finished' ? '완성본' : remote ? runText(remote) : binding ? '판으로 엮는 중' : busy ? (kind === 'revise' ? '다듬는 중' : '번역 중') : locked ? '번역 멈춤' : (STAGES[stageIndex(p.stage)] || STAGES[0])[1];
     const foot = `<span class="cv-foot">${esc(stage)}</span>`;
     const title = p.bookTitle || p.title;
     const seen = others(p.viewers);
@@ -209,7 +209,7 @@ function renderModuleFiles() {
 function koreanNote(project) {
   if (!project || project.sourceLang !== 'ko') return '';
   const left = (project.sections || []).reduce((n, s) => n + s.blocks.filter(b => b.status === 'pending').length, 0);
-  return left ? `한국어 문단은 그대로 두고 영어 문단 ${left}개만 번역해요.` : '한국어 문서라 번역하지 않고 그대로 옮겼어요. 이어서 두 판으로 엮어요.';
+  return left ? `한국어 문단은 그대로 두고 영어 문단 ${left}개만 번역해요.` : '한국어 문서라 번역하지 않고 그대로 옮겼어요. 이어서 판으로 엮어요.';
 }
 $('#modClose').addEventListener('click', () => { $('#moduleDlg').close(); });
 $('#moduleDlg').addEventListener('close', () => { mods.open = null; });
@@ -349,7 +349,7 @@ function renderFvFiles() {
   if (!p) { $('#fvFilesNote').textContent = fv.note || '불러오는 중이에요…'; return; }
   const f = p.finished || { items: [] };
   $('#fvTitle').textContent = p.titleKo || p.title;
-  $('#fvWhere').textContent = `NAS · Translations / ${f.ref || ''}${fv.ms ? ' · 원고 source' : ''}${edited(p) ? ' · 앱에서 고친 원고' : ''}`;
+  $('#fvWhere').textContent = f.local ? '이 컴퓨터에서 그대로 넣은 PDF (NAS 책장 파일)' : `NAS · Translations / ${f.ref || ''}${fv.ms ? ' · 원고 source' : ''}${edited(p) ? ' · 앱에서 고친 원고' : ''}`;
   $('#fvFilesNote').textContent = [fv.note, fv.ms ? '처음 짜 둔 PDF 예요. 「보기」로 앱에서 고친 책자와 견줘 볼 수 있어요.' : '']
     .filter(Boolean).join(' ');
   $('#fvReset').hidden = !(fv.ms && edited(p));
@@ -1718,12 +1718,14 @@ function renderNotes() {
 async function doImport(file, { modules = false } = {}) {
   const results = modules ? await sb.projects.importModules() : await sb.projects.import(file);
   const ok = results.filter(r => r.ok);
-  for (const r of results) if (!r.ok) toast(`${r.file}: ${r.error}`, 6000);
+  for (const r of results) if (!r.ok && !r.canceled) toast(`${r.file}: ${r.error}`, 6000);
+  // 그대로 넣은 PDF 는 완성본 — 번역하지 않는다
+  for (const r of ok) if (r.finished) toast(`「${r.project.titleKo || r.project.title}」을(를) 완성본으로 책장에 넣었어요.`, 6000);
   // 모듈로 만든 책은 무엇을 찾았는지 알려 준다 (과 수·문서·그림)
-  for (const r of ok) if (r.note) toast(`모듈 책을 만들었어요 · ${r.note}${r.failed && r.failed.length ? ` · 읽지 못한 문서 ${r.failed.length}개` : ''}. 번역이 끝나면 두 판(세 권)으로 엮어요.`, 9000);
+  for (const r of ok) if (r.note) toast(`모듈 책을 만들었어요 · ${r.note}${r.failed && r.failed.length ? ` · 읽지 못한 문서 ${r.failed.length}개` : ''}. 번역이 끝나면 12과 공과(교사용·초등용·중고등용)와 4주 강의안으로 엮어요.`, 9000);
   // 올린 문서는 책장에 회색 표지로 두고 번역한다. 100% 끝나면 색이 들어오고 열 수 있다
   if (ok.length && state.current) showLibrary();
-  for (const r of ok) {
+  for (const r of ok.filter(x => !x.finished)) {
     const note = koreanNote(r.project);
     if (await startTranslate(r.project.id, { quiet: !!note }) && note) toast(note, 6000);
   }
@@ -2170,11 +2172,15 @@ $('#memoList').addEventListener('click', async (e) => {
 
 
 // ── 두 판 (코어 트레이닝판 · 교회 공과판) ──────────────────────────
-const ED_LABEL = { training: '코어 트레이닝판', lesson: '교회 공과판' };
-const ED_BOOKS = { training: [['leader', '강사용 지침서'], ['participant', '참가자 노트']], lesson: [['teacher', '교사용'], ['student', '학생용'], ['cards', '친구 초대 카드']] };
-const UNIT_WORD = { training: '세션', lesson: '과' };
-const isEdTab = () => state.tab === 'ed-training' || state.tab === 'ed-lesson';
-const edKind = () => (state.tab === 'ed-lesson' ? 'lesson' : 'training');
+const ED_LABEL = { training: '코어 트레이닝판', lesson: '교회 공과판', lecture: '4주 강의안' };
+// 공과판 student 는 예전 「학생용」 자리 (이제 중고등용, 초등용은 elementary) — lib/editions.js BOOKS 와 같게
+const ED_BOOKS = { training: [['leader', '강사용 지침서'], ['participant', '참가자 노트']], lesson: [['teacher', '교사용'], ['elementary', '초등용'], ['student', '중고등용'], ['cards', '친구 초대 카드']], lecture: [['leader', '4주 강의안']] };
+const UNIT_WORD = { training: '세션', lesson: '과', lecture: '주' };
+const ED_TABS = { 'ed-training': 'training', 'ed-lesson': 'lesson', 'ed-lecture': 'lecture' };
+const isEdTab = () => !!ED_TABS[state.tab];
+const edKind = () => ED_TABS[state.tab] || 'training';
+/** 목록·메모에 보일 세션·과·주 번호 */
+const edNo = (kind, i, short = false) => (kind === 'training' ? (short ? `S${i + 1}` : `세션 ${i + 1}`) : kind === 'lecture' ? `${i + 1}주` : `${i + 1}과`);
 const edOf = (p, kind) => (p && p.editions && p.editions[kind]) || null;
 const edProgress = (ed) => { const u = ed ? ed.units : []; return { total: u.length, built: u.filter(x => x.status === 'built').length, failed: u.filter(x => x.status === 'failed').length }; };
 const strip = (t) => String(t || '').replace(/\[\[([^\]\n]{1,60})\]\]/g, '$1');
@@ -2197,15 +2203,20 @@ function renderEdition({ preview = true } = {}) {
   const word = UNIT_WORD[kind];
   $('#edHead').textContent = ED_LABEL[kind];
   $('#edPartUndo').textContent = `이 ${word} 마지막 고침 되돌리기`;
-  $('#edReplanNote').textContent = `${word}${kind === 'training' ? '을' : '를'} 처음부터 다시 나누고 새로 엮어요. 지금 엮은 내용과 고친 글은 사라져요.`;
+  $('#edReplanNote').textContent = kind === 'lecture' ? '교회 공과판의 과를 네 주로 다시 묶고 새로 엮어요. 지금 엮은 내용과 고친 글은 사라져요.' : `${word}${kind === 'training' ? '을' : '를'} 처음부터 다시 나누고 새로 엮어요. 지금 엮은 내용과 고친 글은 사라져요.`;
+  const lessonEd = edOf(p, 'lesson');
   let text;
-  if (!full) text = '번역을 모두 마치면 두 판으로 엮을 수 있어요.';
+  if (!full) text = '번역을 모두 마치면 판으로 엮을 수 있어요.';
+  else if (kind === 'lecture' && !ed) text = !lessonEd ? '교회 공과판을 나눈 뒤에, 그 12과를 한 주에 세 과씩 네 주(한 주 한 시간)로 묶어 강의안을 써요.' : mine && run.kind === kind ? '공과의 과를 네 주로 묶는 중이에요…' : mine ? '다른 판을 엮는 중이에요. 끝나면 이어서 강의안을 써요.' : '아직 엮지 않았어요. 「엮기」를 누르면 교회 공과판의 과를 네 주로 묶고, 주마다 한 시간 강의안을 써요.';
   else if (!ed) text = mine && run.kind === kind ? `번역본을 ${word}로 나누는 중이에요…` : mine ? '다른 판을 엮는 중이에요. 끝나면 이어서 이 판을 엮어요.' : `아직 엮지 않았어요. 「엮기」를 누르면 Claude가 번역본을 ${word}로 나누고, 하나씩 채워요.`;
   else text = `${word} ${pr.total}개 중 ${pr.built}개 엮음${pr.failed ? ` · ${pr.failed}개는 엮지 못함` : ''}`;
+  // 공과판을 그사이 다시 나눴으면 4주 강의안 묶음이 예전 것 — 말없이 지우지 않고 알린다
+  const stale = kind === 'lecture' && ed && lessonEd && ed.fromPlannedAt && ed.fromPlannedAt !== lessonEd.plannedAt;
+  if (stale) text += ' · 교회 공과판을 다시 나눠서 이 묶음은 예전 과 차례예요. 「다시 묶고 엮기」로 새로 묶을 수 있어요.';
   if (mine && run.kind === kind && ed) text += run.state === 'waiting' ? ` · 잠시 기다리는 중 (${Math.round((run.waitMs || 0) / 1000)}초)` : run.state === 'planning' ? ' · 다시 나누는 중' : ' · 엮는 중';
   if (remote && remote.kind === 'edition') text += ` · ${runText(remote)}`;
   $('#edStatus').textContent = text;
-  $('#edStatus').classList.toggle('warn', !!pr.failed);
+  $('#edStatus').classList.toggle('warn', !!pr.failed || !!stale);
   const blocked = !full || !!remote || isBusy(p.id);
   const b = $('#edBuild');
   b.textContent = mine ? '엮기 멈추기' : !ed ? '엮기' : pr.built < pr.total ? '이어서 엮기' : '모두 엮음';
@@ -2213,6 +2224,9 @@ function renderEdition({ preview = true } = {}) {
   $('#edPdf').disabled = !ed || !pr.built;
   $('#edReplan').disabled = mine || blocked;
   if (document.activeElement !== $('#edHint')) $('#edHint').value = (ed && ed.hint) || '';
+  // 4주 강의안은 공과판의 과를 그대로 네 주로 묶으므로 나누기 지시를 받지 않는다
+  $('#edHint').hidden = kind === 'lecture';
+  $('#edReplan').textContent = kind === 'lecture' ? '다시 묶고 엮기' : '다시 나누고 엮기';
   // 팀이 NAS 에 올린 이 판 PDF (책마다 가장 최근 것)
   // 같은 폴더에 두 번 저장해 「… (2).pdf」가 된 것도 같은 책으로 본다. 책 차례대로 놓는다.
   const seenName = new Set();
@@ -2230,9 +2244,9 @@ function renderEdition({ preview = true } = {}) {
     const now = mine && run.kind === kind && run.index === i;
     const label = now ? '엮는 중' : u.status === 'built' ? '엮음' : u.status === 'failed' ? '엮지 못함' : '기다림';
     const title = strip((u.body && u.body.title) || u.plan.title);
-    const sub = kind === 'training' ? ((u.body && u.body.minutes) || u.plan.minutes ? `${(u.body && u.body.minutes) || u.plan.minutes}분` : '') : strip((u.body && u.body.step_label) || u.plan.step_label);
+    const sub = kind !== 'lesson' ? ((u.body && u.body.minutes) || u.plan.minutes ? `${(u.body && u.body.minutes) || u.plan.minutes}분` : '') : strip((u.body && u.body.step_label) || u.plan.step_label);
     const redo = (u.status !== 'planned') ? `<button type="button" class="btn ghost sm redo" ${mine || blocked ? 'disabled' : ''}>다시 쓰기</button>` : '';
-    return `<li data-u="${i}" tabindex="0" class="${edv.sel && edv.sel.kind === kind && edv.sel.index === i ? 'on' : ''}" title="${esc(u.error || '')}"><span class="no">${kind === 'training' ? `S${i + 1}` : `${i + 1}과`}</span><span class="t">${esc(title)}</span><span class="st ${now ? 'now' : esc(u.status)}">${esc(label)}${sub ? ` · ${esc(sub)}` : ''}${redo}</span></li>`;
+    return `<li data-u="${i}" tabindex="0" class="${edv.sel && edv.sel.kind === kind && edv.sel.index === i ? 'on' : ''}" title="${esc(u.error || '')}"><span class="no">${edNo(kind, i, true)}</span><span class="t">${esc(title)}</span><span class="st ${now ? 'now' : esc(u.status)}">${esc(label)}${sub ? ` · ${esc(sub)}` : ''}${redo}</span></li>`;
   }).join('') : '';
   if (focusAt) {
     const li = $(`#edUnits li[data-u="${focusAt.u}"]`);
@@ -2240,7 +2254,7 @@ function renderEdition({ preview = true } = {}) {
     if (target) target.focus({ preventScroll: true });
   }
   // 확인할 것 (Claude 가 남긴 메모 — 책에는 찍히지 않는다)
-  const notes = ed ? [...(ed.notes || []).map(n => [`${word} 나누기`, n]), ...ed.units.flatMap((u, i) => ((u.body && u.body.notes) || []).map(n => [kind === 'training' ? `세션 ${i + 1}` : `${i + 1}과`, n]))] : [];
+  const notes = ed ? [...(ed.notes || []).map(n => [`${word} 나누기`, n]), ...ed.units.flatMap((u, i) => ((u.body && u.body.notes) || []).map(n => [edNo(kind, i), n]))] : [];
   $('#edNotes').innerHTML = notes.length ? `<h3>확인할 것</h3><p class="muted small">Claude가 남긴 메모예요. 책에는 찍히지 않아요.</p><ul>${notes.map(([w, n]) => `<li><b>${esc(w)}</b> ${esc(n)}</li>`).join('')}</ul>` : '';
   $('#edBooks').innerHTML = ED_BOOKS[kind].map(([k, n]) => `<button type="button" data-book="${k}" class="${k === edv.book[kind] ? 'on' : ''}">${n}</button>`).join('');
   // 다시 나눴으면(다른 나누기) 고르던 글을 놓는다
@@ -2267,7 +2281,7 @@ async function refreshEdPreview() {
   const fr = $('#edPreview');
   const seq = ++edPreviewSeq;
   if (!edOf(p, kind)) {
-    fr.srcdoc = `<html><body style="font-family:'Noto Sans KR',sans-serif;color:#6b5d51;background:#ebe4d6;padding:48px;line-height:1.8">${esc(ED_LABEL[kind])}은 아직 엮지 않았어요.<br>번역이 모두 끝나면 Claude가 두 판(코어 트레이닝판 · 교회 공과판)으로 엮어요. 왼쪽 「엮기」로 바로 시작할 수도 있어요.</body></html>`;
+    fr.srcdoc = `<html><body style="font-family:'Noto Sans KR',sans-serif;color:#6b5d51;background:#ebe4d6;padding:48px;line-height:1.8">${esc(ED_LABEL[kind])}은 아직 엮지 않았어요.<br>번역이 모두 끝나면 Claude가 코어 트레이닝판 · 교회 공과판(12과) · 4주 강의안으로 엮어요. 왼쪽 「엮기」로 바로 시작할 수도 있어요.</body></html>`;
     return;
   }
   try { if (fr.contentWindow && fr.contentDocument && fr.contentDocument.body && fr.contentDocument.body.dataset.edBook === `${kind}:${edv.book[kind]}`) edv.scrollY = fr.contentWindow.scrollY; } catch { /* */ }
@@ -2517,7 +2531,7 @@ sb.editions.onProgress(async (d) => {
   }
   const p = state.projects.find(x => x.id === d.id) || (here ? state.current : null);
   const name = p ? `「${p.bookTitle || p.titleKo || p.title}」 ` : '';
-  if (d.state === 'finished') toast(d.failed && d.failed.length ? `${name}두 판을 엮었어요. ${d.failed.length}곳은 엮지 못했어요. 그 자리에서 「다시 쓰기」를 눌러 주세요.` : `${name}두 판(코어 트레이닝판 · 교회 공과판)을 엮었어요.`, 7000);
+  if (d.state === 'finished') toast(d.failed && d.failed.length ? `${name}엮기를 마쳤어요. ${d.failed.length}곳은 엮지 못했어요. 그 자리에서 「다시 쓰기」를 눌러 주세요.` : `${name}${d.kind && ED_LABEL[d.kind] && d.auto === false ? ED_LABEL[d.kind] : '판'}을 엮었어요.`, 7000);
   if (d.state === 'error') { toast(d.message, 6000); if (/로그인/.test(d.message || '')) { state.auth.loggedIn = false; renderAuth(); } }
   if (!$('#library').hidden && !['running', 'waiting', 'planning'].includes(d.state)) refreshList();
 });
