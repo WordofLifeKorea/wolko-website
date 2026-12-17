@@ -25,7 +25,7 @@ const { templateSvg } = require('./lib/templatesvg');
 const M = require('./lib/manuscript');
 const pybuild = require('./lib/pybuild');
 const MP = require('./lib/modulepack');
-const { runPool } = require('./lib/pool');
+const { runPool, createLimiter } = require('./lib/pool');
 // Claude 요청(번역·다듬기 묶음)을 한꺼번에 몇 개까지 보낼지 — 하나씩 차례로 보내면 묶음마다 몇 분씩 기다려 너무 느리다
 const PARALLEL = 3;
 
@@ -1366,97 +1366,126 @@ async function startEditions(id, { kinds = E.KINDS, replan = false, units = null
   try { project = await shelf.load(id); } catch (e) { running.delete(id); claim.release(); return { ok: false, error: e.message }; }
   if (!E.isFullyTranslated(project)) { running.delete(id); claim.release(); return { ok: false, error: '번역을 모두 마친 뒤에 판으로 엮을 수 있어요.' }; }
   (async () => {
-    let kind = kinds[0];
-    let index = -1;
+    // 판 여럿을 함께, 한 판 안의 세션·과도 함께 엮는다 — Claude 요청은 모두 합쳐 PARALLEL 개까지 (gate)
+    // 4주 강의안은 공과판의 다 쓴 과를 요약해 보내므로(lectureDigest) 다른 판이 모두 끝난 뒤에 엮는다
+    const gate = createLimiter(PARALLEL);
+    const active = new Map(); // 지금 엮는 판 → 그 판에서 쓰는 중인 세션·과 번호들 (-1 = 나누는 중)
+    let last = { kind: kinds[0], index: -1 };
     const ev = (state, extra = {}) => {
+      const kind = extra.kind || last.kind;
       const ed = project && E.edition(project, kind);
-      send('edition:progress', { id, kind, state, index, auto, ...E.progress(ed), ...extra });
+      const list = [...active].flatMap(([k, set]) => [...set].map(i => ({ kind: k, index: i })));
+      send('edition:progress', { id, kind, state, index: extra.index ?? -1, active: list, auto, ...E.progress(ed), ...extra });
     };
-    const onWait = (ms, why) => ev('waiting', { waitMs: ms, message: why });
+    const mark = (kind, index, on) => {
+      if (on) { if (!active.has(kind)) active.set(kind, new Set()); active.get(kind).add(index); last = { kind, index }; }
+      else if (active.has(kind)) { active.get(kind).delete(index); if (!active.get(kind).size) active.delete(kind); }
+    };
     const failed = [];
-    try {
-      for (kind of kinds) {
-        if (ctl.signal.aborted) break;
-        index = -1;
-        let ed = E.edition(project, kind);
-        // 4주 강의안은 서버에 묻지 않고 공과판의 과를 네 주로 묶는다
-        // (공과판을 다시 나눠 묶음이 낡았어도 쓴 주와 고친 글을 말없이 지우지 않는다 — 화면이 알리고, 「다시 묶고 엮기」로만 새로 묶는다)
-        if (kind === 'lecture' && (replan || !ed || !ed.units.length)) {
-          ev('planning');
-          const r = E.planLecture(project);
-          if (!r) {
-            failed.push(`${E.LABEL[kind]}: 교회 공과판을 먼저 나눠야 네 주로 묶을 수 있어요.`);
-            continue;
-          }
-          const at = new Date().toISOString();
-          project = await shelf.update(id, (p) => {
-            const ne = E.applyPlan(p, kind, r, at);
-            p.log.push({ at, text: `${E.LABEL[kind]} 묶음 · 공과 ${E.edition(p, 'lesson').units.length}과를 ${ne.units.length}주로` });
-          });
-          ed = E.edition(project, kind);
-        } else if (replan || !ed || !ed.units.length) {
-          ev('planning');
-          // 0.2.10 에 넣은 모듈 책은 「과 수는 원문대로」 지시가 남아 있다 → 12과 지시로 바꿔 둔다
-          if (MP.upgradeInstruction(project)) {
-            project = await shelf.update(id, (p) => {
-              const next = MP.upgradeInstruction(p);
-              if (!next) return false;
-              p.instruction = next;
-              p.log.push({ at: new Date().toISOString(), text: '모듈 책의 지시를 12과(12주) 짜임으로 바꿈' });
-            });
-          }
-          const hintText = String(typeof hint === 'string' ? hint : (ed && ed.hint) || '').trim().slice(0, 500);
-          const instruction = [project.instruction || '', hintText ? `나누기 지시: ${hintText}` : ''].filter(Boolean).join('\n').slice(0, 2000);
-          let r;
-          try {
-            r = await api.edition({ kind, step: 'plan', docTitle: project.titleKo || project.title, instruction, blocks: E.planBlocks(project) }, { signal: ctl.signal, onWait });
-          } catch (e) {
-            if (e.status === -1) break;
-            if (e.status === 401) throw e;
-            failed.push(`${E.LABEL[kind]} 나누기: ${e.message}`);
-            project = await shelf.update(id, (p) => { p.log.push({ at: new Date().toISOString(), text: `${E.LABEL[kind]} 나누기 실패: ${e.message}` }); });
-            continue;
-          }
-          const at = new Date().toISOString();
-          project = await shelf.update(id, (p) => {
-            const ne = E.applyPlan(p, kind, r, at);
-            ne.hint = hintText;
-            const shaped = MP.shapeUnits(p, kind, ne);
-            p.log.push({ at, text: `${E.LABEL[kind]} 나눔 · ${E.UNIT_WORD[kind]} ${ne.units.length}개${shaped === 'rebuilt' ? ' (모듈 원문 과에 맞춰 다시 나눔)' : shaped ? ' (모듈 원문 과마다 맞춤)' : ''}` });
-          });
-          ed = E.edition(project, kind);
+    let fatal = null; // 로그인이 풀리는 등 모두 멈춰야 하는 오류
+    const stop = () => ctl.signal.aborted || !!fatal;
+
+    // 한 판: (필요하면) 나누고, 세션·과를 함께 쓴다
+    const buildKind = async (kind) => {
+      const onWait = (ms, why) => ev('waiting', { kind, waitMs: ms, message: why });
+      let ed = E.edition(project, kind);
+      // 4주 강의안은 서버에 묻지 않고 공과판의 과를 네 주로 묶는다
+      // (공과판을 다시 나눠 묶음이 낡았어도 쓴 주와 고친 글을 말없이 지우지 않는다 — 화면이 알리고, 「다시 묶고 엮기」로만 새로 묶는다)
+      if (kind === 'lecture' && (replan || !ed || !ed.units.length)) {
+        mark(kind, -1, true); ev('planning', { kind });
+        mark(kind, -1, false);
+        const r = E.planLecture(project);
+        if (!r) {
+          failed.push(`${E.LABEL[kind]}: 교회 공과판을 먼저 나눠야 네 주로 묶을 수 있어요.`);
+          return;
         }
-        const plannedAt = ed.plannedAt;
-        const todo = ed.units.map((_u, i) => i).filter(i => (units ? units.includes(i) : ed.units[i].status !== 'built'));
-        for (index of todo) {
-          if (ctl.signal.aborted) break;
+        const at = new Date().toISOString();
+        project = await shelf.update(id, (p) => {
+          const ne = E.applyPlan(p, kind, r, at);
+          p.log.push({ at, text: `${E.LABEL[kind]} 묶음 · 공과 ${E.edition(p, 'lesson').units.length}과를 ${ne.units.length}주로` });
+        });
+        ed = E.edition(project, kind);
+      } else if (replan || !ed || !ed.units.length) {
+        const hintText = String(typeof hint === 'string' ? hint : (ed && ed.hint) || '').trim().slice(0, 500);
+        const instruction = [project.instruction || '', hintText ? `나누기 지시: ${hintText}` : ''].filter(Boolean).join('\n').slice(0, 2000);
+        let r;
+        mark(kind, -1, true); ev('planning', { kind });
+        try {
+          r = await gate(() => (stop() ? null : api.edition({ kind, step: 'plan', docTitle: project.titleKo || project.title, instruction, blocks: E.planBlocks(project) }, { signal: ctl.signal, onWait })));
+        } catch (e) {
+          if (e.status === -1) return;
+          if (e.status === 401) throw e;
+          failed.push(`${E.LABEL[kind]} 나누기: ${e.message}`);
+          project = await shelf.update(id, (p) => { p.log.push({ at: new Date().toISOString(), text: `${E.LABEL[kind]} 나누기 실패: ${e.message}` }); });
+          return;
+        } finally { mark(kind, -1, false); }
+        if (!r) return;
+        const at = new Date().toISOString();
+        project = await shelf.update(id, (p) => {
+          const ne = E.applyPlan(p, kind, r, at);
+          ne.hint = hintText;
+          const shaped = MP.shapeUnits(p, kind, ne);
+          p.log.push({ at, text: `${E.LABEL[kind]} 나눔 · ${E.UNIT_WORD[kind]} ${ne.units.length}개${shaped === 'rebuilt' ? ' (모듈 원문 과에 맞춰 다시 나눔)' : shaped ? ' (모듈 원문 과마다 맞춤)' : ''}` });
+        });
+        ed = E.edition(project, kind);
+      }
+      const plannedAt = ed.plannedAt;
+      const todo = ed.units.map((_u, i) => i).filter(i => (units ? units.includes(i) : ed.units[i].status !== 'built'));
+      let moved = false; // 그사이 다른 곳에서 다시 나눴다 → 이 판은 그만
+      await runPool(todo, PARALLEL, async (index) => {
+        await gate(async () => {
+          if (stop() || moved) return;
           const cur = E.edition(project, kind);
-          if (!cur || cur.plannedAt !== plannedAt || !cur.units[index]) break; // 그사이 다른 곳에서 다시 나눴다
-          ev('running');
+          if (!cur || cur.plannedAt !== plannedAt || !cur.units[index]) { moved = true; return; }
+          mark(kind, index, true); ev('running', { kind, index });
           let r;
           try {
             r = await api.edition({
               kind, step: 'unit', docTitle: project.titleKo || project.title, instruction: project.instruction || '',
               unit: kind === 'lecture' ? { ...E.unitRequest(cur, index), written: E.lectureDigest(project, cur.units[index].plan) } : E.unitRequest(cur, index), index, count: cur.units.length, outline: E.outline(cur), blocks: E.unitBlocks(project, cur.units[index].plan.block_ids),
-            }, { signal: ctl.signal, onWait });
+            }, { signal: ctl.signal, onWait: (ms, why) => ev('waiting', { kind, index, waitMs: ms, message: why }) });
           } catch (e) {
-            if (e.status === -1) break;
-            if (e.status === 401) throw e;
+            mark(kind, index, false);
+            if (e.status === -1) return;
+            if (e.status === 401) { fatal = fatal || e; return; }
             failed.push(`${E.unitName(kind, index, cur.units[index])}: ${e.message}`);
             project = await shelf.update(id, (p) => { if (!E.failUnit(p, kind, plannedAt, index, e.message)) return false; });
-            continue;
+            ev('running', { kind });
+            return;
           }
+          mark(kind, index, false);
           project = await shelf.update(id, (p) => { if (!E.applyUnit(p, kind, plannedAt, index, r.unit)) return false; });
-          ev('running');
-        }
+          ev('running', { kind, index });
+        });
+      }, { stop: () => stop() || moved });
+    };
+
+    try {
+      // 0.2.10 에 넣은 모듈 책은 「과 수는 원문대로」 지시가 남아 있다 → 판을 함께 나누기 전에 한 번 12과 지시로 바꿔 둔다
+      const needsPlan = kinds.some(k => k !== 'lecture' && (replan || !E.edition(project, k) || !E.edition(project, k).units.length));
+      if (needsPlan && MP.upgradeInstruction(project)) {
+        project = await shelf.update(id, (p) => {
+          const next = MP.upgradeInstruction(p);
+          if (!next) return false;
+          p.instruction = next;
+          p.log.push({ at: new Date().toISOString(), text: '모듈 책의 지시를 12과(12주) 짜임으로 바꿈' });
+        });
       }
-      index = -1;
+      // 먼저 강의안이 아닌 판들을 함께, 그다음 강의안
+      for (const group of [kinds.filter(k => k !== 'lecture'), kinds.filter(k => k === 'lecture')]) {
+        if (stop() || !group.length) continue;
+        await Promise.all(group.map(k => buildKind(k).catch((e) => { fatal = fatal || e; })));
+        if (fatal) throw fatal;
+      }
+      if (fatal) throw fatal;
       project = await shelf.update(id, (p) => {
         const parts = kinds.map(k => { const pr = E.progress(E.edition(p, k)); return `${E.LABEL[k]} ${pr.built}/${pr.total}`; });
         p.log.push({ at: new Date().toISOString(), text: `${ctl.signal.aborted ? '엮기 멈춤' : '엮기 끝'} · ${parts.join(' · ')}` });
       });
+      active.clear();
       ev(ctl.signal.aborted ? 'stopped' : 'finished', { failed });
     } catch (e) {
+      active.clear();
       ev('error', { message: e.message });
     } finally {
       running.delete(id);

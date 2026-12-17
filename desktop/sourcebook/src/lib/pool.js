@@ -18,4 +18,20 @@ async function runPool(items, limit, fn, { stop = () => false } = {}) {
   if (failed) throw failed;
 }
 
-module.exports = { runPool };
+/**
+ * 여러 곳에서 함께 부르는 일을 모두 합쳐 limit 개까지만 돌게 하는 문지기 (판 여럿을 함께 엮어도 Claude 요청은 limit 개까지).
+ * gate(fn) 은 자리가 날 때까지 기다렸다 fn 을 돌리고 그 결과를 돌려준다.
+ */
+function createLimiter(limit) {
+  const max = Math.max(1, Number(limit) || 1);
+  let active = 0;
+  const waiting = [];
+  const release = () => { active--; const next = waiting.shift(); if (next) next(); };
+  return async function gate(fn) {
+    if (active >= max) await new Promise(resolve => waiting.push(resolve));
+    active++;
+    try { return await fn(); } finally { release(); }
+  };
+}
+
+module.exports = { runPool, createLimiter };

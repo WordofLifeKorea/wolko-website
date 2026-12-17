@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { runPool } = require('../src/lib/pool');
+const { runPool, createLimiter } = require('../src/lib/pool');
 
 const tick = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -46,8 +46,27 @@ test('runPool: 빈 목록·limit 0 도 괜찮다', async () => {
   assert.deepStrictEqual(ran, [1, 2]);
 });
 
-test('번역·전체 다듬기는 묶음을 함께 보낸다 (main.js)', () => {
+test('createLimiter: 여러 곳에서 불러도 모두 합쳐 limit 개까지만, 결과·오류는 그대로', async () => {
+  const gate = createLimiter(2);
+  let now = 0, most = 0;
+  const job = (v, fail) => gate(async () => { now++; most = Math.max(most, now); await tick(5); now--; if (fail) throw new Error(v); return v; });
+  const out = await Promise.allSettled([job('a'), job('b'), job('c', true), job('d'), job('e')]);
+  assert.strictEqual(most, 2);
+  assert.deepStrictEqual(out.map(o => o.status === 'fulfilled' ? o.value : `!${o.reason.message}`), ['a', 'b', '!c', 'd', 'e']);
+});
+
+test('번역·다듬기·엮기는 Claude 요청을 함께 보낸다 (main.js)', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8');
   assert.match(src, /const PARALLEL = 3;/);
-  assert.strictEqual((src.match(/await runPool\(todo, PARALLEL,/g) || []).length, 2);
+  // 번역·전체 다듬기·엮기 세션·과
+  assert.strictEqual((src.match(/await runPool\(todo, PARALLEL,/g) || []).length, 3);
+  const se = src.slice(src.indexOf('async function startEditions'), src.indexOf("ipcMain.handle('edition:build'"));
+  // 판이 여럿이어도 요청은 문지기 하나로 모두 합쳐 PARALLEL 개까지
+  assert.match(se, /const gate = createLimiter\(PARALLEL\)/);
+  assert.match(se, /await gate\(async \(\) =>/);
+  // 강의안은 공과판이 다 끝난 뒤에 (다 쓴 과를 요약해 보내므로)
+  assert.match(se, /for \(const group of \[kinds\.filter\(k => k !== 'lecture'\), kinds\.filter\(k => k === 'lecture'\)\]\)/);
+  // 모듈 책 12과 지시 바꾸기는 판들을 함께 나누기 전에 한 번
+  assert.ok(se.indexOf('MP.upgradeInstruction(project)') < se.indexOf('for (const group of'));
+  assert.strictEqual((se.match(/MP\.shapeUnits\(/g) || []).length, 1);
 });

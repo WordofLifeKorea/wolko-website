@@ -2117,6 +2117,9 @@ const edOf = (p, kind) => (p && p.editions && p.editions[kind]) || null;
 const edProgress = (ed) => { const u = ed ? ed.units : []; return { total: u.length, built: u.filter(x => x.status === 'built').length, failed: u.filter(x => x.status === 'failed').length }; };
 const strip = (t) => String(t || '').replace(/\[\[([^\]\n]{1,60})\]\]/g, '$1');
 const getAt = (obj, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj);
+/** 이 컴퓨터의 엮기가 지금 이 판을 엮는지 / 이 세션·과를 쓰는지 (여러 판·과를 함께 엮어 active 목록이 온다) */
+const edRunKind = (run, kind) => !!run && (Array.isArray(run.active) ? run.active.some(a => a.kind === kind) : run.kind === kind);
+const edRunUnit = (run, kind, i) => !!run && (Array.isArray(run.active) ? run.active.some(a => a.kind === kind && a.index === i) : run.kind === kind && run.index === i);
 const edRunning = (id) => { const r = edv.progress[id]; return !!(r && ['planning', 'running', 'waiting'].includes(r.state)); };
 /** 두 판 내용이 바뀌었는지 (미리보기를 새로 그릴지) */
 const edChanged = (a, b) => JSON.stringify((a && a.editions) || null) !== JSON.stringify((b && b.editions) || null) || JSON.stringify((a && a.booklet) || null) !== JSON.stringify((b && b.booklet) || null);
@@ -2139,13 +2142,13 @@ function renderEdition({ preview = true } = {}) {
   const lessonEd = edOf(p, 'lesson');
   let text;
   if (!full) text = '번역을 모두 마치면 판으로 엮을 수 있어요.';
-  else if (kind === 'lecture' && !ed) text = !lessonEd ? '교회 공과판을 나눈 뒤에, 그 12과를 한 주에 세 과씩 네 주(한 주 한 시간)로 묶어 강의안을 써요.' : mine && run.kind === kind ? '공과의 과를 네 주로 묶는 중이에요…' : mine ? '다른 판을 엮는 중이에요. 끝나면 이어서 강의안을 써요.' : '아직 엮지 않았어요. 「엮기」를 누르면 교회 공과판의 과를 네 주로 묶고, 주마다 한 시간 강의안을 써요.';
-  else if (!ed) text = mine && run.kind === kind ? `번역본을 ${word}로 나누는 중이에요…` : mine ? '다른 판을 엮는 중이에요. 끝나면 이어서 이 판을 엮어요.' : `아직 엮지 않았어요. 「엮기」를 누르면 Claude가 번역본을 ${word}로 나누고, 하나씩 채워요.`;
+  else if (kind === 'lecture' && !ed) text = !lessonEd ? '교회 공과판을 나눈 뒤에, 그 12과를 한 주에 세 과씩 네 주(한 주 한 시간)로 묶어 강의안을 써요.' : mine && edRunKind(run, kind) ? '공과의 과를 네 주로 묶는 중이에요…' : mine ? '다른 판을 엮는 중이에요. 끝나면 이어서 강의안을 써요.' : '아직 엮지 않았어요. 「엮기」를 누르면 교회 공과판의 과를 네 주로 묶고, 주마다 한 시간 강의안을 써요.';
+  else if (!ed) text = mine && edRunKind(run, kind) ? `번역본을 ${word}로 나누는 중이에요…` : mine ? '다른 판을 엮는 중이에요. 끝나면 이어서 이 판을 엮어요.' : `아직 엮지 않았어요. 「엮기」를 누르면 Claude가 번역본을 ${word}로 나누고, 하나씩 채워요.`;
   else text = `${word} ${pr.total}개 중 ${pr.built}개 엮음${pr.failed ? ` · ${pr.failed}개는 엮지 못함` : ''}`;
   // 공과판을 그사이 다시 나눴으면 4주 강의안 묶음이 예전 것 — 말없이 지우지 않고 알린다
   const stale = kind === 'lecture' && ed && lessonEd && ed.fromPlannedAt && ed.fromPlannedAt !== lessonEd.plannedAt;
   if (stale) text += ' · 교회 공과판을 다시 나눠서 이 묶음은 예전 과 차례예요. 「다시 묶고 엮기」로 새로 묶을 수 있어요.';
-  if (mine && run.kind === kind && ed) text += run.state === 'waiting' ? ` · 잠시 기다리는 중 (${Math.round((run.waitMs || 0) / 1000)}초)` : run.state === 'planning' ? ' · 다시 나누는 중' : ' · 엮는 중';
+  if (mine && edRunKind(run, kind) && ed) text += run.state === 'waiting' ? ` · 잠시 기다리는 중 (${Math.round((run.waitMs || 0) / 1000)}초)` : run.state === 'planning' ? ' · 다시 나누는 중' : ' · 엮는 중';
   if (remote && remote.kind === 'edition') text += ` · ${runText(remote)}`;
   $('#edStatus').textContent = text;
   $('#edStatus').classList.toggle('warn', !!pr.failed || !!stale);
@@ -2173,7 +2176,7 @@ function renderEdition({ preview = true } = {}) {
   const focusLi = document.activeElement && document.activeElement.closest && document.activeElement.closest('#edUnits li[data-u]');
   const focusAt = focusLi ? { u: focusLi.dataset.u, redo: document.activeElement.classList.contains('redo') } : null;
   $('#edUnits').innerHTML = ed ? ed.units.map((u, i) => {
-    const now = mine && run.kind === kind && run.index === i;
+    const now = mine && edRunUnit(run, kind, i);
     const label = now ? '엮는 중' : u.status === 'built' ? '엮음' : u.status === 'failed' ? '엮지 못함' : '기다림';
     const title = strip((u.body && u.body.title) || u.plan.title);
     const sub = kind !== 'lesson' ? ((u.body && u.body.minutes) || u.plan.minutes ? `${(u.body && u.body.minutes) || u.plan.minutes}분` : '') : strip((u.body && u.body.step_label) || u.plan.step_label);
