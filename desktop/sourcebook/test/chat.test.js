@@ -134,9 +134,18 @@ test('parseReply: <design> 은 디자인 조각으로, JSON 은 닫힌 뒤에만
   assert.equal(p[0].type, 'design');
   assert.equal(p[0].done, false);
   assert.equal(p[0].spec, null);
-  assert.equal(W.parseReply('<design>이건 JSON 이 아님</design>')[0].spec, null);
+  assert.equal(W.parseReply('<design>{깨진 JSON</design>')[0].spec, null);
+  assert.equal(W.parseReply('<design>이건 JSON 이 아님</design>')[0].type, 'text');
   // 셋까지만
-  assert.equal(W.parseReply('<design>{}</design>'.repeat(5)).filter(x => x.type === 'design').length, W.MAX_DESIGNS);
+  const five = W.parseReply('<design>{}</design>'.repeat(5));
+  assert.equal(five.filter(x => x.type === 'design').length, W.MAX_DESIGNS);
+  assert.doesNotMatch(five.filter(x => x.type === 'text').map(x => x.text).join(''), /\{\}/); // 넘친 것은 JSON 을 보이지 않는다
+  // 글 속에서 <design> 꼴을 말한 것은 글로 둔다 (뒤 글이 사라지지 않게)
+  const prose = W.parseReply('설명: 이렇게 <design> 꼴로 드려요. 그리고 나머지 글.');
+  assert.deepEqual(prose.map(x => x.type), ['text']);
+  assert.match(prose[0].text, /나머지 글/);
+  // 막 열린 design(아직 빈 몸)은 쓰는 중인 디자인
+  assert.equal(W.parseReply('잠깐요 <design>\n')[1].type, 'design');
 });
 
 test('buildScreen: 디자인은 <design-now> 로, 닫는 꼴은 막는다', () => {

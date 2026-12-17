@@ -84,8 +84,12 @@
       const start = m.index + m[0].length;
       const end = s.indexOf(close, start);
       const body = (end < 0 ? s.slice(start) : s.slice(start, end)).replace(/^\n/, '').replace(/\n$/, '');
+      // 글 속에서 <design> 이라는 낱말을 말한 것(뒤가 { 로 시작하지 않음)은 디자인이 아니라 글이다
+      const lead = body.replace(/^\s*(```[a-z]*\s*)?/i, '');
+      if (!isEdit && lead && lead[0] !== '{') { pushText(m[0]); at = start; re.lastIndex = start; continue; }
       if (isEdit && edits < MAX_EDITS) { out.push({ type: 'edit', id: m[1].trim(), text: body, done: end >= 0 }); edits++; }
       else if (!isEdit && designs < MAX_DESIGNS) { out.push({ type: 'design', text: body, spec: end >= 0 ? designJson(body) : null, done: end >= 0 }); designs++; }
+      else if (!isEdit) { if (designs++ === MAX_DESIGNS) pushText(`\n(디자인은 한 번에 ${MAX_DESIGNS}개까지만 보여요.)\n`); }
       else pushText(body);
       if (end < 0) { at = s.length; break; }
       at = end + close.length;
