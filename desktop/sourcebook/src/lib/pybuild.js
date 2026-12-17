@@ -126,14 +126,33 @@ let loadedSig = null;
 
 // 파이썬 하나를 여럿이 번갈아 쓰지 않게 한 줄로 세운다
 let queue = Promise.resolve();
+// 원고 틀이 성경 저장본(bib/)에 없는 장을 받으려 할 때 그 장들을 받아 srcDir 에 넣는 것 (앱 본체가 정한다). 없으면 받지 않는다
+let fetcher = null;
+/** @param {(srcDir: string, need: {vl:number, cn:number, path:string}[]) => Promise<void>} fn */
+function setFetcher(fn) { fetcher = fn; }
+const BOOK_NO = { 1: '창세기', 6: '여호수아', 19: '시편', 20: '잠언', 23: '이사야', 40: '마태복음', 41: '마가복음', 42: '누가복음', 43: '요한복음', 44: '사도행전', 45: '로마서', 46: '고린도전서', 47: '고린도후서', 48: '갈라디아서', 49: '에베소서', 50: '빌립보서', 52: '데살로니가전서', 54: '디모데전서', 55: '디모데후서', 58: '히브리서', 59: '야고보서', 60: '베드로전서', 62: '요한일서' };
+const chapterName = (x) => `${BOOK_NO[x.vl] || `성경 ${x.vl}번째 책`} ${x.cn}장`;
+
 function run(srcDir, lessons, op, arg) {
   const job = queue.then(async () => {
     if (!engine) engine = IN_ELECTRON ? windowEngine() : nodeEngine();
-    const { files, sig } = readFiles(srcDir);
-    if (sig !== loadedSig || !engine.alive()) { loadedSig = null; await engine.exec('load', [files]); loadedSig = sig; }
-    const r = JSON.parse(await engine.exec('call', [op, arg || {}, lessons || null]));
-    if (r.error) throw new Error(`원고 틀을 돌리지 못했어요: ${r.error}`);
-    return r.ok;
+    const asked = new Set();
+    for (let round = 0; ; round++) {
+      const { files, sig } = readFiles(srcDir);
+      if (sig !== loadedSig || !engine.alive()) { loadedSig = null; await engine.exec('load', [files]); loadedSig = sig; }
+      const r = JSON.parse(await engine.exec('call', [op, arg || {}, lessons || null]));
+      if (r.error) throw new Error(`원고 틀을 돌리지 못했어요: ${r.error}`);
+      if (!r.fetch) return r.ok;
+      // 성경 저장본에 없는 장: 받아 와서 다시 짠다 (한 번에 모아 받고, 받은 장이 또 다른 장을 부르면 한 번 더)
+      // 틀이 빈 장에서 멈추면 한 번에 한 장씩 알려 올 수 있다 — 새 장이 나오는 동안은 이어 받되, 이미 받은 장을 또 찾거나 너무 많으면 멈춘다
+      const names = r.fetch.map(chapterName).join(', ');
+      const fresh = r.fetch.filter(x => !asked.has(`${x.vl}_${x.cn}`));
+      if (!fetcher || fresh.length < r.fetch.length || asked.size + fresh.length > 40 || round >= 8) throw new Error(`원고 틀에 필요한 성경 장이 저장본에 없어요: ${names}`);
+      fresh.forEach(x => asked.add(`${x.vl}_${x.cn}`));
+      try { await fetcher(srcDir, fresh); } catch (e) {
+        throw new Error(`원고 틀에 필요한 성경 장을 받지 못했어요 (${names}). 인터넷이 되는지 확인하고 다시 열어 주세요. (${e.message})`);
+      }
+    }
   });
   queue = job.catch(() => {});
   return job;
@@ -166,4 +185,4 @@ async function buildHtml(srcDir, { edition, bleed = 0, lessons = null }) {
   return html.split(`file://${ROOT}/`).join(base);
 }
 
-module.exports = { readLessons, readKind, readUnits, buildAll, buildHtml, sandboxSession, sandboxWindow, allowFiles, urlAllowed };
+module.exports = { setFetcher, readLessons, readKind, readUnits, buildAll, buildHtml, sandboxSession, sandboxWindow, allowFiles, urlAllowed };

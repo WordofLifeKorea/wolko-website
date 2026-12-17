@@ -226,9 +226,51 @@ def _gbuild(arg):
         for n in os.listdir(hold):
             shutil.move(os.path.join(hold, n), os.path.join(SRC, n))
 `;
+  const NOPROC = String.raw`
+# 원고 틀이 다른 프로그램을 부르는 곳(subprocess·os.system)은 이 안에서 돌 수 없다 (Pyodide 는 프로세스가 없다).
+# - 성경 저장본에 없는 장을 curl 로 받으려 하면: 그 장을 적어 두고 빈 장을 잠깐 두어 끝까지 짠 뒤, 앱이 받아 와 다시 짠다
+# - 그 밖(크롬으로 PDF 만들기 등)은 하지 않고 실패(돌려준 값 1)로 둔다 — 짜는 일(HTML)은 계속된다
+import re as _re, subprocess as _sp
+_BIBURL = _re.compile(r'^https?://www\.holybible\.or\.kr/B_GAE/cgi/bibleftxt\.php\?VR=GAE&VL=(\d{1,2})&CN=(\d{1,3})&CV=99$')
+_FETCH, _PLACEHOLDERS = [], []
+def _argv(cmd):
+    return [str(x) for x in cmd] if isinstance(cmd, (list, tuple)) else str(cmd).split()
+def _maybe_fetch(args):
+    if not args or os.path.basename(args[0]) != 'curl' or '-o' not in args: return False
+    i = args.index('-o')
+    url = next((x for x in args if x.startswith('http')), '')
+    out = os.path.realpath(args[i + 1]) if i + 1 < len(args) else ''
+    m = _BIBURL.match(url)
+    if not m or not out.startswith(SRC + '/'): return False
+    vl, cn = int(m.group(1)), int(m.group(2))
+    if not (1 <= vl <= 66 and 1 <= cn <= 150): return False
+    _FETCH.append({'vl': vl, 'cn': cn, 'path': out[len(SRC) + 1:]})
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, 'wb') as f:  # 빈 장 (틀이 끝까지 짜도록) — _call 이 끝나면 지운다
+        f.write(b''.join(b'<li><font class=tk4l></font></li>\n' for _ in range(200)))
+    _PLACEHOLDERS.append(out)
+    return True
+def _fake_run(cmd, *a, **k):
+    args = _argv(cmd)
+    code = 0 if _maybe_fetch(args) else 1
+    empty = '' if (k.get('text') or k.get('universal_newlines') or k.get('encoding')) else b''
+    if k.get('check') and code: raise _sp.CalledProcessError(code, args)
+    return _sp.CompletedProcess(args, code, stdout=empty, stderr=empty)
+def _fake_call(cmd, *a, **k): return _fake_run(cmd).returncode
+def _fake_check_call(cmd, *a, **k): return _fake_run(cmd, check=True).returncode
+def _fake_check_output(cmd, *a, **k): return _fake_run(cmd, check=True, **{x: k[x] for x in ('text', 'universal_newlines', 'encoding') if x in k}).stdout
+def _fake_system(cmd): return 0 if _maybe_fetch(_argv(cmd)) else 1
+_sp.run, _sp.call, _sp.check_call, _sp.check_output, os.system = _fake_run, _fake_call, _fake_check_call, _fake_check_output, _fake_system
+def _clear_placeholders():
+    for f in _PLACEHOLDERS:
+        try: os.remove(f)
+        except OSError: pass
+    _PLACEHOLDERS.clear()
+`;
   const ADAPTER = `
 import sys, os, json, traceback
 SRC = '${ROOT}'
+${NOPROC}
 def _reset():
     for m in [k for k in list(sys.modules) if k in ('build', 'core', 'bib') or k.startswith('content')]:
         del sys.modules[m]
@@ -267,11 +309,19 @@ def _run(op, arg):
         return src.replace('<body>', '<body class="%s">' % arg['edition'], 1)
     raise RuntimeError('op?')
 def _call(op, arg_json):
+    _FETCH.clear()
     try:
-        return json.dumps({'ok': _run(op, json.loads(arg_json))}, ensure_ascii=False)
+        r = _run(op, json.loads(arg_json))
+        if _FETCH:  # 빈 장으로 짠 결과는 쓰지 않는다 — 앱이 그 장들을 받아 와 다시 부른다
+            return json.dumps({'fetch': list({(x['vl'], x['cn']): x for x in _FETCH}.values())}, ensure_ascii=False)
+        return json.dumps({'ok': r}, ensure_ascii=False)
     except BaseException as e:
+        if _FETCH:
+            return json.dumps({'fetch': list({(x['vl'], x['cn']): x for x in _FETCH}.values())}, ensure_ascii=False)
         tb = traceback.format_exc().strip().splitlines()
         return json.dumps({'error': (tb[-1] if tb else repr(e))[:500]}, ensure_ascii=False)
+    finally:
+        _clear_placeholders()
 `;
   const CONTENT = /^content\d+\.py$/;
   const bytesOf = (b64) => Uint8Array.from(atob(b64), c => c.charCodeAt(0));

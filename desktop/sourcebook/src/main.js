@@ -4,7 +4,7 @@
  * 파일 읽기, 서버 통신(로그인 토큰은 운영체제 보안 저장소로 암호화), 공유 책장(책 글은 홈페이지 서버, 원본·PDF 는 NAS),
  * 번역 진행, 책자 PDF, 자동 업데이트.
  */
-const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, Menu, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -22,6 +22,10 @@ const F = require('./lib/finished');
 const D = require('./lib/designs');
 const M = require('./lib/manuscript');
 const pybuild = require('./lib/pybuild');
+
+// 원고 틀이 성경 저장본(bib/)에 없는 장을 받으려 하면 앱 본체가 받아 넣는다 (숨은 창은 인터넷·프로그램 실행이 막혀 있다)
+const fetchChapters = require('./lib/bibfetch').createFetcher((url, init) => net.fetch(url, init));
+pybuild.setFetcher(fetchChapters);
 
 let win;
 let shelf;
@@ -470,12 +474,17 @@ function localFonts(html, srcDir) {
 }
 async function sourceInfo(folder) { return msCache.get(folder) || openSource(folder); }
 /** 고친 구절의 장이 성경 저장본(bib/)에 있는지 — 없으면 원고 틀이 짜다가 멈춘다 */
-function missingChapters(info, value) {
+async function missingChapters(info, value) {
   const out = [];
   for (const [book, ch] of M.chaptersUsed(value, info.books)) {
-    const f = path.join(info.srcDir, 'bib', `${info.bibNo[book]}_${ch}.html`);
+    const vl = info.bibNo[book];
+    const f = path.join(info.srcDir, 'bib', `${vl}_${ch}.html`);
     let ok = false;
     try { ok = fs.statSync(f).size >= 2000; } catch { /* 없음 */ }
+    // 없으면 틀이 하던 대로 성경 사이트에서 받아 본다
+    if (!ok && Number.isInteger(vl)) {
+      try { await fetchChapters(info.srcDir, [{ vl, cn: Number(ch), path: `bib/${vl}_${Number(ch)}.html` }]); ok = true; } catch { /* 못 받음 */ }
+    }
     if (!ok) out.push(`${book} ${ch}장`);
   }
   return out;
@@ -561,8 +570,8 @@ ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value }) => 
     if (!Number.isInteger(index) || !base[index]) return { ok: false, error: '없는 과예요.' };
     const first = M.setField(base[index], at, value, info.books);
     if (first.error) return { ok: false, error: first.error };
-    const miss = missingChapters(info, M.getAt(first.lesson, at));
-    if (miss.length) return { ok: false, error: `성경 저장본에 없는 장이에요: ${miss.join(', ')}. 원고 틀에 들어 있는 장만 쓸 수 있어요.` };
+    const miss = await missingChapters(info, M.getAt(first.lesson, at));
+    if (miss.length) return { ok: false, error: `성경 저장본에 없는 장을 받지 못했어요: ${miss.join(', ')}. 성경에 있는 장인지, 인터넷이 되는지 확인해 주세요.` };
     let error = null;
     const saved = await shelf.update(id, (p) => {
       const lessons = (p.manuscript && p.manuscript.lessons) || JSON.parse(JSON.stringify(info.lessons));
