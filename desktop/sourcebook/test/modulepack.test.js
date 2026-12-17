@@ -331,6 +331,12 @@ test('책자 차례: 장이 모자라도 번호는 12과 그대로, 따로 든 �
   let html = buildBookletHtml(one);
   assert.deepStrictEqual([...html.matchAll(/<span class="num">(\d*)<\/span>/g)].map(m => m[1]), ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12']);
   assert.match(html, /\(이어서\)/);
+  // 문단이 과 수보다 적어도 제목만 있는 과는 없음 (빈 과는 안내 한 줄)
+  const tiny = { title: 'Tiny', booklet: {}, module: { lessons: [{ no: 1, title: 'T', docs: {} }] }, sections: [mk('c1', 1, 'lesson', 'T', 11)] };
+  const gt = MP.bookletGroups(tiny);
+  assert.ok(gt.every(g => !g.sections.length || g.sections.some(s => s.blocks.some(b => b.type !== 'heading'))));
+  assert.strictEqual(gt.filter(g => !g.sections.length).length, 1);
+  assert.strictEqual((buildBookletHtml(tiny).match(/empty-unit/g) || []).length, 1);
   // 원문 4과 중 2과가 장 하나뿐이어도 5번은 3과 첫 부분 그대로
   const four = { title: 'Four', booklet: {}, module: { lessons: [1, 2, 3, 4].map(no => ({ no, title: `T${no}`, docs: {} })) }, sections: [] };
   for (const no of [1, 2, 3, 4]) {

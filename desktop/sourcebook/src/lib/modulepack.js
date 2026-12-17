@@ -488,14 +488,17 @@ function splitChapter(sections, k) {
   }
   if (out.every(g => g.length)) return out;
   // 장이 나눌 몫보다 적으면 장 안의 문단을 나눠서라도 과마다 내용이 있게 (조각은 _of 로 원래 장을 가리킴)
-  const flat = sections.flatMap(sec => (sec.blocks || []).map(b => ({ sec, b })));
-  if (flat.length < k) return out;
+  // 제목 블록은 세지 않고, 그 장의 첫 내용과 같은 조각 맨 앞에 (제목만 있는 과가 생기지 않게)
+  const flat = sections.flatMap(sec => (sec.blocks || []).filter(b => b.type !== 'heading').map(b => ({ sec, b })));
+  if (!flat.length) return out;
   const parts = Array.from({ length: k }, () => []);
   flat.forEach((x, i) => {
     const part = parts[Math.floor((i * k) / flat.length)];
     const last = part[part.length - 1];
-    if (last && last._of === x.sec) last.blocks.push(x.b);
-    else part.push(Object.assign({}, x.sec, { blocks: [x.b], _of: x.sec }));
+    if (last && last._of === x.sec) { last.blocks.push(x.b); return; }
+    const first = !parts.some(pp => pp.some(piece => piece._of === x.sec));
+    const heads = first ? (x.sec.blocks || []).filter(b => b.type === 'heading') : [];
+    part.push(Object.assign({}, x.sec, { blocks: [...heads, x.b], _of: x.sec }));
   });
   return parts;
 }
