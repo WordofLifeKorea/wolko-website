@@ -97,9 +97,14 @@
   }
   function fvScreen() {
     const book = $('#fvTitle').textContent;
-    // 원고가 없는 완성본은 디자인도 바꿀 수 없다 (design 을 보내지 않아 Claude 가 디자인을 내지 않는다)
     const FIXED = ' 완성본의 디자인은 NAS 원고 틀이 정해서 여기서는 바꿀 수 없어요.';
-    if (!fv.ms) return { where: '완성본', book, note: `${fv.note || '이 책은 원고가 없어 PDF 로만 볼 수 있어요. 여기서는 고칠 수 없어요.'}${FIXED}` };
+    // 원고가 없는 완성본: 글은 못 고치지만 PDF 의 색은 디자인 색으로 바꿀 수 있다 (lib/pdfrecolor.js)
+    if (!fv.ms) {
+      const pdfDesign = !!(fv.project && W && FD && fvPdfItems().length);
+      const pdes = pdfDesign ? { design: designNow(fv.project), designBook: fv.id } : {};
+      const PNOTE = pdfDesign ? ' 새 디자인을 입히면 다 짠 PDF 의 글·쪽·사진은 그대로이고 그림과 글자의 색(주색·강조색·글자색)만 바뀌어요.' : FIXED;
+      return { where: '완성본', book, ...pdes, note: `${fv.note || '이 책은 원고가 없어 다 짠 PDF 로만 볼 수 있어요. 글은 여기서 고칠 수 없어요.'}${PNOTE}` };
+    }
     // 원고가 있으면 디자인 만들기와 같은 길로 디자인 색을 입힐 수 있다 (lib/findesign.js — 쪽 짜임·글꼴은 원래 틀 그대로)
     const canDesign = !!(fv.project && W && FD);
     const des = canDesign ? { design: designNow(fv.project), designBook: fv.id } : {};
@@ -214,7 +219,11 @@
       if (isEdTab()) scheduleEdPreview(100);
       else if (state.tab === 'booklet') renderBooklet();
     }
-    if (!$('#finView').hidden && fv.id === bookId && fv.ms) refreshFvPreview();
+    if (!$('#finView').hidden && fv.id === bookId) {
+      renderFvDesign();
+      if (fv.ms) refreshFvPreview();
+      else if (fv.pdfPath) showFvPdf(fv.pdfPath); // 원고 없는 책은 PDF 를 새 디자인 색으로 다시
+    }
     refreshList();
   }
   async function applyDesign(t, spec) {

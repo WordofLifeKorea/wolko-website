@@ -4,12 +4,12 @@
  * 파일 읽기, 서버 통신(로그인 토큰은 운영체제 보안 저장소로 암호화), 공유 책장(책 글은 홈페이지 서버, 원본·PDF 는 NAS),
  * 번역 진행, 책자 PDF, 자동 업데이트.
  */
-const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, Menu, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, Menu, net, utilityProcess } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
-const { parseFile } = require('./lib/parse');
+const { parseFile, pdfSampleText } = require('./lib/parse');
 const { organize, stats, isKoreanDoc, keepKorean } = require('./lib/organize');
 const { batches, reviseBatches, previousContext } = require('./lib/chunk');
 const { createShelf } = require('./lib/shelf');
@@ -22,6 +22,7 @@ const F = require('./lib/finished');
 const D = require('./lib/designs');
 const FD = require('./lib/findesign');
 const { templateSvg } = require('./lib/templatesvg');
+const { createColorCache } = require('./lib/pdfcolorcache');
 const M = require('./lib/manuscript');
 const pybuild = require('./lib/pybuild');
 const MP = require('./lib/modulepack');
@@ -525,15 +526,127 @@ async function fetchFinishedPdf(p) {
     return { file, stale: true };
   }
 }
-/** 완성본 PDF 하나를 NAS 에서 받아 앱 화면(가운데 칸)에 띄울 주소로 준다 */
-ipcMain.handle('finished:file', async (_e, { id, path: p }) => {
+const recentPdf = new Map(); // 책 파일 경로 → { at, job } — 보기·받기·시안·틀 색이 잇달아 같은 PDF 를 받지 않게
+/**
+ * 완성본 책의 PDF 하나를 이 컴퓨터에 받아 둔 파일 { file, stale } — 보기·받기·색 입히기가 모두 이것으로 읽는다.
+ * 받는 중이면 그 일을 같이 기다리고(2분까지), 다 받은 지 1분 안이면 그 파일을 다시 쓴다 (다시 받으면 앞 파일은 지워진다)
+ */
+function finishedPdfFile(project, item) {
+  const k = item.path;
+  const r = recentPdf.get(k);
+  // 받는 중이면 같이 기다린다 (단 2분 넘게 받는 중이면 멈춘 것일 수 있어 새로 받아 본다)
+  if (r && (r.at ? Date.now() - r.at < 60000 : Date.now() - r.started < 120000)) return r.job;
+  const entry = { at: 0, started: Date.now(), job: null };
+  const forget = () => { if (recentPdf.get(k) === entry) recentPdf.delete(k); };
+  entry.job = fetchFinishedPdf(item.path).then((got) => {
+    if (got.stale) forget(); else entry.at = Date.now(); // NAS 에 못 닿은 때는 다음에 다시 받아 본다
+    return got;
+  }, (e) => { forget(); throw e; });
+  recentPdf.set(k, entry);
+  return entry.job;
+}
+const finishedItem = (project, p) => {
+  const item = project && project.finished && project.finished.items.find(i => i.path === p);
+  return item && F.isPdf(p) ? item : null;
+};
+
+// ── 원고 없는 완성본: PDF 의 색만 디자인 색으로 바꾼 사본 (lib/pdfrecolor.js, 따로 도는 lib/pdfworker.js 가 만든다) ──
+/** PDF 일꾼 하나를 띄워 일을 맡기고 답을 기다린다 */
+function pdfJob(data, timeoutMs = 300000) {
+  return new Promise((resolve, reject) => {
+    let child;
+    try { child = utilityProcess.fork(path.join(__dirname, 'lib', 'pdfworker.js'), [], { serviceName: 'WOLKO Publisher PDF', stdio: 'ignore' }); } catch (e) { reject(e); return; }
+    let done = false;
+    const finish = (fn) => { if (done) return; done = true; clearTimeout(timer); try { child.kill(); } catch { /* 이미 끝남 */ } fn(); };
+    const timer = setTimeout(() => finish(() => reject(new Error('PDF 가 너무 커서 시간 안에 색을 바꾸지 못했어요.'))), timeoutMs);
+    child.once('message', (m) => finish(() => (m && m.ok ? resolve(m) : reject(Object.assign(new Error((m && m.error) || 'PDF 색을 바꾸지 못했어요.'), { encrypted: !!(m && m.encrypted), code: (m && m.code) || undefined })))));
+    child.once('exit', (code) => finish(() => reject(new Error(`PDF 를 다루던 프로세스가 멈췄어요 (${code}).`))));
+    child.postMessage(data);
+  });
+}
+const colorCache = createColorCache({ run: pdfJob });
+/** 책 파일마다 색 입힌 사본을 두는 폴더 (받은 PDF 폴더와 따로 — 받을 때마다 지워지지 않게, 책장 밖 파일 옆에 쓰지 않게) */
+const colorRoot = (item) => path.join(pdfCacheDir(), pdfKey(item.path), 'color');
+/** PDF 색 일의 실패를 사용자에게 보일 말로 (파일 경로 같은 속사정은 빼고) */
+const pdfColorError = (e) => (e && e.encrypted ? '잠긴(암호를 건) PDF 라 색을 바꿀 수 없어요.'
+  : e && e.code ? '이 컴퓨터에 PDF 사본을 읽거나 쓰지 못했어요.' : (e && e.message) || 'PDF 색을 바꾸지 못했어요.');
+const bookPalettes = new Map(); // 첫 PDF (경로·크기·고친 때) → 틀 색 — 다른 판을 볼 때마다 첫 PDF 를 다시 받지 않게
+/**
+ * 책 전체의 틀 색: 첫 PDF(인쇄소용 빼고)에서 찾은 것 — 판마다(교사용·학생용·인쇄소용) 같은 색으로 바뀌고 시안 미리보기와도 맞게.
+ * PDF 가 없으면 null. 잠긴 PDF 라 못 읽은 것은 기억해 두고, NAS 에 못 닿은 것 같은 실패는 다음에 다시 해 본다
+ */
+function bookPalette(project) {
+  const items = ((project.finished && project.finished.items) || []).filter(i => F.isPdf(i.path));
+  const first = items.find(i => !i.print) || items[0];
+  if (!first) return Promise.resolve(null);
+  const key = JSON.stringify([project.id || '', first.path, first.size || 0, first.mtime || '']);
+  if (!bookPalettes.has(key)) {
+    const job = (async () => {
+      const got = await finishedPdfFile(project, first);
+      return colorCache.palette(await colorCache.prepare(got.file, colorRoot(first)));
+    })();
+    bookPalettes.set(key, job);
+    job.catch((e) => { if (!(e && e.encrypted) && bookPalettes.get(key) === job) bookPalettes.delete(key); });
+    if (bookPalettes.size > 20) bookPalettes.delete(bookPalettes.keys().next().value);
+  }
+  return bookPalettes.get(key);
+}
+/** 책에 디자인이 있으면 받아 둔 PDF 에 색을 입힌다 → { file, colored, nocolor, colorError, design } */
+async function maybeColored(project, item, got, wantColor) {
+  const design = wantColor ? D.bookDesign(project.booklet || {}) : null;
+  if (!design) return { file: got.file };
+  let source = null;
+  // 색을 못 입히면 원래 PDF — 기다리는 사이 다시 받아 받은 파일이 지워졌으면 옮겨 둔 사본을
+  const original = () => (source && !fs.existsSync(got.file) ? source.src : got.file);
+  try {
+    // 받은 파일은 다음에 받을 때 지워지니, 책 전체 틀 색을 기다리기 전에 먼저 옮겨 둔다
+    source = await colorCache.prepare(got.file, colorRoot(item));
+    const pal = await bookPalette(project).catch(() => null);
+    const c = await colorCache.colored(source, D.normalizeDesign(design), pal);
+    return c.changed ? { file: c.file, colored: true, design: design.name } : { file: original(), nocolor: true, design: design.name };
+  } catch (e) { return { file: original(), colorError: pdfColorError(e), design: design.name }; }
+}
+/**
+ * 완성본 PDF 하나를 받아 앱 화면(가운데 칸)에 띄울 주소로 준다.
+ * color: 원고 없는 책이라 PDF 자체에 디자인 색을 입혀 보여 줄 때 (원고 있는 책의 NAS PDF 는 견줘 보는 처음 판이라 그대로)
+ */
+ipcMain.handle('finished:file', async (_e, { id, path: p, color = false }) => {
   needLogin();
   const project = await shelf.current(id);
-  const item = project.finished && project.finished.items.find(i => i.path === p);
-  if (!item || !F.isPdf(p)) return { ok: false, error: '이 책자에 없는 파일이에요.' };
+  const item = finishedItem(project, p);
+  if (!item) return { ok: false, error: '이 책자에 없는 파일이에요.' };
   let got;
-  try { got = await fetchFinishedPdf(p); } catch (e) { return { ok: false, error: `NAS 에서 받지 못했어요: ${e.message}` }; }
-  return { ok: true, url: pathToFileURL(got.file).href, stale: got.stale };
+  try { got = await finishedPdfFile(project, item); } catch (e) { return { ok: false, error: `NAS 에서 받지 못했어요: ${e.message}` }; }
+  const c = await maybeColored(project, item, got, color);
+  return { ok: true, url: pathToFileURL(c.file).href, stale: got.stale, colored: !!c.colored, nocolor: !!c.nocolor, colorError: c.colorError || '', design: c.design || '' };
+});
+/** 완성본 PDF 하나를 내려받기 폴더에 — 디자인 색을 입혀 보고 있었으면 그 사본을 (이름 끝에 디자인 이름) */
+ipcMain.handle('finished:save', async (_e, { id, path: p, color = false }) => {
+  needLogin();
+  const project = await shelf.current(id);
+  const item = finishedItem(project, p);
+  if (!item) return { ok: false, error: '이 책자에 없는 파일이에요.' };
+  try {
+    const got = await finishedPdfFile(project, item);
+    const c = await maybeColored(project, item, got, color);
+    const base = moduleFileName(item.path) || 'book.pdf';
+    const name = c.colored ? base.replace(/(\.pdf)?$/i, ` (${String(c.design).replace(/[\\/:*?"<>|]+/g, ' ').trim() || '디자인'})$1`) : base;
+    const file = freeName(app.getPath('downloads'), name);
+    fs.copyFileSync(c.file, file);
+    shell.showItemInFolder(file);
+    return { ok: true, file, colored: !!c.colored, stale: got.stale, colorError: c.colorError || '' };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+/** 원고 없는 완성본의 틀 색 { main, accent, ink } (#rrggbb) — 디자인 시안 미리보기에 쓴다 (색 입히기와 같은 책 전체 틀 색) */
+ipcMain.handle('finished:palette', async (_e, { id }) => {
+  needLogin();
+  const project = await shelf.current(id);
+  try {
+    const pal = await bookPalette(project);
+    if (!pal) return { ok: false, error: '이 책에 PDF 가 없어요.' };
+    const hex = (c) => (c ? `#${[c.r, c.g, c.b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('')}` : null);
+    return { ok: true, palette: { main: hex(pal.main), accent: hex(pal.accent), ink: hex(pal.ink) } };
+  } catch (e) { return { ok: false, error: e && e.encrypted ? pdfColorError(e) : 'NAS 에 닿지 못했거나 PDF 를 읽지 못했어요.' }; }
 });
 
 // ── 원고 고치기: 완성본을 만든 원고(NAS 책 폴더의 source/)를 앱에서 고치고, 원래 틀 그대로 다시 짠다 ─────────────
@@ -1714,7 +1827,14 @@ function sampleText(project) {
 async function finishedText(project) {
   try {
     const folder = sourceFolder(project, []) || sourceFolder(project, (await moduleList()).modules);
-    if (!folder) return { outline: [], sample: '' };
+    if (!folder) {
+      // 원고 없는 완성본: 첫 PDF 앞쪽 글을 보낸다 (뽑은 글이 조금 어긋나도 책 느낌만 알리면 된다)
+      const items = ((project.finished && project.finished.items) || []).filter(i => F.isPdf(i.path));
+      const item = items.find(i => !i.print) || items[0];
+      if (!item) return { outline: [], sample: '' };
+      const got = await finishedPdfFile(project, item);
+      return { outline: [], sample: (await pdfSampleText(got.file)).replace(/[ \t]+/g, ' ').slice(0, 1500) };
+    }
     const info = await sourceInfo(folder);
     const strip = (v) => String(v).replace(/<[^>]*>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
     if (info.kind === 'text') return { outline: [], sample: textUnits(project, info).map(u => strip(u.t)).filter(t => t.length > 1).join('\n').slice(0, 1500) };

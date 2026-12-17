@@ -273,6 +273,16 @@
     mapMarkup(html, (v) => eachColor(v, (rgb) => { const k = `${hex2(rgb.r)}${hex2(rgb.g)}${hex2(rgb.b)}`; count.set(k, (count.get(k) || 0) + 1); return null; }));
     // 이름 있는 색 (:root{--teal:#0F4C5C …}) — 앞의 것이 기본, 뒤에서 다시 정하면 그것
     String(html).replace(/(--[\w-]+)\s*:\s*(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\b/g, (m, n, v) => { vars[n.toLowerCase()] = hexRgb(v.slice(1)); return m; });
+    return paletteFromCounts(count, vars);
+  }
+  /**
+   * 쓴 색과 쓴 횟수(Map '#' 없는 rrggbb → 횟수)로 틀의 색 찾기 — HTML 틀(templatePalette)과 PDF(lib/pdfrecolor.js)가 같이 쓴다
+   * @param {Map<string, number>} count
+   * @param {object} [vars] 이름 있는 색 { '--teal': rgb }
+   * @param {{ tintedInk?: boolean }} [opts] tintedInk: 글자색 후보에서 순수 무채색(검정·회색)은 뺀다 —
+   *   PDF 는 --ink 이름이 없고 가장 많이 쓴 짙은 색이 흔히 순검정인데, 그것을 글자색으로 잡으면 빛깔 있는 짙은 글자가 옅어진다
+   */
+  function paletteFromCounts(count, vars = {}, opts = {}) {
     const pick = (names) => { for (const n of names) if (vars[n]) return vars[n]; return null; };
     const colors = [...count].map(([k, n]) => ({ rgb: hexRgb(k), n, ...rgbHsl(hexRgb(k)) }));
     let main = pick(MAIN_VARS), accent = pick(ACCENT_VARS);
@@ -295,7 +305,7 @@
       if (!accent && top[1]) accent = vivid(top[1]);
     }
     if (!ink) {
-      const dark = colors.filter(x => x.l < 0.25 && x.c < 0.15).sort((a, b) => b.n - a.n);
+      const dark = colors.filter(x => x.l < 0.25 && x.c < 0.15 && !(opts.tintedInk && x.c < 0.02)).sort((a, b) => b.n - a.n);
       if (dark[0]) ink = dark[0].rgb;
     }
     return { main, accent, ink };
@@ -356,5 +366,5 @@
     return mapMarkup(src, (v) => eachColor(v, map));
   }
 
-  return { recolorHtml, templatePalette, mapper, mapCss, mapMarkup, eachColor, rgbHsl, hexRgb };
+  return { recolorHtml, templatePalette, paletteFromCounts, mapper, mapCss, mapMarkup, eachColor, rgbHsl, hslRgb, hexRgb };
 }));

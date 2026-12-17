@@ -283,6 +283,23 @@ async function parsePdf(file) {
   return { blocks: pdfBlocks(lines), images: 0 };
 }
 
+/** PDF 앞쪽 몇 장의 글 — 원고 없는 완성본으로 디자인 시안을 만들 때 책 느낌을 알리는 데만 쓴다 */
+async function pdfSampleText(file, maxPages = 4) {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const data = new Uint8Array(fs.readFileSync(file));
+  const doc = await pdfjs.getDocument({ data, isEvalSupported: false, useSystemFonts: true }).promise;
+  try {
+    const pages = [];
+    for (let p = 1; p <= Math.min(doc.numPages, maxPages); p++) {
+      const page = await doc.getPage(p);
+      const tc = await page.getTextContent();
+      const [, y0, , y1] = page.view || [0, 0, 0, 0];
+      pages.push({ height: y1 - y0, items: tc.items });
+    }
+    return pdfLines(pages).map(l => l.text).join('\n');
+  } finally { doc.destroy(); }
+}
+
 async function parseFile(file, opts = {}) {
   const ext = path.extname(file).toLowerCase();
   if (ext === '.docx') return parseDocx(file, opts);
@@ -291,4 +308,4 @@ async function parseFile(file, opts = {}) {
   throw new Error('Word(.docx), PDF, 텍스트(.txt, .md) 파일만 올릴 수 있어요.');
 }
 
-module.exports = { parseFile, parseText, htmlToBlocks, markTabBlanks, pdfLines, pdfBlocks, cleanPdfText };
+module.exports = { parseFile, pdfSampleText, parseText, htmlToBlocks, markTabBlanks, pdfLines, pdfBlocks, cleanPdfText };
