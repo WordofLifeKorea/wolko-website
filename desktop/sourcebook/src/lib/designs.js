@@ -136,7 +136,7 @@
     const c = d.colors;
     const onMain = contrast(c.accent, c.main) >= 3 ? c.accent : '#ffffff';
     const accentInk = contrast(c.accent, '#ffffff') >= 3 ? c.accent : c.main;
-    const tint = mix(c.paper, c.main, 0.09);
+    const tint = mix(c.paper, c.main, 0.09); // 두 판 책자의 기본 테마도 같은 값을 쓴다 (editionBooklet.js BOX_TINT)
     return {
       '--c1': c.main, '--c2': c.accent, '--c3': tint, '--ink': c.ink, '--c2t': onMain, '--ds-paper': c.paper,
       '--ds-line': mix(c.paper, c.main, 0.45), '--ds-soft-line': mix(c.paper, c.main, 0.2),

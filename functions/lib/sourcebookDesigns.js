@@ -137,7 +137,7 @@ const DESIGN_SCHEMA_ONE = {
     },
     heading: enumField(CHOICES.heading, '세션·과·장 머리: band=주색 띠 상자에 흰 글자, rule=위에 굵은 주색 선, number=크고 가는 번호와 밑줄, tab=주색 작은 이름표 번호와 강조색 밑줄'),
     box: enumField(CHOICES.box, '성경 인용·암송·활동 상자 (카드처럼 보이는 테두리 상자는 없음): fill=크림에 주색을 아주 조금 섞은 옅은 면, rule=위아래 주색 선만'),
-    corner: enumField(CHOICES.corner, '모서리: round=살짝 둥글게, square=각지게'),
+    corner: enumField(CHOICES.corner, '작은 것(이름표 번호·정답 칠·작은 카드)의 모서리: round=살짝 둥글게, square=각지게. 상자·장 머리 띠는 늘 각지게'),
   },
 };
 /** 시안은 꼭 셋 (배열 길이 제한 대신 a·b·c 세 칸) */

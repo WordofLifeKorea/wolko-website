@@ -184,3 +184,17 @@ test('두 판 책자 모양: 쪽 바탕 크림(@page), 본문 Pretendard, 카드
   assert.ok(fs.existsSync(path.join(fontDir, 'LICENSE.txt')));
   assert.match(fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8'), /'fonts', 'pretendard', 'pretendard\.css'/);
 });
+
+test('두 판 책자 기본 테마: 상자 바탕이 크림 쪽 위에서도 보이고, 디자인과 같은 계산', () => {
+  const { palette, PALETTES } = require('../src/lib/editionBooklet');
+  for (const theme of Object.keys(PALETTES)) {
+    for (const kind of ['training', 'lesson']) {
+      const p = palette(kind, theme, null);
+      const c = D.contrast(p.c3, D.PAPER);
+      assert.ok(c >= 1.08 && c < 1.6, `${kind}/${theme} ${p.c3} 대비 ${c.toFixed(3)}`);
+      assert.ok(D.contrast(p.ink, p.c3) >= 9, `${kind}/${theme} 상자 안 글자`);
+    }
+  }
+  const d = D.normalizeDesign(spec());
+  assert.equal(palette('lesson', 'wave', d).c3, D.designVars(d)['--c3']);
+});

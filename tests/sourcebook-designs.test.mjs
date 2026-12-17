@@ -6,7 +6,7 @@ import { fakeD1 } from './helpers/campteam-fakes.mjs';
 import { createHubSessionToken } from '../functions/lib/hubAccounts.js';
 import { onRequestGet as listGet, onRequestPost as makePost } from '../functions/api/sourcebook/designs/index.js';
 import { onRequestDelete as designDelete } from '../functions/api/sourcebook/designs/[id].js';
-import { normalizeDesign, contrast, DESIGN_SCHEMA, MAKE_PER_HOUR, bookDesignSummary } from '../functions/lib/sourcebookDesigns.js';
+import { normalizeDesign, contrast, DESIGN_SCHEMA, MAKE_PER_HOUR, bookDesignSummary, CHOICES as SERVER_CHOICES, PAPER } from '../functions/lib/sourcebookDesigns.js';
 import { summarize } from '../functions/lib/sourcebookBooks.js';
 import { NEW_BOOK_BRIEF } from '../functions/lib/sourcebookBrief.js';
 
@@ -192,9 +192,12 @@ test('서버와 프로그램의 거르는 규칙이 같다', () => {
     draft('밝은 주색', '#ffe066', { colors: { main: '#ffe066', accent: '#fff', paper: '#333', ink: '#aaa' } }),
     { name: 'x'.repeat(50), colors: { main: 'blue' }, cover: { layout: 'band', motif: 'waves', align: 'bottom' }, type: { title: 'sans-light', body: 'serif' }, heading: 'tab', box: 'rule', corner: 'round', id: 'd-ok' },
     { id: 'BAD ID', mood: '\u0000줄\n바꿈' },
+    { name: '예전 테두리', colors: { main: '#0f4c5c', accent: '#f2b134', paper: '#dff0ff', ink: '#1d2b30' }, type: { title: 'serif', body: 'serif' }, box: 'outline', corner: 'square' },
     null, [], 'str',
   ];
   for (const x of inputs) assert.deepEqual(normalizeDesign(x), appDesigns.normalizeDesign(x));
+  assert.deepEqual(SERVER_CHOICES, appDesigns.CHOICES);
+  assert.equal(PAPER, appDesigns.PAPER);
   // Claude 에게 주는 틀(스키마)의 고를 값도 프로그램 값과 같아야 한다
   const one = DESIGN_SCHEMA.properties.a.properties;
   assert.deepEqual(appDesigns.CHOICES, {
@@ -202,7 +205,7 @@ test('서버와 프로그램의 거르는 규칙이 같다', () => {
     motif: one.cover.properties.motif.enum,
     align: one.cover.properties.align.enum,
     title: one.type.properties.title.enum,
-    body: ['sans'],
+    body: SERVER_CHOICES.body, // 본문 글꼴은 고르지 않는다(스키마에 없음)
     heading: one.heading.enum,
     box: one.box.enum,
     corner: one.corner.enum,
