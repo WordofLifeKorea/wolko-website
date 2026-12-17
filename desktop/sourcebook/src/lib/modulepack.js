@@ -315,12 +315,71 @@ function fitBook(sections, budget = BOOK_BUDGET) {
 }
 
 /** 책 전체 지시 (번역과 두 판 엮기에 함께 간다 — 편집 화면 「책 전체 지시」 칸에서 고칠 수 있다) */
+/** 모듈 하나로 만드는 교회 공과판의 과 수 (사용자 결정 2026-12-17: 어떤 모듈이든 12주) */
+const LESSON_TARGET = 12;
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, k) => a + k);
+/**
+ * 원문 과(장) n개 → 공과 12과. 과마다 { chapters: [원문 과 순번(0부터)], part, parts }.
+ * 원문이 12과보다 적으면 원문 과 하나를 여러 과로 나누고(4과면 과마다 3과), 많으면 이웃한 원문 과를 묶는다.
+ */
+function lessonMap(n, total = LESSON_TARGET) {
+  if (!n) return [];
+  const out = [];
+  for (let j = 0; j < total; j++) {
+    if (n < total) out.push({ chapters: [Math.floor((j * n) / total)] });
+    else out.push({ chapters: range(Math.floor((j * n) / total), Math.floor(((j + 1) * n) / total) - 1) });
+  }
+  for (const m of out) {
+    const same = m.chapters.length === 1 ? out.filter(x => x.chapters.length === 1 && x.chapters[0] === m.chapters[0]) : [m];
+    m.parts = same.length;
+    m.part = same.indexOf(m) + 1;
+  }
+  return out;
+}
+const PART_TEXT = {
+  2: ['여는 이야기와 본론(말씀·강의 내용)', '적용(삶에 잇기·결단·다음 걸음)과 소그룹 질문·학생 노트 활동'],
+  3: ['여는 이야기(Hook)와 본론 첫 대목', '본론의 나머지 대목', '적용(Connection·Choice·Next Steps)과 소그룹 질문·학생 노트 활동'],
+};
+const lessonTitle = (lessons, c) => cleanTitle((lessons[c] && lessons[c].title) || '') || `${c + 1}과`;
+/** 공과 한 과가 원문의 어디를 다루는지 (나누기·한 과 쓰기에 알린다) */
+function partHint(m, lessons) {
+  const c = m.chapters;
+  if (c.length > 1) return `원문 ${c[0] + 1}~${c[c.length - 1] + 1}과(${c.map(x => `「${lessonTitle(lessons, x)}」`).join(', ')})를 한 과로 묶는다.`;
+  const head = `원문 ${c[0] + 1}과 「${lessonTitle(lessons, c[0])}」`;
+  if (m.parts === 1) return `${head} 전체를 한 과로.`;
+  const what = (PART_TEXT[m.parts] || [])[m.part - 1] || `원문 차례를 ${m.parts}부분으로 나눈 ${m.part}번째 부분`;
+  return `${head}을 ${m.parts}과로 나눈 ${m.part}번째 과: ${what}. 같은 원문 과의 다른 과와 내용이 겹치지 않게.`;
+}
+/** 나누기 지시에 넣을 12과 짜임 (원문 과마다 한 줄) */
+function planLines(mod) {
+  const lessons = mod.lessons || [];
+  const map = lessonMap(lessons.length);
+  const lines = [];
+  for (let j = 0; j < map.length;) {
+    const m = map[j];
+    let k = j;
+    while (k + 1 < map.length && m.chapters.length === 1 && map[k + 1].chapters.length === 1 && map[k + 1].chapters[0] === m.chapters[0]) k++;
+    const span = k > j ? `${j + 1}~${k + 1}과` : `${j + 1}과`;
+    const c = m.chapters;
+    const from = c.length > 1 ? `원문 ${c[0] + 1}~${c[c.length - 1] + 1}과` : `원문 ${c[0] + 1}과 「${lessonTitle(lessons, c[0])}」`;
+    const how = m.parts === 3 ? ' (여는 이야기·본론 첫 대목 / 본론 나머지 / 적용·결단·소그룹)' : m.parts === 2 ? ' (여는 이야기·본론 / 적용·결단·소그룹)' : m.parts > 3 ? ` (원문 차례대로 ${m.parts}부분)` : '';
+    lines.push(`- 공과 ${span}: ${from}${how}`);
+    j = k + 1;
+  }
+  return lines;
+}
+
 function instructionFor(mod) {
   const n = mod.lessons.length;
   const roles = ROLES.filter(r => mod.lessons.some(l => l.docs[r]));
+  let map = planLines(mod);
+  if (map.join('\n').length > 900) map = [...map.slice(0, 10), `- (나머지도 원문 차례대로 ${LESSON_TARGET}과에 고르게)`];
   const lines = [
-    `이 책은 Word of Life 본부 모듈 「${mod.title}」(${n}과)를 통째로 옮긴 것이다. 원문의 과 하나가 공과·트레이닝의 한 과(세션)다. 과 수와 차례는 원문대로 ${n}과로 두고, 12과 기본보다 이 지시가 먼저다.`,
-    `원문은 과마다 ${roles.map(r => ROLE_LABEL[r]).join(', ')}이(가) 있고, 장 이름 앞의 「n과 · 쓰임」으로 어느 과·어느 문서인지 알 수 있다.`,
+    `이 책은 Word of Life 본부 모듈 「${mod.title}」(원문 ${n}과)를 통째로 옮긴 것이다. 장 이름 앞의 「n과 · 쓰임」은 원문의 과 번호와 문서다(이 책의 공과 번호와 다르다).`,
+    `교회 공과판은 원문 ${n}과를 공과 ${LESSON_TARGET}과(12주)로 만든다. ${LESSON_TARGET}과보다 줄이지 말고, 원문 차례를 지켜 이렇게 나눈다:`,
+    ...map,
+    '나눈 과마다 그 부분을 중심으로 쓰고, 같은 원문 과의 다른 과와 겹치지 않게 한다. 코어 트레이닝판은 원문 과마다 세션 하나로 둔다.',
+    `원문은 과마다 ${roles.map(r => ROLE_LABEL[r]).join(', ')}이(가) 있다.`,
   ];
   if (roles.includes('lesson')) lines.push('교사용 대본이 그 과의 중심이다. 대본 안 굵은 낱말은 학생 노트 빈칸의 정답이므로 [[빈칸]] 으로 살린다. 「Sticky Statement」는 그 과의 기억할 한 문장, 「Key Verse」는 암송 구절이다.');
   if (roles.includes('leader')) lines.push('소그룹 인도 가이드의 질문 뒤 괄호 설명은 질문별 예상 답변과 막힐 때 안내(help)로 살린다.');
@@ -328,11 +387,28 @@ function instructionFor(mod) {
   lines.push('원문 성경은 NKJV 이므로 성경 인용은 개역개정으로 옮긴다. 미국 문화에만 있는 예(테마파크·음식·학교 행사 등)는 한국 학생에게 익숙한 예로 바꾼다. 원문의 PPT 화면 안내([Show the PowerPoint slide …])는 빼거나 「화면을 보여 준다」 정도로 줄인다.');
   return lines.join('\n');
 }
+/** 0.2.10 에 넣은 모듈 책의 지시(「과 수는 원문대로」)를 12과 지시로 바꾼다. 바꿨으면 새 지시, 아니면 null */
+function upgradeInstruction(project) {
+  const ins = String((project && project.instruction) || '');
+  if (!project || !project.module || !Array.isArray(project.module.lessons) || !/12과 기본보다 이 지시가 먼저/.test(ins)) return null;
+  const rest = ins.split('\n').filter(l => !/12과 기본보다 이 지시가 먼저|장 이름 앞의 「n과 · 쓰임」으로/.test(l));
+  const fresh = instructionFor(project.module).split('\n');
+  // 새 지시의 앞부분(모듈 소개·12과 짜임·원문 문서)으로 바꾸고, 그 뒤 원래 줄(사람이 더한 것 포함)은 그대로
+  const head = fresh.slice(0, fresh.findIndex(l => l.startsWith('원문은 과마다')) + 1);
+  const keep = rest.filter(l => !l.startsWith('원문은 과마다'));
+  return [...head, ...keep].join('\n').slice(0, 2000);
+}
 
 /**
- * 모듈로 만든 책은 원문의 과가 곧 한 과(세션)다. 두 판 나누기 결과의 과 수가 모듈 과 수와 같으면,
- * 과마다 근거 문단을 그 과의 장(교사용 대본·인도 가이드·학생 노트·부모님 편지) 문단 전부로 맞춘다
- * (나누기가 문단 id 를 빠뜨리거나 다른 과 것을 섞어도 과 하나를 쓸 때 그 과 원문을 다 보게).
+ * 모듈로 만든 책에서 원문 과(장)의 문단 id 들 (교사용 대본·인도 가이드·학생 노트·부모님 편지)
+ */
+function chapterBlocks(project, c) {
+  const lessons = project.module.lessons;
+  return (project.sections || []).filter(s => s.lesson === (lessons[c] && lessons[c].no)).flatMap(s => (s.blocks || []).map(b => b.id));
+}
+/**
+ * 원문의 과가 곧 한 세션인 판(코어 트레이닝판): 나누기 결과의 세션 수가 모듈 과 수와 같으면,
+ * 세션마다 근거 문단을 그 과 원문 전부로 맞춘다 (나누기가 문단 id 를 빠뜨리거나 다른 과 것을 섞어도 그 과 원문을 다 보게).
  * @returns {boolean} 맞췄는지
  */
 function alignUnits(project, ed) {
@@ -340,10 +416,42 @@ function alignUnits(project, ed) {
   if (!lessons || !ed || !Array.isArray(ed.units) || ed.units.length !== lessons.length) return false;
   let hit = false;
   ed.units.forEach((u, i) => {
-    const ids = (project.sections || []).filter(s => s.lesson === lessons[i].no).flatMap(s => (s.blocks || []).map(b => b.id));
+    const ids = chapterBlocks(project, i);
     if (ids.length) { u.plan.block_ids = ids; hit = true; }
   });
   return hit;
+}
+/**
+ * 나누기 결과를 모듈 짜임에 맞춘다.
+ *  - 교회 공과판: 늘 12과. 나누기가 12과로 나눴으면 과마다 근거 문단을 맡은 원문 과 전부로 두고 「다룰 부분」을 알리며,
+ *    12과가 아니면 원문 과에 맞춰 12과를 새로 짠다(제목·본문 등은 한 과를 쓸 때 Claude 가 정한다).
+ *  - 코어 트레이닝판: 원문 과마다 한 세션 (alignUnits).
+ * @returns {'' | 'aligned' | 'rebuilt'} 무엇을 했는지
+ */
+function shapeUnits(project, kind, ed) {
+  const lessons = project && project.module && Array.isArray(project.module.lessons) ? project.module.lessons : null;
+  if (!lessons || !lessons.length || !ed || !Array.isArray(ed.units)) return '';
+  if (kind === 'training') return alignUnits(project, ed) ? 'aligned' : '';
+  if (kind !== 'lesson') return '';
+  const map = lessonMap(lessons.length);
+  const idsOf = (m) => m.chapters.flatMap(c => chapterBlocks(project, c));
+  if (!map.some(m => idsOf(m).length)) return '';
+  if (ed.units.length === map.length) {
+    ed.units.forEach((u, j) => {
+      const ids = idsOf(map[j]);
+      if (ids.length) u.plan.block_ids = ids;
+      u.plan.source_part = partHint(map[j], lessons);
+    });
+    return 'aligned';
+  }
+  const had = ed.units.length;
+  ed.units = map.map((m) => {
+    const hint = partHint(m, lessons);
+    const title = m.chapters.length > 1 ? m.chapters.map(c => lessonTitle(lessons, c)).join(' · ') : `${lessonTitle(lessons, m.chapters[0])}${m.parts > 1 ? ` (${m.part}/${m.parts})` : ''}`;
+    return { plan: { title, step_label: '', goal: '', passage_ref: '', memory_ref: '', focus: hint, source_part: hint, block_ids: idsOf(m) }, body: null, status: 'planned', error: '', builtAt: '', history: [] };
+  });
+  ed.notes = [...(Array.isArray(ed.notes) ? ed.notes : []), `나누기가 ${had}과로 나눠서, 원문 ${lessons.length}과에 맞춰 ${map.length}과로 다시 나눴어요.`];
+  return 'rebuilt';
 }
 
 /** 화면·작업 기록에 보일 한 줄 요약 */
@@ -365,5 +473,6 @@ function moduleInfo(mod, source) {
 
 module.exports = {
   ROLES, ROLE_LABEL, classify, cleanTitle, analyzeModule, groupModules, walkDir, unzipTo, scanSource,
-  labelLessonFront, mergeSections, readModule, alignUnits, fitBook, instructionFor, summary, moduleInfo, junk,
+  labelLessonFront, mergeSections, readModule, alignUnits, shapeUnits, lessonMap, partHint, planLines, upgradeInstruction, LESSON_TARGET,
+  fitBook, instructionFor, summary, moduleInfo, junk,
 };

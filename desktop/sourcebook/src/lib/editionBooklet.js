@@ -2,12 +2,14 @@
 /**
  * 두 판 책자 HTML — 4×6배판(188×257mm). Electron(Chromium) printToPDF 로 PDF 가 된다.
  *   코어 트레이닝판: leader(강사용 지침서) · participant(참가자 노트)
- *   교회 공과판:     teacher(교사용) · student(학생용) · cards(친구 초대 카드, A4 한 장에 10장)
+ *   교회 공과판:     teacher(교사용) · elementary(초등용) · student(중고등용) · cards(친구 초대 카드, A4 한 장에 10장)
+ *   4주 강의안:      leader(교사가 한 주 한 시간씩 진행하는 강의안, 모양은 트레이닝판 강사용과 같다)
  * 같은 세션·과 내용에서 빈칸 [[낱말]] 은 강사용·교사용에 정답으로, 참가자·학생용에 빈칸으로 찍힌다.
+ * 초등용과 중고등용은 같은 짜임(같은 칸·같은 쓰는 줄 수)으로 찍어 한 반에서 함께 쓸 수 있게 한다. 초등용 글(body.el)이 없으면 중고등용 글을 쓴다.
  * editable 이면 고칠 수 있는 글마다 data-e="세션번호|경로" 를 붙여, 미리보기에서 눌러 고칠 수 있게 한다.
  */
 const { inline } = require('./booklet');
-const { LABEL, BOOKS, splitBlanks, stripBlanks, describePath, unitName } = require('./editions');
+const { LABEL, BOOKS, SESSION_LIKE, splitBlanks, stripBlanks, describePath, unitName } = require('./editions');
 const D = require('./designs');
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -66,7 +68,7 @@ function makeTools(editable, kind, ed) {
 function cover({ kind, book, title, meta, design }) {
   const bookName = Object.fromEntries(BOOKS[kind])[book];
   const series = kind === 'training' ? 'WOLKO CORE TRAINING' : 'WOLKO 교회 공과';
-  const learner = book === 'participant' || book === 'student';
+  const learner = book === 'participant' || book === 'student' || book === 'elementary';
   return `<section class="cover ${learner ? 'cover-light' : 'cover-dark'}">${design ? D.MOTIF_HTML : ''}
   <div class="cv-top"><span class="cv-series">${esc(series)}</span><span class="cv-book">${esc(bookName)}</span></div>
   <div class="cv-main">
@@ -83,7 +85,7 @@ function cover({ kind, book, title, meta, design }) {
 function toc({ kind, ed, project, meta }) {
   const items = ed.units.map((u, i) => {
     const t = stripBlanks((u.body && u.body.title) || u.plan.title);
-    if (kind === 'training') { const m = num(u.body && u.body.minutes) || num(u.plan && u.plan.minutes); return `<li><span class="num">SESSION ${two(i + 1)}</span><span class="t">${inline(t)}</span><span class="m">${m ? `${m}분` : ''}</span></li>`; }
+    if (SESSION_LIKE.has(kind)) { const m = num(u.body && u.body.minutes) || num(u.plan && u.plan.minutes); return `<li><span class="num">${unitNo(kind, i)}</span><span class="t">${inline(t)}${kind === 'lecture' && u.body && has(u.plan && u.plan.title) ? `<small>${inline(u.plan.title)}</small>` : ''}</span><span class="m">${m ? `${m}분` : ''}</span></li>`; }
     const step = (u.body && u.body.step_label) || u.plan.step_label;
     return `<li><span class="num">${i + 1}과</span><span class="t">${inline(t)}${has(step) ? `<small>${inline(step)}</small>` : ''}</span></li>`;
   }).join('');
@@ -107,17 +109,20 @@ const scripture = (s, i, base, de) => (has(s.text) || has(s.ref)
   ? `<blockquote class="scripture">${has(s.text) ? `<p${de(i, `${base}.text`)}>${rich(s.text, 'plain')}</p>` : ''}${has(s.ref) ? `<cite${de(i, `${base}.ref`)}>${esc(s.ref)}</cite>` : ''}</blockquote>`
   : '');
 
-const pending = (kind, i, u) => `<section class="unit unit-pending" data-u="${i}"><header class="u-head"><span class="u-no">${kind === 'training' ? `SESSION ${two(i + 1)}` : `${i + 1}과`}</span><h2>${inline(stripBlanks(u.plan.title))}</h2></header>
+/** 세션·과·주 번호 */
+const unitNo = (kind, i) => (kind === 'training' ? `SESSION ${two(i + 1)}` : kind === 'lecture' ? `${i + 1}주` : `${i + 1}과`);
+const pending = (kind, i, u) => `<section class="unit unit-pending" data-u="${i}"><header class="u-head"><span class="u-no">${unitNo(kind, i)}</span><h2>${inline(stripBlanks(u.plan.title))}</h2></header>
   <p class="pending-note">${u.status === 'failed' ? `엮지 못했어요: ${esc(u.error || '')}` : '아직 엮지 않았어요. 「엮기」를 누르면 Claude가 이 자리를 채워요.'}</p></section>`;
 
 // ── 코어 트레이닝판 ────────────────────────────────────────
-function trainingUnit(u, i, book, de) {
+function trainingUnit(u, i, book, de, kind = 'training') {
   const b = u.body;
   const leader = book === 'leader';
   const mode = leader ? 'answer' : 'blank';
+  const lecture = kind === 'lecture';
   const out = [];
-  out.push(`<header class="u-head"><span class="u-no">SESSION ${two(i + 1)}</span>${leader && num(b.minutes) ? `<span class="u-min">${num(b.minutes)}분</span>` : ''}<h2${de(i, 'title')}>${rich(b.title, 'plain')}</h2></header>`);
-  if (leader && has(b.goal)) out.push(`<div class="goalbox"><span class="lb">세션 목표</span><p${de(i, 'goal')}>${rich(b.goal, 'plain')}</p></div>`);
+  out.push(`<header class="u-head"><span class="u-no">${unitNo(kind, i)}</span>${lecture && has(u.plan && u.plan.title) ? `<span class="u-step">${inline(u.plan.title)}</span>` : ''}${leader && num(b.minutes) ? `<span class="u-min">${num(b.minutes)}분</span>` : ''}<h2${de(i, 'title')}>${rich(b.title, 'plain')}</h2></header>`);
+  if (leader && has(b.goal)) out.push(`<div class="goalbox"><span class="lb">${lecture ? '이번 주 목표' : '세션 목표'}</span><p${de(i, 'goal')}>${rich(b.goal, 'plain')}</p></div>`);
   if (leader && b.timeline.length) {
     out.push(`<table class="timeline"><caption>진행</caption>${b.timeline.map((t, k) => `<tr><td class="tm">${num(t.minutes)}분</td><td${de(i, `timeline.${k}.what`)}>${rich(t.what, 'plain')}</td></tr>`).join('')}</table>`);
   }
@@ -130,9 +135,9 @@ function trainingUnit(u, i, book, de) {
     else if (p.kind === 'scripture') out.push(scripture({ text: p.text, ref: p.ref }, i, `parts.${k}`, de));
     else if (p.kind === 'discuss') out.push(`<div class="discuss"><span class="lb">생각 나눔</span><p${de(i, path)}>${rich(p.text, mode)}</p>${leader ? '' : lines(3)}</div>`);
     else if (p.kind === 'activity') {
-      if (leader) out.push(`<div class="activity"><span class="lb">활동</span><p${de(i, path)}>${rich(p.text, 'plain')}</p>${has(p.participant) ? `<p class="pnote"><b>참가자 노트</b> <span${de(i, `parts.${k}.participant`)}>${rich(p.participant, 'answer')}</span></p>` : ''}</div>`);
+      if (leader) out.push(`<div class="activity"><span class="lb">활동</span><p${de(i, path)}>${rich(p.text, 'plain')}</p>${has(p.participant) ? `<p class="pnote"><b>${lecture ? '학생 안내' : '참가자 노트'}</b> <span${de(i, `parts.${k}.participant`)}>${rich(p.participant, 'answer')}</span></p>` : ''}</div>`);
       else if (has(p.participant)) out.push(`<div class="activity"><span class="lb">활동</span><p${de(i, `parts.${k}.participant`)}>${rich(p.participant, 'blank')}</p>${lines(3)}</div>`);
-    } else if (p.kind === 'tip') { if (leader) out.push(`<aside class="tip"><span class="lb">강사 도움말</span><p${de(i, path)}>${rich(p.text, 'plain')}</p></aside>`); }
+    } else if (p.kind === 'tip') { if (leader) out.push(`<aside class="tip"><span class="lb">${lecture ? '교사 도움말' : '강사 도움말'}</span><p${de(i, path)}>${rich(p.text, 'plain')}</p></aside>`); }
   });
   if (!leader) out.push(`<div class="memo-box"><span class="lb">메모</span>${lines(4)}</div>`);
   return `<section class="unit" data-u="${i}">${out.join('\n')}</section>`;
@@ -162,15 +167,22 @@ function teacherUnit(u, i, de) {
   out.push(`<table class="facts">${facts.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`);
   if (has(b.devotion)) out.push(`<div class="devotion"><span class="lb">교사 묵상</span><p${de(i, 'devotion')}>${rich(b.devotion, 'plain')}</p></div>`);
   out.push(`<div class="flow">${STEPS.map(([, name], n) => `<span><b>${two(n + 1)}</b>${name}</span>`).join('')}</div>`);
+  const el = elOf(b);
+  // 초등용 글이 중고등용과 다를 때만 그 아래 작게 (같은 자리, 정답 보임)
+  const elLine = (text, path, cls = 'elv') => (has(text) ? `<p class="${cls}"><b>초등</b> <span${de(i, path)}>${rich(text, 'answer')}</span></p>` : '');
   // 01 열기
-  out.push(`<div class="step">${stepHead(1, '열기')}${has(b.open.student) ? `<div class="for-student"><span class="lb">학생용</span><p${de(i, 'open.student')}>${rich(b.open.student, 'answer')}</p></div>` : ''}${has(b.open.teacher) ? `<p class="guide"${de(i, 'open.teacher')}>${rich(b.open.teacher, 'plain')}</p>` : ''}</div>`);
+  out.push(`<div class="step">${stepHead(1, '열기')}${has(b.open.student) ? `<div class="for-student"><span class="lb">학생용</span><p${de(i, 'open.student')}>${rich(b.open.student, 'answer')}</p>${el.open !== b.open.student ? elLine(el.open, 'el.open') : ''}</div>` : ''}${has(b.open.teacher) ? `<p class="guide"${de(i, 'open.teacher')}>${rich(b.open.teacher, 'plain')}</p>` : ''}</div>`);
   // 02 말씀
   out.push(`<div class="step">${stepHead(2, '말씀')}${scripture(b.passage, i, 'passage', de)}${has(b.word.teacher) ? `<p class="guide"${de(i, 'word.teacher')}>${rich(b.word.teacher, 'plain')}</p>` : ''}
-    <ol class="points">${b.word.points.map((p, k) => `<li><p${de(i, `word.points.${k}.text`)}>${rich(p.text, 'answer')}</p>${has(p.teacher_note) ? `<p class="tnote"${de(i, `word.points.${k}.teacher_note`)}>${rich(p.teacher_note, 'plain')}</p>` : ''}</li>`).join('')}</ol></div>`);
+    <ol class="points">${b.word.points.map((p, k) => `<li><p${de(i, `word.points.${k}.text`)}>${rich(p.text, 'answer')}</p>${el.points[k] && el.points[k].text !== p.text ? elLine(el.points[k].text, `el.points.${k}.text`) : ''}${has(p.teacher_note) ? `<p class="tnote"${de(i, `word.points.${k}.teacher_note`)}>${rich(p.teacher_note, 'plain')}</p>` : ''}</li>`).join('')}</ol></div>`);
   // 03 함께 이야기하기 — 질문마다 예상 답변·막힐 때 안내
-  out.push(`<div class="step">${stepHead(3, '함께 이야기하기')}<ol class="qs">${b.share.questions.map((q, k) => `<li><p class="q"${de(i, `share.questions.${k}.q`)}>${rich(q.q, 'answer')}</p>${has(q.help) ? `<p class="tnote"${de(i, `share.questions.${k}.help`)}><b>예상 답변·안내</b> ${rich(q.help, 'plain')}</p>` : ''}</li>`).join('')}</ol></div>`);
+  out.push(`<div class="step">${stepHead(3, '함께 이야기하기')}<ol class="qs">${b.share.questions.map((q, k) => {
+    const e = el.questions[k];
+    const elq = e && e.q !== q.q ? `${elLine(e.q, `el.questions.${k}.q`)}${has(e.help) && e.help !== q.help ? `<p class="tnote elv"${de(i, `el.questions.${k}.help`)}><b>초등 예상 답변·안내</b> ${rich(e.help, 'plain')}</p>` : ''}` : '';
+    return `<li><p class="q"${de(i, `share.questions.${k}.q`)}>${rich(q.q, 'answer')}</p>${has(q.help) ? `<p class="tnote"${de(i, `share.questions.${k}.help`)}><b>예상 답변·안내</b> ${rich(q.help, 'plain')}</p>` : ''}${elq}</li>`;
+  }).join('')}</ol></div>`);
   // 04 다음 걸음 — 실천·주간 실천 달력·암송·결단
-  out.push(`<div class="step">${stepHead(4, '다음 걸음')}${has(b.challenge.student) ? `<div class="for-student"><span class="lb">이번 주 실천</span><p${de(i, 'challenge.student')}>${rich(b.challenge.student, 'answer')}</p></div>` : ''}${has(b.challenge.teacher) ? `<p class="guide"${de(i, 'challenge.teacher')}>${rich(b.challenge.teacher, 'plain')}</p>` : ''}${memoryBox(b, i, de)}${has(b.close.commitment) ? `<div class="commit"${de(i, 'close.commitment')}>${rich(b.close.commitment, 'answer')}</div>` : ''}${has(b.close.teacher) ? `<p class="guide"${de(i, 'close.teacher')}>${rich(b.close.teacher, 'plain')}</p>` : ''}</div>`);
+  out.push(`<div class="step">${stepHead(4, '다음 걸음')}${has(b.challenge.student) ? `<div class="for-student"><span class="lb">이번 주 실천</span><p${de(i, 'challenge.student')}>${rich(b.challenge.student, 'answer')}</p>${el.challenge !== b.challenge.student ? elLine(el.challenge, 'el.challenge') : ''}</div>` : ''}${has(b.challenge.teacher) ? `<p class="guide"${de(i, 'challenge.teacher')}>${rich(b.challenge.teacher, 'plain')}</p>` : ''}${memoryBox(b, i, de)}${has(b.close.commitment) ? `<div class="commit"${de(i, 'close.commitment')}>${rich(b.close.commitment, 'answer')}</div>${el.commitment !== b.close.commitment ? elLine(el.commitment, 'el.commitment') : ''}` : ''}${has(b.close.teacher) ? `<p class="guide"${de(i, 'close.teacher')}>${rich(b.close.teacher, 'plain')}</p>` : ''}</div>`);
   if (has(b.momentum.teacher) || has(b.momentum.card_front)) {
     out.push(`<div class="momentum"><span class="lb">모멘텀으로 잇기</span>${has(b.momentum.teacher) ? `<p${de(i, 'momentum.teacher')}>${rich(b.momentum.teacher, 'plain')}</p>` : ''}${has(b.momentum.card_front) ? `<div class="mini-card"><small>초대 카드 앞면</small><b${de(i, 'momentum.card_front')}>${rich(b.momentum.card_front, 'plain')}</b></div>` : ''}</div>`);
   }
@@ -178,24 +190,65 @@ function teacherUnit(u, i, de) {
 }
 
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
-function studentUnit(u, i, de) {
+/**
+ * 초등용 글 — 같은 자리의 초등용(body.el)이 있으면 그것, 없으면 중고등용 글.
+ * 개수는 중고등용 칸을 따른다 (두 책이 같은 짜임이어야 쪽이 맞는다).
+ */
+function elOf(b) {
+  const e = b.el || {};
+  const pts = Array.isArray(e.points) ? e.points : [];
+  const qs = Array.isArray(e.questions) ? e.questions : [];
+  return {
+    open: has(e.open) ? e.open : b.open.student,
+    points: b.word.points.map((p, k) => (pts[k] && has(pts[k].text) ? { text: pts[k].text, own: true } : { text: p.text })),
+    questions: b.share.questions.map((q, k) => (qs[k] && has(qs[k].q) ? { q: qs[k].q, help: qs[k].help || '', own: true } : { q: q.q, help: q.help })),
+    challenge: has(e.challenge) ? e.challenge : b.challenge.student,
+    commitment: has(e.commitment) ? e.commitment : b.close.commitment,
+    ownOpen: has(e.open), ownChallenge: has(e.challenge), ownCommitment: has(e.commitment),
+  };
+}
+/** 학생 책 한 과 — 중고등용(student) 또는 초등용(elementary). 짜임은 같고 글만 다르다 */
+function studentUnit(u, i, de, elementary = false) {
   const b = u.body;
+  const e = elementary ? elOf(b) : null;
+  // 초등용 글이 있으면 그 자리(el.…)를, 없으면 중고등용 자리를 고친다
+  const t = elementary ? {
+    open: [e.open, e.ownOpen ? 'el.open' : 'open.student'],
+    point: (k) => [e.points[k].text, e.points[k].own ? `el.points.${k}.text` : `word.points.${k}.text`],
+    q: (k) => [e.questions[k].q, e.questions[k].own ? `el.questions.${k}.q` : `share.questions.${k}.q`],
+    challenge: [e.challenge, e.ownChallenge ? 'el.challenge' : 'challenge.student'],
+    commitment: [e.commitment, e.ownCommitment ? 'el.commitment' : 'close.commitment'],
+  } : {
+    open: [b.open.student, 'open.student'],
+    point: (k) => [b.word.points[k].text, `word.points.${k}.text`],
+    q: (k) => [b.share.questions[k].q, `share.questions.${k}.q`],
+    challenge: [b.challenge.student, 'challenge.student'],
+    commitment: [b.close.commitment, 'close.commitment'],
+  };
   const out = [lessonHead(b, i, de)];
-  out.push(`<div class="step">${stepHead(1, '열기')}${has(b.open.student) ? `<p${de(i, 'open.student')}>${rich(b.open.student, 'blank')}</p>` : ''}${lines(4)}</div>`);
-  out.push(`<div class="step">${stepHead(2, '말씀')}${scripture(b.passage, i, 'passage', de)}<ol class="points">${b.word.points.map((p, k) => `<li><p${de(i, `word.points.${k}.text`)}>${rich(p.text, 'blank')}</p></li>`).join('')}</ol></div>`);
-  out.push(`<div class="step">${stepHead(3, '함께 이야기하기')}<ol class="qs">${b.share.questions.map((q, k) => `<li><p class="q"${de(i, `share.questions.${k}.q`)}>${rich(q.q, 'blank')}</p>${lines(5)}</li>`).join('')}</ol></div>`);
+  out.push(`<div class="step">${stepHead(1, '열기')}${has(t.open[0]) ? `<p${de(i, t.open[1])}>${rich(t.open[0], 'blank')}</p>` : ''}${lines(4)}</div>`);
+  out.push(`<div class="step">${stepHead(2, '말씀')}${scripture(b.passage, i, 'passage', de)}<ol class="points">${b.word.points.map((_p, k) => { const [x, path] = t.point(k); return `<li><p${de(i, path)}>${rich(x, 'blank')}</p></li>`; }).join('')}</ol></div>`);
+  out.push(`<div class="step">${stepHead(3, '함께 이야기하기')}<ol class="qs">${b.share.questions.map((_q, k) => { const [x, path] = t.q(k); return `<li><p class="q"${de(i, path)}>${rich(x, 'blank')}</p>${lines(5)}</li>`; }).join('')}</ol></div>`);
   // 주간 실천 달력: 친구 이름을 적는 실천이면 친구마다 한 줄, 아니면 이번 주 실천 한 줄
   const head = `<tr><th>${b.challenge.kind === 'friends' ? '친구 이름' : '이번 주 실천'}</th>${DAYS.map(d => `<th>${d}</th>`).join('')}</tr>`;
   const row = `<tr><td></td>${DAYS.map(() => '<td></td>').join('')}</tr>`;
   const week = `<table class="friends week">${head}${row.repeat(b.challenge.kind === 'friends' ? 3 : 1)}</table>`;
-  out.push(`<div class="step">${stepHead(4, '다음 걸음')}${has(b.challenge.student) ? `<p${de(i, 'challenge.student')}>${rich(b.challenge.student, 'blank')}</p>` : ''}${b.challenge.kind === 'friends' ? '' : lines(4)}${week}${memoryBox(b, i, de)}<div class="closing">${has(b.close.commitment) ? `<div class="commit"${de(i, 'close.commitment')}>${rich(b.close.commitment, 'blank')}</div>` : ''}<div class="sign"><span>이름</span><i></i><span>날짜</span><i></i></div></div></div>`);
+  out.push(`<div class="step">${stepHead(4, '다음 걸음')}${has(t.challenge[0]) ? `<p${de(i, t.challenge[1])}>${rich(t.challenge[0], 'blank')}</p>` : ''}${b.challenge.kind === 'friends' ? '' : lines(4)}${week}${memoryBox(b, i, de)}<div class="closing">${has(t.commitment[0]) ? `<div class="commit"${de(i, t.commitment[1])}>${rich(t.commitment[0], 'blank')}</div>` : ''}<div class="sign"><span>이름</span><i></i><span>날짜</span><i></i></div></div></div>`);
   return `<section class="unit" data-u="${i}">${out.join('\n')}</section>`;
+}
+
+function lectureIntro() {
+  return `<section class="front intro">
+  <h2 class="toc-title">4주 강의안 쓰는 법</h2>
+  <p>12주 공과를 한 주 한 시간씩, 4주(한 달)에 마치도록 묶은 강의안입니다. 특별 수업, 수련회, 짧은 학기처럼 시간이 적을 때 씁니다. 한 주에 묶인 공과의 과는 차례와 주마다 머리에 적혀 있습니다. 진행표의 시간은 처음 정해 본 것이니 반에 맞게 바꿔 쓰세요.</p>
+  <p>학생들에게는 공과의 초등용·중고등용 책을 함께 나눠 주면, 강의에서 채운 빈칸과 실천을 그대로 이어 쓸 수 있습니다.</p>
+</section>`;
 }
 
 function teacherIntro() {
   return `<section class="front intro">
   <h2 class="toc-title">이 공과의 흐름</h2>
-  <p>예배 후 공과와 특별 수업 어디서나 쓸 수 있게 만들었습니다. 학생용에는 빈칸과 쓰는 칸이 있고, 교사용에는 같은 자리에 정답과 진행할 말, 질문마다 예상 답변이 있습니다. 처음 가르치는 분도 교사용을 그대로 읽으며 진행할 수 있습니다.</p>
+  <p>예배 후 공과와 특별 수업 어디서나 쓸 수 있게 만들었습니다. 학생 책은 초등용과 중고등용 두 권이고, 짜임과 쪽이 같아 한 반에서 함께 쓸 수 있습니다. 학생 책에는 빈칸과 쓰는 칸이 있고, 교사용에는 같은 자리에 정답과 진행할 말, 질문마다 예상 답변이 있습니다. 초등용 글이 다른 곳은 「초등」 표시와 함께 적었습니다. 처음 가르치는 분도 교사용을 그대로 읽으며 진행할 수 있습니다.</p>
   <ol class="intro-steps">
     <li><b>01 열기</b><span>마음을 열고 오늘 주제로 들어갑니다.</span></li>
     <li><b>02 말씀</b><span>본문을 함께 읽고, 핵심 문장의 빈칸을 채웁니다.</span></li>
@@ -237,10 +290,11 @@ function buildEditionHtml(project, kind, book, { fontCss = [], css = '', editabl
   else {
     const units = ed.units.map((u, i) => {
       if (!u.body) return onlyBuilt ? '' : pending(kind, i, u);
-      if (kind === 'training') return trainingUnit(u, i, book, de);
-      return book === 'teacher' ? teacherUnit(u, i, de) : studentUnit(u, i, de);
+      if (SESSION_LIKE.has(kind)) return trainingUnit(u, i, book, de, kind);
+      return book === 'teacher' ? teacherUnit(u, i, de) : studentUnit(u, i, de, book === 'elementary');
     }).join('\n');
-    body = [cover({ kind, book, title, meta, design }), toc({ kind, ed, project, meta }), book === 'teacher' ? teacherIntro() : '', units].join('\n');
+    const intro = kind === 'lecture' ? lectureIntro() : kind === 'lesson' && book === 'teacher' ? teacherIntro() : '';
+    body = [cover({ kind, book, title, meta, design }), toc({ kind, ed, project, meta }), intro, units].join('\n');
   }
   const vars = design ? D.designRootCss(design) : `:root{--c1:${pal.c1};--c2:${pal.c2};--c3:${pal.c3};--ink:${pal.ink}}`;
   return `<!DOCTYPE html>
@@ -253,6 +307,6 @@ ${body}
 }
 
 /** 저장할 파일 이름 뒤에 붙일 말 */
-const bookFileLabel = (kind, book) => `${LABEL[kind]} ${Object.fromEntries(BOOKS[kind])[book]}`;
+const bookFileLabel = (kind, book) => { const name = Object.fromEntries(BOOKS[kind])[book]; return name === LABEL[kind] ? name : `${LABEL[kind]} ${name}`; };
 
 module.exports = { buildEditionHtml, bookFileLabel, palette, rich, PALETTES };
