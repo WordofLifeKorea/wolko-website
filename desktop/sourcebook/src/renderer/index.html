@@ -177,6 +177,8 @@
       <div><h1 id="fvTitle"></h1><p id="fvWhere" class="muted"></p></div>
     </div>
     <div class="ed-actions">
+      <span id="fvDsNow" class="fv-ds-now muted" hidden></span>
+      <button type="button" id="fvDsMake" class="btn" hidden>디자인 만들기</button>
       <button id="fvPdf" class="btn" hidden>이 판 PDF 받기</button>
       <button id="fvPrint" class="btn primary" hidden>인쇄소용 PDF 받기</button>
     </div>
@@ -261,6 +263,7 @@
 <dialog id="designDlg" class="dlg wide-dlg mod-dlg ds-dlg" aria-labelledby="dsTitle">
   <div class="mod-dlg-head">
     <div><h2 id="dsTitle">디자인 만들기</h2><p id="dsWhere" class="muted small"></p></div>
+    <button type="button" id="dsReset" class="btn ghost sm" hidden>원래 색으로</button>
     <button type="button" id="dsClose" class="btn ghost sm">닫기</button>
   </div>
   <div class="ds-body">
@@ -293,6 +296,7 @@
 
 <div id="toast" class="toast" hidden></div>
 <script src="../lib/designs.js"></script>
+<script src="../lib/findesign.js"></script>
 <script src="../lib/chat.js"></script>
 <script src="../lib/scrollsync.js"></script>
 <script src="app.js"></script>
