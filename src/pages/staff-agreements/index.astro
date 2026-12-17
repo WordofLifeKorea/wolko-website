@@ -108,7 +108,9 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
   .sa-preview[hidden] { display: none; }
   .sa-preview strong { font-size: 16px; color: var(--sa-navy); }
   .sa-preview p { margin: 0; font-size: 14.5px; line-height: 1.8; color: var(--sa-body); }
-  .sa-preview .sa-actions { width: min(420px, 100%); }
+  /* 안내 칸의 단추: 칸 폭의 일부에서 끊긴 세로 두 줄 대신, 왼쪽에 나란히 내용 폭으로(2026-12-17 사용자). 좁은 화면에서는 칸 폭을 나눠 채운다 */
+  .sa-preview .sa-actions { display: flex; flex-wrap: wrap; gap: 10px; width: auto; }
+  .sa-preview .sa-actions .sa-btn { width: auto; min-width: 132px; height: 46px; min-height: 46px !important; padding: 0 22px; }
   .sa-already { padding: 28px; display: grid; gap: 12px; justify-items: center; text-align: center; }
   .sa-already[hidden] { display: none; }
   .sa-already strong { font-size: 18px; color: var(--sa-navy); }
@@ -189,6 +191,8 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
   .sa-code { display: inline-block; padding: 8px 16px; border: 1px solid var(--sa-line); border-radius: var(--ws-radius-sm, 8px); background: var(--sa-soft); font-size: 20px; font-weight: 800; letter-spacing: .08em; color: var(--sa-navy); font-variant-numeric: tabular-nums; }
   .sa-done .sa-actions { width: min(420px, 100%); }
   @media (max-width: 640px) {
+    .sa-preview .sa-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+    .sa-preview .sa-actions .sa-btn { width: 100%; min-width: 0; padding: 0 12px; }
     .sa { padding: 32px 0 72px; }
     .sa-shell { width: calc(100% - 32px); gap: 24px; }
     .sa-doc-head, .sa-form, .sa-done, .sa-already { padding-left: 18px; padding-right: 18px; }
