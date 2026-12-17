@@ -795,6 +795,25 @@ function openHtml(srcDir) {
   if (!outputs.length) throw new Error('book.json 에 적힌 판 HTML 파일이 html 폴더에 없어요.');
   return { kind: 'text', html: true, book, srcDir, units: H.unitsOf(outputs), outputs };
 }
+/**
+ * 책 폴더의 「결정 필요.md」 (리소스 개발 쪽이 정하지 못한 것들을 적어 둔 글). 책 폴더 바로 아래(모듈 목록의 문서) 또는 html/ 안.
+ * 없거나 못 읽으면 ''
+ */
+async function reviewNote(folder, info) {
+  const isNote = (n) => String(n || '').normalize('NFC').replace(/\s+/g, '') === '결정필요.md';
+  try {
+    const local = fs.readdirSync(info.srcDir).find(isNote);
+    if (local) return fs.readFileSync(path.join(info.srcDir, local), 'utf8').slice(0, 100000);
+  } catch { /* 없음 */ }
+  try {
+    const ref = nasFolder(folder);
+    const mods = (await moduleList()).modules;
+    let hit = null;
+    for (const m of mods) for (const f of m.files || []) if (!hit && f.path === `${ref}/${f.name}` && isNote(f.name)) hit = f;
+    if (!hit) return '';
+    return Buffer.from(await api.downloadModuleFile(hit.path)).toString('utf8').slice(0, 100000);
+  } catch { return ''; }
+}
 const htmlIds = (project) => (project && project.manuscript && project.manuscript.ids) || {};
 /** 'text' 꼴: 완성본 PDF(인쇄소용 빼고) 하나하나가 틀이 짜는 HTML 중 어느 것인지 [{ path, label, ed }] */
 function textEditions(project, info) {
@@ -869,6 +888,7 @@ ipcMain.handle('manuscript:open', async (_e, { id }) => {
         editions: eds.map(e => ({ ed: e.ed, label: e.label })), lessons: info.html ? H.lessonsOf(first ? first.html : '') : M.heroes(first ? first.html : ''), html: !!info.html,
         // HTML 책의 「결정 필요」(data-review) 수: 판마다
         reviews: info.html ? Object.fromEntries(info.outputs.map(o => [o.name, H.reviewsOf(o.html).length])) : null,
+        reviewNote: info.html ? await reviewNote(folder, info) : '',
       };
     }
     const lessons = (project.manuscript && project.manuscript.lessons) || info.lessons;

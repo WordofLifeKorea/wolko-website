@@ -142,13 +142,17 @@ function lessonsOf(html) {
  * 「결정 필요」 표시: data-review="사유" 가 달린 요소들 [{ reason, id }] (리소스 개발 쪽이 미정인 곳에 기본값으로 만들고 남긴다).
  * 값이 비어 있으면 사유는 '결정 필요'
  */
+/** data-review 값의 사유: 앞의 「결정 필요:」는 떼고, 비면 '결정 필요' */
+function reviewReason(v) {
+  return textOf(v || '').replace(/^결정\s*필요\s*[:：·-]?\s*/, '').slice(0, 200) || '결정 필요';
+}
 function reviewsOf(html) {
   const out = [];
   const re = /<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>|<[a-zA-Z][\w-]*\b[^>]*?\sdata-review(?=[\s=>/])[^>]*>/gi;
   let m;
   while ((m = re.exec(String(html)))) {
     if (m[0].startsWith('<!--') || m[1]) continue;
-    out.push({ reason: textOf(attr(m[0], 'data-review') || '').slice(0, 200) || '결정 필요', id: attr(m[0], 'data-id') || '' });
+    out.push({ reason: reviewReason(attr(m[0], 'data-review')), id: attr(m[0], 'data-id') || '' });
   }
   return out;
 }
@@ -182,4 +186,4 @@ function unitsOf(outputs) {
   return list;
 }
 
-module.exports = { FORMAT, EDITIONS, parseBook, scanIds, textOf, sanitize, applyIds, stripScripts, inlineCss, lessonsOf, reviewsOf, withVars, unitsOf, attr };
+module.exports = { FORMAT, EDITIONS, parseBook, scanIds, textOf, sanitize, applyIds, stripScripts, inlineCss, lessonsOf, reviewsOf, reviewReason, withVars, unitsOf, attr };

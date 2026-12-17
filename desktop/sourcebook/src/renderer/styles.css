@@ -489,3 +489,4 @@ body:not(.simple) .simple-only { display: none !important; }
 .fv-review-box > summary { color: #b45309; }
 .fv-review-box p { margin: 4px 0 6px; }
 #fvReviews li .t { color: #b45309; }
+.fv-review-note pre { white-space: pre-wrap; word-break: break-word; font: 12px/1.5 inherit; max-height: 40vh; overflow: auto; background: rgba(217,119,6,.06); padding: 8px; border-radius: 6px; margin: 6px 0 0; }

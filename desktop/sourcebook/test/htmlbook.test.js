@@ -96,5 +96,8 @@ test('결정 필요(data-review): 사유와 data-id, 빈 값은 「결정 필요
   assert.deepEqual(H.reviewsOf('<div data-review>a</div><!-- <p data-review="x"> --><img data-review="그림 &amp; 위치" data-slot="a">'),
     [{ reason: '결정 필요', id: '' }, { reason: '그림 & 위치', id: '' }]);
   assert.deepEqual(H.reviewsOf('<p data-reviewer="x">'), []);
+  assert.equal(H.reviewReason('결정 필요: 요 4장 겹침'), '요 4장 겹침');
+  assert.equal(H.reviewReason('결정필요 : 강조색'), '강조색');
+  assert.equal(H.reviewReason('결정 필요'), '결정 필요');
   assert.deepEqual(H.reviewsOf('<p data-review class="k" data-id="q">'), [{ reason: '결정 필요', id: 'q' }]);
 });

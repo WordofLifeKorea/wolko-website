@@ -362,7 +362,7 @@ async function openFinished(id) {
     if (seq !== fv.seq) return;
     if (m.ok) {
       fv.ms = m.kind === 'text'
-        ? { kind: 'text', html: !!m.html, reviews: m.reviews || null, lessons: m.lessons || [], editions: m.editions.map(e => e.ed), names: Object.fromEntries(m.editions.map(e => [e.ed, e.label])), folder: m.folder, edited: m.edited, stale: m.stale, missed: m.missed || 0 }
+        ? { kind: 'text', html: !!m.html, reviews: m.reviews || null, reviewNote: m.reviewNote || '', lessons: m.lessons || [], editions: m.editions.map(e => e.ed), names: Object.fromEntries(m.editions.map(e => [e.ed, e.label])), folder: m.folder, edited: m.edited, stale: m.stale, missed: m.missed || 0 }
         : { kind: 'lessons', lessons: m.lessons, editions: ED_ORDER.filter(e => (m.editions || []).includes(e)), folder: m.folder, edited: m.edited, stale: m.stale };
       if (m.project) fv.project = m.project;
       fv.ed = fv.ms.editions[0] || null;
@@ -479,6 +479,8 @@ $('#fvEds').addEventListener('click', async (e) => {
 });
 
 // 과 목록 · 원고 칸
+/** data-review 값의 사유 (앞의 「결정 필요:」는 뗀다 — lib/htmlbook.js reviewReason 과 같게) */
+const reviewWhy = (v) => String(v || '').replace(/\s+/g, ' ').trim().replace(/^결정\s*필요\s*[:：·-]?\s*/, '').slice(0, 200) || '결정 필요';
 /** 「결정 필요」(data-review): 지금 판의 표시들을 왼쪽에 — 누르면 그 자리로 */
 function renderFvReviews() {
   const box = $('#fvReviewBox');
@@ -486,11 +488,14 @@ function renderFvReviews() {
   let doc = null;
   try { doc = $('#fvPreview').contentDocument; } catch { /* */ }
   const els = doc && doc.body && doc.body.dataset.fv ? [...doc.querySelectorAll('[data-review]')] : [];
-  box.hidden = !(fv.ms && fv.ms.html && all);
+  const note = (fv.ms && fv.ms.reviewNote) || '';
+  box.hidden = !(fv.ms && fv.ms.html && (all || note));
   if (box.hidden) return;
+  $('#fvReviewNote').hidden = !note;
+  if ($('#fvReviewNoteText').textContent !== note) $('#fvReviewNoteText').textContent = note;
   $('#fvReviewSum').textContent = `결정 필요 ${els.length}곳 (이 판) · 책 전체 ${all}곳`;
   $('#fvReviews').innerHTML = els.map((el, i) => {
-    const why = (el.getAttribute('data-review') || '').trim() || '결정 필요';
+    const why = reviewWhy(el.getAttribute('data-review'));
     el.title = `결정 필요 · ${why}`; // 미리보기에서 그 자리에 마우스를 올리면 사유가 보인다 (쪽 짜임은 건드리지 않게 꼬리표 대신)
     const what = (el.textContent || el.getAttribute('alt') || '').replace(/\s+/g, ' ').trim().slice(0, 40);
     return `<li tabindex="0" data-r="${i}"><span class="t">${esc(why)}</span>${what ? `<span class="fv-unit">${esc(what)}</span>` : ''}</li>`;
