@@ -1,0 +1,91 @@
+'use strict';
+// WOLKO 책 HTML 규약 v1: 리소스 개발 프로젝트가 NAS 에 올리는 HTML 책 폴더를 앱이 그대로 읽고, data-id 단위로 고친다
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const H = require('../src/lib/htmlbook');
+const EN = require('../src/lib/editednas');
+const FD = require('../src/lib/findesign');
+
+const DIR = path.join(__dirname, 'fixtures', 'htmlbook', 'html');
+const read = (n) => { try { return fs.readFileSync(path.join(DIR, ...n.split('/')), 'utf8'); } catch { return null; } };
+function open() {
+  const book = H.parseBook(read('book.json'));
+  const outputs = book.editions.map(e => ({ e, raw: read(e.file) })).filter(x => x.raw != null)
+    .map(({ e, raw }) => ({ name: e.id, label: e.label, html: H.inlineCss(H.stripScripts(raw), read) }));
+  return { book, outputs, units: H.unitsOf(outputs) };
+}
+
+test('book.json: 판은 12주 → 4주, 교사·초등·중고등 차례로. 꼴이 틀리면 알린다', () => {
+  const b = H.parseBook(read('book.json'));
+  assert.equal(b.title, '견본 공과책');
+  assert.deepEqual(b.editions.map(e => e.id), ['12w-teacher', '12w-elementary', '12w-youth', '4w-teacher']);
+  assert.throws(() => H.parseBook('{"format":"x"}'), /format/);
+  assert.throws(() => H.parseBook('nope'), /JSON/);
+  assert.throws(() => H.parseBook(JSON.stringify({ format: H.FORMAT, editions: [{ id: 'a', file: '../x.html' }] })), /판/);
+});
+
+test('판 HTML: 스크립트·on 속성은 빼고, style.css 는 안에 넣어 디자인 색 변수를 찾는다', () => {
+  const { outputs } = open();
+  assert.equal(outputs.length, 3); // 없는 판 파일은 건너뛴다
+  const h = outputs[0].html;
+  assert.ok(!/<script/i.test(h) && !/onclick/i.test(h));
+  assert.match(h, /<style data-from="style.css">/);
+  const pal = FD.templatePalette(h);
+  const rgb = (c) => [c.r, c.g, c.b];
+  assert.deepEqual(rgb(pal.main), [0x0f, 0x4c, 0x5c]);
+  assert.deepEqual(rgb(pal.accent), [0xe0, 0xa5, 0x26]);
+  assert.deepEqual(H.lessonsOf(h), [{ no: 1, title: '하나님의 부르심', unit: '' }, { no: 2, title: '함께 걷기', unit: '' }]);
+});
+
+test('글 토막: 같은 id 같은 글은 한 토막(모든 판), 판마다 글이 다르면 「판/id」 열쇠로 따로', () => {
+  const { units } = open();
+  const intro = units.filter(u => u.id === 'l1-p1-intro');
+  assert.equal(intro.length, 2);
+  assert.deepEqual(intro[0], { ...intro[0], key: 'l1-p1-intro', eds: ['12w-teacher', '4w-teacher'] });
+  assert.equal(intro[1].key, '12w-elementary/l1-p1-intro');
+  const title = units.find(u => u.id === 'book-title');
+  assert.deepEqual(title.eds, ['12w-teacher', '12w-elementary', '4w-teacher']);
+  const box = units.find(u => u.id === 'l2-box');
+  assert.equal(box.t, '안쪽 글 끝'); // 안에 같은 이름 태그(div)가 겹쳐도 짝을 맞춘다
+  assert.equal(units.find(u => u.id === 'l1-key').html, '핵심 구절: <b>요한복음 3:16</b>');
+});
+
+test('고친 글 얹기: 같은 id 는 모든 판에, 판별 열쇠는 그 판에만', () => {
+  const { outputs, units } = open();
+  const ids = { 'book-title': '새 제목', '12w-elementary/l1-p1-intro': '친구들, 반가워요!' };
+  const [t12, el12, t4] = outputs.map(o => H.applyIds(o.html, ids, o.name, units));
+  for (const h of [t12, el12, t4]) assert.match(h, /data-id="book-title">새 제목</);
+  assert.match(el12, /친구들, 반가워요!/);
+  assert.match(t12, /교사는 이 과에서/);
+  assert.ok(!/친구들, 반가워요!/.test(t4));
+});
+
+test('sanitize: 허용한 인라인 태그만, 줄바꿈은 <br>, 나머지는 글자로', () => {
+  assert.equal(H.sanitize('가 <b>나</b>\n다'), '가 <b>나</b><br>다');
+  assert.equal(H.sanitize('<img src=x onerror=alert(1)>'), '&lt;img src=x onerror=alert(1)&gt;');
+  assert.equal(H.sanitize('<span class="hl" style="x">a</span>'), '<span class="hl">a</span>');
+  assert.equal(H.sanitize('1 < 2 & 3'), '1 &lt; 2 &amp; 3');
+  assert.equal(H.textOf(H.sanitize('A&amp;B')), 'A&B');
+});
+
+test('withVars: 재단 여백 같은 변수만, url 은 받지 않는다', () => {
+  assert.match(H.withVars('<head></head>', { '--bleed': '3mm' }), /<style data-wolko-vars>:root\{--bleed:3mm\}<\/style><\/head>/);
+  assert.equal(H.withVars('<head></head>', { '--x': 'url(http://e)' }), '<head></head>');
+  assert.equal(H.withVars('<head></head>', { 'color': 'red' }), '<head></head>');
+});
+
+test('앱 수정본: 고친 곳.md 와 고친 글.json { 열쇠: 조각 }', () => {
+  const { units } = open();
+  const ids = { 'book-title': '새 제목', 'gone-id': '<b>없는</b> 글' };
+  const files = EN.htmlFiles({ title: '견본 공과책', folder: 'Sample/견본 공과책', when: '오늘', units, ids });
+  assert.deepEqual(files.map(f => f.name), ['고친 곳.md', '고친 글.json']);
+  assert.match(files[0].text, /## 고친 곳 1개/);
+  assert.match(files[0].text, /data-id="book-title"/);
+  assert.match(files[0].text, /자리를 못 찾은 고침 1개/);
+  assert.match(files[0].text, /NAS 원본\(html\/\)/);
+  assert.deepEqual(JSON.parse(files[1].text), ids);
+  const empty = EN.htmlFiles({ title: 'x', folder: 'y', when: 'z', units, ids: {} });
+  assert.deepEqual(empty.map(f => f.name), ['고친 곳.md']);
+});

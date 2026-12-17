@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('sourcebook', {
     list: () => ipcRenderer.invoke('modules:list'),
     download: (p) => ipcRenderer.invoke('modules:download', { path: p }),
     makeBook: (p, module, moduleIsFile, { finishedOnly = false } = {}) => ipcRenderer.invoke('modules:makeBook', { path: p, module, moduleIsFile: !!moduleIsFile, finishedOnly: !!finishedOnly }),
+    makeHtmlBook: (folder, module) => ipcRenderer.invoke('modules:makeHtmlBook', { folder, module }),
   },
   // 완성본 (다 짠 한국어 책자 PDF 를 그대로 꽂은 책): NAS 목록과 맞추기, PDF 를 앱 화면에 띄울 주소
   // color: 원고 없는 책이라 PDF 자체에 책 디자인 색을 입혀서 (lib/pdfrecolor.js)
@@ -41,7 +42,7 @@ contextBridge.exposeInMainWorld('sourcebook', {
     nasPush: (id) => ipcRenderer.invoke('manuscript:nasPush', { id }),
     onNas: on('manuscript:nas'),
     preview: (id, edition) => ipcRenderer.invoke('manuscript:preview', { id, edition }),
-    locate: (id, text, prefer, context) => ipcRenderer.invoke('manuscript:locate', { id, text, prefer, context }),
+    locate: (id, text, prefer, context, dataId, edition) => ipcRenderer.invoke('manuscript:locate', { id, text, prefer, context, dataId, edition }),
     ask: (id, at, note) => ipcRenderer.invoke('manuscript:ask', { id, index: at.index, fi: at.fi, j: at.j, k: at.k, unit: at.unit ? { f: at.unit.f, s: at.unit.s } : undefined, note }),
     // 판 하나를 PDF 로 짜서 내려받기 폴더에 (bleed: 인쇄소용)
     render: (id, edition, { bleed = false } = {}) => ipcRenderer.invoke('manuscript:render', { id, edition, bleed: !!bleed }),

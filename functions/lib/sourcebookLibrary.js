@@ -62,9 +62,10 @@ export function cleanModules(data) {
     const files = (Array.isArray(m.files) ? m.files : [])
       .filter(f => f && cleanLibraryPath(f.path))
       .map(f => ({ path: cleanLibraryPath(f.path), name: str(f.name, 200), size: num(f.size), mtime: str(f.mtime, 40) }));
-    if (!files.length) continue;
     const sources = (Array.isArray(m.sources) ? m.sources : []).map(cleanFolderPath).filter(Boolean).slice(0, 50);
-    modules.push({ name: str(m.name, 200), path: str(m.path, 500), file: !!m.file, files, sources, bytes: num(m.bytes), mtime: str(m.mtime, 40) });
+    const books = (Array.isArray(m.books) ? m.books : []).map(cleanFolderPath).filter(Boolean).slice(0, 50);
+    if (!files.length && !books.length) continue;
+    modules.push({ name: str(m.name, 200), path: str(m.path, 500), file: !!m.file, files, sources, books, bytes: num(m.bytes), mtime: str(m.mtime, 40) });
   }
   return { modules, scannedAt: str(data?.scannedAt, 40) };
 }

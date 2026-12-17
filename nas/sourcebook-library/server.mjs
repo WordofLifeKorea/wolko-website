@@ -7,6 +7,7 @@
  *   GET /source/list?path=<책 폴더> → { files: [{ path, size, mtime }] } 그 폴더의 source/ 안 원고 파일
  *                             (다 짠 책자를 만든 원고·틀·글꼴. 모듈 목록의 sources 에 그런 폴더가 적혀 있다)
  *   GET /source/file?path=<책 폴더>&file=<source 안 경로> → 원고 파일 하나
+ *   …&dir=html              위 둘을 책 폴더의 html/ (WOLKO 책 HTML 규약: html/book.json 이 있는 폴더)에서. 모듈 목록의 books 에 그런 폴더가 적혀 있다
  *   GET /health             → 폴더를 읽을 수 있으면 200 ok (토큰 없이, 내용은 보여 주지 않는다)
  *   GET /updates/latest?platform=win|mac → { installer: { version, name, size, sha512 } | null }
  *                             「월코 소스북 설치파일」/<버전>/ 에서 그 운영체제의 가장 새 설치 파일 (sha512 는 latest*.yml 에서)
@@ -30,7 +31,7 @@ import { pathToFileURL } from 'node:url';
 
 export const RULES = {
   exts: ['.pdf', '.docx', '.md', '.txt'],
-  skipDirs: ['source', 'src', '에셋', 'assets', 'fonts', 'tools', 'bib', 'node_modules', '앱 수정본'],
+  skipDirs: ['source', 'src', '에셋', 'assets', 'fonts', 'tools', 'bib', 'node_modules', '앱 수정본', 'html'],
   setupFolder: '월코 소스북 설치파일',
   maxDepth: 4,    // 모듈 폴더 아래로 몇 층까지
   maxFiles: 500,  // 모듈 하나에 보여 줄 파일 수
@@ -38,7 +39,7 @@ export const RULES = {
 /** 책 폴더의 source/ (다 짠 책자를 만든 원고와 틀) — 앱이 같은 디자인으로 다시 짜려고 읽는다. 읽기만 한다 */
 export const SOURCE = {
   dir: 'source',
-  exts: ['.py', '.txt', '.md', '.json', '.html', '.htm', '.css', '.svg', '.png', '.jpg', '.jpeg', '.otf', '.ttf', '.woff', '.woff2'],
+  exts: ['.py', '.txt', '.md', '.json', '.html', '.htm', '.css', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.otf', '.ttf', '.woff', '.woff2'],
   skip: ['out', 'build', '__pycache__', 'node_modules'],
   maxDepth: 2,              // source 안에서 몇 층까지 (bib/, fonts/)
   maxFiles: 600,
@@ -52,6 +53,8 @@ export const EDITED = {
   maxBytes: 4 * 1024 * 1024,   // 파일 하나
   maxTotal: 16 * 1024 * 1024,  // 한 번에 보내는 것 모두
 };
+/** WOLKO 책 HTML 규약 폴더 (책 폴더/html/book.json) — source 와 같은 규칙으로 읽기만 한다 */
+export const HTMLDIR = { dir: 'html', marker: 'book.json' };
 const VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 const INSTALLER_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}\.(exe|dmg)$/i;
 const PLATFORMS = { win: { ext: '.exe', yml: 'latest.yml' }, mac: { ext: '.dmg', yml: 'latest-mac.yml' } };
@@ -74,7 +77,7 @@ export function okFileName(name) {
   return !!n && !n.startsWith('.') && !n.startsWith('~$') && RULES.exts.includes(extname(n).toLowerCase());
 }
 
-async function walk(abs, rel, depth, files, sources = []) {
+async function walk(abs, rel, depth, files, sources = [], books = []) {
   let entries;
   try { entries = await readdir(abs, { withFileTypes: true }); } catch { return; }
   for (const e of entries.sort(byName)) {
@@ -84,7 +87,9 @@ async function walk(abs, rel, depth, files, sources = []) {
     if (e.isDirectory()) {
       // 원고 폴더(source/build.py)가 있는 책 폴더는 따로 적어 둔다 (안의 파일은 목록에 넣지 않는다)
       if (name.toLowerCase() === SOURCE.dir && await hasBuild(join(abs, e.name))) sources.push(rel);
-      if (depth < RULES.maxDepth && okDirName(name)) await walk(join(abs, e.name), path, depth + 1, files, sources);
+      // WOLKO 책 HTML 규약: html/book.json 이 있는 책 폴더
+      if (name.toLowerCase() === HTMLDIR.dir && await hasMarker(join(abs, e.name), HTMLDIR.marker)) books.push(rel);
+      if (depth < RULES.maxDepth && okDirName(name)) await walk(join(abs, e.name), path, depth + 1, files, sources, books);
       continue;
     }
     if (!e.isFile() || !okFileName(name)) continue;
@@ -94,9 +99,10 @@ async function walk(abs, rel, depth, files, sources = []) {
   }
 }
 
-async function hasBuild(dir) {
-  try { return (await readdir(dir)).some(n => nfc(n).toLowerCase() === 'build.py'); } catch { return false; }
+async function hasMarker(dir, marker) {
+  try { return (await readdir(dir)).some(n => nfc(n).toLowerCase() === marker); } catch { return false; }
 }
+const hasBuild = (dir) => hasMarker(dir, 'build.py');
 
 const summed = (m) => ({ ...m, bytes: m.files.reduce((n, f) => n + f.size, 0), mtime: m.files.reduce((t, f) => (f.mtime > t ? f.mtime : t), '') });
 
@@ -107,9 +113,10 @@ export async function scanLibrary(root) {
     const name = nfc(e.name);
     if (e.isDirectory()) {
       if (!okDirName(name)) continue;
-      const files = [], sources = [];
-      await walk(join(root, e.name), name, 1, files, sources);
-      if (files.length) modules.push(summed({ name, path: name, file: false, files, sources }));
+      const files = [], sources = [], books = [];
+      await walk(join(root, e.name), name, 1, files, sources, books);
+      // HTML 책은 PDF 가 없어도 모듈로 보인다
+      if (files.length || books.length) modules.push(summed({ name, path: name, file: false, files, sources, books }));
     } else if (e.isFile() && okFileName(name)) {
       let st;
       try { st = await stat(join(root, e.name)); } catch { continue; }
@@ -168,7 +175,8 @@ async function inside(root, abs) {
   } catch { return null; }
 }
 /** 책 폴더(모듈 목록과 같은 규칙의 폴더들)의 source/ 폴더. 없으면 null */
-export async function resolveSourceDir(root, folder) {
+export async function resolveSourceDir(root, folder, kind = 'source') {
+  const want = kind === 'html' ? HTMLDIR : { dir: SOURCE.dir, marker: 'build.py' };
   const s = nfc(folder || '');
   if (!s || s.length > 1000 || /[\\\x00-\x1f]/.test(s)) return null;
   const parts = s.split('/');
@@ -177,9 +185,9 @@ export async function resolveSourceDir(root, folder) {
   for (const part of parts) { abs = await child(abs, part, { dir: true }); if (!abs) return null; }
   let entries;
   try { entries = await readdir(abs); } catch { return null; }
-  const name = entries.find(n => nfc(n).toLowerCase() === SOURCE.dir);
+  const name = entries.find(n => nfc(n).toLowerCase() === want.dir);
   const dir = name && await child(abs, nfc(name), { dir: true });
-  if (!dir || !(await hasBuild(dir))) return null;
+  if (!dir || !(await hasMarker(dir, want.marker))) return null;
   return inside(root, dir);
 }
 const okSourceDir = (n) => !!n && !n.startsWith('.') && !n.startsWith('_') && !SOURCE.skip.includes(n.toLowerCase());
@@ -205,8 +213,8 @@ export async function listSource(dir) {
   return files;
 }
 /** source/ 안 파일 하나 (목록과 같은 규칙). 없으면 null */
-export async function resolveSourceFile(root, folder, file) {
-  const dir = await resolveSourceDir(root, folder);
+export async function resolveSourceFile(root, folder, file, kind = 'source') {
+  const dir = await resolveSourceDir(root, folder, kind);
   const s = nfc(file || '');
   if (!dir || !s || s.length > 500 || /[\\\x00-\x1f]/.test(s)) return null;
   const parts = s.split('/');
@@ -234,7 +242,7 @@ export function cleanEditedName(value) {
 }
 /** 고친 원고 쓰기: 책 폴더(source/build.py 가 있는)의 「앱 수정본」을 보낸 파일들로 바꾼다. { written } 또는 { error, status } */
 export async function writeEdited(root, folder, files) {
-  const src = await resolveSourceDir(root, folder);
+  const src = (await resolveSourceDir(root, folder)) || (await resolveSourceDir(root, folder, 'html'));
   if (!src) return { status: 404, error: 'book folder not found' };
   if (!Array.isArray(files) || !files.length || files.length > EDITED.maxFiles) return { status: 400, error: 'bad files' };
   const list = [];
@@ -404,7 +412,7 @@ export function createLibraryServer({ directory, token, cacheMs = 30000, write =
         return;
       }
       if (url.pathname === '/source/list') {
-        const dir = await resolveSourceDir(directory, url.searchParams.get('path'));
+        const dir = await resolveSourceDir(directory, url.searchParams.get('path'), url.searchParams.get('dir') === 'html' ? 'html' : 'source');
         if (!dir) { res.writeHead(404).end('Not found'); return; }
         const body = JSON.stringify({ files: await listSource(dir) });
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body) });
@@ -412,7 +420,7 @@ export function createLibraryServer({ directory, token, cacheMs = 30000, write =
         return;
       }
       if (url.pathname === '/source/file') {
-        const hit = await resolveSourceFile(directory, url.searchParams.get('path'), url.searchParams.get('file'));
+        const hit = await resolveSourceFile(directory, url.searchParams.get('path'), url.searchParams.get('file'), url.searchParams.get('dir') === 'html' ? 'html' : 'source');
         if (!hit) { res.writeHead(404).end('Not found'); return; }
         res.writeHead(200, {
           'Content-Type': 'application/octet-stream',
