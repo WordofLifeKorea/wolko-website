@@ -257,6 +257,7 @@ const fv = {
   id: null, project: null, source: null, ms: null, // ms: { lessons:[{no,unit,title,fields}], editions, folder, edited }
   ed: null, pdfPath: null, lesson: -1, sel: null, // sel: { index, fi, j, k } · 글 토막 꼴은 { unit: { f, s, t, line, edited, orig } }
   timers: new Map(), pending: new Map(), drafts: new Map(), seq: 0, scrollY: 0, over: [], proposal: null, asking: false, note: '',
+  pdfSeq: 0, pdfPal: null, // 원고 없는 책: 띄운 PDF 차례(늦게 온 답 버리기) · PDF 틀 색 { path, palette, error }
 };
 const edited = (p) => !!(p && p.manuscript && (p.manuscript.lessons || (p.manuscript.edits && p.manuscript.edits.length)));
 const isTextMs = () => !!(fv.ms && fv.ms.kind === 'text');
@@ -333,7 +334,7 @@ const fvPdfItems = () => ((fv.project && fv.project.finished && fv.project.finis
 async function closeFinished() {
   await fvFlush();
   fv.seq++;
-  fv.id = null; fv.project = null; fv.ms = null; fv.sel = null; fv.plain = ''; fv.plainTag = ''; fv.palette = null; fv.sample = null;
+  fv.id = null; fv.project = null; fv.ms = null; fv.sel = null; fv.plain = ''; fv.plainTag = ''; fv.palette = null; fv.sample = null; fv.pdfPal = null;
   if ($('#designDlg').open && dz.finished) $('#designDlg').close();
   sb.projects.presence(null);
   $('#fvPreview').srcdoc = '';
@@ -365,22 +366,35 @@ $('#fvFiles').addEventListener('click', async (e) => {
   if (!btn || !fv.project) return;
   const p = btn.closest('li').dataset.path;
   if (btn.dataset.act === 'view') { showFvPdf(p); return; }
-  toast('NAS에서 받는 중이에요…', 20000);
-  const r = await sb.modules.download(p).catch(err => ({ ok: false, error: errText(err) }));
-  toast(r.ok ? '내려받기 폴더에 저장했어요.' : r.error, 5000);
+  // 원고 없는 책은 보는 것과 같게 디자인 색을 입힌 사본을 (원고 있는 책의 NAS PDF 는 견줘 보는 처음 판이라 그대로)
+  const color = fvPdfColor();
+  toast(color ? 'NAS에서 받아 디자인 색을 입히는 중이에요…' : 'NAS에서 받는 중이에요…', 60000);
+  const r = await sb.finished.save(fv.id, p, { color }).catch(err => ({ ok: false, error: errText(err) }));
+  toast(!r.ok ? r.error : r.colored ? '디자인 색을 입힌 PDF 를 내려받기 폴더에 저장했어요.'
+    : r.colorError ? `디자인 색을 입히지 못해 원래 PDF 를 저장했어요: ${r.colorError}` : '내려받기 폴더에 저장했어요.', 6000);
 });
+/** 원고 없는 책에 디자인이 있어 PDF 에 색을 입혀 보여 줄지 */
+const fvPdfColor = () => !!(!fv.ms && fv.project && bookDesignOf(fv.project.booklet));
 /** NAS 의 PDF 하나를 가운데 칸에 */
 async function showFvPdf(p) {
   const id = fv.id;
+  const seq = ++fv.pdfSeq;
   fv.pdfPath = p; fv.ed = null;
   renderFvEds(); renderFvFiles();
-  fvStatus('NAS에서 받아 여는 중이에요…');
-  const r = await sb.finished.file(id, p).catch(err => ({ ok: false, error: errText(err) }));
-  if (fv.id !== id || fv.pdfPath !== p) return;
+  // 원고 없는 책에 디자인이 있으면 PDF 의 색만 디자인 색으로 바꾼 사본을 띄운다 (lib/pdfrecolor.js)
+  const color = fvPdfColor();
+  fvStatus(color ? 'NAS에서 받아 디자인 색을 입히는 중이에요… (처음 한 번은 조금 걸려요)' : 'NAS에서 받아 여는 중이에요…');
+  const r = await sb.finished.file(id, p, { color }).catch(err => ({ ok: false, error: errText(err) }));
+  if (fv.id !== id || fv.pdfPath !== p || fv.pdfSeq !== seq) return; // 그사이 다른 PDF·다른 디자인으로 바꿨다
   if (!r.ok) { fvStatus(r.error); return; }
   $('#fvPreview').hidden = true; $('#fvPdfFrame').hidden = false;
   $('#fvPdfFrame').src = r.url;
-  fvStatus(r.stale ? 'NAS 에 닿지 못해 지난번에 받은 판을 보여 드려요.' : (fv.ms ? 'NAS 에 있는 처음 PDF 예요. 고치려면 위에서 판을 고르세요.' : '다 짠 PDF 예요. 이 책은 NAS 에 원고(source)가 없어 PDF 로만 볼 수 있어요.'));
+  const stale = r.stale ? 'NAS 에 닿지 못해 지난번에 받은 판이에요. ' : '';
+  fvStatus(fv.ms ? `${stale}NAS 에 있는 처음 PDF 예요. 고치려면 위에서 판을 고르세요.`
+    : r.colored ? `${stale}「${r.design}」 디자인 색을 입힌 PDF 예요. 글·쪽·사진은 그대로이고 색만 바뀌었어요. 받기를 누르면 이 PDF 가 저장돼요.`
+      : r.nocolor ? `${stale}이 PDF 에서 바꿀 색(책의 주된 색)을 찾지 못해 원래 색으로 보여 드려요.`
+        : r.colorError ? `${stale}디자인 색을 입히지 못해 원래 색으로 보여 드려요: ${r.colorError}`
+          : `${stale}다 짠 PDF 예요. 이 책은 NAS 에 원고(source)가 없어 글은 고칠 수 없지만, 「디자인 만들기」로 색은 바꿀 수 있어요.`);
 }
 function renderFvEds() {
   const pdfs = fv.ms ? [] : fvPdfItems();
@@ -459,7 +473,7 @@ function renderFvSide() {
   const f = s && l && l.fields[s.fi];
   $('#fvBox').hidden = !f;
   $('#fvHint').hidden = !!f;
-  $('#fvHint').textContent = !fv.ms ? (fv.project ? '이 책은 NAS 에 원고(source)가 없어 고칠 수 없어요. PDF 로만 볼 수 있어요.' : '')
+  $('#fvHint').textContent = !fv.ms ? (fv.project ? '이 책은 NAS 에 원고(source)가 없어 글은 고칠 수 없어요. 위 「디자인 만들기」로 PDF 의 색은 바꿀 수 있어요. 글·쪽·사진은 그대로예요.' : '')
     : (l ? `${l.no}과의 칸은 아래에 모두 있어요. 미리보기에서 글을 누르면 그 칸이 여기 열려요.` : '미리보기에서 고칠 글을 누르세요. 원고의 그 칸이 여기 열려요.');
   if (f) {
     $('#fvAt').textContent = `${l.no}과 · ${f.group} · ${f.label}${s.j != null && f.kind !== 'text' ? ` ${s.j + 1}번` : ''}`;
@@ -1401,7 +1415,11 @@ function openDesigns({ make = false, project = state.current } = {}) {
   // 다른 책으로 바꾸면 바라는 느낌 칸도 비운다 (앞 책의 느낌이 이 책 시안에 섞이지 않게)
   if (dz.bookId !== id) { dz.bookId = id; dz.shown = ''; $('#dsHint').value = ''; }
   dz.finished = project.stage === 'finished';
-  $('#dsWhere').textContent = dz.finished
+  const pdfOnly = dz.finished && fv.id === id && !fv.ms;
+  if (pdfOnly) loadFvPalette();
+  $('#dsWhere').textContent = pdfOnly
+    ? `「${bookTitleOf(project)}」에 맞춰 Claude가 시안을 만들어요. 원고가 없는 책이라 다 짠 PDF 의 글·쪽·사진은 그대로 두고 색만 바꿔요. 미리보기는 색이 어떻게 바뀌는지 보여 주고, 「이 디자인 쓰기」를 누르면 가운데에 색을 입힌 PDF 가 떠요.`
+    : dz.finished
     ? `「${bookTitleOf(project)}」 완성본에 맞춰 Claude가 시안을 만들어요. 완성본은 원래 틀의 쪽 짜임과 글꼴은 그대로 두고 색만 바꿔요. 만든 시안은 모두 팀 목록에 남아요.`
     : `「${bookTitleOf(project)}」에 맞춰 Claude가 시안을 만들어요. 만든 시안은 모두 팀 목록에 남아요.`;
   renderDesignDlg();
@@ -1470,7 +1488,7 @@ function renderDesignDlg() {
       : drafts.length ? '마음에 드는 시안의 「이 디자인 쓰기」를 누르세요. 마음에 드는 것이 없으면 바라는 느낌을 적고 새 시안을 만들어 보세요. 앞의 시안은 아래 목록에 남아요.'
         : '「시안 3개 만들기」를 누르면 Claude가 이 책의 제목과 내용을 보고 서로 다른 시안 셋을 만들어요.';
   // 시안 칸은 바뀔 때만 다시 그린다 (미리보기 깜박임 방지)
-  const key = making ? `${id}:making` : `${id}:${drafts.map(d => d.id).join(',')}:${currentDesignId()}${dz.finished ? `:${fv.plainTag}` : ''}`;
+  const key = making ? `${id}:making` : `${id}:${drafts.map(d => d.id).join(',')}:${currentDesignId()}${dz.finished ? `:${fv.plainTag}:${fv.pdfPal && fv.pdfPal.palette ? fv.pdfPal.path : ''}` : ''}`;
   if (key !== dz.shown) {
     dz.shown = key;
     const box = $('#dsDrafts');
@@ -1567,10 +1585,10 @@ $('#dsReset').addEventListener('click', async () => {
 });
 
 // ── 완성본 디자인: 원래 틀로 짠 책자의 색만 디자인 색으로 바꾼다 (lib/findesign.js) ──
-/** 완성본 머리의 「디자인 만들기」 단추와 지금 디자인 이름 — 원고로 짠 책자가 있을 때만 (NAS PDF 만 있으면 색을 바꿀 수 없다) */
+/** 완성본 머리의 「디자인 만들기」 단추와 지금 디자인 이름 — 원고로 짠 책자, 또는 원고 없이 PDF 만 있는 책 (PDF 의 색을 바꾼다) */
 function renderFvDesign() {
   const p = fv.project;
-  const can = !!(W && FD && fv.ms && p);
+  const can = !!(W && FD && p && (fv.ms || fvPdfItems().length));
   const d = can ? bookDesignOf(p.booklet) : null;
   $('#fvDsMake').hidden = !can;
   $('#fvDsMake').textContent = can && dz.making.has(p.id) ? '시안 만드는 중' : '디자인 만들기';
@@ -1587,9 +1605,11 @@ async function setFinishedDesign(id, booklet) {
   if (fv.id === id && r && r.id === id) {
     fv.project = r;
     renderFvDesign();
+    // 원고 없는 책: 띄운 PDF 를 새 디자인 색으로 다시 (색 입힌 사본은 디자인마다 한 번 만들어 둔다)
+    if (!fv.ms) { if (fv.pdfPath) showFvPdf(fv.pdfPath); }
     // 지금 판의 원래 색 책자가 있으면 다시 짜지 않고 색만 바꿔 바로 보여 준다 (PDF 는 받을 때 같은 디자인으로 짠다).
     // 판을 바꿔 짜는 중이면 그 결과가 올 때 새 디자인으로 칠해진다
-    if (fv.plain && fv.ed && fv.plainTag === `${fv.id}:${fv.ed}` && !$('#fvPreview').hidden) showFvHtml(fvColored());
+    else if (fv.plain && fv.ed && fv.plainTag === `${fv.id}:${fv.ed}` && !$('#fvPreview').hidden) showFvHtml(fvColored());
     else if (!fvPreviewBusy) scheduleFvPreview(0);
   }
   refreshList();
@@ -1598,6 +1618,7 @@ async function setFinishedDesign(id, booklet) {
 /** 시안 미리보기(완성본): 지금 판의 표지와 첫 과 첫 쪽을 그 시안 색으로. 책을 다 짜기 전이면 빈 것 */
 const FIN_THUMB_CSS = `<style>@media screen{html{background:transparent;overflow:hidden}body{margin:0;padding:0;width:${THUMB_W}px;height:${THUMB_H}px;display:flex;gap:14px;justify-content:center;align-items:flex-start;overflow:hidden}.page{flex:none;zoom:.79;margin:0;box-shadow:none}}</style>`;
 function finishedThumb(d) {
+  if (FD && !fv.ms && fv.id === dz.bookId) return pdfThumb(d);
   if (!FD || !fv.plain || fv.id !== dz.bookId) return '';
   if (!fv.sample || fv.sample.src !== fv.plain) {
     const doc = new DOMParser().parseFromString(fv.plain, 'text/html');
@@ -1608,6 +1629,53 @@ function finishedThumb(d) {
     fv.sample = { src: fv.plain, html: `<!DOCTYPE html>${doc.documentElement.outerHTML}`, palette: fv.palette || FD.templatePalette(fv.plain) };
   }
   return FD.recolorHtml(fv.sample.html, d, { palette: fv.sample.palette }).replace('</head>', `${FIN_THUMB_CSS}</head>`);
+}
+/**
+ * 원고 없는 책의 시안 미리보기: PDF 에서 찾은 틀 색과 그 시안으로 바뀔 색, 같은 색으로 그린 작은 쪽 둘(지금 · 바꾼 뒤).
+ * (PDF 쪽을 그림으로 그려 보여 줄 수는 없어서, 색이 어떻게 바뀌는지를 보여 준다. 「이 디자인 쓰기」를 누르면 가운데에 색 입힌 PDF 가 뜬다)
+ */
+function pdfThumb(d) {
+  const pal = fv.pdfPal && fv.pdfPal.palette;
+  if (!pal) return '';
+  const rgb = (hex) => (hex ? FD.hexRgb(hex.slice(1)) : null);
+  const hex = (c) => `#${[c.r, c.g, c.b].map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}`;
+  const palette = { main: rgb(pal.main), accent: rgb(pal.accent), ink: rgb(pal.ink) };
+  if (!palette.main && !palette.accent) return '';
+  const map = FD.mapper(palette, d);
+  const to = (h) => { if (!h) return null; const c = map(rgb(h)); return c ? hex(c) : h; };
+  const tint = (h, l) => { const x = FD.rgbHsl(rgb(h)); return hex(FD.hslRgb({ h: x.h, s: x.s * 0.55, l })); }; // 옅은 칸 색
+  const before = { main: pal.main || pal.accent, accent: pal.accent || pal.main, ink: pal.ink || '#222222' };
+  before.light = tint(before.main, 0.93);
+  const after = { main: to(before.main), accent: to(before.accent), ink: to(before.ink), light: to(before.light) };
+  const page = (c, label) => `<div class="pg"><div class="band" style="background:${c.main}"></div><div class="tag">${label}</div>
+    <div class="ttl" style="color:${c.main}">${esc(bookTitleOf(fv.project) || '책 제목')}</div><div class="rule" style="background:${c.accent}"></div>
+    <div class="box" style="background:${c.light};border-color:${c.main}"><i style="background:${c.main}"></i><i style="background:${c.ink};width:70%"></i></div>
+    ${[92, 86, 95, 78, 90, 60].map(w => `<i class="ln" style="background:${c.ink};width:${w}%"></i>`).join('')}
+    <div class="pill" style="background:${c.accent}"></div></div>`;
+  const chips = [['주색', before.main, after.main], ['강조색', before.accent, after.accent], ['글자색', before.ink, after.ink]]
+    .map(([n, a, b]) => `<div class="chip"><b>${n}</b><span style="background:${a}"></span><em>→</em><span style="background:${b}"></span></div>`).join('');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html{background:transparent;overflow:hidden}body{margin:0;width:${THUMB_W}px;height:${THUMB_H}px;display:flex;gap:28px;align-items:center;justify-content:center;font-family:'Noto Sans KR',sans-serif;overflow:hidden}
+.pg{position:relative;width:400px;height:566px;background:#fbf8f2;box-shadow:0 2px 10px rgba(0,0,0,.12);padding:96px 44px 0;box-sizing:border-box}
+.band{position:absolute;left:0;right:0;top:0;height:64px}.tag{position:absolute;right:16px;top:76px;font-size:20px;color:#6b6b6b}
+.ttl{font-size:40px;font-weight:700;margin:24px 0 10px;line-height:1.2;max-height:96px;overflow:hidden}.rule{height:6px;width:120px;margin-bottom:26px;border-radius:3px}
+.box{border:2px solid;border-radius:8px;padding:18px;margin-bottom:24px}.box i{display:block;height:10px;border-radius:5px;margin:8px 0;width:85%}
+.ln{display:block;height:9px;border-radius:5px;margin:13px 0;opacity:.85}.pill{position:absolute;left:44px;bottom:34px;width:150px;height:30px;border-radius:15px}
+.chips{display:flex;flex-direction:column;gap:22px}.chip{display:flex;align-items:center;gap:12px;font-size:24px;color:#333}.chip b{width:84px;font-weight:600}
+.chip span{width:58px;height:58px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}.chip em{font-style:normal;color:#888}
+</style></head><body>${page(before, '지금')}<div class="chips">${chips}</div>${page(after, '바꾼 뒤')}</body></html>`;
+}
+/** 원고 없는 책: 첫 PDF 의 틀 색을 받아 둔다 (디자인 창이 열려 있으면 시안 미리보기를 다시 그린다) */
+async function loadFvPalette() {
+  if (fv.ms || !fv.project) return;
+  const first = fvPdfItems()[0];
+  if (!first || (fv.pdfPal && fv.pdfPal.path === first.path && (fv.pdfPal.palette || fv.pdfPal.loading))) return;
+  const id = fv.id;
+  fv.pdfPal = { path: first.path, palette: null, loading: true };
+  const r = await sb.finished.palette(id, first.path).catch(e => ({ ok: false, error: errText(e) }));
+  if (fv.id !== id || !fv.pdfPal || fv.pdfPal.path !== first.path) return;
+  fv.pdfPal = { path: first.path, palette: r.ok ? r.palette : null, error: r.ok ? '' : r.error };
+  if ($('#designDlg').open && dz.finished && dz.bookId === id) { dz.shown = ''; renderDesignDlg(); }
 }
 async function removeDesign(d) {
   if (!confirm(`「${d.name}」 디자인을 팀 목록에서 지울까요?\n이미 이 디자인을 입힌 책은 모양이 그대로예요.`)) return;

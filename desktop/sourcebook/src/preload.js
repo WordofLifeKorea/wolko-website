@@ -24,9 +24,12 @@ contextBridge.exposeInMainWorld('sourcebook', {
     makeBook: (p, module, moduleIsFile) => ipcRenderer.invoke('modules:makeBook', { path: p, module, moduleIsFile: !!moduleIsFile }),
   },
   // 완성본 (다 짠 한국어 책자 PDF 를 그대로 꽂은 책): NAS 목록과 맞추기, PDF 를 앱 화면에 띄울 주소
+  // color: 원고 없는 책이라 PDF 자체에 책 디자인 색을 입혀서 (lib/pdfrecolor.js)
   finished: {
     sync: (id) => ipcRenderer.invoke('finished:sync', { id }),
-    file: (id, p) => ipcRenderer.invoke('finished:file', { id, path: p }),
+    file: (id, p, { color = false } = {}) => ipcRenderer.invoke('finished:file', { id, path: p, color: !!color }),
+    save: (id, p, { color = false } = {}) => ipcRenderer.invoke('finished:save', { id, path: p, color: !!color }),
+    palette: (id, p) => ipcRenderer.invoke('finished:palette', { id, path: p }),
   },
   // 원고 고치기: 완성본을 만든 원고를 칸마다 고치고, 원래 틀 그대로 다시 짠다
   manuscript: {

@@ -1,7 +1,7 @@
 {
   "name": "wolko-sourcebook",
   "productName": "WOLKO Publisher",
-  "version": "0.2.10",
+  "version": "0.2.11",
   "description": "영어 사역 모듈을 한국어 책자로 번역·편집하는 월코 미디어/소스 팀 프로그램",
   "author": "Word of Life Korea",
   "main": "src/main.js",
@@ -19,6 +19,7 @@
     "jszip": "^3.10.2",
     "mammoth": "^1.13.1",
     "node-html-parser": "^9.0.22",
+    "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^5.4.624",
     "pyodide": "314.0.8"
   },
@@ -42,7 +43,10 @@
       "!node_modules/@fontsource/noto-serif-kr/files/*-{200,300,500}-*",
       "!node_modules/pdfjs-dist/{web,image_decoders,types}/**",
       "!node_modules/pdfjs-dist/build/**",
-      "!node_modules/pdfjs-dist/**/*.map"
+      "!node_modules/pdfjs-dist/**/*.map",
+      "!node_modules/pdf-lib/{dist,es,src,ts3.4}/**",
+      "!node_modules/@pdf-lib/*/{dist,es}/**",
+      "!node_modules/{pdf-lib,@pdf-lib}/**/*.{map,d.ts}"
     ],
     "asarUnpack": [
       "node_modules/pyodide/**"
