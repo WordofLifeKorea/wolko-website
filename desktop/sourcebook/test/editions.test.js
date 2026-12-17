@@ -259,6 +259,7 @@ test('4주 강의안: 공과 12과를 한 주 세 과씩 묶고, 한 주는 한 
   // 공과판을 다시 나누면 묶음이 낡은 것으로 본다
   E.applyPlan(p, 'lesson', { title: '공과', units: units.slice(0, 6), notes: [] }, '2026-12-17T00:00:02.000Z');
   assert.equal(E.lectureStale(p), true);
+  assert.equal(E.lectureDigest(p, p.editions.lecture.units[0].plan), '', '낡은 묶음에는 새 공과 요점을 섞지 않는다');
   assert.deepEqual(E.planLecture(p).units.map(u => u.title), ['1과', '2~3과', '4과', '5~6과']);
   // 공과가 네 과보다 적으면 과마다 한 주
   E.applyPlan(p, 'lesson', { title: '공과', units: units.slice(0, 2), notes: [] }, '2026-12-17T00:00:03.000Z');

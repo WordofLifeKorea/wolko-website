@@ -145,7 +145,8 @@ function planLecture(project) {
  */
 function lectureDigest(project, plan) {
   const les = edition(project, 'lesson');
-  if (!les || !plan) return '';
+  // 공과판을 다시 나눠 묶음이 낡았으면 과 번호가 다른 과를 가리킨다 → 요점 없이 원문만으로 쓴다
+  if (!les || !plan || lectureStale(project)) return '';
   const from = int(plan.lesson_from), to = int(plan.lesson_to);
   const parts = [];
   for (let k = from; k >= 1 && k <= to && k <= les.units.length; k++) {
