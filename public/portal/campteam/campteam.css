@@ -770,6 +770,19 @@ body.ct-spring .tdbox.is-over,body.ct-summer .tdbox.is-over,body.ct-rain .tdbox.
    · 그라데이션 대신 하루 해를 따라 바뀌는 한 가지 색(--ws-rail-bg, rail-sky.js 가 5분마다 계산) · 둥근 로고 · 명조 느낌 이름 · 그룹 이름 앞 짧은 선
    · 해가 지면 아이콘 칸 둘레에 창가 불빛, 칸 모서리에 작은 별 (--ws-night: 0 낮 ~ 1 깊은 밤) */
 aside{background:var(--ws-rail-bg,var(--ws-navy,#0b2430))!important;background-image:none!important;transition:background-color 2s ease}
+/* 알림공지 패널(.apanel)도 <aside>라서 위 하루 색(밤 남색 ~ 낮 하늘색, 모두 흰 글자와 4.5:1 이상)이 깔린다.
+   배경 위에 바로 놓이는 글자(제목·탭·닫기·「전체 보기」·빈 안내)는 흰색 계열로, 안쪽 흰 카드(.ali·.ann)는 그대로 진한 글자 */
+.apanel{color:#fff}
+.apanel .aph,.apanel .apt,.apanel .apf{border-color:rgba(255,255,255,.28)}
+.apanel .aph b{color:#fff}
+.apanel .alclose{color:#fff}.apanel .alclose:hover{background:rgba(255,255,255,.2);color:#fff}
+.apanel .apt button{color:#fff;font-weight:600;border-bottom-color:transparent}.apanel .apt button:hover{background:rgba(255,255,255,.12)}
+.apanel .apt button.on{color:#fff;font-weight:700;border-bottom-color:#fff}
+.apanel .apf a{color:#fff;text-decoration:underline;text-underline-offset:3px}.apanel .apf a:hover{color:#fff;text-decoration-thickness:2px}
+.apanel .apb>.empty{color:#fff}
+.apanel .qh{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.55);color:#fff}
+.apanel a:focus-visible,.apanel button:focus-visible{outline-color:#fff}
+.apanel .ali a:focus-visible,.apanel .ann a:focus-visible,.apanel .ann button:focus-visible,.apanel .ali button:focus-visible{outline-color:var(--blue-lt)}
 .logo{border-bottom-color:rgba(255,255,255,.10)}
 .logo img{border-radius:50%;box-shadow:none}
 .logo b{font-family:var(--ws-serif,var(--f-sans));font-weight:700;letter-spacing:0}
