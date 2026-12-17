@@ -35,7 +35,7 @@ function htmlToBlocks(html) {
       const tag = n.tagName.toLowerCase();
       images += n.querySelectorAll('img').length + (tag === 'img' ? 1 : 0);
       if (/^h[1-6]$/.test(tag)) { const t = clean(inlineText(n)); if (t) out.push({ tag: n.classList.contains('doc-title') ? 'title' : tag, text: t }); }
-      else if (tag === 'p') { const t = clean(inlineText(n)); if (t) out.push({ tag: 'p', text: t }); }
+      else if (tag === 'p') { const t = clean(inlineText(n)); if (t) out.push({ tag: n.classList.contains('tnote') ? 'note' : 'p', text: t }); }
       else if (tag === 'ul' || tag === 'ol') {
         for (const li of n.childNodes.filter(c => c.tagName && c.tagName.toLowerCase() === 'li')) {
           const nested = li.childNodes.filter(c => c.tagName && /^(ul|ol)$/i.test(c.tagName));
@@ -58,7 +58,14 @@ function htmlToBlocks(html) {
   return { blocks: out, images };
 }
 
-async function parseDocx(file) {
+/**
+ * blankTabs: 본부 모듈처럼 밑줄 친 탭으로 빈칸을 그린 문서 — 빈칸 탭을 ______ 로 남긴다 (모듈 넣기에서만).
+ *   'all'   학생 노트: 낱말 사이 탭은 모두 빈칸 (「had\t.」, 「Your\tShould」)
+ *   'loose' 그 밖의 문서: 탭 둘 넘게 이어지거나(「I was\t\t\t and」) 탭 뒤가 문장부호일 때만 — 들여쓰기·「Game\t(5분)」 같은 맞춤 탭은 띄어쓰기로
+ *   줄 처음·끝 탭은 어느 쪽이든 빈칸으로 보지 않는다
+ * Word of Life 본부 서식(Lesson Title, Center box in color, Teacher's Note)도 제목·인도자 노트로 알아본다.
+ */
+async function parseDocx(file, { blankTabs = false } = {}) {
   const mammoth = require('mammoth');
   const res = await mammoth.convertToHtml({ path: file }, {
     styleMap: [
@@ -66,9 +73,23 @@ async function parseDocx(file) {
       "p[style-name='Subtitle'] => h2:fresh",
       "p[style-name='Quote'] => blockquote:fresh",
       "p[style-name='Intense Quote'] => blockquote:fresh",
+      "p[style-name='Lesson Title'] => h1.doc-title:fresh",
+      "p[style-name='Center box in color'] => h2:fresh",
+      "p[style-name='Teacher\\'s Note'] => p.tnote:fresh",
     ],
   });
-  return htmlToBlocks(res.value);
+  return htmlToBlocks(blankTabs ? markTabBlanks(res.value, blankTabs) : res.value);
+}
+/** 위 blankTabs 규칙대로 HTML 안 탭을 ______ 로 (태그 경계를 넘는 탭은 그대로 두어 띄어쓰기가 된다) */
+function markTabBlanks(html, mode) {
+  // 굵게·기울임으로 칠한 탭만 있는 토막(<strong>\t\t</strong>)은 맨 탭으로 풀고, 굵은 낱말 바로 뒤 탭(</strong>\t)도 낱말 사이로 본다
+  const bare = html.replace(/<(strong|em)>([ \t]*\t[ \t]*)<\/\1>/g, '$2');
+  return bare.replace(/([^\s>]|<\/(?:strong|em)>)([ ]*)(\t+)([ ]*)(?=[^\s<]|<(?:strong|em)>)/g, (all, before, _a, tabs, _b, offset, str) => {
+    const next = str[offset + all.length];
+    // 곧은 따옴표(")는 여는 따옴표일 때가 많아(「Say:\t"Welcome"」) 빈칸 표시로 보지 않는다
+    const blank = mode === 'all' || tabs.length >= 2 || /[.,;:!?)”]/.test(next);
+    return blank ? `${before} ______ ` : `${before} `;
+  });
 }
 
 function parseText(raw) {
@@ -262,12 +283,12 @@ async function parsePdf(file) {
   return { blocks: pdfBlocks(lines), images: 0 };
 }
 
-async function parseFile(file) {
+async function parseFile(file, opts = {}) {
   const ext = path.extname(file).toLowerCase();
-  if (ext === '.docx') return parseDocx(file);
+  if (ext === '.docx') return parseDocx(file, opts);
   if (ext === '.pdf') return parsePdf(file);
   if (ext === '.txt' || ext === '.md') return parseText(fs.readFileSync(file, 'utf8'));
   throw new Error('Word(.docx), PDF, 텍스트(.txt, .md) 파일만 올릴 수 있어요.');
 }
 
-module.exports = { parseFile, parseText, htmlToBlocks, pdfLines, pdfBlocks, cleanPdfText };
+module.exports = { parseFile, parseText, htmlToBlocks, markTabBlanks, pdfLines, pdfBlocks, cleanPdfText };
