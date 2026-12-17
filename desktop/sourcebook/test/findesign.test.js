@@ -127,6 +127,79 @@ test('그림 주소·글자 속: 선언 값의 "글자"·주석, 그림 안의 h
   assert.equal(FD.recolorHtml(`<style>:root{--teal:#0F4C5C;--gold:#F2B134}</style>${b64}`, DESIGN).includes('base64,PHN2Zz48L3N2Zz4='), true);
 });
 
+test('속성 모양이 달라도 같은 색: 작은따옴표·따옴표 없음·문자 참조(&quot; &lt;)로 적힌 값, 값 안의 > 도', () => {
+  const ROOT = '<style>:root{--teal:#0F4C5C;--gold:#F2B134}</style>';
+  const ART = "<svg xmlns='http://www.w3.org/2000/svg'><path fill='#0F4C5C'/></svg>";
+  const svg = (src) => (src === 'a.svg' ? ART : null);
+  // 작은따옴표 src 에 넣은 그림은 ' 를 %27 로 — 속성이 끊기지 않는다
+  const one = FD.recolorHtml(`${ROOT}<img src='a.svg'><img src=a.svg>`, DESIGN, { svg });
+  const srcs = [...one.matchAll(/<img src=(['"])([^'" >]+)\1>/g)].map(m => m[2]);
+  assert.equal(srcs.length, 2, one);
+  for (const u of srcs) {
+    assert.ok(!/['"\s]/.test(u), u);
+    assert.ok(decodeURIComponent(u.replace(/^data:image\/svg\+xml;charset=utf-8,/, '')).includes(`fill='${spec.colors.main}'`));
+  }
+  // 따옴표 없는 색 속성
+  assert.ok(FD.recolorHtml(`${ROOT}<circle fill=#0F4C5C r=2>`, DESIGN).includes(`<circle fill="${spec.colors.main}" r=2>`));
+  // 짠 뒤 화면 HTML 은 속성 값을 문자 참조로 적는다 — 같은 색, 글자(content)는 그대로
+  const pic = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg"><path fill="%230F4C5C"/></svg>';
+  const rawHtml = `${ROOT}<img src='${pic}'><div style='background:url("${pic}");color:#0F4C5C'>`
+    + `<p style='--x:"#0F4C5C";color:#2E7F8F'>`;
+  const esc = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const shown = `${ROOT}<img src="${esc(pic)}"><div style="${esc(`background:url("${pic}");color:#0F4C5C`)}">`
+    + `<p style="${esc('--x:"#0F4C5C";color:#2E7F8F')}">`;
+  const a = FD.recolorHtml(rawHtml, DESIGN), b = FD.recolorHtml(shown, DESIGN);
+  const vals = (h) => [...h.matchAll(/(src|style)=(?:"([^"]*)"|'([^']*)')/g)].map(m => (m[2] ?? m[3]).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
+  assert.deepEqual(vals(b), vals(a));
+  assert.equal(vals(a).length, 3);
+  assert.ok(vals(a)[0].includes(`fill="%23${spec.colors.main.slice(1)}"`), vals(a)[0]);
+  assert.ok(vals(a)[2].startsWith('--x:"#0F4C5C";color:#'), vals(a)[2]);
+  assert.ok(!vals(a)[2].includes('#2E7F8F'));
+  // 값을 바꾸지 않은 태그는 글자 하나 그대로
+  assert.equal(FD.mapMarkup(shown, (v) => v), shown);
+  assert.equal(FD.mapMarkup(rawHtml, (v) => v), rawHtml);
+});
+
+test('큰 책도 빨리: <style> 이 많고 같은 그림을 여러 번 써도 한 번씩만 칠한다', () => {
+  const ART = `<svg xmlns="http://www.w3.org/2000/svg">${'<path fill="#0F4C5C" d="M0 0h1"/>'.repeat(2000)}</svg>`;
+  let reads = 0;
+  const svg = () => { reads++; return ART; };
+  const page = (i) => `<style>.p${i}{color:#0F4C5C;border:1px solid #F2B134}</style><div class="page p${i}"><p>글 ${i}</p><img src="a.svg"></div>`;
+  const big = `<style>:root{--teal:#0F4C5C;--gold:#F2B134}</style>${Array.from({ length: 900 }, (_, i) => page(i)).join('')}`;
+  const t0 = Date.now();
+  const out = FD.recolorHtml(big, DESIGN, { svg });
+  const ms = Date.now() - t0;
+  assert.ok(ms < 3000, `${ms}ms`);
+  assert.equal((out.match(/data:image\/svg\+xml/g) || []).length, 900);
+  assert.ok(!out.includes('#0F4C5C;border'));
+  assert.ok(reads >= 1);
+});
+
+test('틀 그림 읽기(templateSvg): 원고 폴더 안의 .svg 만, 밖을 가리키는 바로가기·../·다른 파일은 읽지 않는다', () => {
+  const os = require('os');
+  const { templateSvg } = require('../src/lib/templatesvg');
+  const { pathToFileURL } = require('url');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tsvg-'));
+  const src = path.join(tmp, 'src'), out = path.join(tmp, 'out');
+  fs.mkdirSync(path.join(src, 'img'), { recursive: true }); fs.mkdirSync(out);
+  fs.writeFileSync(path.join(src, 'img', 'a.svg'), '<svg>a</svg>');
+  fs.writeFileSync(path.join(src, 'b.txt'), 'x');
+  fs.writeFileSync(path.join(out, 'secret.svg'), '<svg>s</svg>');
+  fs.writeFileSync(path.join(src, 'big.svg'), 'x'.repeat(2 * 1024 * 1024 + 1));
+  let linked = true;
+  try { fs.symlinkSync(path.join(out, 'secret.svg'), path.join(src, 'link.svg')); } catch { linked = false; }
+  const read = templateSvg(src);
+  assert.equal(read('img/a.svg'), '<svg>a</svg>');
+  assert.equal(read('img/a.svg?v=1'), '<svg>a</svg>');
+  assert.equal(read(pathToFileURL(path.join(src, 'img', 'a.svg')).href), '<svg>a</svg>');
+  for (const bad of ['../out/secret.svg', '%2e%2e/out/secret.svg', path.join(out, 'secret.svg'), pathToFileURL(path.join(out, 'secret.svg')).href, 'b.txt', 'big.svg', 'none.svg', '%E0%A4%A.svg']) {
+    assert.equal(read(bad), null, bad);
+  }
+  if (linked) assert.equal(read('link.svg'), null);
+  assert.equal(templateSvg(path.join(tmp, 'nope'))('a.svg'), null);
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
 test('색 낱말: #rgb·#rrggbbaa·rgb() 모양을 지키고 범위 밖은 그대로', () => {
   const seen = [];
   const out = FD.eachColor('#abc #0F4C5C80 rgb(15, 76, 92) rgb(300,0,0) #12', (rgb) => { seen.push(rgb); return { r: 1, g: 2, b: 3 }; });
@@ -136,9 +209,16 @@ test('색 낱말: #rgb·#rrggbbaa·rgb() 모양을 지키고 범위 밖은 그�
 
 test('앱에 이어짐: 완성본을 짤 때 디자인 색, 미리보기는 원래 색 책자도 함께, 화면은 findesign.js 를 읽는다', () => {
   const main = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
-  assert.match(main, /const design = recolor \? D\.bookDesign\(project\.booklet\) : null;\n\s*if \(design\) html = FD\.recolorHtml\(html, design, \{ svg: templateSvg\(info\.srcDir\) \}\);/);
+  // PDF: 짜기 전에 그림을 넣고 틀의 색을 찾아 칠한다 · 미리보기: 원래 색으로 짜서 그 틀의 색(palette)과 함께 돌려준다
+  assert.match(main, /const design = recolor \? D\.bookDesign\(project\.booklet\) : null;/);
+  assert.match(main, /palette = FD\.templatePalette\(inl\);\n\s*if \(design\) html = FD\.recolorHtml\(inl, design, \{ palette \}\);/);
   assert.match(main, /layoutEdition\(project, edition, 0, \{ recolor: false \}\)/);
-  assert.match(main, /html: design \? FD\.recolorHtml\(plain, design\) : plain, plain: design \? plain : undefined/);
+  assert.match(main, /html: FD\.mapMarkup\(laid, \(v\) => v, svg\), palette, over/);
+  // 화면은 받은 때의 디자인으로 칠하고(짜는 사이에 디자인을 바꿔도), 같은 palette 를 쓴다
+  const app = fs.readFileSync(path.join(__dirname, '../src/renderer/app.js'), 'utf8');
+  assert.match(app, /fv\.plain = r\.html; fv\.plainTag = `\$\{id\}:\$\{ed\}`; fv\.palette = r\.palette \|\| null;/);
+  assert.match(app, /FD\.recolorHtml\(fv\.plain, d, \{ palette: fv\.palette \|\| undefined \}\)/);
+  assert.match(app, /fv\.plainTag === `\$\{fv\.id\}:\$\{fv\.ed\}`/);
   // 완성본 시안 요청에는 원고의 과 제목·맛보기
   assert.match(main, /project\.stage === 'finished' \? await finishedText\(project\)/);
   const html = fs.readFileSync(path.join(__dirname, '../src/renderer/index.html'), 'utf8');

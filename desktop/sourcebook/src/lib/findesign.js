@@ -157,46 +157,102 @@
    * data:image/svg+xml 그림 주소: 속을 풀어 SVG 로 칠하고(href="#id"·url(#id) 는 그대로), 바뀐 게 있을 때만 다시 감싼다.
    * base64 그림·풀 수 없는 주소·다른 주소는 그대로
    */
+  const dataMemo = new WeakMap(); // fn → (주소 → 칠한 주소): 같은 그림을 여러 번 쓴 책은 한 번만 칠한다
   function mapDataUrl(url, fn) {
     const m = /^(\s*data:image\/svg\+xml(?:;[^,;]*)*,)([\s\S]*)$/i.exec(url);
     if (!m || /;base64,$/i.test(m[1])) return url;
-    let text;
-    try { text = decodeURIComponent(m[2]); } catch { return url; }
-    const done = mapMarkup(text, fn);
-    return done === text ? url : m[1] + reEncode(done, m[2]);
+    let memo = dataMemo.get(fn);
+    if (!memo) dataMemo.set(fn, (memo = new Map()));
+    if (memo.has(url)) return memo.get(url);
+    let text, out = url;
+    try { text = decodeURIComponent(m[2]); } catch { text = null; }
+    if (text != null) {
+      const done = mapMarkup(text, fn);
+      if (done !== text) out = m[1] + reEncode(done, m[2]);
+    }
+    memo.set(url, out);
+    return out;
   }
+  /** 속성 값의 문자 참조(&quot; &lt; &#39; …)를 풀고, 바꾼 값을 다시 그 따옴표에 맞게 감싼다 (짠 뒤 화면의 HTML 은 이렇게 적힌다) */
+  const NAMED = { quot: '"', apos: "'", lt: '<', gt: '>', amp: '&' };
+  const deEnt = (v) => v.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(quot|apos|lt|gt|amp));/gi, (m, d, x, n) => {
+    if (n) return NAMED[n.toLowerCase()];
+    const c = d ? +d : parseInt(x, 16);
+    return c > 0 && c <= 0x10ffff ? String.fromCodePoint(c) : m;
+  });
+  const enEnt = (v, q) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(q === "'" ? /'/g : q === '"' ? /"/g : /["']/g, (c) => (c === '"' ? '&quot;' : '&#39;'));
+  /** 바깥 .svg 그림을 넣는 주소 (따옴표·괄호도 %.. 로 — 어떤 따옴표 안에 넣어도 끊기지 않게) */
+  const svgDataUrl = (text) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`;
   const PAINT_ATTRS = /^(fill|stroke|stop-color|flood-color|lighting-color|color|bgcolor)$/i;
-  const unq = (v) => v.replace(/^(["'])([\s\S]*)\1$/, '$2');
   /** 태그 하나의 속성: style="", 그림 색 속성, data:image/svg+xml 그림 (svgSrc 로 바깥 .svg 그림도 바꿔 넣는다) */
   function mapTag(tag, fn, svgSrc) {
-    return tag.replace(/(\s)([\w:-]+)(\s*=\s*)("[^"]*"|'[^']*')/g, (m, sp, name, eq, val) => {
-      const q = val[0], v = unq(val);
-      if (/^style$/i.test(name)) return `${sp}${name}${eq}${q}${mapCss(v, fn)}${q}`;
-      if (PAINT_ATTRS.test(name)) return `${sp}${name}${eq}${q}${mapValue(v, fn)}${q}`;
-      if (/^(src|href|xlink:href)$/i.test(name)) {
-        if (/^\s*data:image\/svg\+xml/i.test(v)) return `${sp}${name}${eq}${q}${mapDataUrl(v, fn)}${q}`;
-        if (svgSrc && /^img$/i.test((tag.match(/^<\s*([\w-]+)/) || [])[1] || '') && /\.svg(?:[?#].*)?$/i.test(v)) {
+    const isImg = /^<\s*img\b/i.test(tag);
+    return tag.replace(/(\s)([^\s"'<>\/=]+)(\s*=\s*)("[^"]*"|'[^']*'|[^\s"'<>`]+)/g, (m, sp, name, eq, val) => {
+      const q = val[0] === '"' || val[0] === "'" ? val[0] : '';
+      const raw = q ? val.slice(1, -1) : val;
+      const v = deEnt(raw);
+      let out = v;
+      if (/^style$/i.test(name)) out = mapCss(v, fn);
+      else if (PAINT_ATTRS.test(name)) out = mapValue(v, fn);
+      else if (/^(src|href|xlink:href)$/i.test(name)) {
+        if (/^\s*data:image\/svg\+xml/i.test(v)) out = mapDataUrl(v, fn);
+        else if (svgSrc && isImg && /\.svg(?:[?#].*)?$/i.test(v)) {
           const text = svgSrc(v);
           // 원래 색 그대로 넣은 주소를 같은 길로 칠한다 — 넣어 둔 뒤에 칠한 것(화면 미리보기)과 글자 하나 같게
-          if (text) return `${sp}${name}${eq}${q}${mapDataUrl(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`, fn)}${q}`;
+          if (text) out = mapDataUrl(svgDataUrl(text), fn);
         }
       }
-      return m;
+      if (out === v) return m;
+      // 따옴표 없던 값을 바꾸면 "…" 로 감싼다 (넣은 그림 주소의 charset=… 처럼 따옴표 없이는 못 쓰는 글자가 생긴다)
+      return q && v === raw ? `${sp}${name}${eq}${q}${out}${q}` : `${sp}${name}${eq}"${enEnt(out, '"')}"`;
     });
+  }
+  /** 태그 하나의 끝(>) — 따옴표 안의 > 는 건너뛴다 (속성 값 안의 data: 그림 <svg>…</svg>) */
+  function tagEnd(s, i) {
+    let j = i + 1;
+    while (j < s.length) {
+      const ch = s[j];
+      if (ch === '>') return j;
+      if (ch === '=') {
+        let k = j + 1;
+        while (k < s.length && /\s/.test(s[k])) k++;
+        if (s[k] === '"' || s[k] === "'") { const e = s.indexOf(s[k], k + 1); if (e < 0) return -1; j = e + 1; continue; }
+      }
+      j++;
+    }
+    return -1;
+  }
+  /** 글 사이의 태그들에만 mapTag */
+  function mapTags(s, fn, svgSrc) {
+    let out = '', i = 0;
+    for (;;) {
+      const lt = s.indexOf('<', i);
+      if (lt < 0 || lt + 1 >= s.length) break;
+      if (!/[A-Za-z]/.test(s[lt + 1])) { out += s.slice(i, lt + 1); i = lt + 1; continue; }
+      const gt = tagEnd(s, lt);
+      if (gt < 0) break;
+      out += s.slice(i, lt) + mapTag(s.slice(lt, gt + 1), fn, svgSrc);
+      i = gt + 1;
+    }
+    return out + s.slice(i);
   }
   /** HTML·SVG 글 전체: <style> 은 CSS 로, 태그는 속성만, <script>·글은 그대로 */
   function mapMarkup(html, fn, svgSrc) {
     const s = String(html);
     let out = '', i = 0;
     const RAW = /<(style|script)\b[^>]*>/gi;
+    const CLOSE = { style: /<\/style/gi, script: /<\/script/gi };
     while (i < s.length) {
       RAW.lastIndex = i;
       const m = RAW.exec(s);
       const end = m ? m.index : s.length;
-      out += s.slice(i, end).replace(/<[A-Za-z][^>]*>/g, (t) => mapTag(t, fn, svgSrc));
+      out += mapTags(s.slice(i, end), fn, svgSrc);
       if (!m) break;
-      const close = s.toLowerCase().indexOf(`</${m[1].toLowerCase()}`, m.index + m[0].length);
-      const stop = close < 0 ? s.length : close;
+      const cl = CLOSE[m[1].toLowerCase()];
+      cl.lastIndex = m.index + m[0].length;
+      const c = cl.exec(s);
+      const stop = c ? c.index : s.length;
       const open = mapTag(m[0], fn, svgSrc);
       out += open + (m[1].toLowerCase() === 'style' ? mapCss(s.slice(m.index + m[0].length, stop), fn) : s.slice(m.index + m[0].length, stop));
       i = stop;

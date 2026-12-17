@@ -8,7 +8,7 @@ const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, Menu, net } = r
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { pathToFileURL, fileURLToPath } = require('url');
+const { pathToFileURL } = require('url');
 const { parseFile } = require('./lib/parse');
 const { organize, stats, isKoreanDoc, keepKorean } = require('./lib/organize');
 const { batches, reviseBatches, previousContext } = require('./lib/chunk');
@@ -21,6 +21,7 @@ const { buildEditionHtml, bookFileLabel } = require('./lib/editionBooklet');
 const F = require('./lib/finished');
 const D = require('./lib/designs');
 const FD = require('./lib/findesign');
+const { templateSvg } = require('./lib/templatesvg');
 const M = require('./lib/manuscript');
 const pybuild = require('./lib/pybuild');
 
@@ -473,17 +474,6 @@ function localFonts(html, srcDir) {
     return m;
   });
 }
-/** 틀이 <img> 로 넣은 .svg 그림 글 (받아 둔 원고 폴더 안의 것만, 2MB 까지) — 디자인 색으로 바꿔 넣으려고 */
-function templateSvg(srcDir) {
-  const root = path.resolve(srcDir);
-  return (src) => {
-    let f;
-    try { f = /^file:/i.test(src) ? fileURLToPath(src) : path.resolve(root, decodeURIComponent(src.split(/[?#]/)[0])); } catch { return null; }
-    const rel = path.relative(root, f);
-    if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || !/\.svg$/i.test(f)) return null;
-    try { return fs.statSync(f).size <= 2 * 1024 * 1024 ? fs.readFileSync(f, 'utf8') : null; } catch { return null; }
-  };
-}
 async function sourceInfo(folder) { return msCache.get(folder) || openSource(folder); }
 /** 고친 구절의 장이 성경 저장본(bib/)에 있는지 — 없으면 원고 틀이 짜다가 멈춘다 */
 async function missingChapters(info, value) {
@@ -631,9 +621,16 @@ async function layoutEdition(project, edition, bleed = 0, { recolor = true } = {
     const lessons = (project.manuscript && project.manuscript.lessons) || null;
     html = await pybuild.buildHtml(info.srcDir, { edition, bleed, lessons });
   }
-  // 「디자인 만들기」로 고른 디자인이 있으면 틀의 색만 그 디자인 색으로 (쪽 짜임·글꼴은 원래 틀 그대로)
+  // 「디자인 만들기」로 고른 디자인이 있으면 틀의 색만 그 디자인 색으로 (쪽 짜임·글꼴은 원래 틀 그대로).
+  // 틀의 색은 짜기 전 HTML(.svg 그림을 넣은 것)에서 찾는다 — 화면 미리보기도 이 palette 로 칠해서 PDF 와 같은 색이 된다
   const design = recolor ? D.bookDesign(project.booklet) : null;
-  if (design) html = FD.recolorHtml(html, design, { svg: templateSvg(info.srcDir) });
+  const svg = templateSvg(info.srcDir); // 미리보기는 짠 뒤에 그림을 넣는다 — 같은 읽기(한 번 읽은 그림)를 쓴다
+  let palette = null;
+  if (design || !recolor) {
+    const inl = FD.mapMarkup(html, (v) => v, svg);
+    palette = FD.templatePalette(inl);
+    if (design) html = FD.recolorHtml(inl, design, { palette });
+  }
   html = localFonts(html, info.srcDir);
   const outDir = path.join(msRoot(folder), 'out');
   fs.mkdirSync(outDir, { recursive: true });
@@ -657,7 +654,7 @@ async function layoutEdition(project, edition, bleed = 0, { recolor = true } = {
         setTimeout(wait, 100);
       })();
     }))`);
-    return { win, over: reportOver(report), outDir, info };
+    return { win, over: reportOver(report), outDir, info, palette, svg };
   } catch (e) { win.destroy(); throw e; } finally { fs.rm(htmlFile, { force: true }, () => {}); }
 }
 /** 판 이름 (12과 꼴은 교사용·초등용·중고등용, 글 토막 꼴은 그 판에 맞춘 완성본 PDF 의 이름) */
@@ -686,14 +683,12 @@ ipcMain.handle('manuscript:preview', async (_e, { id, edition }) => {
   needLogin();
   try {
     const project = await shelf.load(id);
-    // 원래 색으로 짜고(쪽 나누기는 색과 상관없다), 디자인이 있으면 다 짠 글에 색을 입힌다.
-    // 원래 색 책자(plain)도 같이 돌려줘서 화면이 시안 미리보기에 쓴다 (틀의 .svg 그림은 그 안에 넣어 둔다)
-    const { win, over, info } = await layoutEdition(project, edition, 0, { recolor: false });
+    // 원래 색으로 짜서(쪽 나누기는 색과 상관없다) 원래 색 책자를 돌려준다 (틀의 .svg 그림은 그 안에 넣어 둔다).
+    // 디자인 색은 화면이 받은 때의 디자인으로 입힌다 — 짜는 사이에 디자인을 바꿔도 새 색이 남고, 시안 미리보기도 이 책자로 그린다
+    const { win, over, palette, svg } = await layoutEdition(project, edition, 0, { recolor: false });
     try {
       const laid = await win.webContents.executeJavaScript(`(() => { document.querySelectorAll('script').forEach(s => s.remove()); return '<!DOCTYPE html>' + document.documentElement.outerHTML; })()`);
-      const plain = FD.mapMarkup(laid, (v) => v, templateSvg(info.srcDir));
-      const design = D.bookDesign(project.booklet);
-      return { ok: true, html: design ? FD.recolorHtml(plain, design) : plain, plain: design ? plain : undefined, over, rev: project.rev };
+      return { ok: true, html: FD.mapMarkup(laid, (v) => v, svg), palette, over, rev: project.rev };
     } finally { win.destroy(); }
   } catch (e) { return { ok: false, error: e.message }; }
 });
