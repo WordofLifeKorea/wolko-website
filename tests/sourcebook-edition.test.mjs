@@ -135,4 +135,7 @@ test('새 책 작업 지시문이 시스템 프롬프트에 들어가고, 공과
   assert.match(msg, /minutes 는 모두 0/);
   assert.doesNotMatch(msg, /45분|7분|30분 반/);
   assert.match(buildPlanMessage({ kind: 'lesson', blocks: [{ id: 'a', type: 'paragraph', text: 'x' }] }), /12과\(약 3개월\)를 기본/);
+  // 짜임새·시간 규칙은 교회 공과판 것 — 트레이닝판은 그 판의 세션·진행표 지시를 따른다고 적혀 있다
+  assert.match(BOOK_BRIEF, /교회 공과판의 짜임새입니다\. 코어 트레이닝판은 세션·진행표/);
+  assert.match(buildUnitMessage({ kind: 'training', unit: { title: 't' }, index: 0, count: 4, blocks: [{ id: 'a', type: 'paragraph', text: 'x' }] }), /timeline/);
 });

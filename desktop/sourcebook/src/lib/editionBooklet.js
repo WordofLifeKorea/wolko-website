@@ -154,7 +154,6 @@ function teacherUnit(u, i, de) {
   const facts = [
     ['목표', has(b.goal) ? `<span${de(i, 'goal')}>${rich(b.goal, 'plain')}</span>` : ''],
     ['본문', has(b.passage.ref) ? `<span${de(i, 'passage.ref')}>${esc(b.passage.ref)}</span>` : ''],
-    ['암송', has(b.memory.ref) ? `<span${de(i, 'memory.ref')}>${esc(b.memory.ref)}</span>` : ''],
     ['준비물', b.materials.length ? b.materials.map((m, k) => `<span${de(i, `materials.${k}`)}>${rich(m, 'plain')}</span>`).join(', ') : ''],
   ].filter(([, v]) => v);
   out.push(`<table class="facts">${facts.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`);
@@ -166,7 +165,7 @@ function teacherUnit(u, i, de) {
   out.push(`<div class="step">${stepHead(2, '말씀')}${scripture(b.passage, i, 'passage', de)}${has(b.word.teacher) ? `<p class="guide"${de(i, 'word.teacher')}>${rich(b.word.teacher, 'plain')}</p>` : ''}
     <ol class="points">${b.word.points.map((p, k) => `<li><p${de(i, `word.points.${k}.text`)}>${rich(p.text, 'answer')}</p>${has(p.teacher_note) ? `<p class="tnote"${de(i, `word.points.${k}.teacher_note`)}>${rich(p.teacher_note, 'plain')}</p>` : ''}</li>`).join('')}</ol></div>`);
   // 03 함께 이야기하기 — 질문마다 예상 답변·막힐 때 안내
-  out.push(`<div class="step">${stepHead(3, '함께 이야기하기')}<ol class="qs">${b.share.questions.map((q, k) => `<li><p class="q"${de(i, `share.questions.${k}.q`)}>${rich(q.q, 'answer')}</p>${has(q.help) ? `<p class="tnote"><b>예상 답변·안내</b> <span${de(i, `share.questions.${k}.help`)}>${rich(q.help, 'plain')}</span></p>` : ''}</li>`).join('')}</ol></div>`);
+  out.push(`<div class="step">${stepHead(3, '함께 이야기하기')}<ol class="qs">${b.share.questions.map((q, k) => `<li><p class="q"${de(i, `share.questions.${k}.q`)}>${rich(q.q, 'answer')}</p>${has(q.help) ? `<p class="tnote"${de(i, `share.questions.${k}.help`)}><b>예상 답변·안내</b> ${rich(q.help, 'plain')}</p>` : ''}</li>`).join('')}</ol></div>`);
   // 04 다음 걸음 — 실천·주간 실천 달력·암송·결단
   out.push(`<div class="step">${stepHead(4, '다음 걸음')}${has(b.challenge.student) ? `<div class="for-student"><span class="lb">이번 주 실천</span><p${de(i, 'challenge.student')}>${rich(b.challenge.student, 'answer')}</p></div>` : ''}${has(b.challenge.teacher) ? `<p class="guide"${de(i, 'challenge.teacher')}>${rich(b.challenge.teacher, 'plain')}</p>` : ''}${memoryBox(b, i, de)}${has(b.close.commitment) ? `<div class="commit"${de(i, 'close.commitment')}>${rich(b.close.commitment, 'answer')}</div>` : ''}${has(b.close.teacher) ? `<p class="guide"${de(i, 'close.teacher')}>${rich(b.close.teacher, 'plain')}</p>` : ''}</div>`);
   if (has(b.momentum.teacher) || has(b.momentum.card_front)) {
