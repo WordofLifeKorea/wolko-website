@@ -46,6 +46,20 @@
     dl.kv { display:grid; grid-template-columns:130px 1fr; gap:4px 12px; margin:0; font-size:14px; } dl.kv dt { color:var(--muted); } dl.kv dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
     ol.items { margin:0; padding:0; list-style:none; font-size:13.5px; } ol.items li { padding:7px 0; border-top:1px solid var(--line); display:grid; grid-template-columns:30px 1fr; gap:8px; } ol.items li.sec { display:block; padding-top:14px; }
     [hidden] { display:none !important; }
+    /* 사람별 현황: 한 사람 = 한 줄, 문서마다 서명 시각(누르면 서명본) */
+    .tabs { display:flex; gap:8px; flex-wrap:wrap; }
+    .tabs button[aria-pressed="true"] { background:var(--deep); border-color:var(--deep); color:#fff; }
+    @media (prefers-color-scheme: dark) { .tabs button[aria-pressed="true"] { color:#00303f; } }
+    .chk { display:inline-flex; align-items:center; gap:6px; font-size:13.5px; color:var(--ink); white-space:nowrap; }
+    .chk input { width:16px; height:16px; }
+    td.cell button { height:auto; padding:3px 8px; font-size:12.5px; font-weight:700; line-height:1.4; text-align:left; white-space:nowrap; }
+    td.cell button.old { border-color:#c2410c; } td.cell button.old small { color:#c2410c; }
+    @media (prefers-color-scheme: dark) { td.cell button.old { border-color:#fb923c; } td.cell button.old small { color:#fb923c; } }
+    td.mail { overflow-wrap:normal; word-break:break-all; min-width:180px; }
+    td.cell .none { color:var(--muted); }
+    td.cell small { display:block; font-weight:500; color:var(--muted); font-size:11px; }
+    .prog { font-weight:800; white-space:nowrap; } .prog.ok { color:var(--ok); } .prog.wait { color:#c2410c; }
+    @media (prefers-color-scheme: dark) { .prog.wait { color:#fb923c; } }
     @media (max-width:560px) { dl.kv { grid-template-columns:1fr; } .modal { padding:18px 16px 22px; } }
   </style>
   <script src="/wolko-access.js?v=3" defer></script>
@@ -55,7 +69,7 @@
   <main>
     <div>
       <h1>서약서 서명 기록</h1>
-      <p class="sub">스태프 · 크루가 공개 페이지(wolko.org/staff-agreements)에서 서명한 기록이에요. 이름과 이메일, 서명 그림이 들어 있어 관리자만 볼 수 있어요.</p>
+      <p class="sub">스태프 · 크루가 공개 페이지(wolko.org/staff-agreements)에서 서명한 기록이에요. 캠프 지원서를 내지 않은 풀타임 선교사 · 기존 스태프가 쓴 서약서도 모두 여기에 모여요(구분은 서명할 때 고른 스태프 · 크루). 이름과 이메일, 서명 그림이 들어 있어 관리자만 볼 수 있어요.</p>
     </div>
 
     <section id="loginBox">
@@ -68,14 +82,24 @@
 
     <div id="app" hidden class="grid">
       <div class="card grid">
+        <div class="tabs" role="group" aria-label="보기">
+          <button type="button" data-tab="people" aria-pressed="true">사람별 현황</button>
+          <button type="button" data-tab="records" aria-pressed="false">서명 기록 전체</button>
+        </div>
         <div class="row">
-          <select id="fDoc" aria-label="문서"></select>
+          <select id="fDoc" aria-label="문서" hidden></select>
           <select id="fRole" aria-label="구분"><option value="">스태프 · 크루 전체</option><option value="staff">스태프</option><option value="crew">크루</option></select>
           <input id="fSearch" type="search" placeholder="이름 · 이메일 · 확인번호 검색">
+          <label class="chk" id="fTodoWrap"><input id="fTodo" type="checkbox"> 아직 다 쓰지 않은 사람만</label>
         </div>
         <div class="row"><span class="meta" id="count"></span><button id="csvBtn" type="button">엑셀(CSV)로 받기</button><button id="copyBtn" type="button">서명 주소 복사</button><span class="msg bad" id="msg"></span></div>
       </div>
-      <div class="wrap"><table>
+      <div class="wrap" id="peopleWrap"><table>
+        <thead><tr id="peopleHead"></tr></thead>
+        <tbody id="peopleRows"></tbody>
+      </table></div>
+      <p id="peopleNote" class="sub">한 번이라도 서명한 사람만 보여요. 캠프 지원자 중 아직 하나도 쓰지 않은 사람은 캠프 관리자의 '스태프 · 봉사자 지원 목록'에서 '서약서 0/3'으로 확인할 수 있어요.</p>
+      <div class="wrap" id="recordsWrap" hidden><table>
         <thead><tr><th>서명 시각</th><th>문서</th><th>캠프</th><th>구분</th><th>이름</th><th>이메일</th><th>확인번호</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
       </table></div>
@@ -99,7 +123,7 @@
       var $ = function (id) { return document.getElementById(id); };
       var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
       var ROLE = { staff: '스태프', crew: '크루' };
-      var data = { items: [], docs: [] }, current = null;
+      var data = { items: [], docs: [] }, current = null, tab = 'people';
       function headers() { return { Authorization: 'Bearer ' + (sessionStorage.getItem(KEY) || '') }; }
       function when(ms) { try { return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms)); } catch (e) { return ''; } }
       function itemsHtml(doc, role) {   // 소제목이 있는 문서는 소제목 + 번호 붙은 항목 · 크루만 보는 묶음은 크루 서명에만
@@ -113,7 +137,57 @@
           return (!fd || i.doc === fd) && (!fr || i.role === fr) && (!q || (i.name + ' ' + i.email + ' ' + i.code).toLowerCase().indexOf(q) >= 0);
         });
       }
+      var DOC_ORDER = ['faith', 'rules', 'childprotection'];   // 서명 페이지와 같은 순서(미리 서명하는 두 서약서 → 아동보호)
+      function docsShown() { var o = function (id) { var i = DOC_ORDER.indexOf(id); return i < 0 ? 99 : i; }; return data.docs.filter(function (d) { return !d.draft; }).sort(function (a, b) { return o(a.id) - o(b.id); }); }
+      function shortWhen(ms) { try { return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms)); } catch (e) { return ''; } }
+      /* 사람별: 이름 + 이메일이 같은 서명을 한 사람으로 묶는다(서명 페이지의 '이미 작성' 확인과 같은 기준 — 이메일 소문자, 이름 NFC · 공백 정리 · 소문자).
+         문서마다 지금 버전으로 인정되는(current) 가장 최근 서명, 없으면 예전 버전 서명(다시 서명 필요로 표시) */
+      function nameKey(n) { var s = String(n || ''); try { s = s.normalize('NFC'); } catch (e) {} return s.replace(/\s+/g, ' ').trim().toLowerCase(); }
+      function better(a, b) { if (!a) return true; if (!!b.current !== !!a.current) return !!b.current; return (b.t || 0) > (a.t || 0); }
+      function people() {
+        var map = {}, list = [];
+        data.items.forEach(function (i) {
+          var k = String(i.email || '').toLowerCase() + '|' + nameKey(i.name);
+          var p = map[k]; if (!p) { p = map[k] = { name: i.name, email: i.email, roles: {}, docs: {}, t: 0 }; list.push(p); }
+          p.roles[i.role] = true; p.t = Math.max(p.t, i.t || 0);
+          if (better(p.docs[i.doc], i)) p.docs[i.doc] = i;
+        });
+        var ids = docsShown().map(function (d) { return d.id; });
+        list.forEach(function (p) { p.done = ids.filter(function (id) { return p.docs[id] && p.docs[id].current !== false; }).length; p.total = ids.length; });
+        return list.sort(function (a, b) { return a.name.localeCompare(b.name, 'ko'); });
+      }
+      function filteredPeople() {
+        var fr = $('fRole').value, q = $('fSearch').value.trim().toLowerCase(), todo = $('fTodo').checked;
+        return people().filter(function (p) {
+          var codes = Object.keys(p.docs).map(function (d) { return p.docs[d].code; }).join(' ');
+          return (!fr || p.roles[fr]) && (!todo || p.done < p.total) && (!q || (p.name + ' ' + p.email + ' ' + codes).toLowerCase().indexOf(q) >= 0);
+        });
+      }
+      function roleTags(p) { return Object.keys(p.roles).map(function (r) { return '<span class="tag ' + esc(r) + '">' + esc(ROLE[r] || r) + '</span>'; }).join(' '); }
+      function renderPeople() {
+        var docs = docsShown(), list = filteredPeople(), all = people();
+        var fin = all.filter(function (p) { return p.done >= p.total; }).length;
+        $('count').textContent = '서명한 사람 ' + all.length + '명 · 모두 마친 사람 ' + fin + '명' + (list.length !== all.length ? ' · 지금 ' + list.length + '명 보임' : '') + (data.truncated ? ' (기록이 많아 일부만 보여요 — 엑셀도 일부만 들어가요)' : '');
+        $('peopleHead').innerHTML = '<th>이름</th><th>작성</th>' + docs.map(function (d) { return '<th>' + esc(d.title) + '</th>'; }).join('') + '<th>구분</th><th>이메일</th>';   // 폰에서도 작성 현황이 먼저 보이게 이메일은 맨 뒤
+        $('empty').hidden = list.length > 0;
+        $('empty').textContent = all.length ? '조건에 맞는 사람이 없어요.' : '아직 서명한 기록이 없어요.';
+        $('peopleRows').innerHTML = list.map(function (p) {
+          return '<tr><td style="white-space:nowrap">' + esc(p.name) + '</td><td><span class="prog ' + (p.done >= p.total ? 'ok' : 'wait') + '">' + p.done + '/' + p.total + '</span></td>' + docs.map(function (d) {
+            var i = p.docs[d.id], old = i && i.current === false;
+            return '<td class="cell">' + (i ? '<button type="button"' + (old ? ' class="old"' : '') + ' data-view="' + esc(i.code) + '" title="서명본 보기">' + esc(shortWhen(i.t)) + '<small>' + esc(i.version) + (old ? ' · 다시 서명 필요' : '') + '</small></button>' : '<span class="none">아직</span>') + '</td>';
+          }).join('') + '<td>' + roleTags(p) + '</td><td class="mail">' + esc(p.email) + '</td></tr>';
+        }).join('');
+      }
+      function setTab(next) {
+        tab = next;
+        Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.tab === tab)); });
+        var people = tab === 'people';
+        $('peopleWrap').hidden = !people; $('peopleNote').hidden = !people; $('fTodoWrap').hidden = !people;
+        $('recordsWrap').hidden = people; $('fDoc').hidden = people;
+        render();
+      }
       function render() {
+        if (tab === 'people') { renderPeople(); return; }
         var items = filtered();
         $('count').textContent = '총 ' + items.length + '건' + (data.truncated ? ' (일부만 보여요 — 엑셀에는 전체가 들어 있어요)' : '');
         $('empty').hidden = items.length > 0;
@@ -155,8 +229,20 @@
           + '<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>');
         w.document.close();
       }
+      function csvCell(v) { var s = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+      function peopleCsv() {   // 사람별 현황(지금 보이는 사람) — 서명 그림 없이
+        var docs = docsShown();
+        var lines = [['이름', '구분', '이메일'].concat(docs.map(function (d) { return d.title + ' 서명 시각(한국시간)'; })).concat(['작성', '모두 마침']).map(csvCell).join(',')];
+        filteredPeople().forEach(function (p) {
+          lines.push([p.name, Object.keys(p.roles).map(function (r) { return ROLE[r] || r; }).join(' · '), p.email].concat(docs.map(function (d) { var i = p.docs[d.id]; return i ? when(i.t) + (i.current === false ? ' (예전 버전 ' + i.version + ', 다시 서명 필요)' : '') : ''; })).concat([p.done + '/' + p.total, p.done >= p.total ? 'O' : '']).map(csvCell).join(','));
+        });
+        var blob = new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'wolko-agreements-people.csv'; document.body.append(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      }
       async function csv() {
         $('msg').textContent = '';
+        if (tab === 'people') { peopleCsv(); return; }
         try {
           var d = $('fDoc').value;
           var res = await fetch('/api/portal/agreements?format=csv' + (d ? '&doc=' + encodeURIComponent(d) : ''), { headers: headers() });
@@ -167,6 +253,9 @@
         } catch (err) { $('msg').textContent = err.message; }
       }
       $('rows').addEventListener('click', function (e) { var b = e.target.closest('[data-view]'); if (b) view(b.dataset.view); });
+      $('peopleRows').addEventListener('click', function (e) { var b = e.target.closest('[data-view]'); if (b) view(b.dataset.view); });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) { b.addEventListener('click', function () { setTab(b.dataset.tab); }); });
+      $('fTodo').addEventListener('change', render);
       ['fDoc', 'fRole'].forEach(function (id) { $(id).addEventListener('change', render); }); $('fSearch').addEventListener('input', render);
       $('csvBtn').addEventListener('click', csv);
       $('copyBtn').addEventListener('click', async function () { try { await navigator.clipboard.writeText('https://wolko.org/staff-agreements/'); $('msg').textContent = ''; $('copyBtn').textContent = '복사했어요'; setTimeout(function () { $('copyBtn').textContent = '서명 주소 복사'; }, 2000); } catch (e) { $('msg').textContent = 'wolko.org/staff-agreements/'; } });

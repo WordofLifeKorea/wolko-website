@@ -130,6 +130,7 @@ test('관리자 보기: 관리자만 · 목록(그림 없음) · 한 건(그림+
   assert.equal(list.items.length, 2);
   assert.ok(!JSON.stringify(list).includes('data:image'), '목록에는 서명 그림이 없다');
   assert.deepEqual(list.items.map((i) => i.role).sort(), ['crew', 'staff']);
+  assert.ok(list.items.every((i) => i.current === true), '지금 버전 서명은 current');
   const one = await (await t.call(adminApi, 'GET', `/api/portal/agreements?code=${a.code}`, { token: t.admin })).json();
   assert.ok(one.record.signature.startsWith('data:image/png')); assert.equal(one.doc.items.length, DOCS.faith.items.length);
   assert.equal((await t.call(adminApi, 'GET', '/api/portal/agreements?code=bad', { token: t.admin })).status, 400);
@@ -749,4 +750,18 @@ test('내 정보 입력은 언제든(2026-12-17부터): 날짜 안내 칸 없음
   assert.ok(!/data-who-closed|applyWhoGate|is-before/.test(page), '내 정보 칸을 날짜로 닫는 코드가 없다');
   assert.match(page, /e\.preventDefault\(\); \['role',/, '제출하면 바로 진행');
   assert.match(page, /if \(name\.trim\(\)\.length >= 2/, '주소 · 저장된 정보로 자동 진행');
+});
+
+test('관리자 서약서 기록(/portal/agreements): 사람별 현황(문서마다 서명 시각 · n/m · 아직 안 끝난 사람만) · 캠프 관리자에서 관리자 · 마스터만 링크', () => {
+  const page = readFileSync(new URL('../src/pages/portal/agreements/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /data-tab="people" aria-pressed="true">사람별 현황/, '기본 보기는 사람별 현황');
+  assert.match(page, /function people\(\) \{/); assert.match(page, /id="fTodo"/);
+  assert.match(page, /\$\('peopleRows'\)\.addEventListener\('click'/, '사람별 표에서 서명 시각을 누르면 서명본');
+  assert.match(page, /function peopleCsv\(\)/, '사람별 CSV');
+  assert.ok(!/method: 'PUT'|method: 'PATCH'/.test(page), '수정 기능은 없다');
+  const admin = readFileSync(new URL('../src/pages/portal/wolkoadmin.astro', import.meta.url), 'utf8');
+  assert.match(admin, /id="agreementsLink" href="\/portal\/agreements\/" style="display:none;/, '처음에는 숨김');
+  assert.match(page, /p\.docs\[id\]\.current !== false/, '예전 버전 서명은 작성 수에 넣지 않는다(서버 versionOk 와 같은 규칙)');
+  assert.match(page, /function nameKey\(n\)[^\n]*normalize\('NFC'\)[^\n]*toLowerCase\(\)/, '같은 사람 묶기는 서버 nameKey 와 같은 규칙');
+  assert.match(admin, /al\.style\.display = \(me\.role === 'admin' \|\| me\.role === 'master'\) \? 'inline-flex' : 'none'/, '관리자 · 마스터만 보인다(서버 canWrite 와 같은 범위)');
 });

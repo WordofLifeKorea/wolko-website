@@ -6,7 +6,7 @@
  * DELETE /api/portal/agreements?code=AG-XXXXXX        한 건 삭제(삭제 요청용)
  */
 import { sessionFor, canWrite, error } from '../../lib/portalResources.js';
-import { DOCS, AGREEMENT_PREFIX, ROLE_LABEL, archivedDoc, docHash, docSections } from '../../lib/staffAgreements.js';
+import { DOCS, AGREEMENT_PREFIX, ROLE_LABEL, archivedDoc, docHash, docSections, versionOk } from '../../lib/staffAgreements.js';
 import { kstDateTime } from '../../lib/materials.js';
 
 const CORS = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
@@ -68,7 +68,8 @@ export async function onRequestGet({ env, request }) {
     for (const r of rows) lines.push([csvCell(kstDateTime(r.t)), csvCell(DOCS[r.doc]?.ko.title || r.doc), csvCell(r.version), csvCell(r.camp), csvCell(ROLE_LABEL[r.role]?.ko || r.role), csvCell(r.name), csvCell(r.email), csvCell(r.code)].join(','));
     return new Response('﻿' + lines.join('\r\n') + '\r\n', { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Disposition': 'attachment; filename="wolko-agreements.csv"' } });
   }
-  return Response.json({ items: rows.map(({ key, ...r }) => r), truncated, docs: Object.values(DOCS).map((d) => ({ id: d.id, version: d.version, title: d.ko.title, draft: !!d.draft })) }, { headers: CORS });
+  // current: 지금 문서의 서명으로 인정되는 버전인가(서명 페이지의 '이미 작성' · 캠프 관리자의 'n/3' 과 같은 규칙) — 사람별 현황이 센다
+  return Response.json({ items: rows.map(({ key, ...r }) => ({ ...r, current: !!(DOCS[r.doc] && versionOk(DOCS[r.doc], r.version)) })), truncated, docs: Object.values(DOCS).map((d) => ({ id: d.id, version: d.version, title: d.ko.title, draft: !!d.draft })) }, { headers: CORS });
 }
 
 export async function onRequestDelete({ env, request }) {
