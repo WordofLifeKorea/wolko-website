@@ -15,7 +15,8 @@ export async function loadGlossary(env) {
   return list.length ? list : normalizeGlossary(DEFAULT_GLOSSARY);
 }
 
-async function post(env, body, withFallback) {
+/** Claude 메시지 API 로 보낸다. withFallback 이면 거절됐을 때 서버가 다른 모델로 이어 쓰게 한다 (대화창도 쓴다) */
+export async function postClaude(env, body, withFallback) {
   const { url, extraHeaders } = anthropicRoute(env);
   const headers = { 'x-api-key': String(env.ANTHROPIC_API_KEY).trim(), 'anthropic-version': '2023-06-01', 'content-type': 'application/json', ...extraHeaders };
   const payload = { ...body };
@@ -44,9 +45,9 @@ export async function askSourcebook(env, { userText, schema, extraSystem = '', s
   };
   let res;
   try {
-    res = await post(env, body, true);
+    res = await postClaude(env, body, true);
     // 대체 모델(fallbacks)을 받지 않는 경로(중계 등)면 한 번만 그것 없이 다시 보낸다
-    if (res.status === 400 && /fallback/i.test(await res.clone().text())) res = await post(env, body, false);
+    if (res.status === 400 && /fallback/i.test(await res.clone().text())) res = await postClaude(env, body, false);
   } catch {
     return { ok: false, status: 500, error: '번역 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.' };
   }
