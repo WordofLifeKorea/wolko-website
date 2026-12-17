@@ -329,6 +329,7 @@
       const last = chat.messages[chat.messages.length - 1];
       const q = chat.messages[chat.messages.length - 2];
       if (!last || last.role !== 'assistant' || !q || q.role !== 'user') return;
+      if (!state.auth.loggedIn) { openLogin(); return; } // 로그인 전엔 질문을 지우지 않는다
       chat.messages.splice(-2, 2);
       send(q.content);
       return;

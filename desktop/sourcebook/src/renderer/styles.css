@@ -446,10 +446,12 @@ body.chat-on { padding-right: var(--chat-w); box-sizing: border-box; }
 /* 알림은 대화창 위로, 대화창이 열려 있으면 남은 자리 가운데에 */
 .toast { z-index: 30; }
 body.chat-on .toast { left: calc(50vw - var(--chat-w) / 2); max-width: calc(100vw - var(--chat-w) - 40px); }
-/* 좁은 창(최소 980px)에서는 화면을 줄이지 않고 대화창이 위에 뜬다 (접으면 다시 넓게) */
-@media (max-width: 1239px) {
+/* 좁은 창(최소 980px)에서는 화면을 줄이지 않고 대화창이 위에 뜬다 (접으면 다시 넓게).
+   1100px 이상이면 대화창을 빼고도 편집 화면이 800px 남아 옆에 둔다.
+   위에 뜰 때도 맨 위 줄(PDF 만들기 같은 단추)은 가리지 않게 그 아래서 시작한다. */
+@media (max-width: 1099px) {
   body.chat-on { padding-right: 30px; }
-  .chat { box-shadow: -6px 0 18px rgba(0,0,0,.16); }
+  .chat { top: 64px; border-top: 1px solid #ddd2c0; box-shadow: -6px 0 18px rgba(0,0,0,.16); }
   body.chat-on .toast { left: 50%; max-width: 70vw; }
 }
 /* 접어 두면 오른쪽 끝에 「Claude 대화」 띠만 (화면을 가리지 않게 그만큼 비운다) */
