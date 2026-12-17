@@ -63,6 +63,14 @@ contextBridge.exposeInMainWorld('sourcebook', {
     remove: (designId) => ipcRenderer.invoke('designs:remove', designId),
     sample: (id, design) => ipcRenderer.invoke('designs:sample', { id, design }),
   },
+  // 오른쪽 「Claude 대화」: 보내기(답은 onEvent 로 조금씩) · 멈추기 · 고친 안을 번역 문단에 넣기/되돌리기
+  chat: {
+    send: (reqId, messages, context) => ipcRenderer.invoke('chat:send', { reqId, messages, context }),
+    stop: (reqId) => ipcRenderer.invoke('chat:stop', reqId),
+    onEvent: on('chat:event'),
+    setBlock: (id, blockId, text, base) => ipcRenderer.invoke('chat:setBlock', { id, blockId, text, base }),
+    undoBlock: (id, blockId, at) => ipcRenderer.invoke('chat:undoBlock', { id, blockId, at }),
+  },
   booklet: { pdf: (id) => ipcRenderer.invoke('booklet:pdf', id), pdfMany: (ids) => ipcRenderer.invoke('booklet:pdfMany', ids), preview: (id) => ipcRenderer.invoke('booklet:preview', id) },
   comments: {
     add: (id, blockId, note) => ipcRenderer.invoke('comment:add', { id, blockId, note }),

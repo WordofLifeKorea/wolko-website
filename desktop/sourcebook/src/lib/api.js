@@ -87,8 +87,50 @@ function createApi({ getServer, getToken, fetchImpl = fetch, fileWaitMs = 2 * 60
     }
   }
 
+  /**
+   * 오른쪽 「Claude 대화」 — 답을 조금씩 받는다. onEvent 는 서버가 보낸 줄 하나마다({ type: text|thinking|ping|reset|done|error }).
+   * 오래 아무것도 오지 않으면(stallMs) 끊는다. 끝나면 마지막 done 또는 error 를 돌려준다.
+   */
+  async function chatStream(body, { signal, onEvent = () => {}, stallMs = 150000 } = {}) {
+    const ac = new AbortController();
+    const sig = signal ? AbortSignal.any([signal, ac.signal]) : ac.signal;
+    const res = await call('/api/sourcebook/chat', { method: 'POST', body, signal: sig, stream: true, timeout: 90000 });
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    let last = null;
+    let stalled = false;
+    let timer = null;
+    const arm = () => { clearTimeout(timer); timer = setTimeout(() => { stalled = true; ac.abort(); }, stallMs); };
+    const take = (line) => {
+      if (!line.trim()) return;
+      let ev;
+      try { ev = JSON.parse(line); } catch { return; }
+      if (ev.type === 'done' || ev.type === 'error') last = ev;
+      onEvent(ev);
+    };
+    arm();
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        arm();
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) { take(buf.slice(0, i)); buf = buf.slice(i + 1); }
+      }
+      take(buf + dec.decode());
+    } catch {
+      if (signal && signal.aborted) throw new ApiError('멈췄어요.', -1);
+      throw new ApiError(stalled ? 'Claude 답이 너무 오래 멈춰 있어 끊었어요. 다시 보내 주세요.' : '답을 받다가 연결이 끊겼어요. 다시 보내 주세요.', 0);
+    } finally { clearTimeout(timer); }
+    if (!last) throw new ApiError('답을 받다가 연결이 끊겼어요. 다시 보내 주세요.', 0);
+    return last;
+  }
+
   return {
     edition,
+    chatStream,
     login: (email, password) => call('/api/hub/account-login', { method: 'POST', body: { email, password }, auth: false }),
     getGlossary: () => call('/api/sourcebook/glossary'),
     saveGlossary: ({ items, base }) => call('/api/sourcebook/glossary', { method: 'PUT', body: { items, base } }),

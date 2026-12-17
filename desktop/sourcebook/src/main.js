@@ -13,7 +13,7 @@ const { parseFile } = require('./lib/parse');
 const { organize, stats, isKoreanDoc, keepKorean } = require('./lib/organize');
 const { batches, reviseBatches, previousContext } = require('./lib/chunk');
 const { createShelf } = require('./lib/shelf');
-const { findBlock, newCid, patchFn, commentFn, applyCommentFn } = require('./lib/edits');
+const { findBlock, newCid, patchFn, commentFn, applyCommentFn, chatEditFn, chatUndoFn } = require('./lib/edits');
 const { createApi } = require('./lib/api');
 const { buildBookletHtml, THEMES } = require('./lib/booklet');
 const E = require('./lib/editions');
@@ -1113,6 +1113,36 @@ ipcMain.handle('block:undo', async (_e, { id, blockId }) => {
     p.log.push({ at: new Date().toISOString(), text: '고친 문장을 되돌림' });
   });
   return refused ? Object.assign(saved, { undoRefused: true }) : saved;
+});
+
+// ── 오른쪽 「Claude 대화」 ─────────────────────────────────────
+// 화면이 묶은 대화·화면 내용을 서버(/api/sourcebook/chat)로 보내고, 답 조각을 chat:event 로 화면에 넘긴다. 키는 서버에만.
+const chats = new Map(); // reqId → AbortController
+ipcMain.handle('chat:send', async (_e, { reqId, messages, context }) => {
+  needLogin();
+  const ac = new AbortController();
+  chats.set(reqId, ac);
+  try {
+    const last = await api.chatStream({ messages, context }, { signal: ac.signal, onEvent: (ev) => send('chat:event', { reqId, ...ev }) });
+    return { ok: true, ...last };
+  } catch (e) {
+    return { ok: false, error: e.message, status: e.status, retryAfter: e.body && e.body.retryAfter };
+  } finally { chats.delete(reqId); }
+});
+ipcMain.handle('chat:stop', (_e, reqId) => { const c = chats.get(reqId); if (c) c.abort(); return true; });
+// 고친 안을 번역 문단에 넣기 · 되돌리기 (Claude 가 안을 만들 때 본 글 base 가 그대로일 때만)
+ipcMain.handle('chat:setBlock', async (_e, { id, blockId, text, base }) => {
+  needLogin();
+  const out = {};
+  const at = new Date().toISOString();
+  const saved = await shelf.update(id, chatEditFn({ blockId, text: String(text ?? '').slice(0, 20000), base, at }, out));
+  return Object.assign(saved, { chat: { ...out, at } });
+});
+ipcMain.handle('chat:undoBlock', async (_e, { id, blockId, at }) => {
+  needLogin();
+  const out = {};
+  const saved = await shelf.update(id, chatUndoFn({ blockId, at, now: new Date().toISOString() }, out));
+  return Object.assign(saved, { chat: out });
 });
 
 // ── 두 판으로 엮기 (코어 트레이닝판 · 교회 공과판) ───────────────────

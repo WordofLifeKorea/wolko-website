@@ -103,4 +103,38 @@ function applyCommentFn({ blockId, commentId, text, at }, out = {}) {
   };
 }
 
-module.exports = { findBlock, newCid, patchFn, commentFn, applyCommentFn };
+/**
+ * 오른쪽 「Claude 대화」의 고친 안을 한 문단에 넣는다. base 는 Claude 가 안을 만들 때 본 글 —
+ * 그사이 다른 곳에서 바뀌었으면 덮어쓰지 않고 out.conflict 를 켠다. 되돌리기는 chatUndoFn (이 고침이 마지막일 때만).
+ */
+function chatEditFn({ blockId, text, base, at }, out = {}) {
+  return (p) => {
+    out.conflict = false; out.missing = false; out.same = false;
+    const b = findBlock(p, blockId);
+    if (!b) { out.missing = true; return false; }
+    const next = String(text == null ? '' : text);
+    if (!next.trim()) return false;
+    if ((b.ko || '') === next) { out.same = true; return false; }
+    if (typeof base === 'string' && (b.ko || '') !== base) { out.conflict = true; return false; }
+    b.history = b.history || [];
+    b.history.push({ at, before: b.ko || '', after: next, note: 'Claude 대화', chat: true });
+    b.ko = next;
+    b.status = 'translated';
+    p.log.push({ at, text: 'Claude 대화에서 고친 안을 넣음' });
+  };
+}
+/** 대화에서 넣은 고침(at)을 되돌린다. 그 뒤에 다른 고침이 있거나 손으로 더 고쳤으면 out.refused */
+function chatUndoFn({ blockId, at, now }, out = {}) {
+  return (p) => {
+    out.refused = false; out.missing = false;
+    const b = findBlock(p, blockId);
+    const h = b && b.history && b.history[b.history.length - 1];
+    if (!b || !h) { out.missing = true; return false; }
+    if (h.at !== at || !h.chat || (b.ko || '') !== h.after) { out.refused = true; return false; }
+    b.history.pop();
+    b.ko = h.before;
+    p.log.push({ at: now, text: 'Claude 대화에서 넣은 고침을 되돌림' });
+  };
+}
+
+module.exports = { findBlock, newCid, patchFn, commentFn, applyCommentFn, chatEditFn, chatUndoFn };

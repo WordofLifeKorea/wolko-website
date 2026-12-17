@@ -275,8 +275,25 @@
   </div>
 </dialog>
 
+<!-- 오른쪽 Claude 대화 (접을 수 있다 · Ctrl/⌘+J). 지금 보는 책·과를 함께 보내고, 고친 안은 카드에서 「적용」 -->
+<aside id="chat" class="chat" aria-label="Claude 대화" hidden>
+  <header class="chat-head">
+    <div class="chat-title"><strong>Claude 대화</strong><span id="chatWhere" class="muted small" title="Claude가 함께 보는 화면"></span></div>
+    <button type="button" id="chatNew" class="btn ghost sm">새 대화</button>
+    <button type="button" id="chatClose" class="btn ghost sm" aria-controls="chat" title="접기 (Ctrl/⌘+J)">접기</button>
+  </header>
+  <div id="chatLog" class="chat-log" role="log" aria-live="polite"></div>
+  <form id="chatForm" class="chat-form">
+    <textarea id="chatInput" rows="3" placeholder="Claude에게 물어보세요. 지금 보는 책·과를 함께 봐요." aria-label="Claude에게 보낼 말"></textarea>
+    <div class="chat-foot"><span class="muted small">Enter 보내기 · Shift+Enter 줄바꿈</span><button type="submit" id="chatSend" class="btn primary sm">보내기</button></div>
+  </form>
+</aside>
+<button type="button" id="chatOpen" class="chat-tab" aria-controls="chat" aria-expanded="false" title="Claude 대화 열기 (Ctrl/⌘+J)">Claude 대화</button>
+
 <div id="toast" class="toast" hidden></div>
 <script src="../lib/designs.js"></script>
+<script src="../lib/chat.js"></script>
 <script src="app.js"></script>
+<script src="chat.js"></script>
 </body>
 </html>
