@@ -331,6 +331,7 @@ async function openFinished(id) {
   fv.seq++;
   renderFvDesign(); // 앞 책의 디자인 이름·버튼을 지운다
   renderFvNas(null);
+  renderFvReviews();
   $('#fvTitle').textContent = p ? (p.titleKo || p.bookTitle || p.title) : '';
   $('#fvWhere').textContent = '';
   $('#fvFiles').innerHTML = '';
@@ -361,7 +362,7 @@ async function openFinished(id) {
     if (seq !== fv.seq) return;
     if (m.ok) {
       fv.ms = m.kind === 'text'
-        ? { kind: 'text', html: !!m.html, lessons: m.lessons || [], editions: m.editions.map(e => e.ed), names: Object.fromEntries(m.editions.map(e => [e.ed, e.label])), folder: m.folder, edited: m.edited, stale: m.stale, missed: m.missed || 0 }
+        ? { kind: 'text', html: !!m.html, reviews: m.reviews || null, reviewNote: m.reviewNote || '', lessons: m.lessons || [], editions: m.editions.map(e => e.ed), names: Object.fromEntries(m.editions.map(e => [e.ed, e.label])), folder: m.folder, edited: m.edited, stale: m.stale, missed: m.missed || 0 }
         : { kind: 'lessons', lessons: m.lessons, editions: ED_ORDER.filter(e => (m.editions || []).includes(e)), folder: m.folder, edited: m.edited, stale: m.stale };
       if (m.project) fv.project = m.project;
       fv.ed = fv.ms.editions[0] || null;
@@ -478,6 +479,38 @@ $('#fvEds').addEventListener('click', async (e) => {
 });
 
 // 과 목록 · 원고 칸
+/** data-review 값의 사유 (앞의 「결정 필요:」는 뗀다 — lib/htmlbook.js reviewReason 과 같게) */
+const reviewWhy = (v) => String(v || '').replace(/\s+/g, ' ').trim().replace(/^결정\s*필요\s*[:：·-]?\s*/, '').slice(0, 200) || '결정 필요';
+/** 「결정 필요」(data-review): 지금 판의 표시들을 왼쪽에 — 누르면 그 자리로 */
+function renderFvReviews() {
+  const box = $('#fvReviewBox');
+  const all = fv.ms && fv.ms.reviews ? Object.values(fv.ms.reviews).reduce((n, x) => n + x, 0) : 0;
+  let doc = null;
+  try { doc = $('#fvPreview').contentDocument; } catch { /* */ }
+  const els = doc && doc.body && doc.body.dataset.fv ? [...doc.querySelectorAll('[data-review]')] : [];
+  const note = (fv.ms && fv.ms.reviewNote) || '';
+  box.hidden = !(fv.ms && fv.ms.html && (all || note));
+  if (box.hidden) return;
+  $('#fvReviewNote').hidden = !note;
+  if ($('#fvReviewNoteText').textContent !== note) $('#fvReviewNoteText').textContent = note;
+  $('#fvReviewSum').textContent = `결정 필요 ${els.length}곳 (이 판) · 책 전체 ${all}곳`;
+  $('#fvReviews').innerHTML = els.map((el, i) => {
+    const why = reviewWhy(el.getAttribute('data-review'));
+    el.title = `결정 필요 · ${why}`; // 미리보기에서 그 자리에 마우스를 올리면 사유가 보인다 (쪽 짜임은 건드리지 않게 꼬리표 대신)
+    const what = (el.textContent || el.getAttribute('alt') || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    return `<li tabindex="0" data-r="${i}"><span class="t">${esc(why)}</span>${what ? `<span class="fv-unit">${esc(what)}</span>` : ''}</li>`;
+  }).join('');
+}
+function goFvReview(i) {
+  const doc = $('#fvPreview').contentDocument;
+  const el = doc && doc.querySelectorAll('[data-review]')[i];
+  if (!el) return;
+  doc.querySelectorAll('.fv-review-hit').forEach(x => x.classList.remove('fv-review-hit'));
+  el.classList.add('fv-review-hit');
+  el.scrollIntoView({ block: 'center' });
+}
+$('#fvReviews').addEventListener('click', (e) => { const li = e.target.closest('li[data-r]'); if (li) goFvReview(Number(li.dataset.r)); });
+$('#fvReviews').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-r]'); if (li) goFvReview(Number(li.dataset.r)); } });
 function renderFvLessons() {
   const ls = fv.ms ? fv.ms.lessons : [];
   $('#fvLessonsBox').hidden = !ls.length;
@@ -704,7 +737,8 @@ $('#fvPropApply').addEventListener('click', () => {
 // 가운데: 짠 책자 (원래 틀 그대로). 글을 누르면 원고의 그 칸을 연다
 const FV_SCREEN_CSS = `<style>@media screen{html{background:#e9e4d9}body{padding:16px 0}.page{margin:0 auto 14px;box-shadow:0 1px 4px rgba(0,0,0,.15)}}
 .page p:hover,.page li:hover,.page h1:hover,.page h2:hover,.page h3:hover,.page h4:hover,.page td:hover,.page th:hover,.page span:hover,.page b:hover,.page em:hover,.page dd:hover,.page dt:hover{background:rgba(0,79,104,.10);cursor:pointer}
-.fv-sel{outline:2px solid #c42a36;outline-offset:2px}.fv-over{outline:3px solid #c42a36;outline-offset:-3px}</style>`;
+.fv-sel{outline:2px solid #c42a36;outline-offset:2px}
+@media screen{[data-review]{outline:2px dashed #d97706;outline-offset:2px;background-color:rgba(217,119,6,.08)}[data-review].fv-sel{outline:2px solid #c42a36}.fv-review-hit{outline:3px solid #d97706!important;outline-offset:3px}}.fv-over{outline:3px solid #c42a36;outline-offset:-3px}</style>`;
 let fvPreviewTimer = null;
 const scheduleFvPreview = (ms = 900) => { clearTimeout(fvPreviewTimer); fvPreviewTimer = setTimeout(refreshFvPreview, ms); };
 let fvPreviewSeq = 0;
@@ -871,6 +905,7 @@ $('#fvPreview').addEventListener('load', () => {
   const doc = fr.contentDocument;
   if (!doc || !doc.body || !doc.body.dataset.fv) return;
   fitFv();
+  renderFvReviews();
   try { fr.contentWindow.scrollTo(0, fv.scrollY || 0); } catch { /* */ }
   fr.contentWindow.addEventListener('scroll', fvScrolled, { passive: true });
   fvScrolled();
