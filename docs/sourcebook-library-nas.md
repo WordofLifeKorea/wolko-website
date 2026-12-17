@@ -102,6 +102,13 @@ NAS 의 `wolko / Media & Resources / Translations` 폴더에 있는 모듈을 WO
 새 판을 낼 때는 예전처럼 `월코 소스북 설치파일/<버전>/` 폴더에 설치 파일과 `latest.yml`·`latest-mac.yml` 을 넣기만 하면
 사무실(NAS 폴더)과 밖(홈페이지 서버) 모두 그 판을 찾습니다.
 
+## HTML 책 (0.2.16)
+
+리소스 개발 프로젝트가 「WOLKO 책 HTML 규약 v1」대로 올린 책 폴더(`<책 폴더>/html/book.json`)는 모듈 목록의 `books` 에
+적힙니다. `/source/list`·`/source/file` 에 `&dir=html` 을 붙이면 `source/` 대신 그 `html/` 폴더를 같은 규칙으로 읽고,
+`/edited` 는 그 책 폴더의 `앱 수정본` 에 `고친 곳.md`·`고친 글.json` 을 씁니다. NAS 서비스(server.mjs)를 이 버전으로
+바꿔야 앱에서 HTML 책이 보입니다.
+
 ## 앱 수정본 쓰기 켜기 (0.2.15)
 
 앱에서 어체·낱말·제목을 고치면 그 책 폴더 안에 `앱 수정본/고친 곳.md`(원래 → 고친 목록)와

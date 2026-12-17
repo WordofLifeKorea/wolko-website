@@ -1,0 +1,18 @@
+:root {
+  --main: #0F4C5C;
+  --accent: #E0A526;
+  --ink: #1D2430;
+  --paper: #FFFFFF;
+  --font-body: "Pretendard", sans-serif;
+  --font-head: "Pretendard", sans-serif;
+  --page-w: 188mm;
+  --page-h: 257mm;
+  --margin: 16mm;
+  --bleed: 0mm;
+}
+@page { size: calc(var(--page-w) + 2 * var(--bleed)) calc(var(--page-h) + 2 * var(--bleed)); margin: 0; }
+body { margin: 0; color: var(--ink); background: var(--paper); font-family: var(--font-body); }
+.page { box-sizing: border-box; width: calc(var(--page-w) + 2 * var(--bleed)); height: calc(var(--page-h) + 2 * var(--bleed));
+  padding: calc(var(--margin) + var(--bleed)); overflow: hidden; break-after: page; }
+h1 { color: var(--main); font-family: var(--font-head); }
+.key { border-left: 4px solid var(--accent); padding-left: 8px; }

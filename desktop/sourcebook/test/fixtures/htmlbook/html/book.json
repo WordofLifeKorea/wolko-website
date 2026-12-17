@@ -1,0 +1,15 @@
+{
+  "format": "wolko-book/1",
+  "title": "견본 공과책",
+  "subtitle": "WOLKO 책 HTML 규약 견본",
+  "module": "Sample",
+  "series": "견본 시리즈",
+  "updated": "2026-12-17",
+  "style": "style.css",
+  "editions": [
+    { "id": "4w-teacher", "label": "4주 교사용", "file": "4주 교사용.html" },
+    { "id": "12w-teacher", "label": "12주 교사용", "file": "12주 교사용.html" },
+    { "id": "12w-elementary", "label": "12주 초등용", "file": "12주 초등용.html" },
+    { "id": "12w-youth", "label": "12주 중고등용", "file": "없는 판.html" }
+  ]
+}

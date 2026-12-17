@@ -1,0 +1,171 @@
+'use strict';
+/**
+ * WOLKO 책 HTML 규약 v1 (instructions/WOLKO 책 HTML 규약) — 리소스 개발 프로젝트가 NAS 에 올리는 HTML 책 폴더.
+ *   <책 폴더>/html/book.json  { format: 'wolko-book/1', title, editions: [{ id, label, file }], style }
+ *   <책 폴더>/html/style.css  :root { --main --accent --ink --paper --page-w --page-h --bleed … }
+ *   <책 폴더>/html/<판 이름>.html  section.page · article.lesson[data-lesson][data-title] · 고칠 글 [data-id] · 그림 [data-slot]
+ * 앱은 판 HTML 을 그대로 띄우고, 고친 글은 { data-id: 글(HTML 조각) } 으로 모든 판의 같은 id 에 얹는다.
+ * 여기는 DOM 없이(앱 본체) 쓰는 순수한 도우미만 둔다.
+ */
+const FORMAT = 'wolko-book/1';
+const EDITIONS = {
+  '12w-teacher': '12주 교사용', '12w-elementary': '12주 초등용', '12w-youth': '12주 중고등용',
+  '4w-teacher': '4주 교사용', '4w-elementary': '4주 초등용', '4w-youth': '4주 중고등용',
+};
+const ORDER = Object.keys(EDITIONS);
+const VOID = new Set(['br', 'img', 'hr', 'input', 'meta', 'link', 'wbr', 'source', 'col', 'area', 'base', 'embed', 'track']);
+const INLINE = ['b', 'strong', 'i', 'em', 'br', 'span', 'sup', 'sub', 'u', 'small', 'mark'];
+
+const okName = (s) => typeof s === 'string' && s.length > 0 && s.length < 200 && !/[\\/\x00-\x1f]|^\.|\.\./.test(s);
+/** book.json 을 읽어 쓸 값만. 꼴이 틀리면 throw */
+function parseBook(text) {
+  let b;
+  try { b = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch { throw new Error('book.json 을 읽지 못했어요 (JSON 꼴이 아니에요).'); }
+  if (!b || b.format !== FORMAT) throw new Error(`book.json 의 format 이 "${FORMAT}" 가 아니에요.`);
+  const seen = new Set();
+  const editions = (Array.isArray(b.editions) ? b.editions : [])
+    .filter(e => e && typeof e.id === 'string' && okName(e.file) && /\.html?$/i.test(e.file) && !seen.has(e.id) && seen.add(e.id))
+    .map(e => ({ id: e.id.slice(0, 40), label: String(e.label || EDITIONS[e.id] || e.id).slice(0, 40), file: e.file }))
+    .sort((x, y) => (ORDER.indexOf(x.id) < 0 ? 99 : ORDER.indexOf(x.id)) - (ORDER.indexOf(y.id) < 0 ? 99 : ORDER.indexOf(y.id)));
+  if (!editions.length) throw new Error('book.json 에 판(editions)이 없어요.');
+  const str = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
+  return { format: FORMAT, title: str(b.title), subtitle: str(b.subtitle), module: str(b.module), series: str(b.series), updated: str(b.updated, 40), style: okName(b.style) ? b.style : 'style.css', editions };
+}
+
+/** 여는 태그 안의 속성 값 */
+function attr(tagText, name) {
+  const m = tagText.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'));
+  return m ? (m[1] ?? m[2] ?? m[3] ?? '') : null;
+}
+/**
+ * [data-id] 요소들: [{ id, tag, open: [여는 태그 시작, 끝], start, end(안쪽 글 자리), inner }].
+ * 같은 이름 태그가 안에 겹쳐 있어도 짝을 맞춰 끝을 찾는다. 주석·스크립트·스타일 안은 건너뛴다
+ */
+function scanIds(html) {
+  const s = String(html);
+  const out = [];
+  const re = /<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>|<([a-zA-Z][\w-]*)\b[^>]*?\sdata-id\s*=[^>]*>/gi;
+  let m;
+  while ((m = re.exec(s))) {
+    if (!m[2]) continue;
+    const tag = m[2].toLowerCase();
+    const id = attr(m[0], 'data-id');
+    if (!id || VOID.has(tag) || m[0].endsWith('/>')) continue;
+    const start = m.index + m[0].length;
+    const t = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'gi');
+    t.lastIndex = start;
+    let depth = 1, end = -1, close = -1, n;
+    while ((n = t.exec(s))) {
+      if (n[0].endsWith('/>')) continue;
+      depth += n[1] ? -1 : 1;
+      if (depth === 0) { end = n.index; close = n.index + n[0].length; break; }
+    }
+    if (end < 0) continue;
+    out.push({ id, tag, start, end, inner: s.slice(start, end) });
+    re.lastIndex = close; // data-id 안에 data-id 는 없다 (규약) — 짝 뒤로
+  }
+  return out;
+}
+
+/** HTML 조각의 보이는 글 (태그 빼고, 흔한 이름 문자 풀고, 띄어쓰기 하나로) */
+function textOf(inner) {
+  return String(inner).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    .replace(/[ \t\r\f\v]+/g, ' ').replace(/ *\n */g, '\n').trim();
+}
+const escText = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/**
+ * 사람이 고친 글을 넣을 HTML 조각으로: 허용한 인라인 태그(<b> <i> <br> <span class> …)만 남기고 나머지는 글자로.
+ * 줄바꿈은 <br>. 속성은 class 하나만 남긴다
+ */
+function sanitize(value) {
+  const s = String(value == null ? '' : value).replace(/\r\n?/g, '\n');
+  const parts = s.split(/(<\/?[a-zA-Z][^>]*>)/);
+  return parts.map((p, i) => {
+    if (i % 2 === 0) return p.replace(/&(?!(?:[a-zA-Z]+|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+    const m = p.match(/^<(\/?)([a-zA-Z]+)\b([^>]*)>$/);
+    const tag = m && m[2].toLowerCase();
+    if (!m || !INLINE.includes(tag)) return escText(p);
+    if (m[1]) return tag === 'br' ? '' : `</${tag}>`;
+    if (tag === 'br') return '<br>';
+    const cls = attr(` ${m[3]}`, 'class');
+    return cls && /^[\w\s-]{1,80}$/.test(cls) ? `<${tag} class="${cls}">` : `<${tag}>`;
+  }).join('');
+}
+const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+/**
+ * 고친 글을 얹는다: { 열쇠: 조각 } — 같은 id 가 여러 곳이면 모두.
+ * ed·units(unitsOf 결과)를 주면 판마다 글이 다른 id 는 그 판의 토막 열쇠(「판 id/글 id」)로 찾는다
+ */
+function applyIds(html, ids, ed, units) {
+  if (!ids || !Object.keys(ids).length) return String(html);
+  const keyOf = new Map();
+  if (ed && units) for (const u of units) if (u.eds.includes(ed)) keyOf.set(u.id, u.key);
+  let s = String(html);
+  for (const u of scanIds(s).reverse()) {
+    const k = keyOf.get(u.id) || u.id;
+    if (has(ids, k)) s = s.slice(0, u.start) + ids[k] + s.slice(u.end);
+  }
+  return s;
+}
+
+/** <script> 와 on… 속성을 뺀다 (규약: 스크립트 없음. 앱은 띄우기 전에 한 번 더 지운다) */
+function stripScripts(html) {
+  return String(html).replace(/<script\b[\s\S]*?<\/script\s*>/gi, '').replace(/<script\b[^>]*\/?>/gi, '')
+    .replace(/(<[a-zA-Z][^>]*?)\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '$1');
+}
+/**
+ * html/ 안 스타일시트(<link rel=stylesheet href="style.css">)를 <style> 로 넣는다 — 디자인 색 바꾸기(findesign)가 :root 변수를 찾게.
+ * read(name) → 글 | null. 바깥 주소·폴더 밖은 그대로 둔다
+ */
+function inlineCss(html, read) {
+  return String(html).replace(/<link\b[^>]*>/gi, (tag) => {
+    if (!/rel\s*=\s*["']?stylesheet/i.test(tag)) return tag;
+    const href = attr(tag, 'href');
+    if (!href || /^[a-z]+:|^\/|\.\./i.test(href)) return tag;
+    const css = read(href.split(/[?#]/)[0]);
+    return css == null ? tag : `<style data-from="${escText(href)}">\n${String(css).replace(/<\/style/gi, '<\\/style')}\n</style>`;
+  });
+}
+/** 과 목록 (첫 판에서): [{ no, title }] */
+function lessonsOf(html) {
+  const out = [];
+  const re = /<article\b[^>]*class\s*=\s*["'][^"']*\blesson\b[^>]*>/gi;
+  let m;
+  while ((m = re.exec(String(html)))) {
+    const no = Number(attr(m[0], 'data-lesson'));
+    out.push({ no: Number.isFinite(no) ? no : out.length + 1, title: attr(m[0], 'data-title') || '', unit: '' });
+  }
+  return out;
+}
+/** 재단 여백(mm)·디자인 색 변수를 덮어쓰는 <style> 를 </head> 앞에 */
+function withVars(html, vars) {
+  const list = Object.entries(vars || {}).filter(([k, v]) => /^--[\w-]+$/.test(k) && v != null && /^[#\w\s().,%-]+$/.test(String(v)) && !/url|expression/i.test(String(v)));
+  if (!list.length) return String(html);
+  const css = `<style data-wolko-vars>:root{${list.map(([k, v]) => `${k}:${v}`).join(';')}}</style>`;
+  return /<\/head>/i.test(html) ? String(html).replace(/<\/head>/i, `${css}</head>`) : css + html;
+}
+
+/**
+ * 책 하나의 글 토막: 모든 판의 [data-id] 를 id 하나에 한 토막으로 (같은 id 는 판이 달라도 같은 글 — 고치면 모든 판에).
+ * 같은 id 인데 판마다 글이 다르면(규약 밖이지만) 글마다 토막을 따로 두고, 둘째부터는 열쇠를 「판 id/글 id」로 — 한 판을 고쳐 다른 판 글을 덮지 않게.
+ * 앱의 글 토막 꼴과 같은 모양: [{ f: 'html', s: 차례, t: 보이는 글, html: 조각, id, key, line, eds: [판 id] }]
+ */
+function unitsOf(outputs) {
+  const list = [];
+  const by = new Map(); // id → [토막]
+  for (const o of outputs || []) for (const u of scanIds(o.html)) {
+    const t = textOf(u.inner);
+    const same = by.get(u.id) || [];
+    let x = same.find(v => v.t === t);
+    if (!x) {
+      const key = same.length ? `${o.name}/${u.id}` : u.id;
+      x = { f: 'html', s: list.length, t, html: u.inner, id: u.id, key, line: same.length ? `${u.id} (${o.name})` : u.id, eds: [] };
+      list.push(x); same.push(x); by.set(u.id, same);
+    }
+    if (!x.eds.includes(o.name)) x.eds.push(o.name);
+  }
+  return list;
+}
+
+module.exports = { FORMAT, EDITIONS, parseBook, scanIds, textOf, sanitize, applyIds, stripScripts, inlineCss, lessonsOf, withVars, unitsOf, attr };

@@ -402,3 +402,38 @@ test('앱 수정본: 책 폴더 안 「앱 수정본」에만 쓰고, 지난 파
   assert.deepEqual((await res.json()).written, ['고친 곳.md', 'source/content2.py']);
   assert.deepEqual(readdirSync(join(out, 'source')), ['content2.py']);
 });
+
+test('HTML 책: 책 폴더/html/book.json 은 모듈 목록 books 에, dir=html 로 받고, 앱 수정본에 쓴다', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'lib-html-'));
+  const mk = (rel, body = 'x') => { const p = join(root, ...rel.split('/')); mkdirSync(join(p, '..'), { recursive: true }); writeFileSync(p, body); };
+  const book = 'Mobilize/모빌라이즈 공과책';
+  mk(`Mobilize/${nfd('모빌라이즈 공과책')}/html/book.json`, '{"format":"wolko-book/1"}');
+  mk(`Mobilize/${nfd('모빌라이즈 공과책')}/html/style.css`, ':root{--main:#123}');
+  mk(`Mobilize/${nfd('모빌라이즈 공과책')}/html/${nfd('12주 교사용')}.html`, '<html></html>');
+  mk(`Mobilize/${nfd('모빌라이즈 공과책')}/html/images/a.webp`, 'img');
+  mk(`Mobilize/${nfd('모빌라이즈 공과책')}/html/run.sh`, 'rm -rf /');
+  mk('Mobilize/html-only-no-marker/html/x.html', '<html></html>');
+  const [m] = await scanLibrary(root);
+  assert.equal(m.name, 'Mobilize');
+  assert.deepEqual(m.books, [book]); // PDF 가 없어도 모듈로 보인다
+  assert.deepEqual(m.files, []);
+  assert.equal(await resolveSourceDir(root, book), null); // source/ 는 없음
+  const dir = await resolveSourceDir(root, book, 'html');
+  assert.deepEqual((await listSource(dir)).map(f => f.path), ['12주 교사용.html', 'book.json', 'images/a.webp', 'style.css']);
+  assert.equal(await resolveSourceDir(root, 'Mobilize/html-only-no-marker', 'html'), null);
+  assert.equal(await resolveSourceFile(root, book, 'run.sh', 'html'), null);
+  const srv = createLibraryServer({ directory: root, token: TOKEN, write: true }).listen(0);
+  t.after(() => srv.close());
+  const q = (p) => `http://127.0.0.1:${srv.address().port}${p}`;
+  const auth = { headers: { Authorization: `Bearer ${TOKEN}` } };
+  assert.equal((await fetch(q(`/source/list?path=${encodeURIComponent(book)}`), auth)).status, 404); // dir 없으면 source/
+  const list = await (await fetch(q(`/source/list?path=${encodeURIComponent(book)}&dir=html`), auth)).json();
+  assert.equal(list.files.length, 4);
+  const css = await fetch(q(`/source/file?path=${encodeURIComponent(book)}&dir=html&file=style.css`), auth);
+  assert.equal(await css.text(), ':root{--main:#123}');
+  const r = await writeEdited(root, book, [{ name: '고친 곳.md', text: '# 고친 곳' }, { name: '고친 글.json', text: '{"a":"b"}' }]);
+  assert.deepEqual(r.written, ['고친 곳.md', '고친 글.json']);
+  assert.equal(readFileSync(join(root, 'Mobilize', nfd('모빌라이즈 공과책'), '앱 수정본', '고친 글.json'), 'utf8'), '{"a":"b"}');
+  // Pages 함수는 books 를 넘기고 dir=html 을 전한다
+  assert.deepEqual(cleanModules({ modules: [{ name: 'Mobilize', path: 'Mobilize', file: false, files: [], books: [book, '../x'] }] }).modules[0].books, [book]);
+});

@@ -181,7 +181,7 @@ function renderModules() {
     : `Translations 폴더 · 모듈 ${list.length}개, 문서 ${files}개${d.stale ? ` · NAS에 닿지 못해 마지막으로 받은 목록이에요` : ''}`;
   $('#modules').innerHTML = list.map((m, i) => `<li><button type="button" class="mod-card" data-i="${i}">
       <span class="mod-name">${esc(m.name)}</span>
-      <span class="mod-meta">${m.file ? '문서 1개' : `문서 ${m.files.length}개`} · ${esc(fmtSize(m.bytes || 0))}</span>
+      <span class="mod-meta">${(m.books || []).length ? `HTML 책 ${m.books.length}권 · ` : ''}${m.file ? '문서 1개' : `문서 ${m.files.length}개`} · ${esc(fmtSize(m.bytes || 0))}</span>
       ${m.mtime ? `<span class="mod-meta">${esc(fmtDay(m.mtime))} 고침</span>` : ''}
     </button></li>`).join('');
   if (mods.open && $('#moduleDlg').open) renderModuleFiles();
@@ -211,7 +211,15 @@ function renderModuleFiles() {
     if (!groups.has(folder)) groups.set(folder, []);
     groups.get(folder).push(f);
   }
-  $('#modFiles').innerHTML = [...groups].filter(([, list]) => list.length).map(([folder, list]) => `${folder ? `<h3>${esc(folder)}</h3>` : '<h3>모듈 폴더</h3>'}<ul>${list.map((f) => {
+  // HTML 책(WOLKO 책 HTML 규약: 책 폴더/html/book.json) — 판 여섯 개를 한 권으로 꽂는다
+  const books = (m.books || []).map((b) => {
+    const have = bookFrom(b);
+    const name = b.split('/').slice(1).join(' / ') || b;
+    return `<li data-path="${esc(b)}"><span class="mf-text"><span class="mf-name" title="${esc(b)}">${esc(name)}</span>
+      <span class="mf-meta">HTML 책 (판 HTML·book.json)${have ? ` · <span class="mf-have">책장에 있음</span>` : ''}</span></span>
+      <button type="button" class="btn sm" data-act="html" aria-label="${esc(name)} HTML 책 책장에 꽂기" aria-disabled="${mods.making}">책장에 꽂기</button></li>`;
+  }).join('');
+  $('#modFiles').innerHTML = (books ? `<h3>HTML 책</h3><ul>${books}</ul>` : '') + [...groups].filter(([, list]) => list.length).map(([folder, list]) => `${folder ? `<h3>${esc(folder)}</h3>` : '<h3>모듈 폴더</h3>'}<ul>${list.map((f) => {
     const have = bookFrom(f.path);
     return `<li data-path="${esc(f.path)}"><span class="mf-text"><span class="mf-name" title="${esc(f.name)}">${esc(f.name)}</span>
       <span class="mf-meta">${esc(fmtSize(f.size))}${f.mtime ? ` · ${esc(fmtDay(f.mtime))}` : ''}${have ? ` · <span class="mf-have">책장에 있음</span>` : ''}</span></span>
@@ -249,6 +257,21 @@ $('#modFiles').addEventListener('click', async (e) => {
     toast(r.ok ? '내려받기 폴더에 저장했어요.' : r.error, 5000);
     return;
   }
+  if (btn.dataset.act === 'html') {
+    const had = bookFrom(p);
+    if (had) { toast(`이미 책장에 있어요: 「${had.bookTitle || had.title}」. NAS 에서 바뀐 HTML 은 책을 열 때 맞춰요.`, 6000); return; }
+    mods.making = true; setBusy();
+    toast('NAS 에서 HTML 책을 받아 꽂는 중이에요…', 60000);
+    let r;
+    try { r = await sb.modules.makeHtmlBook(p, m ? m.name : ''); } catch (err) { r = { ok: false, error: err.message }; }
+    finally { mods.making = false; setBusy(); }
+    if (!r.ok) { toast(r.error || 'HTML 책을 꽂지 못했어요.', 6000); return; }
+    $('#moduleDlg').close();
+    await refreshList();
+    toast('HTML 책을 꽂았어요. 글을 눌러 고치면 NAS 「앱 수정본」에도 따로 저장해요.', 6000);
+    openFinished(r.project.id);
+    return;
+  }
   const name = p.split('/').pop();
   const have = bookFrom(p);
   const simple = simpleMode();
@@ -281,7 +304,8 @@ const fv = {
   timers: new Map(), pending: new Map(), drafts: new Map(), seq: 0, scrollY: 0, over: [], proposal: null, asking: false, note: '',
   pdfSeq: 0, pdfPal: null, // 원고 없는 책: 띄운 PDF 차례(늦게 온 답 버리기) · PDF 틀 색 { path, palette, error }
 };
-const edited = (p) => !!(p && p.manuscript && (p.manuscript.lessons || (p.manuscript.edits && p.manuscript.edits.length)));
+const edited = (p) => !!(p && p.manuscript && (p.manuscript.lessons || (p.manuscript.edits && p.manuscript.edits.length) || (p.manuscript.ids && Object.keys(p.manuscript.ids).length)));
+const isHtmlMs = () => !!(fv.ms && fv.ms.html);
 const isTextMs = () => !!(fv.ms && fv.ms.kind === 'text');
 /** 판 이름: 12과 꼴은 교사용·초등용·중고등용, 글 토막 꼴은 맞춘 완성본 PDF 이름(인도자용·학생용…) */
 // 「함께 바꾸기」: 이 토막에만 걸린다. 고른 뒤에 눌러도 지금 쓴 글로 다시 저장한다
@@ -337,7 +361,7 @@ async function openFinished(id) {
     if (seq !== fv.seq) return;
     if (m.ok) {
       fv.ms = m.kind === 'text'
-        ? { kind: 'text', lessons: m.lessons || [], editions: m.editions.map(e => e.ed), names: Object.fromEntries(m.editions.map(e => [e.ed, e.label])), folder: m.folder, edited: m.edited, stale: m.stale, missed: m.missed || 0 }
+        ? { kind: 'text', html: !!m.html, lessons: m.lessons || [], editions: m.editions.map(e => e.ed), names: Object.fromEntries(m.editions.map(e => [e.ed, e.label])), folder: m.folder, edited: m.edited, stale: m.stale, missed: m.missed || 0 }
         : { kind: 'lessons', lessons: m.lessons, editions: ED_ORDER.filter(e => (m.editions || []).includes(e)), folder: m.folder, edited: m.edited, stale: m.stale };
       if (m.project) fv.project = m.project;
       fv.ed = fv.ms.editions[0] || null;
@@ -373,7 +397,7 @@ function renderFvFiles() {
   if (!p) { $('#fvFilesNote').textContent = fv.note || '불러오는 중이에요…'; return; }
   const f = p.finished || { items: [] };
   $('#fvTitle').textContent = p.titleKo || p.title;
-  $('#fvWhere').textContent = f.local ? '이 컴퓨터에서 그대로 넣은 PDF (NAS 책장 파일)' : `NAS · Translations / ${f.ref || ''}${fv.ms ? ' · 원고 source' : ''}${edited(p) ? ' · 앱에서 고친 원고' : ''}`;
+  $('#fvWhere').textContent = f.local ? '이 컴퓨터에서 그대로 넣은 PDF (NAS 책장 파일)' : `NAS · Translations / ${f.ref || ''}${fv.ms ? (fv.ms.html ? ' · HTML 책 html' : ' · 원고 source') : ''}${edited(p) ? ' · 앱에서 고친 원고' : ''}`;
   $('#fvFilesNote').textContent = [fv.note, fv.ms ? '처음 짜 둔 PDF 예요. 「보기」로 앱에서 고친 책자와 견줘 볼 수 있어요.' : '']
     .filter(Boolean).join(' ');
   $('#fvReset').hidden = !(fv.ms && edited(p));
@@ -491,11 +515,11 @@ function renderFvUnit() {
   $('#fvAll').hidden = true;
   $('#fvHint').textContent = '미리보기에서 고칠 글을 누르세요. 원고에서 그 글이 여기 열려요.';
   if (!u) return;
-  $('#fvAt').textContent = `${l ? `${l.no}과 「${l.title}」 쪽 · ` : ''}원고 ${u.f} ${u.line}째 줄`;
+  $('#fvAt').textContent = `${l ? `${l.no}과 「${l.title}」 쪽 · ` : ''}${u.f === 'html' ? `글 ${u.line}` : `원고 ${u.f} ${u.line}째 줄`}`;
   $('#fvField').innerHTML = `<div class="ms-field" data-unit="${esc(`${u.f}:${u.s}`)}"><span class="ms-label">글</span>`
     + `<textarea rows="3" data-unit="${esc(`${u.f}:${u.s}`)}">${esc(u.t)}</textarea>`
     + (u.uses > 1 ? `<label class="ms-same"><input type="checkbox" id="fvSame"${fv.sameFor === `${u.f}:${u.s}` ? ' checked' : ''}> 원고에 같은 글이 ${u.uses - 1}곳 더 있어요. 함께 바꾸기</label>` : '')
-    + `<span class="ms-note">원고 틀이 이 글을 여러 쪽에 쓰면 그 쪽들도 함께 바뀌어요.${u.edited && u.orig ? ` 처음 글: 「${esc(u.orig)}」` : ''}</span>`
+    + `<span class="ms-note">${u.f === 'html' ? '여섯 판에 같은 글(같은 id)이 있으면 모두 함께 바뀌어요.' : '원고 틀이 이 글을 여러 쪽에 쓰면 그 쪽들도 함께 바뀌어요.'}${u.edited && u.orig ? ` 처음 글: 「${esc(u.orig)}」` : ''}</span>`
     + '<span class="ms-err" hidden></span></div>';
   const target = $('#fvField').querySelector('textarea');
   target.classList.add('fv-target');
@@ -716,7 +740,7 @@ async function refreshFvPreview() {
 function showFvHtml(html) {
   const fr = $('#fvPreview');
   try { if (fr.contentDocument && fr.contentDocument.body && fr.contentDocument.body.dataset.fv === `${fv.id}:${fv.ed}`) fv.scrollY = fr.contentWindow.scrollY; } catch { /* */ }
-  const over = fv.over.map(n => `.page[data-n="${CSS.escape(String(n))}"]`).join(',');
+  const over = fv.over.map(n => `.page[data-n="${CSS.escape(String(n))}"],.page[data-page="${CSS.escape(String(n))}"]`).join(',');
   $('#fvPdfFrame').hidden = true; fr.hidden = false;
   fr.srcdoc = html.replace('</head>', `${FV_SCREEN_CSS}${over ? `<style>${over}{outline:3px solid #c42a36;outline-offset:-3px}</style>` : ''}</head>`)
     .replace(/<body([^>]*)>/, `<body$1 data-fv="${esc(`${fv.id}:${fv.ed}`)}">`);
@@ -740,6 +764,9 @@ $('#fvZoomFit').addEventListener('click', () => setZoom(1));
 $('#finView').addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(userZoom + (e.deltaY < 0 ? 0.1 : -0.1)); } }, { passive: false });
 /** 누른 쪽이 속한 과 (그 쪽부터 앞으로 거슬러 과 첫 쪽의 제목을 찾는다) */
 function fvLessonOf(el) {
+  // HTML 책: 쪽이 article.lesson[data-lesson] 안에 있다
+  const art = isHtmlMs() && el.closest('article.lesson[data-lesson]');
+  if (art) { const no = Number(art.dataset.lesson); const i = fv.ms.lessons.findIndex(l => l.no === no); if (i >= 0) return i; }
   const titles = fv.ms ? fv.ms.lessons.map(l => normText(l.title)) : [];
   for (let page = el.closest('.page'); page; page = page.previousElementSibling) {
     const h = page.querySelector('.hero h1, h1');
@@ -753,6 +780,7 @@ function scrollFvToLesson(i) {
   const doc = $('#fvPreview').contentDocument;
   const l = fv.ms && fv.ms.lessons[i];
   if (!doc || !l) return;
+  if (isHtmlMs()) { const a = doc.querySelector(`article.lesson[data-lesson="${CSS.escape(String(l.no))}"]`); if (a) { (a.querySelector('.page') || a).scrollIntoView({ block: 'start' }); return; } }
   const t = normText(l.title);
   const hs = [...doc.querySelectorAll('.hero h1, h1')].filter(h => normText(h.textContent) === t);
   const h = hs.find(x => x.closest('.hero')) || hs[0];
@@ -851,6 +879,9 @@ $('#fvPreview').addEventListener('load', () => {
     e.preventDefault();
     fv.clicks = (fv.clicks || 0) + 1;
     let el = e.target;
+    // HTML 책: 고칠 수 있는 글은 [data-id] — 누른 곳에서 가장 가까운 것
+    const idEl = isHtmlMs() && el.closest && el.closest('[data-id]');
+    if (idEl) el = idEl;
     while (el && el !== doc.body && (el.textContent || '').trim().length < 2) el = el.parentElement;
     if (!el || el === doc.body || el.classList.contains('page')) return;
     doc.querySelectorAll('.fv-sel').forEach(x => x.classList.remove('fv-sel'));
@@ -859,7 +890,7 @@ $('#fvPreview').addEventListener('load', () => {
     const id = fv.id;
     await fvFlush();
     const page = el.closest('.page');
-    const r = await sb.manuscript.locate(id, el.textContent, prefer, page ? page.textContent : '').catch(err => ({ ok: false, error: errText(err) }));
+    const r = await sb.manuscript.locate(id, el.textContent, prefer, page ? page.textContent : '', idEl ? idEl.dataset.id : undefined, fv.ed).catch(err => ({ ok: false, error: errText(err) }));
     if (fv.id !== id) return;
     if (!r.ok) { toast(r.error, 5000); return; }
     await fvFlush(); // 찾는 사이에 쓴 글도 칸을 바꾸기 전에 저장한다
@@ -868,7 +899,8 @@ $('#fvPreview').addEventListener('load', () => {
       fv.sel = null; fv.proposal = null;
       if (prefer >= 0) fv.lesson = prefer;
       renderFvLessons(); renderFvSide();
-      $('#fvHint').textContent = isTextMs() ? '이 글은 원고에서 찾지 못했어요. 성경 본문·차례·쪽 번호처럼 틀이 만드는 글일 수 있어요.'
+      $('#fvHint').textContent = isHtmlMs() ? '이 글은 앱에서 고칠 수 있게 표시된 글(data-id)이 아니에요. 쪽 번호·꾸밈 글일 수 있어요. 고쳐야 하면 리소스 개발 쪽에 data-id 를 달아 달라고 해 주세요.'
+        : isTextMs() ? '이 글은 원고에서 찾지 못했어요. 성경 본문·차례·쪽 번호처럼 틀이 만드는 글일 수 있어요.'
         : '이 글은 원고 칸에서 찾지 못했어요. 성경 본문·차례·쪽 번호처럼 틀이 만드는 글일 수 있어요.' + (fv.lesson >= 0 ? ' 아래 칸 목록에서 고를 수도 있어요.' : '');
       return;
     }

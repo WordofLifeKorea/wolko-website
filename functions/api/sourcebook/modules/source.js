@@ -24,7 +24,8 @@ export async function onRequestGet({ env, request }) {
   let config;
   try { config = libraryConfig(env); } catch { config = null; }
   if (!config) return json({ error: 'NAS 모듈 서비스가 연결되지 않았어요.' }, 503);
-  const q = `path=${encodeURIComponent(folder)}` + (file ? `&file=${encodeURIComponent(file)}` : '');
+  // dir=html: WOLKO 책 HTML 규약 폴더(책 폴더/html/)에서
+  const q = `path=${encodeURIComponent(folder)}` + (file ? `&file=${encodeURIComponent(file)}` : '') + (params.get('dir') === 'html' ? '&dir=html' : '');
   let res;
   try { res = await libraryRequest(config, `/source/${file ? 'file' : 'list'}?${q}`, { timeout: file ? 300000 : 60000 }); } catch { res = null; }
   if (!res) return json({ error: 'NAS 모듈 서비스에 닿지 못했어요. NAS가 켜져 있는지 확인해 주세요.' }, 502);
