@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, readFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createLibraryServer, scanLibrary, resolvePath, latestInstaller, resolveInstaller, resolveSourceDir, listSource, resolveSourceFile } from '../nas/sourcebook-library/server.mjs';
+import { createLibraryServer, scanLibrary, resolvePath, latestInstaller, resolveInstaller, resolveSourceDir, listSource, resolveSourceFile, writeEdited, cleanEditedName as nasEditedName } from '../nas/sourcebook-library/server.mjs';
+import { onRequestPost as postEdited } from '../functions/api/sourcebook/modules/edited.js';
 import { onRequestGet as getSource } from '../functions/api/sourcebook/modules/source.js';
 import { onRequestGet as listModules } from '../functions/api/sourcebook/modules/index.js';
 import { onRequestGet as getModuleFile } from '../functions/api/sourcebook/modules/file.js';
-import { libraryConfig, cleanLibraryPath, cleanModules, cleanInstaller, cleanInstallerRequest, cleanFolderPath, cleanSourceFile } from '../functions/lib/sourcebookLibrary.js';
+import { libraryConfig, cleanLibraryPath, cleanModules, cleanInstaller, cleanInstallerRequest, cleanFolderPath, cleanSourceFile, cleanEditedName } from '../functions/lib/sourcebookLibrary.js';
 import { onRequestGet as latestUpdate } from '../functions/api/sourcebook/update/latest.js';
 import { onRequestGet as updateFile } from '../functions/api/sourcebook/update/file.js';
 import { createHubSessionToken } from '../functions/lib/hubAccounts.js';
@@ -354,4 +355,50 @@ test('source API: login, clean paths, list and file passthrough', async (t) => {
   assert.equal((await getSource({ env, request: get(token, url('&file=none.py')) })).status, 404);
   const mods = await (await listModules({ env, request: get(token, '/api/sourcebook/modules') })).json();
   assert.deepEqual(mods.modules[0].sources, [book]);
+});
+
+test('앱 수정본: 책 폴더 안 「앱 수정본」에만 쓰고, 지난 파일은 바꾼다', async (t) => {
+  for (const ok of ['고친 곳.md', 'source/content1.py', 'source/고친 원고.json']) { assert.equal(cleanEditedName(ok), ok); assert.equal(nasEditedName(ok), ok); }
+  for (const bad of ['', '../x.py', 'source/../x.py', 'bib/x.py', 'source/a/b.py', 'x.exe', '.x.md', 'a\\b.py', 'source/x.pdf']) {
+    assert.equal(cleanEditedName(bad), null, bad); assert.equal(nasEditedName(bad), null, bad);
+  }
+  const { root, book } = booklets();
+  const bookAbs = join(root, ...nfd(book).split('/')); // 디스크 이름은 NFD
+  const out = join(bookAbs, '앱 수정본');
+  let r = await writeEdited(root, book, [{ name: '고친 곳.md', text: '# 고친 곳' }, { name: 'source/content1.py', text: 'L = [1]' }, { name: 'source/old.py', text: 'x' }]);
+  assert.deepEqual(r.written, ['고친 곳.md', 'source/content1.py', 'source/old.py']);
+  assert.equal(readFileSync(join(out, 'source', 'content1.py'), 'utf8'), 'L = [1]');
+  assert.equal(readFileSync(join(bookAbs, 'source', 'content1.py'), 'utf8'), 'L = []'); // 원본 그대로
+  writeFileSync(join(out, 'keep.pdf'), '%PDF');
+  r = await writeEdited(root, book, [{ name: '고친 곳.md', text: '없음' }]);
+  assert.ok(!existsSync(join(out, 'source', 'old.py')) && !existsSync(join(out, 'source', 'content1.py')));
+  assert.ok(existsSync(join(out, 'keep.pdf'))); // 앱이 쓰지 않는 종류는 두기
+  assert.equal((await writeEdited(root, 'Missing Piece/시안', [{ name: '고친 곳.md', text: 'x' }])).status, 404); // build.py 없는 폴더
+  assert.equal((await writeEdited(root, '../x', [{ name: '고친 곳.md', text: 'x' }])).status, 404);
+  assert.equal((await writeEdited(root, book, [{ name: '../x.md', text: 'x' }])).status, 400);
+  assert.equal((await writeEdited(root, book, [])).status, 400);
+  // 앱 수정본은 모듈 목록에 나오지 않는다
+  const mods = await scanLibrary(root);
+  assert.ok(!mods.some(m => m.files.some(f => f.path.includes('앱 수정본'))));
+
+  // 서버: 쓰기 꺼져 있으면 403, 켜면 씀 / 홈페이지 API 를 거쳐
+  const off = createLibraryServer({ directory: root, token: TOKEN }).listen(0);
+  t.after(() => off.close());
+  const send = (srv, body, tok = TOKEN) => fetch(`http://127.0.0.1:${srv.address().port}/edited`, { method: 'POST', headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal((await send(off, { path: book, files: [{ name: '고친 곳.md', text: 'x' }] })).status, 403);
+  const on = createLibraryServer({ directory: root, token: TOKEN, write: true }).listen(0);
+  t.after(() => on.close());
+  assert.equal((await send(on, { path: book, files: [{ name: '고친 곳.md', text: 'x' }] }, 'bad')).status, 401);
+  const local = `http://127.0.0.1:${on.address().port}`;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (url, opts) => realFetch(String(url).replace('https://library.example.org', local), opts);
+  t.after(() => { globalThis.fetch = realFetch; });
+  const { env, token } = await envWith(CONFIG);
+  const post = (tok, body) => new Request('https://x/api/sourcebook/modules/edited', { method: 'POST', headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  assert.equal((await postEdited({ env, request: post('bad', {}) })).status, 401);
+  assert.equal((await postEdited({ env, request: post(token, { path: book, files: [{ name: 'x.exe', text: '' }] }) })).status, 400);
+  const res = await postEdited({ env, request: post(token, { path: book, files: [{ name: '고친 곳.md', text: '# 앱' }, { name: 'source/content2.py', text: 'L = [2]' }] }) });
+  assert.equal(res.status, 200);
+  assert.deepEqual((await res.json()).written, ['고친 곳.md', 'source/content2.py']);
+  assert.deepEqual(readdirSync(join(out, 'source')), ['content2.py']);
 });

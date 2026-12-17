@@ -218,8 +218,12 @@ function lessonCount(p) { const m = String(p || '').match(/(\d{1,2})\s*과/); re
 function mapOutputs(outputs, items) {
   const labels = (items || []).map(i => i.label).filter(Boolean);
   const pairs = [];
+  const nk = (t) => String(t || '').normalize('NFC').replace(/\s+/g, ' ').trim();
   (items || []).forEach((it, ii) => {
     if (!it.label) return;
+    // NAS 책 폴더 규칙: 틀이 쓰는 HTML 이름이 판 이름 그대로(「12주 교사용.html」)면 그것
+    const same = (outputs || []).find(o => nk(o.name) === nk(it.label));
+    if (same) { pairs.push({ sc: 100000, ii, name: same.name }); return; }
     const n = lessonCount(it.path);
     for (const o of outputs || []) {
       const h = String(o.html || '');

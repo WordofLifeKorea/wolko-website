@@ -178,6 +178,11 @@ async function buildAll(srcDir, { bleed = 0, edits = [] } = {}) {
   return r;
 }
 
+/** 'text' 꼴: 고친 토막을 얹은 원고 파일 글 { 파일 이름: 글 } (고친 것이 있는 파일만) */
+async function applyEdits(srcDir, edits = []) {
+  return JSON.parse(await run(srcDir, null, 'gapply', { edits }));
+}
+
 /** 판 하나의 HTML. 글꼴·그림 주소(file:///src/…)는 이 컴퓨터의 srcDir 로 바꾼다 */
 async function buildHtml(srcDir, { edition, bleed = 0, lessons = null }) {
   const html = await run(srcDir, lessons, 'html', { edition, bleed });
@@ -185,4 +190,4 @@ async function buildHtml(srcDir, { edition, bleed = 0, lessons = null }) {
   return html.split(`file://${ROOT}/`).join(base);
 }
 
-module.exports = { setFetcher, readLessons, readKind, readUnits, buildAll, buildHtml, sandboxSession, sandboxWindow, allowFiles, urlAllowed };
+module.exports = { setFetcher, readLessons, readKind, readUnits, buildAll, applyEdits, buildHtml, sandboxSession, sandboxWindow, allowFiles, urlAllowed };
