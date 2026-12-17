@@ -23,29 +23,8 @@ const D = require('./lib/designs');
 const M = require('./lib/manuscript');
 const pybuild = require('./lib/pybuild');
 
-// 원고 틀은 성경 저장본(bib/)에 없는 장을 대한성서공회 성경 사이트에서 받아 쓰게 짜여 있다 (curl).
-// 숨은 창(파이썬)은 인터넷도 프로그램 실행도 막혀 있으니, 그 장들을 앱 본체가 받아 받아 둔 원고의 bib/ 에 넣는다
-const BIB_PATH = /^bib\/(\d{1,2})_(\d{1,3})\.html$/;
-async function fetchChapters(srcDir, need) {
-  if (need.length > 40) throw new Error(`성경 장이 너무 많이 빠져 있어요 (${need.length}장)`);
-  for (const x of need) {
-    const m = BIB_PATH.exec(String(x.path));
-    if (!m || +m[1] !== x.vl || +m[2] !== x.cn || x.vl < 1 || x.vl > 66 || x.cn < 1 || x.cn > 150) throw new Error('알 수 없는 저장 자리');
-    const abs = path.join(srcDir, 'bib', `${x.vl}_${x.cn}.html`);
-    if (!abs.startsWith(srcDir + path.sep)) throw new Error('알 수 없는 저장 자리');
-    let buf = null;
-    for (const proto of ['https', 'http']) {
-      try {
-        const res = await net.fetch(`${proto}://www.holybible.or.kr/B_GAE/cgi/bibleftxt.php?VR=GAE&VL=${x.vl}&CN=${x.cn}&CV=99`);
-        if (res.ok) { buf = Buffer.from(await res.arrayBuffer()); break; }
-      } catch { /* 다음 */ }
-    }
-    if (!buf || buf.length < 2000 || !buf.includes('tk4l')) throw new Error('성경 본문을 받지 못했어요');
-    fs.mkdirSync(path.dirname(abs), { recursive: true });
-    fs.writeFileSync(abs + '.part', buf);
-    fs.renameSync(abs + '.part', abs);
-  }
-}
+// 원고 틀이 성경 저장본(bib/)에 없는 장을 받으려 하면 앱 본체가 받아 넣는다 (숨은 창은 인터넷·프로그램 실행이 막혀 있다)
+const fetchChapters = require('./lib/bibfetch').createFetcher((url, init) => net.fetch(url, init));
 pybuild.setFetcher(fetchChapters);
 
 let win;
@@ -592,7 +571,7 @@ ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value }) => 
     const first = M.setField(base[index], at, value, info.books);
     if (first.error) return { ok: false, error: first.error };
     const miss = await missingChapters(info, M.getAt(first.lesson, at));
-    if (miss.length) return { ok: false, error: `성경 저장본에 없는 장을 받지 못했어요: ${miss.join(', ')}. 인터넷 연결을 확인해 주세요.` };
+    if (miss.length) return { ok: false, error: `성경 저장본에 없는 장을 받지 못했어요: ${miss.join(', ')}. 성경에 있는 장인지, 인터넷이 되는지 확인해 주세요.` };
     let error = null;
     const saved = await shelf.update(id, (p) => {
       const lessons = (p.manuscript && p.manuscript.lessons) || JSON.parse(JSON.stringify(info.lessons));

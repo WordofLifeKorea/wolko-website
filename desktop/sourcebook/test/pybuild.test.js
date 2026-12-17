@@ -212,3 +212,22 @@ test('buildAll: 받을 수 없으면 빠진 장 이름을 알려 주고, 빈 장
   pybuild.setFetcher(async () => {});
   await assert.rejects(pybuild.buildAll(dir, {}), /성경 장이 저장본에 없어요/);
 });
+
+test('buildAll: 빈 장에서 멈추는 틀도 새 장이 나오는 동안 이어 받는다, check·check_output·os.system 은 실패로', { timeout: 120000 }, async (t) => {
+  const fs = require('fs');
+  const os = require('os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mini-fetch-strict-'));
+  fs.cpSync(path.join(__dirname, 'fixtures', 'mini-fetch-strict'), dir, { recursive: true });
+  t.after(() => { pybuild.setFetcher(null); fs.rmSync(dir, { recursive: true, force: true }); });
+  const asked = [];
+  pybuild.setFetcher(async (srcDir, need) => {
+    asked.push(need.map(x => x.path));
+    for (const x of need) { fs.mkdirSync(path.join(srcDir, 'bib'), { recursive: true }); fs.writeFileSync(path.join(srcDir, ...x.path.split('/')), fakeChapter(x.vl, x.cn)); }
+  });
+  const r = await pybuild.buildAll(dir, {});
+  assert.deepStrictEqual(asked, [['bib/43_1.html'], ['bib/43_2.html'], ['bib/43_3.html']]);
+  const h = r.outputs.find(o => o.name === 'A_s').html;
+  assert.ok(h.includes('verse 43:1:1') && h.includes('verse 43:3:1'), h);
+  assert.ok(h.includes('check_output 실패 1'));
+  assert.ok(h.includes('system=1'));
+});

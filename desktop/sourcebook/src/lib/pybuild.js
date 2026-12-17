@@ -136,6 +136,7 @@ const chapterName = (x) => `${BOOK_NO[x.vl] || `성경 ${x.vl}번째 책`} ${x.c
 function run(srcDir, lessons, op, arg) {
   const job = queue.then(async () => {
     if (!engine) engine = IN_ELECTRON ? windowEngine() : nodeEngine();
+    const asked = new Set();
     for (let round = 0; ; round++) {
       const { files, sig } = readFiles(srcDir);
       if (sig !== loadedSig || !engine.alive()) { loadedSig = null; await engine.exec('load', [files]); loadedSig = sig; }
@@ -143,10 +144,13 @@ function run(srcDir, lessons, op, arg) {
       if (r.error) throw new Error(`원고 틀을 돌리지 못했어요: ${r.error}`);
       if (!r.fetch) return r.ok;
       // 성경 저장본에 없는 장: 받아 와서 다시 짠다 (한 번에 모아 받고, 받은 장이 또 다른 장을 부르면 한 번 더)
+      // 틀이 빈 장에서 멈추면 한 번에 한 장씩 알려 올 수 있다 — 새 장이 나오는 동안은 이어 받되, 이미 받은 장을 또 찾거나 너무 많으면 멈춘다
       const names = r.fetch.map(chapterName).join(', ');
-      if (!fetcher || round >= 2) throw new Error(`원고 틀에 필요한 성경 장이 저장본에 없어요: ${names}`);
-      try { await fetcher(srcDir, r.fetch); } catch (e) {
-        throw new Error(`원고 틀에 필요한 성경 장을 받지 못했어요 (${names}). 인터넷 연결을 확인하고 다시 열어 주세요. (${e.message})`);
+      const fresh = r.fetch.filter(x => !asked.has(`${x.vl}_${x.cn}`));
+      if (!fetcher || fresh.length < r.fetch.length || asked.size + fresh.length > 40 || round >= 8) throw new Error(`원고 틀에 필요한 성경 장이 저장본에 없어요: ${names}`);
+      fresh.forEach(x => asked.add(`${x.vl}_${x.cn}`));
+      try { await fetcher(srcDir, fresh); } catch (e) {
+        throw new Error(`원고 틀에 필요한 성경 장을 받지 못했어요 (${names}). 인터넷이 되는지 확인하고 다시 열어 주세요. (${e.message})`);
       }
     }
   });
