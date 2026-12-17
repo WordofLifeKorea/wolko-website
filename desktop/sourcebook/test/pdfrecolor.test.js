@@ -181,3 +181,84 @@ test('CMYK ↔ RGB 바꾸기는 되돌아온다', () => {
   const back = toRgb('cmyk', fromRgb('cmyk', c));
   assert.ok(Math.abs(back.r - c.r) < 1e-6 && Math.abs(back.g - c.g) < 1e-6 && Math.abs(back.b - c.b) < 1e-6);
 });
+
+/** 쪽 하나짜리 PDF 를 짜는 도우미 — 내용 스트림 여럿·리소스를 마음대로 */
+async function pagePdf(bodies, resources) {
+  const doc = await PDFDocument.create();
+  const ctx = doc.context;
+  const page = doc.addPage([200, 200]);
+  const refs = bodies.map(b => ctx.register(ctx.flateStream(Buffer.from(b, 'latin1'))));
+  page.node.set(PDFName.of('Contents'), refs.length === 1 ? refs[0] : ctx.obj(refs));
+  if (resources) page.node.set(PDFName.of('Resources'), ctx.obj(resources(ctx)));
+  return doc.save({ useObjectStreams: false });
+}
+const brandFill = `${T} rg 0 0 100 20 re f ${T} rg 0 0 100 20 re f ${G} rg 0 0 10 10 re f`;
+
+test('그러데이션: 이어 붙인 함수(Type 3) 안의 끝 색과 CMYK 음영도 바꾼다', async () => {
+  const cmykTeal = [0.83, 0.17, 0, 0.64];
+  const src = await pagePdf([`${brandFill} /Sh1 sh /Sh2 sh`], () => ({
+    Shading: {
+      Sh1: { ShadingType: 2, ColorSpace: 'DeviceRGB', Coords: [0, 0, 1, 0], Function: {
+        FunctionType: 3, Domain: [0, 1], Bounds: [0.5], Encode: [0, 1, 0, 1],
+        Functions: [
+          { FunctionType: 2, Domain: [0, 1], C0: TEAL, C1: GOLD, N: 1 },
+          { FunctionType: 2, Domain: [0, 1], C0: GOLD, C1: TEAL, N: 1 },
+        ] } },
+      Sh2: { ShadingType: 2, ColorSpace: 'DeviceCMYK', Coords: [0, 0, 1, 0], Function: { FunctionType: 2, Domain: [0, 1], C0: cmykTeal, C1: [0, 0, 0, 0], N: 1 } },
+    },
+  }));
+  const r = await R.recolorPdf(src, DESIGN);
+  assert.equal(r.changed, true);
+  const doc = await PDFDocument.load(r.bytes);
+  const sh = doc.getPages()[0].node.lookup(PDFName.of('Resources')).lookup(PDFName.of('Shading'));
+  const arr = (a) => a.asArray().map(x => x.asNumber());
+  const subs = sh.lookup(PDFName.of('Sh1')).lookup(PDFName.of('Function')).lookup(PDFName.of('Functions'), PDFArray).asArray().map(x => doc.context.lookup(x));
+  assert.ok(near(arr(subs[0].lookup(PDFName.of('C0'), PDFArray)), expected(r.palette, TEAL)));
+  assert.ok(near(arr(subs[0].lookup(PDFName.of('C1'), PDFArray)), expected(r.palette, GOLD)));
+  assert.ok(near(arr(subs[1].lookup(PDFName.of('C1'), PDFArray)), expected(r.palette, TEAL)));
+  const c0 = arr(sh.lookup(PDFName.of('Sh2')).lookup(PDFName.of('Function')).lookup(PDFName.of('C0'), PDFArray));
+  assert.equal(c0.length, 4, 'CMYK 는 CMYK 로 남는다');
+  assert.notDeepEqual(c0, cmykTeal);
+  const { toRgb } = R._test;
+  const back = toRgb('cmyk', c0);
+  const want = FD.mapper(r.palette, DESIGN)(toRgb('cmyk', cmykTeal));
+  assert.ok(Math.abs(back.r - want.r) <= 2 && Math.abs(back.g - want.g) <= 2 && Math.abs(back.b - want.b) <= 2, JSON.stringify({ back, want }));
+});
+
+test('쪽 내용이 여러 스트림으로 나뉘어도 앞 스트림의 색 공간을 이어 읽는다', async () => {
+  const { colorSites } = R._test;
+  const state = { fill: null, stroke: null, stack: [] };
+  const a = colorSites(Buffer.from('q /DeviceCMYK cs', 'latin1'), null, { lookup: (x) => x }, state);
+  const b = colorSites(Buffer.from('0.83 0.17 0 0.64 sc Q 0.5 sc', 'latin1'), null, { lookup: (x) => x }, state);
+  assert.equal(a.length, 0);
+  assert.deepEqual(b.map(s => s.kind), ['cmyk', 'gray'], 'Q 뒤에는 q 앞의 색 공간(회색)');
+  // 실제 PDF 로도: 앞 스트림의 /DeviceCMYK cs 뒤 sc 가 CMYK 로 바뀐다
+  const src = await pagePdf([`${brandFill} /DeviceCMYK cs`, '0.83 0.17 0 0.64 sc 0 0 5 5 re f']);
+  const r = await R.recolorPdf(src, DESIGN);
+  const doc = await PDFDocument.load(r.bytes);
+  const list = doc.context.lookup(doc.getPages()[0].node.get(PDFName.of('Contents'))).asArray();
+  const sc = opNums(contents(doc, list[1]), 'sc')[0];
+  assert.equal(sc.length, 4);
+  assert.notDeepEqual(sc, [0.83, 0.17, 0, 0.64]);
+});
+
+test('틀 색 찾기: 본문 검정(0 0 0)보다 빛깔 있는 짙은 글자색을 글자색으로 본다', async () => {
+  const ink = '0.1686 0.2275 0.2902'; // #2B3A4A
+  const body = [brandFill, ...Array(8).fill('0 0 0 rg (a) Tj'), ...Array(3).fill(`${ink} rg (b) Tj`)].join(' ');
+  const pal = await R.pdfPalette(await pagePdf([body]));
+  assert.deepEqual([pal.ink.r, pal.ink.g, pal.ink.b], [43, 58, 74]);
+  // 완성본 HTML 쪽(templatePalette)은 그대로 검정도 글자색 후보
+  const plain = FD.paletteFromCounts(new Map([['000000', 8], ['2b3a4a', 3]]));
+  assert.deepEqual([plain.ink.r, plain.ink.g, plain.ink.b], [0, 0, 0]);
+});
+
+test('책 전체 틀 색을 받으면 그 색 기준으로, 거기에 브랜드 색이 없으면 이 PDF 에서 찾는다', async () => {
+  const src = await pagePdf([brandFill]);
+  const book = { main: { r: 15, g: 76, b: 92 }, accent: { r: 201, g: 162, b: 39 }, ink: null };
+  const a = await R.recolorPdf(src, DESIGN, { palette: book });
+  assert.equal(a.changed, true);
+  assert.deepEqual(a.palette.main, book.main);
+  const b = await R.recolorPdf(src, DESIGN, { palette: { main: null, accent: null, ink: null } });
+  assert.equal(b.changed, true, '빈 틀 색이면 이 PDF 의 색으로');
+  assert.deepEqual([b.palette.main.r, b.palette.main.g, b.palette.main.b], [15, 76, 92]);
+});

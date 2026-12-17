@@ -10,14 +10,12 @@
  * PDF 는 색 이름(--teal)이 없으니, 그리는 명령에서 많이 쓴 색으로 틀의 주색·강조색·글자색을 찾는다.
  *
  * 메인 프로세스가 lib/pdfworker.js(따로 도는 프로세스)로 부른다 — 큰 PDF 도 앱 창이 멈추지 않게.
+ * 규칙을 바꾸면 lib/pdfcolorcache.js 의 RECOLOR_VERSION 을 올린다 (받아 둔 색 입힌 사본을 다시 만들게).
  */
 'use strict';
 const zlib = require('zlib');
 const { PDFDocument, PDFName, PDFDict, PDFArray, PDFNumber, PDFRef, PDFRawStream, PDFStream, decodePDFRawStream } = require('pdf-lib');
 const FD = require('./findesign');
-
-/** 바꾸는 규칙이 바뀌면 올린다 (앱이 받아 둔 색 입힌 PDF 를 다시 만든다) */
-const VERSION = 1;
 
 // ── 색 공간 ─────────────────────────────────────────
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -125,11 +123,14 @@ function scanOps(buf, fn) {
   }
 }
 
-/** 그리기 명령에서 색을 바꿀 자리들 [{ s, e, kind, vals }] */
-function colorSites(buf, res, ctx) {
+/**
+ * 그리기 명령에서 색을 바꿀 자리들 [{ s, e, kind, vals }]
+ * @param {{ fill, stroke, stack }} [state] 색 공간 — 쪽의 Contents 가 여러 스트림이면 한 줄로 이어 읽으니, 앞 스트림의 색 공간·q 저장이 뒤로 이어진다 (끝난 때 값으로 바뀐다)
+ */
+function colorSites(buf, res, ctx, state) {
   const sites = [];
-  let fillCs = { kind: 'gray' }, strokeCs = { kind: 'gray' };
-  const stack = [];
+  let fillCs = (state && state.fill) || { kind: 'gray' }, strokeCs = (state && state.stroke) || { kind: 'gray' };
+  const stack = (state && state.stack) || [];
   const nums = (ops, k) => (ops.length === k && ops.every(o => o.t === 'n') ? ops : null);
   const site = (ops, kind) => { sites.push({ s: ops[0].s, e: ops[ops.length - 1].e, kind, vals: ops.map(o => o.v) }); };
   const setCs = (ops) => { const nm = ops[ops.length - 1]; return nm && nm.t === 'name' ? csInfo(PDFName.of(nm.v), res, ctx) : { kind: 'other' }; };
@@ -159,6 +160,7 @@ function colorSites(buf, res, ctx) {
       default: break;
     }
   });
+  if (state) { state.fill = fillCs; state.stroke = strokeCs; state.stack = stack; }
   return sites;
 }
 
@@ -349,7 +351,7 @@ function collect(doc) {
   };
   const key = (x) => (x instanceof PDFRef ? `r${x.objectNumber}.${x.generationNumber}` : x);
 
-  const content = (ref, res) => {
+  const content = (ref, res, state) => {
     const s = ctx.lookup(ref);
     if (!(s instanceof PDFRawStream) && !(s instanceof PDFStream)) return;
     const k = key(ref instanceof PDFRef ? ref : s);
@@ -357,7 +359,7 @@ function collect(doc) {
     seen.add(k);
     let bytes;
     try { bytes = streamBytes(s); } catch { return; } // 못 푸는 압축은 그대로 둔다
-    const sites = colorSites(bytes, res, ctx);
+    const sites = colorSites(bytes, res, ctx, state);
     for (const st of sites) add(st.kind, st.vals);
     streams.push({ ref: ref instanceof PDFRef ? ref : null, stream: s, bytes, sites });
   };
@@ -442,7 +444,8 @@ function collect(doc) {
     if (res && !done.has(res)) { done.add(res); resources(res); }
     const c = node.get(PDFName.of('Contents'));
     const list = c ? (ctx.lookup(c) instanceof PDFArray ? ctx.lookup(c).asArray() : [c]) : [];
-    for (const ref of list) content(ref, res);
+    const state = { fill: null, stroke: null, stack: [] };
+    for (const ref of list) content(ref, res, state);
   }
   return { streams, shadings, count };
 }
@@ -551,7 +554,10 @@ function recolorFn(fn, kind, cmap, ctx, put, memo) {
 async function recolorPdf(bytes, design, opts = {}) {
   const doc = await load(bytes);
   const { streams, shadings, count } = collect(doc);
-  const palette = opts.palette || FD.paletteFromCounts(count);
+  // 책 전체 틀 색을 받았으면 그것으로 (판마다 같은 색으로) — 거기서 브랜드 색을 못 찾았으면 이 PDF 에서 찾는다
+  const own = FD.paletteFromCounts(count, {}, { tintedInk: true });
+  const given = opts.palette && (opts.palette.main || opts.palette.accent) ? opts.palette : null;
+  const palette = given ? { main: given.main || null, accent: given.accent || null, ink: given.ink || own.ink } : own;
   const stats = { streams: streams.length, sites: streams.reduce((t, s) => t + s.sites.length, 0), shadings: shadings.length, colorsChanged: 0, streamsChanged: 0, shadingsChanged: 0 };
   if (!design || !FD.mapper || (!palette.main && !palette.accent)) return { bytes, changed: false, palette, stats };
   const cmap = colorMap(palette, design);
@@ -589,7 +595,7 @@ async function recolorPdf(bytes, design, opts = {}) {
 /** 이 PDF 의 틀 색 { main, accent, ink } (시안 미리보기에 쓴다) */
 async function pdfPalette(bytes) {
   const doc = await load(bytes);
-  return FD.paletteFromCounts(collect(doc).count);
+  return FD.paletteFromCounts(collect(doc).count, {}, { tintedInk: true });
 }
 
 async function load(bytes) {
@@ -601,4 +607,4 @@ async function load(bytes) {
   return doc;
 }
 
-module.exports = { recolorPdf, pdfPalette, VERSION, _test: { scanOps, colorSites, compilePs, runPs, readFn, toRgb, fromRgb, fmt } };
+module.exports = { recolorPdf, pdfPalette, _test: { scanOps, colorSites, compilePs, runPs, readFn, toRgb, fromRgb, fmt } };

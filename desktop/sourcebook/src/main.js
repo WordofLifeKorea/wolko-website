@@ -22,6 +22,7 @@ const F = require('./lib/finished');
 const D = require('./lib/designs');
 const FD = require('./lib/findesign');
 const { templateSvg } = require('./lib/templatesvg');
+const { createColorCache } = require('./lib/pdfcolorcache');
 const M = require('./lib/manuscript');
 const pybuild = require('./lib/pybuild');
 const MP = require('./lib/modulepack');
@@ -523,8 +524,16 @@ async function fetchFinishedPdf(p) {
   }
 }
 /** 완성본 책의 PDF 하나를 이 컴퓨터에 받아 둔 파일 { file, stale } — 보기·받기·색 입히기가 모두 이것으로 읽는다 */
-async function finishedPdfFile(project, item) {
-  return fetchFinishedPdf(item.path);
+const recentPdf = new Map(); // 책 파일 경로 → { at, job } — 보기·받기·시안·틀 색이 잇달아 같은 PDF 를 받지 않게
+/** 완성본 책의 PDF 하나를 이 컴퓨터에 받아 둔 파일 { file, stale } — 보기·받기·색 입히기가 모두 이것으로 읽는다 (1분 안에 받은 것은 다시 씀) */
+function finishedPdfFile(project, item) {
+  const k = item.path;
+  const r = recentPdf.get(k);
+  if (r && Date.now() - r.at < 60000) return r.job;
+  const job = fetchFinishedPdf(item.path);
+  recentPdf.set(k, { at: Date.now(), job });
+  job.then((got) => { if (got.stale) recentPdf.delete(k); }, () => recentPdf.delete(k)); // NAS 에 못 닿은 때는 다음에 다시 받아 본다
+  return job;
 }
 const finishedItem = (project, p) => {
   const item = project && project.finished && project.finished.items.find(i => i.path === p);
@@ -545,35 +554,27 @@ function pdfJob(data, timeoutMs = 300000) {
     child.postMessage(data);
   });
 }
-const colorJobs = new Map(); // 만들 파일 → 진행 중인 일 (보기와 받기가 겹쳐도 한 번만)
+const colorCache = createColorCache({ run: pdfJob });
+/** 책 파일마다 색 입힌 사본을 두는 폴더 (받은 PDF 폴더와 따로 — 받을 때마다 지워지지 않게, 책장 밖 파일 옆에 쓰지 않게) */
+const colorRoot = (item) => path.join(pdfCacheDir(), pdfKey(item.path), 'color');
 /**
- * 받아 둔 PDF 에 디자인 색을 입힌 사본 { file, changed } — 받은 PDF 옆 color-<디자인 색 해시>/ 에 두고 다시 쓴다.
- * 바꿀 브랜드 색을 못 찾으면 changed:false 와 원래 파일
+ * 책 전체의 틀 색: 첫 PDF(인쇄소용 빼고)에서 찾은 것 — 판마다(교사용·학생용·인쇄소용) 같은 색으로 바뀌고 시안 미리보기와도 맞게.
+ * 첫 PDF 를 받지 못하면 null (그 PDF 에서 따로 찾는다)
  */
-function coloredPdf(file, design) {
-  const spec = D.normalizeDesign(design);
-  const tag = crypto.createHash('sha1').update(JSON.stringify([require('./lib/pdfrecolor').VERSION, spec.colors])).digest('hex').slice(0, 12);
-  const dir = path.join(path.dirname(file), `color-${tag}`);
-  const out = path.join(dir, path.basename(file));
-  const none = path.join(dir, '.no-brand-colors');
-  if (fs.existsSync(out)) return Promise.resolve({ file: out, changed: true });
-  if (fs.existsSync(none)) return Promise.resolve({ file, changed: false });
-  if (colorJobs.has(out)) return colorJobs.get(out);
-  const job = (async () => {
-    fs.mkdirSync(dir, { recursive: true });
-    const r = await pdfJob({ job: 'recolor', inFile: file, outFile: out, design: spec });
-    if (!r.changed) { fs.writeFileSync(none, ''); return { file, changed: false }; }
-    return { file: out, changed: true };
-  })().finally(() => colorJobs.delete(out));
-  colorJobs.set(out, job);
-  return job;
+async function bookPalette(project) {
+  const items = ((project.finished && project.finished.items) || []).filter(i => F.isPdf(i.path));
+  const first = items.find(i => !i.print) || items[0];
+  if (!first) return null;
+  const got = await finishedPdfFile(project, first);
+  return colorCache.palette(got.file, colorRoot(first));
 }
-/** 책에 디자인이 있으면 받아 둔 PDF 에 색을 입힌다 → { file, colored, nocolor, colorError } */
-async function maybeColored(project, got, wantColor) {
+/** 책에 디자인이 있으면 받아 둔 PDF 에 색을 입힌다 → { file, colored, nocolor, colorError, design } */
+async function maybeColored(project, item, got, wantColor) {
   const design = wantColor ? D.bookDesign(project.booklet || {}) : null;
   if (!design) return { file: got.file };
   try {
-    const c = await coloredPdf(got.file, design);
+    const pal = await bookPalette(project).catch(() => null);
+    const c = await colorCache.colored(got.file, colorRoot(item), D.normalizeDesign(design), pal);
     return { file: c.file, colored: c.changed, nocolor: !c.changed, design: design.name };
   } catch (e) { return { file: got.file, colorError: e.message, design: design.name }; }
 }
@@ -588,7 +589,7 @@ ipcMain.handle('finished:file', async (_e, { id, path: p, color = false }) => {
   if (!item) return { ok: false, error: '이 책자에 없는 파일이에요.' };
   let got;
   try { got = await finishedPdfFile(project, item); } catch (e) { return { ok: false, error: `NAS 에서 받지 못했어요: ${e.message}` }; }
-  const c = await maybeColored(project, got, color);
+  const c = await maybeColored(project, item, got, color);
   return { ok: true, url: pathToFileURL(c.file).href, stale: got.stale, colored: !!c.colored, nocolor: !!c.nocolor, colorError: c.colorError || '', design: c.design || '' };
 });
 /** 완성본 PDF 하나를 내려받기 폴더에 — 디자인 색을 입혀 보고 있었으면 그 사본을 (이름 끝에 디자인 이름) */
@@ -599,7 +600,7 @@ ipcMain.handle('finished:save', async (_e, { id, path: p, color = false }) => {
   if (!item) return { ok: false, error: '이 책자에 없는 파일이에요.' };
   try {
     const got = await finishedPdfFile(project, item);
-    const c = await maybeColored(project, got, color);
+    const c = await maybeColored(project, item, got, color);
     const base = moduleFileName(item.path) || 'book.pdf';
     const name = c.colored ? base.replace(/(\.pdf)?$/i, ` (${String(c.design).replace(/[\\/:*?"<>|]+/g, ' ').trim() || '디자인'})$1`) : base;
     const file = freeName(app.getPath('downloads'), name);
@@ -608,17 +609,13 @@ ipcMain.handle('finished:save', async (_e, { id, path: p, color = false }) => {
     return { ok: true, file, colored: !!c.colored, stale: got.stale, colorError: c.colorError || '' };
   } catch (e) { return { ok: false, error: e.message }; }
 });
-const paletteCache = new Map(); // 받아 둔 PDF 파일 → 틀 색
-/** 원고 없는 완성본 PDF 의 틀 색 { main, accent, ink } (#rrggbb) — 디자인 시안 미리보기에 쓴다 */
-ipcMain.handle('finished:palette', async (_e, { id, path: p }) => {
+/** 원고 없는 완성본의 틀 색 { main, accent, ink } (#rrggbb) — 디자인 시안 미리보기에 쓴다 (색 입히기와 같은 책 전체 틀 색) */
+ipcMain.handle('finished:palette', async (_e, { id }) => {
   needLogin();
   const project = await shelf.current(id);
-  const item = finishedItem(project, p);
-  if (!item) return { ok: false, error: '이 책자에 없는 파일이에요.' };
   try {
-    const got = await finishedPdfFile(project, item);
-    if (!paletteCache.has(got.file)) paletteCache.set(got.file, pdfJob({ job: 'palette', inFile: got.file }).then(r => r.palette));
-    const pal = await paletteCache.get(got.file).catch((e) => { paletteCache.delete(got.file); throw e; });
+    const pal = await bookPalette(project);
+    if (!pal) return { ok: false, error: '이 책에 PDF 가 없어요.' };
     const hex = (c) => (c ? `#${[c.r, c.g, c.b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('')}` : null);
     return { ok: true, palette: { main: hex(pal.main), accent: hex(pal.accent), ink: hex(pal.ink) } };
   } catch (e) { return { ok: false, error: e.message }; }

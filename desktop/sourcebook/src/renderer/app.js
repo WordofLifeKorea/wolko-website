@@ -370,8 +370,9 @@ $('#fvFiles').addEventListener('click', async (e) => {
   const color = fvPdfColor();
   toast(color ? 'NAS에서 받아 디자인 색을 입히는 중이에요…' : 'NAS에서 받는 중이에요…', 60000);
   const r = await sb.finished.save(fv.id, p, { color }).catch(err => ({ ok: false, error: errText(err) }));
-  toast(!r.ok ? r.error : r.colored ? '디자인 색을 입힌 PDF 를 내려받기 폴더에 저장했어요.'
-    : r.colorError ? `디자인 색을 입히지 못해 원래 PDF 를 저장했어요: ${r.colorError}` : '내려받기 폴더에 저장했어요.', 6000);
+  const old = r.stale ? ' NAS 에 닿지 못해 지난번에 받은 판이에요.' : '';
+  toast(!r.ok ? r.error : r.colored ? `디자인 색을 입힌 PDF 를 내려받기 폴더에 저장했어요.${old}`
+    : r.colorError ? `디자인 색을 입히지 못해 원래 PDF 를 저장했어요: ${r.colorError}${old}` : `내려받기 폴더에 저장했어요.${old}`, 7000);
 });
 /** 원고 없는 책에 디자인이 있어 PDF 에 색을 입혀 보여 줄지 */
 const fvPdfColor = () => !!(!fv.ms && fv.project && bookDesignOf(fv.project.booklet));
@@ -1488,7 +1489,7 @@ function renderDesignDlg() {
       : drafts.length ? '마음에 드는 시안의 「이 디자인 쓰기」를 누르세요. 마음에 드는 것이 없으면 바라는 느낌을 적고 새 시안을 만들어 보세요. 앞의 시안은 아래 목록에 남아요.'
         : '「시안 3개 만들기」를 누르면 Claude가 이 책의 제목과 내용을 보고 서로 다른 시안 셋을 만들어요.';
   // 시안 칸은 바뀔 때만 다시 그린다 (미리보기 깜박임 방지)
-  const key = making ? `${id}:making` : `${id}:${drafts.map(d => d.id).join(',')}:${currentDesignId()}${dz.finished ? `:${fv.plainTag}:${fv.pdfPal && fv.pdfPal.palette ? fv.pdfPal.path : ''}` : ''}`;
+  const key = making ? `${id}:making` : `${id}:${drafts.map(d => d.id).join(',')}:${currentDesignId()}${dz.finished ? `:${fv.plainTag}:${fv.pdfPal ? `${fv.pdfPal.id}/${fv.pdfPal.palette ? 'ok' : fv.pdfPal.loading ? 'wait' : 'err'}` : ''}` : ''}`;
   if (key !== dz.shown) {
     dz.shown = key;
     const box = $('#dsDrafts');
@@ -1635,47 +1636,51 @@ function finishedThumb(d) {
  * (PDF 쪽을 그림으로 그려 보여 줄 수는 없어서, 색이 어떻게 바뀌는지를 보여 준다. 「이 디자인 쓰기」를 누르면 가운데에 색 입힌 PDF 가 뜬다)
  */
 function pdfThumb(d) {
-  const pal = fv.pdfPal && fv.pdfPal.palette;
-  if (!pal) return '';
+  const st = fv.pdfPal && fv.pdfPal.id === fv.id ? fv.pdfPal : null;
+  const pal = st && st.palette;
+  const note = (text) => `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html{background:transparent;overflow:hidden}body{margin:0;width:${THUMB_W}px;height:${THUMB_H}px;display:grid;place-items:center;font-family:'Noto Sans KR',sans-serif;font-size:52px;color:#5f6d70;text-align:center;padding:0 80px;box-sizing:border-box}</style></head><body>${esc(text)}</body></html>`;
+  if (!pal) return note(st && st.error ? `PDF 의 색을 읽지 못했어요. ${st.error}` : 'PDF 의 색을 읽는 중이에요…');
   const rgb = (hex) => (hex ? FD.hexRgb(hex.slice(1)) : null);
   const hex = (c) => `#${[c.r, c.g, c.b].map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('')}`;
   const palette = { main: rgb(pal.main), accent: rgb(pal.accent), ink: rgb(pal.ink) };
-  if (!palette.main && !palette.accent) return '';
+  if (!palette.main && !palette.accent) return note('이 PDF 에서 바꿀 색(책의 주된 색)을 찾지 못했어요.');
   const map = FD.mapper(palette, d);
   const to = (h) => { if (!h) return null; const c = map(rgb(h)); return c ? hex(c) : h; };
   const tint = (h, l) => { const x = FD.rgbHsl(rgb(h)); return hex(FD.hslRgb({ h: x.h, s: x.s * 0.55, l })); }; // 옅은 칸 색
   const before = { main: pal.main || pal.accent, accent: pal.accent || pal.main, ink: pal.ink || '#222222' };
   before.light = tint(before.main, 0.93);
   const after = { main: to(before.main), accent: to(before.accent), ink: to(before.ink), light: to(before.light) };
-  const page = (c, label) => `<div class="pg"><div class="band" style="background:${c.main}"></div><div class="tag">${label}</div>
+  const page = (c, label) => `<div class="col"><div class="tag">${label}</div><div class="pg"><div class="band" style="background:${c.main}"></div>
     <div class="ttl" style="color:${c.main}">${esc(bookTitleOf(fv.project) || '책 제목')}</div><div class="rule" style="background:${c.accent}"></div>
     <div class="box" style="background:${c.light};border-color:${c.main}"><i style="background:${c.main}"></i><i style="background:${c.ink};width:70%"></i></div>
-    ${[92, 86, 95, 78, 90, 60].map(w => `<i class="ln" style="background:${c.ink};width:${w}%"></i>`).join('')}
-    <div class="pill" style="background:${c.accent}"></div></div>`;
+    ${[92, 86, 95, 78].map(w => `<i class="ln" style="background:${c.ink};width:${w}%"></i>`).join('')}
+    <div class="pill" style="background:${c.accent}"></div></div></div>`;
   const chips = [['주색', before.main, after.main], ['강조색', before.accent, after.accent], ['글자색', before.ink, after.ink]]
-    .map(([n, a, b]) => `<div class="chip"><b>${n}</b><span style="background:${a}"></span><em>→</em><span style="background:${b}"></span></div>`).join('');
+    .map(([n, a, b]) => `<div class="chip"><b>${n}</b><span><i style="background:${a}"></i><em>→</em><i style="background:${b}"></i></span></div>`).join('');
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-html{background:transparent;overflow:hidden}body{margin:0;width:${THUMB_W}px;height:${THUMB_H}px;display:flex;gap:28px;align-items:center;justify-content:center;font-family:'Noto Sans KR',sans-serif;overflow:hidden}
-.pg{position:relative;width:400px;height:566px;background:#fbf8f2;box-shadow:0 2px 10px rgba(0,0,0,.12);padding:96px 44px 0;box-sizing:border-box}
-.band{position:absolute;left:0;right:0;top:0;height:64px}.tag{position:absolute;right:16px;top:76px;font-size:20px;color:#6b6b6b}
-.ttl{font-size:40px;font-weight:700;margin:24px 0 10px;line-height:1.2;max-height:96px;overflow:hidden}.rule{height:6px;width:120px;margin-bottom:26px;border-radius:3px}
-.box{border:2px solid;border-radius:8px;padding:18px;margin-bottom:24px}.box i{display:block;height:10px;border-radius:5px;margin:8px 0;width:85%}
-.ln{display:block;height:9px;border-radius:5px;margin:13px 0;opacity:.85}.pill{position:absolute;left:44px;bottom:34px;width:150px;height:30px;border-radius:15px}
-.chips{display:flex;flex-direction:column;gap:22px}.chip{display:flex;align-items:center;gap:12px;font-size:24px;color:#333}.chip b{width:84px;font-weight:600}
-.chip span{width:58px;height:58px;border-radius:10px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}.chip em{font-style:normal;color:#888}
+html{background:transparent;overflow:hidden}body{margin:0;width:${THUMB_W}px;height:${THUMB_H}px;display:flex;gap:40px;align-items:center;justify-content:center;font-family:'Noto Sans KR',sans-serif;overflow:hidden}
+.col{display:flex;flex-direction:column;align-items:center;gap:14px}.tag{font-size:46px;font-weight:700;color:#3c4a4e}
+.pg{position:relative;width:340px;height:600px;background:#fbf8f2;box-shadow:0 2px 10px rgba(0,0,0,.14);padding:84px 34px 0;box-sizing:border-box;overflow:hidden}
+.band{position:absolute;left:0;right:0;top:0;height:56px}
+.ttl{font-size:44px;font-weight:700;margin:6px 0 12px;line-height:1.15;max-height:102px;overflow:hidden}.rule{height:9px;width:120px;margin-bottom:26px;border-radius:5px}
+.box{border:3px solid;border-radius:10px;padding:16px;margin-bottom:24px}.box i{display:block;height:13px;border-radius:7px;margin:9px 0;width:85%}
+.ln{display:block;height:12px;border-radius:6px;margin:16px 0;opacity:.85}.pill{position:absolute;left:34px;bottom:34px;width:150px;height:40px;border-radius:20px}
+.chips{display:flex;flex-direction:column;gap:30px}.chip{display:flex;flex-direction:column;gap:8px;font-size:40px;color:#333}.chip b{font-weight:700}
+.chip span{display:flex;align-items:center;gap:12px}.chip i{width:92px;height:72px;border-radius:12px;box-shadow:inset 0 0 0 2px rgba(0,0,0,.12)}.chip em{font-style:normal;color:#777;font-size:44px}
 </style></head><body>${page(before, '지금')}<div class="chips">${chips}</div>${page(after, '바꾼 뒤')}</body></html>`;
 }
-/** 원고 없는 책: 첫 PDF 의 틀 색을 받아 둔다 (디자인 창이 열려 있으면 시안 미리보기를 다시 그린다) */
+/** 원고 없는 책: 책의 틀 색(첫 PDF 에서 찾은 것 — 색 입히기와 같은 것)을 받아 둔다. 디자인 창이 열려 있으면 시안 미리보기를 다시 그린다 */
 async function loadFvPalette() {
-  if (fv.ms || !fv.project) return;
-  const first = fvPdfItems()[0];
-  if (!first || (fv.pdfPal && fv.pdfPal.path === first.path && (fv.pdfPal.palette || fv.pdfPal.loading))) return;
+  if (fv.ms || !fv.project || !fvPdfItems().length) return;
   const id = fv.id;
-  fv.pdfPal = { path: first.path, palette: null, loading: true };
-  const r = await sb.finished.palette(id, first.path).catch(e => ({ ok: false, error: errText(e) }));
-  if (fv.id !== id || !fv.pdfPal || fv.pdfPal.path !== first.path) return;
-  fv.pdfPal = { path: first.path, palette: r.ok ? r.palette : null, error: r.ok ? '' : r.error };
-  if ($('#designDlg').open && dz.finished && dz.bookId === id) { dz.shown = ''; renderDesignDlg(); }
+  if (fv.pdfPal && fv.pdfPal.id === id && (fv.pdfPal.palette || fv.pdfPal.loading)) return;
+  fv.pdfPal = { id, palette: null, loading: true };
+  const redraw = () => { if ($('#designDlg').open && dz.finished && dz.bookId === id) { dz.shown = ''; renderDesignDlg(); } };
+  redraw();
+  const r = await sb.finished.palette(id).catch(e => ({ ok: false, error: errText(e) }));
+  if (fv.id !== id || !fv.pdfPal || fv.pdfPal.id !== id) return;
+  fv.pdfPal = { id, palette: r.ok ? r.palette : null, error: r.ok ? '' : (r.error || '') };
+  redraw();
 }
 async function removeDesign(d) {
   if (!confirm(`「${d.name}」 디자인을 팀 목록에서 지울까요?\n이미 이 디자인을 입힌 책은 모양이 그대로예요.`)) return;

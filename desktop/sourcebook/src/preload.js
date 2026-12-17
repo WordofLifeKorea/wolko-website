@@ -29,7 +29,7 @@ contextBridge.exposeInMainWorld('sourcebook', {
     sync: (id) => ipcRenderer.invoke('finished:sync', { id }),
     file: (id, p, { color = false } = {}) => ipcRenderer.invoke('finished:file', { id, path: p, color: !!color }),
     save: (id, p, { color = false } = {}) => ipcRenderer.invoke('finished:save', { id, path: p, color: !!color }),
-    palette: (id, p) => ipcRenderer.invoke('finished:palette', { id, path: p }),
+    palette: (id) => ipcRenderer.invoke('finished:palette', { id }),
   },
   // 원고 고치기: 완성본을 만든 원고를 칸마다 고치고, 원래 틀 그대로 다시 짠다
   manuscript: {
