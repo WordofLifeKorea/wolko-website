@@ -4,6 +4,8 @@
  * 보낼 때마다 지금 화면(책장 / 번역 책 / 두 판 / 완성본)을 묶어 함께 보낸다. 그 안의 고칠 수 있는 글에는 짧은 id 를 붙이고,
  * Claude 가 <edit id="…">고친 글</edit> 로 답하면 카드로 보여 준다. 사람이 「적용」을 눌러야 책에 들어가고(이미 있는 저장 길을 쓴다),
  * 「되돌리기」는 적용한 뒤 그 글이 다른 곳에서 또 바뀌지 않았을 때만 한다.
+ * 책을 연 화면에서는 지금 디자인도 <design-now> 로 보내고, Claude 가 <design>{…}</design> 로 새 디자인을 내면
+ * 작은 표지와 함께 카드로 보여 준다. 「적용」은 디자인 만들기와 같은 길(booklet.theme = 'd-chat-…', booklet.design)로 입힌다.
  */
 (() => {
   const WC = window.WolkoChat;
@@ -30,6 +32,17 @@
   }
   const frameText = (fr, max = 30000) => { try { return (fr.contentDocument.body.innerText || '').replace(/\n{3,}/g, '\n\n').slice(0, max); } catch { return ''; } };
 
+  /** 책의 지금 디자인을 Claude 가 읽을 글로 (디자인 값이 없으면 기본 테마 이름) */
+  function designNow(p) {
+    const bk = (p && p.booklet) || {};
+    const d = bookDesignOf(bk);
+    if (d) {
+      return JSON.stringify({ name: d.name, colors: { main: d.colors.main, accent: d.colors.accent, ink: d.colors.ink }, cover: d.cover, type: { title: d.type.title }, heading: d.heading, box: d.box, corner: d.corner });
+    }
+    const t = THEME_NAME[bk.theme] ? bk.theme : 'wave';
+    return `기본 테마 「${THEME_NAME[t]}」 (디자인 값 없음 — 새 디자인을 내면 이 테마 대신 입혀져요)`;
+  }
+
   function libScreen() {
     const list = (state.projects || []).map(p => `- ${p.bookTitle || p.title}${p.stage === 'finished' ? ' (완성본)' : ''}`).join('\n');
     return { where: '책장', note: '책을 열면 그 책의 글을 함께 볼 수 있어요.', extra: list ? `책장의 책:\n${list}` : '' };
@@ -47,6 +60,7 @@
     const extra = [bk.title && `책 제목: ${bk.title}`, bk.subtitle && `부제: ${bk.subtitle}`, p.instruction && `책 전체 지시: ${p.instruction}`].filter(Boolean).join('\n');
     return {
       where: `번역 책 · ${TAB_NAME[state.tab] || '책자'} 탭`, book: bookTitleOf(p), selected: sel >= 0 ? items[sel].id : '', items, extra,
+      design: designNow(p), designBook: p.id,
       note: '영어 원문을 번역한 책이에요. 아래 글은 문단마다 원문과 지금 한국어 번역이에요.',
     };
   }
@@ -54,7 +68,7 @@
     const p = state.current;
     const kind = edKind();
     const ed = edOf(p, kind);
-    const base = { where: whereNow(), book: bookTitleOf(p) };
+    const base = { where: whereNow(), book: bookTitleOf(p), design: designNow(p), designBook: p.id };
     if (!ed || !ed.units || !ed.units.length) return { ...base, note: `${ED_LABEL[kind]}은 아직 엮지 않았어요.` };
     const doc = $('#edPreview').contentDocument;
     const seen = new Set();
@@ -83,13 +97,15 @@
   }
   function fvScreen() {
     const book = $('#fvTitle').textContent;
-    if (!fv.ms) return { where: '완성본', book, note: fv.note || '이 책은 원고가 없어 PDF 로만 볼 수 있어요. 여기서는 고칠 수 없어요.' };
+    // 완성본 디자인은 NAS 원고 틀이 정한다 (여기서는 design 을 보내지 않아 Claude 가 디자인을 내지 않는다)
+    const FIXED = ' 완성본의 디자인은 NAS 원고 틀이 정해서 여기서는 바꿀 수 없어요.';
+    if (!fv.ms) return { where: '완성본', book, note: `${fv.note || '이 책은 원고가 없어 PDF 로만 볼 수 있어요. 여기서는 고칠 수 없어요.'}${FIXED}` };
     if (isTextMs()) {
       const u = fv.sel && fv.sel.unit;
       const items = u ? [{ id: 'u1', label: `원고 ${u.f} ${u.line}째 줄`, text: u.t, pri: -1, target: { kind: 'fvu', bookId: fv.id, key: `${u.f}:${u.s}`, base: u.t, label: `원고 ${u.f} ${u.line}째 줄` } }] : [];
       return {
         where: whereNow(), book, items, selected: u ? 'u1' : '', extra: frameText($('#fvPreview')),
-        note: `다 짠 완성본 책자예요. 고칠 수 있는 글은 미리보기에서 누른 한 토막뿐이에요${u ? '' : '(지금은 누른 글이 없어요)'}. 다른 글을 고치려면 미리보기에서 그 글을 눌러 달라고 하세요.`,
+        note: `다 짠 완성본 책자예요. 고칠 수 있는 글은 미리보기에서 누른 한 토막뿐이에요${u ? '' : '(지금은 누른 글이 없어요)'}. 다른 글을 고치려면 미리보기에서 그 글을 눌러 달라고 하세요.${FIXED}`,
       };
     }
     const items = [];
@@ -111,7 +127,7 @@
       else f.value.forEach((v, j) => [0, 1].forEach(k => add(v[k], j, k, ` ${j + 1}번 ${(f.hint || [])[k] || (k ? '뒤' : '앞')}`)));
     }));
     const list = fv.ms.lessons.map(l => `- ${l.no}과 ${l.title}${l.unit ? ` (${l.unit})` : ''}`).join('\n');
-    return { where: whereNow(), book, selected, items, extra: `과 목록:\n${list}`, note: '다 짠 완성본 책자의 원고예요. 원고 칸을 고치면 같은 디자인으로 다시 짜요. {낱말} 은 빈칸 정답 표기예요.' };
+    return { where: whereNow(), book, selected, items, extra: `과 목록:\n${list}`, note: `다 짠 완성본 책자의 원고예요. 원고 칸을 고치면 같은 디자인으로 다시 짜요. {낱말} 은 빈칸 정답 표기예요.${FIXED}` };
   }
   function screenNow() {
     const v = view();
@@ -179,10 +195,48 @@
     return { ok: false, error: '넣을 수 없는 글이에요.' };
   }
 
+  // ── 디자인 입히기 · 되돌리기 (디자인 만들기와 같은 저장 길) ─────────────
+  /** 그 책이 지금 열려 있으면 그 책 (번역 책·두 판은 state.current, 완성본은 fv.project) */
+  const openBook = (bookId) => (state.current && state.current.id === bookId && !$('#project').hidden ? state.current
+    : (!$('#finView').hidden && fv.id === bookId && fv.project ? fv.project : null));
+  async function setBookDesign(bookId, booklet) {
+    if (state.current && state.current.id === bookId) { await patch({ booklet }, bookId); return; }
+    const r = await sb.projects.patch({ id: bookId, booklet });
+    delete r.conflicts;
+    if (fv.id === bookId) fv.project = r;
+  }
+  function refreshAfterDesign(bookId) {
+    if (state.current && state.current.id === bookId && !$('#project').hidden) {
+      if (isEdTab()) scheduleEdPreview(100);
+      else if (state.tab === 'booklet') renderBooklet();
+    }
+    if (!$('#finView').hidden && fv.id === bookId && fv.ms) refreshFvPreview();
+    refreshList();
+  }
+  async function applyDesign(t, spec) {
+    const p = openBook(t.bookId);
+    if (!p) return { ok: false, error: '그 책을 연 화면에서 눌러 주세요.' };
+    const bk = p.booklet || {};
+    const prev = W.isDesignTheme(bk.theme) && bk.design ? { theme: bk.theme, design: bk.design } : { theme: THEME_NAME[bk.theme] ? bk.theme : 'wave' };
+    const d = W.normalizeDesign({ ...spec, id: `chat-${Date.now().toString(36)}` });
+    const key = W.themeKey(d.id);
+    await setBookDesign(t.bookId, { theme: key, design: d });
+    refreshAfterDesign(t.bookId);
+    return { ok: true, key, prev, name: d.name };
+  }
+  async function undoDesign(t, c) {
+    const p = openBook(t.bookId);
+    if (!p) return { ok: false, error: '그 책을 연 화면에서 눌러 주세요.' };
+    if (!p.booklet || p.booklet.theme !== c.key) return { ok: false, error: '입힌 뒤 디자인이 또 바뀌어서 되돌리지 않았어요.' };
+    await setBookDesign(t.bookId, c.prev.design ? { theme: c.prev.theme, design: c.prev.design } : { theme: c.prev.theme });
+    refreshAfterDesign(t.bookId);
+    return { ok: true };
+  }
+
   // ── 그리기 ─────────────────────────────────────────
   const EMPTY = `<div class="chat-empty"><p><b>Claude와 바로 이야기해요.</b> 지금 보고 있는 책·과를 Claude가 함께 봐요.</p>
-    <p class="muted small">예: 「이 과 토의 질문을 중고등부 눈높이로 바꿔 줘」, 「3과 핵심 구절 설명을 더 짧게」, 「이 문단 번역이 자연스러운지 봐 줘」</p>
-    <p class="muted small">글을 고쳐 달라고 하면 고친 안을 카드로 보여 줘요. 「적용」을 눌러야 책에 들어가고, 「되돌리기」로 되돌릴 수 있어요.</p></div>`;
+    <p class="muted small">예: 「이 과 토의 질문을 중고등부 눈높이로 바꿔 줘」, 「3과 핵심 구절 설명을 더 짧게」, 「표지를 더 밝고 따뜻한 색으로」</p>
+    <p class="muted small">글이나 책 디자인을 바꿔 달라고 하면 고친 안을 카드로 보여 줘요. 「적용」을 눌러야 책에 들어가고, 「되돌리기」로 되돌릴 수 있어요.</p></div>`;
   function cardHtml(m, mi, seg, k) {
     const t = m.targets && m.targets[seg.id];
     const c = (m.cards && m.cards[k]) || {};
@@ -204,10 +258,32 @@
       <div class="ce-text"${editable ? ' contenteditable="plaintext-only" spellcheck="false"' : ''}>${esc(text)}</div>
       <div class="ce-acts">${acts}</div></div>`;
   }
+  /** 새 디자인 카드: 작은 표지·이름·설명·색, 「적용」「되돌리기」 */
+  function designCardHtml(m, mi, seg, k) {
+    const c = (m.dcards && m.dcards[k]) || {};
+    const t = m.designTarget;
+    const wrap = (inner, cls = '') => `<div class="chat-edit chat-design${cls}" data-m="${mi}" data-k="${k}">${inner}</div>`;
+    if (!seg.done) return wrap(`<div class="ce-label">새 디자인</div><div class="ce-acts"><span class="ce-msg small${m.pending ? ' muted' : ''}">${m.pending ? '디자인을 짜는 중…' : '답이 끊겨 디자인이 덜 왔어요. 다시 물어봐 주세요.'}</span></div>`);
+    const d = seg.spec && W ? W.normalizeDesign(seg.spec) : null;
+    if (!d) return wrap('<div class="ce-label">새 디자인</div><div class="ce-acts"><span class="ce-msg small">디자인 값을 읽지 못했어요. 다시 물어봐 주세요.</span></div>');
+    const p = t && openBook(t.bookId);
+    const title = p ? bookTitleOf(p) : (t && t.title) || d.name;
+    const sw = ['main', 'accent', 'ink'].map(n => `<i style="background:${d.colors[n]}" title="${n === 'main' ? '주색' : n === 'accent' ? '강조색' : '글자색'} ${d.colors[n]}"></i>`).join('');
+    let acts = '';
+    if (m.pending) acts = '<span class="ce-msg muted small">답이 끝나면 입힐 수 있어요</span>';
+    else if (!t) acts = '<span class="ce-msg small">책을 연 화면에서 물어본 디자인만 입힐 수 있어요.</span>';
+    else if (c.state === 'applied') acts = `<span class="ce-msg ok small">입혔어요</span><button type="button" class="btn sm ghost cd-undo"${c.busy ? ' disabled' : ''}>되돌리기</button>`;
+    else acts = `${c.error ? `<span class="ce-msg err small">${esc(c.error)}</span>` : c.state === 'undone' ? '<span class="ce-msg muted small">되돌렸어요</span>' : ''}<button type="button" class="btn sm primary cd-apply"${c.busy ? ' disabled' : ''}>${c.busy ? '입히는 중…' : '적용'}</button>`;
+    return wrap(`<div class="cd-row">${miniCoverHtml(d, { title })}<div class="cd-info"><div class="ce-label">새 디자인 · ${esc(d.name)}</div>
+      <div class="muted small">${esc(W.describe(d))}</div>${d.mood ? `<div class="small">${esc(d.mood)}</div>` : ''}<div class="cd-sw">${sw}</div></div></div>
+      <div class="ce-acts">${acts}</div>`, c.state === 'applied' ? ' done' : '');
+  }
   function msgHtml(m, mi) {
     if (m.role === 'user') return `<div class="chat-msg user" data-m="${mi}"><div class="bubble">${WC.inline(esc(m.content))}</div>${m.where ? `<div class="where muted small">${esc(m.where)}</div>` : ''}</div>`;
     let k = -1;
-    const body = WC.parseReply(m.content).map(seg => (seg.type === 'edit' ? cardHtml(m, mi, seg, ++k) : `<div class="txt">${WC.inline(esc(seg.text.trim()))}</div>`)).join('');
+    let dk = -1;
+    const body = WC.parseReply(m.content).map(seg => (seg.type === 'edit' ? cardHtml(m, mi, seg, ++k)
+      : seg.type === 'design' ? designCardHtml(m, mi, seg, ++dk) : `<div class="txt">${WC.inline(esc(seg.text.trim()))}</div>`)).join('');
     const wait = m.pending && !m.content ? `<div class="chat-wait muted small">${m.thinking ? 'Claude가 생각하는 중…' : 'Claude에게 보내는 중…'}</div>` : '';
     const tail = m.error ? `<div class="chat-err small">${esc(m.error)}${m.retry ? ' <button type="button" class="btn sm ghost chat-retry">다시 보내기</button>' : ''}</div>` : m.note ? `<div class="muted small">${esc(m.note)}</div>` : '';
     return `<div class="chat-msg bot" data-m="${mi}">${body}${wait}${tail}</div>`;
@@ -265,7 +341,7 @@
     if (!m || !m.pending) return;
     if (ev.type === 'text') m.content += ev.text;
     else if (ev.type === 'thinking') m.thinking = true;
-    else if (ev.type === 'reset') { m.content = ''; m.cards = {}; }
+    else if (ev.type === 'reset') { m.content = ''; m.cards = {}; m.dcards = {}; }
     else return;
     if (!chat.raf) chat.raf = requestAnimationFrame(() => { chat.raf = 0; renderMsg(chat.messages.length - 1); });
   });
@@ -279,7 +355,9 @@
     for (const it of scr.items || []) if (built.ids.includes(it.id)) targets[it.id] = it.target;
     const history = WC.clipHistory([...chat.messages.map(x => ({ role: x.role, content: x.content })), { role: 'user', content: text }]);
     chat.messages.push({ role: 'user', content: text, where: scr.where || whereNow() });
-    const m = { role: 'assistant', content: '', targets, cards: {}, pending: true };
+    // 책을 연 화면에서 보냈으면 그 책에 디자인을 입힐 수 있다
+    const designTarget = scr.design && scr.designBook ? { bookId: scr.designBook, title: scr.book || '' } : null;
+    const m = { role: 'assistant', content: '', targets, cards: {}, dcards: {}, designTarget, pending: true };
     chat.messages.push(m);
     const reqId = `q${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     chat.reqId = reqId; chat.busy = true;
@@ -334,6 +412,8 @@
       send(q.content);
       return;
     }
+    const dbox = e.target.closest('.chat-design');
+    if (dbox) { await designClick(e, dbox); return; }
     const box = e.target.closest('.chat-edit');
     if (!box) return;
     const mi = Number(box.dataset.m);
@@ -370,6 +450,37 @@
       renderMsg(mi);
     }
   });
+
+  async function designClick(e, box) {
+    const mi = Number(box.dataset.m);
+    const k = Number(box.dataset.k);
+    const m = chat.messages[mi];
+    if (!m || m.pending) return;
+    const seg = WC.parseReply(m.content).filter(s => s.type === 'design')[k];
+    const t = m.designTarget;
+    if (!seg || !seg.done || !seg.spec || !t) return;
+    m.dcards = m.dcards || {};
+    const c = m.dcards[k] = m.dcards[k] || {};
+    if (c.busy) return;
+    if (e.target.closest('.cd-apply') && c.state !== 'applied') {
+      c.busy = true; c.error = ''; renderMsg(mi);
+      const r = await applyDesign(t, seg.spec).catch(err => ({ ok: false, error: errText(err) }));
+      c.busy = false;
+      if (r.ok) {
+        Object.assign(c, { state: 'applied', key: r.key, prev: r.prev });
+        toast(`「${r.name}」 디자인을 입혔어요. 책자 PDF와 두 판 책에도 이 디자인이 들어가요.`, 5000);
+      } else c.error = r.error;
+      renderMsg(mi);
+      return;
+    }
+    if (e.target.closest('.cd-undo') && c.state === 'applied') {
+      c.busy = true; renderMsg(mi);
+      const r = await undoDesign(t, c).catch(err => ({ ok: false, error: errText(err) }));
+      c.busy = false;
+      if (r.ok) { c.state = 'undone'; c.error = ''; } else toast(r.error, 7000);
+      renderMsg(mi);
+    }
+  }
 
   let saved = '0';
   try { saved = localStorage.getItem('sb.chat') || '0'; } catch { /* */ }

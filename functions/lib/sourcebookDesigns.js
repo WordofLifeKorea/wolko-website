@@ -106,7 +106,8 @@ export function bookDesignSummary(booklet) {
 // ── Claude 에게 보내는 지침·스키마 ─────────────────────────
 const hexField = (what) => ({ type: 'string', description: `${what}. "#rrggbb" 꼴 16진 색` });
 const enumField = (list, description) => ({ type: 'string', enum: list, description });
-const DESIGN_SCHEMA_ONE = {
+/** 디자인 하나의 값 꼴 (대화창도 이 설명으로 고를 수 있는 낱말을 알려 준다 — sourcebookChat.js) */
+export const DESIGN_SCHEMA_ONE = {
   type: 'object',
   additionalProperties: false,
   required: ['name', 'mood', 'colors', 'cover', 'type', 'heading', 'box', 'corner'],

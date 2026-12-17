@@ -4,7 +4,8 @@
  * 키는 서버 비밀값 ANTHROPIC_API_KEY 에서만 읽는다(앱·코드에 없음). 모델은 SOURCEBOOK_CHAT_MODEL(기본 claude-sonnet-5-5),
  * 생각 깊이는 SOURCEBOOK_CHAT_EFFORT(기본 medium). 번역에 쓰는 SOURCEBOOK_MODEL(opus)과는 따로 정한다.
  *
- * 글을 고쳐 달라고 하면 Claude 는 <edit id="…">고친 글 전체</edit> 로 답한다. 앱이 그 안을 카드로 보여 주고,
+ * 글을 고쳐 달라고 하면 Claude 는 <edit id="…">고친 글 전체</edit> 로, 책 디자인을 바꿔 달라고 하면 <design>{디자인 값 JSON}</design> 으로
+ * 답한다(디자인 만들기와 같은 값 꼴 — sourcebookDesigns.js). 앱이 그 안을 카드로 보여 주고,
  * 사람이 「적용」을 눌러야 책에 들어간다(되돌리기도 앱에서). 서버는 책을 바꾸지 않는다.
  *
  * 앱에 보내는 답(application/x-ndjson, 한 줄에 하나):
@@ -17,6 +18,7 @@
  * 횟수: 한 사람이 한 시간에 CHAT_PER_HOUR 번 (D1 sourcebook_chat_runs, 처음 쓸 때 표를 만든다 — camp-team/db/0047).
  */
 import { postClaude } from './sourcebookClaude.js';
+import { DESIGN_SCHEMA_ONE, PAPER } from './sourcebookDesigns.js';
 
 export const CHAT_PER_HOUR = 60;
 export const MAX_MESSAGES = 60;
@@ -24,6 +26,19 @@ export const MAX_MESSAGE_CHARS = 20000;
 export const MAX_HISTORY_CHARS = 60000;
 export const MAX_CONTEXT_CHARS = 80000;
 export const DEFAULT_CHAT_MODEL = 'claude-sonnet-5-5';
+
+/** 디자인 값 설명 (디자인 만들기 스키마의 설명을 그대로 써서 두 곳이 어긋나지 않게) */
+function designGuide() {
+  const P = DESIGN_SCHEMA_ONE.properties;
+  const line = (name, f) => `  - ${name}: ${f.enum ? `${f.enum.join(' | ')} — ` : ''}${f.description}`;
+  return [
+    line('name', P.name),
+    line('colors.main', P.colors.properties.main), line('colors.accent', P.colors.properties.accent), line('colors.ink', P.colors.properties.ink),
+    line('cover.layout', P.cover.properties.layout), line('cover.motif', P.cover.properties.motif), line('cover.align', P.cover.properties.align),
+    line('type.title', P.type.properties.title),
+    line('heading', P.heading), line('box', P.box), line('corner', P.corner),
+  ].join('\n');
+}
 
 export const CHAT_STYLE = `당신은 WOLKO Publisher 라는 데스크톱 프로그램 안에서 일하는 Claude 입니다. 월코(Word of Life Korea, 워드오브라이프 코리아)의 미디어·소스 팀이 영어 사역 모듈을 한국어 책자(교회 공과판, 코어 트레이닝판, A5 책자)로 번역하고 편집할 때 오른쪽 대화창에서 돕습니다.
 
@@ -43,7 +58,17 @@ export const CHAT_STYLE = `당신은 WOLKO Publisher 라는 데스크톱 프로�
 - 한 답에 edit 는 열 개까지만, 한 id 에 하나만 씁니다. id 는 이번에 보낸 <screen> 에 있는 것만 씁니다. 앞선 대화에 나온 id 라도 지금 <screen> 에 없으면 쓰지 않습니다(화면이 바뀌면 id 가 다른 글을 가리킬 수 있어요). edit 밖에 무엇을 왜 바꿨는지 한두 문장으로 씁니다.
 - 고친 안은 사용자가 「적용」을 눌러야 책에 들어갑니다. 이미 바꿨다고 말하지 않습니다.
 - 원문의 뜻과 신학적 내용을 바꾸지 않습니다. 성경 인용은 개역개정을 기준으로 하고, 본문이 확실하지 않으면 지어내지 말고 확인이 필요하다고 말합니다.
-- 월코 문체 규칙: 인도자·교사에게 주는 안내는 간결한 "~다"체, 청중·학생이 읽는 본문과 질문은 따뜻한 "~요"체. 한국 교회에서 통용되는 용어(하나님, 예수님, 성령님, 복음, 간증, 제자훈련 등)를 씁니다.`;
+- 월코 문체 규칙: 인도자·교사에게 주는 안내는 간결한 "~다"체, 청중·학생이 읽는 본문과 질문은 따뜻한 "~요"체. 한국 교회에서 통용되는 용어(하나님, 예수님, 성령님, 복음, 간증, 제자훈련 등)를 씁니다.
+
+책 디자인 바꾸기
+- <screen> 에 <design-now> 가 있으면 그 책의 디자인(표지·색·장 머리·상자)을 바꿀 수 있습니다. 그 디자인이 A5 책자·코어 트레이닝판·교회 공과판에 함께 쓰입니다. <design-now> 가 없는 화면에서는 디자인을 내지 않고, <screen> 의 안내대로 디자인을 바꿀 수 있는 화면(책을 연 화면)을 열어 달라고 말합니다.
+- 사용자가 디자인을 바꿔 달라고 하면(예: "표지를 더 밝게", "따뜻한 색으로", "장 머리를 차분하게") 아래 꼴로 새 디자인 전체를 냅니다. 바꾸라고 하지 않은 값은 <design-now> 의 값을 그대로 둡니다.
+  <design>{"name":"…","colors":{"main":"#rrggbb","accent":"#rrggbb","ink":"#rrggbb"},"cover":{"layout":"…","motif":"…","align":"…"},"type":{"title":"…"},"heading":"…","box":"…","corner":"…"}</design>
+- design 안에는 JSON 하나만 씁니다(설명·코드 울타리 없이). 값은 아래 낱말과 색만 씁니다. 그 밖의 CSS·글꼴·크기는 바꿀 수 없으니, 그런 부탁에는 할 수 있는 가장 가까운 값을 고르고 무엇은 못 바꾸는지 말합니다.
+${designGuide()}
+- 이미 정해져 있어 바꿀 수 없는 것: 쪽 바탕은 크림 ${PAPER}, 본문 글꼴은 Pretendard, 판형과 여백, 상자는 카드 같은 테두리 없이 옅은 면이나 위아래 선.
+- 색은 인쇄용이고 크림 바탕 위에 찍힙니다. 주색은 흰 글자가 읽히게 짙게, 본문 글자색은 검정에 가깝게, 형광·네온은 피합니다. 프로그램이 읽기 어려운 색은 조금 짙게 고칩니다.
+- 한 답에 design 은 셋까지(고를 거리를 달라고 할 때만 여럿), 보통은 하나만 냅니다. design 밖에 무엇을 왜 바꿨는지 한두 문장으로 씁니다. 디자인도 사용자가 「적용」을 눌러야 책에 입혀집니다.`;
 
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 
