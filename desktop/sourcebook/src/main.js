@@ -517,12 +517,14 @@ async function saveUnit(id, folder, info, unit, value) {
   const mine = now.find(x => x.f === u.f && x.s === u.s);
   // 고른 뒤 먼저 이 토막만 저장했다면 지금 글은 이미 바뀌었다 — 고를 때의 글(same)과 같은 곳들을
   const want = unit.all ? (typeof unit.same === 'string' ? unit.same : mine && mine.t) : null;
-  const targets = want != null ? info.units.filter((x, i) => x === u || now[i].t === want) : [u];
+  // 쓰다 멈춘 사이 저장돼 같은 곳들이 이미 중간 글(mine.t)로 바뀌었을 수도 있다 — 그것도 함께
+  const targets = want != null ? info.units.filter((x, i) => x === u || now[i].t === want || (mine && now[i].t === mine.t)) : [u];
   const tset = new Set(targets.map(x => info.units.indexOf(x)));
   // 지금 원고 자리로 맞춰 다시 적는다 (원고가 바뀌어 자리를 못 찾은 것은 그대로 둔다 — 원고가 돌아오면 다시 얹힌다)
   const merge = (list) => {
     const { at, missed } = M.resolveEdits(info.units, list || []);
-    const out = [...missed];
+    // 원고가 바뀌어 자리를 못 찾던 글은 그 원래 글을 지금 다시 고치면 버린다 (알림이 계속 남지 않게)
+    const out = missed.filter(e => !targets.some(x => x.f === e.f && x.t === e.o));
     for (const [i, e] of [...at.entries()].sort((a, b) => a[0] - b[0])) {
       if (tset.has(i)) continue;
       const x = info.units[i];
@@ -535,14 +537,14 @@ async function saveUnit(id, folder, info, unit, value) {
   try { await pybuild.buildAll(info.srcDir, { edits }); } catch (e) {
     return { ok: false, error: `이 글을 바꾸면 원고 틀이 짜지 못해요. 틀이 이름표로 쓰는 글(성경 책 이름 같은 것)일 수 있어요. (${e.message.replace(/^원고 틀을 돌리지 못했어요: /, '')})` };
   }
-  await shelf.update(id, (p) => {
+  const saved = await shelf.update(id, (p) => {
     const now = new Date().toISOString();
     const list = merge(p.manuscript && p.manuscript.edits);
     const first = !msEdited(p);
     p.manuscript = { folder, kind: 'text', edits: list, editedAt: now };
     if (first && list.length) p.log.push({ at: now, text: `원고를 앱에서 고치기 시작함 (NAS ${folder}/source)` });
   });
-  return { ok: true, text: t, count: targets.length };
+  return { ok: true, text: t, count: targets.length, missed: saved ? textMissed(saved, info) : 0 };
 }
 ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value }) => {
   needLogin();

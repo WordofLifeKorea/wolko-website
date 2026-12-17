@@ -550,7 +550,8 @@ async function fvSaveUnit(key) {
   } else if (!r.ok) toast(`원고 ${d.f}: ${r.error}`, 8000);
   if (r.ok) {
     const u = fv.sel && fv.sel.unit;
-    if (u && u.f === d.f && u.s === d.s) { if (!u.edited) u.orig = u.orig || u.t; u.t = r.text; u.edited = true; }
+    if (u && u.f === d.f && u.s === d.s) { if (!u.edited) u.orig = u.orig || u.t; u.t = r.text; u.edited = true; if (d.all) u.base = r.text; }
+    if (fv.ms && Number.isInteger(r.missed)) fv.ms.missed = r.missed;
     if (r.count > 1) fvStatus(`원고의 같은 글 ${r.count}곳을 함께 바꿨어요. 다시 짜는 중이에요…`);
     if (fv.project) fv.project.manuscript = { ...(fv.project.manuscript || {}), edits: [{ f: d.f, s: d.s }] };
     $('#fvReset').hidden = false;
