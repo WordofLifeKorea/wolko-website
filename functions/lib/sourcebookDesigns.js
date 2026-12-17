@@ -2,6 +2,7 @@
  * WOLKO Publisher(예전 월코 소스북) 「디자인 만들기」 — Claude 가 책 디자인 시안 3개를 만들고, 팀 디자인으로 모아 둔다.
  *
  * 디자인 하나 = 색 네 가지(#rrggbb) + 정해진 낱말 고르기. 임의 CSS·스크립트는 받지 않는다.
+ * 새 책 작업 지시문(sourcebookBrief.js)을 따라 바탕은 크림 #F8F4EC 고정, 본문은 Pretendard 하나, 카드 같은 테두리 상자는 쓰지 않는다.
  * 거르는 규칙은 데스크톱 프로그램 desktop/sourcebook/src/lib/designs.js 와 같다 (tests/sourcebook-designs.test.mjs 가 둘이 같은지 본다).
  * 프로그램은 책에 입히기 전에 한 번 더 거른다.
  *
@@ -10,20 +11,23 @@
  * 표는 처음 쓸 때 만든다(camp-team/db/0046_sourcebook_designs.sql 과 같은 문장).
  */
 import { displayName } from './sourcebookBooks.js';
+import { NEW_BOOK_BRIEF } from './sourcebookBrief.js';
 
 export const CHOICES = {
   layout: ['solid', 'light', 'split', 'frame', 'band'],
   motif: ['circles', 'arc', 'stripes', 'grid', 'cross', 'waves', 'lines', 'blocks', 'none'],
   align: ['top', 'center', 'bottom'],
   title: ['serif', 'sans', 'sans-light'],
-  body: ['serif', 'sans'],
+  body: ['sans'],
   heading: ['band', 'rule', 'number', 'tab'],
-  box: ['fill', 'outline', 'rule'],
+  box: ['fill', 'rule'],
   corner: ['round', 'square'],
 };
+/** 새 책 바탕(쪽 바탕·밝은 표지) — 작업 지시문의 오프화이트 크림. 디자인마다 바꾸지 않는다 */
+export const PAPER = '#f8f4ec';
 export const DEFAULT = {
   name: '새 디자인', mood: '',
-  colors: { main: '#1e5aa8', accent: '#f5b83d', paper: '#eef4fb', ink: '#1b2633' },
+  colors: { main: '#1e5aa8', accent: '#f5b83d', paper: PAPER, ink: '#1b2633' },
   cover: { layout: 'solid', motif: 'circles', align: 'center' },
   type: { title: 'sans', body: 'sans' },
   heading: 'band', box: 'fill', corner: 'round',
@@ -57,7 +61,7 @@ function push(color, toward, ok) {
 export function fixColors(colors) {
   const c = { ...DEFAULT.colors };
   for (const k of Object.keys(c)) { const h = hex(colors?.[k]); if (h) c[k] = h; }
-  c.paper = push(c.paper, '#ffffff', (x) => lum(x) >= 0.78);
+  c.paper = PAPER;
   c.main = push(c.main, '#000000', (x) => contrast(x, '#ffffff') >= 4.6 && contrast(x, c.paper) >= 4.2);
   c.ink = push(c.ink, '#000000', (x) => contrast(x, '#ffffff') >= 11 && contrast(x, c.paper) >= 9);
   return c;
@@ -79,9 +83,10 @@ export function normalizeDesign(input) {
       motif: pick(cover.motif, CHOICES.motif, DEFAULT.cover.motif),
       align: pick(cover.align, CHOICES.align, DEFAULT.cover.align),
     },
-    type: { title: pick(type.title, CHOICES.title, DEFAULT.type.title), body: pick(type.body, CHOICES.body, DEFAULT.type.body) },
+    type: { title: pick(type.title, CHOICES.title, DEFAULT.type.title), body: DEFAULT.type.body },
     heading: pick(input.heading, CHOICES.heading, DEFAULT.heading),
-    box: pick(input.box, CHOICES.box, DEFAULT.box),
+    // 예전 테두리 상자(outline)는 카드처럼 보여 위아래 선(rule)으로 바꾼다
+    box: input.box === 'outline' ? 'rule' : pick(input.box, CHOICES.box, DEFAULT.box),
     corner: pick(input.corner, CHOICES.corner, DEFAULT.corner),
   };
   if (typeof input.id === 'string' && ID_RE.test(input.id)) out.id = input.id;
@@ -109,32 +114,30 @@ const DESIGN_SCHEMA_ONE = {
     name: { type: 'string', description: '디자인 이름. 한국어 2~8자 (예: 늦가을 편지, 새벽 들판)' },
     mood: { type: 'string', description: '이 디자인이 어떤 느낌이고 왜 이 책에 맞는지 한국어 한 문장 (40자 안팎)' },
     colors: {
-      type: 'object', additionalProperties: false, required: ['main', 'accent', 'paper', 'ink'],
+      type: 'object', additionalProperties: false, required: ['main', 'accent', 'ink'],
       properties: {
-        main: hexField('주색: 색 표지 바탕, 장 머리 띠, 소제목. 흰 글자가 또렷이 읽히는 짙은 색'),
-        accent: hexField('강조색: 표지 무늬, 번호, 빈칸 정답 칠. 주색과 어울리면서 눈에 띄는 색'),
-        paper: hexField('바탕색: 성경 인용·상자·밝은 표지 바탕. 아주 연한 색'),
+        main: hexField('주색: 색 표지 바탕, 장 머리 띠, 소제목. 흰 글자와 크림 바탕(#F8F4EC) 위 글자로 또렷이 읽히는 짙은 색'),
+        accent: hexField('강조색: 표지 무늬, 번호, 빈칸 정답 칠. 주색·크림 바탕과 어울리면서 눈에 띄는 색'),
         ink: hexField('본문 글자색: 검정에 가까운 짙은 색 (주색 기운을 조금 섞어도 좋음)'),
       },
     },
     cover: {
       type: 'object', additionalProperties: false, required: ['layout', 'motif', 'align'],
       properties: {
-        layout: enumField(CHOICES.layout, 'solid=주색 꽉 찬 표지, light=바탕색 밝은 표지에 주색 글자, split=위 60% 주색·아래 바탕색으로 나눔(제목은 위칸 아래쪽), frame=바탕색 표지에 안쪽 테두리선, band=바탕색 표지에 제목만 주색 가로 띠'),
+        layout: enumField(CHOICES.layout, 'solid=주색 꽉 찬 표지, light=크림 밝은 표지에 주색 글자, split=위 60% 주색·아래 크림으로 나눔(제목은 위칸 아래쪽), frame=크림 표지에 안쪽 테두리선, band=크림 표지에 제목만 주색 가로 띠'),
         motif: enumField(CHOICES.motif, '표지 무늬(강조색, 제목 반대쪽 칸에만): circles=크기 다른 원 셋, arc=모서리에서 들어오는 큰 고리 두 겹, stripes=빗금, grid=가는 모눈과 작은 사각형, cross=십자가, waves=퍼져 나가는 둥근 물결선, lines=가로줄, blocks=겹친 사각형, none=무늬 없음'),
         align: enumField(CHOICES.align, '표지 제목 자리: top=위, center=가운데, bottom=아래 (split 은 자리가 정해져 있어 무시)'),
       },
     },
     type: {
-      type: 'object', additionalProperties: false, required: ['title', 'body'],
+      type: 'object', additionalProperties: false, required: ['title'],
       properties: {
-        title: enumField(CHOICES.title, '제목 글꼴: serif=본명조 굵게(차분·문학적), sans=본고딕 굵게(힘 있고 현대적), sans-light=본고딕 가늘고 크게(맑고 세련됨)'),
-        body: enumField(CHOICES.body, '본문 글꼴: serif=본명조(읽는 책), sans=본고딕(공과·워크북)'),
+        title: enumField(CHOICES.title, '제목 글꼴 (본문은 Pretendard 로 정해져 있음): serif=본명조 굵게(차분·문학적), sans=본고딕 굵게(힘 있고 현대적), sans-light=본고딕 가늘고 크게(맑고 세련됨)'),
       },
     },
     heading: enumField(CHOICES.heading, '세션·과·장 머리: band=주색 띠 상자에 흰 글자, rule=위에 굵은 주색 선, number=크고 가는 번호와 밑줄, tab=주색 작은 이름표 번호와 강조색 밑줄'),
-    box: enumField(CHOICES.box, '성경 인용·암송·활동 상자: fill=바탕색 채움, outline=가는 테두리, rule=위아래 선만'),
-    corner: enumField(CHOICES.corner, '모서리: round=살짝 둥글게, square=각지게'),
+    box: enumField(CHOICES.box, '성경 인용·암송·활동 상자 (카드처럼 보이는 테두리 상자는 없음): fill=크림에 주색을 아주 조금 섞은 옅은 면, rule=위아래 주색 선만'),
+    corner: enumField(CHOICES.corner, '작은 것(이름표 번호·정답 칠·작은 카드)의 모서리: round=살짝 둥글게, square=각지게. 상자·장 머리 띠는 늘 각지게'),
   },
 };
 /** 시안은 꼭 셋 (배열 길이 제한 대신 a·b·c 세 칸) */
@@ -145,34 +148,39 @@ export const DESIGN_SCHEMA = {
   properties: { a: DESIGN_SCHEMA_ONE, b: DESIGN_SCHEMA_ONE, c: DESIGN_SCHEMA_ONE },
 };
 
-export const DESIGN_STYLE = `당신은 한국 교회 사역 책자를 만드는 북디자이너입니다. 워드오브라이프 코리아(월코)가 영어 사역 자료를 한국어로 옮겨 펴내는 책자의 디자인 시안을 만듭니다.
+export const DESIGN_STYLE = `${NEW_BOOK_BRIEF}
+
+[이번 일: 디자인 시안]
+위 작업 지시문을 따르는 책의 디자인 시안을 만듭니다. 이번 일은 그중 색과 모양 고르기만 맡습니다. 그림 만들기·보고는 사람이 따로 하니 신경 쓰지 마세요.
 
 책자는 두 판으로 나옵니다.
 - 코어 트레이닝판: 교회학교 교사 훈련용. 강사용 지침서 + 참가자 노트 (4×6배판).
-- 교회 공과판: 교사가 아이들과 쓰는 공과. 교사용 + 학생용(빈칸 채우기·쓰는 칸) + 친구 초대 카드.
+- 교회 공과판: 교사가 아이들과 쓰는 공과. 교사용 + 학생용(쓰는 칸) + 친구 초대 카드 (4×6배판).
 같은 책을 A5 읽기용 책자로도 찍습니다. 지침서·교사용은 색 표지, 노트·학생용은 같은 디자인의 밝은 변형으로 찍힙니다.
 
-디자인은 정해진 낱말과 색 네 가지로만 정합니다. 프로그램이 이 값으로 표지·장 머리·상자·글꼴을 그립니다.
-월코가 기준으로 삼는 책자: 미싱피스(Missing Piece) 소책자, 리소스 팀의 12과 공과책(파랑·노랑, 굵은 고딕, 색 띠 과 머리), 교사교육자료(청록·노랑·크림). 깔끔하고 인쇄가 잘 되는 단정한 책이 기준입니다. 그 품질을 지키되 책마다 개성이 달라야 합니다.
+디자인은 정해진 낱말과 색 세 가지(주색·강조색·본문 글자색)로만 정합니다. 프로그램이 이 값으로 표지·장 머리·상자·제목 글꼴을 그립니다.
+이미 정해져 있어 고르지 않는 것: 쪽 바탕은 크림 #F8F4EC, 본문 글꼴은 Pretendard, 판형과 재단 여백, 상자는 카드처럼 보이는 테두리 없이 옅은 면이나 위아래 선.
+월코가 기준으로 삼는 책자: 미싱피스(Missing Piece) 소책자, 리소스 팀의 12과 공과책(파랑·노랑, 굵은 고딕, 색 띠 과 머리), 교사교육자료(청록·노랑·크림). 현대적이고 정갈하며 읽기 쉬운 책이 기준입니다. 그 품질을 지키되 책마다 개성이 달라야 합니다.
 
 원칙
 - 시안 셋은 서로 분명히 달라야 합니다. 색 계열, 표지 짜임(layout), 무늬(motif), 제목 글꼴, 장 머리 모양이 겹치지 않게 고르세요. 하나는 차분하게, 하나는 힘 있게, 하나는 뜻밖이지만 책에 어울리게.
 - 이미 팀이 만든 디자인 목록이 주어지면, 그것들과도 색과 짜임이 겹치지 않게 하세요.
 - 책 제목·내용·읽는 사람(교사, 청소년, 초등학생)에 맞추세요. 주제가 주는 이미지(예: 추수=들판·볏빛, 빛=새벽, 친구=따뜻함)를 색과 무늬로 살리되 유치하지 않게.
+- 화려한 장식보다 읽기 쉬움이 먼저입니다. 무늬는 표지에만 들어가니, 본문 쪽은 장 머리와 상자 모양으로 차분하게 정돈하세요.
 - 원하는 느낌이 주어지면 셋 모두 그 느낌 안에서 서로 다르게 만드세요.
-- 색은 인쇄용입니다. 형광·네온·채도가 너무 높은 색은 피하세요. 주색은 흰 글자가 읽히게 짙게, 바탕색은 아주 연하게, 본문 글자색은 검정에 가깝게.
-- 강조색은 주색 위에서도 바탕색 위에서도 눈에 띄되 주색과 어울려야 합니다.
-- 이름은 한국어로 짧고 시적으로, 설명은 한 문장으로.
+- 색은 인쇄용이고 크림 바탕 위에 찍힙니다. 형광·네온·채도가 너무 높은 색은 피하세요. 주색은 흰 글자가 읽히게 짙게, 본문 글자색은 검정에 가깝게.
+- 강조색은 주색 위에서도 크림 바탕 위에서도 눈에 띄되 주색과 어울려야 합니다.
+- 시리즈 이름은 정해지지 않았으니 디자인 이름에도 넣지 마세요. 이름은 한국어로 짧고 시적으로, 설명은 한 문장으로.
 JSON 으로만 답하세요.`;
 
 /**
  * 사용자 메시지 — 책 정보, 원하는 느낌, 이미 있는 디자인(겹치지 않게)
- * @param {{ title, subtitle?, series?, outline?: string[], sample?: string, hint?: string, avoid?: {name, colors, cover, type, heading}[] }} p
+ * 시리즈 이름은 작업 지시문에 따라 넣지 않는다 (앱이 보내도 쓰지 않음).
+ * @param {{ title, subtitle?, outline?: string[], sample?: string, hint?: string, avoid?: {name, colors, cover, type, heading}[] }} p
  */
-export function buildDesignMessage({ title, subtitle = '', series = '', outline = [], sample = '', hint = '', avoid = [] }) {
+export function buildDesignMessage({ title, subtitle = '', outline = [], sample = '', hint = '', avoid = [] }) {
   const lines = [`책 제목: ${title}`];
   if (subtitle) lines.push(`부제: ${subtitle}`);
-  if (series) lines.push(`시리즈: ${series}`);
   if (outline.length) lines.push(`차례(일부):\n${outline.map((t, i) => `${i + 1}. ${t}`).join('\n')}`);
   if (sample) lines.push(`본문 맛보기:\n${sample}`);
   lines.push(hint ? `원하는 느낌: ${hint}` : '원하는 느낌: 따로 없음 (책 내용을 보고 정하세요)');

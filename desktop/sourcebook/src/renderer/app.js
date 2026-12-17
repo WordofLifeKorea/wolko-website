@@ -1999,7 +1999,8 @@ function renderEdition({ preview = true } = {}) {
   if (preview) refreshEdPreview();
 }
 
-const ED_SCREEN_CSS = `<style>@media screen{html{background:#e9e4d9}body{width:188mm;margin:16px auto;background:#fff;padding:16mm 17mm 18mm;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+// 화면 미리보기 쪽 바탕은 인쇄와 같은 크림(edition.css 의 @page), 초대 카드 A4 는 흰색
+const ED_SCREEN_CSS = `<style>@media screen{html{background:#e9e4d9}body{width:188mm;margin:16px auto;background:#f8f4ec;padding:16mm 17mm 18mm;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .cover{margin:-16mm -17mm 16mm;height:257mm}.front{min-height:0;border-bottom:1px dashed #c9c1b2;padding-bottom:10mm;margin-bottom:10mm}.toc{min-height:0}
 .unit{border-top:1px dashed #c9c1b2;padding-top:10mm;margin-top:10mm}.unit:first-of-type{border-top:0}
 body.book-cards{width:210mm;padding:0;background:none;box-shadow:none}.sheet{background:#fff;margin-bottom:10mm;box-shadow:0 1px 4px rgba(0,0,0,.12)}}

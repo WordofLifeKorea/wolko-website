@@ -6,8 +6,9 @@ import { fakeD1 } from './helpers/campteam-fakes.mjs';
 import { createHubSessionToken } from '../functions/lib/hubAccounts.js';
 import { onRequestGet as listGet, onRequestPost as makePost } from '../functions/api/sourcebook/designs/index.js';
 import { onRequestDelete as designDelete } from '../functions/api/sourcebook/designs/[id].js';
-import { normalizeDesign, contrast, DESIGN_SCHEMA, MAKE_PER_HOUR, bookDesignSummary } from '../functions/lib/sourcebookDesigns.js';
+import { normalizeDesign, contrast, DESIGN_SCHEMA, MAKE_PER_HOUR, bookDesignSummary, CHOICES as SERVER_CHOICES, PAPER } from '../functions/lib/sourcebookDesigns.js';
 import { summarize } from '../functions/lib/sourcebookBooks.js';
+import { NEW_BOOK_BRIEF } from '../functions/lib/sourcebookBrief.js';
 
 const require = createRequire(import.meta.url);
 const appDesigns = require('../desktop/sourcebook/src/lib/designs.js');
@@ -58,7 +59,7 @@ test('디자인 만들기: 서버 키로 Claude 에게 시안 셋을 받아 걸�
     b: draft('<script>x</script>', 'red;}</style><script>alert(1)</script>', { cover: { layout: 'url(x)', motif: 'cross', align: 'middle' }, heading: 'nope' }),
     c: draft('늦가을 편지', '#ffe066', { colors: { main: '#ffe066', accent: '#ffffff', paper: '#333333', ink: '#999999' } }),
   });
-  const r = await call(makePost, env, A, { method: 'POST', body: { bookId: 'mabc-1a2b3c', title: '놓치고 있는 한 조각', subtitle: '친구', outline: ['기도', '복음'], sample: '예수께서…', hint: '따뜻한 가을' } });
+  const r = await call(makePost, env, A, { method: 'POST', body: { bookId: 'mabc-1a2b3c', title: '놓치고 있는 한 조각', subtitle: '친구', series: '임시 시리즈', outline: ['기도', '복음'], sample: '예수께서…', hint: '따뜻한 가을' } });
   assert.equal(r.status, 201);
   assert.equal(r.body.designs.length, 3);
   const [a, b, c] = r.body.designs;
@@ -76,6 +77,9 @@ test('디자인 만들기: 서버 키로 Claude 에게 시안 셋을 받아 걸�
   // 읽을 수 없는 색은 고친다: 흰 글자가 주색 위에서, 본문 글자가 바탕 위에서 읽혀야 한다
   assert.ok(contrast(c.colors.main, '#ffffff') >= 4.5, c.colors.main);
   assert.ok(contrast(c.colors.ink, c.colors.paper) >= 7, `${c.colors.ink} on ${c.colors.paper}`);
+  // 새 책 작업 지시문: 바탕은 크림 고정, 본문 Pretendard(고딕) 하나, 테두리 상자(outline)는 위아래 선으로
+  for (const d of r.body.designs) { assert.equal(d.colors.paper, '#f8f4ec'); assert.equal(d.type.body, 'sans'); }
+  assert.equal(a.box, 'rule');
   // 키는 서버 비밀값에서만, 용어집 없이 디자인 지침과 스키마로
   const req = seen[0];
   assert.equal(req.headers['x-api-key'], 'sk-test');
@@ -83,8 +87,15 @@ test('디자인 만들기: 서버 키로 Claude 에게 시안 셋을 받아 걸�
   assert.equal(req.body.output_config.effort, 'medium');
   assert.deepEqual(req.body.output_config.format.schema, DESIGN_SCHEMA);
   assert.equal(req.body.system.length, 1);
-  assert.match(req.body.system[0].text, /북디자이너/);
+  // 지침 맨 앞은 사용자가 정해 준 새 책 작업 지시문 그대로, 그 뒤에 시안 일
+  assert.ok(req.body.system[0].text.startsWith(NEW_BOOK_BRIEF));
+  assert.match(req.body.system[0].text, /\[이번 일: 디자인 시안\]/);
+  assert.match(req.body.system[0].text, /크림 #F8F4EC/);
   assert.match(req.body.messages[0].content, /원하는 느낌: 따뜻한 가을/);
+  assert.doesNotMatch(req.body.messages[0].content, /임시 시리즈|시리즈:/, '시리즈 이름은 정해지지 않아 보내지 않는다');
+  // 바탕색·본문 글꼴은 고르지 않는다
+  assert.equal(DESIGN_SCHEMA.properties.a.properties.colors.properties.paper, undefined);
+  assert.equal(DESIGN_SCHEMA.properties.a.properties.type.properties.body, undefined);
   // 팀원 목록
   const list = await call(listGet, env, B);
   assert.equal(list.status, 200);
@@ -181,9 +192,12 @@ test('서버와 프로그램의 거르는 규칙이 같다', () => {
     draft('밝은 주색', '#ffe066', { colors: { main: '#ffe066', accent: '#fff', paper: '#333', ink: '#aaa' } }),
     { name: 'x'.repeat(50), colors: { main: 'blue' }, cover: { layout: 'band', motif: 'waves', align: 'bottom' }, type: { title: 'sans-light', body: 'serif' }, heading: 'tab', box: 'rule', corner: 'round', id: 'd-ok' },
     { id: 'BAD ID', mood: '\u0000줄\n바꿈' },
+    { name: '예전 테두리', colors: { main: '#0f4c5c', accent: '#f2b134', paper: '#dff0ff', ink: '#1d2b30' }, type: { title: 'serif', body: 'serif' }, box: 'outline', corner: 'square' },
     null, [], 'str',
   ];
   for (const x of inputs) assert.deepEqual(normalizeDesign(x), appDesigns.normalizeDesign(x));
+  assert.deepEqual(SERVER_CHOICES, appDesigns.CHOICES);
+  assert.equal(PAPER, appDesigns.PAPER);
   // Claude 에게 주는 틀(스키마)의 고를 값도 프로그램 값과 같아야 한다
   const one = DESIGN_SCHEMA.properties.a.properties;
   assert.deepEqual(appDesigns.CHOICES, {
@@ -191,7 +205,7 @@ test('서버와 프로그램의 거르는 규칙이 같다', () => {
     motif: one.cover.properties.motif.enum,
     align: one.cover.properties.align.enum,
     title: one.type.properties.title.enum,
-    body: one.type.properties.body.enum,
+    body: SERVER_CHOICES.body, // 본문 글꼴은 고르지 않는다(스키마에 없음)
     heading: one.heading.enum,
     box: one.box.enum,
     corner: one.corner.enum,

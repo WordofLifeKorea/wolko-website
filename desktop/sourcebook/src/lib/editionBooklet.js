@@ -15,20 +15,23 @@ const two = (n) => String(n).padStart(2, '0');
 const has = (s) => !!String(s || '').trim();
 
 /**
- * 공과판 색은 책 테마를 따라 바뀐다. 트레이닝판은 월코 교사 교육 자료의 청록·노랑·크림.
+ * 공과판 색은 책 테마를 따라 바뀐다. 트레이닝판은 월코 교사 교육 자료의 청록·노랑.
  * 「디자인 만들기」로 고른 디자인(design)이 있으면 두 판 모두 그 색을 쓴다.
+ * 쪽 바탕이 크림(#F8F4EC, 새 책 작업 지시문)이라 상자 바탕(c3)은 크림에 주색을 조금 섞어 만든다 (디자인과 같은 계산).
+ * 예전처럼 흰 종이용 옅은 색을 쓰면 크림 위에서 상자가 보이지 않는다.
  */
 const PALETTES = {
-  training: { c1: '#0F4C5C', c2: '#F2B134', c3: '#FBF6EA', ink: '#1d2b30' },
-  wave: { c1: '#1E5AA8', c2: '#F5B83D', c3: '#EEF4FB', ink: '#1b2633' },
-  dawn: { c1: '#86384A', c2: '#F2A65A', c3: '#FBF1EE', ink: '#2b1f22' },
-  field: { c1: '#3D6838', c2: '#E3B43F', c3: '#F1F5EC', ink: '#1f2a1d' },
-  ink: { c1: '#26333B', c2: '#D2463C', c3: '#F4F3EF', ink: '#1c2226' },
+  training: { c1: '#0F4C5C', c2: '#F2B134', ink: '#1d2b30' },
+  wave: { c1: '#1E5AA8', c2: '#F5B83D', ink: '#1b2633' },
+  dawn: { c1: '#86384A', c2: '#F2A65A', ink: '#2b1f22' },
+  field: { c1: '#3D6838', c2: '#E3B43F', ink: '#1f2a1d' },
+  ink: { c1: '#26333B', c2: '#D2463C', ink: '#1c2226' },
 };
+const BOX_TINT = 0.09;
 function palette(kind, theme, design) {
-  if (design) { const c = design.colors; return { c1: c.main, c2: c.accent, c3: c.paper, ink: c.ink }; }
-  if (kind === 'training') return PALETTES.training;
-  return PALETTES[theme] && theme !== 'training' ? PALETTES[theme] : PALETTES.wave;
+  if (design) { const v = D.designVars(design); return { c1: v['--c1'], c2: v['--c2'], c3: v['--c3'], ink: v['--ink'] }; }
+  const p = kind === 'training' ? PALETTES.training : (PALETTES[theme] && theme !== 'training' ? PALETTES[theme] : PALETTES.wave);
+  return { ...p, c3: D.mix(D.PAPER, p.c1.toLowerCase(), BOX_TINT) };
 }
 
 /**

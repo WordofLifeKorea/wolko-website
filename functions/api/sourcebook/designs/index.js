@@ -45,7 +45,7 @@ export async function onRequestPost({ env, request }) {
   const current = normalizeDesign(b.current);
   const avoid = [...(current ? [current] : []), ...saved].slice(0, 20);
   const userText = buildDesignMessage({
-    title, subtitle: str(b.subtitle, 200), series: str(b.series, 120),
+    title, subtitle: str(b.subtitle, 200), // 시리즈 이름은 작업 지시문에 따라 쓰지 않는다
     outline: (b.outline || []).map(t => str(t, 120)).filter(Boolean).slice(0, 16),
     sample: typeof b.sample === 'string' ? b.sample.slice(0, 1500) : '', hint, avoid,
   });

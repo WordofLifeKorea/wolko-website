@@ -1,13 +1,15 @@
-/* WOLKO Publisher 두 판 책자 — 4×6배판 188×257mm (코어 트레이닝판 · 교회 공과판). 색은 :root 의 --c1(주색) --c2(강조) --c3(바탕) */
-@page { size: 188mm 257mm; margin: 16mm 17mm 18mm;
-  @bottom-center { content: counter(page); font-family: 'Noto Sans KR', sans-serif; font-size: 8pt; color: #6b7478; } }
+/* WOLKO Publisher 두 판 책자 — 4×6배판 188×257mm (코어 트레이닝판 · 교회 공과판). 색은 :root 의 --c1(주색) --c2(강조) --c3(상자 바탕)
+   새 책 작업 지시문(2026-12-17): 쪽 바탕은 크림 #F8F4EC, 본문 Pretendard, 카드처럼 보이는 테두리·둥근 상자 없이 정갈하게.
+   쪽 바탕은 @page 에 칠한다 (html 바탕은 둘째 쪽부터 여백이 하얗게 남는다). 초대 카드 A4 는 자르는 종이라 흰색 */
+@page { size: 188mm 257mm; margin: 16mm 17mm 18mm; background: #f8f4ec;
+  @bottom-center { content: counter(page); font-family: 'Pretendard', 'Noto Sans KR', sans-serif; font-size: 8pt; color: #6b7478; } }
 @page cover { margin: 0; @bottom-center { content: none; } }
 @page front { @bottom-center { content: none; } }
-@page sheet { size: 210mm 297mm; margin: 0; @bottom-center { content: none; } }
+@page sheet { size: 210mm 297mm; margin: 0; background: #fff; @bottom-center { content: none; } }
 
 * { box-sizing: border-box; }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-body { margin: 0; color: var(--ink); font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; font-size: 10.5pt; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; }
+body { margin: 0; color: var(--ink); font-family: 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; font-size: 10.5pt; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; }
 .book-participant, .book-student { font-size: 11pt; }
 h1, h2, h3, p { margin: 0; }
 strong { font-weight: 700; }
@@ -19,7 +21,8 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 /* ── 표지 ── */
 .cover { page: cover; height: 257mm; padding: 22mm 20mm 18mm; display: flex; flex-direction: column; break-after: page; position: relative; overflow: hidden; }
 .cover-dark { background: var(--c1); color: #fff; }
-.cover-light { background: var(--c3); color: var(--c1); }
+/* 노트·학생용 밝은 표지도 속지와 같은 크림(작업 지시문) — 디자인이 있으면 그 바탕색 */
+.cover-light { background: var(--ds-paper, #f8f4ec); color: var(--c1); }
 .cv-top { display: flex; justify-content: space-between; align-items: flex-end; font-size: 8.5pt; letter-spacing: .16em; padding-bottom: 3mm; border-bottom: .8pt solid currentColor; }
 .cv-book { font-weight: 700; letter-spacing: .08em; }
 .cv-main { margin: auto 0; }
@@ -52,22 +55,22 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .colophon dd { margin: 0; }
 .intro p { margin: 0 0 4mm; }
 .intro-steps { list-style: none; padding: 0; margin: 2mm 0 6mm; }
-.intro-steps li { display: flex; gap: 6mm; padding: 3mm 4mm; background: var(--c3); border-radius: 2mm; margin-bottom: 2mm; }
-.intro-steps b { min-width: 18mm; color: var(--c1); }
+.intro-steps li { display: flex; gap: 6mm; padding: 3mm 4mm; background: var(--c3); margin-bottom: 2mm; }
+.intro-steps b { min-width: 30mm; color: var(--c1); }
 
 /* ── 세션·과 머리 ── */
 .unit { break-before: page; }
-.u-head { position: relative; margin: 0 0 6mm; padding: 5mm 6mm 5mm; background: var(--c1); color: #fff; border-radius: 2.5mm; }
+.u-head { position: relative; margin: 0 0 6mm; padding: 5mm 6mm 5mm; background: var(--c1); color: #fff; }
 .u-no { font-size: 9pt; font-weight: 700; letter-spacing: .14em; color: var(--c2); }
 .u-min { position: absolute; right: 6mm; top: 5mm; font-size: 9pt; font-weight: 700; }
 .u-step { margin-left: 3mm; font-size: 9pt; opacity: .85; }
 .u-head h2 { margin-top: 1.5mm; font-size: 18pt; line-height: 1.35; letter-spacing: -.01em; }
 .book-participant .u-head, .book-student .u-head { background: var(--c3); color: var(--c1); }
 .book-participant .u-no, .book-student .u-no { color: var(--c1); }
-.unit-pending .pending-note { padding: 6mm; background: #f3f3f1; border-radius: 2mm; color: #6b7478; }
+.unit-pending .pending-note { padding: 6mm; background: #ede6d8; color: #6b7478; }
 
 /* ── 공통 글 ── */
-.scripture { margin: 4mm 0 5mm; padding: 4.5mm 6mm 4mm; background: var(--c3); border-radius: 2mm; break-inside: avoid; }
+.scripture { margin: 4mm 0 5mm; padding: 4.5mm 6mm 4mm; background: var(--c3); break-inside: avoid; }
 .scripture p { font-family: 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif; font-size: 10.5pt; line-height: 1.85; }
 .scripture cite { display: block; text-align: right; margin-top: 1.5mm; font-style: normal; font-size: 8.5pt; font-weight: 700; color: var(--c1); }
 .sub { margin: 7mm 0 2.5mm; font-size: 12pt; color: var(--c1); break-after: avoid; }
@@ -78,20 +81,20 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .lines span { display: block; height: 8.5mm; border-bottom: .5pt solid #b9c2c5; }
 
 /* ── 코어 트레이닝판 ── */
-.goalbox { margin: 0 0 4mm; padding: 4mm 5mm; border: .8pt solid var(--c1); border-radius: 2mm; break-inside: avoid; }
+.goalbox { margin: 0 0 4mm; padding: 3.5mm 1mm; border-top: 1pt solid var(--c1); border-bottom: .6pt solid var(--c1); break-inside: avoid; }
 .timeline { width: 100%; border-collapse: collapse; margin: 0 0 5mm; font-size: 9.5pt; break-inside: avoid; }
 .timeline caption { text-align: left; font-size: 8.5pt; font-weight: 700; letter-spacing: .06em; color: var(--c1); padding-bottom: 1.5mm; }
 .timeline td { padding: 1.6mm 3mm; border-top: .5pt solid #d9dfe1; border-bottom: .5pt solid #d9dfe1; vertical-align: top; }
 .timeline .tm { width: 16mm; font-weight: 700; color: var(--c1); white-space: nowrap; }
 .cue { margin: 0 0 3mm; font-size: 9.5pt; color: #4b5458; }
 .cue .mk { color: var(--c1); margin-right: 1.5mm; }
-.discuss, .activity, .tip, .memo-box { margin: 3mm 0 5mm; padding: 4mm 5mm; border-radius: 2mm; break-inside: avoid; }
-.discuss { border: .8pt solid var(--c1); }
+.discuss, .activity, .tip, .memo-box { margin: 3mm 0 5mm; padding: 4mm 5mm; break-inside: avoid; }
+.discuss { padding-left: 1mm; padding-right: 1mm; border-top: 1pt solid var(--c1); border-bottom: .6pt solid var(--c1); }
 .activity { background: var(--c3); }
 .activity .pnote { margin-top: 2mm; font-size: 9pt; color: #4b5458; }
-.tip { background: #f3f2ee; font-size: 9.5pt; }
+.tip { background: #ede6d8; font-size: 9.5pt; }
 .tip .lb { color: #5b5f61; }
-.memo-box { border: .5pt solid #c9d1d4; }
+.memo-box { padding-left: 1mm; padding-right: 1mm; border-top: .5pt solid #b9b2a4; border-bottom: .5pt solid #b9b2a4; }
 
 /* ── 교회 공과판 ── */
 .facts { width: 100%; border-collapse: collapse; margin: 0 0 4mm; font-size: 9.5pt; break-inside: avoid; }
@@ -100,9 +103,9 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .facts tr:first-child td { border-top: .5pt solid #d9dfe1; }
 .facts tr:first-child th { border-top: .5pt solid #d9dfe1; }
 .facts th { border-bottom: .5pt solid #d9dfe1; }
-.devotion { margin: 0 0 4mm; padding: 4mm 5mm; background: var(--c3); border-radius: 2mm; break-inside: avoid; }
+.devotion { margin: 0 0 4mm; padding: 4mm 5mm; background: var(--c3); break-inside: avoid; }
 .flow { display: flex; gap: 1.5mm; margin: 0 0 5mm; }
-.flow span { flex: 1; padding: 2mm 2.5mm; border: .6pt solid var(--c1); border-radius: 1.5mm; font-size: 9pt; text-align: center; line-height: 1.35; }
+.flow span { flex: 1; padding: 2mm .5mm 0; border-top: 1.6pt solid var(--c1); font-size: 9pt; line-height: 1.35; }
 .flow b { display: block; font-size: 7.5pt; color: var(--c1); }
 .flow i { display: block; font-style: normal; font-size: 8pt; color: #6b7478; }
 .step { margin: 0 0 5mm; }
@@ -110,21 +113,22 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .step-h .n { font-size: 10pt; font-weight: 700; color: var(--c2); }
 .book-student .step-h .n { color: var(--c1); opacity: .6; }
 .step-h .m { margin-left: auto; font-size: 9pt; font-weight: 400; color: #6b7478; }
-.for-student { margin: 0 0 3mm; padding: 3.5mm 5mm; border: .6pt solid #c9d1d4; border-radius: 2mm; break-inside: avoid; }
+.for-student { margin: 0 0 3mm; padding: 3mm 1mm; border-top: .6pt solid #b9b2a4; border-bottom: .6pt solid #b9b2a4; break-inside: avoid; }
+.step-h + .for-student { border-top: 0; padding-top: .5mm; }
 .guide { margin: 0 0 3mm; font-size: 9.8pt; }
 .points, .qs { margin: 2mm 0 0; padding-left: 6mm; }
 .points li, .qs li { margin: 0 0 3mm; break-inside: avoid; }
 .points li::marker, .qs li::marker { color: var(--c1); font-weight: 700; }
-.tnote { margin-top: 1mm; font-size: 9pt; color: #4b5458; padding: 2mm 3mm; background: #f3f2ee; border-radius: 1.5mm; }
+.tnote { margin-top: 1mm; font-size: 9pt; color: #4b5458; padding: 2mm 3mm; background: #ede6d8; }
 .q { font-weight: 500; }
-.commit { margin: 0 0 3mm; padding: 4mm 6mm; border-radius: 2mm; background: var(--c3); font-family: 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif; font-size: 11pt; line-height: 1.8; text-align: center; break-inside: avoid; }
-.momentum { margin: 6mm 0 4mm; padding: 4mm 5mm; border: 1pt solid var(--c2); border-radius: 2mm; break-inside: avoid; }
+.commit { margin: 0 0 3mm; padding: 4mm 6mm; background: var(--c3); font-family: 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif; font-size: 11pt; line-height: 1.8; text-align: center; break-inside: avoid; }
+.momentum { margin: 6mm 0 4mm; padding: 3.5mm 1mm; border-top: 1.6pt solid var(--c2); border-bottom: .6pt solid var(--c2); break-inside: avoid; }
 .mini-card { margin-top: 3mm; width: 66mm; padding: 3mm 4mm; border-radius: 1.5mm; background: var(--c1); color: #fff; }
 .mini-card small { display: block; font-size: 7pt; opacity: .8; }
 .mini-card b { font-size: 10pt; line-height: 1.45; }
 .short { font-size: 9pt; color: #4b5458; }
 .short b { color: var(--c1); margin-right: 1.5mm; }
-.memory { margin: 0 0 5mm; padding: 4mm 6mm; border-radius: 2mm; background: var(--c3); break-inside: avoid; }
+.memory { margin: 0 0 5mm; padding: 4mm 6mm; background: var(--c3); break-inside: avoid; }
 .memory p { font-family: 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif; }
 .memory cite { display: block; text-align: right; font-style: normal; font-size: 8.5pt; font-weight: 700; color: var(--c1); }
 .friends { width: 100%; border-collapse: collapse; margin: 3mm 0 2mm; font-size: 9pt; }
@@ -155,10 +159,10 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .ds-corner-square { --ds-r: 0; --ds-r-sm: 0; }
 .ds .cv-shape { display: none; }
 /* 표지 짜임 — solid 는 기본(지침서·교사용은 색 표지, 노트·학생용은 밝은 표지) */
-.ds-cover-light .cover, .ds-cover-frame .cover, .ds-cover-band .cover { background: var(--c3); color: var(--c1); }
-.ds-cover-frame .cover { box-shadow: inset 0 0 0 8mm var(--c3), inset 0 0 0 8.8mm var(--c1); padding: 26mm 25mm 24mm; }
+.ds-cover-light .cover, .ds-cover-frame .cover, .ds-cover-band .cover { background: var(--ds-paper); color: var(--c1); }
+.ds-cover-frame .cover { box-shadow: inset 0 0 0 8mm var(--ds-paper), inset 0 0 0 8.8mm var(--c1); padding: 26mm 25mm 24mm; }
 .ds-cover-band .cv-main { background: var(--c1); color: #fff; margin-left: -20mm; margin-right: -20mm; padding: 12mm 20mm 13mm; }
-.ds-cover-split .cover { background: linear-gradient(180deg, var(--c1) 0 60%, var(--c3) 60%); color: #fff; }
+.ds-cover-split .cover { background: linear-gradient(180deg, var(--c1) 0 60%, var(--ds-paper) 60%); color: #fff; }
 .ds-cover-split .cv-name, .ds-cover-split .cv-foot { color: var(--c1); }
 /* 판 이름(코어 트레이닝판·교회 공과판) 색: 주색 바탕 위에서는 강조색(읽히지 않으면 흰색), 밝은 바탕 위에서는 주색 */
 .ds .cover .cv-kind { color: var(--c2t); opacity: 1; }
@@ -170,15 +174,12 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .ds-align-bottom .cv-main { margin-top: auto; margin-bottom: 10mm; }
 .ds.ds-cover-split .cv-main { margin-top: auto; margin-bottom: 84mm; }
 .ds.ds-cover-split .cover-light .cv-main { margin-bottom: 66mm; }
-/* 제목·본문 글꼴 */
+/* 제목 글꼴 (본문은 기본 Pretendard 하나) */
 .ds-title-serif .cover h1, .ds-title-serif .u-head h2, .ds-title-serif .step-h, .ds-title-serif .toc-title { font-family: 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif; font-weight: 700; }
 .ds-title-sans .cover h1 { letter-spacing: -.03em; }
 .ds-title-sans-light .cover h1 { font-weight: 300; font-size: 33pt; line-height: 1.25; }
 .ds-title-sans-light .u-head h2 { font-weight: 500; }
-.ds-body-serif { font-family: 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif; font-size: 10.3pt; line-height: 1.8; }
-.ds-body-serif .lb, .ds-body-serif .u-no, .ds-body-serif .toc .num, .ds-body-serif .flow, .ds-body-serif .facts th, .ds-body-serif .timeline, .ds-body-serif .cv-top, .ds-body-serif .cv-foot { font-family: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
 /* 세션·과 머리 — band 는 기본 모양(색 띠) */
-.ds .u-head { border-radius: var(--ds-r); }
 .ds-head-rule .u-head, .ds-head-number .u-head, .ds-head-tab .u-head { background: transparent; color: var(--ink); border-radius: 0; padding-left: 0; padding-right: 0; }
 .ds-head-rule .u-head, .ds-head-number .u-head, .ds-head-tab .u-head { padding-top: 4mm; }
 .ds-head-rule .u-head { border-top: 3pt solid var(--c1); }
@@ -189,6 +190,9 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .ds-head-number .u-no { display: block; font-size: 28pt; font-weight: 200; letter-spacing: -.01em; line-height: 1.1; color: var(--c1); }
 .ds-head-number .u-min { top: 2mm; }
 .ds-head-tab .u-head { padding-top: 0; padding-bottom: 3.5mm; border-bottom: 1.6pt solid var(--c2); }
+/* 밑줄 있는 장 머리 바로 아래 목표 상자·성경 상자(줄 상자)는 윗선을 빼서 두 줄이 겹쳐 보이지 않게 */
+.ds-head-number .u-head + .goalbox, .ds-head-tab .u-head + .goalbox,
+.ds-box-rule.ds-head-number .u-head + .scripture, .ds-box-rule.ds-head-tab .u-head + .scripture { border-top: 0; }
 .ds-head-tab .u-no { display: inline-block; background: var(--c1); color: #fff; padding: 1.2mm 3.2mm; line-height: 1.3; border-radius: var(--ds-r-sm); }
 .ds-head-tab .u-min { top: 0; }
 .ds-head-number .u-step, .ds-head-rule .u-step, .ds-head-tab .u-step { color: var(--c1); opacity: .85; }
@@ -196,11 +200,15 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
    노트·학생용 머리는 밝은 바탕이라 원래 규칙(주색)을 그대로 둔다 */
 .ds-head-band:not(.book-participant):not(.book-student) .u-no, .ds .front-c .c-foot { color: var(--c2t); }
 .ds:not(.book-student) .step-h .n { color: var(--accent); }
-/* 상자 (성경·암송·묵상·활동·결단·흐름 안내) */
-.ds .scripture, .ds .memory, .ds .devotion, .ds .activity, .ds .commit, .ds .goalbox, .ds .discuss, .ds .tip, .ds .memo-box, .ds .for-student, .ds .momentum, .ds .intro-steps li, .ds .tnote { border-radius: var(--ds-r); }
-.ds .flow span, .ds .mini-card, .ds .ans { border-radius: var(--ds-r-sm); }
-.ds-box-outline .scripture, .ds-box-outline .memory, .ds-box-outline .devotion, .ds-box-outline .activity, .ds-box-outline .commit, .ds-box-outline .intro-steps li { background: transparent; border: .8pt solid var(--ds-line); }
+/* 상자 (성경·암송·묵상·활동·결단·흐름 안내) — 모서리는 늘 각지게(카드처럼 보이지 않게). fill 은 기본(옅은 면).
+   모서리(corner)는 이름표 번호·작은 카드·정답 칠처럼 작은 것에만 쓴다 */
+.ds .mini-card, .ds .ans { border-radius: var(--ds-r-sm); }
 .ds-box-rule .scripture, .ds-box-rule .memory, .ds-box-rule .devotion, .ds-box-rule .activity, .ds-box-rule .commit, .ds-box-rule .intro-steps li { background: transparent; border: 0; border-top: 1pt solid var(--c1); border-bottom: 1pt solid var(--c1); border-radius: 0; padding-left: 1mm; padding-right: 1mm; }
+/* 바로 위에 선(단계 머리 밑줄·토의 상자 아랫선·사실 표 마지막 줄)이 있으면 윗선을 빼서 두 줄이 겹쳐 보이지 않게,
+   묵상 바로 아래 흐름 칸(윗선)이 오면 묵상 아랫선을 뺀다 */
+.ds-box-rule .step-h + .scripture, .ds-box-rule .step-h + .memory, .ds-box-rule .step-h + .activity, .ds-box-rule .discuss + .activity, .ds-box-rule .facts + .devotion,
+.ds-box-rule .memory + .commit, .ds-box-rule .timeline + .scripture { border-top: 0; padding-top: 1mm; }
+.ds-box-rule .devotion:has(+ .flow) { border-bottom: 0; }
 /* 흐름 표는 줄이 겹치지 않게 칸마다 아랫줄만 (첫 칸은 윗줄도) */
 .ds-box-rule .intro-steps li { border-top: 0; }
 .ds-box-rule .intro-steps li:first-child { border-top: 1pt solid var(--c1); }
