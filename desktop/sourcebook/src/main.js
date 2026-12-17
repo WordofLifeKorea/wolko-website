@@ -867,6 +867,8 @@ ipcMain.handle('manuscript:open', async (_e, { id }) => {
       return {
         ok: true, kind: 'text', project, folder, stale: info.stale, edited: msEdited(project), missed: textMissed(project, info),
         editions: eds.map(e => ({ ed: e.ed, label: e.label })), lessons: info.html ? H.lessonsOf(first ? first.html : '') : M.heroes(first ? first.html : ''), html: !!info.html,
+        // HTML 책의 「결정 필요」(data-review) 수: 판마다
+        reviews: info.html ? Object.fromEntries(info.outputs.map(o => [o.name, H.reviewsOf(o.html).length])) : null,
       };
     }
     const lessons = (project.manuscript && project.manuscript.lessons) || info.lessons;

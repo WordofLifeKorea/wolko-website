@@ -89,3 +89,12 @@ test('앱 수정본: 고친 곳.md 와 고친 글.json { 열쇠: 조각 }', () =
   const empty = EN.htmlFiles({ title: 'x', folder: 'y', when: 'z', units, ids: {} });
   assert.deepEqual(empty.map(f => f.name), ['고친 곳.md']);
 });
+
+test('결정 필요(data-review): 사유와 data-id, 빈 값은 「결정 필요」, 주석·스크립트 안은 빼고', () => {
+  const { outputs } = open();
+  assert.deepEqual(H.reviewsOf(outputs[0].html), [{ reason: '강조색: 금색과 주황 중 결정 필요', id: 'l1-key' }]);
+  assert.deepEqual(H.reviewsOf('<div data-review>a</div><!-- <p data-review="x"> --><img data-review="그림 &amp; 위치" data-slot="a">'),
+    [{ reason: '결정 필요', id: '' }, { reason: '그림 & 위치', id: '' }]);
+  assert.deepEqual(H.reviewsOf('<p data-reviewer="x">'), []);
+  assert.deepEqual(H.reviewsOf('<p data-review class="k" data-id="q">'), [{ reason: '결정 필요', id: 'q' }]);
+});
