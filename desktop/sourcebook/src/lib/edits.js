@@ -117,7 +117,7 @@ function chatEditFn({ blockId, text, base, at }, out = {}) {
     if ((b.ko || '') === next) { out.same = true; return false; }
     if (typeof base === 'string' && (b.ko || '') !== base) { out.conflict = true; return false; }
     b.history = b.history || [];
-    b.history.push({ at, before: b.ko || '', after: next, note: 'Claude 대화', chat: true });
+    b.history.push({ at, before: b.ko || '', after: next, note: 'Claude 대화', chat: true, status: b.status });
     b.ko = next;
     b.status = 'translated';
     p.log.push({ at, text: 'Claude 대화에서 고친 안을 넣음' });
@@ -133,6 +133,7 @@ function chatUndoFn({ blockId, at, now }, out = {}) {
     if (h.at !== at || !h.chat || (b.ko || '') !== h.after) { out.refused = true; return false; }
     b.history.pop();
     b.ko = h.before;
+    if (h.status) b.status = h.status; // 감수 완료였으면 그대로 돌려 둔다
     p.log.push({ at: now, text: 'Claude 대화에서 넣은 고침을 되돌림' });
   };
 }

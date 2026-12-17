@@ -41,7 +41,7 @@
     const sel = memo.blockId ? flat.findIndex(x => x.b.id === memo.blockId) : -1;
     const items = flat.map(({ s, b }, i) => {
       const label = `${TYPES[b.type] || '본문'}${s.title ? ` · ${s.title}` : ''}${b.status === 'approved' ? ' · 감수 완료' : ''}`;
-      return { id: `p${i + 1}`, label, text: b.ko || '', source: b.src || '', pri: sel >= 0 ? Math.abs(i - sel) : i, target: { kind: 'block', bookId: p.id, blockId: b.id, base: b.ko || '', label } };
+      return { id: WC.ID_RE.test(`b.${b.id}`) ? `b.${b.id}` : `p${i + 1}`, label, text: b.ko || '', source: b.src || '', pri: sel >= 0 ? Math.abs(i - sel) : i, target: { kind: 'block', bookId: p.id, blockId: b.id, base: b.ko || '', label } };
     });
     const bk = p.booklet || {};
     const extra = [bk.title && `책 제목: ${bk.title}`, bk.subtitle && `부제: ${bk.subtitle}`, p.instruction && `책 전체 지시: ${p.instruction}`].filter(Boolean).join('\n');
@@ -71,7 +71,9 @@
       const u = ed.units[index];
       const text = u && u.body ? getAt(u.body, path) : undefined;
       if (typeof text !== 'string') return;
-      const id = `e${items.length + 1}`;
+      // 판·책·세션·경로로 만든 id (화면이 바뀌어도 같은 글이면 같은 id). 길면 차례 번호로
+      const stable = `${kind[0]}${(edv.book[kind] || '')[0] || ''}${index + 1}.${path}`;
+      const id = WC.ID_RE.test(stable) ? stable : `e${items.length + 1}`;
       const mine = s && s.index === index && s.path === path;
       if (mine) selected = id;
       const label = el.dataset.l || `${UNIT_WORD[kind]} ${index + 1}`;
@@ -185,14 +187,17 @@
     const t = m.targets && m.targets[seg.id];
     const c = (m.cards && m.cards[k]) || {};
     const text = c.text != null ? c.text : seg.text;
-    const writing = !seg.done && m.pending;
+    // 답을 받는 동안에는 카드를 손대지 못하게 (조각마다 다시 그린다). 닫히지 않은 안(멈춤·끊김)은 넣을 수 없다
+    const writing = m.pending;
+    const cut = !seg.done && !m.pending;
     const label = t ? t.label : `${seg.id} (지금 화면에 없는 글)`;
     let acts = '';
-    if (writing) acts = '<span class="ce-msg muted small">고친 안을 쓰는 중…</span>';
+    if (writing) acts = `<span class="ce-msg muted small">${seg.done ? '답이 끝나면 넣을 수 있어요' : '고친 안을 쓰는 중…'}</span>`;
+    else if (cut) acts = '<span class="ce-msg small">답이 끊겨 고친 안이 덜 왔어요. 넣지 않아요.</span><button type="button" class="btn sm ghost ce-copy">복사</button>';
     else if (!t) acts = '<span class="ce-msg small">이 글은 보낼 때 화면에 없어서 넣을 수 없어요. 복사해서 직접 넣어 주세요.</span><button type="button" class="btn sm ghost ce-copy">복사</button>';
     else if (c.state === 'applied') acts = `<span class="ce-msg ok small">적용했어요</span>${c.undoable ? '<button type="button" class="btn sm ghost ce-undo">되돌리기</button>' : ''}`;
     else acts = `${c.error ? `<span class="ce-msg err small">${esc(c.error)}</span>` : c.state === 'undone' ? '<span class="ce-msg muted small">되돌렸어요</span>' : ''}<button type="button" class="btn sm ghost ce-copy">복사</button><button type="button" class="btn sm primary ce-apply"${c.busy ? ' disabled' : ''}>${c.busy ? '넣는 중…' : '적용'}</button>`;
-    const editable = !writing && t && c.state !== 'applied' && !c.busy;
+    const editable = !writing && !cut && t && c.state !== 'applied' && !c.busy;
     return `<div class="chat-edit${c.state === 'applied' ? ' done' : ''}" data-m="${mi}" data-k="${k}">
       <div class="ce-label">${esc(label)}</div>
       ${t && t.base ? `<details class="ce-before"><summary>지금 글 보기</summary><div>${esc(t.base)}</div></details>` : ''}
@@ -260,7 +265,7 @@
     if (!m || !m.pending) return;
     if (ev.type === 'text') m.content += ev.text;
     else if (ev.type === 'thinking') m.thinking = true;
-    else if (ev.type === 'reset') m.content = '';
+    else if (ev.type === 'reset') { m.content = ''; m.cards = {}; }
     else return;
     if (!chat.raf) chat.raf = requestAnimationFrame(() => { chat.raf = 0; renderMsg(chat.messages.length - 1); });
   });
@@ -278,11 +283,13 @@
     chat.messages.push(m);
     const reqId = `q${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     chat.reqId = reqId; chat.busy = true;
+    log.setAttribute('aria-busy', 'true');
     render();
     log.scrollTop = log.scrollHeight;
     const r = await sb.chat.send(reqId, history, built.text).catch(e => ({ ok: false, error: errText(e) }));
     if (chat.raf) { cancelAnimationFrame(chat.raf); chat.raf = 0; }
     m.pending = false; chat.busy = false; chat.reqId = null;
+    log.removeAttribute('aria-busy');
     if (!r.ok) {
       if (r.status === 401) { m.error = '로그인이 풀렸어요. 다시 로그인한 뒤 보내 주세요.'; openLogin(); }
       else if (r.status === -1) m.note = m.content ? '멈췄어요.' : '';
@@ -299,6 +306,7 @@
     if (chat.busy) { sb.chat.stop(chat.reqId); return; }
     const text = input.value.trim();
     if (!text) return;
+    if (!state.auth.loggedIn) { openLogin(); return; } // 쓴 말은 그대로 둔다
     input.value = '';
     send(text);
   });
@@ -339,7 +347,7 @@
       return;
     }
     const t = m.targets[seg.id];
-    if (!t || c.busy) return;
+    if (!t || c.busy || m.pending || !seg.done) return;
     if (e.target.closest('.ce-apply')) {
       if (!text.trim()) { c.error = '빈 글은 넣을 수 없어요.'; renderMsg(mi); return; }
       // 같은 글을 앞 카드에서 이미 바꿨으면 그 글을 기준으로 (같은 답의 다른 카드, 앞 답의 카드)

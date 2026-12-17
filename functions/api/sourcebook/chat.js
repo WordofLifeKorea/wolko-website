@@ -21,7 +21,9 @@ export async function onRequestPost({ env, request }) {
   if (input.error) return json({ error: input.error }, 400);
   if (!env.ANTHROPIC_API_KEY) return json({ error: '서버에 Claude 키가 아직 설정되지 않았어요.' }, 503);
   // 횟수 자리부터 잡는다 (보낸 뒤 세면 한꺼번에 보낸 것을 막지 못한다)
-  if (!await claimChat(env, s.email)) {
+  let claimed;
+  try { claimed = await claimChat(env, s.email); } catch { return json({ error: '서버가 잠시 답하지 못했어요. 조금 뒤 다시 보내 주세요.' }, 503); }
+  if (!claimed) {
     return json({ error: `Claude 대화는 한 사람이 한 시간에 ${CHAT_PER_HOUR}번까지 보낼 수 있어요. 잠시 뒤 다시 보내 주세요.`, retryAfter: 600 }, 429);
   }
   const r = await streamChat(env, input);

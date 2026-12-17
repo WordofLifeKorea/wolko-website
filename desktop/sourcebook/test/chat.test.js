@@ -74,6 +74,7 @@ test('chatEditFn · chatUndoFn: 본 글이 그대로일 때만 넣고, 그 고�
   assert.equal(u1.refused, true);
   chatUndoFn({ blockId: 'p1', at: 't1', now: 'n' }, {})(p);
   assert.equal(b.ko, '하나');
+  assert.equal(b.status, 'approved'); // 되돌리면 확정 표시도 돌아온다
   assert.equal(b.history.length, 0);
   // 넣은 뒤 손으로 더 고쳤으면 되돌리지 않는다
   chatEditFn({ blockId: 'p1', text: '둘', base: '하나', at: 't4' }, {})(p);
@@ -111,4 +112,11 @@ test('chatStream: 서버 오류는 그 말로, 끝없이 끊긴 스트림은 연
   // 오래 멈추면 끊는다
   const api3 = createApi({ getServer: () => 'https://x', getToken: () => 't', fetchImpl: async (_u, init) => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"type":"ping"}\n')); init.signal.addEventListener('abort', () => c.error(new Error('aborted'))); } })) });
   await assert.rejects(api3.chatStream({ messages: [] }, { stallMs: 50 }), (e) => e.status === 0 && /멈춰/.test(e.message));
+});
+
+test('chatStream: 사용자가 멈추면 -1 로 끝난다', async () => {
+  const ac = new AbortController();
+  const api = createApi({ getServer: () => 'https://x', getToken: () => 't', fetchImpl: async (_u, init) => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"type":"text","text":"가"}\n')); init.signal.addEventListener('abort', () => c.error(new Error('aborted'))); } })) });
+  const p = api.chatStream({ messages: [] }, { signal: ac.signal, onEvent: () => ac.abort() });
+  await assert.rejects(p, (e) => e.status === -1);
 });
