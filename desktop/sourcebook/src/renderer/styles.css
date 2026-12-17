@@ -90,6 +90,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .fv-form { padding: 0; overflow: visible; }
 .fv-form .ms-field textarea, .fv-form .ms-field input { background: var(--paper-card); border-color: var(--paper-btn); }
 .fv-form .fv-target { outline: 2px solid var(--acc); outline-offset: -1px; background: #fff; }
+/* 가운데 책자에서 지금 보이는 글의 칸 (형광펜처럼 옅게) */
+.fv-form .ms-field.fv-vis { background: #fbeec2; box-shadow: 0 0 0 6px #fbeec2; border-radius: 2px; transition: background .25s, box-shadow .25s; }
+.fv-form .ms-field.fv-vis > .ms-label { color: var(--paper-ink); font-weight: 700; }
 .ms-form h3 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 22px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .ms-field { margin: 0 0 14px; }
 .ms-field > .ms-label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
