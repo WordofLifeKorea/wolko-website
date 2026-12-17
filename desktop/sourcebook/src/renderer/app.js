@@ -406,7 +406,8 @@ $('#fvLessons').addEventListener('click', (e) => { const li = e.target.closest('
 $('#fvLessons').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-i]'); if (li) pickFvLesson(Number(li.dataset.i), true); } });
 async function pickFvLesson(i, scroll) {
   fv.clicks = (fv.clicks || 0) + 1; // 함께 스크롤이 이 사이에 다른 과로 되돌리지 않게
-  await fvFlush();
+  fv.picking = true;
+  try { await fvFlush(); } finally { fv.picking = false; }
   fv.lesson = i; fv.sel = null; fv.proposal = null;
   renderFvLessons(); renderFvSide();
   if (scroll) scrollFvToLesson(i);
@@ -721,7 +722,7 @@ async function syncFvToView() {
   const i = view.page ? fvLessonOf(view.page) : -1;
   // 고른 칸이 있는 과의 쪽이 아직 화면에 보이면 그 과를 지킨다 (과 경계에서 누른 칸이 사라지지 않게)
   const keep = fv.sel && !isTextMs() && view.seen.some(pg => fvLessonOf(pg) === fv.lesson);
-  if (i >= 0 && i !== fv.lesson && !typing && !keep) {
+  if (i >= 0 && i !== fv.lesson && !typing && !keep && !fv.picking) {
     const id = fv.id;
     if (isTextMs()) { fv.lesson = i; renderFvLessons(); } // 글 토막 꼴: 누른 글은 그대로 둔다
     else {
@@ -729,7 +730,7 @@ async function syncFvToView() {
       const clicks = fv.clicks || 0;
       fvSyncing = true;
       try { await fvFlush(); } finally { fvSyncing = false; }
-      if (fv.id !== id || (fv.clicks || 0) !== clicks || fv.lesson === i) return;
+      if (fv.id !== id || (fv.clicks || 0) !== clicks || fv.picking || fv.lesson === i) return;
       fv.lesson = i; fv.sel = null; fv.proposal = null;
       renderFvLessons(); renderFvSide();
     }
