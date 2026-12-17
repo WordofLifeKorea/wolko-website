@@ -3,10 +3,219 @@
  * 원고 틀은 NAS 에 있는 팀 파일이라, 앱 본체(파일·로그인)에는 닿지 못하는 곳에서만 돌린다.
  *   host.load(files)              원고 틀 파일들 [{ name, b64 }] 을 /src 에 넣는다 (바뀌었을 때만 부른다).
  *                                 글자 그대로(바이트)를 넘긴다 — 성경 저장본(bib/)은 UTF-8 이 아닌 것도 있다
- *   host.call(op, arg, lessons)   op: 'lessons' | 'html'. lessons 를 주면 원고 대신 그것으로 짠다. 결과는 JSON 글
+ *   host.call(op, arg, lessons)   op: 'lessons' | 'html' (「12과 공과책」 꼴: content*.py 의 과 dict) — lessons 를 주면 원고 대신 그것으로 짠다
+ *                                 op: 'kind' | 'units' | 'gbuild' (모양이 정해지지 않은 틀: 문자열 토막을 고쳐 build.py 를 그대로 돌린다)
+ *                                 결과는 JSON 글
  */
 (function (root) {
   const ROOT = '/src';
+  // 원고 모양이 정해지지 않은 틀(build.py 만 있는 것): 문자열 토막을 찾아 고치고, build.py 를 그대로 돌려 나온 HTML 을 모은다
+  const GENERIC = String.raw`
+import ast, re, io, runpy, contextlib
+HANGUL = re.compile('[\uac00-\ud7a3]')
+LATIN = re.compile('[A-Za-z]{2}')
+CODEY = re.compile(r'[{};=<>()\[\]\\|$#@\x60]|https?:|\.(py|css|svg|png|html)\b')
+TAG = re.compile(r'<[^>]*>')
+ENT = re.compile(r'&[a-zA-Z#0-9]+;')
+PREFIX = re.compile(r'([rRbBuUfF]{0,2})(\'\'\'|"""|\'|")')
+
+def _char_offsets(src):
+    # (줄, 바이트 칸) → 글자 위치
+    lines = src.splitlines(keepends=True)
+    starts, pos = [], 0
+    for ln in lines:
+        starts.append(pos); pos += len(ln)
+    def off(lineno, col):
+        ln = lines[lineno - 1] if lineno - 1 < len(lines) else ''
+        return starts[lineno - 1] + len(ln.encode('utf-8')[:col].decode('utf-8', 'ignore'))
+    return off
+
+def _pieces(raw, base, is_f, is_raw):
+    """따옴표 안 원본 글(raw)을 태그·{식}·이스케이프로 끊어 고칠 수 있는 토막 [(시작, 끝)]"""
+    out, i, n, start = [], 0, len(raw), 0
+    def cut(a, b):
+        seg = raw[a:b]
+        lead = len(seg) - len(seg.lstrip()); seg2 = seg.strip()
+        if seg2: out.append((base + a + lead, base + a + lead + len(seg2)))
+    while i < n:
+        c = raw[i]
+        if c == '<':
+            j = raw.find('>', i)
+            if j < 0: break
+            cut(start, i); i = start = j + 1; continue
+        if c == '&':
+            m = ENT.match(raw, i)
+            if m: cut(start, i); i = start = m.end(); continue
+        if is_f and c in '{}':
+            if raw[i:i+2] in ('{{', '}}'):
+                cut(start, i); i = start = i + 2; continue
+            if c == '{':
+                depth, j = 1, i + 1
+                while j < n and depth:
+                    if raw[j] == '{': depth += 1
+                    elif raw[j] == '}': depth -= 1
+                    elif raw[j] in '\'"':
+                        q = raw[j]; j += 1
+                        while j < n and raw[j] != q: j += 1
+                    j += 1
+                cut(start, i); i = start = j; continue
+        if c == '\\' and not is_raw:
+            cut(start, i); i = start = i + 2; continue
+        if c == '\n':
+            cut(start, i); i = start = i + 1; continue
+        i += 1
+    cut(start, n)
+    return out
+
+def _literals(src, a, b):
+    """src[a:b] 안 문자열 조각들 (붙여 쓴 "a" "b" 도)"""
+    res, i = [], a
+    while i < b:
+        if src[i] == '#':
+            j = src.find('\n', i); i = b if j < 0 else j; continue
+        m = PREFIX.match(src, i)
+        if not m or (m.group(1) and src[i-1:i].isalnum()):
+            i += 1; continue
+        pre, q = m.group(1).lower(), m.group(2)
+        body = m.end(); j = body
+        while j < b:
+            if src[j] == '\\' and 'r' not in pre: j += 2; continue
+            if src.startswith(q, j): break
+            j += 1
+        if 'b' not in pre:
+            res.append((body, j, 'f' in pre, 'r' in pre, q))
+        i = j + len(q)
+    return res
+
+def _ok(text):
+    if len(text) < 2: return False
+    if HANGUL.search(text): return True
+    return bool(LATIN.search(text)) and not CODEY.search(text) and len(text) <= 300 and ' ' in text
+
+def scan(src, fname):
+    tree = ast.parse(src)
+    off = _char_offsets(src)
+    skip = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.JoinedStr):
+            for v in node.values:
+                if isinstance(v, ast.Constant): skip.add(id(v))
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.ClassDef, ast.AsyncFunctionDef)) and node.body:
+            e = node.body[0]
+            if isinstance(e, ast.Expr) and isinstance(e.value, ast.Constant) and isinstance(e.value.value, str): skip.add(id(e.value))
+    units, seen = [], set()
+    for node in ast.walk(tree):
+        if id(node) in skip: continue
+        if not ((isinstance(node, ast.Constant) and isinstance(node.value, str)) or isinstance(node, ast.JoinedStr)): continue
+        a, b = off(node.lineno, node.col_offset), off(node.end_lineno, node.end_col_offset)
+        for (s, e, is_f, is_raw, q) in _literals(src, a, b):
+            for (x, y) in _pieces(src[s:e], s, is_f, is_raw):
+                if (x, y) in seen: continue
+                t = src[x:y]
+                if _ok(t):
+                    seen.add((x, y)); units.append({'f': fname, 's': x, 'e': y, 't': t, 'fs': bool(is_f), 'q': q})
+    units.sort(key=lambda u: u['s'])
+    return units
+
+def escape(text, fs, q):
+    t = ' '.join(str(text).split())
+    t = t.replace('\\', '\\\\')
+    if q in ('"', "'"): t = t.replace(q, '\\' + q)
+    else: t = t.replace(q, '\\' + q[0] + q[1:])
+    if fs: t = t.replace('{', '{{').replace('}', '}}')
+    return t.replace('<', '&lt;').replace('>', '&gt;')
+
+def apply(src, fname, edits):
+    """edits: [{f, s, o, t}] — 그 자리에 원래 글(o)이 그대로 있을 때만 바꾼다. (바뀐 src, 못 넣은 것들)"""
+    units = {(u['s'], u['t']): u for u in scan(src, fname)}
+    by_text = {}
+    for u in units.values(): by_text.setdefault(u['t'], []).append(u)
+    todo, miss = [], []
+    for ed in edits:
+        if ed.get('f') != fname: continue
+        u = units.get((ed['s'], ed['o']))
+        if not u:
+            c = by_text.get(ed['o'], [])
+            u = c[0] if len(c) == 1 else None
+        if not u: miss.append(ed); continue
+        todo.append((u, ed['t']))
+    for u, t in sorted(todo, key=lambda x: -x[0]['s']):
+        src = src[:u['s']] + escape(t, u['fs'], u['q']) + src[u['e']:]
+    return src, miss
+
+def _kind():
+    _reset()
+    if _contents():
+        import build
+        if hasattr(build, 'student') and hasattr(build, 'teacher'):
+            return 'lessons'
+    if os.path.exists(os.path.join(SRC, 'build.py')):
+        return 'text'
+    raise RuntimeError('원고 틀에 build.py 가 없어요.')
+def _pyfiles():
+    return sorted(n for n in os.listdir(SRC) if n.endswith('.py') and os.path.isfile(os.path.join(SRC, n)))
+def _units():
+    out = []
+    for n in _pyfiles():
+        s = open(os.path.join(SRC, n), encoding='utf-8').read()
+        try:
+            us = scan(s, n)
+        except SyntaxError:
+            continue
+        for u in us:
+            out.append([n, u['s'], u['e'], u['t'], s.count('\n', 0, u['s']) + 1])
+    return out
+def _gbuild(arg):
+    edits = arg.get('edits') or []
+    bleed = arg.get('bleed') or 0
+    files = _pyfiles()
+    orig, miss = {}, []
+    hold = os.path.join('/tmp', '_held_html')
+    import shutil
+    shutil.rmtree(hold, ignore_errors=True); os.makedirs(hold)
+    html = lambda n: n.lower().endswith(('.html', '.htm'))
+    cwd, argv = os.getcwd(), sys.argv
+    try:
+        for n in files:
+            if not any(e.get('f') == n for e in edits): continue
+            p = os.path.join(SRC, n)
+            s = open(p, encoding='utf-8').read()
+            s2, m = apply(s, n, edits)
+            miss += m
+            orig[n] = s
+            open(p, 'w', encoding='utf-8').write(s2)
+        for n in os.listdir(SRC):  # 원고 폴더에 원래 있던 HTML 은 비켜 두고, 틀이 새로 쓴 것만 모은다
+            if html(n): shutil.move(os.path.join(SRC, n), os.path.join(hold, n))
+        mods = {n[:-3] for n in files}
+        for m in [k for k in list(sys.modules) if k in mods]:
+            del sys.modules[m]
+        if SRC not in sys.path:
+            sys.path.insert(0, SRC)
+        os.chdir(SRC)
+        sys.argv = ['build.py'] + (['%g' % float(bleed)] if bleed else [])
+        with contextlib.redirect_stdout(io.StringIO()):
+            try:
+                runpy.run_path(os.path.join(SRC, 'build.py'), run_name='__main__')
+            except SystemExit:
+                pass
+        out = []
+        for n in sorted(os.listdir(SRC)):
+            if not html(n): continue
+            p = os.path.join(SRC, n)
+            out.append({'name': n.rsplit('.', 1)[0], 'html': open(p, encoding='utf-8', errors='replace').read()})
+            os.remove(p)
+        if not out:
+            raise RuntimeError('원고 틀이 HTML 을 하나도 만들지 않았어요.')
+        return {'outputs': out, 'missed': [{'f': m.get('f'), 's': m.get('s'), 'o': m.get('o')} for m in miss]}
+    finally:
+        os.chdir(cwd); sys.argv = argv
+        for n, s in orig.items():
+            open(os.path.join(SRC, n), 'w', encoding='utf-8').write(s)
+        for n in os.listdir(SRC):
+            if html(n): os.remove(os.path.join(SRC, n))
+        for n in os.listdir(hold):
+            shutil.move(os.path.join(hold, n), os.path.join(SRC, n))
+`;
   const ADAPTER = `
 import sys, os, json, traceback
 SRC = '${ROOT}'
@@ -22,7 +231,14 @@ def _editions(build):
     if hasattr(build, 'student') and hasattr(build, 'teacher'):
         return {'mh': lambda: build.student(False), 'el': lambda: build.student(True), 't': build.teacher}
     raise RuntimeError('이 원고 틀은 앱이 아직 짤 줄 몰라요 (student·teacher 가 없음).')
+${GENERIC}
 def _run(op, arg):
+    if op == 'kind':
+        return _kind()
+    if op == 'units':
+        return json.dumps(_units(), ensure_ascii=False)
+    if op == 'gbuild':
+        return json.dumps(_gbuild(arg), ensure_ascii=False)
     _reset()
     if op == 'lessons':
         import importlib
@@ -67,8 +283,9 @@ def _call(op, arg_json):
       originals = {};
       for (const f of files) {
         const name = String(f.name);
-        if (!/^(bib\/)?[^/]+$/.test(name) || name.includes('..')) continue;
+        if (!/^[^/]+(\/[^/]+){0,2}$/.test(name) || name.split('/').some(x => x === '.' || x === '..')) continue;
         const bytes = bytesOf(String(f.b64 || ''));
+        if (name.includes('/')) p.FS.mkdirTree(`${ROOT}/${name.slice(0, name.lastIndexOf('/'))}`);
         p.FS.writeFile(`${ROOT}/${name}`, bytes);
         if (CONTENT.test(name)) originals[name] = bytes;
       }

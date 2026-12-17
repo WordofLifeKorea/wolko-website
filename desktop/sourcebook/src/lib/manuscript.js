@@ -204,4 +204,99 @@ function locate(lessons, text, prefer = -1) {
   return hit;
 }
 
-module.exports = { LABELS, GROUPS, kindOf, isRef, refText, parseRef, lessonFields, setField, getAt, chaptersUsed, editionOf, norm, locate };
+// ── 글 토막 꼴 (원고 모양이 정해지지 않은 틀: build.py 를 그대로 돌리고 파이썬 문자열 토막을 고친다) ──────────
+const countOf = (h, w) => (w ? String(h).split(w).length - 1 : 0);
+const HERO = /class="[^"]*\bhero\b[^"]*"/g;
+const heroCount = (html) => (String(html).match(HERO) || []).length;
+const plain = (h) => String(h).replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+/** 경로 안 「(9과)」·「12과」에서 과 수 */
+function lessonCount(p) { const m = String(p || '').match(/(\d{1,2})\s*과/); return m ? Number(m[1]) : 0; }
+/**
+ * 완성본 PDF 마다 틀이 짜는 HTML 중 맞는 것: 이름(인도자용·학생용…)이 제목·꼬리글에 있고 많이 나오는 것, 경로의 과 수와 과 머리(hero) 수가 같은 것.
+ * outputs [{ name, html }], items [{ path, label }] → [{ path, label, ed }]
+ */
+function mapOutputs(outputs, items) {
+  const labels = (items || []).map(i => i.label).filter(Boolean);
+  const out = [];
+  for (const it of items || []) {
+    const n = lessonCount(it.path);
+    let best = null;
+    for (const o of outputs || []) {
+      const h = String(o.html || '');
+      const head = `${(h.match(/<title>[^<]*<\/title>/i) || [''])[0]} ${(h.match(/data-foot="([^"]*)"/i) || [, ''])[1]}`;
+      let sc = (it.label && head.includes(it.label) ? 100 : 0) + countOf(h, it.label);
+      for (const l of labels) if (l !== it.label && !String(it.label).includes(l)) sc -= countOf(h, l);
+      if (n) sc += heroCount(h) === n ? 50 : -50;
+      if (!best || sc > best.sc) best = { sc, name: o.name };
+    }
+    if (best) out.push({ path: it.path, label: it.label, ed: best.name });
+  }
+  return out;
+}
+/** 판(ed) 이름으로 틀이 짠 HTML 고르기. 인쇄소용(bleed)이면 그 이름 뒤에 붙은 것(A_l_bleed)을 먼저 */
+function pickOutput(outputs, edition, bleed = 0) {
+  const exact = (outputs || []).find(o => o.name === edition) || null;
+  if (!bleed) return exact;
+  const more = (outputs || []).filter(o => o.name !== edition && o.name.startsWith(edition)).sort((a, b) => a.name.length - b.name.length)[0];
+  return more || exact;
+}
+/** 짠 HTML 의 과 머리(.hero)들 → 왼쪽 과 목록 [{ no, title, unit, fields: [] }] */
+function heroes(html) {
+  const h = String(html || '');
+  const list = [];
+  let m;
+  HERO.lastIndex = 0;
+  while ((m = HERO.exec(h))) {
+    const chunk = h.slice(m.index, m.index + 4000);
+    const t = chunk.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+    if (!t) continue;
+    const no = (chunk.match(/class="lno"[^>]*>\s*0*(\d+)/) || [, String(list.length + 1)])[1];
+    list.push({ no, title: plain(t[1]), unit: '', fields: [] });
+  }
+  return list;
+}
+/**
+ * 미리보기에서 누른 글이 어느 토막인지 (차례). 같은 점수가 여럿이면 그 쪽(context)에 이웃 토막이 더 많이 보이는 것.
+ * 못 찾으면 -1
+ */
+function locateUnit(units, text, context = '') {
+  const a = norm(text);
+  if (a.length < 2 || a.length > 3000) return -1;
+  const sc = (units || []).map((u) => {
+    const b = norm(u.t);
+    if (b.length < 2) return 0;
+    if (a === b) return 3000 + b.length;
+    if (b.includes(a) && a.length >= 4) return 2000 + a.length;
+    if (a.includes(b) && b.length >= 4) return 1000 + b.length;
+    return 0;
+  });
+  let top = Math.max(0, ...sc);
+  if (!top) {
+    (units || []).forEach((u, i) => {
+      const b = norm(u.t);
+      const n = b.length >= 6 ? commonRun(a, b) : 0;
+      if (n >= 6 && n >= 0.5 * Math.min(a.length, b.length)) sc[i] = n;
+    });
+    top = Math.max(0, ...sc);
+    if (!top) return -1;
+  }
+  const cands = [];
+  sc.forEach((v, i) => { if (v === top) cands.push(i); });
+  if (cands.length === 1 || !context) return cands[0];
+  const c = norm(context);
+  let best = cands[0], bestN = -1;
+  for (const i of cands) {
+    let n = 0; // 가까운 이웃일수록 더 친다
+    const mine = norm(units[i].t);
+    for (let d = -6; d <= 6; d++) {
+      const v = units[i + d];
+      if (!d || !v || v.f !== units[i].f) continue;
+      const b = norm(v.t);
+      if (b.length >= 2 && b !== mine && c.includes(b)) n += 1 / Math.abs(d);
+    }
+    if (n > bestN) { best = i; bestN = n; }
+  }
+  return best;
+}
+
+module.exports = { mapOutputs, pickOutput, heroes, locateUnit, lessonCount, LABELS, GROUPS, kindOf, isRef, refText, parseRef, lessonFields, setField, getAt, chaptersUsed, editionOf, norm, locate };

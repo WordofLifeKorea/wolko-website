@@ -49,3 +49,62 @@ test('urlAllowed: 숨은 창은 인터넷을 못 쓰고, 파일은 정해 둔 �
   assert.ok(!ok(pathToFileURL(root).href + '/../pybuild.test.js'), '.. 로 빠져나가기');
   assert.ok(!ok('file:///etc/hostname'));
 });
+
+// ── 글 토막 꼴 (build.py 만 있는 틀) ─────────────
+const TEXT = path.join(__dirname, 'fixtures', 'mini-text');
+
+test('readKind: content*.py 꼴은 lessons, 그 밖은 text', { timeout: 120000 }, async () => {
+  assert.strictEqual(await pybuild.readKind(SRC), 'lessons');
+  assert.strictEqual(await pybuild.readKind(TEXT), 'text');
+});
+
+test('readUnits: 태그·{식}·이스케이프를 뺀 한글 토막만, 자리와 줄', { timeout: 120000 }, async () => {
+  const units = await pybuild.readUnits(TEXT);
+  const texts = units.map(u => u.t);
+  assert.ok(texts.includes('오늘 처음 만난 친구에게 무엇을 묻고 싶나요?'));
+  assert.ok(texts.includes('첫째 만남'));
+  assert.ok(texts.includes('는 "환영해요"라고 말해 주세요.'), 'f-string 의 {식} 앞뒤로 끊는다');
+  assert.ok(texts.includes('그대로'), '{{ }} 도 끊는다');
+  assert.ok(texts.includes('서로의'), '이스케이프(\\") 앞뒤로 끊는다');
+  assert.ok(!texts.some(t => /시험용 원고/.test(t)), '주석은 아니다');
+  assert.ok(!texts.some(t => /<|>/.test(t)));
+  const fs = require('fs');
+  for (const u of units) assert.strictEqual(fs.readFileSync(path.join(TEXT, u.f), 'utf8').slice(u.s, u.e), u.t);
+  const q = units.find(u => u.t === '오늘 처음 만난 친구에게 무엇을 묻고 싶나요?');
+  assert.strictEqual(q.f, 'lessons.py');
+  assert.strictEqual(q.line, 10);
+});
+
+test('buildAll: build.py 를 그대로 돌려 나온 HTML 들, 고친 토막·재단 여백, 원래 HTML 은 그대로', { timeout: 120000 }, async () => {
+  const fs = require('fs');
+  const before = fs.readdirSync(TEXT).sort();
+  const r = await pybuild.buildAll(TEXT, {});
+  assert.deepStrictEqual(r.outputs.map(o => o.name), ['A_l', 'A_s']);
+  assert.ok(r.outputs[0].html.includes('이끄는 분은'));
+  assert.ok(!r.outputs[1].html.includes('이끄는 분은'));
+  const units = await pybuild.readUnits(TEXT);
+  const pick = (t) => units.find(u => u.t === t);
+  const a = pick('첫째 만남');
+  const b = pick('는 "환영해요"라고 말해 주세요.');
+  const c = pick('서로의');
+  const edits = [
+    { f: a.f, s: a.s, o: a.t, t: '첫째 만남 {고침} "따옴표" <b>' },
+    { f: b.f, s: b.s, o: b.t, t: "는 '어서 와요'라고 {말해} 주세요." },
+    { f: c.f, s: c.s, o: c.t, t: '서로의 \\ 역빗금' },
+    { f: 'lessons.py', s: 1, o: '없는 글', t: 'x' },
+  ];
+  const e = await pybuild.buildAll(TEXT, { edits, bleed: 3 });
+  assert.deepStrictEqual(e.outputs.map(o => o.name), ['A_l_bleed', 'A_s_bleed']);
+  const h = e.outputs[0].html;
+  assert.ok(h.includes('<h1>첫째 만남 {고침} "따옴표" &lt;b&gt;</h1>'), h.slice(0, 400));
+  assert.ok(h.includes('<li>첫째 만남 {고침} "따옴표" &lt;b&gt;</li>'), '틀이 같은 글을 쓰는 곳(차례)도 함께');
+  assert.ok(h.includes("인도자는 '어서 와요'라고 {말해} 주세요."));
+  assert.ok(h.includes('서로의 \\ 역빗금'));
+  assert.ok(h.includes('padding:3mm'));
+  assert.deepStrictEqual(e.missed.map(m => m.o), ['없는 글']);
+  assert.deepStrictEqual(fs.readdirSync(TEXT).sort(), before, '원고 폴더(이 컴퓨터)는 그대로');
+  const again = await pybuild.buildAll(TEXT, {});
+  assert.ok(again.outputs[0].html.includes('<h1>첫째 만남</h1>'), '고친 원고로 짠 뒤 원래 원고로 되돌린다');
+  // 원래 원고 폴더에 있던 HTML(note.html)은 틀이 만든 것으로 치지 않는다
+  assert.ok(!again.outputs.some(o => o.name === 'note'));
+});

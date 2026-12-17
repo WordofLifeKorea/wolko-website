@@ -113,4 +113,4 @@ function describeChange(before, after) {
   return [added && `새 판 ${added}개`, changed && `바뀐 판 ${changed}개`, gone && `빠진 판 ${gone}개`].filter(Boolean).join(', ');
 }
 
-module.exports = { finishedRef, inFinished, shelfHas, finishedItems, itemsChanged, describeChange, commonPrefix, isPdf };
+module.exports = { finishedRef, inFinished, shelfHas, finishedItems, itemsChanged, describeChange, commonPrefix, isPdf, dirOf };
