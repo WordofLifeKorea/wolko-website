@@ -21,7 +21,8 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 /* ── 표지 ── */
 .cover { page: cover; height: 257mm; padding: 22mm 20mm 18mm; display: flex; flex-direction: column; break-after: page; position: relative; overflow: hidden; }
 .cover-dark { background: var(--c1); color: #fff; }
-.cover-light { background: var(--c3); color: var(--c1); }
+/* 노트·학생용 밝은 표지도 속지와 같은 크림(작업 지시문) — 디자인이 있으면 그 바탕색 */
+.cover-light { background: var(--ds-paper, #f8f4ec); color: var(--c1); }
 .cv-top { display: flex; justify-content: space-between; align-items: flex-end; font-size: 8.5pt; letter-spacing: .16em; padding-bottom: 3mm; border-bottom: .8pt solid currentColor; }
 .cv-book { font-weight: 700; letter-spacing: .08em; }
 .cv-main { margin: auto 0; }
@@ -189,6 +190,9 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .ds-head-number .u-no { display: block; font-size: 28pt; font-weight: 200; letter-spacing: -.01em; line-height: 1.1; color: var(--c1); }
 .ds-head-number .u-min { top: 2mm; }
 .ds-head-tab .u-head { padding-top: 0; padding-bottom: 3.5mm; border-bottom: 1.6pt solid var(--c2); }
+/* 밑줄 있는 장 머리 바로 아래 목표 상자·성경 상자(줄 상자)는 윗선을 빼서 두 줄이 겹쳐 보이지 않게 */
+.ds-head-number .u-head + .goalbox, .ds-head-tab .u-head + .goalbox,
+.ds-box-rule.ds-head-number .u-head + .scripture, .ds-box-rule.ds-head-tab .u-head + .scripture { border-top: 0; }
 .ds-head-tab .u-no { display: inline-block; background: var(--c1); color: #fff; padding: 1.2mm 3.2mm; line-height: 1.3; border-radius: var(--ds-r-sm); }
 .ds-head-tab .u-min { top: 0; }
 .ds-head-number .u-step, .ds-head-rule .u-step, .ds-head-tab .u-step { color: var(--c1); opacity: .85; }
@@ -202,7 +206,8 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .ds-box-rule .scripture, .ds-box-rule .memory, .ds-box-rule .devotion, .ds-box-rule .activity, .ds-box-rule .commit, .ds-box-rule .intro-steps li { background: transparent; border: 0; border-top: 1pt solid var(--c1); border-bottom: 1pt solid var(--c1); border-radius: 0; padding-left: 1mm; padding-right: 1mm; }
 /* 바로 위에 선(단계 머리 밑줄·토의 상자 아랫선·사실 표 마지막 줄)이 있으면 윗선을 빼서 두 줄이 겹쳐 보이지 않게,
    묵상 바로 아래 흐름 칸(윗선)이 오면 묵상 아랫선을 뺀다 */
-.ds-box-rule .step-h + .scripture, .ds-box-rule .step-h + .memory, .ds-box-rule .step-h + .activity, .ds-box-rule .discuss + .activity, .ds-box-rule .facts + .devotion { border-top: 0; padding-top: 1mm; }
+.ds-box-rule .step-h + .scripture, .ds-box-rule .step-h + .memory, .ds-box-rule .step-h + .activity, .ds-box-rule .discuss + .activity, .ds-box-rule .facts + .devotion,
+.ds-box-rule .memory + .commit, .ds-box-rule .timeline + .scripture { border-top: 0; padding-top: 1mm; }
 .ds-box-rule .devotion:has(+ .flow) { border-bottom: 0; }
 /* 흐름 표는 줄이 겹치지 않게 칸마다 아랫줄만 (첫 칸은 윗줄도) */
 .ds-box-rule .intro-steps li { border-top: 0; }

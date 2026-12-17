@@ -165,6 +165,12 @@ test('두 판 책자 모양: 쪽 바탕 크림(@page), 본문 Pretendard, 카드
   const css = fs.readFileSync(path.join(dir, 'edition.css'), 'utf8');
   assert.match(css, /@page \{ size: 188mm 257mm; margin: 16mm 17mm 18mm; background: #f8f4ec;/);
   assert.match(css, /@page sheet \{[^}]*background: #fff;/);
+  // 노트·학생용 밝은 표지도 크림(디자인이 있으면 그 바탕)
+  assert.match(css, /\n\.cover-light \{ background: var\(--ds-paper, #f8f4ec\);/);
+  // 줄 상자가 이어지는 자리(밑줄 장 머리 아래 목표·성경, 암송 아래 결단, 진행 표 아래 성경)는 윗선을 뺀다
+  for (const pair of ['.ds-head-number .u-head + .goalbox', '.ds-head-tab .u-head + .goalbox', '.ds-box-rule.ds-head-number .u-head + .scripture', '.ds-box-rule .memory + .commit', '.ds-box-rule .timeline + .scripture']) {
+    assert.ok(css.includes(pair), pair);
+  }
   assert.match(css, /\nbody \{ margin: 0; color: var\(--ink\); font-family: 'Pretendard', 'Noto Sans KR'/);
   for (const sel of ['.scripture', '.goalbox', '.discuss, .activity, .tip, .memo-box', '.devotion', '.flow span', '.for-student', '.commit', '.momentum', '.memory', '.intro-steps li', '.u-head']) {
     const rule = css.match(new RegExp(`\\n${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`));
