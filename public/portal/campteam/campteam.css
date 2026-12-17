@@ -206,6 +206,12 @@ textarea.big{width:100%;min-height:180px;border:1px solid var(--border);border-r
 .tvedit .tvlbl{position:absolute;left:calc(var(--u)*.35);top:-1px;font:700 max(9px,calc(var(--u)*.7)) 'Noto Sans KR',sans-serif;color:#fff;background:#007ea1;padding:1px calc(var(--u)*.6);border-radius: 0 0 var(--ws-radius-sm, 8px) var(--ws-radius-sm, 8px);z-index:5;white-space:nowrap;max-width:75%;overflow:hidden;text-overflow:ellipsis}
 .tvedit .tvrs{position:absolute;right:calc(var(--u)*.2);bottom:calc(var(--u)*.2);width:max(16px,calc(var(--u)*1.6));height:max(16px,calc(var(--u)*1.6));cursor:nwse-resize;z-index:5;border-right:3px solid #73d1f5;border-bottom:3px solid #73d1f5;border-radius: 0 0 var(--ws-radius-sm, 8px) 0}
 .tvgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}.tvgrid>*{min-width:0}@media(max-width:1100px){.tvgrid{grid-template-columns:minmax(0,1fr)}}
+/* TV 편집 오른쪽 설정 칸: 공통 aside 규칙(overflow:hidden·스크롤바 숨김)을 이겨서, 칸이 잘릴 때 스크롤로 아래 칸까지 볼 수 있게 한다 */
+#tvInspector{overflow-y:auto!important;overflow-x:hidden!important;scrollbar-width:thin!important;scrollbar-color:rgba(255,255,255,.55) transparent;overscroll-behavior:contain}
+#tvInspector::-webkit-scrollbar{display:block!important;width:8px}
+#tvInspector::-webkit-scrollbar-thumb{background:rgba(255,255,255,.55);border-radius:8px}
+#tvInspector>*{flex-shrink:0}
+@media(max-width:1100px){#tvInspector{overflow:visible!important;height:auto!important;max-height:none!important}}
 .urlbox{background:var(--bg);border:1px solid var(--border);border-radius: var(--ws-radius-sm, 8px);padding:10px 12px;font:600 12.5px ui-monospace,Menlo,monospace;word-break:break-all}
 .menu{display:none;position:absolute;z-index:30;background:#fff;border:1px solid var(--border);border-radius: var(--ws-radius-sm, 8px);box-shadow:0 12px 30px #0a1e2833;padding:8px;width:300px;max-height:60vh;overflow:auto}.menu.open{display:block}.menu .mi{display:flex;gap:8px;padding:8px;border-radius: var(--ws-radius-sm, 8px);cursor:pointer;font-size:13px}.menu .mi:hover{background:var(--bg)}.menu .mi small{margin-left:auto;color:var(--mid)}.menu .mi.has{opacity:.6}
 /* 팝업 공통: ✕ 버튼과 "저장하지 않은 변경" 확인창 */
