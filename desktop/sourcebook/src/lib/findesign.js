@@ -174,8 +174,8 @@
     return out;
   }
   /** 속성 값의 문자 참조(&quot; &lt; &#39; …)를 풀고, 바꾼 값을 다시 그 따옴표에 맞게 감싼다 (짠 뒤 화면의 HTML 은 이렇게 적힌다) */
-  const NAMED = { quot: '"', apos: "'", lt: '<', gt: '>', amp: '&' };
-  const deEnt = (v) => v.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(quot|apos|lt|gt|amp));/gi, (m, d, x, n) => {
+  const NAMED = { quot: '"', apos: "'", lt: '<', gt: '>', amp: '&', nbsp: '\u00a0' };
+  const deEnt = (v) => v.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|(quot|apos|lt|gt|amp|nbsp));/gi, (m, d, x, n) => {
     if (n) return NAMED[n.toLowerCase()];
     const c = d ? +d : parseInt(x, 16);
     return c > 0 && c <= 0x10ffff ? String.fromCodePoint(c) : m;
@@ -192,6 +192,8 @@
       const q = val[0] === '"' || val[0] === "'" ? val[0] : '';
       const raw = q ? val.slice(1, -1) : val;
       const v = deEnt(raw);
+      // 모르는 이름 참조(&middot; 같은 것)가 남으면 다시 감쌀 때 &amp;middot; 이 되니 그 값은 건드리지 않는다
+      if (/&[A-Za-z][\w]*;/.test(v.replace(/&(?:quot|apos|lt|gt|amp|nbsp);/gi, ''))) return m;
       let out = v;
       if (/^style$/i.test(name)) out = mapCss(v, fn);
       else if (PAINT_ATTRS.test(name)) out = mapValue(v, fn);

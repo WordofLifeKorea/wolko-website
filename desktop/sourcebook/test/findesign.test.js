@@ -155,6 +155,12 @@ test('속성 모양이 달라도 같은 색: 작은따옴표·따옴표 없음·
   assert.ok(vals(a)[0].includes(`fill="%23${spec.colors.main.slice(1)}"`), vals(a)[0]);
   assert.ok(vals(a)[2].startsWith('--x:"#0F4C5C";color:#'), vals(a)[2]);
   assert.ok(!vals(a)[2].includes('#2E7F8F'));
+  // &nbsp; 는 풀었다 다시 그대로 (&amp;nbsp; 가 되지 않게), 모르는 이름 참조가 있는 값은 건드리지 않는다
+  const nb = FD.recolorHtml(`${ROOT}<img src="data:image/svg+xml;utf8,&lt;svg&gt;&lt;text fill=&quot;%230F4C5C&quot;&gt;a&nbsp;b&lt;/text&gt;&lt;/svg&gt;">`, DESIGN);
+  assert.ok(!nb.includes('&amp;nbsp;') && nb.includes(`%23${spec.colors.main.slice(1)}`), nb);
+  assert.ok(decodeURIComponent(nb.match(/src="([^"]*)"/)[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')).includes('a\u00a0b'));
+  const mid = `${ROOT}<p style='content:&quot;x&quot;;--l:&middot;;color:#0F4C5C'>`;
+  assert.equal(FD.recolorHtml(mid, DESIGN).slice(-60), mid.slice(-60));
   // 값을 바꾸지 않은 태그는 글자 하나 그대로
   assert.equal(FD.mapMarkup(shown, (v) => v), shown);
   assert.equal(FD.mapMarkup(rawHtml, (v) => v), rawHtml);
