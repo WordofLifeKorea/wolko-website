@@ -124,11 +124,29 @@ test('네 가지 책과 초대 카드 HTML', () => {
   const teacher = buildEditionHtml(p, 'lesson', 'teacher');
   assert.match(teacher, /교사 묵상/);
   assert.match(teacher, /모멘텀으로 잇기/);
-  assert.match(teacher, /30분 반일 때/);
   assert.match(teacher, /이 공과의 흐름/);
+  // 새 책 작업 지시문: 네 단계, 시간 표기·「30분 반」 없음, 질문마다 예상 답변
+  for (const w of ['열기', '말씀', '함께 이야기하기', '다음 걸음']) assert.match(teacher, new RegExp(`class="n">0\\d</span>${w}<`));
+  assert.doesNotMatch(teacher, /\d+분|30분 반일 때|>도전<|>마무리</);
+  assert.match(teacher, /예상 답변·안내/);
   const student = buildEditionHtml(p, 'lesson', 'student');
   assert.match(student, /이번 주 암송/);
-  assert.match(student, /class="friends"/);
+  assert.match(student, /class="friends week"/);
+  assert.doesNotMatch(student, /\d+분/);
+  assert.ok(student.indexOf('이번 주 암송') > student.indexOf('다음 걸음'), '암송은 다음 걸음 안에');
+  assert.equal((teacher.match(/data-e="0\|memory\.ref"/g) || []).length, 0); // 편집 모드가 아니면 data-e 없음
+  const tEdit = buildEditionHtml(p, 'lesson', 'teacher', { editable: true });
+  assert.equal((tEdit.match(/data-e="0\|memory\.ref"/g) || []).length, 1, '교사용 암송은 한 번만');
+  assert.match(tEdit, /<p class="tnote" data-e="0\|share\.questions\.0\.help"[^>]*><b>예상 답변·안내<\/b>/, '라벨을 눌러도 그 칸이 열린다');
+  // 예전 다섯 단계로 엮은 책(시간·30분 반이 남은 것)도 시간은 찍지 않는다
+  const old = JSON.parse(JSON.stringify(p));
+  const ob = old.editions.lesson.units[0].body;
+  Object.assign(ob, { short_version: '열기를 줄인다.' }); ob.open.minutes = 7; ob.word.minutes = 15;
+  ob.challenge.kind = 'lines';
+  const oldT = buildEditionHtml(old, 'lesson', 'teacher'); const oldS = buildEditionHtml(old, 'lesson', 'student');
+  assert.doesNotMatch(oldT + oldS, /\d+분|30분 반|열기를 줄인다/);
+  assert.match(oldS, /<th>이번 주 실천<\/th>/);
+  assert.equal((oldS.match(/class="friends week"[\s\S]*?<\/table>/)[0].match(/<tr>/g) || []).length, 2, '생각 적는 실천은 달력 한 줄');
   assert.doesNotMatch(student, /교사 묵상|불쌍히<\/span>/);
   const cards = buildEditionHtml(p, 'lesson', 'cards');
   assert.equal((cards.match(/class="card front-c"/g) || []).length, 10);

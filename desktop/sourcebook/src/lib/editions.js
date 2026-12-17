@@ -245,8 +245,8 @@ const stripBlanks = (text) => str(text).replace(/\[\[([^\]\n]{1,60})\]\]/g, '$1'
 const TRAINING_KIND_LABEL = { subheading: '작은 제목', say: '강의', cue: '진행 안내', scripture: '성경 본문', discuss: '생각 나눔 질문', activity: '활동 진행', tip: '강사 도움말' };
 const LESSON_LABEL = {
   title: '과 제목', step_label: '큰 틀', goal: '목표', devotion: '교사 묵상', 'passage.text': '본문', 'passage.ref': '본문 장절', 'memory.text': '암송', 'memory.ref': '암송 장절',
-  'open.student': '열기 (학생용)', 'open.teacher': '열기 진행', 'word.teacher': '말씀 진행', 'challenge.student': '도전 (학생용)', 'challenge.teacher': '도전 진행',
-  'close.commitment': '결단 문장', 'close.teacher': '마무리 진행', 'momentum.teacher': '모멘텀으로 잇기', 'momentum.card_front': '초대 카드 앞면', short_version: '30분 반일 때',
+  'open.student': '열기 (학생용)', 'open.teacher': '열기 진행', 'word.teacher': '말씀 진행', 'challenge.student': '다음 걸음 실천 (학생용)', 'challenge.teacher': '다음 걸음 진행',
+  'close.commitment': '결단 문장', 'close.teacher': '결단·마무리 진행', 'momentum.teacher': '모멘텀으로 잇기', 'momentum.card_front': '초대 카드 앞면', short_version: '줄여 쓰는 방법',
 };
 const LESSON_LEARNER = new Set(['title', 'passage.text', 'memory.text', 'open.student', 'challenge.student', 'close.commitment', 'momentum.card_front']);
 /** @returns {{ label: string, audience: string }} audience 는 그 글을 읽는 사람 (말투를 정한다) */

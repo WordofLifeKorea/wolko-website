@@ -136,13 +136,16 @@ function trainingUnit(u, i, book, de) {
 }
 
 // ── 교회 공과판 ────────────────────────────────────────────
-const STEPS = [['open', '열기'], ['word', '말씀'], ['share', '나누기'], ['challenge', '도전'], ['close', '마무리']];
-const DEFAULT_MIN = { open: 7, word: 15, share: 10, challenge: 8, close: 5 };
-const stepHead = (n, name, min) => `<h3 class="step-h"><span class="n">${two(n)}</span>${name}${min ? `<span class="m">${min}분</span>` : ''}</h3>`;
-const minOf = (b, k) => num(b[k] && b[k].minutes) || DEFAULT_MIN[k];
+// 새 책 작업 지시문(2026-12-17): 매 과 열기 → 말씀 → 함께 이야기하기 → 다음 걸음(실천·주간 실천 달력·암송). 인쇄물에 시간 표기 없음
+const STEPS = [['open', '열기'], ['word', '말씀'], ['share', '함께 이야기하기'], ['next', '다음 걸음']];
+const stepHead = (n, name) => `<h3 class="step-h"><span class="n">${two(n)}</span>${name}</h3>`;
 
 function lessonHead(b, i, de) {
   return `<header class="u-head"><span class="u-no">${i + 1}과</span>${has(b.step_label) ? `<span class="u-step"${de(i, 'step_label')}>${rich(b.step_label, 'plain')}</span>` : ''}<h2${de(i, 'title')}>${rich(b.title, 'plain')}</h2></header>`;
+}
+function memoryBox(b, i, de) {
+  if (!has(b.memory.text) && !has(b.memory.ref)) return '';
+  return `<div class="memory"><span class="lb">이번 주 암송</span>${has(b.memory.text) ? `<p${de(i, 'memory.text')}>${rich(b.memory.text, 'plain')}</p>` : ''}${has(b.memory.ref) ? `<cite${de(i, 'memory.ref')}>${esc(b.memory.ref)}</cite>` : ''}</div>`;
 }
 
 function teacherUnit(u, i, de) {
@@ -151,27 +154,23 @@ function teacherUnit(u, i, de) {
   const facts = [
     ['목표', has(b.goal) ? `<span${de(i, 'goal')}>${rich(b.goal, 'plain')}</span>` : ''],
     ['본문', has(b.passage.ref) ? `<span${de(i, 'passage.ref')}>${esc(b.passage.ref)}</span>` : ''],
-    ['암송', has(b.memory.ref) ? `<span${de(i, 'memory.ref')}>${esc(b.memory.ref)}</span>` : ''],
     ['준비물', b.materials.length ? b.materials.map((m, k) => `<span${de(i, `materials.${k}`)}>${rich(m, 'plain')}</span>`).join(', ') : ''],
   ].filter(([, v]) => v);
   out.push(`<table class="facts">${facts.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</table>`);
   if (has(b.devotion)) out.push(`<div class="devotion"><span class="lb">교사 묵상</span><p${de(i, 'devotion')}>${rich(b.devotion, 'plain')}</p></div>`);
-  out.push(`<div class="flow">${STEPS.map(([k, name], n) => `<span><b>${two(n + 1)}</b>${name}<i>${minOf(b, k)}분</i></span>`).join('')}</div>`);
+  out.push(`<div class="flow">${STEPS.map(([, name], n) => `<span><b>${two(n + 1)}</b>${name}</span>`).join('')}</div>`);
   // 01 열기
-  out.push(`<div class="step">${stepHead(1, '열기', minOf(b, 'open'))}${has(b.open.student) ? `<div class="for-student"><span class="lb">학생용</span><p${de(i, 'open.student')}>${rich(b.open.student, 'answer')}</p></div>` : ''}${has(b.open.teacher) ? `<p class="guide"${de(i, 'open.teacher')}>${rich(b.open.teacher, 'plain')}</p>` : ''}</div>`);
+  out.push(`<div class="step">${stepHead(1, '열기')}${has(b.open.student) ? `<div class="for-student"><span class="lb">학생용</span><p${de(i, 'open.student')}>${rich(b.open.student, 'answer')}</p></div>` : ''}${has(b.open.teacher) ? `<p class="guide"${de(i, 'open.teacher')}>${rich(b.open.teacher, 'plain')}</p>` : ''}</div>`);
   // 02 말씀
-  out.push(`<div class="step">${stepHead(2, '말씀', minOf(b, 'word'))}${scripture(b.passage, i, 'passage', de)}${has(b.word.teacher) ? `<p class="guide"${de(i, 'word.teacher')}>${rich(b.word.teacher, 'plain')}</p>` : ''}
+  out.push(`<div class="step">${stepHead(2, '말씀')}${scripture(b.passage, i, 'passage', de)}${has(b.word.teacher) ? `<p class="guide"${de(i, 'word.teacher')}>${rich(b.word.teacher, 'plain')}</p>` : ''}
     <ol class="points">${b.word.points.map((p, k) => `<li><p${de(i, `word.points.${k}.text`)}>${rich(p.text, 'answer')}</p>${has(p.teacher_note) ? `<p class="tnote"${de(i, `word.points.${k}.teacher_note`)}>${rich(p.teacher_note, 'plain')}</p>` : ''}</li>`).join('')}</ol></div>`);
-  // 03 나누기
-  out.push(`<div class="step">${stepHead(3, '나누기', minOf(b, 'share'))}<ol class="qs">${b.share.questions.map((q, k) => `<li><p class="q"${de(i, `share.questions.${k}.q`)}>${rich(q.q, 'answer')}</p>${has(q.help) ? `<p class="tnote"${de(i, `share.questions.${k}.help`)}>${rich(q.help, 'plain')}</p>` : ''}</li>`).join('')}</ol></div>`);
-  // 04 도전
-  out.push(`<div class="step">${stepHead(4, '도전', minOf(b, 'challenge'))}${has(b.challenge.student) ? `<div class="for-student"><span class="lb">학생용</span><p${de(i, 'challenge.student')}>${rich(b.challenge.student, 'answer')}</p></div>` : ''}${has(b.challenge.teacher) ? `<p class="guide"${de(i, 'challenge.teacher')}>${rich(b.challenge.teacher, 'plain')}</p>` : ''}</div>`);
-  // 05 마무리
-  out.push(`<div class="step">${stepHead(5, '마무리', minOf(b, 'close'))}${has(b.close.commitment) ? `<div class="commit"${de(i, 'close.commitment')}>${rich(b.close.commitment, 'answer')}</div>` : ''}${has(b.close.teacher) ? `<p class="guide"${de(i, 'close.teacher')}>${rich(b.close.teacher, 'plain')}</p>` : ''}</div>`);
+  // 03 함께 이야기하기 — 질문마다 예상 답변·막힐 때 안내
+  out.push(`<div class="step">${stepHead(3, '함께 이야기하기')}<ol class="qs">${b.share.questions.map((q, k) => `<li><p class="q"${de(i, `share.questions.${k}.q`)}>${rich(q.q, 'answer')}</p>${has(q.help) ? `<p class="tnote"${de(i, `share.questions.${k}.help`)}><b>예상 답변·안내</b> ${rich(q.help, 'plain')}</p>` : ''}</li>`).join('')}</ol></div>`);
+  // 04 다음 걸음 — 실천·주간 실천 달력·암송·결단
+  out.push(`<div class="step">${stepHead(4, '다음 걸음')}${has(b.challenge.student) ? `<div class="for-student"><span class="lb">이번 주 실천</span><p${de(i, 'challenge.student')}>${rich(b.challenge.student, 'answer')}</p></div>` : ''}${has(b.challenge.teacher) ? `<p class="guide"${de(i, 'challenge.teacher')}>${rich(b.challenge.teacher, 'plain')}</p>` : ''}${memoryBox(b, i, de)}${has(b.close.commitment) ? `<div class="commit"${de(i, 'close.commitment')}>${rich(b.close.commitment, 'answer')}</div>` : ''}${has(b.close.teacher) ? `<p class="guide"${de(i, 'close.teacher')}>${rich(b.close.teacher, 'plain')}</p>` : ''}</div>`);
   if (has(b.momentum.teacher) || has(b.momentum.card_front)) {
     out.push(`<div class="momentum"><span class="lb">모멘텀으로 잇기</span>${has(b.momentum.teacher) ? `<p${de(i, 'momentum.teacher')}>${rich(b.momentum.teacher, 'plain')}</p>` : ''}${has(b.momentum.card_front) ? `<div class="mini-card"><small>초대 카드 앞면</small><b${de(i, 'momentum.card_front')}>${rich(b.momentum.card_front, 'plain')}</b></div>` : ''}</div>`);
   }
-  if (has(b.short_version)) out.push(`<p class="short"><b>30분 반일 때</b> <span${de(i, 'short_version')}>${rich(b.short_version, 'plain')}</span></p>`);
   return `<section class="unit" data-u="${i}">${out.join('\n')}</section>`;
 }
 
@@ -179,27 +178,26 @@ const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
 function studentUnit(u, i, de) {
   const b = u.body;
   const out = [lessonHead(b, i, de)];
-  if (has(b.memory.text) || has(b.memory.ref)) out.push(`<div class="memory"><span class="lb">이번 주 암송</span>${has(b.memory.text) ? `<p${de(i, 'memory.text')}>${rich(b.memory.text, 'plain')}</p>` : ''}${has(b.memory.ref) ? `<cite${de(i, 'memory.ref')}>${esc(b.memory.ref)}</cite>` : ''}</div>`);
-  out.push(`<div class="step">${stepHead(1, '열기')}${has(b.open.student) ? `<p${de(i, 'open.student')}>${rich(b.open.student, 'blank')}</p>` : ''}${lines(3)}</div>`);
+  out.push(`<div class="step">${stepHead(1, '열기')}${has(b.open.student) ? `<p${de(i, 'open.student')}>${rich(b.open.student, 'blank')}</p>` : ''}${lines(4)}</div>`);
   out.push(`<div class="step">${stepHead(2, '말씀')}${scripture(b.passage, i, 'passage', de)}<ol class="points">${b.word.points.map((p, k) => `<li><p${de(i, `word.points.${k}.text`)}>${rich(p.text, 'blank')}</p></li>`).join('')}</ol></div>`);
-  out.push(`<div class="step">${stepHead(3, '나누기')}<ol class="qs">${b.share.questions.map((q, k) => `<li><p class="q"${de(i, `share.questions.${k}.q`)}>${rich(q.q, 'blank')}</p>${lines(3)}</li>`).join('')}</ol></div>`);
+  out.push(`<div class="step">${stepHead(3, '함께 이야기하기')}<ol class="qs">${b.share.questions.map((q, k) => `<li><p class="q"${de(i, `share.questions.${k}.q`)}>${rich(q.q, 'blank')}</p>${lines(5)}</li>`).join('')}</ol></div>`);
+  // 주간 실천 달력: 친구 이름을 적는 실천이면 친구마다 한 줄, 아니면 이번 주 실천 한 줄
+  const head = `<tr><th>${b.challenge.kind === 'friends' ? '친구 이름' : '이번 주 실천'}</th>${DAYS.map(d => `<th>${d}</th>`).join('')}</tr>`;
   const row = `<tr><td></td>${DAYS.map(() => '<td></td>').join('')}</tr>`;
-  const friends = `<table class="friends"><tr><th>친구 이름</th>${DAYS.map(d => `<th>${d}</th>`).join('')}</tr>${row.repeat(3)}</table>`;
-  out.push(`<div class="step">${stepHead(4, '도전')}${has(b.challenge.student) ? `<p${de(i, 'challenge.student')}>${rich(b.challenge.student, 'blank')}</p>` : ''}${b.challenge.kind === 'friends' ? friends : lines(4)}</div>`);
-  out.push(`<div class="step">${stepHead(5, '마무리')}<div class="closing">${has(b.close.commitment) ? `<div class="commit"${de(i, 'close.commitment')}>${rich(b.close.commitment, 'blank')}</div>` : ''}<div class="sign"><span>이름</span><i></i><span>날짜</span><i></i></div></div></div>`);
+  const week = `<table class="friends week">${head}${row.repeat(b.challenge.kind === 'friends' ? 3 : 1)}</table>`;
+  out.push(`<div class="step">${stepHead(4, '다음 걸음')}${has(b.challenge.student) ? `<p${de(i, 'challenge.student')}>${rich(b.challenge.student, 'blank')}</p>` : ''}${b.challenge.kind === 'friends' ? '' : lines(4)}${week}${memoryBox(b, i, de)}<div class="closing">${has(b.close.commitment) ? `<div class="commit"${de(i, 'close.commitment')}>${rich(b.close.commitment, 'blank')}</div>` : ''}<div class="sign"><span>이름</span><i></i><span>날짜</span><i></i></div></div></div>`);
   return `<section class="unit" data-u="${i}">${out.join('\n')}</section>`;
 }
 
 function teacherIntro() {
   return `<section class="front intro">
   <h2 class="toc-title">이 공과의 흐름</h2>
-  <p>한 과는 주일 분반 45분에 맞췄습니다. 학생용에는 빈칸과 쓰는 칸이 있고, 교사용에는 같은 자리에 정답과 진행 방법이 있습니다.</p>
+  <p>예배 후 공과와 특별 수업 어디서나 쓸 수 있게 만들었습니다. 학생용에는 빈칸과 쓰는 칸이 있고, 교사용에는 같은 자리에 정답과 진행할 말, 질문마다 예상 답변이 있습니다. 처음 가르치는 분도 교사용을 그대로 읽으며 진행할 수 있습니다.</p>
   <ol class="intro-steps">
     <li><b>01 열기</b><span>마음을 열고 오늘 주제로 들어갑니다.</span></li>
     <li><b>02 말씀</b><span>본문을 함께 읽고, 핵심 문장의 빈칸을 채웁니다.</span></li>
-    <li><b>03 나누기</b><span>질문으로 자기 삶을 돌아보고 나눕니다.</span></li>
-    <li><b>04 도전</b><span>이번 주에 할 한 가지를 정합니다.</span></li>
-    <li><b>05 마무리</b><span>결단 문장을 함께 읽고 기도합니다.</span></li>
+    <li><b>03 함께 이야기하기</b><span>질문으로 자기 삶을 돌아보고 나눕니다.</span></li>
+    <li><b>04 다음 걸음</b><span>이번 주에 할 한 가지를 정해 실천 달력에 표시하고, 암송 구절을 외우고, 결단 문장을 함께 읽고 기도합니다.</span></li>
   </ol>
   <p>과마다 끝에 있는 「모멘텀으로 잇기」는 그 과에서 배운 것을 친구 초대로 잇는 안내입니다. 친구 초대 카드는 따로 인쇄해 학생들에게 나눠 주세요.</p>
 </section>`;
