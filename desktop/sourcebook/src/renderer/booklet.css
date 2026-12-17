@@ -42,6 +42,9 @@ em { font-style: normal; font-weight: inherit; text-decoration: underline; text-
 .opener { margin: 22mm 0 11mm; }
 .opener .no { font-family: 'Noto Sans KR', sans-serif; font-weight: 200; font-size: 34pt; line-height: 1; color: var(--deep); letter-spacing: -.02em; }
 .opener h2 { margin-top: 5mm; padding-top: 4mm; border-top: 1px solid var(--ink); font-size: 17pt; line-height: 1.4; letter-spacing: -.01em; }
+/* 모듈 책: 과(장 표지) 안의 문서·장 이름 — 소제목보다 한 단 위 */
+.sec { font-family: 'Noto Sans KR', sans-serif; font-size: 12pt; font-weight: 700; color: var(--deep); margin: 10mm 0 3mm; padding-bottom: 1.6mm; border-bottom: 1px solid var(--line); line-height: 1.45; break-after: avoid; }
+.opener + .sec { margin-top: 2mm; }
 .sub { font-family: 'Noto Sans KR', sans-serif; font-size: 10.6pt; font-weight: 700; color: var(--deep); margin: 7mm 0 2.5mm; line-height: 1.5; break-after: avoid; }
 p.body { margin: 0; text-align: justify; word-break: normal; line-break: strict; text-indent: 1em; orphans: 2; widows: 2; }
 .sub + p.body, .opener + p.body, blockquote + p.body, aside + p.body, .list + p.body, .questions + p.body { text-indent: 0; }
