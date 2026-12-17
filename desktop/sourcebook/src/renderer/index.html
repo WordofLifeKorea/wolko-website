@@ -19,10 +19,11 @@
   <header class="top">
     <div class="brand-nav">
       <strong class="brand">WOLKO Publisher</strong>
-      <nav class="nav"><span class="on">책장</span><button id="glossaryBtn" class="navlink">용어집</button></nav>
+      <nav class="nav"><span class="on">책장</span><button id="glossaryBtn" class="navlink adv">용어집</button></nav>
     </div>
     <div class="top-right">
       <button id="accountBtn" class="btn ghost">로그인</button>
+      <button id="advBtn" class="btn ghost" aria-pressed="false" title="앱 안 번역·모듈 넣기·판 엮기 같은 큰 기능을 보이거나 숨겨요. 큰 작업은 리소스 개발 프로젝트에서 하고, 앱은 불러와 다듬는 데 써요.">번역·엮기 켜기</button>
       <button id="updateBtn" class="btn ghost">업데이트 확인</button>
       <span id="appVer" class="ver"></span>
     </div>
@@ -33,12 +34,12 @@
       <label class="pick-all"><input type="checkbox" id="pickAll" aria-label="모두 선택"> 모두 선택</label>
       <span id="pickCount" class="muted"></span>
       <span id="bulkBar" class="bulk" hidden>
-        <button id="bulkTranslate" class="btn">번역</button>
+        <button id="bulkTranslate" class="btn adv">번역</button>
         <button id="bulkPdf" class="btn">PDF 저장</button>
         <button id="bulkRemove" class="btn danger">지우기</button>
       </span>
-      <button id="moduleBtn" class="btn" title="본부에서 통째로 받은 모듈 폴더나 zip 을 여러 개 넣으면, 모듈마다 책 한 권으로 만들어요">모듈 넣기</button>
-      <button id="importBtn" class="btn primary">문서 올리기</button>
+      <button id="moduleBtn" class="btn adv" title="본부에서 통째로 받은 모듈 폴더나 zip 을 여러 개 넣으면, 모듈마다 책 한 권으로 만들어요">모듈 넣기</button>
+      <button id="importBtn" class="btn primary adv">문서 올리기</button>
     </div>
   </div>
   <!-- NAS 의 Translations 폴더 (NAS 모듈 서비스가 연결돼 있을 때만 보인다) -->
@@ -47,7 +48,12 @@
     <ul id="modules" class="mod-list"></ul>
   </section>
   <ul id="projects" class="shelf"></ul>
-  <footer class="lib-steps">
+  <footer class="lib-steps simple-only">
+    <div><b>01 불러오기</b><span>리소스 개발에서 NAS 에 올린 책을 「NAS 모듈」에서 골라 책장에 꽂아요</span></div>
+    <div><b>02 다듬기</b><span>12주·4주 교사용·초등용·중고등용 판을 골라 어색한 말·낱말·제목·색을 고쳐요</span></div>
+    <div><b>03 내보내기</b><span>PDF 로 받아요. 고친 원고는 NAS 책 폴더의 「앱 수정본」에 따로 남아요</span></div>
+  </footer>
+  <footer class="lib-steps adv">
     <div><b>01 올리기</b><span>Word·PDF를 끌어다 놓으면 바로 번역을 시작해요</span></div>
     <div><b>02 번역</b><span>표지 아래 막대가 번역 진행이에요</span></div>
     <div><b>03 책자</b><span>표지를 누르면 원문과 책자를 나란히 보며 다듬어요</span></div>
@@ -63,7 +69,7 @@
     </div>
     <div class="ed-actions">
       <span id="progressText" class="muted"></span>
-      <button id="translateBtn" class="btn">번역 시작</button>
+      <button id="translateBtn" class="btn adv">번역 시작</button>
       <button id="pdfBtn" class="btn primary">PDF 만들기</button>
     </div>
   </header>
@@ -195,6 +201,7 @@
         <p id="fvFilesNote" class="muted small"></p>
         <div id="fvFiles" class="fv-files"></div>
       </details>
+      <div id="fvNas" class="fv-nas" hidden><p id="fvNasText" class="muted small" role="status"></p><button type="button" id="fvNasPush" class="btn sm ghost" title="고친 원고와 고친 곳 목록을 NAS 책 폴더 안 「앱 수정본」 폴더에 지금 써요">NAS 앱 수정본에 지금 쓰기</button></div>
       <div class="fv-foot"><button type="button" id="fvReset" class="btn sm ghost" hidden>NAS 원고로 되돌리기</button><button type="button" id="fvRemove" class="btn ghost danger sm">책장에서 지우기</button></div>
     </section>
     <section class="col-book">

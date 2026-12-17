@@ -1,4 +1,5 @@
-# 월코 소스북 모듈 서비스 (NAS) — Translations 폴더를 읽기 전용으로 홈페이지 서버에 보여 준다.
+# 월코 소스북 모듈 서비스 (NAS) — Translations 폴더를 홈페이지 서버에 보여 준다.
+# 쓰기는 책 폴더 안 「앱 수정본」 폴더 하나뿐 (앱에서 고친 원고, LIBRARY_WRITE=1 일 때).
 # 설치 순서: docs/sourcebook-library-nas.md
 # .env 에 SOURCEBOOK_LIBRARY_TOKEN(32자 이상 새 비밀값)과 TRANSLATIONS_DIR(Translations 폴더의 NAS 경로)을 적는다.
 services:
@@ -8,14 +9,15 @@ services:
     command: ["node", "server.mjs"]
     restart: unless-stopped
     # 리눅스 권한은 모두 뺀다. Translations 를 못 읽으면(/health 503) .env 의 LIBRARY_USER 에
-    # 그 폴더를 읽을 수 있는 DSM 사용자의 UID:GID 를 적는다. 폴더는 읽기 전용으로 붙인다
+    # 그 폴더를 읽고 쓸 수 있는 DSM 사용자의 UID:GID 를 적는다. 서버 코드는 「앱 수정본」 폴더 밖에는 쓰지 않는다
     user: "${LIBRARY_USER:-0:0}"
     environment:
       LIBRARY_DIR: /library
       SOURCEBOOK_LIBRARY_TOKEN: ${SOURCEBOOK_LIBRARY_TOKEN:?Set SOURCEBOOK_LIBRARY_TOKEN in .env}
+      LIBRARY_WRITE: ${LIBRARY_WRITE:-1}
     volumes:
       - ./server.mjs:/app/server.mjs:ro
-      - ${TRANSLATIONS_DIR:?Set TRANSLATIONS_DIR in .env}:/library:ro
+      - ${TRANSLATIONS_DIR:?Set TRANSLATIONS_DIR in .env}:/library
     ports:
       - "127.0.0.1:8090:8080"
     read_only: true

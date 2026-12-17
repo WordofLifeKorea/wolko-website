@@ -19,6 +19,7 @@ const { buildBookletHtml, THEMES } = require('./lib/booklet');
 const E = require('./lib/editions');
 const { buildEditionHtml, bookFileLabel } = require('./lib/editionBooklet');
 const F = require('./lib/finished');
+const EN = require('./lib/editednas');
 const D = require('./lib/designs');
 const FD = require('./lib/findesign');
 const { templateSvg } = require('./lib/templatesvg');
@@ -424,8 +425,18 @@ async function makeFinished({ module, ref, single, title, items }) {
   };
   return shelf.create(project);
 }
-ipcMain.handle('modules:makeBook', async (_e, { path: p, module, moduleIsFile }) => {
+ipcMain.handle('modules:makeBook', async (_e, { path: p, module, moduleIsFile, finishedOnly }) => {
   needLogin();
+  // 간단 보기(리소스 개발 프로젝트가 다 짠 책을 불러오기만): PDF 를 받지도 묻지도 않고 그 폴더의 판들을 완성본으로 꽂는다
+  if (finishedOnly) {
+    if (!F.isPdf(p)) return { ok: false, error: 'PDF 만 책장에 꽂을 수 있어요.' };
+    try {
+      const { ref, single } = F.finishedRef(p, moduleIsFile);
+      const found = F.finishedItems((await moduleList()).modules, ref, single);
+      if (!found.items.some(i => i.path === p)) return { ok: false, error: 'NAS 목록에서 이 파일을 찾지 못했어요. 잠시 뒤 다시 해 주세요.' };
+      return { ok: true, finished: true, project: await makeFinished({ module, ref, single, ...found }) };
+    } catch (e) { return { ok: false, error: e.message }; }
+  }
   const dir = fs.mkdtempSync(path.join(app.getPath('temp'), 'sourcebook-module-'));
   try {
     const bytes = await api.downloadModuleFile(p);
@@ -833,6 +844,7 @@ async function saveUnit(id, folder, info, unit, value) {
     p.manuscript = { folder, kind: 'text', edits: list, editedAt: now };
     if (first && list.length) p.log.push({ at: now, text: `원고를 앱에서 고치기 시작함 (NAS ${folder}/source)` });
   });
+  queueNasEdited(id);
   return { ok: true, text: t, count: targets.length, missed: saved ? textMissed(saved, info) : 0 };
 }
 ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value }) => {
@@ -864,6 +876,7 @@ ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value }) => 
       if (first) p.log.push({ at: now, text: `원고를 앱에서 고치기 시작함 (NAS ${folder}/source)` });
     });
     if (error) return { ok: false, error };
+    queueNasEdited(id);
     return { ok: true, lesson: saved.manuscript ? saved.manuscript.lessons[index] : null };
   } catch (e) { return { ok: false, error: e.message }; }
 });
@@ -874,7 +887,57 @@ ipcMain.handle('manuscript:reset', async (_e, { id }) => {
     delete p.manuscript;
     p.log.push({ at: new Date().toISOString(), text: '앱에서 고친 원고를 지우고 NAS 원고로 되돌림' });
   });
+  queueNasEdited(id);
   return { ok: true };
+});
+// ── NAS 「앱 수정본」: 고친 원고를 NAS 책 폴더 안에 따로 쓴다 (사용자 결정 2026-12-17, NAS 원본은 그대로) ─────────────
+// 고칠 때마다 바로 쓰지 않고 조금 기다렸다가 한 번에 (잇달아 고치면 마지막 것만). 결과는 화면에 알린다
+const nasTimers = new Map();
+const nasState = new Map(); // 책 id → { at, ok, error, count }
+function queueNasEdited(id, wait = 4000) {
+  clearTimeout(nasTimers.get(id));
+  nasTimers.set(id, setTimeout(() => {
+    nasTimers.delete(id);
+    pushNasEdited(id).catch((e) => { nasState.set(id, { at: new Date().toISOString(), ok: false, error: e.message }); send('manuscript:nas', { id, ...nasState.get(id) }); });
+  }, wait));
+}
+async function nasEditedFiles(project, folder, info) {
+  const base = { title: project.titleKo || project.title || folder, folder, when: new Date().toLocaleString('ko-KR') };
+  const ms = project.manuscript;
+  if (info.kind === 'text') {
+    const edits = (ms && ms.edits) || [];
+    if (!edits.length) return EN.emptyFiles(base);
+    const applied = await pybuild.applyEdits(info.srcDir, edits);
+    return EN.textFiles({ ...base, units: info.units, edits, applied });
+  }
+  if (!ms || !ms.lessons) return EN.emptyFiles(base);
+  return EN.lessonFiles({ ...base, orig: info.lessons, now: ms.lessons, books: info.books });
+}
+async function pushNasEdited(id) {
+  const project = await shelf.load(id);
+  if (!project.finished || project.finished.local) return;
+  const folder = sourceFolder(project, []) || sourceFolder(project, (await moduleList()).modules);
+  if (!folder) return;
+  const info = await sourceInfo(folder);
+  const files = await nasEditedFiles(project, folder, info);
+  let state;
+  try {
+    await api.saveEdited(folder, files);
+    const note = files.find(f => f.name === EN.NOTE);
+    const m = note && note.text.match(/## 고친 곳 (\d+)개/);
+    state = { at: new Date().toISOString(), ok: true, count: m ? Number(m[1]) : 0, where: `${folder}/앱 수정본` };
+  } catch (e) {
+    state = { at: new Date().toISOString(), ok: false, error: e.message };
+  }
+  nasState.set(id, state);
+  send('manuscript:nas', { id, ...state });
+}
+ipcMain.handle('manuscript:nasState', (_e, { id }) => nasState.get(id) || null);
+ipcMain.handle('manuscript:nasPush', async (_e, { id }) => {
+  needLogin();
+  clearTimeout(nasTimers.get(id)); nasTimers.delete(id);
+  try { await pushNasEdited(id); } catch (e) { nasState.set(id, { at: new Date().toISOString(), ok: false, error: e.message }); }
+  return nasState.get(id) || null;
 });
 const reportOver = (text) => (String(text || '').match(/over=([^\s]*)/) || [, ''])[1].split(',').filter(Boolean).map(x => x.split(':')[0]);
 /**

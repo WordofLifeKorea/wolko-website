@@ -62,6 +62,8 @@ function commonSuffix(list) {
 
 const ORDER = [/교사|강사|인도자|발표자|지도자/, /초등/, /중고등|청소년/, /학생|참가자|청중/];
 const rank = (label) => { const i = ORDER.findIndex(re => re.test(label)); return i < 0 ? ORDER.length : i; };
+/** 기간으로 나뉜 판(「12주 교사용」「4주 초등용」)은 긴 기간부터: 12주 → 4주. 기간이 없으면 0 */
+const period = (label) => { const m = String(label).match(/^(\d+)\s*(?:주|과|시간)\s/); return m ? Number(m[1]) : 0; };
 
 /**
  * NAS 모듈 목록에서 이 완성본의 파일들. 판 이름(label)은 파일 이름의 공통 앞뒤를 뺀 나머지 (「교사용」, 「초등용」 …)
@@ -90,7 +92,7 @@ function finishedItems(modules, ref, single) {
     ...main.map((f, i) => ({ f, label: a.labels[i], print: false })),
     ...print.map((f, i) => ({ f, label: twin(f, b.labels[i]), print: true })),
   ].map(({ f, label: l, print: pr }) => ({ path: f.path, name: f.name || baseOf(f.path), size: f.size || 0, mtime: f.mtime || '', label: l || '책자', print: pr }));
-  items.sort((x, y) => (x.print - y.print) || (rank(x.label) - rank(y.label)) || x.label.localeCompare(y.label, 'ko'));
+  items.sort((x, y) => (x.print - y.print) || (period(y.label) - period(x.label)) || (rank(x.label) - rank(y.label)) || x.label.localeCompare(y.label, 'ko'));
   const stem = (f) => stemOf(f.name || baseOf(f.path)).replace(PRINT_MARK, ' ').trim();
   const pre = a.pre.replace(SEP, '').trim();
   const title = main.length === 1 ? stem(main[0]) : pre.length >= 2 ? pre : (print.length === 1 && !main.length ? stem(print[0]) : baseOf(single ? stemOf(ref) : ref));
@@ -113,4 +115,4 @@ function describeChange(before, after) {
   return [added && `새 판 ${added}개`, changed && `바뀐 판 ${changed}개`, gone && `빠진 판 ${gone}개`].filter(Boolean).join(', ');
 }
 
-module.exports = { finishedRef, inFinished, shelfHas, finishedItems, itemsChanged, describeChange, commonPrefix, isPdf, dirOf };
+module.exports = { period, finishedRef, inFinished, shelfHas, finishedItems, itemsChanged, describeChange, commonPrefix, isPdf, dirOf };

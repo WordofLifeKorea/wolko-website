@@ -2,14 +2,15 @@
 
 NAS 의 `wolko / Media & Resources / Translations` 폴더에 있는 모듈을 WOLKO Publisher(예전 이름 월코 소스북)
 책장의 「NAS 모듈」 칸에 보여 주고, 0.1.8 부터는 같은 폴더의 `월코 소스북 설치파일` 에서 새 판 설치 파일을 내주는
-작은 읽기 전용 서비스입니다.
+작은 서비스입니다. 0.2.15 부터는 앱에서 고친 원고를 책 폴더 안 `앱 수정본` 폴더에 따로 씁니다(그 밖은 읽기만).
 
 ```
 프로그램 ──(포탈 로그인)──> 홈페이지 서버 /api/sourcebook/modules ──(비밀 토큰)──> NAS 모듈 서비스 ──(읽기만)──> Translations 폴더
 ```
 
 - 프로그램은 NAS 에 직접 닿지 않습니다. 포탈 계정으로 홈페이지 서버를 거칩니다.
-- 서비스는 Translations 폴더를 **읽기 전용**으로 붙여 쓰기·지우기를 할 수 없습니다.
+- 서비스는 Translations 폴더를 읽기만 합니다. 쓰는 곳은 책 폴더(`source/build.py` 가 있는 폴더) 안 `앱 수정본` 하나뿐입니다
+  (`POST /edited`, `.env` 의 `LIBRARY_WRITE=1` 일 때, compose.yaml 기본값 1). 그 폴더는 「NAS 모듈」 목록에 나오지 않습니다.
 - 보여 주는 것: 맨 위 폴더(모듈 하나)와 그 안의 PDF·Word(.docx)·.md·.txt, 맨 위의 낱개 문서.
 - 빼는 것: `월코 소스북 설치파일`, 숨김(`.`)·`_` 로 시작하는 이름, `source`·`src`·`에셋`·`assets`·`fonts`·`tools`·`bib`
   같은 작업 폴더, Word 임시 잠금 파일(`~$`). 모듈 폴더 아래 4층까지, 모듈마다 500개까지.
@@ -100,6 +101,18 @@ NAS 의 `wolko / Media & Resources / Translations` 폴더에 있는 모듈을 WO
 
 새 판을 낼 때는 예전처럼 `월코 소스북 설치파일/<버전>/` 폴더에 설치 파일과 `latest.yml`·`latest-mac.yml` 을 넣기만 하면
 사무실(NAS 폴더)과 밖(홈페이지 서버) 모두 그 판을 찾습니다.
+
+## 앱 수정본 쓰기 켜기 (0.2.15)
+
+앱에서 어체·낱말·제목을 고치면 그 책 폴더 안에 `앱 수정본/고친 곳.md`(원래 → 고친 목록)와
+`앱 수정본/source/<고친 원고 파일>`(12과 꼴은 `고친 원고.json`)을 씁니다. NAS 원본 `source/` 는 바꾸지 않습니다.
+리소스 개발 프로젝트가 원고를 새로 올릴 때 이 폴더를 보고 고친 곳을 넣습니다.
+
+1. NAS 의 `wolko-sourcebook-library` 폴더에서 `server.mjs`·`compose.yaml` 을 이 판으로 바꿉니다(예전 것은 `.bak-0.2.14`).
+2. compose.yaml 은 Translations 를 쓰기 되게 붙입니다(`:ro` 를 뺌). 서버 코드는 `앱 수정본` 밖에는 쓰지 않습니다.
+3. Container Manager 에서 프로젝트를 다시 빌드·시작합니다.
+4. 쓰기 권한이 없으면 앱에 「NAS 에 고친 원고를 쓰지 못했어요」가 뜹니다. 그때는 `.env` 의 `LIBRARY_USER` 를
+   Translations 를 쓸 수 있는 DSM 사용자의 UID:GID 로 맞춥니다. 끄려면 `.env` 에 `LIBRARY_WRITE=0`.
 
 ## 운영
 

@@ -4,7 +4,7 @@
  *   host.load(files)              원고 틀 파일들 [{ name, b64 }] 을 /src 에 넣는다 (바뀌었을 때만 부른다).
  *                                 글자 그대로(바이트)를 넘긴다 — 성경 저장본(bib/)은 UTF-8 이 아닌 것도 있다
  *   host.call(op, arg, lessons)   op: 'lessons' | 'html' (「12과 공과책」 꼴: content*.py 의 과 dict) — lessons 를 주면 원고 대신 그것으로 짠다
- *                                 op: 'kind' | 'units' | 'gbuild' (모양이 정해지지 않은 틀: 문자열 토막을 고쳐 build.py 를 그대로 돌린다)
+ *                                 op: 'kind' | 'units' | 'gbuild' | 'gapply' (모양이 정해지지 않은 틀: 문자열 토막을 고쳐 build.py 를 그대로 돌린다)
  *                                 결과는 JSON 글
  */
 (function (root) {
@@ -174,6 +174,16 @@ def _units():
         for u in us:
             out.append([n, u['s'], u['e'], u['t'], s.count('\n', 0, u['s']) + 1])
     return out
+def _gapply(arg):
+    # 고친 토막을 얹은 원고 파일 글 {파일 이름: 글} (고친 것이 있는 파일만) — NAS 「앱 수정본」에 쓰려고
+    edits = arg.get('edits') or []
+    out = {}
+    for n in _pyfiles():
+        if not any(e.get('f') == n for e in edits): continue
+        s = open(os.path.join(SRC, n), encoding='utf-8').read()
+        s2, m = apply(s, n, edits)
+        if s2 != s: out[n] = s2
+    return out
 def _gbuild(arg):
     edits = arg.get('edits') or []
     bleed = arg.get('bleed') or 0
@@ -291,6 +301,8 @@ def _run(op, arg):
         return json.dumps(_units(), ensure_ascii=False)
     if op == 'gbuild':
         return json.dumps(_gbuild(arg), ensure_ascii=False)
+    if op == 'gapply':
+        return json.dumps(_gapply(arg), ensure_ascii=False)
     _reset()
     if op == 'lessons':
         import importlib

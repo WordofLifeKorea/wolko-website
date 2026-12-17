@@ -21,7 +21,7 @@ contextBridge.exposeInMainWorld('sourcebook', {
   modules: {
     list: () => ipcRenderer.invoke('modules:list'),
     download: (p) => ipcRenderer.invoke('modules:download', { path: p }),
-    makeBook: (p, module, moduleIsFile) => ipcRenderer.invoke('modules:makeBook', { path: p, module, moduleIsFile: !!moduleIsFile }),
+    makeBook: (p, module, moduleIsFile, { finishedOnly = false } = {}) => ipcRenderer.invoke('modules:makeBook', { path: p, module, moduleIsFile: !!moduleIsFile, finishedOnly: !!finishedOnly }),
   },
   // 완성본 (다 짠 한국어 책자 PDF 를 그대로 꽂은 책): NAS 목록과 맞추기, PDF 를 앱 화면에 띄울 주소
   // color: 원고 없는 책이라 PDF 자체에 책 디자인 색을 입혀서 (lib/pdfrecolor.js)
@@ -36,6 +36,10 @@ contextBridge.exposeInMainWorld('sourcebook', {
     open: (id) => ipcRenderer.invoke('manuscript:open', { id }),
     save: (id, index, at, value) => ipcRenderer.invoke('manuscript:save', { id, index, path: at, value }),
     reset: (id) => ipcRenderer.invoke('manuscript:reset', { id }),
+    // NAS 「앱 수정본」에 고친 원고 쓰기 (저장하면 앱이 알아서 쓴다) — 상태 · 지금 쓰기 · 다 쓴 뒤 알림
+    nasState: (id) => ipcRenderer.invoke('manuscript:nasState', { id }),
+    nasPush: (id) => ipcRenderer.invoke('manuscript:nasPush', { id }),
+    onNas: on('manuscript:nas'),
     preview: (id, edition) => ipcRenderer.invoke('manuscript:preview', { id, edition }),
     locate: (id, text, prefer, context) => ipcRenderer.invoke('manuscript:locate', { id, text, prefer, context }),
     ask: (id, at, note) => ipcRenderer.invoke('manuscript:ask', { id, index: at.index, fi: at.fi, j: at.j, k: at.k, unit: at.unit ? { f: at.unit.f, s: at.unit.s } : undefined, note }),

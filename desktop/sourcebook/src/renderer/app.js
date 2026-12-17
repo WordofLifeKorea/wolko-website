@@ -57,6 +57,22 @@ const runText = (run) => `${run.name || '다른 분'} 님이 ${RUN_VERB[run.kind
 const locksBook = (run) => !!run && run.kind !== 'edition';
 /** 나 말고 이 책을 보고 있는 사람들 */
 const others = (viewers) => (viewers || []).filter(v => v.device !== state.device);
+// ── 간단 보기 (기본) ── 큰 작업(번역·12주/4주 재구성·디자인)은 리소스 개발 프로젝트에서 하고 NAS 에 올린다.
+// 앱은 그 책을 불러와 어체·낱말·제목·색만 고쳐 PDF 로 내보낸다. 「번역·엮기 켜기」로 예전 큰 기능을 다시 보일 수 있다 (컴퓨터마다 기억)
+const simpleMode = () => document.body.classList.contains('simple');
+function setSimple(on) {
+  document.body.classList.toggle('simple', on);
+  const b = document.getElementById('advBtn');
+  if (b) { b.textContent = on ? '번역·엮기 켜기' : '번역·엮기 끄기'; b.setAttribute('aria-pressed', String(!on)); }
+}
+setSimple(localStorage.getItem('sb.advanced') !== '1');
+document.getElementById('advBtn').addEventListener('click', () => {
+  const on = !simpleMode();
+  try { localStorage.setItem('sb.advanced', on ? '0' : '1'); } catch { /* */ }
+  setSimple(on);
+  lastListKey = ''; refreshList();
+  if (mods.open && $('#moduleDlg').open) renderModuleFiles();
+});
 const namesOf = (list) => [...new Set(list.map(v => v.name))].join(', ');
 let lastListKey = '';
 async function refreshList() {
@@ -106,7 +122,9 @@ async function refreshList() {
       <span class="bk-name">${esc(title)}</span><span class="bk-meta" title="${esc(design ? `${design.name} 디자인` : `${THEME_NAME[theme]} 테마`)}">${esc(stage)}${esc(by)}</span>
       ${seen.length ? `<span class="bk-who">${esc(namesOf(seen))} 님이 보는 중</span>` : ''}
     </li>`;
-  }).join('') + `<li class="drop-tile"><button type="button" id="dropTile">Word·PDF나<br>모듈 폴더·zip을<br>여기에 놓으면<br>바로 번역해요</button></li>`;
+  }).join('') + (simpleMode()
+    ? `<li class="drop-tile"><p class="tile-note">리소스 개발에서 다 만든 책은<br>위 「NAS 모듈」에서 골라<br>「책장에 꽂기」를 누르세요</p></li>`
+    : `<li class="drop-tile"><button type="button" id="dropTile">Word·PDF나<br>모듈 폴더·zip을<br>여기에 놓으면<br>바로 번역해요</button></li>`);
   for (const id of [...picked]) if (!state.projects.some(p => p.id === id)) picked.delete(id);
   $('.pick-all').hidden = !state.projects.length;
   renderPicks();
@@ -197,7 +215,9 @@ function renderModuleFiles() {
     const have = bookFrom(f.path);
     return `<li data-path="${esc(f.path)}"><span class="mf-text"><span class="mf-name" title="${esc(f.name)}">${esc(f.name)}</span>
       <span class="mf-meta">${esc(fmtSize(f.size))}${f.mtime ? ` · ${esc(fmtDay(f.mtime))}` : ''}${have ? ` · <span class="mf-have">책장에 있음</span>` : ''}</span></span>
-      <button type="button" class="btn ghost sm" data-act="get" aria-label="${esc(f.name)} 받기" aria-disabled="${mods.getting.has(f.path)}">받기</button><button type="button" class="btn sm" data-act="book" aria-label="${esc(f.name)}로 책 만들기" aria-disabled="${mods.making}">책 만들기</button></li>`;
+      <button type="button" class="btn ghost sm" data-act="get" aria-label="${esc(f.name)} 받기" aria-disabled="${mods.getting.has(f.path)}">받기</button>${simpleMode()
+        ? (/\.pdf$/i.test(f.path) ? `<button type="button" class="btn sm" data-act="book" aria-label="${esc(f.name)} 책장에 꽂기" aria-disabled="${mods.making}">책장에 꽂기</button>` : '')
+        : `<button type="button" class="btn sm" data-act="book" aria-label="${esc(f.name)}로 책 만들기" aria-disabled="${mods.making}">책 만들기</button>`}</li>`;
   }).join('')}</ul>`).join('');
   if (focus) {
     const li = [...$('#modFiles').querySelectorAll('li')].find(x => x.dataset.path === focus.path);
@@ -231,12 +251,14 @@ $('#modFiles').addEventListener('click', async (e) => {
   }
   const name = p.split('/').pop();
   const have = bookFrom(p);
-  if (!confirm(have ? `「${name}」로 만든 책 「${have.bookTitle || have.title}」이 이미 책장에 있어요. 새 책을 하나 더 만들까요?` : `「${name}」로 책장에 새 책을 만들까요?`)) return;
+  const simple = simpleMode();
+  if (simple && have) { toast(`이미 책장에 있어요: 「${have.bookTitle || have.title}」. NAS 에서 바뀐 판은 책을 열 때 맞춰요.`, 6000); return; }
+  if (!simple && !confirm(have ? `「${name}」로 만든 책 「${have.bookTitle || have.title}」이 이미 책장에 있어요. 새 책을 하나 더 만들까요?` : `「${name}」로 책장에 새 책을 만들까요?`)) return;
   // 만드는 동안은 (목록을 새로 그려도) 책 만들기를 다시 누를 수 없다
   mods.making = true; setBusy();
-  toast('NAS에서 받아 책을 만드는 중이에요…', 60000);
+  toast(simple ? '책장에 꽂는 중이에요…' : 'NAS에서 받아 책을 만드는 중이에요…', 60000);
   let r;
-  try { r = await sb.modules.makeBook(p, m ? m.name : '', !!(m && m.file)); } catch (err) { r = { ok: false, error: err.message }; }
+  try { r = await sb.modules.makeBook(p, m ? m.name : '', !!(m && m.file), { finishedOnly: simple }); } catch (err) { r = { ok: false, error: err.message }; }
   finally { mods.making = false; setBusy(); }
   if (r.canceled) { toast('그만뒀어요.'); return; }
   if (!r.ok) { toast(r.error || '책을 만들지 못했어요.', 6000); return; }
@@ -284,6 +306,7 @@ async function openFinished(id) {
   Object.assign(fv, { id, project: null, source: null, ms: null, ed: null, pdfPath: null, lesson: -1, sel: null, over: [], proposal: null, asking: false, note: '', scrollY: 0, viewText: '', typedAt: 0, plain: '', plainTag: '', palette: null, sample: null });
   fv.seq++;
   renderFvDesign(); // 앞 책의 디자인 이름·버튼을 지운다
+  renderFvNas(null);
   $('#fvTitle').textContent = p ? (p.titleKo || p.bookTitle || p.title) : '';
   $('#fvWhere').textContent = '';
   $('#fvFiles').innerHTML = '';
@@ -320,6 +343,7 @@ async function openFinished(id) {
       fv.ed = fv.ms.editions[0] || null;
       $('#fvFilesBox').open = false; // 원고로 짠 책이 가운데에 — 처음 PDF 들은 접어 둔다
       renderFvLessons(); renderFvEds(); renderFvFiles(); renderFvSide();
+      renderFvNas(await sb.manuscript.nasState(id).catch(() => null));
       await refreshFvPreview();
       return;
     }
@@ -397,11 +421,24 @@ async function showFvPdf(p) {
         : r.colorError ? `${stale}디자인 색을 입히지 못해 원래 색으로 보여 드려요: ${r.colorError}`
           : `${stale}다 짠 PDF 예요. 이 책은 NAS 에 원고(source)가 없어 글은 고칠 수 없지만, 「디자인 만들기」로 색은 바꿀 수 있어요.`);
 }
+/**
+ * 판 고르기 단추들. 판 이름이 「12주 교사용」「4주 초등용」처럼 기간으로 시작하면 기간마다 한 줄로 묶는다
+ * (리소스 개발 프로젝트가 NAS 에 올리는 여섯 판: 12주·4주 × 교사용·초등용·중고등용)
+ */
+function edButtons(list) {
+  const btn = (x, text) => `<button type="button" ${x.attr}="${esc(x.key)}" class="${x.on ? 'on' : ''}" aria-pressed="${x.on}" title="${esc(x.label)}">${esc(text)}</button>`;
+  const span = (l) => (String(l).match(/^(\d+\s*(?:주|과|시간))\s+(.+)$/) || []);
+  if (list.length < 2 || !list.every(x => span(x.label).length)) return list.map(x => btn(x, x.label)).join('');
+  const rows = new Map();
+  for (const x of list) { const [, when, who] = span(x.label); if (!rows.has(when)) rows.set(when, []); rows.get(when).push({ x, who }); }
+  return [...rows].map(([when, xs]) => `<span class="seg-row"><span class="seg-k">${esc(when)}</span>${xs.map(({ x, who }) => btn(x, who)).join('')}</span>`).join('');
+}
 function renderFvEds() {
   const pdfs = fv.ms ? [] : fvPdfItems();
-  $('#fvEds').innerHTML = fv.ms
-    ? fv.ms.editions.map(e => `<button type="button" data-ed="${esc(e)}" class="${fv.ed === e ? 'on' : ''}" aria-pressed="${fv.ed === e}">${esc(edName(e))}</button>`).join('')
-    : pdfs.map(i => `<button type="button" data-pdf="${esc(i.path)}" class="${fv.pdfPath === i.path ? 'on' : ''}" aria-pressed="${fv.pdfPath === i.path}">${esc(i.label)}</button>`).join('');
+  $('#fvEds').innerHTML = edButtons(fv.ms
+    ? fv.ms.editions.map(e => ({ attr: 'data-ed', key: e, label: edName(e), on: fv.ed === e }))
+    : pdfs.map(i => ({ attr: 'data-pdf', key: i.path, label: i.label, on: fv.pdfPath === i.path })));
+  $('#fvEds').classList.toggle('seg-rows', !!$('#fvEds').querySelector('.seg-row'));
   $('#fvPdf').hidden = $('#fvPrint').hidden = !(fv.ms && fv.ed);
   if (fv.ms && fv.ed) $('#fvPdf').textContent = `${edName(fv.ed)} PDF 받기`;
   renderFvDesign();
@@ -856,6 +893,26 @@ async function fvRender(bleed) {
   if (fv.id !== id) { if (r.ok) toast(`${label} PDF 를 내려받기 폴더에 저장했어요.`); else toast(r.error, 6000); return; }
   fvStatus(r.ok ? (overText(label, r.over) || '내려받기 폴더에 저장했어요.') : r.error, !r.ok || !!(r.over && r.over.length));
 }
+// NAS 「앱 수정본」: 고치면 앱이 조금 뒤 NAS 책 폴더 안 「앱 수정본」에 고친 원고·고친 곳 목록을 쓴다 (NAS 원본은 그대로)
+function renderFvNas(st) {
+  const box = $('#fvNas');
+  const show = !!(fv.ms && fv.project && fv.project.finished && !fv.project.finished.local);
+  box.hidden = !show;
+  if (!show) return;
+  const when = st && st.at ? new Date(st.at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) : '';
+  $('#fvNasText').textContent = !st ? (edited(fv.project) ? '고친 원고는 NAS 「앱 수정본」 폴더에 따로 써요.' : '글을 고치면 NAS 「앱 수정본」 폴더에 따로 써요. NAS 원본은 그대로예요.')
+    : st.ok ? `${when} NAS 「앱 수정본」에 썼어요${st.count ? ` (고친 곳 ${st.count}개)` : ' (고친 곳 없음)'}.`
+      : `NAS 「앱 수정본」에 쓰지 못했어요: ${st.error}`;
+  $('#fvNasText').classList.toggle('warn', !!(st && !st.ok));
+}
+sb.manuscript.onNas((st) => { if (st && st.id === fv.id) renderFvNas(st); });
+$('#fvNasPush').addEventListener('click', async () => {
+  if (!fv.id) return;
+  const id = fv.id;
+  $('#fvNasText').textContent = 'NAS 「앱 수정본」에 쓰는 중이에요…';
+  const st = await sb.manuscript.nasPush(id).catch(e => ({ ok: false, error: errText(e) }));
+  if (fv.id === id) renderFvNas(st);
+});
 $('#fvPdf').addEventListener('click', () => fvRender(false));
 $('#fvPrint').addEventListener('click', () => fvRender(true));
 $('#fvReset').addEventListener('click', async () => {
@@ -1739,9 +1796,13 @@ async function doImport(file, { modules = false } = {}) {
 $('#importBtn').addEventListener('click', () => doImport());
 $('#moduleBtn').addEventListener('click', () => doImport(null, { modules: true }));
 const lib = $('#library');
-lib.addEventListener('dragover', (e) => { e.preventDefault(); lib.classList.add('drag'); });
+lib.addEventListener('dragover', (e) => { e.preventDefault(); if (!simpleMode()) lib.classList.add('drag'); });
 lib.addEventListener('dragleave', (e) => { if (!lib.contains(e.relatedTarget)) lib.classList.remove('drag'); });
-lib.addEventListener('drop', async (e) => { e.preventDefault(); lib.classList.remove('drag'); for (const f of e.dataTransfer.files) await doImport(f); });
+lib.addEventListener('drop', async (e) => {
+  e.preventDefault(); lib.classList.remove('drag');
+  if (simpleMode()) { toast('지금은 간단 보기예요. 문서를 번역하려면 위 「번역·엮기 켜기」를 누르세요.', 6000); return; }
+  for (const f of e.dataTransfer.files) await doImport(f);
+});
 document.addEventListener('dragover', (e) => e.preventDefault());
 document.addEventListener('drop', (e) => e.preventDefault());
 

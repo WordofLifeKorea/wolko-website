@@ -11,22 +11,26 @@
  *   GET /updates/latest?platform=win|mac → { installer: { version, name, size, sha512 } | null }
  *                             「월코 소스북 설치파일」/<버전>/ 에서 그 운영체제의 가장 새 설치 파일 (sha512 는 latest*.yml 에서)
  *   GET /updates/file?version=<버전>&name=<파일 이름> → 설치 파일 (밖에서도 「업데이트 확인」으로 받게)
+ *   POST /edited            { path: <책 폴더>, files: [{ name, text }] } → { ok, written }
+ *                             앱에서 고친 원고를 그 책 폴더 안 「앱 수정본」 폴더에만 쓴다 (NAS 원본은 그대로).
+ *                             보낸 것으로 앱 수정본을 통째로 바꾼다 — 거기 있던 .py·.json·.md 중 이번에 없는 것은 지운다.
+ *                             LIBRARY_WRITE=1 일 때만 (아니면 403). 폴더는 쓰기 되게 붙여야 한다 (compose.yaml)
  * /health 말고는 모두 Authorization: Bearer <SOURCEBOOK_LIBRARY_TOKEN> 이 있어야 한다.
  *
  * 보여 주는 것: 맨 위 폴더(모듈 하나)와 맨 위의 낱개 파일 중 PDF·Word(.docx)·.md·.txt.
  * 빼는 것: 숨김(.)·_로 시작하는 이름, 「월코 소스북 설치파일」, source·에셋·fonts 같은 작업 폴더, Word 잠금 파일(~$).
- * 쓰기는 없다. 폴더는 컨테이너에 읽기 전용으로 붙인다 (compose.yaml, docs/sourcebook-library-nas.md).
+ * 쓰기는 「앱 수정본」 폴더 하나뿐이다 (POST /edited). 그 밖은 읽기만 한다.
  */
 import http from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { readdir, readFile, stat, lstat, realpath } from 'node:fs/promises';
+import { readdir, readFile, stat, lstat, realpath, mkdir, writeFile, rename, rm } from 'node:fs/promises';
 import { join, extname, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const RULES = {
   exts: ['.pdf', '.docx', '.md', '.txt'],
-  skipDirs: ['source', 'src', '에셋', 'assets', 'fonts', 'tools', 'bib', 'node_modules'],
+  skipDirs: ['source', 'src', '에셋', 'assets', 'fonts', 'tools', 'bib', 'node_modules', '앱 수정본'],
   setupFolder: '월코 소스북 설치파일',
   maxDepth: 4,    // 모듈 폴더 아래로 몇 층까지
   maxFiles: 500,  // 모듈 하나에 보여 줄 파일 수
@@ -39,6 +43,14 @@ export const SOURCE = {
   maxDepth: 2,              // source 안에서 몇 층까지 (bib/, fonts/)
   maxFiles: 600,
   maxBytes: 25 * 1024 * 1024, // 파일 하나
+};
+/** 앱에서 고친 원고를 쓰는 곳 (책 폴더 안). 이 폴더 밖에는 쓰지 않는다 */
+export const EDITED = {
+  dir: '앱 수정본',
+  exts: ['.py', '.json', '.md', '.txt'],
+  maxFiles: 60,
+  maxBytes: 4 * 1024 * 1024,   // 파일 하나
+  maxTotal: 16 * 1024 * 1024,  // 한 번에 보내는 것 모두
 };
 const VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 const INSTALLER_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}\.(exe|dmg)$/i;
@@ -211,6 +223,67 @@ export async function resolveSourceFile(root, folder, file) {
   } catch { return null; }
 }
 
+/** 앱 수정본에 쓸 파일 이름: 「고친 곳.md」 또는 「source/content.py」 (한 층까지). 이상하면 null */
+export function cleanEditedName(value) {
+  const s = nfc(value || '');
+  if (!s || s.length > 200 || /[\\\x00-\x1f:*?"<>|]/.test(s)) return null;
+  const parts = s.split('/');
+  if (parts.length > 2 || parts.some(p => !p || p === '.' || p === '..' || p.startsWith('.'))) return null;
+  if (parts.length === 2 && parts[0] !== SOURCE.dir) return null;
+  return EDITED.exts.includes(extname(parts[parts.length - 1]).toLowerCase()) ? s : null;
+}
+/** 고친 원고 쓰기: 책 폴더(source/build.py 가 있는)의 「앱 수정본」을 보낸 파일들로 바꾼다. { written } 또는 { error, status } */
+export async function writeEdited(root, folder, files) {
+  const src = await resolveSourceDir(root, folder);
+  if (!src) return { status: 404, error: 'book folder not found' };
+  if (!Array.isArray(files) || !files.length || files.length > EDITED.maxFiles) return { status: 400, error: 'bad files' };
+  const list = [];
+  let total = 0;
+  for (const f of files) {
+    const name = cleanEditedName(f && f.name);
+    if (!name || typeof f.text !== 'string') return { status: 400, error: 'bad file' };
+    const bytes = Buffer.from(f.text, 'utf8');
+    if (bytes.length > EDITED.maxBytes) return { status: 413, error: 'file too large' };
+    total += bytes.length;
+    if (list.some(x => x.name === name)) return { status: 400, error: 'duplicate file' };
+    list.push({ name, bytes });
+  }
+  if (total > EDITED.maxTotal) return { status: 413, error: 'too large' };
+  const book = join(src, '..');
+  const out = join(book, EDITED.dir);
+  // 앱 수정본(과 그 안 source)이 링크면 쓰지 않는다
+  for (const d of [out, join(out, SOURCE.dir)]) {
+    try { if ((await lstat(d)).isSymbolicLink()) return { status: 409, error: 'link' }; } catch { /* 없음 — 만든다 */ }
+  }
+  await mkdir(join(out, SOURCE.dir), { recursive: true });
+  if (!(await inside(root, out))) return { status: 409, error: 'outside' };
+  const stamp = `${process.pid}-${Date.now()}`;
+  for (const f of list) {
+    const abs = join(out, ...f.name.split('/'));
+    const tmp = `${abs}.${stamp}.part`;
+    await writeFile(tmp, f.bytes);
+    await rename(tmp, abs);
+  }
+  // 이번에 보내지 않은 지난 파일은 지운다 (되돌린 고침이 남지 않게). 앱이 쓰는 종류만, 링크·폴더는 건드리지 않는다
+  const keep = new Set(list.map(f => f.name));
+  for (const [dir, pre] of [[out, ''], [join(out, SOURCE.dir), `${SOURCE.dir}/`]]) {
+    let entries = [];
+    try { entries = await readdir(dir, { withFileTypes: true }); } catch { continue; }
+    for (const e of entries) {
+      const name = pre + nfc(e.name);
+      if (!e.isFile() || keep.has(name) || !EDITED.exts.includes(extname(e.name).toLowerCase())) continue;
+      await rm(join(dir, e.name), { force: true });
+    }
+  }
+  return { written: list.map(f => f.name) };
+}
+async function readJson(req, limit) {
+  const chunks = [];
+  let n = 0;
+  for await (const c of req) { n += c.length; if (n > limit) throw Object.assign(new Error('too large'), { status: 413 }); chunks.push(c); }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
+
 /** 1.2.10 > 1.2.9 */
 function newer(a, b) {
   const x = a.split('.').map(Number), y = b.split('.').map(Number);
@@ -272,7 +345,7 @@ export async function resolveInstaller(root, version, name) {
   } catch { return null; }
 }
 
-export function createLibraryServer({ directory, token, cacheMs = 30000 }) {
+export function createLibraryServer({ directory, token, cacheMs = 30000, write = false }) {
   if (!directory || !token || token.length < 32) throw new Error('LIBRARY_DIR and a token of at least 32 characters are required');
   const credential = Buffer.from(`Bearer ${token}`);
   let cached = null, pending = null;
@@ -298,6 +371,18 @@ export function createLibraryServer({ directory, token, cacheMs = 30000 }) {
     }
     const supplied = Buffer.from(req.headers.authorization || '');
     if (supplied.length !== credential.length || !timingSafeEqual(supplied, credential)) { res.writeHead(401).end('Unauthorized'); return; }
+    if (url.pathname === '/edited') {
+      if (req.method !== 'POST') { res.writeHead(405, { Allow: 'POST' }).end(); return; }
+      if (!write) { res.writeHead(403).end('Writing is off'); return; }
+      let body;
+      try { body = await readJson(req, EDITED.maxTotal * 2 + 65536); } catch (e) { res.writeHead(e.status || 400).end('Bad request'); return; }
+      try {
+        const r = await writeEdited(directory, body && body.path, body && body.files);
+        const text = JSON.stringify(r.error ? { error: r.error } : { ok: true, written: r.written });
+        res.writeHead(r.status || 200, { 'Content-Type': 'application/json; charset=utf-8' }).end(text);
+      } catch { if (!res.headersSent) res.writeHead(500).end('Write failed'); }
+      return;
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }).end(); return; }
     try {
       if (url.pathname === '/modules') {
@@ -369,6 +454,6 @@ export function createLibraryServer({ directory, token, cacheMs = 30000 }) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  createLibraryServer({ directory: process.env.LIBRARY_DIR || '/library', token: process.env.SOURCEBOOK_LIBRARY_TOKEN })
+  createLibraryServer({ directory: process.env.LIBRARY_DIR || '/library', token: process.env.SOURCEBOOK_LIBRARY_TOKEN, write: process.env.LIBRARY_WRITE === '1' })
     .listen(Number(process.env.PORT || 8080), '0.0.0.0', () => console.log('sourcebook library on :8080'));
 }
