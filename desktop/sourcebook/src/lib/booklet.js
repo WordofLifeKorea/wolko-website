@@ -75,18 +75,31 @@ function buildBookletHtml(project, { fontCss = [], css = '' } = {}) {
   // 모듈 책은 공과와 같은 12과로 차례를 짜고, 문서·장은 과 안의 소제목으로 (차례가 장 수만큼 길어지지 않게)
   const groups = require('./modulepack').bookletGroups(project, chapters);
   const ROLE = { lesson: '교사용 대본', leader: '소그룹 인도 가이드', student: '학생 노트', parent: '부모님 편지' };
-  const secLabel = (s) => { const h = headingOf(s); const t = h ? (h.ko || h.src) : String(s.titleKo || s.title || '').split(' · ').pop(); return ROLE[s.role] ? `${ROLE[s.role]} · ${t}` : t; };
+  // 소제목: 역할 · 장 제목. 과 제목에 이미 든 장 제목이면 역할만, 장을 나눈 뒤쪽 조각이면 「(이어서)」
+  const secLabel = (s, unitTitle) => {
+    const h = headingOf(s);
+    let t = h ? (h.ko || h.src) : String(s.titleKo || s.title || '').split(' · ').pop();
+    if (s._of && !h) t += ' (이어서)';
+    if (!ROLE[s.role]) return t;
+    return t && String(unitTitle || '').includes(t) ? ROLE[s.role] : `${ROLE[s.role]} · ${t}`;
+  };
+  // 번호는 공과·강의안과 맞게 12과 번호 그대로 (모듈 과에 들지 않은 장은 번호 없이)
   const units = groups
-    ? groups.filter(g => g.sections.length).map(g => (g.loose ? { title: chapterTitle(g.sections[0]), head: headingOf(g.sections[0]), sections: g.sections, loose: true } : { title: g.title, sections: g.sections }))
-    : chapters.map(s => ({ title: chapterTitle(s), head: headingOf(s), sections: [s], loose: true }));
-  const toc = units.map((u, i) => `<li><span class="num">${two(i + 1)}</span><span class="t">${inline(u.title)}</span></li>`).join('');
-  const body = units.map((u, i) => `
+    ? groups.map(g => (g.loose ? { no: '', title: chapterTitle(g.sections[0]), head: headingOf(g.sections[0]), sections: g.sections, loose: true } : { no: two(g.no), title: g.title, sections: g.sections }))
+    : chapters.map((s, i) => ({ no: two(i + 1), title: chapterTitle(s), head: headingOf(s), sections: [s], loose: true }));
+  const unitBody = (u) => {
+    if (u.loose) return renderBlocks(u.sections[0].blocks);
+    if (!u.sections.length) return '<p class="body empty-unit">이 과에 따로 넣을 원문이 없어요. 앞뒤 과와 함께 다뤄요.</p>';
+    return u.sections.map(s => `<h3 class="sec"${headingOf(s) ? db(headingOf(s)) : ''}>${inline(secLabel(s, u.title))}</h3>\n${renderBlocks(s.blocks)}`).join('\n');
+  };
+  const toc = units.map(u => `<li><span class="num">${u.no}</span><span class="t">${inline(u.title)}</span></li>`).join('');
+  const body = units.map(u => `
 <section class="chapter">
   <header class="opener">
-    <div class="no">${two(i + 1)}</div>
+    <div class="no">${u.no}</div>
     <h2${u.head ? db(u.head) : ''}>${inline(u.title)}</h2>
   </header>
-  ${u.loose ? renderBlocks(u.sections[0].blocks) : u.sections.map(s => `<h3 class="sec"${headingOf(s) ? db(headingOf(s)) : ''}>${inline(secLabel(s))}</h3>\n${renderBlocks(s.blocks)}`).join('\n')}
+  ${unitBody(u)}
 </section>`).join('\n');
 
   return `<!DOCTYPE html>

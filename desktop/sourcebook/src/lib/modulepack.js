@@ -486,7 +486,18 @@ function splitChapter(sections, k) {
     out[Math.min(k - 1, Math.floor(((before + size(sec) / 2) * k) / total))].push(sec);
     before += size(sec);
   }
-  return out;
+  if (out.every(g => g.length)) return out;
+  // 장이 나눌 몫보다 적으면 장 안의 문단을 나눠서라도 과마다 내용이 있게 (조각은 _of 로 원래 장을 가리킴)
+  const flat = sections.flatMap(sec => (sec.blocks || []).map(b => ({ sec, b })));
+  if (flat.length < k) return out;
+  const parts = Array.from({ length: k }, () => []);
+  flat.forEach((x, i) => {
+    const part = parts[Math.floor((i * k) / flat.length)];
+    const last = part[part.length - 1];
+    if (last && last._of === x.sec) last.blocks.push(x.b);
+    else part.push(Object.assign({}, x.sec, { blocks: [x.b], _of: x.sec }));
+  });
+  return parts;
 }
 /**
  * 모듈 책의 책자 차례 — 공과와 같은 12과. 과마다 { title, sections } (sections 는 그 과 안 소제목이 될 장들).
@@ -513,12 +524,19 @@ function bookletGroups(project, list) {
     const u = les && Array.isArray(les.units) && les.units.length === map.length ? les.units[j] : null;
     const edTitle = u ? String((u.body && u.body.title) || (u.plan && u.plan.title) || '').replace(/\[\[([^\]\n]{1,60})\]\]/g, '$1').trim() : '';
     const base = m.chapters.map(c => lessonTitle(lessons, c)).join(' · ');
-    return { title: edTitle || (m.parts > 1 ? `${base} (${m.part}/${m.parts})` : base), sections };
+    return { no: j + 1, title: edTitle || (m.parts > 1 ? `${base} (${m.part}/${m.parts})` : base), sections };
   });
-  // 모듈 과에 들지 않은 장(있으면)은 끝에 그대로
-  const used = new Set(groups.flatMap(g => g.sections));
-  const rest = secs.filter(sec => !used.has(sec));
-  return rest.length ? [...groups, ...rest.map(sec => ({ title: '', sections: [sec], loose: true }))] : groups;
+  // 모듈 과에 들지 않은 장(있으면)은 번호 없이 원래 자리에 — 뒤따르는 첫 과 장이 든 과 앞, 없으면 끝
+  const where = new Map();
+  groups.forEach((g, j) => g.sections.forEach(sec => { const o = sec._of || sec; if (!where.has(o)) where.set(o, j); }));
+  const before = groups.map(() => []);
+  const tail = [];
+  secs.forEach((sec, i) => {
+    if (where.has(sec)) return;
+    const next = secs.slice(i + 1).find(x => where.has(x));
+    (next ? before[where.get(next)] : tail).push({ no: 0, title: '', sections: [sec], loose: true });
+  });
+  return [...groups.flatMap((g, j) => [...before[j], g]), ...tail];
 }
 
 /** 화면·작업 기록에 보일 한 줄 요약 */
