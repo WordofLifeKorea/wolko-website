@@ -1083,12 +1083,15 @@ ipcMain.handle('translate:start', async (_e, id) => {
       send('translate:progress', { id, state: 'running', done, batches: todo.length, stats: stats(project) });
       // 장(section) 몇 개를 함께 번역한다. 한 장 안의 묶음은 차례대로 보내 앞 묶음 번역을 흐름 참고(previous)로 넘긴다
       // (묶음을 아무렇게나 함께 보내면 바로 앞 묶음이 아직 번역 중이라 흐름 참고가 늘 비어 버린다)
+      // 제목 없는 긴 문서는 장 하나라 차례대로만 돌게 되므로, 한 줄은 묶음 LANE_MAX 개까지로 끊는다 (끊긴 자리만 흐름 참고가 빈다)
+      const LANE_MAX = 4;
       const lanes = [];
       for (const batch of todo) {
         const lane = lanes[lanes.length - 1];
-        if (lane && lane[0].sectionId === batch.sectionId) lane.push(batch); else lanes.push([batch]);
+        if (lane && lane[0].sectionId === batch.sectionId && lane.length < LANE_MAX) lane.push(batch); else lanes.push([batch]);
       }
-      await runPool(lanes, PARALLEL, async (lane) => { for (const batch of lane) {
+      // 한 줄에서 번역 말고 다른 오류(저장 실패 등)가 나면 다른 줄도 바로 멈춘다 (줄 하나가 장 하나라 runPool 은 줄 사이에서만 살핀다)
+      await runPool(lanes, PARALLEL, async (lane) => { try { for (const batch of lane) {
         if (ctl.signal.aborted) return;
         const segs = batch.blocks.map(b => ({ id: b.id, type: b.type, text: b.src }));
         // 문서 제목도 첫 묶음에 함께 번역해 책 제목 기본값으로 쓴다
@@ -1120,7 +1123,7 @@ ipcMain.handle('translate:start', async (_e, id) => {
         });
         done++;
         send('translate:progress', { id, state: 'running', done, batches: todo.length, stats: stats(project) });
-      } }, { stop: () => ctl.signal.aborted });
+      } } catch (e) { ctl.abort(); throw e; } }, { stop: () => ctl.signal.aborted });
       project = await shelf.update(id, (p) => {
         const st = stats(p);
         p.stage = st.translated === st.total ? 'reviewing' : 'organized';

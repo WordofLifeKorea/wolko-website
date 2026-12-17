@@ -72,7 +72,8 @@ test('번역·다듬기·엮기는 Claude 요청을 함께 보낸다 (main.js)',
   // 전체 다듬기·엮기 세션·과는 묶음을 함께
   assert.strictEqual((src.match(/await runPool\(todo, PARALLEL,/g) || []).length, 2);
   // 번역은 장을 함께, 한 장 안의 묶음은 차례대로 (흐름 참고가 비지 않게)
-  assert.match(src, /await runPool\(lanes, PARALLEL, async \(lane\) => \{ for \(const batch of lane\)/);
+  assert.match(src, /await runPool\(lanes, PARALLEL, async \(lane\) => \{ try \{ for \(const batch of lane\)/);
+  assert.match(src, /lane\.length < LANE_MAX/);
   // 로그인이 풀리면 함께 가던 요청도 멈춘다
   assert.ok((src.match(/ctl\.abort\(\)/g) || []).length >= 4);
   const se = src.slice(src.indexOf('async function startEditions'), src.indexOf("ipcMain.handle('edition:build'"));
