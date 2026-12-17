@@ -145,4 +145,8 @@ test('앱에 이어짐: 완성본을 짤 때 디자인 색, 미리보기는 원�
   assert.ok(html.indexOf('../lib/designs.js') < html.indexOf('../lib/findesign.js') && html.indexOf('../lib/findesign.js') < html.indexOf('src="app.js"'));
   assert.match(html, /id="fvDsMake"/);
   assert.match(html, /id="dsReset"/);
+  // 대화창도 원고 있는 완성본에는 지금 디자인을 보내 디자인 카드(같은 저장 길)를 낼 수 있다
+  const chat = fs.readFileSync(path.join(__dirname, '../src/renderer/chat.js'), 'utf8');
+  assert.match(chat, /const des = canDesign \? \{ design: designNow\(fv\.project\), designBook: fv\.id \} : \{\};/);
+  assert.equal((chat.match(/\.\.\.des,/g) || []).length, 2);
 });

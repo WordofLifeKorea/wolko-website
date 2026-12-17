@@ -280,7 +280,7 @@ async function openFinished(id) {
   const p = state.projects.find(x => x.id === id);
   $('#fvFilesBox').open = true;
   fv.drafts.clear();
-  Object.assign(fv, { id, project: null, source: null, ms: null, ed: null, pdfPath: null, lesson: -1, sel: null, over: [], proposal: null, asking: false, note: '', scrollY: 0, plain: '', sample: null });
+  Object.assign(fv, { id, project: null, source: null, ms: null, ed: null, pdfPath: null, lesson: -1, sel: null, over: [], proposal: null, asking: false, note: '', scrollY: 0, viewText: '', typedAt: 0, plain: '', sample: null });
   fv.seq++;
   $('#fvTitle').textContent = p ? (p.titleKo || p.bookTitle || p.title) : '';
   $('#fvWhere').textContent = '';
@@ -409,7 +409,9 @@ function renderFvLessons() {
 $('#fvLessons').addEventListener('click', (e) => { const li = e.target.closest('li[data-i]'); if (li) pickFvLesson(Number(li.dataset.i), true); });
 $('#fvLessons').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-i]'); if (li) pickFvLesson(Number(li.dataset.i), true); } });
 async function pickFvLesson(i, scroll) {
-  await fvFlush();
+  fv.clicks = (fv.clicks || 0) + 1; // 함께 스크롤이 이 사이에 다른 과로 되돌리지 않게
+  fv.picking = true;
+  try { await fvFlush(); } finally { fv.picking = false; }
   fv.lesson = i; fv.sel = null; fv.proposal = null;
   renderFvLessons(); renderFvSide();
   if (scroll) scrollFvToLesson(i);
@@ -480,6 +482,7 @@ function renderFvSide() {
     $('#fvAllForm').innerHTML = html;
     if (!f) $('#fvAll').open = true;
   }
+  if (fv.viewText) markFvVisible(fv.viewText, false);
 }
 function renderFvAsk() {
   const pr = fv.proposal;
@@ -564,6 +567,7 @@ async function fvSaveUnit(key) {
 }
 document.querySelector('#finView aside').addEventListener('input', (e) => {
   const el = e.target;
+  fv.typedAt = Date.now();
   if (el.dataset && el.dataset.unit && el.closest('.fv-form')) {
     const key = `u:${el.dataset.unit}`;
     const at = el.dataset.unit.lastIndexOf(':');
@@ -641,6 +645,7 @@ async function refreshFvPreview() {
   fv.over = r.over || [];
   fv.plain = r.plain || r.html; // 원래 색 책자 (디자인 시안 미리보기·색 바꾸기에)
   showFvHtml(r.html);
+  renderFvDesign(); // 대화창에서 디자인을 입혀 다시 짠 때도 이름을 맞춘다
   const lost = fv.ms.missed ? `앱에서 고친 글 ${fv.ms.missed}곳은 NAS 원고가 바뀌어 자리를 찾지 못해 이 판에 빠졌어요. 그 글을 다시 눌러 고쳐 주세요.` : '';
   fvStatus(overText(edName(ed), fv.over) || lost || (fv.ms.stale ? 'NAS 에 닿지 못해 지난번에 받은 원고 틀로 짰어요.' : '글을 누르면 오른쪽에서 고칠 수 있어요. 고치면 바로 팀 책장에 저장되고 다시 짜요.'), fv.over.length > 0 || !!lost);
 }
@@ -690,15 +695,98 @@ function scrollFvToLesson(i) {
   const h = hs.find(x => x.closest('.hero')) || hs[0];
   if (h) (h.closest('.page') || h).scrollIntoView({ block: 'start' });
 }
+// 가운데를 내리면 오른쪽이 따라간다: 지금 보이는 쪽의 과를 왼쪽에서 고르고, 그 쪽에 찍힌 원고 칸을 오른쪽에서 형광펜처럼 표시하며 그 칸으로 내린다
+let fvSyncTimer = null;
+function fvScrolled() { clearTimeout(fvSyncTimer); fvSyncTimer = setTimeout(syncFvToView, 120); }
+/** 미리보기 창에 지금 보이는 글과, 화면 위쪽(⅓)에 걸친 쪽 */
+function fvViewOf(fr) {
+  const doc = fr.contentDocument, win = fr.contentWindow;
+  if (!doc || !doc.body || !doc.body.dataset.fv || !win) return null;
+  const vh = win.innerHeight;
+  const shows = (r) => r.bottom > 0 && r.top < vh && r.height > 0;
+  const pages = [...doc.querySelectorAll('.page')];
+  const seen = pages.filter(pg => shows(pg.getBoundingClientRect()));
+  const mark = vh / 3;
+  const page = seen.find(pg => { const r = pg.getBoundingClientRect(); return r.top <= mark && r.bottom > mark; }) || seen[0] || null;
+  const parts = [];
+  for (const root of (seen.length ? seen : [doc.body])) {
+    const walk = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let last = null, lastShows = false;
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (!n.nodeValue.trim()) continue;
+      const el = n.parentElement;
+      if (el !== last) { last = el; lastShows = shows(el.getBoundingClientRect()); }
+      if (lastShows) parts.push(n.nodeValue);
+    }
+  }
+  return { page, seen, text: parts.join(' ') };
+}
+let fvSyncing = false;
+async function syncFvToView() {
+  const fr = $('#fvPreview');
+  if (fvSyncing) { fvScrolled(); return; }
+  if (!fv.ms || !fv.id || fr.hidden) return;
+  const view = fvViewOf(fr);
+  if (!view) return;
+  fv.viewText = view.text;
+  // 방금 오른쪽에 쓰는 중이었으면 과를 바꾸거나 오른쪽을 움직이지 않는다 (표시만)
+  const typing = Date.now() - (fv.typedAt || 0) < 2000 || fv.asking;
+  const i = view.page ? fvLessonOf(view.page) : -1;
+  // 고른 칸이 있는 과의 쪽이 아직 화면에 보이면 그 과를 지킨다 (과 경계에서 누른 칸이 사라지지 않게)
+  const keep = fv.sel && !isTextMs() && view.seen.some(pg => fvLessonOf(pg) === fv.lesson);
+  if (i >= 0 && i !== fv.lesson && !typing && !keep && !fv.picking) {
+    const id = fv.id;
+    if (isTextMs()) { fv.lesson = i; renderFvLessons(); } // 글 토막 꼴: 누른 글은 그대로 둔다
+    else {
+      // 고르는 사이 미리보기에서 글을 눌렀으면 그 칸이 이긴다
+      const clicks = fv.clicks || 0;
+      fvSyncing = true;
+      try { await fvFlush(); } finally { fvSyncing = false; }
+      if (fv.id !== id || (fv.clicks || 0) !== clicks || fv.picking || fv.lesson === i) return;
+      fv.lesson = i; fv.sel = null; fv.proposal = null;
+      renderFvLessons(); renderFvSide();
+    }
+    if (fv.id !== id) return;
+    const li = document.querySelector(`#fvLessons li[data-i="${i}"]`);
+    if (li) li.scrollIntoView({ block: 'nearest' });
+  }
+  markFvVisible(view.text, !typing);
+}
+/** 오른쪽: 보이는 글의 칸에 표시, scroll 이면 맨 위 칸이 보이게 오른쪽을 내린다 */
+function markFvVisible(text, scroll) {
+  const aside = document.querySelector('#finView aside');
+  aside.querySelectorAll('.fv-vis').forEach(x => x.classList.remove('fv-vis'));
+  if (!fv.ms || isTextMs()) return;
+  const l = fv.ms.lessons[fv.lesson];
+  if (!l || !l.fields) return;
+  const boxes = window.WolkoSync.visible(l.fields, text)
+    .map(fi => aside.querySelector(`.fv-form .ms-field[data-fi="${fi}"]`)).filter(Boolean);
+  boxes.forEach(b => b.classList.add('fv-vis'));
+  if (!scroll || !boxes.length) return;
+  // 고른 칸이 있으면 그 칸만 따라간다 (목록을 열거나 다른 칸으로 옮기지 않는다)
+  let box = boxes[0];
+  if (fv.sel) {
+    box = boxes.find(b => $('#fvField').contains(b));
+    if (!box) return;
+  } else if (!$('#fvAll').hidden && !$('#fvAll').open && boxes.some(b => $('#fvAll').contains(b))) $('#fvAll').open = true;
+  let sp = box.parentElement;
+  while (sp && sp !== document.body) { const o = getComputedStyle(sp).overflowY; if ((o === 'auto' || o === 'scroll') && sp.scrollHeight > sp.clientHeight) break; sp = sp.parentElement; }
+  if (!sp || sp === document.body) return;
+  const top = sp.scrollTop + box.getBoundingClientRect().top - sp.getBoundingClientRect().top - 48;
+  if (Math.abs(top - sp.scrollTop) > 8) sp.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+}
 $('#fvPreview').addEventListener('load', () => {
   const fr = $('#fvPreview');
   const doc = fr.contentDocument;
   if (!doc || !doc.body || !doc.body.dataset.fv) return;
   fitFv();
   try { fr.contentWindow.scrollTo(0, fv.scrollY || 0); } catch { /* */ }
+  fr.contentWindow.addEventListener('scroll', fvScrolled, { passive: true });
+  fvScrolled();
   doc.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(userZoom + (e.deltaY < 0 ? 0.1 : -0.1)); } }, { passive: false });
   doc.addEventListener('click', async (e) => {
     e.preventDefault();
+    fv.clicks = (fv.clicks || 0) + 1;
     let el = e.target;
     while (el && el !== doc.body && (el.textContent || '').trim().length < 2) el = el.parentElement;
     if (!el || el === doc.body || el.classList.contains('page')) return;

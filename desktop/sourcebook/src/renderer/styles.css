@@ -90,6 +90,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .fv-form { padding: 0; overflow: visible; }
 .fv-form .ms-field textarea, .fv-form .ms-field input { background: var(--paper-card); border-color: var(--paper-btn); }
 .fv-form .fv-target { outline: 2px solid var(--acc); outline-offset: -1px; background: #fff; }
+/* 가운데 책자에서 지금 보이는 글의 칸 (형광펜처럼 옅게) */
+.fv-form .ms-field.fv-vis { background: #fbeec2; box-shadow: 0 0 0 6px #fbeec2; border-radius: 2px; transition: background .25s, box-shadow .25s; }
+.fv-form .ms-field.fv-vis > .ms-label { color: var(--paper-ink); font-weight: 700; }
 .ms-form h3 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 22px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .ms-field { margin: 0 0 14px; }
 .ms-field > .ms-label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
@@ -427,6 +430,12 @@ body.chat-on { padding-right: var(--chat-w); box-sizing: border-box; }
 .chat-err { color: var(--accent); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .chat-edit { background: #fff; border: 1px solid #d8cdb9; border-radius: var(--ws-radius-sm, 8px); padding: 10px 11px; display: flex; flex-direction: column; gap: 6px; }
 .chat-edit.done { background: #f6f9f6; border-color: #b9cfbd; }
+.chat-design .cd-row { display: flex; gap: 10px; align-items: flex-start; }
+.chat-design .cover.mini { width: 64px; flex: none; padding: 8px 7px; }
+.chat-design .cover.mini .cv-title { font-size: 9px; }
+.chat-design .cd-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.chat-design .cd-sw { display: flex; gap: 4px; margin-top: 2px; }
+.chat-design .cd-sw i { width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(0,0,0,.12); }
 .ce-label { font-size: 12px; font-weight: 700; color: var(--deep); }
 .ce-before summary { font-size: 12px; color: var(--muted); cursor: pointer; }
 .ce-before div { font-size: 12.5px; color: var(--muted); white-space: pre-wrap; margin-top: 4px; line-height: 1.6; }

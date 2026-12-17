@@ -233,7 +233,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
           <span class="table-count" id="staffTableCount"></span>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <!-- 서약서 서명 기록(사람별 현황 · 서명본) — 서명 그림이 있어 관리자 · 마스터만(서버 /api/portal/agreements 도 같은 범위). loadMe 가 보이게 한다 -->
+          <!-- 서약서 서명 기록(사람별 현황 · 서명본) — 관리자 · 마스터 · 캠프팀만(서버 /api/portal/agreements 가 정한다). loadMe 가 ?access=1 로 물어보고 보이게 한다 -->
           <a class="btn-csv" id="agreementsLink" href="/portal/agreements/" style="display:none;text-decoration:none;">
             <span data-t="agreementsView">서약서 서명 현황</span>
           </a>
@@ -3341,13 +3341,18 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
     let canProcess = false;
     let canAcceptStaff = false; // 스태프 · 크루 수락: 관리자/마스터 + 신청자 목록 담당 (loadMe가 켠다)
     function setCanProcess(v) { if (canProcess !== v) { canProcess = v; try { renderTable(); } catch (e) {} } }
+    // 서약서 서명 현황 링크: 볼 수 있는 계정(관리자 · 마스터 · 캠프팀 명단)인지 서버에 물어본다. .btn-csv 의 display 가 hidden 을 이기므로 style 로
+    async function showAgreementsLink() {
+      const al = document.getElementById('agreementsLink'); if (!al) return;
+      try { const res = await fetch('/api/portal/agreements?access=1', { headers: authHeaders() }); al.style.display = res.ok ? 'inline-flex' : 'none'; } catch (e) { al.style.display = 'none'; }
+    }
     async function loadMe() {
       try {
         const res = await fetch('/api/hub/me', { headers: authHeaders() });
         if (!res.ok) return;
         const me = await res.json();
         setCanProcess(!!me.isAccountant);
-        { const al = document.getElementById('agreementsLink'); if (al) al.style.display = (me.role === 'admin' || me.role === 'master') ? 'inline-flex' : 'none'; }   // .btn-csv 의 display 가 hidden 을 이기므로 style 로
+        showAgreementsLink();
         if (canAcceptStaff !== !!me.canAcceptStaff) { canAcceptStaff = !!me.canAcceptStaff; try { renderStaffTable(); } catch (e) {} }
         if (canAcceptStaff) {
           loadAgreementStatus();
