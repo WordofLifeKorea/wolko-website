@@ -398,7 +398,7 @@ function renderFvFiles() {
   if (!p) { $('#fvFilesNote').textContent = fv.note || '불러오는 중이에요…'; return; }
   const f = p.finished || { items: [] };
   $('#fvTitle').textContent = p.titleKo || p.title;
-  $('#fvWhere').textContent = f.local ? '이 컴퓨터에서 그대로 넣은 PDF (NAS 책장 파일)' : `NAS · Translations / ${f.ref || ''}${fv.ms ? (fv.ms.html ? ' · HTML 책 html' : ' · 원고 source') : ''}${edited(p) ? ' · 앱에서 고친 원고' : ''}`;
+  $('#fvWhere').textContent = f.local && f.html ? `이 컴퓨터의 HTML 책 폴더 · ${f.localDir || ''}${edited(p) ? ' · 앱에서 고친 글' : ''}` : f.local ? '이 컴퓨터에서 그대로 넣은 PDF (NAS 책장 파일)' : `NAS · Translations / ${f.ref || ''}${fv.ms ? (fv.ms.html ? ' · HTML 책 html' : ' · 원고 source') : ''}${edited(p) ? ' · 앱에서 고친 원고' : ''}`;
   $('#fvFilesNote').textContent = [fv.note, fv.ms ? '처음 짜 둔 PDF 예요. 「보기」로 앱에서 고친 책자와 견줘 볼 수 있어요.' : '']
     .filter(Boolean).join(' ');
   $('#fvReset').hidden = !(fv.ms && edited(p));
@@ -1861,6 +1861,15 @@ async function doImport(file, { modules = false } = {}) {
   refreshList();
 }
 $('#importBtn').addEventListener('click', () => doImport());
+$('#htmlFolderBtn').addEventListener('click', async () => {
+  let r;
+  try { r = await sb.modules.openHtmlFolder(); } catch (err) { r = { ok: false, error: err.message }; }
+  if (r.canceled) return;
+  if (!r.ok) { toast(r.error || 'HTML 책을 열지 못했어요.', 6000); return; }
+  await refreshList();
+  toast('HTML 책을 꽂았어요. 이 컴퓨터의 폴더라 고친 글은 책장에만 남아요 (NAS 앱 수정본에는 쓰지 않아요).', 7000);
+  openFinished(r.project.id);
+});
 $('#moduleBtn').addEventListener('click', () => doImport(null, { modules: true }));
 const lib = $('#library');
 lib.addEventListener('dragover', (e) => { e.preventDefault(); if (!simpleMode()) lib.classList.add('drag'); });
