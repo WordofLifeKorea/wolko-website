@@ -4,7 +4,8 @@
  *   readLessons(srcDir)                    → { lessons, books, bibNo, editions }  원고(과마다 dict)를 JSON 으로
  *   buildHtml(srcDir, { edition, bleed, lessons }) → HTML (글꼴·그림은 srcDir 의 파일 주소로)
  * lessons 를 주면 원고 대신 그것으로 짠다 (원래 content1.py 자리에 넣고 나머지 content*.py 는 비운다).
- * 틀은 지금 「12과 공과책」 꼴(build.student(초등?) · build.teacher() · Book.html(bleed))을 안다.
+ * 틀은 「12과 공과책」 꼴(build.student(초등?) · build.teacher() · Book.html(bleed))은 과마다 칸으로 읽고,
+ * 그 밖의 틀(build.py 만 있는 것)은 파이썬 문자열 토막을 고쳐 build.py 를 그대로 돌린다 (readKind · readUnits · buildAll).
  *
  * 원고 틀은 NAS 에 있는 팀 파일이라 앱에서는 숨은 창(샌드박스, 인터넷 막힘) 안에서 돌린다 — 앱 본체(파일·로그인)에 닿지 못하게.
  * 앱 밖(시험)에서는 같은 코드(pyhost.js)를 Node 에서 돌린다.
@@ -16,7 +17,7 @@ const { pathToFileURL, fileURLToPath } = require('url');
 const { createPyHost, ROOT } = require('./pyhost');
 
 // 원고 틀이 읽는 것만 파이썬 쪽에 넣는다 (글꼴·그림은 HTML 이 파일 주소로 바로 읽는다)
-const PY_FILES = /\.(py|txt|json)$/i;
+const PY_FILES = /\.(py|txt|json|css|svg|html?|md)$/i;
 const BIB_FILES = /\.html?$/i;
 const IN_ELECTRON = !!(process.versions.electron && process.type === 'browser');
 
@@ -40,6 +41,12 @@ function readFiles(srcDir) {
   }
   const bib = path.join(srcDir, 'bib');
   if (fs.existsSync(bib)) for (const name of fs.readdirSync(bib).sort()) if (BIB_FILES.test(name)) add(`bib/${name}`, path.join(bib, name));
+  // 틀이 읽는 글 파일이 하위 폴더에 있을 수도 있다 (tools/bib.py 같은 것) — 파이썬만
+  for (const d of fs.readdirSync(srcDir).sort()) {
+    const abs = path.join(srcDir, d);
+    if (d === 'bib' || d === 'fonts' || !fs.statSync(abs).isDirectory()) continue;
+    for (const name of fs.readdirSync(abs).sort()) if (/\.py$/i.test(name) && fs.statSync(path.join(abs, name)).isFile()) add(`${d}/${name}`, path.join(abs, name));
+  }
   return { files, sig: sig.digest('hex') };
 }
 
@@ -135,6 +142,22 @@ function run(srcDir, lessons, op, arg) {
 async function readLessons(srcDir) {
   return JSON.parse(await run(srcDir, null, 'lessons'));
 }
+/** 원고 틀의 꼴: 'lessons'(12과 공과책 꼴, 과마다 칸) | 'text'(build.py 만 아는 틀 — 문자열 토막을 고친다) */
+async function readKind(srcDir) { return run(srcDir, null, 'kind'); }
+/** 'text' 꼴: 고칠 수 있는 글 토막들 [{ f: 파일, s, e: 글자 자리, t: 글, line }] */
+async function readUnits(srcDir) {
+  return JSON.parse(await run(srcDir, null, 'units')).map(([f, s, e, t, line]) => ({ f, s, e, t, line }));
+}
+/**
+ * 'text' 꼴: 고친 토막(edits [{ f, s, o, t }])을 넣어 build.py 를 그대로 돌리고, 나온 HTML 들 { outputs: [{ name, html }], missed }.
+ * HTML 은 srcDir 에 두고 띄운다고 보고(그림·글꼴을 상대 주소로 읽는 틀) 그대로 돌려준다
+ */
+async function buildAll(srcDir, { bleed = 0, edits = [] } = {}) {
+  const r = JSON.parse(await run(srcDir, null, 'gbuild', { bleed, edits }));
+  const base = pathToFileURL(srcDir).href.replace(/\/?$/, '/');
+  for (const o of r.outputs) o.html = o.html.split(`file://${ROOT}/`).join(base);
+  return r;
+}
 
 /** 판 하나의 HTML. 글꼴·그림 주소(file:///src/…)는 이 컴퓨터의 srcDir 로 바꾼다 */
 async function buildHtml(srcDir, { edition, bleed = 0, lessons = null }) {
@@ -143,4 +166,4 @@ async function buildHtml(srcDir, { edition, bleed = 0, lessons = null }) {
   return html.split(`file://${ROOT}/`).join(base);
 }
 
-module.exports = { readLessons, buildHtml, sandboxSession, sandboxWindow, allowFiles, urlAllowed };
+module.exports = { readLessons, readKind, readUnits, buildAll, buildHtml, sandboxSession, sandboxWindow, allowFiles, urlAllowed };

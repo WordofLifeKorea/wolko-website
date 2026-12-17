@@ -367,15 +367,21 @@ ipcMain.handle('finished:file', async (_e, { id, path: p }) => {
 
 // ── 원고 고치기: 완성본을 만든 원고(NAS 책 폴더의 source/)를 앱에서 고치고, 원래 틀 그대로 다시 짠다 ─────────────
 // 고친 원고는 책(팀 책장)에 칸마다 담겨 팀원 모두에게 보이고, 누구의 앱에서든 같은 틀로 똑같이 짜인다.
-/** 이 완성본을 만든 원고 폴더 (모듈 목록의 sources 중 책 폴더와 같은 것). 고친 원고가 있으면 그 폴더 */
+/**
+ * 이 완성본을 만든 원고 폴더: 모듈 목록의 sources 중 책 폴더이거나 그 위 폴더 (가장 가까운 것).
+ * 인쇄소용 하위 폴더를 꽂았거나, 여러 판이 위 폴더의 source 하나를 같이 쓰는 책(모빌라이즈 추천안·전체판)도 찾는다. 고친 원고가 있으면 그 폴더
+ */
 function sourceFolder(project, modules) {
   if (project.manuscript && project.manuscript.folder) return project.manuscript.folder;
   const f = project.finished;
   if (!f) return null;
-  const folder = f.single ? F.dirOf(f.ref) : f.ref;
-  for (const m of modules || []) if ((m.sources || []).includes(folder)) return folder;
+  const all = new Set();
+  for (const m of modules || []) for (const s of m.sources || []) all.add(s);
+  for (let d = f.single ? F.dirOf(f.ref) : f.ref; d; d = F.dirOf(d)) if (all.has(d)) return d;
   return null;
 }
+/** 앱에서 고친 원고가 있는지 (과마다 칸 꼴이면 lessons, 글 토막 꼴이면 edits) */
+const msEdited = (p) => !!(p && p.manuscript && (p.manuscript.lessons || (p.manuscript.edits && p.manuscript.edits.length)));
 function msRoot(folder) {
   // 원고 틀을 돌리는 숨은 창은 받아 둔 원고 폴더(틀이 쓰는 글꼴·그림)만 읽는다
   pybuild.allowFiles(path.join(userDir(), 'manuscripts'));
@@ -418,13 +424,49 @@ async function syncSource(folder) {
   fs.writeFileSync(manifest, JSON.stringify(now));
   return { srcDir, stale: false };
 }
-/** 원고를 열 준비: 원고 폴더를 받고 원래 원고를 읽는다 */
+/**
+ * 원고를 열 준비: 원고 폴더를 받고 원래 원고를 읽는다.
+ * 「12과 공과책」 꼴(content*.py)은 과마다 칸으로(kind 'lessons'), 그 밖의 틀은 글 토막과 틀이 짜는 HTML 들로(kind 'text')
+ */
 async function openSource(folder) {
   const { srcDir, stale } = await syncSource(folder);
-  const r = await pybuild.readLessons(srcDir);
-  const info = { srcDir, lessons: r.lessons, books: r.books, bibNo: r.bibNo, editions: r.editions };
+  const kind = await pybuild.readKind(srcDir);
+  let info;
+  if (kind === 'lessons') {
+    const r = await pybuild.readLessons(srcDir);
+    info = { kind, srcDir, lessons: r.lessons, books: r.books, bibNo: r.bibNo, editions: r.editions };
+  } else {
+    const units = await pybuild.readUnits(srcDir);
+    const { outputs } = await pybuild.buildAll(srcDir, {});
+    info = { kind: 'text', srcDir, units, outputs: outputs.map(o => ({ name: o.name, html: o.html })) };
+  }
   msCache.set(folder, info);
   return { ...info, stale };
+}
+/** 'text' 꼴: 완성본 PDF(인쇄소용 빼고) 하나하나가 틀이 짜는 HTML 중 어느 것인지 [{ path, label, ed }] */
+function textEditions(project, info) {
+  const items = ((project.finished && project.finished.items) || []).filter(i => !i.print && F.isPdf(i.path));
+  return M.mapOutputs(info.outputs, items);
+}
+/** 'text' 꼴: 고친 글을 얹은 토막들 */
+function textUnits(project, info) {
+  const { at } = M.resolveEdits(info.units, (project.manuscript && project.manuscript.edits) || []);
+  return info.units.map((u, i) => (at.has(i) ? { ...u, t: at.get(i).t, edited: true } : u));
+}
+/** 'text' 꼴: 앱에서 고쳤지만 NAS 원고가 바뀌어 지금 원고에서 자리를 찾지 못한 글 수 */
+function textMissed(project, info) {
+  return M.resolveEdits(info.units, (project.manuscript && project.manuscript.edits) || []).missed.length;
+}
+/** 원래 틀이 만든 이 컴퓨터 밖 글꼴 주소(file:///Users/…/X.otf)를 받아 둔 원고의 fonts/ 에서 같은 이름으로 찾아 바꾼다 */
+function localFonts(html, srcDir) {
+  const roots = [path.join(srcDir, 'fonts')];
+  try { for (const d of fs.readdirSync(path.join(userDir(), 'manuscripts'))) roots.push(path.join(userDir(), 'manuscripts', d, 'src', 'fonts')); } catch { /* 없음 */ }
+  return html.replace(/url\((["']?)file:\/\/\/[^"')]*?\/([^/"')]+\.(?:otf|ttf|woff2?))\1\)/gi, (m, q, name) => {
+    let n;
+    try { n = path.basename(decodeURIComponent(name)); } catch { return m; }
+    for (const r of roots) { const f = path.join(r, n); if (fs.existsSync(f)) return `url(${q}${pathToFileURL(f).href}${q})`; }
+    return m;
+  });
 }
 async function sourceInfo(folder) { return msCache.get(folder) || openSource(folder); }
 /** 고친 구절의 장이 성경 저장본(bib/)에 있는지 — 없으면 원고 틀이 짜다가 멈춘다 */
@@ -446,6 +488,15 @@ ipcMain.handle('manuscript:open', async (_e, { id }) => {
     if (!folder) folder = sourceFolder(project, (await moduleList()).modules);
     if (!folder) return { ok: false, error: 'NAS 에 이 책자의 원고(source 폴더)가 없어요.' };
     const info = await openSource(folder);
+    if (info.kind === 'text') {
+      const eds = textEditions(project, info);
+      if (!eds.length) return { ok: false, error: '원고 틀이 짜는 책자 중 이 책의 PDF 와 맞는 것을 찾지 못했어요.' };
+      const first = info.outputs.find(o => o.name === eds[0].ed);
+      return {
+        ok: true, kind: 'text', project, folder, stale: info.stale, edited: msEdited(project), missed: textMissed(project, info),
+        editions: eds.map(e => ({ ed: e.ed, label: e.label })), lessons: M.heroes(first ? first.html : ''),
+      };
+    }
     const lessons = (project.manuscript && project.manuscript.lessons) || info.lessons;
     return {
       ok: true, project, folder, stale: info.stale, editions: info.editions, edited: !!(project.manuscript && project.manuscript.lessons),
@@ -453,6 +504,48 @@ ipcMain.handle('manuscript:open', async (_e, { id }) => {
     };
   } catch (e) { return { ok: false, error: e.message }; }
 });
+/** 'text' 꼴: 글 토막 하나를 고친다 (틀이 이름표로 쓰는 글이라 짜지 못하게 되면 받지 않는다) */
+async function saveUnit(id, folder, info, unit, value) {
+  const u = info.units.find(x => x.f === unit.f && x.s === unit.s);
+  if (!u) return { ok: false, error: '원고에서 이 글을 찾지 못했어요. NAS 원고가 바뀌었을 수 있어요.' };
+  const t = String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+  if (!t) return { ok: false, error: '빈 글로는 바꿀 수 없어요. 지우려면 원고 틀에서 고쳐야 해요.' };
+  if (t.length > 3000) return { ok: false, error: '글이 너무 길어요.' };
+  const current = await shelf.current(id);
+  // 「같은 글 모두」: 지금 글이 같은 토막들을 함께 (차례와 과 머리처럼 틀이 같은 글을 두 곳에 적어 둔 것)
+  const now = textUnits(current, info);
+  const mine = now.find(x => x.f === u.f && x.s === u.s);
+  // 고른 뒤 먼저 이 토막만 저장했다면 지금 글은 이미 바뀌었다 — 고를 때의 글(same)과 같은 곳들을
+  const want = unit.all ? (typeof unit.same === 'string' ? unit.same : mine && mine.t) : null;
+  // 쓰다 멈춘 사이 저장돼 같은 곳들이 이미 중간 글(mine.t)로 바뀌었을 수도 있다 — 그것도 함께
+  const targets = want != null ? info.units.filter((x, i) => x === u || now[i].t === want || (mine && now[i].t === mine.t)) : [u];
+  const tset = new Set(targets.map(x => info.units.indexOf(x)));
+  // 지금 원고 자리로 맞춰 다시 적는다 (원고가 바뀌어 자리를 못 찾은 것은 그대로 둔다 — 원고가 돌아오면 다시 얹힌다)
+  const merge = (list) => {
+    const { at, missed } = M.resolveEdits(info.units, list || []);
+    // 원고가 바뀌어 자리를 못 찾던 글은 그 원래 글을 지금 다시 고치면 버린다 (알림이 계속 남지 않게)
+    const out = missed.filter(e => !targets.some(x => x.f === e.f && x.t === e.o));
+    for (const [i, e] of [...at.entries()].sort((a, b) => a[0] - b[0])) {
+      if (tset.has(i)) continue;
+      const x = info.units[i];
+      out.push({ f: x.f, s: x.s, o: x.t, t: e.t });
+    }
+    for (const x of targets) if (t !== x.t) out.push({ f: x.f, s: x.s, o: x.t, t });
+    return out;
+  };
+  const edits = merge(current.manuscript && current.manuscript.edits);
+  try { await pybuild.buildAll(info.srcDir, { edits }); } catch (e) {
+    return { ok: false, error: `이 글을 바꾸면 원고 틀이 짜지 못해요. 틀이 이름표로 쓰는 글(성경 책 이름 같은 것)일 수 있어요. (${e.message.replace(/^원고 틀을 돌리지 못했어요: /, '')})` };
+  }
+  const saved = await shelf.update(id, (p) => {
+    const now = new Date().toISOString();
+    const list = merge(p.manuscript && p.manuscript.edits);
+    const first = !msEdited(p);
+    p.manuscript = { folder, kind: 'text', edits: list, editedAt: now };
+    if (first && list.length) p.log.push({ at: now, text: `원고를 앱에서 고치기 시작함 (NAS ${folder}/source)` });
+  });
+  return { ok: true, text: t, count: targets.length, missed: saved ? textMissed(saved, info) : 0 };
+}
 ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value }) => {
   needLogin();
   try {
@@ -460,6 +553,10 @@ ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value }) => 
     const folder = sourceFolder(current, []) || (current.finished && (await moduleList().then(l => sourceFolder(current, l.modules)).catch(() => null)));
     if (!folder) return { ok: false, error: '원고 폴더를 찾지 못했어요.' };
     const info = await sourceInfo(folder);
+    if (info.kind === 'text') {
+      if (!at || typeof at.f !== 'string' || !Number.isInteger(at.s)) return { ok: false, error: '없는 글이에요.' };
+      return saveUnit(id, folder, info, { f: at.f, s: at.s, all: !!at.all, same: typeof at.same === 'string' ? at.same.slice(0, 3000) : undefined }, value);
+    }
     const base = (current.manuscript && current.manuscript.lessons) || info.lessons;
     if (!Number.isInteger(index) || !base[index]) return { ok: false, error: '없는 과예요.' };
     const first = M.setField(base[index], at, value, info.books);
@@ -496,33 +593,61 @@ const reportOver = (text) => (String(text || '').match(/over=([^\s]*)/) || [, ''
  * bleed 3 이면 인쇄소용(재단 여백 3mm). { win, over: [넘친 쪽], outDir } — win 은 부른 쪽이 닫는다
  */
 async function layoutEdition(project, edition, bleed = 0) {
-  if (!['t', 'el', 'mh'].includes(edition)) throw new Error('없는 판이에요.');
   const folder = sourceFolder(project, []) || sourceFolder(project, (await moduleList()).modules);
   if (!folder) throw new Error('원고 폴더를 찾지 못했어요.');
   const info = await sourceInfo(folder);
-  const lessons = (project.manuscript && project.manuscript.lessons) || null;
-  const html = await pybuild.buildHtml(info.srcDir, { edition, bleed, lessons });
+  let html;
+  if (info.kind === 'text') {
+    if (!textEditions(project, info).some(e => e.ed === edition)) throw new Error('없는 판이에요.');
+    const { outputs } = await pybuild.buildAll(info.srcDir, { bleed, edits: (project.manuscript && project.manuscript.edits) || [] });
+    const o = M.pickOutput(outputs, edition, bleed);
+    if (!o) throw new Error('원고 틀이 이 판을 짜지 않았어요.');
+    // 틀이 그림·글꼴을 상대 주소로 읽는다 — 원고 폴더를 기준으로
+    const base = `<base href="${pathToFileURL(info.srcDir).href.replace(/\/?$/, '/')}">`;
+    html = /<head[^>]*>/i.test(o.html) ? o.html.replace(/<head[^>]*>/i, (h) => h + base) : base + o.html;
+  } else {
+    if (!['t', 'el', 'mh'].includes(edition)) throw new Error('없는 판이에요.');
+    const lessons = (project.manuscript && project.manuscript.lessons) || null;
+    html = await pybuild.buildHtml(info.srcDir, { edition, bleed, lessons });
+  }
+  html = localFonts(html, info.srcDir);
   const outDir = path.join(msRoot(folder), 'out');
   fs.mkdirSync(outDir, { recursive: true });
-  const htmlFile = path.join(outDir, `${edition}-${bleed}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.html`);
+  const htmlFile = path.join(outDir, `${edition.replace(/[^\w-]/g, '_')}-${bleed}-${Date.now()}-${crypto.randomBytes(3).toString('hex')}.html`);
   fs.writeFileSync(htmlFile, html);
   const win = pybuild.sandboxWindow();
   try {
     await win.loadFile(htmlFile);
+    // 틀의 검사 스크립트(#report)나 쪽 나누기 스크립트(제목 PAGINATED n)가 끝날 때까지. 스크립트가 없는 틀은 글꼴만 기다린다
     const report = await win.webContents.executeJavaScript(`document.fonts.ready.then(() => new Promise((res) => {
       const t0 = Date.now();
-      (function wait() { const r = document.getElementById('report'); if (r) res(r.textContent); else if (Date.now() - t0 > 15000) res(''); else setTimeout(wait, 100); })();
+      const quiet = !document.querySelector('script');
+      (function wait() {
+        const r = document.getElementById('report');
+        if (r) return res(r.textContent);
+        if (/^PAGINATED\\b/.test(document.title) || quiet) {
+          const over = [...document.querySelectorAll('.page')].map((p, i) => (p.dataset.over ? (p.dataset.n || String(i + 1)) : '')).filter(Boolean);
+          return res('over=' + over.join(','));
+        }
+        if (Date.now() - t0 > 25000) return res('');
+        setTimeout(wait, 100);
+      })();
     }))`);
-    return { win, over: reportOver(report), outDir };
+    return { win, over: reportOver(report), outDir, info };
   } catch (e) { win.destroy(); throw e; } finally { fs.rm(htmlFile, { force: true }, () => {}); }
+}
+/** 판 이름 (12과 꼴은 교사용·초등용·중고등용, 글 토막 꼴은 그 판에 맞춘 완성본 PDF 의 이름) */
+function editionLabel(project, info, edition) {
+  if (info && info.kind === 'text') { const e = textEditions(project, info).find(x => x.ed === edition); return e ? e.label : edition; }
+  return EDITION_LABEL[edition] || edition;
 }
 const EDITION_LABEL = { t: '교사용', el: '초등용', mh: '중고등용' };
 /** 판 하나를 PDF 로. { file, over } */
 async function renderEdition(project, edition, bleed = 0) {
-  const { win, over, outDir } = await layoutEdition(project, edition, bleed);
+  const { win, over, outDir, info } = await layoutEdition(project, edition, bleed);
   try {
     const pdf = await win.webContents.printToPDF({ preferCSSPageSize: true, printBackground: true });
-    const name = `${project.titleKo || project.title} ${EDITION_LABEL[edition] || edition}${bleed ? ' (인쇄소용)' : ''}`.replace(/[\\/:*?"<>|]+/g, ' ').trim();
+    const name = `${project.titleKo || project.title} ${editionLabel(project, info, edition)}${bleed ? ' (인쇄소용)' : ''}`.replace(/[\\/:*?"<>|]+/g, ' ').trim();
     const dir = path.join(outDir, `pdf-${Date.now()}`);
     fs.mkdirSync(dir);
     const file = path.join(dir, `${name}.pdf`);
@@ -564,18 +689,43 @@ async function currentLessons(id) {
   const lessons = (project.manuscript && project.manuscript.lessons) || info.lessons;
   return { project, info, lessons, fields: lessons.map(l => M.lessonFields(l, info.books)) };
 }
-// 미리보기에서 누른 글이 원고의 어느 칸인지
-ipcMain.handle('manuscript:locate', async (_e, { id, text, prefer }) => {
+// 미리보기에서 누른 글이 원고의 어느 칸인지 (글 토막 꼴은 어느 토막인지 — 같은 글이 여럿이면 그 쪽의 다른 글(context)로 가린다)
+ipcMain.handle('manuscript:locate', async (_e, { id, text, prefer, context }) => {
   needLogin();
   try {
+    const project = await shelf.current(id);
+    const folder = sourceFolder(project, []) || (project.finished && (await moduleList().then(l => sourceFolder(project, l.modules)).catch(() => null)));
+    if (!folder) throw new Error('원고 폴더를 찾지 못했어요.');
+    const info = await sourceInfo(folder);
+    if (info.kind === 'text') {
+      const units = textUnits(project, info);
+      const i = M.locateUnit(units, String(text || '').slice(0, 5000), String(context || '').slice(0, 20000));
+      if (i < 0) return { ok: true, at: null };
+      const u = units[i];
+      return { ok: true, at: { unit: { f: u.f, s: u.s, t: u.t, line: u.line, edited: !!u.edited, orig: info.units[i].t, uses: units.filter(x => x.t === u.t).length } } };
+    }
     const { fields } = await currentLessons(id);
     return { ok: true, at: M.locate(fields.map(f => ({ fields: f })), String(text || '').slice(0, 5000), Number.isInteger(prefer) ? prefer : -1) };
   } catch (e) { return { ok: false, error: e.message }; }
 });
 // 칸 하나(목록이면 그 한 줄)를 메모대로 Claude 에게 고쳐 달라고 한다 — 고친 안만 돌려주고, 반영은 화면에서
-ipcMain.handle('manuscript:ask', async (_e, { id, index, fi, j, k, note }) => {
+ipcMain.handle('manuscript:ask', async (_e, { id, index, fi, j, k, unit, note }) => {
   needLogin();
   try {
+    if (unit) {
+      const project = await shelf.current(id);
+      const folder = sourceFolder(project, []) || (project.finished && (await moduleList().then(l => sourceFolder(project, l.modules)).catch(() => null)));
+      if (!folder) throw new Error('원고 폴더를 찾지 못했어요.');
+      const info = await sourceInfo(folder);
+      const u = textUnits(project, info).find(x => x.f === unit.f && x.s === unit.s);
+      if (!u) return { ok: false, error: '원고에서 이 글을 찾지 못했어요.' };
+      const r = await api.edition({
+        kind: 'lesson', step: 'revise', docTitle: project.titleKo || project.title,
+        part: { where: `원고 ${u.f} ${u.line}째 줄의 글 (책자에 그대로 찍히는 한 토막)`, audience: '', text: u.t },
+        note: String(note || '').slice(0, 2000),
+      });
+      return { ok: true, text: r.text, explanation: r.explanation, base: u.t };
+    }
     const { project, lessons, fields } = await currentLessons(id);
     const f = fields[index] && fields[index][fi];
     if (!f) return { ok: false, error: '없는 칸이에요.' };
@@ -1201,9 +1351,12 @@ ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
       const base = String((project.booklet && project.booklet.title) || project.titleKo || project.title).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 120) || 'booklet';
       // 완성본은 NAS 의 판 PDF 를 그대로 받아 둔다 (인쇄소용은 빼고). 원고를 앱에서 고친 판은 고친 원고로 다시 짠다
       if (project.stage === 'finished' && project.finished) {
-        const editedBook = !!(project.manuscript && project.manuscript.lessons);
+        const editedBook = msEdited(project);
+        const textInfo = editedBook && project.manuscript.edits ? await sourceInfo(sourceFolder(project, [])) : null;
+        const textEds = textInfo ? textEditions(project, textInfo) : [];
         for (const item of project.finished.items.filter(i => !i.print && F.isPdf(i.path))) {
-          const ed = editedBook ? M.editionOf(item.label) : null;
+          const te = textEds.find(e => e.path === item.path);
+          const ed = !editedBook ? null : textInfo ? (te ? te.ed : null) : M.editionOf(item.label);
           const name = `${base} ${item.label}`.replace(/[\\/:*?"<>|]+/g, ' ').trim();
           let out = path.join(dir, `${name}.pdf`);
           for (let i = 2; fs.existsSync(out); i++) out = path.join(dir, `${name} (${i}).pdf`);

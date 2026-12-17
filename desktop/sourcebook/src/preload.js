@@ -32,8 +32,8 @@ contextBridge.exposeInMainWorld('sourcebook', {
     save: (id, index, at, value) => ipcRenderer.invoke('manuscript:save', { id, index, path: at, value }),
     reset: (id) => ipcRenderer.invoke('manuscript:reset', { id }),
     preview: (id, edition) => ipcRenderer.invoke('manuscript:preview', { id, edition }),
-    locate: (id, text, prefer) => ipcRenderer.invoke('manuscript:locate', { id, text, prefer }),
-    ask: (id, at, note) => ipcRenderer.invoke('manuscript:ask', { id, index: at.index, fi: at.fi, j: at.j, k: at.k, note }),
+    locate: (id, text, prefer, context) => ipcRenderer.invoke('manuscript:locate', { id, text, prefer, context }),
+    ask: (id, at, note) => ipcRenderer.invoke('manuscript:ask', { id, index: at.index, fi: at.fi, j: at.j, k: at.k, unit: at.unit ? { f: at.unit.f, s: at.unit.s } : undefined, note }),
     // 판 하나를 PDF 로 짜서 내려받기 폴더에 (bleed: 인쇄소용)
     render: (id, edition, { bleed = false } = {}) => ipcRenderer.invoke('manuscript:render', { id, edition, bleed: !!bleed }),
   },

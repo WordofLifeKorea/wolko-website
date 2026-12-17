@@ -73,3 +73,9 @@ test('공통 앞부분은 낱말 가운데서 끊지 않는다', () => {
   assert.equal(F.commonPrefix(['책 교사용', '책 교사들']), '책 ');
   assert.equal(F.commonPrefix(['하나']), '');
 });
+
+test('dirOf: 위 폴더 (원고 source 를 책 폴더 위에서도 찾으려고)', () => {
+  const F = require('../src/lib/finished');
+  assert.strictEqual(F.dirOf('Mobilizing/추천안 (9과)/인쇄소용'), 'Mobilizing/추천안 (9과)');
+  assert.strictEqual(F.dirOf('Mobilizing'), '');
+});

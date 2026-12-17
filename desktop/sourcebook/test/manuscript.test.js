@@ -84,3 +84,63 @@ test('locate: 미리보기에서 누른 글 → 원고 칸 (빈칸·번호·띄�
   assert.strictEqual(at('전혀 다른 글'), null);
   assert.strictEqual(at('가'), null);
 });
+
+// ── 글 토막 꼴 ─────────────
+test('mapOutputs: 이름(인도자용·학생용)과 경로의 과 수로 틀의 HTML 을 고른다', () => {
+  const hero = (n) => Array.from({ length: n }, (_, i) => `<div class="hero"><span class="lno">0${i + 1}</span><h1>과 ${i + 1}</h1></div>`).join('');
+  const outputs = [
+    { name: 'A_l', html: `<title>M</title><body data-foot="M · 인도자용">${hero(9)} 인도자용 학생용 인도자용` },
+    { name: 'A_s', html: `<title>M</title><body data-foot="M · 학생용">${hero(9)} 학생용` },
+    { name: 'B_l', html: `<title>M</title><body data-foot="M · 인도자용">${hero(12)} 인도자용` },
+    { name: 'B_s', html: `<title>M</title><body data-foot="M · 학생용">${hero(12)}` },
+  ];
+  const items = [{ path: 'Mob/추천안 (9과)/인쇄/추천안 - 인도자용.pdf', label: '인도자용' }, { path: 'Mob/추천안 (9과)/인쇄/추천안 - 학생용.pdf', label: '학생용' }];
+  assert.deepStrictEqual(M.mapOutputs(outputs, items).map(x => x.ed), ['A_l', 'A_s']);
+  const full = items.map(i => ({ ...i, path: i.path.replace('추천안 (9과)', '전체판 (12과)') }));
+  assert.deepStrictEqual(M.mapOutputs(outputs, full).map(x => x.ed), ['B_l', 'B_s']);
+  assert.strictEqual(M.lessonCount('A/12과 공과책/x.pdf'), 12);
+  assert.deepStrictEqual(M.heroes(outputs[0].html).slice(0, 2), [{ no: '1', title: '과 1', unit: '', fields: [] }, { no: '2', title: '과 2', unit: '', fields: [] }]);
+  assert.strictEqual(M.pickOutput([{ name: 'A_l' }, { name: 'A_l_bleed' }], 'A_l', 0).name, 'A_l');
+  assert.strictEqual(M.pickOutput([{ name: 'A_l_bleed' }, { name: 'A_s_bleed' }], 'A_l', 3).name, 'A_l_bleed');
+  assert.strictEqual(M.pickOutput([{ name: 'A_s' }], 'A_l', 0), null);
+});
+
+test('locateUnit: 같은 글이 여럿이면 그 쪽에 보이는 이웃 글로 가린다', () => {
+  const units = [
+    { f: 'a.py', s: 1, t: '첫째 과 이야기' }, { f: 'a.py', s: 20, t: '목표' }, { f: 'a.py', s: 30, t: '첫째 과의 목표 문장입니다' },
+    { f: 'a.py', s: 100, t: '둘째 과 이야기' }, { f: 'a.py', s: 120, t: '목표' }, { f: 'a.py', s: 130, t: '둘째 과의 목표 문장입니다' },
+  ];
+  assert.strictEqual(M.locateUnit(units, '목표', '둘째 과 이야기 목표 둘째 과의 목표 문장입니다'), 4);
+  assert.strictEqual(M.locateUnit(units, '목표', '첫째 과 이야기 목표'), 1);
+  assert.strictEqual(M.locateUnit(units, '목표 둘째 과의 목표 문장입니다', ''), 5, '토막을 품은 덩어리');
+  assert.strictEqual(M.locateUnit(units, '둘째 과의 목표 문장이에요', ''), 5, '조금 다른 글은 가장 길게 겹치는 것');
+  assert.strictEqual(M.locateUnit(units, '전혀 다른 글', ''), -1);
+});
+
+test('mapOutputs: 판이 아닌 PDF(표지)는 짝짓지 않고, 판 하나에 PDF 하나', () => {
+  const outputs = [
+    { name: 'A_l', html: '<title>M</title><body data-foot="M · 인도자용"> 인도자용' },
+    { name: 'A_s', html: '<title>M</title><body data-foot="M · 학생용"> 학생용' },
+  ];
+  const items = [
+    { path: 'M/추천안 - 인도자용.pdf', label: '인도자용' },
+    { path: 'M/추천안 - 학생용.pdf', label: '학생용' },
+    { path: 'M/추천안 - 표지.pdf', label: '표지' },
+    { path: 'M/추천안 - 인도자용 (옛판).pdf', label: '인도자용 (옛판)' },
+  ];
+  const r = M.mapOutputs(outputs, items);
+  assert.deepStrictEqual(r.map(x => [x.label, x.ed]), [['인도자용', 'A_l'], ['학생용', 'A_s']]);
+});
+
+test('resolveEdits: 자리·원래 글이 맞으면 그 토막, 밀렸으면 하나뿐인 같은 글, 한 토막에 여럿이면 나중 것', () => {
+  const units = [{ f: 'a.py', s: 10, t: '하나' }, { f: 'a.py', s: 30, t: '둘' }, { f: 'a.py', s: 50, t: '둘' }, { f: 'b.py', s: 10, t: '하나' }];
+  const { at, missed } = M.resolveEdits(units, [
+    { f: 'a.py', s: 5, o: '하나', t: '예전 자리' },       // 밀림 → a.py 에 하나뿐인 「하나」
+    { f: 'a.py', s: 10, o: '하나', t: '지금 자리' },      // 같은 토막 → 나중 것
+    { f: 'a.py', s: 50, o: '둘', t: '둘째 둘' },
+    { f: 'a.py', s: 7, o: '둘', t: '두 곳이라 못 고름' }, // 밀렸는데 같은 글이 둘
+    { f: 'a.py', s: 99, o: '없음', t: 'x' },
+  ]);
+  assert.deepStrictEqual([...at.entries()].map(([i, e]) => [i, e.t]).sort(), [[0, '지금 자리'], [2, '둘째 둘']]);
+  assert.deepStrictEqual(missed.map(e => e.t), ['두 곳이라 못 고름', 'x']);
+});
