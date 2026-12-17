@@ -72,14 +72,21 @@ function buildBookletHtml(project, { fontCss = [], css = '' } = {}) {
     const h = headingOf(s);
     return h ? (h.ko || h.src) : (s.titleKo || s.title);
   };
-  const toc = chapters.map((s, i) => `<li><span class="num">${two(i + 1)}</span><span class="t">${inline(chapterTitle(s))}</span></li>`).join('');
-  const body = chapters.map((s, i) => `
+  // 모듈 책은 공과와 같은 12과로 차례를 짜고, 문서·장은 과 안의 소제목으로 (차례가 장 수만큼 길어지지 않게)
+  const groups = require('./modulepack').bookletGroups(project, chapters);
+  const ROLE = { lesson: '교사용 대본', leader: '소그룹 인도 가이드', student: '학생 노트', parent: '부모님 편지' };
+  const secLabel = (s) => { const h = headingOf(s); const t = h ? (h.ko || h.src) : String(s.titleKo || s.title || '').split(' · ').pop(); return ROLE[s.role] ? `${ROLE[s.role]} · ${t}` : t; };
+  const units = groups
+    ? groups.filter(g => g.sections.length).map(g => (g.loose ? { title: chapterTitle(g.sections[0]), head: headingOf(g.sections[0]), sections: g.sections, loose: true } : { title: g.title, sections: g.sections }))
+    : chapters.map(s => ({ title: chapterTitle(s), head: headingOf(s), sections: [s], loose: true }));
+  const toc = units.map((u, i) => `<li><span class="num">${two(i + 1)}</span><span class="t">${inline(u.title)}</span></li>`).join('');
+  const body = units.map((u, i) => `
 <section class="chapter">
   <header class="opener">
     <div class="no">${two(i + 1)}</div>
-    <h2${headingOf(s) ? db(headingOf(s)) : ''}>${inline(chapterTitle(s))}</h2>
+    <h2${u.head ? db(u.head) : ''}>${inline(u.title)}</h2>
   </header>
-  ${renderBlocks(s.blocks)}
+  ${u.loose ? renderBlocks(u.sections[0].blocks) : u.sections.map(s => `<h3 class="sec"${headingOf(s) ? db(headingOf(s)) : ''}>${inline(secLabel(s))}</h3>\n${renderBlocks(s.blocks)}`).join('\n')}
 </section>`).join('\n');
 
   return `<!DOCTYPE html>

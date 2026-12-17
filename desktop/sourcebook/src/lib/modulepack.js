@@ -454,6 +454,73 @@ function shapeUnits(project, kind, ed) {
   return 'rebuilt';
 }
 
+// ── 책자(번역본 A5) 차례: 모듈 책은 공과와 같은 12과로, 세부(문서·장)는 과 안의 소제목으로 ─────────
+// WOL 교사용 대본 짜임 → 원문 과를 셋으로 나눌 때 어느 쪽인지 (0 여는 이야기·본론 첫 대목, 1 본론, 2 적용·소그룹)
+const PART_RULES = [
+  [/CONNECTION|CHOICE|NEXT STEP|SMALL GROUP|DISCUSSION|RESPON|APPLICATION|CLOSING/i, 2],
+  [/LESSON CONTENT|CONTENT|TEACHING|BIBLE STUDY|MAIN POINT/i, 1],
+  [/OVERVIEW|GENERAL|INSTRUCTION|HOOK|INTRO|OPENING/i, 0],
+];
+/** 원문 과 하나의 장들을 k 부분으로 (대본 짜임을 알아보면 그대로, 아니면 문단 수로 고르게) */
+function splitChapter(sections, k) {
+  if (k <= 1 || !sections.length) return [sections];
+  if (k === 2 || k === 3) {
+    let cur = 0;
+    let known = 0;
+    const tags = sections.map((sec) => {
+      if (sec.role === 'leader' || sec.role === 'parent') return 2;
+      if (sec.role === 'student') return 1;
+      const head = String(sec.title || '').split(' · ').pop();
+      const rule = PART_RULES.find(([re]) => re.test(head));
+      if (rule) { cur = rule[1]; known++; }
+      return cur;
+    });
+    const three = [0, 1, 2].map(t => sections.filter((_x, i) => tags[i] === t));
+    if (known && three.every(g => g.length)) return k === 3 ? three : [[...three[0], ...three[1]], three[2]];
+  }
+  const size = (sec) => Math.max(1, (sec.blocks || []).length);
+  const total = sections.reduce((n, sec) => n + size(sec), 0);
+  const out = Array.from({ length: k }, () => []);
+  let before = 0;
+  for (const sec of sections) {
+    out[Math.min(k - 1, Math.floor(((before + size(sec) / 2) * k) / total))].push(sec);
+    before += size(sec);
+  }
+  return out;
+}
+/**
+ * 모듈 책의 책자 차례 — 공과와 같은 12과. 과마다 { title, sections } (sections 는 그 과 안 소제목이 될 장들).
+ * 원문 과를 여러 과로 나눴으면 대본 짜임대로 나누고, 묶었으면 여러 원문 과의 장을 이어 붙인다.
+ * 과 제목은 교회 공과판에 엮은(나눈) 제목이 있으면 그것, 없으면 원문 과 제목. 모듈 책이 아니면 null
+ */
+function bookletGroups(project, list) {
+  const lessons = project && project.module && Array.isArray(project.module.lessons) ? project.module.lessons : null;
+  if (!lessons || !lessons.length) return null;
+  const secs = list || project.sections || [];
+  const byChapter = lessons.map(l => secs.filter(sec => sec.lesson === l.no));
+  if (!byChapter.some(g => g.length)) return null;
+  const map = lessonMap(lessons.length);
+  const split = new Map(); // 원문 과 → 나눈 부분들
+  const groups = map.map((m, j) => {
+    let sections;
+    if (m.chapters.length > 1 || m.parts === 1) sections = m.chapters.flatMap(c => byChapter[c]);
+    else {
+      const c = m.chapters[0];
+      if (!split.has(c)) split.set(c, splitChapter(byChapter[c], m.parts));
+      sections = split.get(c)[m.part - 1] || [];
+    }
+    const les = project.editions && project.editions.lesson;
+    const u = les && Array.isArray(les.units) && les.units.length === map.length ? les.units[j] : null;
+    const edTitle = u ? String((u.body && u.body.title) || (u.plan && u.plan.title) || '').replace(/\[\[([^\]\n]{1,60})\]\]/g, '$1').trim() : '';
+    const base = m.chapters.map(c => lessonTitle(lessons, c)).join(' · ');
+    return { title: edTitle || (m.parts > 1 ? `${base} (${m.part}/${m.parts})` : base), sections };
+  });
+  // 모듈 과에 들지 않은 장(있으면)은 끝에 그대로
+  const used = new Set(groups.flatMap(g => g.sections));
+  const rest = secs.filter(sec => !used.has(sec));
+  return rest.length ? [...groups, ...rest.map(sec => ({ title: '', sections: [sec], loose: true }))] : groups;
+}
+
 /** 화면·작업 기록에 보일 한 줄 요약 */
 function summary(mod) {
   const docs = mod.lessons.reduce((n, l) => n + Object.keys(l.docs).length, 0);
@@ -474,5 +541,5 @@ function moduleInfo(mod, source) {
 module.exports = {
   ROLES, ROLE_LABEL, classify, cleanTitle, analyzeModule, groupModules, walkDir, unzipTo, scanSource,
   labelLessonFront, mergeSections, readModule, alignUnits, shapeUnits, lessonMap, partHint, planLines, upgradeInstruction, LESSON_TARGET,
-  fitBook, instructionFor, summary, moduleInfo, junk,
+  bookletGroups, splitChapter, fitBook, instructionFor, summary, moduleInfo, junk,
 };

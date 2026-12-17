@@ -278,3 +278,39 @@ test('0.2.10 모듈 책의 지시를 12과 지시로 바꾸고, 사람이 더한
   assert.strictEqual(MP.upgradeInstruction({ module, instruction: next }), null, '이미 바꿨으면 그대로');
   assert.strictEqual(MP.upgradeInstruction({ instruction: old }), null, '모듈 책이 아니면 그대로');
 });
+
+test('책자 차례: 모듈 책은 12과, 문서·장은 과 안의 소제목', () => {
+  const { buildBookletHtml } = require('../src/lib/booklet');
+  const heads = [['lesson', 'Talk'], ['lesson', 'LESSON OVERVIEW'], ['lesson', 'HOOK'], ['lesson', 'LESSON CONTENT'], ['lesson', 'CONNECTION'], ['lesson', 'SMALL GROUP DISCUSSION QUESTIONS'], ['leader', 'Talk'], ['student', 'Talk'], ['parent', 'Talk']];
+  const sections = [];
+  for (const no of [1, 2, 3, 4]) for (const [role, h] of heads) {
+    const id = `s${sections.length + 1}`;
+    sections.push({ id, title: `${no}과 · ${role} · ${h}`, lesson: no, role, blocks: [{ id: `${id}-b1`, type: 'heading', src: h, ko: `${h} 번역` }, { id: `${id}-b2`, type: 'paragraph', src: 'x', ko: '글' }] });
+  }
+  const module = { title: 'Talk', lessons: [1, 2, 3, 4].map(no => ({ no, title: `Talk ${no}`, docs: { lesson: 'a' } })) };
+  const project = { title: 'Talk', sections, module, booklet: {} };
+  const g = MP.bookletGroups(project);
+  assert.strictEqual(g.length, 12);
+  assert.deepStrictEqual(g.slice(0, 3).map(x => x.title), ['Talk 1 (1/3)', 'Talk 1 (2/3)', 'Talk 1 (3/3)']);
+  const heads1 = g.slice(0, 3).map(x => x.sections.map(s => s.title.split(' · ').slice(1).join(' · ')));
+  assert.deepStrictEqual(heads1, [
+    ['lesson · Talk', 'lesson · LESSON OVERVIEW', 'lesson · HOOK'],
+    ['lesson · LESSON CONTENT', 'student · Talk'],
+    ['lesson · CONNECTION', 'lesson · SMALL GROUP DISCUSSION QUESTIONS', 'leader · Talk', 'parent · Talk'],
+  ]);
+  assert.strictEqual(new Set(g.flatMap(x => x.sections)).size, sections.length, '모든 장이 꼭 한 번');
+  let html = buildBookletHtml(project);
+  assert.strictEqual((html.match(/<li><span class="num">/g) || []).length, 12, '차례 12개');
+  assert.strictEqual((html.match(/class="chapter"/g) || []).length, 12);
+  assert.strictEqual((html.match(/<h3 class="sec"/g) || []).length, 36);
+  assert.match(html, /<h3 class="sec" data-b="s4-b1">교사용 대본 · LESSON CONTENT 번역<\/h3>/);
+  // 교회 공과판을 12과로 나눴으면 차례에 그 제목을
+  project.editions = { lesson: { units: Array.from({ length: 12 }, (_, i) => ({ plan: { title: `공과 [[${i + 1}]]과` }, body: null })) } };
+  html = buildBookletHtml(project);
+  assert.match(html, /<span class="t">공과 1과<\/span>/);
+  // 짜임을 모르는 원문은 문단 수로 고르게, 모듈 책이 아니면 장마다 그대로
+  const plain = [1, 2, 3].map(i => ({ id: `p${i}`, title: `Part ${i}`, blocks: [{ id: `p${i}-b1`, type: 'paragraph', src: 'x' }] }));
+  assert.deepStrictEqual(MP.splitChapter(plain, 3).map(x => x.map(s => s.id)), [['p1'], ['p2'], ['p3']]);
+  assert.strictEqual(MP.bookletGroups({ sections: plain }), null);
+  assert.strictEqual((buildBookletHtml({ title: 'x', sections: plain, booklet: {} }).match(/<li><span class="num">/g) || []).length, 3);
+});
