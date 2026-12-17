@@ -688,7 +688,7 @@ test('서명 페이지: 신앙고백서 · 필수 규칙은 이름 · 이메일 
   assert.match(page, /function askWho\(id\) \{[\s\S]*?pendingOpen = id;/, '정보를 넣으면 누른 서약서를 연다');
   assert.match(page, /if \(!STATE\.info\) \{[^}]*form\.hidden = true;[^}]*note\.hidden = false;/, '정보 전에는 서명 칸을 숨기고 안내를 보인다');
   assert.match(page, /data-preview-note/); assert.match(page, /data-go-who/);
-  assert.match(page, /var state = n \? 'done' : \(STATE\.info \? 'todo' : \(doc\.preview \? 'read' : 'locked'\)\);/, '정보 전에는 미리 읽기 서약서만 읽기 가능, 아동보호 서약서는 잠김');
+  assert.match(page, /var state = n \? 'done' : \(!docOpen\(doc\) \? 'later' : \(STATE\.info \? 'todo' : \(doc\.preview \? 'read' : 'locked'\)\)\);/, '정보 전에는 미리 읽기 서약서만 읽기 가능, 아동보호 서약서는 잠김(여는 날 전에는 날짜)');
 });
 
 test('서명 페이지 구성: 위에 서명 안내 · 내 정보 한 칸, 아래에 서약서 목록 하나(카드마다 상태 · 그 자리에서 펼침) — 같은 서약서를 두 번 보여 주지 않는다', () => {
@@ -703,47 +703,50 @@ test('서명 페이지 구성: 위에 서명 안내 · 내 정보 한 칸, 아�
   assert.match(page, /\.sa-card\[data-state="done"\] \.sa-badge/, '서명 완료는 채운 표시');
   assert.match(page, /data-progress/, '정보를 넣으면 몇 개 서명했는지 보인다');
   assert.match(page, /\.sa-btn\[hidden\] \{ display: none; \}/, '숨긴 단추(다음 서약서 · 다른 캠프)는 정말 숨는다');
-  assert.match(page, /needEl\.classList\.toggle\('is-before', !signOpen\(\)\)/, '여는 날 전에는 "내 정보를 입력한 뒤에 열립니다"를 숨긴다');
-  assert.match(page, /data-who-closed tabindex="-1"/, '날짜 안내는 초점을 받을 수 있다');
-  assert.match(page, /서명은 <span class="sa-nw">\{opensKo\}부터<\/span> 가능합니다\./, '여는 날 전 첫 줄');
+  assert.match(page, /\.sa-card:not\(\[data-state="later"\]\) \.sa-card-gatemeta/, '여는 날 전(아동보호)에만 "캠프 트레이닝 주에 월코 센터에서 서명합니다"');
   assert.match(page, /lastOpener = cardBtn\(article\.dataset\.doc\); openDoc\(null, false\);/, '목록으로 단추는 카드를 접고 그 카드 제목으로 돌아간다');
   assert.ok(!/<h2>|<h3>[^<]*서명하기/.test(page.slice(page.indexOf('<article'), page.indexOf('</article>'))), '서약서 안 제목은 카드 제목(h3) 아래 단계(h4)');
 });
 
-test('서명은 캠프 준비 주 첫날(2027-01-04, 한국 날짜)부터: 그 전에는 서버가 403 · 화면은 읽기만 · 환경 변수로 바꿀 수 있다', async () => {
-  const { SIGN_OPENS, signingOpen, signOpensFor } = await import('../functions/lib/staffAgreements.js');
+test('아동보호 서약서만 캠프 트레이닝 주 첫날(2027-01-04, 한국 날짜)부터: 그 전에는 서버가 403 · 신앙고백서 · 필수 규칙은 언제든 · 환경 변수로 바꿀 수 있다', async () => {
+  const { SIGN_OPENS, signingOpen, signOpensFor, DATE_GATED_DOCS, docSigningOpen } = await import('../functions/lib/staffAgreements.js');
   assert.equal(SIGN_OPENS, '2027-01-04');
+  assert.deepEqual(DATE_GATED_DOCS, ['childprotection'], '날짜를 기다리는 것은 아동보호 서약서뿐(2026-12-17 캠프팀 요청)');
   assert.equal(signingOpen({}, Date.parse('2027-01-03T14:59:59Z')), false, '1월 3일 23:59(한국)에는 닫혀 있다');
   assert.equal(signingOpen({}, Date.parse('2027-01-03T15:00:00Z')), true, '1월 4일 0시(한국)부터 열린다');
+  assert.equal(docSigningOpen({}, 'childprotection', Date.parse('2027-01-03T14:59:59Z')), false);
+  assert.equal(docSigningOpen({}, 'childprotection', Date.parse('2027-01-03T15:00:00Z')), true);
+  assert.equal(docSigningOpen({}, 'faith', Date.parse('2026-12-17T00:00:00Z')), true, '신앙고백서는 지금 서명');
+  assert.equal(docSigningOpen({}, 'rules', Date.parse('2026-12-17T00:00:00Z')), true, '필수 규칙은 지금 서명');
   assert.equal(signOpensFor({ AGREEMENTS_SIGN_OPENS: '' }), '', '빈 값이면 제한 없음');
   assert.equal(signOpensFor({ AGREEMENTS_SIGN_OPENS: '2026-12-20' }), '2026-12-20');
   assert.equal(signOpensFor({ AGREEMENTS_SIGN_OPENS: 'soon' }), '', '이상한 값은 제한 없음으로');
   const t = await setup();
   t.env.AGREEMENTS_SIGN_OPENS = '2999-01-01';
-  const r = await t.call(signApi, 'POST', '/api/agreements/sign', { body: good() });
+  const cp = { ...good(), doc: 'childprotection', version: DOCS.childprotection.version, declared: true, campId: 'camp-a' };
+  const r = await t.call(signApi, 'POST', '/api/agreements/sign', { body: cp });
   assert.equal(r.status, 403); const d = await r.json();
-  assert.equal(d.field, 'form'); assert.equal(d.opens, '2999-01-01'); assert.match(d.error, /2999년 1월 1일부터/);
+  assert.equal(d.field, 'form'); assert.equal(d.opens, '2999-01-01'); assert.match(d.error, /아동보호 서약서 서명은 2999년 1월 1일부터/);
   assert.equal([...t.kv.store.keys()].filter((k) => k.startsWith('agree:v1:')).length, 0, '저장하지 않는다');
+  assert.equal((await t.call(signApi, 'POST', '/api/agreements/sign', { body: good() })).status, 200, '신앙고백서는 여는 날 전에도 서명된다');
+  assert.equal((await t.call(signApi, 'POST', '/api/agreements/sign', { body: { ...good(), doc: 'rules', version: DOCS.rules.version } })).status, 200, '필수 규칙도 여는 날 전에 서명된다');
   t.env.AGREEMENTS_SIGN_OPENS = '2000-01-01';
-  assert.equal((await t.call(signApi, 'POST', '/api/agreements/sign', { body: good() })).status, 200);
+  assert.equal((await t.call(signApi, 'POST', '/api/agreements/sign', { body: cp })).status, 200, '여는 날부터 아동보호 서약서도 서명된다');
   const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
   assert.match(page, /signOpens: SIGN_OPENS/, '페이지에 여는 날을 넘긴다');
-  assert.match(page, /if \(!signOpen\(\)\) \{ form\.hidden = true;/, '여는 날 전에는 서명 칸을 닫는다');
-  assert.match(page, /data-sign-later/); assert.match(page, /data-who-closed/);
+  assert.match(page, /gated: DATE_GATED_DOCS\.includes\(d\.id\)/, '페이지 데이터에 날짜를 기다리는 서약서 표시');
+  assert.match(page, /function docOpen\(doc\) \{ return !doc \|\| !doc\.gated \|\| signOpen\(\); \}/, '화면도 서버와 같은 규칙');
+  assert.match(page, /if \(!docOpen\(doc\)\) \{ form\.hidden = true;/, '여는 날 전에는 아동보호 서약서의 서명 칸만 닫는다');
+  assert.match(page, /if \(id !== afterId && !doneIds\[id\] && docOpen\(DOCS\[id\]\)\) return id;/, '"다음 서약서"는 아직 못 쓰는 서약서로 데려가지 않는다');
+  assert.match(page, /\{DATE_GATED_DOCS\.includes\(doc\.id\) && opensAt && \(\s*<div class="sa-preview" data-sign-later hidden>/, '날짜 안내는 아동보호 서약서에만');
 });
 
-test('내 정보 입력(2단계)도 여는 날(SIGN_OPENS)부터: 그 전에는 입력 칸 대신 날짜 안내 · 서명 여부 확인(status)도 403', async () => {
+test('내 정보 입력은 언제든(2026-12-17부터): 날짜 안내 칸 없음 · 서명 여부 확인(status)도 막지 않는다', async () => {
   const t = await setup();
   t.env.AGREEMENTS_SIGN_OPENS = '2999-01-01';
-  const r = await t.call(statusApi2, 'POST', '/api/agreements/status', { body: { name: '김섬김', email: 'serve@example.com' } });
-  assert.equal(r.status, 403); const d = await r.json();
-  assert.equal(d.opens, '2999-01-01'); assert.match(d.error, /내 정보 입력과 서명은 2999년 1월 1일부터/);
-  t.env.AGREEMENTS_SIGN_OPENS = '2000-01-01';
-  assert.equal((await t.call(statusApi2, 'POST', '/api/agreements/status', { body: { name: '김섬김', email: 'serve@example.com' } })).status, 200);
+  assert.equal((await t.call(statusApi2, 'POST', '/api/agreements/status', { body: { name: '김섬김', email: 'serve@example.com' } })).status, 200, '여는 날 전에도 확인된다');
   const page = readFileSync(new URL('../src/pages/staff-agreements/index.astro', import.meta.url), 'utf8');
-  assert.match(page, /data-who-closed/, '2단계 날짜 안내');
-  assert.match(page, /function applyWhoGate\(\) \{[\s\S]*?if \(gated\) \{ whoForm\.hidden = true;/, '여는 날 전에는 입력 칸을 숨긴다');
-  assert.match(page, /e\.preventDefault\(\); if \(!signOpen\(\)\) return;/, '여는 날 전에는 제출해도 진행하지 않는다');
-  assert.match(page, /if \(signOpen\(\) && name\.trim\(\)\.length >= 2/, '주소 · 저장된 정보로 자동 진행하지 않는다');
-  assert.match(page, /if \(!signOpen\(\)\) \{ whoEl\.scrollIntoView/, '서약서 목록을 눌러도 여는 날 전에는 내 정보 칸의 날짜 안내로만');
+  assert.ok(!/data-who-closed|applyWhoGate|is-before/.test(page), '내 정보 칸을 날짜로 닫는 코드가 없다');
+  assert.match(page, /e\.preventDefault\(\); \['role',/, '제출하면 바로 진행');
+  assert.match(page, /if \(name\.trim\(\)\.length >= 2/, '주소 · 저장된 정보로 자동 진행');
 });

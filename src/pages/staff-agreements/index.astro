@@ -5,7 +5,7 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageHero from '../../components/PageHero.astro';
 import { getCollection } from 'astro:content';
-import { docList, docSections, ROLE_LABEL, PREVIEW_DOCS, SIGN_OPENS } from '../../../functions/lib/staffAgreements.js';
+import { docList, docSections, ROLE_LABEL, PREVIEW_DOCS, SIGN_OPENS, DATE_GATED_DOCS } from '../../../functions/lib/staffAgreements.js';
 import { campEndDate } from '../../../functions/lib/campDates.js';
 
 // 문장이 끝나는 '.' · '!' · '?' 뒤의 공백은 줄바꿈으로 바꿔 한 문장씩 한 줄에 보이게 한다(원문의 줄바꿈은 그대로 둔다)
@@ -21,11 +21,16 @@ const camps = (await getCollection('camp_schedules'))
   .filter(({ id }) => !/test/i.test(id))   // 지원 목록에서 숨긴 캠프(제주 문의 등)도 서약은 해야 하므로 끝나지 않은 캠프는 모두 고를 수 있다
   .map(({ id, data }) => ({ id, ko: data.title_ko, en: data.title_en, start: String(data.start_date || '').slice(0, 10), end: campEndDate(String(data.start_date || ''), data.date_ko || '') }))
   .sort((a, b) => (a.start || '9999').localeCompare(b.start || '9999'));
-// 서명 여는 날(캠프 준비 주 첫날) — 화면 글자용. 이 날 전에는 읽기만 되고 서명 칸은 닫혀 있다(서버도 막는다)
+// 아동보호 서약서(DATE_GATED_DOCS)를 여는 날(캠프 트레이닝 주 첫날) — 화면 글자용. 이 날 전에는 아동보호 서약서만 읽기만 되고 서명 칸이 닫혀 있다(서버도 막는다).
+// 신앙고백서 · 캠프 필수 규칙은 2026-12-17부터 트레이닝 주 전에도 바로 서명한다
 const opensAt = SIGN_OPENS ? new Date(SIGN_OPENS + 'T00:00:00Z') : null;
 const opensKo = opensAt ? `${opensAt.getUTCFullYear()}년 ${opensAt.getUTCMonth() + 1}월 ${opensAt.getUTCDate()}일(${'일월화수목금토'[opensAt.getUTCDay()]})` : '';
 const opensEn = opensAt ? opensAt.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
-const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map((d) => ({ id: d.id, version: d.version, perCamp: !!d.perCamp, preview: PREVIEW_DOCS.includes(d.id), ko: d.ko, en: d.en, sections: docSections(d), declaration: d.declaration || null })) }).replace(/</g, '\\u003c');
+const opensShortKo = opensAt ? `${opensAt.getUTCMonth() + 1}월 ${opensAt.getUTCDate()}일` : '';
+const opensShortEn = opensAt ? opensAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
+const gatedDocs = docs.filter((d) => DATE_GATED_DOCS.includes(d.id));
+const earlyDocs = signDocs.filter((d) => !DATE_GATED_DOCS.includes(d.id));   // 트레이닝 주 전에 미리 서명하는 서약서(신앙고백서 · 필수 규칙)
+const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map((d) => ({ id: d.id, version: d.version, perCamp: !!d.perCamp, preview: PREVIEW_DOCS.includes(d.id), gated: DATE_GATED_DOCS.includes(d.id), ko: d.ko, en: d.en, sections: docSections(d), declaration: d.declaration || null })) }).replace(/</g, '\\u003c');
 ---
 
 <BaseLayout
@@ -57,15 +62,13 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
   .sa-shell { width: min(1200px, calc(100% - 48px)); margin: 0 auto; display: grid; gap: 28px; }
   .sa-shell > * { width: 100%; max-width: 880px; min-width: 0; justify-self: center; }
   .sa-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  /* 위 안내 · 내 정보 칸: 옅은 바탕 한 칸. 여는 날 전에는 날짜 안내, 연 뒤에는 입력 칸, 넣은 뒤에는 요약 + 진행 */
+  /* 위 안내 · 내 정보 칸: 옅은 바탕 한 칸. 입력 칸, 넣은 뒤에는 요약 + 진행 */
   .sa-panel { scroll-margin-top: 96px; padding: 22px 24px; border: 1px solid var(--sa-line); border-radius: var(--ws-radius-sm, 8px); background: var(--sa-soft); display: grid; gap: 14px; min-width: 0; }
   .sa-panel-title { margin: 0; font-size: 17px; line-height: 1.5; font-weight: 800; letter-spacing: -.01em; color: var(--sa-navy); }
   .sa-panel-text { margin: 6px 0 0; font-size: 14.5px; line-height: 1.75; color: var(--sa-body); }
   .sa-panel-label { display: block; margin-bottom: 2px; font-size: 12.5px; font-weight: 700; color: var(--sa-muted); }
   .sa-nw { white-space: nowrap; }
-  .sa-closed:focus { outline: none; }
-  .sa-closed:focus-visible { outline: 2px solid var(--sa-deep); outline-offset: 4px; }
-  .sa-closed[hidden], .sa-panel form[hidden], .sa-who-summary[hidden], .sa-progress[hidden] { display: none; }
+  .sa-panel form[hidden], .sa-who-summary[hidden], .sa-progress[hidden] { display: none; }
   .sa-panel form { display: grid; gap: 14px; }
   .sa-who-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .sa-who-id { min-width: 0; }
@@ -93,22 +96,21 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
   .sa-card-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
   .sa-card-title { font-size: 16.5px; line-height: 1.45; font-weight: 800; letter-spacing: -.01em; color: var(--sa-navy); }
   .sa-card-meta { font-size: 13px; line-height: 1.6; color: var(--sa-muted); }
-  .sa-card:not([data-state="locked"]) .sa-card-lockmeta, .sa-docs.is-before .sa-card-lockmeta { display: none; }   /* 여는 날 전에는 정보를 넣을 수 없으니 상태 표시(○월 ○일부터)만 */
-  .sa-card[data-state="locked"] .sa-card-title { color: var(--sa-body); }
+  .sa-card:not([data-state="locked"]) .sa-card-lockmeta, .sa-card:not([data-state="later"]) .sa-card-gatemeta { display: none; }   /* 잠김: '내 정보를 입력한 뒤에 열립니다' · 여는 날 전(later, 아동보호): '캠프 트레이닝 주에 월코 센터에서 서명합니다' */
+  .sa-card[data-state="locked"] .sa-card-title, .sa-card[data-state="later"] .sa-card-title { color: var(--sa-body); }
   /* 상태 표시: 모두 같은 높이 · 여백 · 모서리 · 글자. 색만 다르다 */
   .sa-badge { flex: none; display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border: 1px solid var(--sa-field); border-radius: var(--ws-radius-sm, 8px); background: #fff; font-size: 12.5px; font-weight: 800; color: var(--sa-muted); white-space: nowrap; }
   .sa-card[data-state="read"] .sa-badge, .sa-card[data-state="todo"] .sa-badge { border-color: var(--sa-deep); color: var(--sa-deep); }
   .sa-card[data-state="done"] .sa-badge { border-color: var(--sa-deep); background: var(--sa-deep); color: #fff; }
-  .sa-card[data-state="locked"] .sa-badge { border-color: var(--sa-line); background: var(--sa-soft); }
+  .sa-card[data-state="locked"] .sa-badge, .sa-card[data-state="later"] .sa-badge { border-color: var(--sa-line); background: var(--sa-soft); }
   .sa-doc[hidden] { display: none; }
   .sa-preview { margin: 20px 28px 28px; padding: 18px 20px; border: 1px solid var(--sa-line); border-radius: var(--ws-radius-sm, 8px); background: var(--sa-soft); display: grid; gap: 12px; }
   .sa-preview[hidden] { display: none; }
-  /* 미리 읽기 안내: 서명 여는 날 전(is-before)에는 '서명하기' 대신 '읽기만' */
-  .sa-preview [data-when-closed], .sa-preview.is-before [data-when-open] { display: none; }
-  .sa-preview.is-before [data-when-closed] { display: block; }
   .sa-preview strong { font-size: 16px; color: var(--sa-navy); }
   .sa-preview p { margin: 0; font-size: 14.5px; line-height: 1.8; color: var(--sa-body); }
-  .sa-preview .sa-actions { width: min(420px, 100%); }
+  /* 안내 칸의 단추: 칸 폭의 일부에서 끊긴 세로 두 줄 대신, 왼쪽에 나란히 내용 폭으로(2026-12-17 사용자). 좁은 화면에서는 칸 폭을 나눠 채운다 */
+  .sa-preview .sa-actions { display: flex; flex-wrap: wrap; gap: 10px; width: auto; }
+  .sa-preview .sa-actions .sa-btn { width: auto; min-width: 132px; height: 46px; min-height: 46px !important; padding: 0 22px; }
   .sa-already { padding: 28px; display: grid; gap: 12px; justify-items: center; text-align: center; }
   .sa-already[hidden] { display: none; }
   .sa-already strong { font-size: 18px; color: var(--sa-navy); }
@@ -121,7 +123,8 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
   .sa-items { margin: 0; padding: 6px 28px 10px; list-style: none; }
   .sa-items li { padding: 0; border-top: 1px solid #e6edf0; font-size: 15px; line-height: 1.85; color: var(--sa-ink); }
   .sa-items li .wl-ko, .sa-items li .wl-en { white-space: pre-line; }
-  .sa-ln { display: block; }   /* 위쪽 큰 제목 아래 설명: 문장마다 한 줄(좁은 화면에서도 합쳐지지 않게 br 대신 블록) */
+  .sa-ln { display: block; }
+  .sa-ln[hidden] { display: none; }   /* '트레이닝 주 전에 미리 서명' 문장은 트레이닝 주가 시작되면 숨긴다(data-before-open) */   /* 위쪽 큰 제목 아래 설명: 문장마다 한 줄(좁은 화면에서도 합쳐지지 않게 br 대신 블록) */
   .sa-item { display: block; padding: 13px 0; }
   .sa-items li.sa-sec { display: block; padding: 26px 0 6px; border-top: 0; font-size: 16.5px; font-weight: 800; letter-spacing: -.01em; color: var(--sa-navy); }
   .sa-items li[hidden] { display: none; }   /* 구분에 맞지 않는 묶음(예: 스태프에게 '크루') — 위 display: block 보다 뒤에 둔다 */
@@ -188,6 +191,8 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
   .sa-code { display: inline-block; padding: 8px 16px; border: 1px solid var(--sa-line); border-radius: var(--ws-radius-sm, 8px); background: var(--sa-soft); font-size: 20px; font-weight: 800; letter-spacing: .08em; color: var(--sa-navy); font-variant-numeric: tabular-nums; }
   .sa-done .sa-actions { width: min(420px, 100%); }
   @media (max-width: 640px) {
+    .sa-preview .sa-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+    .sa-preview .sa-actions .sa-btn { width: 100%; min-width: 0; padding: 0 12px; }
     .sa { padding: 32px 0 72px; }
     .sa-shell { width: calc(100% - 32px); gap: 24px; }
     .sa-doc-head, .sa-form, .sa-done, .sa-already { padding-left: 18px; padding-right: 18px; }
@@ -205,14 +210,8 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
 
 <section class="sa">
   <div class="sa-shell">
-    <!-- 위: 서명 안내와 내 정보 한 칸. 여는 날(캠프 트레이닝 주 첫날) 전에는 날짜 안내만, 연 뒤에는 내 정보 입력, 넣은 뒤에는 요약과 진행 -->
+    <!-- 위: 내 정보 한 칸. 내 정보 입력, 넣은 뒤에는 요약과 진행 (2026-12-17부터 언제든 입력 — 아동보호 서약서만 여는 날부터 서명) -->
     <div class="sa-panel" data-who>
-      {opensAt && (
-        <div class="sa-closed" data-who-closed tabindex="-1" hidden>
-          <p class="sa-panel-title"><span class="wl-ko">서명은 <span class="sa-nw">{opensKo}부터</span> 가능합니다.</span><span class="wl-en">Signing opens on <span class="sa-nw">{opensEn}</span>.</span></p>
-          <p class="sa-panel-text"><span class="wl-ko"><span class="sa-ln">캠프 트레이닝 주에 월코 센터에서 이 페이지를 통해 서명합니다.</span><span class="sa-ln">캠프 트레이닝 주가 시작되기 전에는 읽기만 가능합니다.</span></span><span class="wl-en"><span class="sa-ln">You sign on this page at the WOLKO Center during Camp Training Week.</span><span class="sa-ln">Before Camp Training Week begins, the agreements are available for reading only.</span></span></p>
-        </div>
-      )}
       <form data-who-form novalidate>
         <div>
           <h2 class="sa-panel-title"><span class="wl-ko">내 정보 입력</span><span class="wl-en">Your information</span></h2>
@@ -256,19 +255,20 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
     <section class="sa-docs" data-need data-total={docs.length} aria-labelledby="sa-docs-title">
       <div class="sa-docs-head">
         <h2 class="sa-docs-title" id="sa-docs-title"><span class="wl-ko">서약서 {docs.length}개</span><span class="wl-en">{docs.length} agreements</span></h2>
-        <p class="sa-docs-desc"><span class="wl-ko">스태프와 크루로 섬기는 모든 분이 모두 작성합니다. 제목을 누르면 내용이 펼쳐집니다.</span><span class="wl-en">Everyone serving as staff or crew completes all of them. Tap a title to open it.</span></p>
+        <p class="sa-docs-desc"><span class="wl-ko"><span class="sa-ln">스태프와 크루로 섬기는 모든 분이 모두 작성합니다. 제목을 누르면 내용이 펼쳐집니다.</span>{opensAt && gatedDocs.length > 0 && <span class="sa-ln" data-before-open>{earlyDocs.map((d) => d.ko.title).join(' · ')}은 캠프 트레이닝 주 전에 미리 서명해 주세요.</span>}{opensAt && gatedDocs.length > 0 && <span class="sa-ln">{gatedDocs.map((d) => d.ko.title).join(' · ')}는 캠프 트레이닝 주({opensShortKo}부터)에 월코 센터에서 서명합니다.</span>}</span><span class="wl-en"><span class="sa-ln">Everyone serving as staff or crew completes all of them. Tap a title to open it.</span>{opensAt && gatedDocs.length > 0 && <span class="sa-ln" data-before-open>Please sign the {earlyDocs.map((d) => d.en.title).join(' and the ')} before Camp Training Week.</span>}{opensAt && gatedDocs.length > 0 && <span class="sa-ln">The {gatedDocs.map((d) => d.en.title).join(' and ')} is signed at the WOLKO Center during Camp Training Week (from {opensShortEn}).</span>}</span></p>
       </div>
       <ol class="sa-list">
         {signDocs.map((doc) => (
-          <li class="sa-card" data-need-doc={doc.id} data-state={PREVIEW_DOCS.includes(doc.id) ? 'read' : 'locked'}>
+          <li class="sa-card" data-need-doc={doc.id} data-state={PREVIEW_DOCS.includes(doc.id) ? 'read' : (DATE_GATED_DOCS.includes(doc.id) && opensAt ? 'later' : 'locked')}>
             <h3 class="sa-card-h">
               <button type="button" class="sa-card-btn" data-open-doc={doc.id} aria-expanded="false" aria-controls={`doc-${doc.id}`}>
                 <span class="sa-card-main">
                   <span class="sa-card-title"><span class="wl-ko">{doc.ko.title}</span><span class="wl-en">{doc.en.title}</span></span>
                   {doc.perCamp && <span class="sa-card-meta"><span class="wl-ko">캠프마다 작성</span><span class="wl-en">Signed for every camp</span></span>}
                   {!PREVIEW_DOCS.includes(doc.id) && <span class="sa-card-meta sa-card-lockmeta"><span class="wl-ko">내 정보를 입력한 뒤에 열립니다.</span><span class="wl-en">Opens once you enter your information.</span></span>}
+                  {DATE_GATED_DOCS.includes(doc.id) && <span class="sa-card-meta sa-card-gatemeta"><span class="wl-ko">캠프 트레이닝 주에 월코 센터에서 서명합니다.</span><span class="wl-en">Signed at the WOLKO Center during Camp Training Week.</span></span>}
                 </span>
-                <span class="sa-badge" data-need-state>{PREVIEW_DOCS.includes(doc.id) ? <><span class="wl-ko">읽기 가능</span><span class="wl-en">Read now</span></> : <><span class="wl-ko">정보 입력 후</span><span class="wl-en">After your details</span></>}</span>
+                <span class="sa-badge" data-need-state>{PREVIEW_DOCS.includes(doc.id) ? <><span class="wl-ko">읽기 가능</span><span class="wl-en">Read now</span></> : (DATE_GATED_DOCS.includes(doc.id) && opensAt ? <><span class="wl-ko">{opensShortKo}부터</span><span class="wl-en">From {opensShortEn}</span></> : <><span class="wl-ko">정보 입력 후</span><span class="wl-en">After your details</span></>)}</span>
               </button>
             </h3>
           <article class="sa-doc" id={`doc-${doc.id}`} data-doc={doc.id} data-version={doc.version} hidden>
@@ -297,20 +297,22 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
             <p class="sa-pledge"><span class="wl-ko">{sentences(doc.ko.pledge)}</span><span class="wl-en">{sentences(doc.en.pledge)}</span></p>
 
             <div class="sa-preview" data-preview-note hidden>
-              <p><span class="wl-ko"><span class="sa-ln">캠프 트레이닝 주에 월코 센터에서 이 페이지를 통해 서명합니다.</span><span class="sa-ln" data-when-open>위에서 내 정보를 입력하면 이 서약서에 서명할 수 있습니다.</span><span class="sa-ln" data-when-closed>캠프 트레이닝 주가 시작되기 전에는 읽기만 가능합니다.</span></span><span class="wl-en"><span class="sa-ln">You sign on this page at the WOLKO Center during Camp Training Week.</span><span class="sa-ln" data-when-open>Enter your information above to sign this agreement.</span><span class="sa-ln" data-when-closed>Before Camp Training Week begins, the agreements are available for reading only.</span></span></p>
+              <p><span class="wl-ko"><span class="sa-ln" data-before-open>이 서약서는 캠프 트레이닝 주 전에 미리 서명합니다.</span><span class="sa-ln">위에서 내 정보를 입력하면 바로 서명할 수 있습니다.</span></span><span class="wl-en"><span class="sa-ln" data-before-open>Please sign this agreement before Camp Training Week.</span><span class="sa-ln">Enter your information above to sign it now.</span></span></p>
               <div class="sa-actions">
-                <button type="button" class="sa-btn" data-go-who data-when-open><span class="wl-ko">내 정보 입력하기</span><span class="wl-en">Enter my information and sign</span></button>
+                <button type="button" class="sa-btn" data-go-who><span class="wl-ko">내 정보 입력하기</span><span class="wl-en">Enter my information and sign</span></button>
                 <button type="button" class="sa-btn ghost" data-back><span class="wl-ko">닫기</span><span class="wl-en">Close</span></button>
               </div>
             </div>
 
+            {DATE_GATED_DOCS.includes(doc.id) && opensAt && (
             <div class="sa-preview" data-sign-later hidden>
-              <strong><span class="wl-ko">서명은 {opensKo}부터 가능합니다</span><span class="wl-en">Signing opens on {opensEn}</span></strong>
-              <p><span class="wl-ko"><span class="sa-ln">캠프 트레이닝 주에 월코 센터에서 이 페이지를 통해 서명합니다.</span><span class="sa-ln">캠프 트레이닝 주가 시작되기 전에는 읽기만 가능합니다.</span></span><span class="wl-en"><span class="sa-ln">You sign on this page at the WOLKO Center during Camp Training Week.</span><span class="sa-ln">Before Camp Training Week begins, the agreements are available for reading only.</span></span></p>
+              <strong><span class="wl-ko">{doc.ko.title} 서명은 {opensKo}부터 가능합니다</span><span class="wl-en">Signing the {doc.en.title} opens on {opensEn}</span></strong>
+              <p><span class="wl-ko"><span class="sa-ln">캠프 트레이닝 주에 월코 센터에서 이 페이지를 통해 서명합니다.</span><span class="sa-ln">캠프 트레이닝 주가 시작되기 전에는 읽기만 가능합니다.</span></span><span class="wl-en"><span class="sa-ln">You sign it on this page at the WOLKO Center during Camp Training Week.</span><span class="sa-ln">Before Camp Training Week begins, it is available for reading only.</span></span></p>
               <div class="sa-actions">
                 <button type="button" class="sa-btn ghost" data-back><span class="wl-ko">서약서 목록으로</span><span class="wl-en">Back to the list</span></button>
               </div>
             </div>
+            )}
 
             <form class="sa-form" novalidate data-form>
               <h4><span class="wl-ko">서명하기</span><span class="wl-en">Sign</span></h4>
@@ -525,7 +527,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
 
   function allDone() { return !!needEl && Object.keys(doneIds).length >= Number(needEl.dataset.total); }
   function signedCampIds(docId) { var m = STATE.signed[docId]; return m ? Object.keys(m) : []; }
-  /* 목록: 카드마다 상태 — 읽기 가능(정보 없이 읽는 서약서) · 잠김(정보를 넣어야 열림, 여는 날 전에는 날짜) · 서명 전 · 서명 완료 */
+  /* 목록: 카드마다 상태 — 읽기 가능(정보 없이 읽는 서약서) · 잠김(정보를 넣어야 열림) · 여는 날 전(아동보호: ○월 ○일부터) · 서명 전 · 서명 완료 */
   function opensShort() {   // '1월 4일' / 'Jan 4'
     var m = Number(OPENS.slice(5, 7)), d = Number(OPENS.slice(8, 10));
     return [m + '월 ' + d + '일', ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1] + ' ' + d];
@@ -535,7 +537,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
     if (state === 'done') { ko = doc.perCamp ? n + '개 캠프 서명 완료' : '서명 완료'; en = doc.perCamp ? n + (n === 1 ? ' camp' : ' camps') + ' signed' : 'Signed'; }
     else if (state === 'todo') { ko = '서명 전'; en = 'To sign'; }
     else if (state === 'read') { ko = '읽기 가능'; en = 'Read now'; }
-    else if (!signOpen()) { var o = opensShort(); ko = o[0] + '부터'; en = 'From ' + o[1]; }
+    else if (state === 'later') { var o = opensShort(); ko = o[0] + '부터'; en = 'From ' + o[1]; }
     else { ko = '정보 입력 후'; en = 'After your details'; }
     return '<span class="wl-ko">' + esc(ko) + '</span><span class="wl-en">' + esc(en) + '</span>';
   }
@@ -545,22 +547,25 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
       var id = a.dataset.doc, doc = DOCS[id], li = cardOf(a), st = li && li.querySelector('[data-need-state]');
       var n = !STATE.info ? 0 : (doc.perCamp ? signedCampIds(id).length : (STATE.signed[id] ? 1 : 0));
       if (n) doneIds[id] = true;
-      var state = n ? 'done' : (STATE.info ? 'todo' : (doc.preview ? 'read' : 'locked'));
+      var state = n ? 'done' : (!docOpen(doc) ? 'later' : (STATE.info ? 'todo' : (doc.preview ? 'read' : 'locked')));
       if (li) li.dataset.state = state;
       if (st) st.innerHTML = badgeHtml(state, doc, n);
     });
-    applyWhoGate();
-    needEl.classList.toggle('is-before', !signOpen());
     var total = Number(needEl.dataset.total), count = Object.keys(doneIds).length, fin = !!(STATE.info && allDone());
     var prog = whoEl.querySelector('[data-progress]');
-    if (prog) { prog.hidden = !STATE.info || fin; prog.innerHTML = '<span class="wl-ko">서약서 ' + total + '개 중 <strong>' + count + '개</strong> 서명 완료</span><span class="wl-en"><strong>' + count + ' of ' + total + '</strong> agreements signed</span>'; }
+    // 지금 서명할 수 있는 것은 다 했고 여는 날을 기다리는 서약서(아동보호)만 남았으면 그 날짜를 함께 알린다
+    var waiting = articles.map(function (a) { return DOCS[a.dataset.doc]; }).filter(function (d) { return !doneIds[d.id] && !docOpen(d); });
+    var onlyWaiting = waiting.length > 0 && count + waiting.length >= total, ws = onlyWaiting ? opensShort() : null;
+    var waitKo = onlyWaiting ? ' · ' + waiting.map(function (d) { return d.ko.title; }).join(' · ') + '는 ' + ws[0] + '부터 서명합니다.' : '';
+    var waitEn = onlyWaiting ? ' · The ' + waiting.map(function (d) { return d.en.title; }).join(' and ') + ' opens on ' + ws[1] + '.' : '';
+    if (prog) { prog.hidden = !STATE.info || fin; prog.innerHTML = '<span class="wl-ko">서약서 ' + total + '개 중 <strong>' + count + '개</strong> 서명 완료' + esc(waitKo) + '</span><span class="wl-en"><strong>' + count + ' of ' + total + '</strong> agreements signed' + esc(waitEn) + '</span>'; }
     var m = whoEl.querySelector('[data-need-done]'); if (m) m.hidden = !fin;
     refreshNext();
   }
   function nextUnsigned(afterId) {
     var ids = articles.map(function (a) { return a.dataset.doc; });
     var start = ids.indexOf(afterId);
-    for (var i = 1; i <= ids.length; i++) { var id = ids[(start + i) % ids.length]; if (id !== afterId && !doneIds[id]) return id; }
+    for (var i = 1; i <= ids.length; i++) { var id = ids[(start + i) % ids.length]; if (id !== afterId && !doneIds[id] && docOpen(DOCS[id])) return id; }   // 아직 서명할 수 없는(여는 날 전) 서약서로는 데려가지 않는다
     return null;
   }
   function refreshNext() {   // '다음 서약서' 단추: 아직 안 쓴 다음 서약서가 있을 때만
@@ -572,7 +577,9 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
 
   /* ───── 오늘(한국 날짜) 아직 끝나지 않은 캠프만 고르게 한다 ───── */
   function todayKstStr() { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(new Date()); } catch (e) { return new Date().toISOString().slice(0, 10); } }
-  function signOpen() { return !OPENS || todayKstStr() >= OPENS; }   // 서명 여는 날(캠프 준비 주 첫날, 한국 날짜) 이후인가
+  function signOpen() { return !OPENS || todayKstStr() >= OPENS; }   // 여는 날(캠프 트레이닝 주 첫날, 한국 날짜) 이후인가
+  if (signOpen()) Array.prototype.forEach.call(document.querySelectorAll('[data-before-open]'), function (el) { el.hidden = true; });   // 트레이닝 주부터는 '미리 서명해 주세요' 문장을 숨긴다(페이지는 한 번 만들어 두므로 화면에서)
+  function docOpen(doc) { return !doc || !doc.gated || signOpen(); }   // 이 서약서에 지금 서명할 수 있나 — 날짜를 기다리는 것은 아동보호 서약서뿐(서버 docSigningOpen 과 같은 규칙)
   function openCamps() { var t = todayKstStr(); return CAMPS.filter(function (c) { return !c.end || c.end >= t; }); }
   function campLabel(c) { return isEn() ? (c.en || c.ko) : (c.ko || c.en); }
   var langKey = '';
@@ -600,7 +607,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
     var note = article.querySelector('[data-preview-note]'), later = article.querySelector('[data-sign-later]');
     if (later) later.hidden = true;
     if (!STATE.info) {   // 이름 · 이메일 전에 미리 읽는 중: 글만 보여 주고 서명 칸 대신 안내를 둔다
-      form.hidden = true; done.hidden = true; already.hidden = true; if (note) { note.hidden = false; note.classList.toggle('is-before', !signOpen()); }
+      form.hidden = true; done.hidden = true; already.hidden = true; if (note) note.hidden = false;
       return;
     }
     if (note) note.hidden = true;
@@ -610,22 +617,14 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
       return;
     }
     already.hidden = true;
-    if (!signOpen()) { form.hidden = true; done.hidden = true; if (later) later.hidden = false; return; }   // 여는 날 전: 읽기만, 서명 칸 대신 날짜 안내
+    if (!docOpen(doc)) { form.hidden = true; done.hidden = true; if (later) later.hidden = false; return; }   // 아동보호 서약서, 여는 날 전: 읽기만, 서명 칸 대신 날짜 안내
     if (done.hidden) form.hidden = false;   // 방금 쓴 완료 화면이 아니면 서명 칸을 연다(앞서 '이미 작성'으로 닫혔을 수 있다)
     if (doc.perCamp) {   // 고른 캠프를 이미 서명했으면 그 캠프만 막는다
       var sel = form.elements.campId, hit = sel && sel.value && (STATE.signed[doc.id] || {})[sel.value];
       if (campSigned) campSigned.hidden = !hit; if (submit) submit.disabled = !!hit;
     }
   }
-  /* 여는 날(캠프 트레이닝 주 첫날) 전에는 내 정보 입력도 닫는다 — 입력 칸 대신 날짜 안내. 서버(status · sign)도 같은 날짜로 막는다 */
-  function applyWhoGate() {
-    var closed = whoEl.querySelector('[data-who-closed]'), gated = !signOpen();
-    if (closed) closed.hidden = !gated;
-    if (gated) { whoForm.hidden = true; whoSummary.hidden = true; }   // (진행 · 완료 줄은 정보가 있어야 보인다 — 여는 날 전에는 정보를 넣을 수 없다)
-    else if (!STATE.info) whoForm.hidden = false;
-  }
   function askWho(id) {   // 정보를 넣어야 열리는 서약서(또는 서약서 목록에서 누른 서약서): 내 정보 칸으로 안내하고, 정보를 넣으면 그 서약서를 연다
-    if (!signOpen()) { whoEl.scrollIntoView({ block: 'start', behavior: 'smooth' }); var closedNote = whoEl.querySelector('[data-who-closed]'); if (closedNote) closedNote.focus({ preventScroll: true }); return; }   // 여는 날 전: 위 날짜 안내로만 데려가고, 화면 낭독기도 그 안내를 읽도록 초점을 옮긴다
     pendingOpen = id;
     whoErr('form', T('먼저 이름과 이메일을 입력해 주세요.', 'Please enter your name and email first.'));
     whoEl.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -704,7 +703,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
     var nm = whoForm.elements['who-name']; if (nm) nm.focus({ preventScroll: true });
   }
   whoForm.addEventListener('submit', function (e) {
-    e.preventDefault(); if (!signOpen()) return; ['role', 'name', 'email', 'form'].forEach(function (f) { whoErr(f, ''); });
+    e.preventDefault(); ['role', 'name', 'email', 'form'].forEach(function (f) { whoErr(f, ''); });
     var roleEl = whoForm.querySelector('input[name="who-role"]:checked'), name = whoForm.elements['who-name'].value.trim().replace(/\s+/g, ' '), email = whoForm.elements['who-email'].value.trim().toLowerCase(), first = '';
     if (!roleEl) { whoErr('role', T('스태프인지 크루인지 골라 주세요.', 'Please choose staff or crew.')); first = first || 'role'; }
     if (name.length < 2) { whoErr('name', T('이름을 적어 주세요(2글자 이상).', 'Please enter your name (at least 2 characters).')); first = first || 'who-name'; }
@@ -845,7 +844,7 @@ const data = JSON.stringify({ signOpens: SIGN_OPENS || '', camps, docs: docs.map
     if (hashId && DOCS[hashId]) pendingOpen = hashId;
     var campParam = QS.get('camp');
     if (campParam && openCamps().some(function (c) { return c.id === campParam; })) articles.forEach(function (a) { var sel = a.querySelector('[data-camp-select]'); if (sel) sel.value = campParam; });
-    if (signOpen() && name.trim().length >= 2 && EMAIL_RE.test(email.trim().toLowerCase()) && (role === 'staff' || role === 'crew')) continueWho({ role: role, name: name.trim().replace(/\s+/g, ' '), email: email.trim().toLowerCase() }, true);
+    if (name.trim().length >= 2 && EMAIL_RE.test(email.trim().toLowerCase()) && (role === 'staff' || role === 'crew')) continueWho({ role: role, name: name.trim().replace(/\s+/g, ' '), email: email.trim().toLowerCase() }, true);
     else { renderList(); if (pendingOpen && DOCS[pendingOpen].preview) { var pid = pendingOpen; pendingOpen = ''; openDoc(pid); } }   // #doc-rules 처럼 미리 읽을 수 있는 서약서는 정보 없이도 바로 연다
   })();
 })();
