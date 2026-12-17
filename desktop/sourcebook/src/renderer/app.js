@@ -104,7 +104,7 @@ async function refreshList() {
       <span class="bk-name">${esc(title)}</span><span class="bk-meta" title="${esc(design ? `${design.name} 디자인` : `${THEME_NAME[theme]} 테마`)}">${esc(stage)}${esc(by)}</span>
       ${seen.length ? `<span class="bk-who">${esc(namesOf(seen))} 님이 보는 중</span>` : ''}
     </li>`;
-  }).join('') + `<li class="drop-tile"><button type="button" id="dropTile">Word·PDF를<br>여기에 놓으면<br>바로 번역해요</button></li>`;
+  }).join('') + `<li class="drop-tile"><button type="button" id="dropTile">Word·PDF나<br>모듈 폴더·zip을<br>여기에 놓으면<br>바로 번역해요</button></li>`;
   for (const id of [...picked]) if (!state.projects.some(p => p.id === id)) picked.delete(id);
   $('.pick-all').hidden = !state.projects.length;
   renderPicks();
@@ -1555,10 +1555,12 @@ function renderNotes() {
 }
 
 // ── 버튼들 ───────────────────────────────────────────────
-async function doImport(file) {
-  const results = await sb.projects.import(file);
+async function doImport(file, { modules = false } = {}) {
+  const results = modules ? await sb.projects.importModules() : await sb.projects.import(file);
   const ok = results.filter(r => r.ok);
   for (const r of results) if (!r.ok) toast(`${r.file}: ${r.error}`, 6000);
+  // 모듈로 만든 책은 무엇을 찾았는지 알려 준다 (과 수·문서·그림)
+  for (const r of ok) if (r.note) toast(`모듈 책을 만들었어요 · ${r.note}${r.failed && r.failed.length ? ` · 읽지 못한 문서 ${r.failed.length}개` : ''}. 번역이 끝나면 두 판(세 권)으로 엮어요.`, 9000);
   // 올린 문서는 책장에 회색 표지로 두고 번역한다. 100% 끝나면 색이 들어오고 열 수 있다
   if (ok.length && state.current) showLibrary();
   for (const r of ok) {
@@ -1568,6 +1570,7 @@ async function doImport(file) {
   refreshList();
 }
 $('#importBtn').addEventListener('click', () => doImport());
+$('#moduleBtn').addEventListener('click', () => doImport(null, { modules: true }));
 const lib = $('#library');
 lib.addEventListener('dragover', (e) => { e.preventDefault(); lib.classList.add('drag'); });
 lib.addEventListener('dragleave', (e) => { if (!lib.contains(e.relatedTarget)) lib.classList.remove('drag'); });

@@ -35,7 +35,7 @@ function htmlToBlocks(html) {
       const tag = n.tagName.toLowerCase();
       images += n.querySelectorAll('img').length + (tag === 'img' ? 1 : 0);
       if (/^h[1-6]$/.test(tag)) { const t = clean(inlineText(n)); if (t) out.push({ tag: n.classList.contains('doc-title') ? 'title' : tag, text: t }); }
-      else if (tag === 'p') { const t = clean(inlineText(n)); if (t) out.push({ tag: 'p', text: t }); }
+      else if (tag === 'p') { const t = clean(inlineText(n)); if (t) out.push({ tag: n.classList.contains('tnote') ? 'note' : 'p', text: t }); }
       else if (tag === 'ul' || tag === 'ol') {
         for (const li of n.childNodes.filter(c => c.tagName && c.tagName.toLowerCase() === 'li')) {
           const nested = li.childNodes.filter(c => c.tagName && /^(ul|ol)$/i.test(c.tagName));
@@ -58,7 +58,11 @@ function htmlToBlocks(html) {
   return { blocks: out, images };
 }
 
-async function parseDocx(file) {
+/**
+ * blankTabs: 본부 모듈 학생 노트처럼 밑줄 친 탭으로 빈칸을 그린 문서 — 탭을 ______ 로 남긴다 (모듈 넣기에서만).
+ * Word of Life 본부 서식(Lesson Title, Center box in color, Teacher's Note)도 제목·인도자 노트로 알아본다.
+ */
+async function parseDocx(file, { blankTabs = false } = {}) {
   const mammoth = require('mammoth');
   const res = await mammoth.convertToHtml({ path: file }, {
     styleMap: [
@@ -66,9 +70,13 @@ async function parseDocx(file) {
       "p[style-name='Subtitle'] => h2:fresh",
       "p[style-name='Quote'] => blockquote:fresh",
       "p[style-name='Intense Quote'] => blockquote:fresh",
+      "p[style-name='Lesson Title'] => h1.doc-title:fresh",
+      "p[style-name='Center box in color'] => h2:fresh",
+      "p[style-name='Teacher\\'s Note'] => p.tnote:fresh",
     ],
   });
-  return htmlToBlocks(res.value);
+  const html = blankTabs ? res.value.replace(/[ ]*\t+[ ]*/g, ' ______ ') : res.value;
+  return htmlToBlocks(html);
 }
 
 function parseText(raw) {
@@ -262,9 +270,9 @@ async function parsePdf(file) {
   return { blocks: pdfBlocks(lines), images: 0 };
 }
 
-async function parseFile(file) {
+async function parseFile(file, opts = {}) {
   const ext = path.extname(file).toLowerCase();
-  if (ext === '.docx') return parseDocx(file);
+  if (ext === '.docx') return parseDocx(file, opts);
   if (ext === '.pdf') return parsePdf(file);
   if (ext === '.txt' || ext === '.md') return parseText(fs.readFileSync(file, 'utf8'));
   throw new Error('Word(.docx), PDF, 텍스트(.txt, .md) 파일만 올릴 수 있어요.');

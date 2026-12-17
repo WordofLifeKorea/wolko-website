@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('sourcebook', {
     patch: (p) => ipcRenderer.invoke('project:patch', p),
     remove: (id) => ipcRenderer.invoke('project:remove', id),
     import: (file) => ipcRenderer.invoke('project:import', file ? webUtils.getPathForFile(file) : undefined),
+    // 모듈 넣기 (폴더·zip 고르는 창) — 끌어다 놓은 폴더·zip 은 import 가 알아서 모듈로 넣는다
+    importModules: () => ipcRenderer.invoke('project:importModules'),
     poll: (id, rev) => ipcRenderer.invoke('project:poll', { id, rev }),
     presence: (id) => ipcRenderer.invoke('project:presence', id || null),
     onChanged: on('shelf:changed'),

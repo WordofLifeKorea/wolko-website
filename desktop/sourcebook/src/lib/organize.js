@@ -10,6 +10,7 @@ const NOTE_START = /^(\*\*)?(leader('s)? (note|tip)|note|tip|teacher('s)? note|f
 
 function classify(b) {
   const t = b.text;
+  if (b.tag === 'note') return 'note';
   if (b.tag === 'li') return /\?\s*\**$/.test(t) ? 'question' : 'list';
   if (b.tag === 'quote') return REF_AT_END.test(t) || /^["“]/.test(t) && REF.test(t) ? 'scripture' : 'quote';
   if (NOTE_START.test(t)) return 'note';

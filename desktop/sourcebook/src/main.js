@@ -22,6 +22,7 @@ const F = require('./lib/finished');
 const D = require('./lib/designs');
 const M = require('./lib/manuscript');
 const pybuild = require('./lib/pybuild');
+const MP = require('./lib/modulepack');
 
 // 원고 틀이 성경 저장본(bib/)에 없는 장을 받으려 하면 앱 본체가 받아 넣는다 (숨은 창은 인터넷·프로그램 실행이 막혀 있다)
 const fetchChapters = require('./lib/bibfetch').createFetcher((url, init) => net.fetch(url, init));
@@ -124,6 +125,58 @@ async function importFile(file, { from } = {}) {
   return saved;
 }
 
+/**
+ * 모듈 넣기 — 본부에서 통째로 받은 폴더나 zip 하나를 살펴, 그 안의 모듈마다 책(프로젝트) 한 권을 만든다 (lib/modulepack.js).
+ * 과마다 교사용 대본·인도 가이드·학생 노트·부모님 편지를 한 책의 장으로 합치고, 「책 전체 지시」에 모듈 구성(과 수 그대로 등)을 적어
+ * 번역과 두 판 엮기가 따르게 한다. 원본 문서와 표지 그림은 NAS 에 올려 둔다.
+ * @returns {Promise<{ ok, project?, note?, file?, error? }[]>}
+ */
+async function importModule(src) {
+  const tmpRoot = path.join(app.getPath('temp'), 'wolko-module-import');
+  fs.mkdirSync(tmpRoot, { recursive: true });
+  const work = fs.mkdtempSync(path.join(tmpRoot, 'm-'));
+  const out = [];
+  send('shelf:notice', { message: `「${path.basename(src)}」 모듈을 살펴보는 중이에요…` });
+  try {
+    const groups = await MP.scanSource(src, work);
+    for (const g of groups) {
+      const mod = MP.analyzeModule(g.files, g.name || path.basename(src));
+      if (!mod.lessons.length) { out.push({ ok: false, file: g.name || path.basename(src), error: '이 묶음에서 책으로 엮을 문서(Word·PDF)를 찾지 못했어요.' }); continue; }
+      const { sections, images, failed } = await MP.readModule(mod);
+      if (!sections.length) { out.push({ ok: false, file: mod.title, error: `문서를 읽지 못했어요. ${failed.slice(0, 3).join(' / ')}` }); continue; }
+      const note = MP.summary(mod);
+      const at = new Date().toISOString();
+      const project = {
+        id: shelf.newId(), title: mod.title, sourceName: path.basename(src), createdAt: at,
+        stage: 'organized', images, sections, notes: [], files: [], instruction: MP.instructionFor(mod), module: MP.moduleInfo(mod, path.basename(src)),
+        booklet: { theme: await pickTheme(), title: '', subtitle: '', series: '', originalCredit: 'Word of Life Fellowship', team: '월코 미디어·소스 팀' },
+        log: [{ at, text: `모듈 넣음 (${path.basename(src)}) · ${note} · 장 ${sections.length}개, 문단 ${sections.reduce((n, s) => n + s.blocks.length, 0)}개로 정리${failed.length ? ` · 읽지 못한 문서 ${failed.length}개: ${failed.join(' / ')}` : ''}` }],
+      };
+      const saved = await shelf.create(project);
+      out.push({ ok: true, project: saved, note, failed });
+      // 원본 문서와 표지 그림은 NAS 에 둔다 (차례로, 못 올려도 책은 그대로 쓸 수 있다)
+      const uploads = [...mod.lessons.flatMap(l => MP.ROLES.map(r => l.docs[r]).filter(Boolean)), ...mod.art.slice(0, 1)].map(d => d.abs).filter(Boolean);
+      const copies = path.join(tmpRoot, `up-${project.id}`);
+      fs.mkdirSync(copies, { recursive: true });
+      const queued = uploads.map((f) => { const c = path.join(copies, path.basename(f)); fs.copyFileSync(f, c); return c; });
+      (async () => {
+        let last = null;
+        const missed = [];
+        for (const f of queued) {
+          try { last = await shelf.uploadFile(project.id, f, 'source'); } catch (e) { missed.push(`${path.basename(f)} (${e.message})`); }
+        }
+        if (last) send('shelf:changed', { id: project.id, rev: last._meta.rev });
+        if (missed.length) send('shelf:notice', { message: `「${mod.title}」 원본 파일 ${missed.length}개는 NAS 에 올리지 못했어요. 책은 그대로 쓸 수 있어요.` });
+        fs.rm(copies, { recursive: true, force: true }, () => {});
+      })();
+    }
+  } finally {
+    fs.rm(work, { recursive: true, force: true }, () => {});
+  }
+  return out;
+}
+const isModuleSource = (p) => { try { return fs.statSync(p).isDirectory() || path.extname(p).toLowerCase() === '.zip'; } catch { return false; } };
+
 /** 로그인해야 공유 책장을 쓸 수 있다 */
 function needLogin() { if (!getToken()) throw Object.assign(new Error('월코 포탈 계정으로 로그인하면 팀 책장이 보여요.'), { status: 401 }); }
 
@@ -180,13 +233,32 @@ ipcMain.handle('project:import', async (_e, filePath) => {
   needLogin();
   let files = filePath ? [filePath] : null;
   if (!files) {
-    const r = await dialog.showOpenDialog(win, { title: '번역할 문서 올리기', properties: ['openFile', 'multiSelections'], filters: [{ name: '문서', extensions: ['docx', 'pdf', 'txt', 'md'] }] });
+    const r = await dialog.showOpenDialog(win, { title: '번역할 문서 올리기', properties: ['openFile', 'multiSelections'], filters: [{ name: '문서·모듈 zip', extensions: ['docx', 'pdf', 'txt', 'md', 'zip'] }] });
     if (r.canceled) return [];
     files = r.filePaths;
   }
   const out = [];
   for (const f of files) {
-    try { out.push({ ok: true, project: await importFile(f) }); }
+    try {
+      if (isModuleSource(f)) out.push(...await importModule(f));
+      else out.push({ ok: true, project: await importFile(f) });
+    } catch (e) { out.push({ ok: false, file: path.basename(f), error: e.message }); }
+  }
+  return out;
+});
+// 모듈 넣기: 본부에서 받은 폴더나 zip 을 여러 개 골라 모듈마다 책 한 권씩 (윈도우는 폴더만 고를 수 있어 zip 은 끌어다 놓는다)
+ipcMain.handle('project:importModules', async () => {
+  needLogin();
+  const mac = process.platform === 'darwin';
+  const r = await dialog.showOpenDialog(win, {
+    title: '모듈 넣기 — 본부에서 받은 폴더나 zip 을 고르세요 (여러 개 가능)',
+    properties: mac ? ['openFile', 'openDirectory', 'multiSelections'] : ['openDirectory', 'multiSelections'],
+    filters: mac ? [{ name: '모듈 (폴더·zip)', extensions: ['zip'] }] : undefined,
+  });
+  if (r.canceled) return [];
+  const out = [];
+  for (const f of r.filePaths) {
+    try { out.push(...await importModule(f)); }
     catch (e) { out.push({ ok: false, file: path.basename(f), error: e.message }); }
   }
   return out;
@@ -1218,7 +1290,8 @@ async function startEditions(id, { kinds = E.KINDS, replan = false, units = null
           project = await shelf.update(id, (p) => {
             const ne = E.applyPlan(p, kind, r, at);
             ne.hint = hintText;
-            p.log.push({ at, text: `${E.LABEL[kind]} 나눔 · ${E.UNIT_WORD[kind]} ${ne.units.length}개` });
+            const aligned = MP.alignUnits(p, ne);
+            p.log.push({ at, text: `${E.LABEL[kind]} 나눔 · ${E.UNIT_WORD[kind]} ${ne.units.length}개${aligned ? ' (모듈 과마다 원문 맞춤)' : ''}` });
           });
           ed = E.edition(project, kind);
         }
