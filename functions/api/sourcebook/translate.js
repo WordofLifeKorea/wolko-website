@@ -46,7 +46,9 @@ export async function onRequestPost({ env, request }) {
   const bad = validateSegments(segments);
   if (bad) return json({ error: bad }, 400);
 
-  const r = await askSourcebook(env, { userText: buildUserMessage({ docTitle: input.docTitle, previous: input.previous, segments, instruction }), schema: TRANSLATION_SCHEMA });
+  // Opus 5.5 는 늘 생각하고 답하므로, 생각과 번역을 합쳐 16000 을 넘으면 답이 잘려 앱이 반으로 나눠 두 번 다시 보낸다(시간 세 배).
+  // 넉넉히 두어 한 번에 끝나게 한다 (안 쓰는 몫은 요금이 들지 않는다)
+  const r = await askSourcebook(env, { userText: buildUserMessage({ docTitle: input.docTitle, previous: input.previous, segments, instruction }), schema: TRANSLATION_SCHEMA, maxTokens: 32000 });
   if (!r.ok) return json({ error: r.error, retrySmaller: r.retrySmaller, retryAfter: r.retryAfter }, r.status);
   const parsed = r.data;
 

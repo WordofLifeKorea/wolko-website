@@ -4,6 +4,8 @@
  * Claude API 키는 서버에만 있다. 이 프로그램은 포탈 로그인 토큰만 가진다.
  */
 const DEFAULT_SERVER = 'https://wolko.org';
+/** 요청 여럿이 함께 쉬라는 답(429)을 받았을 때 다시 보내는 때가 겹치지 않게 조금씩 어긋나게 (0~30% 더) */
+const spread = (ms) => Math.round(ms * (1 + Math.random() * 0.3));
 /** 멈추기(signal)를 누르면 바로 깨는 기다림 */
 const sleep = (ms, signal) => new Promise((resolve) => {
   const t = setTimeout(resolve, ms);
@@ -63,7 +65,7 @@ function createApi({ getServer, getToken, fetchImpl = fetch, fileWaitMs = 2 * 60
         }
         const retryable = e.status === 0 || e.status === 429 || e.status >= 500;
         if (!retryable || attempt >= 4) throw e;
-        const wait = e.status === 429 ? (e.body.retryAfter || 60) * 1000 : 2000 * 2 ** attempt;
+        const wait = spread(e.status === 429 ? (e.body.retryAfter || 60) * 1000 : 2000 * 2 ** attempt);
         if (onWait) onWait(wait, e.message);
         await sleep(wait, signal);
       }
@@ -80,7 +82,7 @@ function createApi({ getServer, getToken, fetchImpl = fetch, fileWaitMs = 2 * 60
         if (e.status === -1) throw e;
         const retryable = e.status === 0 || e.status === 429 || e.status >= 500;
         if (!retryable || attempt >= 4) throw e;
-        const wait = e.status === 429 ? (e.body.retryAfter || 60) * 1000 : 3000 * 2 ** attempt;
+        const wait = spread(e.status === 429 ? (e.body.retryAfter || 60) * 1000 : 3000 * 2 ** attempt);
         if (onWait) onWait(wait, e.message);
         await sleep(wait, signal);
       }
