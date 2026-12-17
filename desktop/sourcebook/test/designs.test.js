@@ -141,3 +141,46 @@ test('테마 없이 디자인만 와도 기본 테마 책은 그대로', () => {
   assert.equal(D.bookDesign(p.booklet), null);
   assert.match(buildBookletHtml(p), /<body class="theme-wave">/);
 });
+
+test('새 책 작업 지시문: 바탕은 크림 고정, 본문 고딕 하나, 테두리 상자는 위아래 선으로 (예전 저장분도)', () => {
+  const old = D.normalizeDesign(spec({ colors: { main: '#1e5aa8', accent: '#f5b83d', paper: '#dff0ff', ink: '#1b2633' }, type: { title: 'serif', body: 'serif' }, box: 'outline' }));
+  assert.equal(old.colors.paper, '#f8f4ec');
+  assert.equal(D.PAPER, '#f8f4ec');
+  assert.equal(old.type.body, 'sans');
+  assert.equal(old.type.title, 'serif'); // 제목 글꼴은 그대로 고른다
+  assert.equal(old.box, 'rule');
+  assert.deepEqual(D.CHOICES.box, ['fill', 'rule']);
+  assert.deepEqual(D.CHOICES.body, ['sans']);
+  // 밝은 표지는 크림, 상자 바탕은 크림 쪽 위에서도 보이게 주색을 조금 섞은 색
+  const v = D.designVars(old);
+  assert.equal(v['--ds-paper'], '#f8f4ec');
+  assert.notEqual(v['--c3'], '#f8f4ec');
+  assert.equal(v['--c3'], v['--soft']);
+  assert.ok(D.contrast(v['--c3'], '#f8f4ec') > 1.05 && D.contrast(v['--c3'], '#f8f4ec') < 1.5, v['--c3']);
+});
+
+test('두 판 책자 모양: 쪽 바탕 크림(@page), 본문 Pretendard, 카드처럼 둥근 테두리 상자 없음', () => {
+  const fs = require('fs'); const path = require('path');
+  const dir = path.join(__dirname, '../src/renderer');
+  const css = fs.readFileSync(path.join(dir, 'edition.css'), 'utf8');
+  assert.match(css, /@page \{ size: 188mm 257mm; margin: 16mm 17mm 18mm; background: #f8f4ec;/);
+  assert.match(css, /@page sheet \{[^}]*background: #fff;/);
+  assert.match(css, /\nbody \{ margin: 0; color: var\(--ink\); font-family: 'Pretendard', 'Noto Sans KR'/);
+  for (const sel of ['.scripture', '.goalbox', '.discuss, .activity, .tip, .memo-box', '.devotion', '.flow span', '.for-student', '.commit', '.momentum', '.memory', '.intro-steps li', '.u-head']) {
+    const rule = css.match(new RegExp(`\\n${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`));
+    assert.ok(rule, sel);
+    assert.doesNotMatch(rule[1], /border-radius|border: /, `${sel} 은 둥근 모서리·네 변 테두리 없이`);
+  }
+  assert.doesNotMatch(css, /ds-box-outline|ds-body-serif/);
+  const a5 = fs.readFileSync(path.join(dir, 'booklet.css'), 'utf8');
+  assert.match(a5, /\.ds-body-sans \{ font-family: 'Pretendard', 'Noto Sans KR'/);
+  assert.doesNotMatch(a5, /ds-box-outline/);
+  // 글꼴 파일이 앱 안에 있고 CSS 가 가리키는 파일이 모두 있다
+  const fontDir = path.join(dir, 'fonts', 'pretendard');
+  const fcss = fs.readFileSync(path.join(fontDir, 'pretendard.css'), 'utf8');
+  const files = [...fcss.matchAll(/url\(\.\/([^)]+)\)/g)].map(m => m[1]);
+  assert.deepEqual(files.length, 6);
+  for (const f of files) assert.ok(fs.statSync(path.join(fontDir, f)).size > 500000, f);
+  assert.ok(fs.existsSync(path.join(fontDir, 'LICENSE.txt')));
+  assert.match(fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8'), /'fonts', 'pretendard', 'pretendard\.css'/);
+});

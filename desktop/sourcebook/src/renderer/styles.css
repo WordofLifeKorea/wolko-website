@@ -355,11 +355,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .cover.ds .cv-title { margin: auto 0; }
 .cover.ds-align-top .cv-title { margin: 14% 0 auto; }
 .cover.ds-align-bottom .cv-title { margin: auto 0 8%; }
-.cover.ds-cover-light, .cover.ds-cover-frame, .cover.ds-cover-band { background: var(--c3); color: var(--c1); }
+.cover.ds-cover-light, .cover.ds-cover-frame, .cover.ds-cover-band { background: var(--ds-paper); color: var(--c1); }
 .cover.ds-cover-light .cv-series, .cover.ds-cover-frame .cv-series, .cover.ds-cover-band .cv-series { color: var(--c1); opacity: .85; }
 .cover.ds-cover-frame::after { content: ''; position: absolute; inset: 7px; border: 1.5px solid var(--c1); pointer-events: none; }
 .cover.ds-cover-band .cv-title { background: var(--c1); color: #fff; margin-left: -16px; margin-right: -16px; padding: 10px 16px; }
-.cover.ds-cover-split { background: linear-gradient(180deg, var(--c1) 0 60%, var(--c3) 60%); }
+.cover.ds-cover-split { background: linear-gradient(180deg, var(--c1) 0 60%, var(--ds-paper) 60%); }
 .cover.ds.ds-cover-split .cv-title { margin: auto 0 62%; }
 .cover.ds-cover-split .cv-foot { color: var(--c1); opacity: 1; }
 .cover.ds-title-sans .cv-title { font-family: 'Noto Sans KR', sans-serif; letter-spacing: -.03em; }

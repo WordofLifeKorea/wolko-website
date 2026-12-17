@@ -1261,7 +1261,8 @@ ipcMain.handle('edition:revise', async (_e, { id, kind, plannedAt, index, path: 
 // 「디자인 만들기」 표지 무늬(design-motifs.css)는 A5 책자와 두 판 책자가 함께 쓴다
 const DESIGN_CSS = () => fs.readFileSync(path.join(__dirname, 'renderer', 'design-motifs.css'), 'utf8');
 const EDITION_CSS = () => `${fs.readFileSync(path.join(__dirname, 'renderer', 'edition.css'), 'utf8')}\n${DESIGN_CSS()}`;
-const fontLinks = () => FONT_FILES.map(f => pathToFileURL(require.resolve(`@fontsource/${f}`)).href);
+// 새 책 본문 글꼴 Pretendard 는 앱 안 renderer/fonts/pretendard 에 넣어 두었다 (npm 꾸러미는 100MB 라 쓰는 굵기만)
+const fontLinks = () => [...FONT_FILES.map(f => pathToFileURL(require.resolve(`@fontsource/${f}`)).href), pathToFileURL(path.join(__dirname, 'renderer', 'fonts', 'pretendard', 'pretendard.css')).href];
 ipcMain.handle('edition:preview', async (_e, { id, kind, book }) => {
   needLogin();
   return buildEditionHtml(await shelf.current(id), kind, book, { fontCss: fontLinks(), css: EDITION_CSS(), editable: true });
@@ -1292,9 +1293,8 @@ ipcMain.handle('edition:pdf', async (_e, { id, kind }) => {
 // ── 책자 PDF ────────────────────────────────────────────────
 const FONT_FILES = ['noto-serif-kr/400.css', 'noto-serif-kr/700.css', 'noto-sans-kr/200.css', 'noto-sans-kr/300.css', 'noto-sans-kr/400.css', 'noto-sans-kr/500.css', 'noto-sans-kr/700.css'];
 function bookletHtml(project) {
-  const fontCss = FONT_FILES.map(f => pathToFileURL(require.resolve(`@fontsource/${f}`)).href);
   const css = `${fs.readFileSync(path.join(__dirname, 'renderer', 'booklet.css'), 'utf8')}\n${DESIGN_CSS()}`;
-  return buildBookletHtml(project, { fontCss, css });
+  return buildBookletHtml(project, { fontCss: fontLinks(), css });
 }
 
 const renderPdf = (project) => htmlToPdf(bookletHtml(project), project.id);
@@ -1434,7 +1434,7 @@ ipcMain.handle('designs:make', async (_e, { id, hint }) => {
     const bk = project.booklet || {};
     const body = {
       bookId: project.id, title: String(bk.title || project.titleKo || project.title || '').slice(0, 200),
-      subtitle: String(bk.subtitle || '').slice(0, 200), series: String(bk.series || '').slice(0, 120),
+      subtitle: String(bk.subtitle || '').slice(0, 200), // 시리즈 이름은 새 책 작업 지시문에 따라 보내지 않는다
       outline: chapterTitles(project).slice(0, 16), sample: sampleText(project),
       hint: String(hint || '').trim().slice(0, 300),
     };

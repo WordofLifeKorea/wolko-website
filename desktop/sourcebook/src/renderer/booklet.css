@@ -98,26 +98,26 @@ body { --cover-bg: var(--deep); --cover-ink: #fff; --cover-rule: rgba(255,255,25
 .ds { --ds-r: 2mm; --ds-r-sm: 1mm; --cover-bg: var(--deep); --cover-ink: #fff; --cover-rule: rgba(255,255,255,.5); }
 .ds-corner-square { --ds-r: 0; --ds-r-sm: 0; }
 /* 표지 짜임 */
-.ds-cover-light { --cover-bg: var(--soft); --cover-ink: var(--deep); --cover-rule: var(--deep); }
-.ds-cover-frame { --cover-bg: var(--soft); --cover-ink: var(--deep); --cover-rule: var(--deep); }
-.ds-cover-frame .cover { box-shadow: inset 0 0 0 7mm var(--soft), inset 0 0 0 7.7mm var(--deep); padding: 24mm 22mm 22mm; }
-.ds-cover-band { --cover-bg: var(--soft); --cover-ink: var(--deep); --cover-rule: var(--deep); }
+.ds-cover-light { --cover-bg: var(--ds-paper); --cover-ink: var(--deep); --cover-rule: var(--deep); }
+.ds-cover-frame { --cover-bg: var(--ds-paper); --cover-ink: var(--deep); --cover-rule: var(--deep); }
+.ds-cover-frame .cover { box-shadow: inset 0 0 0 7mm var(--ds-paper), inset 0 0 0 7.7mm var(--deep); padding: 24mm 22mm 22mm; }
+.ds-cover-band { --cover-bg: var(--ds-paper); --cover-ink: var(--deep); --cover-rule: var(--deep); }
 .ds-cover-band .cover-main { background: var(--deep); color: #fff; margin-left: -18mm; margin-right: -18mm; padding: 11mm 18mm 12mm; }
-.ds-cover-split .cover { background: linear-gradient(180deg, var(--deep) 0 60%, var(--soft) 60%); }
+.ds-cover-split .cover { background: linear-gradient(180deg, var(--deep) 0 60%, var(--ds-paper) 60%); }
 .ds-cover-split .cover-foot { color: var(--deep); border-color: var(--deep); }
 /* 제목 자리 */
 .ds-align-top .cover-main { margin-top: 12mm; margin-bottom: auto; }
 .ds-align-center .cover-main { margin-top: auto; margin-bottom: auto; }
 .ds-align-bottom .cover-main { margin-top: auto; margin-bottom: 8mm; }
 .ds.ds-cover-split .cover-main { margin: auto 0 66mm; }
-/* 제목·본문 글꼴 */
+/* 제목·본문 글꼴 — 본문은 새 책 작업 지시문대로 Pretendard (없으면 본고딕) */
 .ds-title-serif .cover h1, .ds-title-serif .opener h2, .ds-title-serif .colophon .ct { font-family: 'Noto Serif KR', serif; font-weight: 700; }
 .ds-title-sans .cover h1, .ds-title-sans .opener h2 { font-family: 'Noto Sans KR', sans-serif; font-weight: 700; letter-spacing: -.03em; }
 .ds-title-sans .cover h1 { font-size: 29pt; line-height: 1.24; }
 .ds-title-sans-light .cover h1, .ds-title-sans-light .opener h2 { font-family: 'Noto Sans KR', sans-serif; letter-spacing: -.02em; }
 .ds-title-sans-light .cover h1 { font-weight: 300; font-size: 31pt; line-height: 1.25; }
 .ds-title-sans-light .opener h2 { font-weight: 500; }
-.ds-body-sans { font-family: 'Noto Sans KR', sans-serif; font-size: 9.2pt; line-height: 1.8; }
+.ds-body-sans { font-family: 'Pretendard', 'Noto Sans KR', sans-serif; font-size: 9.2pt; line-height: 1.8; }
 .ds-body-sans .scripture p { font-family: 'Noto Serif KR', serif; }
 /* 장 머리 — number 는 기본 모양(큰 가는 번호) */
 .ds-head-band .opener { background: var(--deep); color: #fff; padding: 8mm 7mm 7mm; border-radius: var(--ds-r); margin: 2mm 0 10mm; }
@@ -129,9 +129,7 @@ body { --cover-bg: var(--deep); --cover-ink: #fff; --cover-rule: rgba(255,255,25
 .ds-head-rule .opener h2 { border-top: 0; padding-top: 0; margin-top: 2.5mm; color: var(--deep); }
 .ds-head-tab .opener .no { display: inline-block; background: var(--deep); color: #fff; font-size: 10pt; font-weight: 700; letter-spacing: .12em; line-height: 1; padding: 2mm 3.5mm; border-radius: var(--ds-r-sm); }
 .ds-head-tab .opener h2 { border-top: 0; border-bottom: 1.2pt solid var(--c2); padding: 4mm 0 3mm; }
-/* 성경 인용·노트 상자 */
-.ds .scripture, .ds .note { border-radius: var(--ds-r); }
-.ds-box-outline .scripture { background: transparent; border: .8pt solid var(--ds-line); }
-.ds-box-outline .note { border-color: var(--ds-line); }
+/* 성경 인용·노트 상자 — 모서리는 늘 각지게(카드처럼 보이지 않게) */
+.ds .scripture, .ds .note { border-radius: 0; }
 .ds-box-rule .scripture, .ds-box-rule .note { background: transparent; border: 0; border-top: 1pt solid var(--deep); border-bottom: 1pt solid var(--deep); border-radius: 0; padding-left: 1mm; padding-right: 1mm; }
 .ds-box-fill .note { background: var(--soft); border-color: transparent; }
