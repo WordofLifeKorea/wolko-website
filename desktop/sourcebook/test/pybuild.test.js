@@ -161,3 +161,54 @@ test('buildAll: NAS 원고가 바뀌어 자리가 밀려도 한 토막에 두 �
   assert.deepStrictEqual(r.missed.map(m => m.o), ['같은 글']);
   fs.rmSync(tmp, { recursive: true, force: true });
 });
+
+// 원래 틀은 성경 저장본에 없는 장을 curl 로 받는다 — Pyodide 는 프로그램을 못 돌리니(Errno 138) 앱이 받아 넣고 다시 짠다
+const FETCH = path.join(__dirname, 'fixtures', 'mini-fetch');
+function fakeChapter(vl, cn) {
+  const lines = [];
+  for (let i = 1; i <= 30; i++) lines.push(`<li><font class=tk4l>verse ${vl}:${cn}:${i} ${'x'.repeat(60)}</font></li>`);
+  return Buffer.from(`<html><body><ol>${lines.join('\n')}</ol></body></html>`);
+}
+function copyFetch() {
+  const fs = require('fs');
+  const os = require('os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mini-fetch-'));
+  fs.cpSync(FETCH, dir, { recursive: true });
+  return dir;
+}
+
+test('buildAll: 저장본에 없는 성경 장은 앱이 받아 넣고 다시 짠다, 다른 프로그램 부르기는 실패(1)로', { timeout: 120000 }, async (t) => {
+  const fs = require('fs');
+  const dir = copyFetch();
+  t.after(() => { pybuild.setFetcher(null); fs.rmSync(dir, { recursive: true, force: true }); });
+  const asked = [];
+  pybuild.setFetcher(async (srcDir, need) => {
+    assert.strictEqual(srcDir, dir);
+    asked.push(need);
+    for (const x of need) fs.writeFileSync(path.join(srcDir, ...x.path.split('/')), fakeChapter(x.vl, x.cn));
+  });
+  const r = await pybuild.buildAll(dir, {});
+  assert.deepStrictEqual(asked, [[{ vl: 43, cn: 3, path: 'bib/43_3.html' }, { vl: 40, cn: 28, path: 'bib/40_28.html' }]], '두 장을 한 번에');
+  const h = r.outputs.find(o => o.name === 'A_s').html;
+  assert.ok(h.includes('verse 43:3:16'), h);
+  assert.ok(h.includes('verse 40:28:19'));
+  assert.ok(h.includes('chrome=1'), '크롬은 부르지 못하고 틀은 계속 짠다');
+  // 받은 장은 남아 있어 다음엔 받지 않는다
+  asked.length = 0;
+  await pybuild.buildAll(dir, {});
+  assert.deepStrictEqual(asked, []);
+});
+
+test('buildAll: 받을 수 없으면 빠진 장 이름을 알려 주고, 빈 장을 남기지 않는다', { timeout: 120000 }, async (t) => {
+  const fs = require('fs');
+  const dir = copyFetch();
+  t.after(() => { pybuild.setFetcher(null); fs.rmSync(dir, { recursive: true, force: true }); });
+  pybuild.setFetcher(null);
+  await assert.rejects(pybuild.buildAll(dir, {}), /성경 장이 저장본에 없어요: 요한복음 3장, 마태복음 28장/);
+  pybuild.setFetcher(async () => { throw new Error('오프라인'); });
+  await assert.rejects(pybuild.buildAll(dir, {}), /성경 장을 받지 못했어요 \(요한복음 3장, 마태복음 28장\).*오프라인/);
+  assert.deepStrictEqual(fs.readdirSync(path.join(dir, 'bib')), ['README.txt']);
+  // 받는 쪽이 장을 넣지 않으면 끝없이 돌지 않는다
+  pybuild.setFetcher(async () => {});
+  await assert.rejects(pybuild.buildAll(dir, {}), /성경 장이 저장본에 없어요/);
+});
