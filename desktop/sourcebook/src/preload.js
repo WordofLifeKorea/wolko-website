@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('sourcebook', {
     download: (p) => ipcRenderer.invoke('modules:download', { path: p }),
     makeBook: (p, module, moduleIsFile, { finishedOnly = false } = {}) => ipcRenderer.invoke('modules:makeBook', { path: p, module, moduleIsFile: !!moduleIsFile, finishedOnly: !!finishedOnly }),
     makeHtmlBook: (folder, module) => ipcRenderer.invoke('modules:makeHtmlBook', { folder, module }),
+    openHtmlFolder: () => ipcRenderer.invoke('books:openHtmlFolder'),
   },
   // 완성본 (다 짠 한국어 책자 PDF 를 그대로 꽂은 책): NAS 목록과 맞추기, PDF 를 앱 화면에 띄울 주소
   // color: 원고 없는 책이라 PDF 자체에 책 디자인 색을 입혀서 (lib/pdfrecolor.js)

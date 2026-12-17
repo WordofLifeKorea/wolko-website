@@ -497,12 +497,38 @@ ipcMain.handle('modules:makeHtmlBook', async (_e, { folder, module }) => {
   } catch (e) { return { ok: false, error: e.message }; }
 });
 
+// HTML 책을 이 컴퓨터의 폴더에서 바로 연다 (NAS 서비스가 아직 html/ 을 읽지 못할 때 · /Volumes/wolko/… 처럼 붙은 NAS 폴더도).
+// 책 폴더(안에 html/book.json) 또는 html 폴더를 고른다. 이 컴퓨터에만 있는 책이라 NAS 「앱 수정본」에는 쓰지 않는다
+ipcMain.handle('books:openHtmlFolder', async () => {
+  needLogin();
+  const r = await dialog.showOpenDialog(win, { title: 'HTML 책 폴더 고르기 (book.json 이 든 html 폴더 또는 그 위 책 폴더)', properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+  let dir = r.filePaths[0];
+  if (!fs.existsSync(path.join(dir, 'book.json')) && fs.existsSync(path.join(dir, 'html', 'book.json'))) dir = path.join(dir, 'html');
+  if (!fs.existsSync(path.join(dir, 'book.json'))) return { ok: false, error: '이 폴더에 book.json 이 없어요. 책 폴더나 그 안의 html 폴더를 골라 주세요.' };
+  try {
+    const info = await openSource(LOCAL_PREFIX + dir);
+    const bookDir = path.basename(dir).toLowerCase() === 'html' ? path.dirname(dir) : dir;
+    const title = info.book.title || path.basename(bookDir);
+    const now = new Date().toISOString();
+    const project = {
+      id: shelf.newId(), title, titleKo: title, sourceName: path.basename(bookDir), createdAt: now, stage: 'finished', sourceLang: 'ko',
+      images: 0, sections: [], notes: [], files: [],
+      booklet: { theme: await pickTheme(), title, subtitle: info.book.subtitle || '', series: info.book.series || '', originalCredit: '', team: '월코 미디어·소스 팀' },
+      from: { module: info.book.module || '', path: '' },
+      finished: { local: true, html: true, localDir: dir, ref: '', single: false, items: [], checkedAt: now },
+      log: [{ at: now, text: `이 컴퓨터의 HTML 책 폴더로 꽂음 (${dir}) · ${info.outputs.map(o => o.label).join('·')}` }],
+    };
+    return { ok: true, finished: true, project: await shelf.create(project) };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+
 // ── 완성본: 열 때마다 NAS 목록과 맞추고, PDF 는 NAS 에서 받아 앱 창에 띄운다 ─────────────
 ipcMain.handle('finished:sync', async (_e, { id }) => {
   needLogin();
   const project = await shelf.load(id);
   if (!project.finished) return { project };
-  if (project.finished.local) return { project }; // 이 컴퓨터에서 그대로 넣은 PDF — NAS 모듈 목록과 맞출 것이 없다
+  if (project.finished.local) return { project, source: project.finished.html ? sourceFolder(project, []) : undefined }; // 이 컴퓨터에서 그대로 넣은 PDF·HTML 책 — NAS 모듈 목록과 맞출 것이 없다
   let list;
   try { list = await moduleList(); } catch (e) { return { project, stale: true, error: e.message, source: sourceFolder(project, []) }; }
   const { ref, single } = project.finished;
@@ -695,6 +721,7 @@ function sourceFolder(project, modules) {
   if (project.manuscript && project.manuscript.folder) return project.manuscript.folder;
   const f = project.finished;
   if (!f) return null;
+  if (f.html && f.localDir) return LOCAL_PREFIX + f.localDir; // 이 컴퓨터 폴더의 HTML 책
   if (f.html) return HTML_PREFIX + f.ref; // HTML 책: 책 폴더의 html/
   const all = new Set();
   for (const m of modules || []) for (const s of m.sources || []) all.add(s);
@@ -705,8 +732,32 @@ function sourceFolder(project, modules) {
 const msEdited = (p) => !!(p && p.manuscript && (p.manuscript.lessons || (p.manuscript.edits && p.manuscript.edits.length) || (p.manuscript.ids && Object.keys(p.manuscript.ids).length)));
 /** HTML 책의 원고 폴더 이름은 'html:<책 폴더>' (source/ 원고와 받아 둔 곳·캐시가 섞이지 않게). NAS 에는 책 폴더로 묻는다 */
 const HTML_PREFIX = 'html:';
-const isHtmlFolder = (f) => typeof f === 'string' && f.startsWith(HTML_PREFIX);
-const nasFolder = (f) => (isHtmlFolder(f) ? f.slice(HTML_PREFIX.length) : f);
+const LOCAL_PREFIX = 'htmllocal:'; // 이 컴퓨터 폴더의 HTML 책: 'htmllocal:<html 폴더 절대 경로>'
+const isLocalHtml = (f) => typeof f === 'string' && f.startsWith(LOCAL_PREFIX);
+const isHtmlFolder = (f) => typeof f === 'string' && (f.startsWith(HTML_PREFIX) || f.startsWith(LOCAL_PREFIX));
+const nasFolder = (f) => (isLocalHtml(f) ? f : typeof f === 'string' && f.startsWith(HTML_PREFIX) ? f.slice(HTML_PREFIX.length) : f);
+/** 이 컴퓨터 폴더의 HTML 책을 받아 두는 곳으로 베낀다 (NAS 책과 같은 종류·깊이만). 폴더가 없으면(NAS 가 안 붙음 등) 지난번 베낀 것 */
+function copyLocalHtml(from, srcDir) {
+  const OK = /\.(json|css|html?|svg|png|jpe?g|webp|gif|otf|ttf|woff2?|md|txt)$/i;
+  if (!fs.existsSync(path.join(from, 'book.json'))) {
+    if (fs.existsSync(path.join(srcDir, 'book.json'))) return { srcDir, stale: true };
+    throw new Error(`HTML 책 폴더를 찾지 못했어요: ${from}`);
+  }
+  fs.rmSync(srcDir, { recursive: true, force: true });
+  let n = 0;
+  const go = (a, b, depth) => {
+    for (const e of fs.readdirSync(a, { withFileTypes: true })) {
+      if (e.name.startsWith('.') || e.name.startsWith('_') || ++n > 600) continue;
+      const x = path.join(a, e.name), y = path.join(b, e.name);
+      if (e.isDirectory()) { if (depth < 2) go(x, y, depth + 1); continue; }
+      if (!e.isFile() || !OK.test(e.name) || fs.statSync(x).size > 25 * 1024 * 1024) continue;
+      fs.mkdirSync(b, { recursive: true });
+      fs.copyFileSync(x, y);
+    }
+  };
+  go(from, srcDir, 0);
+  return { srcDir, stale: false };
+}
 function msRoot(folder) {
   // 원고 틀을 돌리는 숨은 창은 받아 둔 원고 폴더(틀이 쓰는 글꼴·그림)만 읽는다
   pybuild.allowFiles(path.join(userDir(), 'manuscripts'));
@@ -723,6 +774,7 @@ async function syncSource(folder) {
   let had = {};
   try { had = JSON.parse(fs.readFileSync(manifest, 'utf8')); } catch { /* 처음 */ }
   let files;
+  if (isLocalHtml(folder)) return copyLocalHtml(folder.slice(LOCAL_PREFIX.length), srcDir);
   const html = isHtmlFolder(folder);
   const marker = html ? 'book.json' : 'build.py';
   const dir = html ? 'html' : undefined;
@@ -805,6 +857,14 @@ async function reviewNote(folder, info) {
     const local = fs.readdirSync(info.srcDir).find(isNote);
     if (local) return fs.readFileSync(path.join(info.srcDir, local), 'utf8').slice(0, 100000);
   } catch { /* 없음 */ }
+  if (isLocalHtml(folder)) {
+    // 이 컴퓨터 폴더: html 폴더 위(책 폴더)에 있으면
+    try {
+      const book = path.dirname(folder.slice(LOCAL_PREFIX.length));
+      const n = fs.readdirSync(book).find(isNote);
+      return n ? fs.readFileSync(path.join(book, n), 'utf8').slice(0, 100000) : '';
+    } catch { return ''; }
+  }
   try {
     const ref = nasFolder(folder);
     const mods = (await moduleList()).modules;
