@@ -19,6 +19,8 @@ const THEMES = [
 // Claude 가 만든 디자인 (lib/designs.js 를 <script> 로 읽는다). 못 읽었으면 기본 테마만 쓴다
 const W = window.WolkoDesigns || null;
 const bookDesignOf = (bk) => (W && bk ? W.bookDesign(bk) : null);
+// 완성본(원래 틀로 짠 책자)에 디자인 색 입히기 (lib/findesign.js)
+const FD = window.WolkoFinDesign || null;
 /** 작은 표지 (디자인 창). 무늬·색은 design-motifs.css 와 styles.css 의 .cover.ds */
 function miniCoverHtml(d, { series = '', title = '', foot = '' } = {}) {
   const m = W.miniCover(d);
@@ -278,7 +280,7 @@ async function openFinished(id) {
   const p = state.projects.find(x => x.id === id);
   $('#fvFilesBox').open = true;
   fv.drafts.clear();
-  Object.assign(fv, { id, project: null, source: null, ms: null, ed: null, pdfPath: null, lesson: -1, sel: null, over: [], proposal: null, asking: false, note: '', scrollY: 0 });
+  Object.assign(fv, { id, project: null, source: null, ms: null, ed: null, pdfPath: null, lesson: -1, sel: null, over: [], proposal: null, asking: false, note: '', scrollY: 0, plain: '', sample: null });
   fv.seq++;
   $('#fvTitle').textContent = p ? (p.titleKo || p.bookTitle || p.title) : '';
   $('#fvWhere').textContent = '';
@@ -330,7 +332,8 @@ const fvPdfItems = () => ((fv.project && fv.project.finished && fv.project.finis
 async function closeFinished() {
   await fvFlush();
   fv.seq++;
-  fv.id = null; fv.project = null; fv.ms = null; fv.sel = null;
+  fv.id = null; fv.project = null; fv.ms = null; fv.sel = null; fv.plain = ''; fv.sample = null;
+  if ($('#designDlg').open && dz.finished) $('#designDlg').close();
   sb.projects.presence(null);
   $('#fvPreview').srcdoc = '';
   $('#fvPdfFrame').removeAttribute('src');
@@ -385,6 +388,7 @@ function renderFvEds() {
     : pdfs.map(i => `<button type="button" data-pdf="${esc(i.path)}" class="${fv.pdfPath === i.path ? 'on' : ''}" aria-pressed="${fv.pdfPath === i.path}">${esc(i.label)}</button>`).join('');
   $('#fvPdf').hidden = $('#fvPrint').hidden = !(fv.ms && fv.ed);
   if (fv.ms && fv.ed) $('#fvPdf').textContent = `${edName(fv.ed)} PDF 받기`;
+  renderFvDesign();
 }
 $('#fvEds').addEventListener('click', async (e) => {
   const b = e.target.closest('button');
@@ -635,12 +639,19 @@ async function refreshFvPreview() {
   if (seq !== fvPreviewSeq || fv.id !== id || fv.ed !== ed) return;
   if (!r.ok) { fvStatus(r.error); return; }
   fv.over = r.over || [];
-  const over = fv.over.map(n => `.page[data-n="${CSS.escape(String(n))}"]`).join(',');
-  $('#fvPdfFrame').hidden = true; fr.hidden = false;
-  fr.srcdoc = r.html.replace('</head>', `${FV_SCREEN_CSS}${over ? `<style>${over}{outline:3px solid #c42a36;outline-offset:-3px}</style>` : ''}</head>`)
-    .replace(/<body([^>]*)>/, `<body$1 data-fv="${esc(`${id}:${ed}`)}">`);
+  fv.plain = r.plain || r.html; // 원래 색 책자 (디자인 시안 미리보기·색 바꾸기에)
+  showFvHtml(r.html);
   const lost = fv.ms.missed ? `앱에서 고친 글 ${fv.ms.missed}곳은 NAS 원고가 바뀌어 자리를 찾지 못해 이 판에 빠졌어요. 그 글을 다시 눌러 고쳐 주세요.` : '';
   fvStatus(overText(edName(ed), fv.over) || lost || (fv.ms.stale ? 'NAS 에 닿지 못해 지난번에 받은 원고 틀로 짰어요.' : '글을 누르면 오른쪽에서 고칠 수 있어요. 고치면 바로 팀 책장에 저장되고 다시 짜요.'), fv.over.length > 0 || !!lost);
+}
+/** 짠 책자를 가운데 칸에 (넘친 쪽은 빨간 테두리, 지금 판 표시) */
+function showFvHtml(html) {
+  const fr = $('#fvPreview');
+  try { if (fr.contentDocument && fr.contentDocument.body && fr.contentDocument.body.dataset.fv === `${fv.id}:${fv.ed}`) fv.scrollY = fr.contentWindow.scrollY; } catch { /* */ }
+  const over = fv.over.map(n => `.page[data-n="${CSS.escape(String(n))}"]`).join(',');
+  $('#fvPdfFrame').hidden = true; fr.hidden = false;
+  fr.srcdoc = html.replace('</head>', `${FV_SCREEN_CSS}${over ? `<style>${over}{outline:3px solid #c42a36;outline-offset:-3px}</style>` : ''}</head>`)
+    .replace(/<body([^>]*)>/, `<body$1 data-fv="${esc(`${fv.id}:${fv.ed}`)}">`);
 }
 function fitFv() {
   const fr = $('#fvPreview');
@@ -1282,13 +1293,18 @@ $('#bookletForm').addEventListener('click', (e) => {
   else if (e.target.closest('#dsOpenList')) openDesigns();
 });
 
-function openDesigns({ make = false } = {}) {
-  if (!W || !state.current) return;
+/** 디자인 창이 다루는 책 — 완성본 화면에서 열었으면 그 완성본, 아니면 편집 중인 책 */
+const dzProject = () => (dz.finished ? (fv.id === dz.bookId ? fv.project : null) : (state.current && state.current.id === dz.bookId ? state.current : null));
+function openDesigns({ make = false, project = state.current } = {}) {
+  if (!W || !project) return;
   if (!state.auth.loggedIn) { openLogin(); return; }
-  const id = state.current.id;
+  const id = project.id;
   // 다른 책으로 바꾸면 바라는 느낌 칸도 비운다 (앞 책의 느낌이 이 책 시안에 섞이지 않게)
   if (dz.bookId !== id) { dz.bookId = id; dz.shown = ''; $('#dsHint').value = ''; }
-  $('#dsWhere').textContent = `「${bookTitleOf(state.current)}」에 맞춰 Claude가 시안을 만들어요. 만든 시안은 모두 팀 목록에 남아요.`;
+  dz.finished = project.stage === 'finished';
+  $('#dsWhere').textContent = dz.finished
+    ? `「${bookTitleOf(project)}」 완성본에 맞춰 Claude가 시안을 만들어요. 완성본은 원래 틀의 쪽 짜임과 글꼴은 그대로 두고 색만 바꿔요. 만든 시안은 모두 팀 목록에 남아요.`
+    : `「${bookTitleOf(project)}」에 맞춰 Claude가 시안을 만들어요. 만든 시안은 모두 팀 목록에 남아요.`;
   renderDesignDlg();
   if (!$('#designDlg').open) $('#designDlg').showModal();
   loadDesigns();
@@ -1305,22 +1321,23 @@ async function makeDesigns(id) {
   const title = bookTitleOf(state.projects.find(b => b.id === id) || (state.current && state.current.id === id ? state.current : null)) || '이 책';
   dz.making.add(id);
   dz.errors.delete(id);
-  renderDesignDlg(); renderDesignArea();
+  renderDesignDlg(); renderDesignArea(); renderFvDesign();
   let r;
   try { r = await sb.designs.make(id, $('#dsHint').value.trim()); } catch (e) { r = { ok: false, error: e.message }; }
   if (gen !== dz.gen) return; // 그사이 로그아웃했다
   dz.making.delete(id);
   const here = $('#designDlg').open && dz.bookId === id;
+  const fin = (state.projects.find(b => b.id === id) || (fv.id === id ? fv.project : {}) || {}).stage === 'finished';
   if (r.ok) {
     dz.drafts.set(id, r.designs);
     // 서버 목록을 다시 받기 전에도 새 시안이 목록 맨 앞에 보이게
     dz.list = [...r.designs, ...dz.list.filter(d => !r.designs.some(x => x.id === d.id))];
-    if (!here) toast(`「${title}」 디자인 시안 3개가 나왔어요. 책자 탭의 「만든 디자인」에서 골라 주세요.`, 7000);
+    if (!here) toast(`「${title}」 디자인 시안 3개가 나왔어요. ${fin ? '완성본 화면의 「디자인 만들기」' : '책자 탭의 「만든 디자인」'}에서 골라 주세요.`, 7000);
   } else {
     dz.errors.set(id, r.error || '시안을 만들지 못했어요.');
     if (!here) toast(`디자인 시안을 만들지 못했어요: ${r.error}`, 7000);
   }
-  renderDesignDlg(); renderDesignArea();
+  renderDesignDlg(); renderDesignArea(); renderFvDesign();
 }
 
 function loadDesigns({ force = false } = {}) {
@@ -1370,9 +1387,13 @@ function renderDesignDlg() {
       fitThumbs();
       drafts.forEach(async (d, i) => {
         let html = '';
-        try { html = await sb.designs.sample(id, d); } catch { /* 미리보기만 못 보여 준다 */ }
+        if (dz.finished) html = finishedThumb(d);
+        else {
+          try { html = await sb.designs.sample(id, d); } catch { /* 미리보기만 못 보여 준다 */ }
+          if (html) html = html.replace('</head>', `${THUMB_CSS}</head>`);
+        }
         const frame = box.querySelectorAll('.ds-card iframe')[i];
-        if (html && frame && frame.isConnected) frame.srcdoc = html.replace('</head>', `${THUMB_CSS}</head>`);
+        if (html && frame && frame.isConnected) frame.srcdoc = html;
       });
     }
   }
@@ -1384,7 +1405,8 @@ function fitThumbs() {
 }
 new ResizeObserver(fitThumbs).observe($('#dsDrafts'));
 const currentDesignId = () => {
-  const d = state.current && state.current.id === dz.bookId ? bookDesignOf(state.current.booklet) : null;
+  const p = dzProject();
+  const d = p ? bookDesignOf(p.booklet) : null;
   return d ? d.id || '' : '';
 };
 
@@ -1395,7 +1417,8 @@ function renderSaved() {
   const drafts = new Set((dz.drafts.get(id) || []).map(d => d.id));
   const list = dz.list.filter(d => !drafts.has(d.id)); // 위 시안 칸에 보이는 것은 빼고
   const on = currentDesignId();
-  const p = state.current && state.current.id === id ? state.current : null;
+  const p = dzProject();
+  $('#dsReset').hidden = !(dz.finished && on);
   $('#dsCount').textContent = list.length ? `${list.length}개` : '';
   const note = $('#dsSavedNote');
   note.hidden = !(dz.listError || !list.length);
@@ -1422,6 +1445,12 @@ async function useDesign(d) {
   const id = dz.bookId;
   const spec = W.normalizeDesign(d);
   if (!spec || !spec.id) return;
+  if (dz.finished) {
+    if (!(await setFinishedDesign(id, { theme: W.themeKey(spec.id), design: spec }))) return;
+    $('#designDlg').close();
+    toast(`「${spec.name}」 디자인 색을 완성본에 입혔어요. 판마다 미리보기와 PDF에 들어가요.`, 5000);
+    return;
+  }
   try {
     await patch({ booklet: { theme: W.themeKey(spec.id), design: spec } }, id);
   } catch (e) { toast(`디자인을 입히지 못했어요: ${e.message}`, 5000); return; }
@@ -1429,6 +1458,57 @@ async function useDesign(d) {
   $('#designDlg').close();
   toast(`「${spec.name}」 디자인을 입혔어요. 책자 PDF와 두 판 책에도 이 디자인이 들어가요.`, 5000);
   refreshList();
+}
+$('#dsReset').addEventListener('click', async () => {
+  if (!dz.finished || !dz.bookId) return;
+  // 기본 테마로 바꾸면 디자인 사본이 지워진다 (lib/edits.js) — 완성본은 테마를 쓰지 않으니 색이 원래 틀 그대로 돌아간다
+  if (!(await setFinishedDesign(dz.bookId, { theme: 'wave' }))) return;
+  $('#designDlg').close();
+  toast('완성본을 원래 틀의 색으로 되돌렸어요.', 4000);
+});
+
+// ── 완성본 디자인: 원래 틀로 짠 책자의 색만 디자인 색으로 바꾼다 (lib/findesign.js) ──
+/** 완성본 머리의 「디자인 만들기」 단추와 지금 디자인 이름 — 원고로 짠 책자가 있을 때만 (NAS PDF 만 있으면 색을 바꿀 수 없다) */
+function renderFvDesign() {
+  const p = fv.project;
+  const can = !!(W && FD && fv.ms && p);
+  const d = can ? bookDesignOf(p.booklet) : null;
+  $('#fvDsMake').hidden = !can;
+  $('#fvDsMake').textContent = can && dz.making.has(p.id) ? '시안 만드는 중' : '디자인 만들기';
+  $('#fvDsNow').hidden = !d;
+  $('#fvDsNow').textContent = d ? `디자인 · ${d.name}` : '';
+  $('#fvDsNow').title = d ? `${d.name}${d.mood ? ` — ${d.mood}` : ''} (Claude가 만든 디자인 색)` : '';
+}
+$('#fvDsMake').addEventListener('click', () => { if (fv.project) openDesigns({ make: true, project: fv.project }); });
+/** 완성본에 디자인을 입히거나(theme d-…, design) 빼고(theme 기본) 가운데 책자를 바로 다시 칠한다 */
+async function setFinishedDesign(id, booklet) {
+  let r;
+  try { r = await sb.projects.patch({ id, booklet }); } catch (e) { toast(`디자인을 바꾸지 못했어요: ${errText(e)}`, 5000); return false; }
+  if (r) delete r.conflicts;
+  if (fv.id === id && r && r.id === id) {
+    fv.project = r;
+    renderFvDesign();
+    const d = bookDesignOf(r.booklet);
+    // 원래 색 책자가 있으면 다시 짜지 않고 색만 바꿔 바로 보여 준다 (PDF 는 받을 때 같은 디자인으로 짠다)
+    if (fv.plain && fv.ed && !$('#fvPreview').hidden) showFvHtml(d && FD ? FD.recolorHtml(fv.plain, d) : fv.plain);
+    else scheduleFvPreview(0);
+  }
+  refreshList();
+  return true;
+}
+/** 시안 미리보기(완성본): 지금 판의 표지와 첫 과 첫 쪽을 그 시안 색으로. 책을 다 짜기 전이면 빈 것 */
+const FIN_THUMB_CSS = `<style>@media screen{html{background:transparent;overflow:hidden}body{margin:0;padding:0;width:${THUMB_W}px;height:${THUMB_H}px;display:flex;gap:14px;justify-content:center;align-items:flex-start;overflow:hidden}.page{flex:none;zoom:.79;margin:0;box-shadow:none}}</style>`;
+function finishedThumb(d) {
+  if (!FD || !fv.plain || fv.id !== dz.bookId) return '';
+  if (!fv.sample || fv.sample.src !== fv.plain) {
+    const doc = new DOMParser().parseFromString(fv.plain, 'text/html');
+    const pages = [...doc.querySelectorAll('.page')];
+    const keep = [pages[0], pages.slice(1).find(pg => pg.querySelector('.hero')) || pages[1]].filter(Boolean);
+    for (const pg of pages) if (!keep.includes(pg)) pg.remove();
+    doc.querySelectorAll('script').forEach(x => x.remove());
+    fv.sample = { src: fv.plain, html: `<!DOCTYPE html>${doc.documentElement.outerHTML}`, palette: FD.templatePalette(fv.plain) };
+  }
+  return FD.recolorHtml(fv.sample.html, d, { palette: fv.sample.palette }).replace('</head>', `${FIN_THUMB_CSS}</head>`);
 }
 async function removeDesign(d) {
   if (!confirm(`「${d.name}」 디자인을 팀 목록에서 지울까요?\n이미 이 디자인을 입힌 책은 모양이 그대로예요.`)) return;

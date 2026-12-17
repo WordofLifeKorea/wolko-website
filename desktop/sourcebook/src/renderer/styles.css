@@ -456,3 +456,6 @@ body.chat-on .toast { left: calc(50vw - var(--chat-w) / 2); max-width: calc(100v
 }
 /* 접어 두면 오른쪽 끝에 「Claude 대화」 띠만 (화면을 가리지 않게 그만큼 비운다) */
 body.chat-off { padding-right: 30px; box-sizing: border-box; }
+/* 완성본 머리의 지금 디자인 이름 · 디자인 창 머리(원래 색으로 · 닫기 나란히) */
+.fv-ds-now { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-dlg .mod-dlg-head > div { flex: 1; min-width: 0; }

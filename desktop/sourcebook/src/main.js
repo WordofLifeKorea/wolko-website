@@ -8,7 +8,7 @@ const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, Menu, net } = r
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { pathToFileURL } = require('url');
+const { pathToFileURL, fileURLToPath } = require('url');
 const { parseFile } = require('./lib/parse');
 const { organize, stats, isKoreanDoc, keepKorean } = require('./lib/organize');
 const { batches, reviseBatches, previousContext } = require('./lib/chunk');
@@ -20,6 +20,7 @@ const E = require('./lib/editions');
 const { buildEditionHtml, bookFileLabel } = require('./lib/editionBooklet');
 const F = require('./lib/finished');
 const D = require('./lib/designs');
+const FD = require('./lib/findesign');
 const M = require('./lib/manuscript');
 const pybuild = require('./lib/pybuild');
 
@@ -472,6 +473,17 @@ function localFonts(html, srcDir) {
     return m;
   });
 }
+/** 틀이 <img> 로 넣은 .svg 그림 글 (받아 둔 원고 폴더 안의 것만, 2MB 까지) — 디자인 색으로 바꿔 넣으려고 */
+function templateSvg(srcDir) {
+  const root = path.resolve(srcDir);
+  return (src) => {
+    let f;
+    try { f = /^file:/i.test(src) ? fileURLToPath(src) : path.resolve(root, decodeURIComponent(src.split(/[?#]/)[0])); } catch { return null; }
+    const rel = path.relative(root, f);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || !/\.svg$/i.test(f)) return null;
+    try { return fs.statSync(f).size <= 2 * 1024 * 1024 ? fs.readFileSync(f, 'utf8') : null; } catch { return null; }
+  };
+}
 async function sourceInfo(folder) { return msCache.get(folder) || openSource(folder); }
 /** 고친 구절의 장이 성경 저장본(bib/)에 있는지 — 없으면 원고 틀이 짜다가 멈춘다 */
 async function missingChapters(info, value) {
@@ -601,7 +613,7 @@ const reportOver = (text) => (String(text || '').match(/over=([^\s]*)/) || [, ''
  * 고친 원고(없으면 NAS 원고)로 판 하나를 짜서 숨은 샌드박스 창에 띄운다 (원래 틀의 검사 스크립트가 쓰는 줄을 그리고 넘친 쪽을 적을 때까지).
  * bleed 3 이면 인쇄소용(재단 여백 3mm). { win, over: [넘친 쪽], outDir } — win 은 부른 쪽이 닫는다
  */
-async function layoutEdition(project, edition, bleed = 0) {
+async function layoutEdition(project, edition, bleed = 0, { recolor = true } = {}) {
   const folder = sourceFolder(project, []) || sourceFolder(project, (await moduleList()).modules);
   if (!folder) throw new Error('원고 폴더를 찾지 못했어요.');
   const info = await sourceInfo(folder);
@@ -619,6 +631,9 @@ async function layoutEdition(project, edition, bleed = 0) {
     const lessons = (project.manuscript && project.manuscript.lessons) || null;
     html = await pybuild.buildHtml(info.srcDir, { edition, bleed, lessons });
   }
+  // 「디자인 만들기」로 고른 디자인이 있으면 틀의 색만 그 디자인 색으로 (쪽 짜임·글꼴은 원래 틀 그대로)
+  const design = recolor ? D.bookDesign(project.booklet) : null;
+  if (design) html = FD.recolorHtml(html, design, { svg: templateSvg(info.srcDir) });
   html = localFonts(html, info.srcDir);
   const outDir = path.join(msRoot(folder), 'out');
   fs.mkdirSync(outDir, { recursive: true });
@@ -671,10 +686,14 @@ ipcMain.handle('manuscript:preview', async (_e, { id, edition }) => {
   needLogin();
   try {
     const project = await shelf.load(id);
-    const { win, over } = await layoutEdition(project, edition, 0);
+    // 원래 색으로 짜고(쪽 나누기는 색과 상관없다), 디자인이 있으면 다 짠 글에 색을 입힌다.
+    // 원래 색 책자(plain)도 같이 돌려줘서 화면이 시안 미리보기에 쓴다 (틀의 .svg 그림은 그 안에 넣어 둔다)
+    const { win, over, info } = await layoutEdition(project, edition, 0, { recolor: false });
     try {
-      const html = await win.webContents.executeJavaScript(`(() => { document.querySelectorAll('script').forEach(s => s.remove()); return '<!DOCTYPE html>' + document.documentElement.outerHTML; })()`);
-      return { ok: true, html, over, rev: project.rev };
+      const laid = await win.webContents.executeJavaScript(`(() => { document.querySelectorAll('script').forEach(s => s.remove()); return '<!DOCTYPE html>' + document.documentElement.outerHTML; })()`);
+      const plain = FD.mapMarkup(laid, (v) => v, templateSvg(info.srcDir));
+      const design = D.bookDesign(project.booklet);
+      return { ok: true, html: design ? FD.recolorHtml(plain, design) : plain, plain: design ? plain : undefined, over, rev: project.rev };
     } finally { win.destroy(); }
   } catch (e) { return { ok: false, error: e.message }; }
 });
@@ -1466,15 +1485,32 @@ function sampleText(project) {
   }
   return out.slice(0, 1500);
 }
+/** 완성본: 과 제목과 원고 맛보기 (원래 틀의 원고에서 — 못 읽으면 빈 것) */
+async function finishedText(project) {
+  try {
+    const folder = sourceFolder(project, []) || sourceFolder(project, (await moduleList()).modules);
+    if (!folder) return { outline: [], sample: '' };
+    const info = await sourceInfo(folder);
+    const strip = (v) => String(v).replace(/<[^>]*>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
+    if (info.kind === 'text') return { outline: [], sample: textUnits(project, info).map(u => strip(u.t)).filter(t => t.length > 1).join('\n').slice(0, 1500) };
+    const lessons = (project.manuscript && project.manuscript.lessons) || info.lessons || [];
+    const words = [];
+    const walk = (v) => { if (words.join('\n').length > 1500) return; if (typeof v === 'string') { const t = strip(v); if (t.length > 1) words.push(t); } else if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
+    lessons.slice(0, 2).forEach(walk);
+    return { outline: lessons.map(l => strip((l && l.title) || '')).filter(Boolean), sample: words.join('\n').slice(0, 1500) };
+  } catch { return { outline: [], sample: '' }; }
+}
 ipcMain.handle('designs:make', async (_e, { id, hint }) => {
   needLogin();
   try {
     const project = await shelf.current(id);
     const bk = project.booklet || {};
+    // 완성본은 책 글이 원래 틀의 원고에 있다
+    const text = project.stage === 'finished' ? await finishedText(project) : { outline: chapterTitles(project), sample: sampleText(project) };
     const body = {
       bookId: project.id, title: String(bk.title || project.titleKo || project.title || '').slice(0, 200),
       subtitle: String(bk.subtitle || '').slice(0, 200), // 시리즈 이름은 새 책 작업 지시문에 따라 보내지 않는다
-      outline: chapterTitles(project).slice(0, 16), sample: sampleText(project),
+      outline: text.outline.slice(0, 16), sample: text.sample,
       hint: String(hint || '').trim().slice(0, 300),
     };
     const current = D.bookDesign(bk);
