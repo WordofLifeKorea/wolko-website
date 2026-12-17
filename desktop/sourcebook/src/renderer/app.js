@@ -405,6 +405,7 @@ function renderFvLessons() {
 $('#fvLessons').addEventListener('click', (e) => { const li = e.target.closest('li[data-i]'); if (li) pickFvLesson(Number(li.dataset.i), true); });
 $('#fvLessons').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-i]'); if (li) pickFvLesson(Number(li.dataset.i), true); } });
 async function pickFvLesson(i, scroll) {
+  fv.clicks = (fv.clicks || 0) + 1; // 함께 스크롤이 이 사이에 다른 과로 되돌리지 않게
   await fvFlush();
   fv.lesson = i; fv.sel = null; fv.proposal = null;
   renderFvLessons(); renderFvSide();
@@ -705,7 +706,7 @@ function fvViewOf(fr) {
       if (lastShows) parts.push(n.nodeValue);
     }
   }
-  return { page, text: parts.join(' ') };
+  return { page, seen, text: parts.join(' ') };
 }
 let fvSyncing = false;
 async function syncFvToView() {
@@ -718,7 +719,9 @@ async function syncFvToView() {
   // 방금 오른쪽에 쓰는 중이었으면 과를 바꾸거나 오른쪽을 움직이지 않는다 (표시만)
   const typing = Date.now() - (fv.typedAt || 0) < 2000 || fv.asking;
   const i = view.page ? fvLessonOf(view.page) : -1;
-  if (i >= 0 && i !== fv.lesson && !typing) {
+  // 고른 칸이 있는 과의 쪽이 아직 화면에 보이면 그 과를 지킨다 (과 경계에서 누른 칸이 사라지지 않게)
+  const keep = fv.sel && !isTextMs() && view.seen.some(pg => fvLessonOf(pg) === fv.lesson);
+  if (i >= 0 && i !== fv.lesson && !typing && !keep) {
     const id = fv.id;
     if (isTextMs()) { fv.lesson = i; renderFvLessons(); } // 글 토막 꼴: 누른 글은 그대로 둔다
     else {
@@ -747,8 +750,12 @@ function markFvVisible(text, scroll) {
     .map(fi => aside.querySelector(`.fv-form .ms-field[data-fi="${fi}"]`)).filter(Boolean);
   boxes.forEach(b => b.classList.add('fv-vis'));
   if (!scroll || !boxes.length) return;
-  if (!$('#fvAll').hidden && !$('#fvAll').open && boxes.some(b => $('#fvAll').contains(b))) $('#fvAll').open = true;
-  const box = boxes[0];
+  // 고른 칸이 있으면 그 칸만 따라간다 (목록을 열거나 다른 칸으로 옮기지 않는다)
+  let box = boxes[0];
+  if (fv.sel) {
+    box = boxes.find(b => $('#fvField').contains(b));
+    if (!box) return;
+  } else if (!$('#fvAll').hidden && !$('#fvAll').open && boxes.some(b => $('#fvAll').contains(b))) $('#fvAll').open = true;
   let sp = box.parentElement;
   while (sp && sp !== document.body) { const o = getComputedStyle(sp).overflowY; if ((o === 'auto' || o === 'scroll') && sp.scrollHeight > sp.clientHeight) break; sp = sp.parentElement; }
   if (!sp || sp === document.body) return;
