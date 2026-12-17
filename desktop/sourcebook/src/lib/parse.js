@@ -82,9 +82,12 @@ async function parseDocx(file, { blankTabs = false } = {}) {
 }
 /** 위 blankTabs 규칙대로 HTML 안 탭을 ______ 로 (태그 경계를 넘는 탭은 그대로 두어 띄어쓰기가 된다) */
 function markTabBlanks(html, mode) {
-  return html.replace(/([^\s>])([ ]*)(\t+)([ ]*)(?=[^\s<])/g, (all, before, _a, tabs, _b, offset, str) => {
+  // 굵게·기울임으로 칠한 탭만 있는 토막(<strong>\t\t</strong>)은 맨 탭으로 풀고, 굵은 낱말 바로 뒤 탭(</strong>\t)도 낱말 사이로 본다
+  const bare = html.replace(/<(strong|em)>([ \t]*\t[ \t]*)<\/\1>/g, '$2');
+  return bare.replace(/([^\s>]|<\/(?:strong|em)>)([ ]*)(\t+)([ ]*)(?=[^\s<]|<(?:strong|em)>)/g, (all, before, _a, tabs, _b, offset, str) => {
     const next = str[offset + all.length];
-    const blank = mode === 'all' || tabs.length >= 2 || /[.,;:!?)”"]/.test(next);
+    // 곧은 따옴표(")는 여는 따옴표일 때가 많아(「Say:\t"Welcome"」) 빈칸 표시로 보지 않는다
+    const blank = mode === 'all' || tabs.length >= 2 || /[.,;:!?)”]/.test(next);
     return blank ? `${before} ______ ` : `${before} `;
   });
 }

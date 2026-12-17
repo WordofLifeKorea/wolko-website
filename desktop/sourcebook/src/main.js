@@ -150,6 +150,8 @@ async function importModule(src) {
         // 번역을 마친 책이 서버 한도를 넘을 것 같으면 덜 필요한 문서(부모님 편지 → 인도 가이드)부터 뺀다
         const fit = MP.fitBook(read.sections);
         const sections = fit.sections;
+        // NAS 에는 책에서 뺀 문서까지 원본을 모두 둔다
+        const uploads = [...mod.lessons.flatMap(l => MP.ROLES.map(r => l.docs[r]).filter(Boolean)), ...mod.art.slice(0, 1)].map(d => d.abs).filter(Boolean);
         for (const l of mod.lessons) for (const r of fit.dropped) delete l.docs[r];
         const fitNote = fit.dropped.length ? ` · 책이 너무 커지지 않게 ${fit.dropped.map(r => MP.ROLE_LABEL[r]).join('·')}는 넣지 않음` : '';
         const bigNote = fit.tooBig ? ' · 그래도 커서 번역 뒤 저장 한도에 걸릴 수 있어요 (모듈을 둘로 나눠 넣어 주세요)' : '';
@@ -169,7 +171,6 @@ async function importModule(src) {
         out.push({ ok: true, project: saved, note, failed });
         // 원본 문서와 표지 그림은 NAS 에 둔다 (차례로, 못 올려도 책은 그대로 쓸 수 있다)
         // 푼 자리는 곧 지우므로 올릴 파일은 따로 옮겨 둔다 (이름이 같은 파일이 덮이지 않게 하나씩 폴더에). 못 옮겨도 책은 이미 만들어졌다
-        const uploads = [...mod.lessons.flatMap(l => MP.ROLES.map(r => l.docs[r]).filter(Boolean)), ...mod.art.slice(0, 1)].map(d => d.abs).filter(Boolean);
         const copies = path.join(tmpRoot, `up-${project.id}`);
         let queued = [];
         try {
@@ -177,6 +178,7 @@ async function importModule(src) {
         } catch (e) {
           send('shelf:notice', { message: `「${mod.title}」 원본 파일을 NAS 에 올릴 준비를 하지 못했어요 (${e.message}). 책은 그대로 쓸 수 있어요.` });
           queued = [];
+          fs.rm(copies, { recursive: true, force: true }, () => {});
         }
         if (queued.length) (async () => {
           let last = null;

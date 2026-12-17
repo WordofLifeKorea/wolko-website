@@ -155,6 +155,10 @@ test('탭 빈칸: 학생 노트는 낱말 사이 탭 모두, 다른 문서는 �
   assert.strictEqual(markTabBlanks('<p>I was \t\t\t and \t\t\t. </p>', 'loose'), '<p>I was ______ and ______ . </p>');
   assert.strictEqual(markTabBlanks('<p>Opening Game\t(5 minutes)</p>', 'loose'), '<p>Opening Game (5 minutes)</p>');
   assert.strictEqual(markTabBlanks('<p>\tWhat would you do?</p>', 'all'), '<p>\tWhat would you do?</p>', '줄 처음 탭은 빈칸이 아니다');
+  // 굵은 낱말 옆 빈칸, 굵게 칠한 탭 빈칸
+  assert.strictEqual(markTabBlanks('<p>The <strong>gospel</strong>\t\t\tis good</p>', 'all'), '<p>The <strong>gospel</strong> ______ is good</p>');
+  assert.strictEqual(markTabBlanks('<p>Jesus is the <strong>\t\t\t</strong>.</p>', 'all'), '<p>Jesus is the ______ .</p>');
+  assert.strictEqual(markTabBlanks('<p>Say:\t"Welcome"</p>', 'loose'), '<p>Say: "Welcome"</p>', '곧은 따옴표 앞 탭 하나는 빈칸이 아니다');
 });
 
 /** 본부 서식을 쓴 작은 Word 파일 */
