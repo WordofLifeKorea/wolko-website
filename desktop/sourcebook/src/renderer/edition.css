@@ -55,7 +55,7 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .intro p { margin: 0 0 4mm; }
 .intro-steps { list-style: none; padding: 0; margin: 2mm 0 6mm; }
 .intro-steps li { display: flex; gap: 6mm; padding: 3mm 4mm; background: var(--c3); margin-bottom: 2mm; }
-.intro-steps b { min-width: 18mm; color: var(--c1); }
+.intro-steps b { min-width: 30mm; color: var(--c1); }
 
 /* ── 세션·과 머리 ── */
 .unit { break-before: page; }
