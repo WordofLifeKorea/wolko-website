@@ -167,16 +167,17 @@ test('속성 모양이 달라도 같은 색: 작은따옴표·따옴표 없음·
 });
 
 test('큰 책도 빨리: <style> 이 많고 같은 그림을 여러 번 써도 한 번씩만 칠한다', () => {
-  const ART = `<svg xmlns="http://www.w3.org/2000/svg">${'<path fill="#0F4C5C" d="M0 0h1"/>'.repeat(2000)}</svg>`;
+  // 1.5MB 쯤, <style> 900개 (예전에는 블록마다 문서 전체를 다시 훑어 7초 가까이 걸렸다), 30KB 그림 100번
+  const ART = `<svg xmlns="http://www.w3.org/2000/svg">${'<path fill="#0F4C5C" d="M0 0h1"/>'.repeat(900)}</svg>`;
   let reads = 0;
   const svg = () => { reads++; return ART; };
-  const page = (i) => `<style>.p${i}{color:#0F4C5C;border:1px solid #F2B134}</style><div class="page p${i}"><p>글 ${i}</p><img src="a.svg"></div>`;
+  const page = (i) => `<style>.p${i}{color:#0F4C5C;border:1px solid #F2B134}</style><div class="page p${i}"><p>${'글 '.repeat(700)}${i}</p>${i % 9 ? '' : '<img src="a.svg">'}</div>`;
   const big = `<style>:root{--teal:#0F4C5C;--gold:#F2B134}</style>${Array.from({ length: 900 }, (_, i) => page(i)).join('')}`;
   const t0 = Date.now();
   const out = FD.recolorHtml(big, DESIGN, { svg });
   const ms = Date.now() - t0;
-  assert.ok(ms < 3000, `${ms}ms`);
-  assert.equal((out.match(/data:image\/svg\+xml/g) || []).length, 900);
+  assert.ok(ms < 2500, `${ms}ms`);
+  assert.equal((out.match(/data:image\/svg\+xml/g) || []).length, 100);
   assert.ok(!out.includes('#0F4C5C;border'));
   assert.ok(reads >= 1);
 });
@@ -217,7 +218,7 @@ test('앱에 이어짐: 완성본을 짤 때 디자인 색, 미리보기는 원�
   const main = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
   // PDF: 짜기 전에 그림을 넣고 틀의 색을 찾아 칠한다 · 미리보기: 원래 색으로 짜서 그 틀의 색(palette)과 함께 돌려준다
   assert.match(main, /const design = recolor \? D\.bookDesign\(project\.booklet\) : null;/);
-  assert.match(main, /palette = FD\.templatePalette\(inl\);\n\s*if \(design\) html = FD\.recolorHtml\(inl, design, \{ palette \}\);/);
+  assert.match(main, /palette = FD\.templatePalette\(inl\);\r?\n\s*if \(design\) html = FD\.recolorHtml\(inl, design, \{ palette \}\);/);
   assert.match(main, /layoutEdition\(project, edition, 0, \{ recolor: false \}\)/);
   assert.match(main, /html: FD\.mapMarkup\(laid, \(v\) => v, svg\), palette, over/);
   // 화면은 받은 때의 디자인으로 칠하고(짜는 사이에 디자인을 바꿔도), 같은 palette 를 쓴다
