@@ -10,7 +10,7 @@
 * { box-sizing: border-box; }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; color: var(--ink); font-family: 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; font-size: 10.5pt; line-height: 1.75; word-break: keep-all; overflow-wrap: anywhere; }
-.book-participant, .book-student { font-size: 11pt; }
+.book-participant, .book-student, .book-elementary { font-size: 11pt; }
 h1, h2, h3, p { margin: 0; }
 strong { font-weight: 700; }
 em { font-style: normal; text-decoration: underline; text-underline-offset: 2px; }
@@ -65,8 +65,8 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .u-min { position: absolute; right: 6mm; top: 5mm; font-size: 9pt; font-weight: 700; }
 .u-step { margin-left: 3mm; font-size: 9pt; opacity: .85; }
 .u-head h2 { margin-top: 1.5mm; font-size: 18pt; line-height: 1.35; letter-spacing: -.01em; }
-.book-participant .u-head, .book-student .u-head { background: var(--c3); color: var(--c1); }
-.book-participant .u-no, .book-student .u-no { color: var(--c1); }
+.book-participant .u-head, .book-student .u-head, .book-elementary .u-head { background: var(--c3); color: var(--c1); }
+.book-participant .u-no, .book-student .u-no, .book-elementary .u-no { color: var(--c1); }
 .unit-pending .pending-note { padding: 6mm; background: #ede6d8; color: #6b7478; }
 
 /* ── 공통 글 ── */
@@ -111,7 +111,7 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .step { margin: 0 0 5mm; }
 .step-h { display: flex; align-items: baseline; gap: 2.5mm; margin: 6mm 0 3mm; padding-bottom: 1.5mm; border-bottom: 1pt solid var(--c1); font-size: 13pt; color: var(--c1); break-after: avoid; }
 .step-h .n { font-size: 10pt; font-weight: 700; color: var(--c2); }
-.book-student .step-h .n { color: var(--c1); opacity: .6; }
+.book-student .step-h .n, .book-elementary .step-h .n { color: var(--c1); opacity: .6; }
 .step-h .m { margin-left: auto; font-size: 9pt; font-weight: 400; color: #6b7478; }
 .for-student { margin: 0 0 3mm; padding: 3mm 1mm; border-top: .6pt solid #b9b2a4; border-bottom: .6pt solid #b9b2a4; break-inside: avoid; }
 .step-h + .for-student { border-top: 0; padding-top: .5mm; }
@@ -120,6 +120,10 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .points li, .qs li { margin: 0 0 3mm; break-inside: avoid; }
 .points li::marker, .qs li::marker { color: var(--c1); font-weight: 700; }
 .tnote { margin-top: 1mm; font-size: 9pt; color: #4b5458; padding: 2mm 3mm; background: #ede6d8; }
+/* 교사용: 초등용 글이 중고등용과 다른 곳 */
+.elv { margin-top: 1mm; font-size: 9pt; color: #4b5458; }
+.elv > b:first-child { display: inline-block; margin-right: 1.5mm; padding: 0 1.6mm; border-radius: 1mm; background: var(--c2); color: var(--ink); font-size: 7.5pt; letter-spacing: .02em; }
+.tnote.elv > b:first-child { background: none; padding: 0; color: inherit; font-size: inherit; }
 .q { font-weight: 500; }
 .commit { margin: 0 0 3mm; padding: 4mm 6mm; background: var(--c3); font-family: 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif; font-size: 11pt; line-height: 1.8; text-align: center; break-inside: avoid; }
 .momentum { margin: 6mm 0 4mm; padding: 3.5mm 1mm; border-top: 1.6pt solid var(--c2); border-bottom: .6pt solid var(--c2); break-inside: avoid; }
@@ -198,8 +202,8 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .ds-head-number .u-step, .ds-head-rule .u-step, .ds-head-tab .u-step { color: var(--c1); opacity: .85; }
 /* 주색 위의 세션·과 번호와 초대 카드 꼬리는 주색 위에서 읽히는 강조색(--c2t), 흰 종이 위 단계 번호는 --accent.
    노트·학생용 머리는 밝은 바탕이라 원래 규칙(주색)을 그대로 둔다 */
-.ds-head-band:not(.book-participant):not(.book-student) .u-no, .ds .front-c .c-foot { color: var(--c2t); }
-.ds:not(.book-student) .step-h .n { color: var(--accent); }
+.ds-head-band:not(.book-participant):not(.book-student):not(.book-elementary) .u-no, .ds .front-c .c-foot { color: var(--c2t); }
+.ds:not(.book-student):not(.book-elementary) .step-h .n { color: var(--accent); }
 /* 상자 (성경·암송·묵상·활동·결단·흐름 안내) — 모서리는 늘 각지게(카드처럼 보이지 않게). fill 은 기본(옅은 면).
    모서리(corner)는 이름표 번호·작은 카드·정답 칠처럼 작은 것에만 쓴다 */
 .ds .mini-card, .ds .ans { border-radius: var(--ds-r-sm); }

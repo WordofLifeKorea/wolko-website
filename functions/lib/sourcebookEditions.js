@@ -1,13 +1,14 @@
 /**
  * 소스북 「두 판으로 엮기」 — 번역을 마친 책 한 권을 두 가지 책으로 다시 엮는다.
  *   training (코어 트레이닝판): 월코 행사에서 강사가 교회학교 교사를 훈련할 때 쓰는 강사용 지침서 + 참가자 노트
- *   lesson   (교회 공과판):     교회학교 분반에서 교사가 아이들에게 가르치는 교사용 + 학생용 + 친구 초대 카드
+ *   lesson   (교회 공과판):     교회학교 분반에서 교사가 아이들에게 가르치는 교사용 + 초등용 + 중고등용 + 친구 초대 카드 (12과)
+ *   lecture  (4주 강의안):      공과 12과를 한 주에 세 과씩 묶어 한 시간 강의 네 번으로 (나누기는 앱이 공과판에서 바로 한다)
  * 한 판은 두 단계로 만든다: plan(나누기 — 세션·과 목록) → unit(세션·과 하나씩 내용 채우기).
  * 기준: NAS Missing Piece 의 「교사 교육 자료」와 「공과책 시안」, 팀이 정한 글쓰기 원칙(2026-12-11).
  */
 
-export const EDITION_KINDS = ['training', 'lesson'];
-export const EDITION_LABEL = { training: '코어 트레이닝판', lesson: '교회 공과판' };
+export const EDITION_KINDS = ['training', 'lesson', 'lecture'];
+export const EDITION_LABEL = { training: '코어 트레이닝판', lesson: '교회 공과판', lecture: '4주 강의안' };
 
 /**
  * 새 책 작업 지시문 — 월코가 정한 것(2026-12-17). 앱 안에서 할 수 없는 부분(그림 만들기, 끝난 뒤 보고)과
@@ -19,7 +20,7 @@ export const BOOK_BRIEF = `역할
 이 일의 목적
 Word of Life 본부의 교육 자료를 번역·재설계해 한국 교회 상황에 맞는 책으로 만듭니다. 사용 흐름은 월코가 교회학교 교사를 교육하고, 교사가 학생(초·중·고)을 가르치고, 학생이 친구에게 복음을 전하는 것입니다. 모든 책은 예배 후 공과와 특별 수업 양쪽에서 쓸 수 있게 범용으로 만듭니다.
 
-만드는 방향 (교회 공과판의 짜임새입니다. 코어 트레이닝판은 세션·진행표 등 그 판의 작업 지시를 따릅니다)
+만드는 방향 (교회 공과판의 짜임새입니다. 코어 트레이닝판과 4주 강의안은 세션·진행표 등 그 판의 작업 지시를 따릅니다)
 - 공과는 책마다 12과(약 3개월)를 기본으로 합니다.
 - 매 과 같은 흐름: 열기 → 말씀 → 함께 이야기하기 → 다음 걸음(실천, 주간 실천 달력, 암송).
 - 학생용은 얇고 쓰는 칸이 넉넉합니다. 학생이 읽는 글은 짧게 씁니다.
@@ -109,9 +110,12 @@ export const UNIT_SCHEMA = {
     close: obj({ minutes: int, commitment: str, teacher: str }),
     momentum: obj({ teacher: str, card_front: str }),
     short_version: str,
+    el: obj({ open: str, points: { type: 'array', items: obj({ text: str }) }, questions: { type: 'array', items: obj({ q: str, help: str }) }, challenge: str, commitment: str }),
     notes: strs,
   }),
 };
+// 4주 강의안의 한 주는 트레이닝판 세션과 같은 모양 (진행표·강의·질문·활동·도움말)
+UNIT_SCHEMA.lecture = UNIT_SCHEMA.training;
 
 /** 엮은 글 한 곳을 편집자 메모대로 고친 안 */
 export const REVISE_SCHEMA = obj({ text: str, explanation: str });
@@ -124,7 +128,7 @@ const PLAN_TASK = {
 - block_ids 에는 그 세션이 다룰 번역본 문단의 id 를 순서대로 모두 넣습니다. 모든 문단이 어느 한 세션에 들어가야 합니다.
 - goal 은 강사에게 주는 한 문장(“~다”체), focus 는 이 세션에서 다룰 내용을 한두 문장으로.
 - title 에는 책 전체 제목(한국어)을 씁니다.`,
-  lesson: `교회 공과판을 만들 차례입니다. 이 판은 교회학교(초등 고학년~중·고등부)의 예배 후 공과나 특별 수업에서 교사가 학생들에게 가르치고, 학생이 배운 것을 친구에게 전하고 친구를 초대(모멘텀)하도록 돕는 공과입니다. 교사용, 학생용, 과마다 친구 초대 카드가 나옵니다.
+  lesson: `교회 공과판을 만들 차례입니다. 이 판은 교회학교(초등 고학년~중·고등부)의 예배 후 공과나 특별 수업에서 교사가 학생들에게 가르치고, 학생이 배운 것을 친구에게 전하고 친구를 초대(모멘텀)하도록 돕는 공과입니다. 교사용, 초등용, 중고등용, 과마다 친구 초대 카드가 나옵니다.
 아래 번역본을 공과의 과로 나눠 주세요.
 - 리더 훈련용 세미나라도 학생이 배울 수 있는 내용으로 시점을 바꿔 생각합니다(“리더가 청소년을 세운다” → “내가 친구에게 복음을 전한다”). 리더 훈련에만 맞는 부분(연구 통계, 한 해 계획표, 행사 소개, 사역 전략)은 과로 만들지 않습니다.
 - 한 과는 공과 한 번(학생용 몇 쪽)에 맞는 분량입니다. 과 수는 12과(약 3개월)를 기본으로 합니다. 번역본 내용이 12과를 채우기에 모자라면 억지로 늘리지 말고 내용에 맞는 과 수로 줄인 뒤 notes 에 까닭을 남깁니다.
@@ -149,7 +153,7 @@ const UNIT_TASK = {
 - participant 는 activity 에만 쓰고, 다른 kind 는 빈 글로 둡니다. ref 는 scripture 에만 씁니다.
 - timeline 은 이 세션의 진행표(분과 할 일), 합이 minutes 와 같게.
 - 원문의 빈칸 정답, 강의 내용, 질문, 활동을 빠짐없이 살리되 위 글쓰기 원칙에 맞게 다듬습니다.`,
-  lesson: `교회 공과판의 과 하나를 씁니다. 같은 내용으로 교사용, 학생용, 친구 초대 카드가 함께 찍힙니다. 학생은 초등 고학년부터 고등학생까지입니다.
+  lesson: `교회 공과판의 과 하나를 씁니다. 같은 내용으로 교사용, 중고등용, 초등용, 친구 초대 카드가 함께 찍힙니다. 학생이 읽는 칸(open.student, word.points, share.questions, challenge.student, close.commitment)은 중고등부(중1~고3) 눈높이로 쓰고, 같은 자리의 초등부(초등 4~6학년) 글은 el 에 따로 씁니다.
 한 과의 흐름: 열기(open) → 말씀(word) → 함께 이야기하기(share) → 다음 걸음(challenge 실천과 주간 실천 달력, memory 암송, close 결단). 인쇄물에 시간을 적지 않으므로 minutes 는 모두 0 으로 둡니다.
 - devotion: 교사 묵상. 교사가 먼저 자기를 돌아보게 하는 두세 문장(“~다”).
 - open: student 는 학생용에 찍히는 열기 질문이나 짧은 활동(“~요”), teacher 는 진행 방법(“~다”).
@@ -161,7 +165,23 @@ const UNIT_TASK = {
 - short_version: 빈 글로 둡니다(시간 배분은 인쇄하지 않습니다).
 - materials: 준비물.
 - word.teacher, open.teacher 같은 교사 안내는 처음 가르치는 교사가 그대로 읽고 진행할 수 있게, 교사가 학생에게 할 말을 따옴표 안에 넣어 함께 씁니다.
+- el: 초등용. 초등용과 중고등용은 쪽 번호가 같아 한 반에서 함께 쓰므로 같은 자리에 같은 개수로 씁니다. el.open 은 open.student 의 초등판, el.points 는 word.points 와 같은 순서·같은 개수로 문장만 더 짧고 쉽게(빈칸 정답 낱말은 되도록 같게), el.questions 는 share.questions 와 같은 개수로 초등부가 대답하기 쉬운 질문과 그 help(예상 답변·막힐 때 안내), el.challenge 는 challenge.student 의 초등판, el.commitment 는 close.commitment 의 초등판입니다. 한 문장을 짧게, 초등부가 모르는 낱말은 쓰지 않습니다.
 - 리더 훈련 내용은 학생의 자리(“내가 친구에게”)로 바꿔 씁니다. 학생에게 어려운 신학 용어는 쉬운 말로 풀어 줍니다.`,
+  lecture: `4주 강의안의 한 주(한 시간)를 씁니다. 12주 교회 공과의 세 과(이번 주 정보의 lessons)를 한 시간 강의 한 번으로 묶어, 교사가 학생들 앞에서 그대로 읽고 진행할 수 있게 합니다. 특별 수업·수련회·짧은 학기처럼 한 달(4주)에 마치는 과정에서 씁니다.
+- 세 과의 핵심(본문, 핵심 문장과 빈칸 정답, 가장 중요한 질문, 실천)을 빠짐없이 담되, 겹치는 말은 하나로 합쳐 한 흐름으로 엮습니다.
+- 이번 주 정보에 written 이 있으면 그 과들을 이미 공과 책으로 쓴 요점입니다. 강의의 본문·빈칸 정답·암송 구절을 거기에 맞춰, 학생이 공과 책과 같은 낱말로 채우게 합니다.
+- 흐름: 여는 이야기 → 말씀과 강의(과마다 subheading 으로 작은 제목) → 함께 이야기하기 → 결단과 다음 걸음.
+- minutes 는 60, timeline 은 이 주의 진행표(분과 할 일)이고 합이 60 이 되게 합니다. 강의안이므로 시간을 적습니다.
+- parts 는 진행 순서대로 씁니다. kind 별 쓰임:
+  · subheading: 작은 제목
+  · say: 교사가 학생들에게 소리 내어 말할 내용(“~요”). 핵심 낱말은 [[빈칸]] 으로 감싸 정답으로 보이게 합니다.
+  · cue: 진행 안내(“~다”체, 앞에 기호 없이)
+  · scripture: 성경 본문. text 에 개역개정 본문, ref 에 장절.
+  · discuss: 학생들과 나눌 질문(“~요”)
+  · activity: 활동. text 는 진행 방법(“~다”), participant 는 학생에게 주는 안내(“~요”)
+  · tip: 교사 도움말(“~다”). 질문의 예상 답변, 학생들이 막힐 때 건넬 안내, 배경 설명.
+- participant 는 activity 에만 쓰고, 다른 kind 는 빈 글로 둡니다. ref 는 scripture 에만 씁니다.
+- 듣는 사람은 교회학교 학생(초등 고학년~고등학생)입니다. 리더 훈련 내용은 학생의 자리(“내가 친구에게”)로 바꿔 씁니다.`,
 };
 
 const TYPE_LABEL = { heading: '제목', subheading: '소제목', paragraph: '본문', list: '목록 항목', quote: '인용', scripture: '성경 인용', question: '토의 질문', note: '인도자 노트', caption: '설명글' };
@@ -177,8 +197,10 @@ export function buildPlanMessage({ kind, docTitle, instruction, blocks }) {
 }
 
 export function buildUnitMessage({ kind, docTitle, instruction, unit, index, count, outline, blocks }) {
-  const plan = Object.entries(unit || {}).filter(([k]) => k !== 'block_ids').map(([k, v]) => `${k}: ${String(v).slice(0, 600)}`).join('\n');
-  const word = kind === 'training' ? '세션' : '과';
+  // 4주 강의안의 written(이미 쓴 공과 요점)·focus(묶인 과들)는 길어서 따로 넉넉히
+  const cap = { written: 2600, focus: 1500 };
+  const plan = Object.entries(unit || {}).filter(([k]) => k !== 'block_ids').map(([k, v]) => `${k}: ${String(v).slice(0, cap[k] || 600)}`).join('\n');
+  const word = { training: '세션', lesson: '과', lecture: '주' }[kind];
   return [
     docTitle ? `책: ${String(docTitle).slice(0, 200)}` : '',
     instruction ? `편집자가 이 책 전체에 준 지시 (원칙 안에서 따르세요):\n${String(instruction).slice(0, 2000)}` : '',
@@ -216,6 +238,7 @@ export function validateEditionRequest(b) {
     if (typeof b.note !== 'string' || !b.note.trim() || b.note.length > 2000) return '메모를 써 주세요.';
     if (b.blocks !== undefined && !Array.isArray(b.blocks)) return '문단 형식이 올바르지 않아요.';
   } else if (!Array.isArray(b.blocks) || !b.blocks.length) return '엮을 번역본이 없어요.';
+  if (b.kind === 'lecture' && b.step === 'plan') return '4주 강의안은 교회 공과판의 과를 묶어 만들어요.';
   const blocks = b.blocks || [];
   if (blocks.length > MAX_BLOCKS) return '문단이 너무 많아요.';
   let total = 0;
@@ -228,7 +251,7 @@ export function validateEditionRequest(b) {
     if (!b.unit || typeof b.unit !== 'object' || Array.isArray(b.unit)) return '엮을 세션·과 정보가 없어요.';
     if (!Number.isInteger(b.index) || !Number.isInteger(b.count) || b.index < 0 || b.count < 1 || b.index >= b.count || b.count > 40) return '세션·과 번호가 올바르지 않아요.';
     if (b.outline !== undefined && (!Array.isArray(b.outline) || b.outline.length > 40)) return '세션·과 목록이 올바르지 않아요.';
-    if (JSON.stringify(b.unit).length > 4000) return '세션·과 정보가 너무 길어요.';
+    if (JSON.stringify(b.unit).length > (b.kind === 'lecture' ? 7000 : 4000)) return '세션·과 정보가 너무 길어요.';
   }
   return null;
 }

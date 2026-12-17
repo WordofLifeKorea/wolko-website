@@ -1,7 +1,9 @@
 'use strict';
 /**
- * 두 판으로 엮기 — 번역을 마친 책 한 권을 코어 트레이닝판(강사용 지침서 · 참가자 노트)과
- * 교회 공과판(교사용 · 학생용 · 친구 초대 카드)으로 다시 엮은 결과를 책(project.editions)에 담고 고치는 부분.
+ * 판으로 엮기 — 번역을 마친 책 한 권을 코어 트레이닝판(강사용 지침서 · 참가자 노트),
+ * 교회 공과판(교사용 · 초등용 · 중고등용 · 친구 초대 카드), 4주 강의안(공과 세 과를 한 주 한 시간 강의로)으로
+ * 다시 엮은 결과를 책(project.editions)에 담고 고치는 부분.
+ * 4주 강의안은 서버에 나누기를 묻지 않고 공과판의 과를 네 주로 묶는다(planLecture). 한 주의 내용 모양은 트레이닝판 세션과 같다.
  * 서버(/api/sourcebook/edition)가 나누기(plan) → 세션·과 하나씩(unit) 답을 주면, 여기서 책에 넣는다.
  *
  * project.editions[kind] = {
@@ -9,14 +11,18 @@
  *   units: [{ plan: { title, goal, ..., block_ids[] }, body: null | {...}, status: 'planned'|'built'|'failed', error, builtAt, history: [] }]
  * }
  */
-const KINDS = ['training', 'lesson'];
-const LABEL = { training: '코어 트레이닝판', lesson: '교회 공과판' };
-const UNIT_WORD = { training: '세션', lesson: '과' };
-/** 판마다 찍는 책 */
+const KINDS = ['training', 'lesson', 'lecture'];
+const LABEL = { training: '코어 트레이닝판', lesson: '교회 공과판', lecture: '4주 강의안' };
+const UNIT_WORD = { training: '세션', lesson: '과', lecture: '주' };
+/** 판마다 찍는 책 (공과판 student 는 예전 「학생용」 자리, 이제 중고등용) */
 const BOOKS = {
   training: [['leader', '강사용 지침서'], ['participant', '참가자 노트']],
-  lesson: [['teacher', '교사용'], ['student', '학생용'], ['cards', '친구 초대 카드']],
+  lesson: [['teacher', '교사용'], ['elementary', '초등용'], ['student', '중고등용'], ['cards', '친구 초대 카드']],
+  lecture: [['leader', '4주 강의안']],
 };
+/** 내용 모양이 트레이닝판 세션과 같은 판 (진행표·강의·질문·활동·도움말) */
+const SESSION_LIKE = new Set(['training', 'lecture']);
+const LECTURE_WEEKS = 4;
 const PLAN_LIMIT = 140000; // 서버 나누기 한도(150,000자) 안쪽
 const UNIT_LIMIT = 55000; // 서버 한 세션 한도(60,000자) 안쪽
 const HISTORY_MAX = 30;
@@ -96,9 +102,67 @@ function applyPlan(project, kind, plan, at = now()) {
     notes: arr(plan.notes).map(str),
     hint: prev ? str(prev.hint) : '',
     plannedAt: at,
+    ...(plan.fromPlannedAt ? { fromPlannedAt: str(plan.fromPlannedAt) } : {}),
     units: arr(plan.units).map(u => ({ plan: { ...u, block_ids: arr(u.block_ids).map(str) }, body: null, status: 'planned', error: '', builtAt: '', history: [] })),
   };
   return project.editions[kind];
+}
+
+/**
+ * 4주 강의안 나누기 — 공과판의 과를 앞에서부터 네 주로 고르게 묶는다 (12과면 한 주에 세 과).
+ * 한 주의 근거 문단은 묶인 과들의 근거 문단을 합친 것. 공과판을 아직 나누지 않았으면 null
+ * @returns {{ title, units, notes, fromPlannedAt } | null}
+ */
+function planLecture(project) {
+  const les = edition(project, 'lesson');
+  const n = les ? arr(les.units).length : 0;
+  if (!n) return null;
+  const weeks = Math.min(LECTURE_WEEKS, n);
+  const units = [];
+  for (let w = 0; w < weeks; w++) {
+    const from = Math.floor((w * n) / weeks), to = Math.floor(((w + 1) * n) / weeks); // [from, to)
+    const picked = les.units.slice(from, to);
+    const ids = [];
+    const seen = new Set();
+    for (const u of picked) for (const id of arr(u.plan && u.plan.block_ids)) if (!seen.has(id)) { seen.add(id); ids.push(str(id)); }
+    const name = (u, k) => `${from + k + 1}과 「${stripBlanks(str((u.body && u.body.title) || (u.plan && u.plan.title)))}」`;
+    units.push({
+      title: picked.length > 1 ? `${from + 1}~${to}과` : `${from + 1}과`,
+      minutes: 60,
+      lessons: picked.map(name).join(', ').slice(0, 600),
+      goal: picked.map(u => str((u.body && u.body.goal) || (u.plan && u.plan.goal))).filter(Boolean).join(' / ').slice(0, 600),
+      focus: picked.map((u, k) => `${name(u, k)}: ${str(u.plan && u.plan.focus)}`).join('\n').slice(0, 1500),
+      lesson_from: from + 1,
+      lesson_to: to,
+      block_ids: ids,
+    });
+  }
+  return { title: str(les.title), units, notes: [], fromPlannedAt: les.plannedAt };
+}
+/**
+ * 4주 강의안 한 주를 쓸 때 함께 보낼, 이미 엮은 공과 과들의 요점 (본문·핵심 문장과 빈칸·첫 질문·실천·암송).
+ * 강의의 빈칸 정답과 낱말을 공과 책과 맞추려고. 서버 한 주 정보 한도(4,000자) 안에 들게 줄인다
+ */
+function lectureDigest(project, plan) {
+  const les = edition(project, 'lesson');
+  // 공과판을 다시 나눠 묶음이 낡았으면 과 번호가 다른 과를 가리킨다 → 요점 없이 원문만으로 쓴다
+  if (!les || !plan || lectureStale(project)) return '';
+  const from = int(plan.lesson_from), to = int(plan.lesson_to);
+  const parts = [];
+  for (let k = from; k >= 1 && k <= to && k <= les.units.length; k++) {
+    const b = les.units[k - 1].body;
+    if (!b) continue;
+    const pts = arr(b.word && b.word.points).map(p => str(p.text)).filter(Boolean).join(' / ');
+    const q = str(b.share && b.share.questions && b.share.questions[0] && b.share.questions[0].q);
+    parts.push([`${k}과 「${stripBlanks(b.title)}」`, b.passage.ref ? `본문 ${b.passage.ref}` : '', pts ? `핵심: ${pts}` : '', q ? `첫 질문: ${q}` : '', b.challenge.student ? `실천: ${b.challenge.student}` : '', b.memory.ref ? `암송 ${b.memory.ref}` : ''].filter(Boolean).join(' · ').slice(0, 800));
+  }
+  return parts.join('\n').slice(0, 2600);
+}
+/** 공과판을 그사이 다시 나눠 4주 강의안의 묶음이 맞지 않는지 */
+function lectureStale(project) {
+  const lec = edition(project, 'lecture');
+  const les = edition(project, 'lesson');
+  return !!(lec && les && lec.fromPlannedAt && lec.fromPlannedAt !== les.plannedAt);
 }
 
 const TRAINING_PARTS = ['subheading', 'say', 'cue', 'scripture', 'discuss', 'activity', 'tip'];
@@ -106,7 +170,7 @@ const TRAINING_PARTS = ['subheading', 'say', 'cue', 'scripture', 'discuss', 'act
 function normalizeUnit(kind, b) {
   b = b && typeof b === 'object' ? b : {};
   const scripture = (x) => ({ ref: str(x && x.ref), text: str(x && x.text) });
-  if (kind === 'training') {
+  if (SESSION_LIKE.has(kind)) {
     return {
       title: str(b.title), goal: str(b.goal), minutes: int(b.minutes), passage: scripture(b.passage),
       timeline: arr(b.timeline).map(t => ({ minutes: int(t && t.minutes), what: str(t && t.what) })),
@@ -131,6 +195,14 @@ function normalizeUnit(kind, b) {
     close: sec(b.close, ['minutes', 'commitment', 'teacher']),
     momentum: sec(b.momentum, ['teacher', 'card_front']),
     short_version: str(b.short_version),
+    // 초등용 (예전에 엮은 과에는 없다 → 책자는 중고등용 글을 그대로 쓴다)
+    el: {
+      open: str(b.el && b.el.open),
+      points: arr(b.el && b.el.points).map(p => ({ text: str(p && p.text) })),
+      questions: arr(b.el && b.el.questions).map(q => ({ q: str(q && q.q), help: str(q && q.help) })),
+      challenge: str(b.el && b.el.challenge),
+      commitment: str(b.el && b.el.commitment),
+    },
     notes: arr(b.notes).map(str),
   };
 }
@@ -247,24 +319,31 @@ const LESSON_LABEL = {
   title: '과 제목', step_label: '큰 틀', goal: '목표', devotion: '교사 묵상', 'passage.text': '본문', 'passage.ref': '본문 장절', 'memory.text': '암송', 'memory.ref': '암송 장절',
   'open.student': '열기 (학생용)', 'open.teacher': '열기 진행', 'word.teacher': '말씀 진행', 'challenge.student': '다음 걸음 실천 (학생용)', 'challenge.teacher': '다음 걸음 진행',
   'close.commitment': '결단 문장', 'close.teacher': '결단·마무리 진행', 'momentum.teacher': '모멘텀으로 잇기', 'momentum.card_front': '초대 카드 앞면', short_version: '줄여 쓰는 방법',
+  'el.open': '열기 (초등용)', 'el.challenge': '다음 걸음 실천 (초등용)', 'el.commitment': '결단 문장 (초등용)',
 };
 const LESSON_LEARNER = new Set(['title', 'passage.text', 'memory.text', 'open.student', 'challenge.student', 'close.commitment', 'momentum.card_front']);
 /** @returns {{ label: string, audience: string }} audience 는 그 글을 읽는 사람 (말투를 정한다) */
 function describePath(kind, body, path) {
-  if (kind === 'training') {
+  if (SESSION_LIKE.has(kind)) {
+    // 트레이닝판은 강사·참가자, 4주 강의안은 교사·학생
+    const [lead, learnerName, word] = kind === 'lecture' ? ['교사', '학생', '주'] : ['강사', '참가자', '세션'];
     let m;
     if ((m = /^parts\.(\d+)\.(text|participant|ref)$/.exec(path))) {
       const p = arr(body && body.parts)[+m[1]] || {};
-      if (m[2] === 'participant') return { label: '활동 (참가자 노트)', audience: '참가자' };
-      if (m[2] === 'ref') return { label: '성경 장절', audience: '참가자' };
+      if (m[2] === 'participant') return { label: `활동 (${kind === 'lecture' ? '학생 안내' : '참가자 노트'})`, audience: learnerName };
+      if (m[2] === 'ref') return { label: '성경 장절', audience: learnerName };
       const learner = ['say', 'discuss', 'scripture', 'subheading'].includes(p.kind);
-      return { label: TRAINING_KIND_LABEL[p.kind] || '강의', audience: learner ? '참가자 (강사가 소리 내어 말하는 글)' : '강사' };
+      const label = kind === 'lecture' ? ({ tip: '교사 도움말', discuss: '나눔 질문' }[p.kind] || TRAINING_KIND_LABEL[p.kind] || '강의') : (TRAINING_KIND_LABEL[p.kind] || '강의');
+      return { label, audience: learner ? `${learnerName} (${lead}가 소리 내어 말하는 글)` : lead };
     }
-    if ((m = /^timeline\.(\d+)\.what$/.exec(path))) return { label: `진행표 ${+m[1] + 1}`, audience: '강사' };
-    const fixed = { title: ['세션 제목', '참가자'], goal: ['세션 목표', '강사'], 'passage.text': ['본문', '참가자'], 'passage.ref': ['본문 장절', '참가자'] }[path];
-    return fixed ? { label: fixed[0], audience: fixed[1] } : { label: path, audience: '강사' };
+    if ((m = /^timeline\.(\d+)\.what$/.exec(path))) return { label: `진행표 ${+m[1] + 1}`, audience: lead };
+    const fixed = { title: [`${word} 제목`, learnerName], goal: [`${word} 목표`, lead], 'passage.text': ['본문', learnerName], 'passage.ref': ['본문 장절', learnerName] }[path];
+    return fixed ? { label: fixed[0], audience: fixed[1] } : { label: path, audience: lead };
   }
   let m;
+  if ((m = /^el\.points\.(\d+)\.text$/.exec(path))) return { label: `핵심 문장 ${+m[1] + 1} (초등용)`, audience: '초등학생' };
+  if ((m = /^el\.questions\.(\d+)\.(q|help)$/.exec(path))) return m[2] === 'q' ? { label: `나눔 질문 ${+m[1] + 1} (초등용)`, audience: '초등학생' } : { label: `나눔 질문 ${+m[1] + 1} 도움말 (초등용)`, audience: '교사' };
+  if (/^el\.(open|challenge|commitment)$/.test(path)) return { label: LESSON_LABEL[path], audience: '초등학생' };
   if ((m = /^word\.points\.(\d+)\.(text|teacher_note)$/.exec(path))) return m[2] === 'text' ? { label: `핵심 문장 ${+m[1] + 1}`, audience: '학생' } : { label: `핵심 문장 ${+m[1] + 1} 설명`, audience: '교사' };
   if ((m = /^share\.questions\.(\d+)\.(q|help)$/.exec(path))) return m[2] === 'q' ? { label: `나눔 질문 ${+m[1] + 1}`, audience: '학생' } : { label: `나눔 질문 ${+m[1] + 1} 도움말`, audience: '교사' };
   if ((m = /^materials\.(\d+)$/.exec(path))) return { label: `준비물 ${+m[1] + 1}`, audience: '교사' };
@@ -272,11 +351,13 @@ function describePath(kind, body, path) {
 }
 function unitName(kind, index, u) {
   const title = str((u && u.body && u.body.title) || (u && u.plan && u.plan.title));
-  return kind === 'training' ? `세션 ${index + 1} 「${stripBlanks(title)}」` : `${index + 1}과 「${stripBlanks(title)}」`;
+  if (kind === 'training') return `세션 ${index + 1} 「${stripBlanks(title)}」`;
+  if (kind === 'lecture') return `${index + 1}주 「${stripBlanks(title)}」`;
+  return `${index + 1}과 「${stripBlanks(title)}」`;
 }
 
 module.exports = {
-  KINDS, LABEL, UNIT_WORD, BOOKS, PLAN_LIMIT, UNIT_LIMIT,
+  KINDS, LABEL, UNIT_WORD, BOOKS, SESSION_LIKE, PLAN_LIMIT, UNIT_LIMIT, planLecture, lectureStale, lectureDigest,
   translatedBlocks, isFullyTranslated, planBlocks, unitBlocks, fit,
   edition, progress, outline, unitRequest,
   applyPlan, normalizeUnit, applyUnit, failUnit,
