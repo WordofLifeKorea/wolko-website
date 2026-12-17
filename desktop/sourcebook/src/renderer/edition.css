@@ -120,6 +120,10 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .points li, .qs li { margin: 0 0 3mm; break-inside: avoid; }
 .points li::marker, .qs li::marker { color: var(--c1); font-weight: 700; }
 .tnote { margin-top: 1mm; font-size: 9pt; color: #4b5458; padding: 2mm 3mm; background: #ede6d8; }
+/* 교사용: 초등용 글이 중고등용과 다른 곳 */
+.elv { margin-top: 1mm; font-size: 9pt; color: #4b5458; }
+.elv > b:first-child { display: inline-block; margin-right: 1.5mm; padding: 0 1.6mm; border-radius: 1mm; background: var(--c2); color: var(--ink); font-size: 7.5pt; letter-spacing: .02em; }
+.tnote.elv > b:first-child { background: none; padding: 0; color: inherit; font-size: inherit; }
 .q { font-weight: 500; }
 .commit { margin: 0 0 3mm; padding: 4mm 6mm; background: var(--c3); font-family: 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif; font-size: 11pt; line-height: 1.8; text-align: center; break-inside: avoid; }
 .momentum { margin: 6mm 0 4mm; padding: 3.5mm 1mm; border-top: 1.6pt solid var(--c2); border-bottom: .6pt solid var(--c2); break-inside: avoid; }

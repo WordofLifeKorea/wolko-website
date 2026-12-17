@@ -97,7 +97,7 @@ test('schemas are strict objects that structured outputs accept', () => {
     }
     if (s.type === 'array') walk(s.items);
   };
-  [PLAN_SCHEMA.training, PLAN_SCHEMA.lesson, UNIT_SCHEMA.training, UNIT_SCHEMA.lesson].forEach(walk);
+  [PLAN_SCHEMA.training, PLAN_SCHEMA.lesson, UNIT_SCHEMA.training, UNIT_SCHEMA.lesson, UNIT_SCHEMA.lecture].forEach(walk);
   assert.deepEqual(cleanPlan('training', null, []), { title: '', units: [], notes: [] });
   assert.match(buildPlanMessage({ kind: 'training', blocks, instruction: '청소년부 교사 대상' }), /청소년부 교사 대상/);
   assert.match(buildUnitMessage({ kind: 'lesson', unit: { title: 't' }, index: 0, count: 1, blocks }), /이번에 쓸 과: 1\/1/);
@@ -136,6 +136,24 @@ test('새 책 작업 지시문이 시스템 프롬프트에 들어가고, 공과
   assert.doesNotMatch(msg, /45분|7분|30분 반/);
   assert.match(buildPlanMessage({ kind: 'lesson', blocks: [{ id: 'a', type: 'paragraph', text: 'x' }] }), /12과\(약 3개월\)를 기본/);
   // 짜임새·시간 규칙은 교회 공과판 것 — 트레이닝판은 그 판의 세션·진행표 지시를 따른다고 적혀 있다
-  assert.match(BOOK_BRIEF, /교회 공과판의 짜임새입니다\. 코어 트레이닝판은 세션·진행표/);
+  assert.match(BOOK_BRIEF, /교회 공과판의 짜임새입니다\. 코어 트레이닝판과 4주 강의안은 세션·진행표/);
   assert.match(buildUnitMessage({ kind: 'training', unit: { title: 't' }, index: 0, count: 4, blocks: [{ id: 'a', type: 'paragraph', text: 'x' }] }), /timeline/);
+});
+
+test('공과는 초등용 칸(el)을 함께 쓰고, 4주 강의안은 앱이 나눈 주를 한 시간 강의로 쓴다', () => {
+  const el = UNIT_SCHEMA.lesson.properties.el;
+  assert.deepEqual(Object.keys(el.properties), ['open', 'points', 'questions', 'challenge', 'commitment']);
+  assert.ok(UNIT_SCHEMA.lesson.required.includes('el'));
+  const blocks = [{ id: 'a', type: 'paragraph', text: 'x' }];
+  const lessonMsg = buildUnitMessage({ kind: 'lesson', unit: { title: 't' }, index: 0, count: 12, blocks });
+  assert.match(lessonMsg, /초등용과 중고등용은 쪽 번호가 같아/);
+  assert.match(lessonMsg, /중고등부\(중1~고3\) 눈높이/);
+  // 4주 강의안: 나누기는 받지 않고(앱이 공과판에서 한다), 한 주는 트레이닝판 모양으로
+  assert.match(validateEditionRequest({ kind: 'lecture', step: 'plan', blocks }), /공과판의 과를 묶어/);
+  assert.equal(validateEditionRequest({ kind: 'lecture', step: 'unit', blocks, unit: { title: '1주' }, index: 0, count: 4 }), null);
+  assert.equal(UNIT_SCHEMA.lecture, UNIT_SCHEMA.training);
+  const msg = buildUnitMessage({ kind: 'lecture', unit: { title: '1주', lessons: '1과 「a」' }, index: 0, count: 4, outline: ['1주', '2주', '3주', '4주'], blocks });
+  assert.match(msg, /이번에 쓸 주: 1\/4/);
+  assert.match(msg, /합이 60/);
+  assert.match(msg, /lessons: 1과 「a」/);
 });

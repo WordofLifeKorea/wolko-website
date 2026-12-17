@@ -104,8 +104,8 @@ function flushRenderer(w, limitMs = 5000) {
  * 문서 하나를 읽어 팀 책장에 새 책으로 올린다. from = NAS 모듈에서 가져왔으면 { module, path }.
  * 이미 한국어로 된 문서는 한국어 문단을 그대로 옮겨 둔다 (영어 문단만 번역하고, 남은 것이 없으면 바로 두 판 엮기로 넘어간다)
  */
-async function importFile(file, { from } = {}) {
-  const { blocks, images, scanned } = await parseFile(file);
+async function importFile(file, { from, parsed } = {}) {
+  const { blocks, images, scanned } = parsed || await parseFile(file);
   if (scanned || !blocks.length) throw new Error('이 파일에서 글자를 찾지 못했어요. 스캔한 PDF 라면 Word 파일이나 글자가 있는 PDF 로 올려 주세요.');
   const base = path.basename(file, path.extname(file));
   const { docTitle, sections } = organize(blocks, base);
@@ -125,6 +125,58 @@ async function importFile(file, { from } = {}) {
     .then((p) => send('shelf:changed', { id: project.id, rev: p._meta.rev }))
     .catch((e) => send('shelf:notice', { message: `원본 파일은 NAS 에 올리지 못했어요: ${e.message}` }));
   return saved;
+}
+
+/**
+ * 일반 PDF 넣기 — 먼저 글을 훑어(쪽·문단·말) 알려 주고, 그대로 책장에 넣을지(완성본, PDF 모양 그대로)
+ * 내용을 다시 짤지(글을 뽑아 번역하고 12과 공과·4주 강의안 등으로 엮기) 묻는다. 글자가 없는 PDF 는 그대로 넣기만 된다.
+ */
+async function importPdf(file) {
+  const name = path.basename(file);
+  send('shelf:notice', { message: `「${name}」을(를) 훑어보는 중이에요…` });
+  let parsed = null;
+  try { parsed = await parseFile(file); } catch { parsed = null; }
+  const blocks = (parsed && parsed.blocks) || [];
+  const hasText = !!parsed && !parsed.scanned && blocks.length > 0;
+  const korean = hasText && isKoreanDoc([{ blocks: blocks.map(b => ({ src: b.text })) }]);
+  const chars = blocks.reduce((n, b) => n + String(b.text || '').length, 0);
+  const heads = blocks.filter(b => b.type === 'heading').slice(0, 4).map(b => String(b.text).trim().slice(0, 40)).filter(Boolean);
+  const detail = hasText
+    ? `${korean ? '한국어' : '영어'} 문서 · 문단 ${blocks.length}개 · 글자 약 ${Math.round(chars / 100) * 100}자${heads.length ? `\n제목들: ${heads.join(' / ')}` : ''}\n\n`
+      + '「그대로 책장에 넣기」는 PDF 를 뜯지 않고 지금 모양 그대로 완성본으로 꽂아요.\n'
+      + `「내용 다시 짜기」는 글을 뽑아 ${korean ? '' : '번역하고 '}앱 틀로 새로 엮어요(12과 교사용·초등용·중고등용, 4주 강의안, 코어 트레이닝판).`
+    : '글자를 찾지 못했어요(스캔한 PDF 같아요). 내용을 다시 짤 수는 없고, 그대로 책장에 넣을 수 있어요.';
+  const buttons = hasText ? ['내용 다시 짜기', '그대로 책장에 넣기', '그만두기'] : ['그대로 책장에 넣기', '그만두기'];
+  const { response } = await dialog.showMessageBox(win, { type: 'question', buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true, message: `「${name}」을(를) 어떻게 넣을까요?`, detail });
+  const pick = buttons[response];
+  if (pick === '그만두기') return { ok: false, canceled: true, file: name };
+  if (pick === '내용 다시 짜기') return { ok: true, project: await importFile(file, { parsed }) };
+  return { ok: true, finished: true, project: await makeLocalFinished(file, { korean }) };
+}
+/** 이 컴퓨터의 PDF 를 그대로 완성본으로 — 파일을 책에 올리고(NAS 책 파일), 완성본 판 하나로 적는다 */
+async function makeLocalFinished(file, { korean = false } = {}) {
+  const now = new Date().toISOString();
+  const name = path.basename(file);
+  const title = path.basename(file, path.extname(file)).trim() || name;
+  const project = {
+    id: shelf.newId(), title, titleKo: title, sourceName: name, createdAt: now, stage: 'finished', ...(korean ? { sourceLang: 'ko' } : {}),
+    images: 0, sections: [], notes: [], files: [],
+    booklet: { theme: await pickTheme(), title: '', subtitle: '', series: '', originalCredit: '', team: '월코 미디어·소스 팀' },
+    finished: { local: true, ref: '', single: true, items: [], checkedAt: now },
+    log: [{ at: now, text: `${name} 을(를) 그대로 책장에 넣음 (완성본)` }],
+  };
+  await shelf.create(project);
+  let saved;
+  try { saved = await shelf.uploadFile(project.id, file, 'source'); } catch (e) {
+    await shelf.remove(project.id).catch(() => {});
+    throw new Error(`PDF 를 NAS 에 올리지 못해 넣지 않았어요: ${e.message}`);
+  }
+  const entry = [...((saved && saved.files) || [])].reverse().find(f => f && f.kind === 'source' && f.name === name);
+  if (!entry || !/^private-[a-f0-9-]{36}\.pdf$/.test(entry.key)) throw new Error('올린 PDF 를 찾지 못했어요. 다시 넣어 주세요.');
+  const size = entry.size || fs.statSync(file).size;
+  return shelf.update(project.id, (p) => {
+    p.finished = { ...p.finished, items: [{ path: bookFilePath(p.id, entry.key, name), key: entry.key, name, size, mtime: '', label: '책자', print: false }] };
+  });
 }
 
 /**
@@ -265,6 +317,7 @@ ipcMain.handle('project:import', async (_e, filePath) => {
   for (const f of files) {
     try {
       if (isModuleSource(f)) out.push(...await importModule(f));
+      else if (F.isPdf(f)) out.push(await importPdf(f));
       else out.push({ ok: true, project: await importFile(f) });
     } catch (e) { out.push({ ok: false, file: path.basename(f), error: e.message }); }
   }
@@ -319,7 +372,7 @@ const moduleFileName = (p) => String(p || '').split('/').pop();
 ipcMain.handle('modules:download', async (_e, { path: p }) => {
   needLogin();
   try {
-    const bytes = await api.downloadModuleFile(p);
+    const bytes = await downloadItem(p);
     const file = freeName(app.getPath('downloads'), moduleFileName(p));
     fs.writeFileSync(file, bytes);
     shell.showItemInFolder(file);
@@ -406,6 +459,7 @@ ipcMain.handle('finished:sync', async (_e, { id }) => {
   needLogin();
   const project = await shelf.load(id);
   if (!project.finished) return { project };
+  if (project.finished.local) return { project }; // 이 컴퓨터에서 그대로 넣은 PDF — NAS 모듈 목록과 맞출 것이 없다
   let list;
   try { list = await moduleList(); } catch (e) { return { project, stale: true, error: e.message, source: sourceFolder(project, []) }; }
   const { ref, single } = project.finished;
@@ -429,13 +483,24 @@ const pdfKey = (p) => crypto.createHash('sha1').update(String(p)).digest('hex').
  * NAS 에서 PDF 를 받아 이 컴퓨터에 둔다 (finished-cache/<경로 해시>/<받은 시각>/<원래 파일 이름>, 창 제목·저장 이름이 원래 이름으로 보이게).
  * 받지 못하면 지난번에 받은 것 { file, stale }
  */
+/**
+ * 책장에 그대로 넣은 PDF(이 컴퓨터에서 넣은 완성본)의 파일 자리: book-file:<책 id>/<파일 key>/<이름>.
+ * NAS 모듈(Translations) 경로가 아니라 그 책에 올린 원본 파일이라, 그 책의 파일 길로 받는다
+ */
+const BOOK_FILE_RE = /^book-file:([a-z0-9-]{1,64})\/(private-[a-f0-9-]{36}\.pdf)\/[^/]+$/;
+const bookFilePath = (id, key, name) => `book-file:${id}/${key}/${String(name || 'book.pdf').replace(/[\\/]+/g, ' ').trim() || 'book.pdf'}`;
+/** 완성본·모듈 파일 하나의 내용 (book-file: 이면 책에 올린 파일, 아니면 NAS 모듈 파일) */
+function downloadItem(p) {
+  const m = BOOK_FILE_RE.exec(String(p || ''));
+  return m ? api.downloadFile(m[1], m[2]) : api.downloadModuleFile(p);
+}
 async function fetchFinishedPdf(p) {
   const root = path.join(pdfCacheDir(), pdfKey(p));
   fs.mkdirSync(root, { recursive: true });
   const name = moduleFileName(p).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'book.pdf';
   const stamps = () => fs.readdirSync(root).filter(n => /^\d+$/.test(n)).sort();
   try {
-    const bytes = await api.downloadModuleFile(p);
+    const bytes = await downloadItem(p);
     // 책장 목록은 팀원 누구나 고칠 수 있는 서버 자료라, 정말 PDF 인 것만 둔다 (아니면 PDF 창 대신 다른 프로그램이 열 수 있다).
     // PDF 머리(%PDF-)는 앞 1KB 안 어디든 올 수 있다
     if (!Buffer.from(bytes.subarray ? bytes.subarray(0, 1024) : bytes.slice(0, 1024)).toString('latin1').includes('%PDF-')) throw Object.assign(new Error('PDF 파일이 아니에요.'), { notPdf: true });
@@ -1056,7 +1121,7 @@ ipcMain.handle('translate:start', async (_e, id) => {
       // 번역이 처음으로 다 끝나면 이어서 두 판(코어 트레이닝판 · 교회 공과판)으로 엮는다 (자리를 내놓은 뒤에 다시 잡는다)
       if (project && !ctl.signal.aborted && !project.editions && E.isFullyTranslated(project)) {
         ended.then(() => startEditions(id, { kinds: E.KINDS, auto: true })).then((r) => {
-          if (r && !r.ok) send('shelf:notice', { message: `두 판으로 엮기를 시작하지 못했어요: ${r.error}` });
+          if (r && !r.ok) send('shelf:notice', { message: `판으로 엮기를 시작하지 못했어요: ${r.error}` });
         }).catch(() => {});
       }
     }
@@ -1293,7 +1358,7 @@ async function startEditions(id, { kinds = E.KINDS, replan = false, units = null
   if (!claim.ok) { running.delete(id); return claim; }
   let project;
   try { project = await shelf.load(id); } catch (e) { running.delete(id); claim.release(); return { ok: false, error: e.message }; }
-  if (!E.isFullyTranslated(project)) { running.delete(id); claim.release(); return { ok: false, error: '번역을 모두 마친 뒤에 두 판으로 엮을 수 있어요.' }; }
+  if (!E.isFullyTranslated(project)) { running.delete(id); claim.release(); return { ok: false, error: '번역을 모두 마친 뒤에 판으로 엮을 수 있어요.' }; }
   (async () => {
     let kind = kinds[0];
     let index = -1;
@@ -1308,8 +1373,31 @@ async function startEditions(id, { kinds = E.KINDS, replan = false, units = null
         if (ctl.signal.aborted) break;
         index = -1;
         let ed = E.edition(project, kind);
-        if (replan || !ed || !ed.units.length) {
+        // 4주 강의안은 서버에 묻지 않고 공과판의 과를 네 주로 묶는다. 그사이 공과판을 다시 나눴으면 새로 묶는다
+        if (kind === 'lecture' && (replan || !ed || !ed.units.length || E.lectureStale(project))) {
           ev('planning');
+          const r = E.planLecture(project);
+          if (!r) {
+            failed.push(`${E.LABEL[kind]}: 교회 공과판을 먼저 나눠야 네 주로 묶을 수 있어요.`);
+            continue;
+          }
+          const at = new Date().toISOString();
+          project = await shelf.update(id, (p) => {
+            const ne = E.applyPlan(p, kind, r, at);
+            p.log.push({ at, text: `${E.LABEL[kind]} 묶음 · 공과 ${E.edition(p, 'lesson').units.length}과를 ${ne.units.length}주로` });
+          });
+          ed = E.edition(project, kind);
+        } else if (replan || !ed || !ed.units.length) {
+          ev('planning');
+          // 0.2.10 에 넣은 모듈 책은 「과 수는 원문대로」 지시가 남아 있다 → 12과 지시로 바꿔 둔다
+          if (MP.upgradeInstruction(project)) {
+            project = await shelf.update(id, (p) => {
+              const next = MP.upgradeInstruction(p);
+              if (!next) return false;
+              p.instruction = next;
+              p.log.push({ at: new Date().toISOString(), text: '모듈 책의 지시를 12과(12주) 짜임으로 바꿈' });
+            });
+          }
           const hintText = String(typeof hint === 'string' ? hint : (ed && ed.hint) || '').trim().slice(0, 500);
           const instruction = [project.instruction || '', hintText ? `나누기 지시: ${hintText}` : ''].filter(Boolean).join('\n').slice(0, 2000);
           let r;
@@ -1326,8 +1414,8 @@ async function startEditions(id, { kinds = E.KINDS, replan = false, units = null
           project = await shelf.update(id, (p) => {
             const ne = E.applyPlan(p, kind, r, at);
             ne.hint = hintText;
-            const aligned = MP.alignUnits(p, ne);
-            p.log.push({ at, text: `${E.LABEL[kind]} 나눔 · ${E.UNIT_WORD[kind]} ${ne.units.length}개${aligned ? ' (모듈 과마다 원문 맞춤)' : ''}` });
+            const shaped = MP.shapeUnits(p, kind, ne);
+            p.log.push({ at, text: `${E.LABEL[kind]} 나눔 · ${E.UNIT_WORD[kind]} ${ne.units.length}개${shaped === 'rebuilt' ? ' (모듈 원문 과에 맞춰 다시 나눔)' : shaped ? ' (모듈 원문 과마다 맞춤)' : ''}` });
           });
           ed = E.edition(project, kind);
         }
@@ -1342,7 +1430,7 @@ async function startEditions(id, { kinds = E.KINDS, replan = false, units = null
           try {
             r = await api.edition({
               kind, step: 'unit', docTitle: project.titleKo || project.title, instruction: project.instruction || '',
-              unit: E.unitRequest(cur, index), index, count: cur.units.length, outline: E.outline(cur), blocks: E.unitBlocks(project, cur.units[index].plan.block_ids),
+              unit: kind === 'lecture' ? { ...E.unitRequest(cur, index), written: E.lectureDigest(project, cur.units[index].plan) } : E.unitRequest(cur, index), index, count: cur.units.length, outline: E.outline(cur), blocks: E.unitBlocks(project, cur.units[index].plan.block_ids),
             }, { signal: ctl.signal, onWait });
           } catch (e) {
             if (e.status === -1) break;
@@ -1358,7 +1446,7 @@ async function startEditions(id, { kinds = E.KINDS, replan = false, units = null
       index = -1;
       project = await shelf.update(id, (p) => {
         const parts = kinds.map(k => { const pr = E.progress(E.edition(p, k)); return `${E.LABEL[k]} ${pr.built}/${pr.total}`; });
-        p.log.push({ at: new Date().toISOString(), text: `${ctl.signal.aborted ? '두 판 엮기 멈춤' : '두 판 엮기 끝'} · ${parts.join(' · ')}` });
+        p.log.push({ at: new Date().toISOString(), text: `${ctl.signal.aborted ? '엮기 멈춤' : '엮기 끝'} · ${parts.join(' · ')}` });
       });
       ev(ctl.signal.aborted ? 'stopped' : 'finished', { failed });
     } catch (e) {
@@ -1509,7 +1597,7 @@ ipcMain.handle('booklet:pdfMany', async (_e, ids) => {
           let out = path.join(dir, `${name}.pdf`);
           for (let i = 2; fs.existsSync(out); i++) out = path.join(dir, `${name} (${i}).pdf`);
           if (ed) { fs.copyFileSync((await renderEdition(project, ed, 0)).file, out); files.push(out); continue; }
-          const bytes = await api.downloadModuleFile(item.path);
+          const bytes = await downloadItem(item.path);
           fs.writeFileSync(out, bytes);
           files.push(out);
         }
