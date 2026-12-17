@@ -25,6 +25,9 @@ const { templateSvg } = require('./lib/templatesvg');
 const M = require('./lib/manuscript');
 const pybuild = require('./lib/pybuild');
 const MP = require('./lib/modulepack');
+const { runPool } = require('./lib/pool');
+// Claude 요청(번역·다듬기 묶음)을 한꺼번에 몇 개까지 보낼지 — 하나씩 차례로 보내면 묶음마다 몇 분씩 기다려 너무 느리다
+const PARALLEL = 3;
 
 // 원고 틀이 성경 저장본(bib/)에 없는 장을 받으려 하면 앱 본체가 받아 넣는다 (숨은 창은 인터넷·프로그램 실행이 막혀 있다)
 const fetchChapters = require('./lib/bibfetch').createFetcher((url, init) => net.fetch(url, init));
@@ -1010,11 +1013,11 @@ ipcMain.handle('translate:start', async (_e, id) => {
       project = await shelf.update(id, (p) => { p.stage = 'translating'; });
       todo = batches(project);
       send('translate:progress', { id, state: 'running', done, batches: todo.length, stats: stats(project) });
-      for (const batch of todo) {
-        if (ctl.signal.aborted) break;
+      // 묶음 몇 개를 함께 보낸다 (앞 묶음 번역이 아직이면 그 문단은 흐름 참고에서 빠질 뿐, 장마다 묶음이 나뉘어 있다)
+      await runPool(todo, PARALLEL, async (batch, bi) => {
         const segs = batch.blocks.map(b => ({ id: b.id, type: b.type, text: b.src }));
         // 문서 제목도 첫 묶음에 함께 번역해 책 제목 기본값으로 쓴다
-        if (!project.titleKo && batch === todo[0]) segs.push({ id: '__title', type: 'heading', text: project.title });
+        if (!project.titleKo && bi === 0) segs.push({ id: '__title', type: 'heading', text: project.title });
         let r;
         try {
           r = await api.translateBatch({ docTitle: project.title, previous: previousContext(project, segs[0].id), segments: segs, instruction: project.instruction || '' }, {
@@ -1022,13 +1025,13 @@ ipcMain.handle('translate:start', async (_e, id) => {
             onWait: (ms, why) => send('translate:progress', { id, state: 'waiting', waitMs: ms, message: why, done, batches: todo.length, stats: stats(project) }),
           });
         } catch (e) {
-          if (e.status === -1) break;
+          if (e.status === -1) return;
           project = await shelf.update(id, (p) => {
             for (const b of batch.blocks) { const t = findBlock(p, b.id); if (t && t.status === 'pending') t.status = 'failed'; }
             p.log.push({ at: new Date().toISOString(), text: `번역 실패: ${e.message}` });
           });
           if (e.status === 401) throw e;
-          continue;
+          return;
         }
         // 그사이 화면이나 다른 분이 고친 내용을 덮어쓰지 않도록 지금 판에 합친다 (빈 문단만 채운다)
         project = await shelf.update(id, (p) => {
@@ -1041,7 +1044,7 @@ ipcMain.handle('translate:start', async (_e, id) => {
         });
         done++;
         send('translate:progress', { id, state: 'running', done, batches: todo.length, stats: stats(project) });
-      }
+      }, { stop: () => ctl.signal.aborted });
       project = await shelf.update(id, (p) => {
         const st = stats(p);
         p.stage = st.translated === st.total ? 'reviewing' : 'organized';
@@ -1087,17 +1090,16 @@ ipcMain.handle('revise:all', async (_e, { id, instruction }) => {
     const ev = (state, extra = {}) => send('translate:progress', { id, kind: 'revise', state, done, batches: todo.length, changed, stats: stats(project), ...extra });
     ev('running');
     try {
-      for (const batch of todo) {
-        if (ctl.signal.aborted) break;
+      await runPool(todo, PARALLEL, async (batch) => {
         const segs = batch.blocks.map(b => ({ id: b.id, type: b.type, text: b.src, current: b.ko }));
         let r;
         try {
           r = await api.translateBatch({ docTitle: project.title, segments: segs, instruction: text }, { signal: ctl.signal, onWait: (ms, why) => ev('waiting', { waitMs: ms, message: why }) });
         } catch (e) {
-          if (e.status === -1) break;
+          if (e.status === -1) return;
           if (e.status === 401) throw e;
           project = await shelf.update(id, (p) => { p.log.push({ at: new Date().toISOString(), text: `전체 다듬기 일부 실패: ${e.message}` }); });
-          continue;
+          return;
         }
         let now = 0;
         project = await shelf.update(id, (p) => {
@@ -1114,13 +1116,14 @@ ipcMain.handle('revise:all', async (_e, { id, instruction }) => {
             now++;
           }
           // 도중에 꺼지거나 로그인이 풀려도 이번에 바꾼 문단을 되돌릴 수 있게, 바꿀 때마다 적어 둔다
+          // (묶음이 함께 돌아 저장 순서가 섞여도 이번 다듬기에서 지금까지 바꾼 수를 센다)
           if (changed + now) p.lastRevise = { at: runAt, instruction: text, changed: changed + now };
           if (!now) return false;
         });
         changed += now;
         done++;
         ev('running');
-      }
+      }, { stop: () => ctl.signal.aborted });
       project = await shelf.update(id, (p) => {
         // 하나도 바꾸지 않았으면 앞선 다듬기의 되돌리기를 그대로 남겨 둔다
         if (changed) p.lastRevise = { at: runAt, instruction: text, changed };
