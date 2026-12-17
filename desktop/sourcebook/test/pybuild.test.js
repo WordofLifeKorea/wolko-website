@@ -69,7 +69,8 @@ test('readUnits: 태그·{식}·이스케이프를 뺀 한글 토막만, 자리�
   assert.ok(!texts.some(t => /시험용 원고/.test(t)), '주석은 아니다');
   assert.ok(!texts.some(t => /<|>/.test(t)));
   const fs = require('fs');
-  for (const u of units) assert.strictEqual(fs.readFileSync(path.join(TEXT, u.f), 'utf8').slice(u.s, u.e), u.t);
+  // 자리(s·e)는 파이썬이 읽은 글 기준 — 윈도에서 받은 파일은 줄 끝이 \r\n 이라 맞춰 본다
+  for (const u of units) assert.strictEqual(fs.readFileSync(path.join(TEXT, u.f), 'utf8').replace(/\r\n/g, '\n').slice(u.s, u.e), u.t);
   const q = units.find(u => u.t === '오늘 처음 만난 친구에게 무엇을 묻고 싶나요?');
   assert.strictEqual(q.f, 'lessons.py');
   assert.strictEqual(q.line, 10);
