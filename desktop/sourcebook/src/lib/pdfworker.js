@@ -26,7 +26,7 @@ process.parentPort.once('message', async (e) => {
     }
     process.parentPort.postMessage({ ok: true, changed: r.changed, palette: r.palette, stats: r.stats });
   } catch (err) {
-    if (outFile) fs.rm(`${outFile}.part`, { force: true }, () => {}); // 쓰다 멈춘 반쪽 파일
+    if (outFile) try { fs.rmSync(`${outFile}.part`, { force: true }); } catch { /* 못 지움 */ } // 쓰다 멈춘 반쪽 파일 — 답을 보내면 곧 끝나니 바로 지운다
     process.parentPort.postMessage({ ok: false, error: (err && err.message) || String(err), encrypted: !!(err && err.encrypted), code: (err && err.code) || '' });
   }
 });
