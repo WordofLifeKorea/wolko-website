@@ -125,3 +125,14 @@ test('revise fixes one edited part with the editing style, and needs a note', as
   await edition({ env, request: req(token, { kind: 'lesson', step: 'unit', blocks, unit: { title: 'a' }, index: 0, count: 1 }) });
   assert.equal(sent.max_tokens, 32000);
 });
+
+test('새 책 작업 지시문이 시스템 프롬프트에 들어가고, 공과는 12과·네 단계·시간 표기 없이', async () => {
+  const { BOOK_BRIEF } = await import('../functions/lib/sourcebookEditions.js');
+  assert.ok(EDITION_STYLE.startsWith(BOOK_BRIEF));
+  for (const w of ['시니어 편집 디자이너', '12과(약 3개월)', '열기 → 말씀 → 함께 이야기하기 → 다음 걸음', '질문별 예상 답변', '120+믿음=생명', '복음 튜브', '시리즈 이름']) assert.ok(EDITION_STYLE.includes(w), w);
+  assert.doesNotMatch(EDITION_STYLE, /Gemini|API 키/);
+  const msg = buildUnitMessage({ kind: 'lesson', unit: { title: 't' }, index: 0, count: 12, blocks: [{ id: 'a', type: 'paragraph', text: 'x' }] });
+  assert.match(msg, /minutes 는 모두 0/);
+  assert.doesNotMatch(msg, /45분|7분|30분 반/);
+  assert.match(buildPlanMessage({ kind: 'lesson', blocks: [{ id: 'a', type: 'paragraph', text: 'x' }] }), /12과\(약 3개월\)를 기본/);
+});
