@@ -172,7 +172,10 @@ async function makeLocalFinished(file, { korean = false } = {}) {
     throw new Error(`PDF 를 NAS 에 올리지 못해 넣지 않았어요: ${e.message}`);
   }
   const entry = [...((saved && saved.files) || [])].reverse().find(f => f && f.kind === 'source' && f.name === name);
-  if (!entry || !/^private-[a-f0-9-]{36}\.pdf$/.test(entry.key)) throw new Error('올린 PDF 를 찾지 못했어요. 다시 넣어 주세요.');
+  if (!entry || !/^private-[a-f0-9-]{36}\.pdf$/.test(entry.key)) {
+    await shelf.remove(project.id).catch(() => {});
+    throw new Error('올린 PDF 를 찾지 못했어요. 다시 넣어 주세요.');
+  }
   const size = entry.size || fs.statSync(file).size;
   return shelf.update(project.id, (p) => {
     p.finished = { ...p.finished, items: [{ path: bookFilePath(p.id, entry.key, name), key: entry.key, name, size, mtime: '', label: '책자', print: false }] };
@@ -1373,8 +1376,9 @@ async function startEditions(id, { kinds = E.KINDS, replan = false, units = null
         if (ctl.signal.aborted) break;
         index = -1;
         let ed = E.edition(project, kind);
-        // 4주 강의안은 서버에 묻지 않고 공과판의 과를 네 주로 묶는다. 그사이 공과판을 다시 나눴으면 새로 묶는다
-        if (kind === 'lecture' && (replan || !ed || !ed.units.length || E.lectureStale(project))) {
+        // 4주 강의안은 서버에 묻지 않고 공과판의 과를 네 주로 묶는다
+        // (공과판을 다시 나눠 묶음이 낡았어도 쓴 주와 고친 글을 말없이 지우지 않는다 — 화면이 알리고, 「다시 묶고 엮기」로만 새로 묶는다)
+        if (kind === 'lecture' && (replan || !ed || !ed.units.length)) {
           ev('planning');
           const r = E.planLecture(project);
           if (!r) {

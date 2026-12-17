@@ -2,7 +2,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const E = require('../src/lib/editions');
-const { buildEditionHtml, rich } = require('../src/lib/editionBooklet');
+const { buildEditionHtml, rich, bookFileLabel } = require('../src/lib/editionBooklet');
+const fs = require('node:fs');
+const path = require('node:path');
 const sample = require('./sample-project');
 const S = require('./sample-editions');
 
@@ -250,6 +252,10 @@ test('4주 강의안: 공과 12과를 한 주 세 과씩 묶고, 한 주는 한 
   assert.equal(E.unitName('lecture', 0, p.editions.lecture.units[0]), '1주 「친구를 보는 눈」');
   assert.deepEqual(E.describePath('lecture', p.editions.lecture.units[0].body, 'parts.1.text'), { label: '강의', audience: '학생 (교사가 소리 내어 말하는 글)' });
   assert.equal(E.describePath('lecture', p.editions.lecture.units[0].body, 'parts.5.text').label, '교사 도움말');
+  // 아직 쓰지 않은 주는 차례에 「1~3과」를 두 번 적지 않는다 · 파일 이름도 한 번
+  assert.match(html, /<span class="t">4~6과<\/span>/);
+  assert.equal(bookFileLabel('lecture', 'leader'), '4주 강의안');
+  assert.equal(bookFileLabel('lesson', 'elementary'), '교회 공과판 초등용');
   // 공과판을 다시 나누면 묶음이 낡은 것으로 본다
   E.applyPlan(p, 'lesson', { title: '공과', units: units.slice(0, 6), notes: [] }, '2026-12-17T00:00:02.000Z');
   assert.equal(E.lectureStale(p), true);
@@ -257,4 +263,11 @@ test('4주 강의안: 공과 12과를 한 주 세 과씩 묶고, 한 주는 한 
   // 공과가 네 과보다 적으면 과마다 한 주
   E.applyPlan(p, 'lesson', { title: '공과', units: units.slice(0, 2), notes: [] }, '2026-12-17T00:00:03.000Z');
   assert.deepEqual(E.planLecture(p).units.map(u => u.title), ['1과', '2과']);
+});
+
+test('초등용은 중고등용과 같은 모양(글자 크기·머리·단계 번호)으로 찍힌다', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../src/renderer/edition.css'), 'utf8');
+  const rules = css.split('}').map(r => r.split('{')[0]).filter(sel => /book-student/.test(sel));
+  assert.ok(rules.length >= 4);
+  for (const sel of rules) assert.ok(sel.includes('book-elementary'), `초등용도 같은 규칙: ${sel.trim()}`);
 });

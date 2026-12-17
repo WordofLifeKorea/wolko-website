@@ -197,7 +197,9 @@ export function buildPlanMessage({ kind, docTitle, instruction, blocks }) {
 }
 
 export function buildUnitMessage({ kind, docTitle, instruction, unit, index, count, outline, blocks }) {
-  const plan = Object.entries(unit || {}).filter(([k]) => k !== 'block_ids').map(([k, v]) => `${k}: ${String(v).slice(0, 600)}`).join('\n');
+  // 4주 강의안의 written(이미 쓴 공과 요점)·focus(묶인 과들)는 길어서 따로 넉넉히
+  const cap = { written: 2600, focus: 1500 };
+  const plan = Object.entries(unit || {}).filter(([k]) => k !== 'block_ids').map(([k, v]) => `${k}: ${String(v).slice(0, cap[k] || 600)}`).join('\n');
   const word = { training: '세션', lesson: '과', lecture: '주' }[kind];
   return [
     docTitle ? `책: ${String(docTitle).slice(0, 200)}` : '',
@@ -249,7 +251,7 @@ export function validateEditionRequest(b) {
     if (!b.unit || typeof b.unit !== 'object' || Array.isArray(b.unit)) return '엮을 세션·과 정보가 없어요.';
     if (!Number.isInteger(b.index) || !Number.isInteger(b.count) || b.index < 0 || b.count < 1 || b.index >= b.count || b.count > 40) return '세션·과 번호가 올바르지 않아요.';
     if (b.outline !== undefined && (!Array.isArray(b.outline) || b.outline.length > 40)) return '세션·과 목록이 올바르지 않아요.';
-    if (JSON.stringify(b.unit).length > 4000) return '세션·과 정보가 너무 길어요.';
+    if (JSON.stringify(b.unit).length > (b.kind === 'lecture' ? 7000 : 4000)) return '세션·과 정보가 너무 길어요.';
   }
   return null;
 }

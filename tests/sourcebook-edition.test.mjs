@@ -156,4 +156,14 @@ test('공과는 초등용 칸(el)을 함께 쓰고, 4주 강의안은 앱이 나
   assert.match(msg, /이번에 쓸 주: 1\/4/);
   assert.match(msg, /합이 60/);
   assert.match(msg, /lessons: 1과 「a」/);
+  // 이미 쓴 공과 요점(written)·묶인 과(focus)는 600자에서 자르지 않는다
+  const written = `${'가'.repeat(1000)}끝1\n${'나'.repeat(1000)}끝2`;
+  const long = buildUnitMessage({ kind: 'lecture', unit: { title: '1주', written, focus: 'f'.repeat(1400), goal: 'g'.repeat(900) }, index: 0, count: 4, blocks });
+  assert.ok(long.includes(written), 'written 전부');
+  assert.ok(long.includes('f'.repeat(1400)));
+  assert.ok(!long.includes('g'.repeat(601)), '다른 칸은 600자');
+  // 가장 큰 강의 주(목표 600·focus 1500·written 2600·lessons 600)도 받는다. 공과는 여전히 4000자
+  const big = { title: '1~3과', minutes: 60, lessons: 'l'.repeat(600), goal: 'g'.repeat(600), focus: 'f'.repeat(1500), written: 'w'.repeat(2600), lesson_from: 1, lesson_to: 3 };
+  assert.equal(validateEditionRequest({ kind: 'lecture', step: 'unit', blocks, unit: big, index: 0, count: 4 }), null);
+  assert.match(validateEditionRequest({ kind: 'lesson', step: 'unit', blocks, unit: big, index: 0, count: 4 }), /너무 길어요/);
 });

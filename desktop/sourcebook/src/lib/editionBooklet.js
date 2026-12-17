@@ -85,7 +85,7 @@ function cover({ kind, book, title, meta, design }) {
 function toc({ kind, ed, project, meta }) {
   const items = ed.units.map((u, i) => {
     const t = stripBlanks((u.body && u.body.title) || u.plan.title);
-    if (SESSION_LIKE.has(kind)) { const m = num(u.body && u.body.minutes) || num(u.plan && u.plan.minutes); return `<li><span class="num">${unitNo(kind, i)}</span><span class="t">${inline(t)}${kind === 'lecture' && has(u.plan && u.plan.title) ? `<small>${inline(u.plan.title)}</small>` : ''}</span><span class="m">${m ? `${m}분` : ''}</span></li>`; }
+    if (SESSION_LIKE.has(kind)) { const m = num(u.body && u.body.minutes) || num(u.plan && u.plan.minutes); return `<li><span class="num">${unitNo(kind, i)}</span><span class="t">${inline(t)}${kind === 'lecture' && u.body && has(u.plan && u.plan.title) ? `<small>${inline(u.plan.title)}</small>` : ''}</span><span class="m">${m ? `${m}분` : ''}</span></li>`; }
     const step = (u.body && u.body.step_label) || u.plan.step_label;
     return `<li><span class="num">${i + 1}과</span><span class="t">${inline(t)}${has(step) ? `<small>${inline(step)}</small>` : ''}</span></li>`;
   }).join('');
@@ -307,6 +307,6 @@ ${body}
 }
 
 /** 저장할 파일 이름 뒤에 붙일 말 */
-const bookFileLabel = (kind, book) => `${LABEL[kind]} ${Object.fromEntries(BOOKS[kind])[book]}`;
+const bookFileLabel = (kind, book) => { const name = Object.fromEntries(BOOKS[kind])[book]; return name === LABEL[kind] ? name : `${LABEL[kind]} ${name}`; };
 
 module.exports = { buildEditionHtml, bookFileLabel, palette, rich, PALETTES };

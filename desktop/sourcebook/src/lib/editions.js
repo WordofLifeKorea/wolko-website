@@ -129,7 +129,7 @@ function planLecture(project) {
     units.push({
       title: picked.length > 1 ? `${from + 1}~${to}과` : `${from + 1}과`,
       minutes: 60,
-      lessons: picked.map(name).join(', '),
+      lessons: picked.map(name).join(', ').slice(0, 600),
       goal: picked.map(u => str((u.body && u.body.goal) || (u.plan && u.plan.goal))).filter(Boolean).join(' / ').slice(0, 600),
       focus: picked.map((u, k) => `${name(u, k)}: ${str(u.plan && u.plan.focus)}`).join('\n').slice(0, 1500),
       lesson_from: from + 1,
