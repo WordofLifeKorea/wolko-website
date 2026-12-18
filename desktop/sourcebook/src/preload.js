@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld('sourcebook', {
     // 모듈 넣기 (폴더·zip 고르는 창) — 끌어다 놓은 폴더·zip 은 import 가 알아서 모듈로 넣는다
     importModules: () => ipcRenderer.invoke('project:importModules'),
     poll: (id, rev) => ipcRenderer.invoke('project:poll', { id, rev }),
-    presence: (id) => ipcRenderer.invoke('project:presence', id || null),
+    presence: (id, editing) => ipcRenderer.invoke('project:presence', id || null, editing || null),
     onChanged: on('shelf:changed'),
     onNotice: on('shelf:notice'),
   },
@@ -23,7 +23,11 @@ contextBridge.exposeInMainWorld('sourcebook', {
     download: (p) => ipcRenderer.invoke('modules:download', { path: p }),
     makeBook: (p, module, moduleIsFile, { finishedOnly = false } = {}) => ipcRenderer.invoke('modules:makeBook', { path: p, module, moduleIsFile: !!moduleIsFile, finishedOnly: !!finishedOnly }),
     makeHtmlBook: (folder, module) => ipcRenderer.invoke('modules:makeHtmlBook', { folder, module }),
-    openHtmlFolder: () => ipcRenderer.invoke('books:openHtmlFolder'),
+    openHtmlFolder: (dir) => ipcRenderer.invoke('books:openHtmlFolder', dir || null),
+    // HTML 책 올리기 (홈페이지를 거쳐 NAS 로): 폴더 고르기 → 올리기. 올리는 동안 onUpload 로 몇 개째인지
+    pickHtmlFolder: () => ipcRenderer.invoke('books:pickHtmlFolder'),
+    uploadHtml: (dir, dest) => ipcRenderer.invoke('books:uploadHtml', { dir, dest }),
+    onUpload: on('books:uploadProgress'),
   },
   // 완성본 (다 짠 한국어 책자 PDF 를 그대로 꽂은 책): NAS 목록과 맞추기, PDF 를 앱 화면에 띄울 주소
   // color: 원고 없는 책이라 PDF 자체에 책 디자인 색을 입혀서 (lib/pdfrecolor.js)
@@ -37,6 +41,7 @@ contextBridge.exposeInMainWorld('sourcebook', {
   manuscript: {
     open: (id) => ipcRenderer.invoke('manuscript:open', { id }),
     save: (id, index, at, value) => ipcRenderer.invoke('manuscript:save', { id, index, path: at, value }),
+    unit: (id, f, s) => ipcRenderer.invoke('manuscript:unit', { id, f, s }),
     reset: (id) => ipcRenderer.invoke('manuscript:reset', { id }),
     // NAS 「앱 수정본」에 고친 원고 쓰기 (저장하면 앱이 알아서 쓴다) — 상태 · 지금 쓰기 · 다 쓴 뒤 알림
     nasState: (id) => ipcRenderer.invoke('manuscript:nasState', { id }),
