@@ -117,7 +117,7 @@ async function refreshList({ cached = false } = {}) {
     // 번역이 100% 끝날 때까지 표지를 회색으로 잠가 둔다 (진행률은 보여 주지 않는다)
     const locked = busy || (p.total > 0 && p.translated < p.total);
     const kind = remote ? remote.kind : ((state.progress[p.id] || {}).kind || (p.run && p.run.kind));
-    const stage = p.stage === 'finished' ? '완성본' : remote ? runText(remote) : binding ? '판으로 엮는 중' : busy ? (kind === 'revise' ? '다듬는 중' : '번역 중') : locked ? '번역 멈춤' : (STAGES[stageIndex(p.stage)] || STAGES[0])[1];
+    const stage = p.stage === 'finished' ? (goneFromNas(p) ? 'NAS에 없음' : '완성본') : remote ? runText(remote) : binding ? '판으로 엮는 중' : busy ? (kind === 'revise' ? '다듬는 중' : '번역 중') : locked ? '번역 멈춤' : (STAGES[stageIndex(p.stage)] || STAGES[0])[1];
     const foot = `<span class="cv-foot">${esc(stage)}</span>`;
     const title = p.bookTitle || p.title;
     const seen = others(p.viewers);
@@ -133,7 +133,7 @@ async function refreshList({ cached = false } = {}) {
       ${seen.length ? `<span class="bk-who">${esc(namesOf(seen))} 님이 보는 중</span>` : ''}
     </li>`;
   }).join('') + (simpleMode()
-    ? `<li class="drop-tile"><p class="tile-note">리소스 개발에서 다 만든 책은<br>위 「NAS 모듈」에서 골라<br>「책장에 꽂기」를 누르세요</p></li>`
+    ? `<li class="drop-tile"><p class="tile-note">NAS 「앱용 HTML 책」에<br>올라온 책은<br>저절로 꽂혀요</p></li>`
     : `<li class="drop-tile"><button type="button" id="dropTile">Word·PDF나<br>모듈 폴더·zip을<br>여기에 놓으면<br>바로 번역해요</button></li>`);
   for (const id of [...picked]) if (!state.projects.some(p => p.id === id)) picked.delete(id);
   $('.pick-all').hidden = !state.projects.length;
@@ -149,8 +149,38 @@ function refreshModules({ force = false } = {}) {
   if (!state.auth.loggedIn || state.loggedOut) { mods.data = null; renderModules(); return Promise.resolve(); }
   if (mods.loading) return mods.loading;
   if (!force && mods.data && Date.now() - mods.at < 60000) { renderModules(); return Promise.resolve(); }
-  mods.loading = sb.modules.list().then((r) => { mods.data = r; mods.at = Date.now(); }).catch(() => {}).finally(() => { mods.loading = null; renderModules(); });
+  mods.loading = sb.modules.list().then((r) => { mods.data = r; mods.at = Date.now(); }).catch(() => {}).finally(() => { mods.loading = null; renderModules(); autoShelve(); });
   return mods.loading;
+}
+// ── 자동 꽂기: NAS 「앱용 HTML 책」에 올라온 책은 손으로 꽂지 않아도 팀 책장에 꽂힌다 ─────
+// (사용자 결정 2026-12-19) 1분마다 NAS 목록을 받을 때 책장에 없는 책을 꽂는다. 책 id 를 NAS 자리로 정해 여러 컴퓨터가 함께 꽂아도 한 권.
+// 전에 책장에서 뺀 책은 다시 꽂지 않는다. NAS 에서 없어진 책은 지우지 않고 「NAS에 없음」으로만 보인다 (고친 글은 서버에 그대로)
+const HTML_ROOT = '앱용 HTML 책';
+const inHtmlRoot = (ref) => String(ref || '').normalize('NFC').startsWith(`${HTML_ROOT}/`);
+const autoSkip = new Set(); // 이번에 켠 동안 다시 시도하지 않을 책 (뺀 책·꽂지 못한 책)
+let shelving = false;
+async function autoShelve() {
+  const d = mods.data;
+  if (shelving || !d || !d.configured || d.stale || d.error || state.loggedOut || state.offline) return;
+  const todo = (d.modules || []).flatMap(m => (m.books || []).map(ref => ({ ref, name: m.name })))
+    .filter(b => inHtmlRoot(b.ref) && !autoSkip.has(b.ref) && !bookFrom(b.ref));
+  if (!todo.length) return;
+  shelving = true;
+  let added = 0;
+  try {
+    for (const b of todo) {
+      const r = await sb.modules.makeHtmlBook(b.ref, b.name, true).catch(err => ({ ok: false, error: err.message }));
+      if (r.ok) added++; else autoSkip.add(b.ref);
+    }
+  } finally { shelving = false; }
+  if (added) { await refreshList(); toast(`NAS 에 새로 올라온 책 ${added}권을 책장에 꽂았어요.`, 5000); }
+}
+/** NAS 목록을 제대로 받았는데 그 안에 없는 「앱용 HTML 책」 책 */
+function goneFromNas(p) {
+  const d = mods.data;
+  if (!d || !d.configured || d.stale || d.error || p.stage !== 'finished' || !inHtmlRoot(p.fromPath)) return false;
+  const ref = p.fromPath.normalize('NFC');
+  return !(d.modules || []).some(m => (m.books || []).some(b => b.normalize('NFC') === ref));
 }
 // 모듈이 많으면 책장이 밀려나지 않도록 칸을 접어 둘 수 있다 (컴퓨터마다 기억)
 function setModsOpen(open) {

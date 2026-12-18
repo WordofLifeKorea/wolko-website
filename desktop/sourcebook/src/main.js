@@ -499,7 +499,9 @@ ipcMain.handle('modules:makeBook', async (_e, { path: p, module, moduleIsFile, f
 
 // ── HTML 책 (WOLKO 책 HTML 규약 v1): NAS 책 폴더의 html/book.json · 판 HTML 들을 그대로 꽂는다 ─────────────
 // 판은 book.json 의 editions, 글은 [data-id] 단위로 앱에서 고친다 (같은 id 는 모든 판에). PDF 가 함께 있으면 처음 PDF 로 보여 준다
-ipcMain.handle('modules:makeHtmlBook', async (_e, { folder, module }) => {
+// NAS 책 하나에는 책장 책 하나: id 를 책 자리에서 정해, 여러 컴퓨터가 함께 자동으로 꽂아도 한 권만 생긴다
+const htmlBookId = (ref) => `nas-${crypto.createHash('sha1').update(String(ref).normalize('NFC')).digest('hex').slice(0, 24)}`;
+ipcMain.handle('modules:makeHtmlBook', async (_e, { folder, module, auto }) => {
   needLogin();
   try {
     const ref = String(folder || '');
@@ -510,14 +512,20 @@ ipcMain.handle('modules:makeHtmlBook', async (_e, { folder, module }) => {
     const title = info.book.title || found.title || ref.split('/').pop();
     const now = new Date().toISOString();
     const project = {
-      id: shelf.newId(), title, titleKo: title, sourceName: ref.split('/').pop(), createdAt: now, stage: 'finished', sourceLang: 'ko',
+      id: htmlBookId(ref), title, titleKo: title, sourceName: ref.split('/').pop(), createdAt: now, stage: 'finished', sourceLang: 'ko',
       images: 0, sections: [], notes: [], files: [],
       booklet: { theme: await pickTheme(), title, subtitle: info.book.subtitle || '', series: info.book.series || '', originalCredit: '', team: '월코 미디어·소스 팀' },
       from: { module: String(module || ''), path: ref },
       finished: { ref, single: false, html: true, items: found.items, checkedAt: now },
-      log: [{ at: now, text: `HTML 책으로 꽂음 (NAS ${ref}/html) · ${info.outputs.map(o => o.label).join('·')}` }],
+      log: [{ at: now, text: `${auto ? 'NAS 에 올라와 자동으로 꽂음' : 'HTML 책으로 꽂음'} (NAS ${ref}/html) · ${info.outputs.map(o => o.label).join('·')}` }],
     };
-    return { ok: true, finished: true, project: await shelf.create(project) };
+    try { return { ok: true, finished: true, project: await shelf.create(project) }; } catch (e) {
+      // 전에 책장에서 뺀 책: 자동으로는 다시 꽂지 않고, 손으로 꽂을 때만 새 자리로 꽂는다
+      if (!(e.status === 409 && e.body && e.body.deleted)) throw e;
+      if (auto) return { ok: false, removed: true };
+      project.id = shelf.newId();
+      return { ok: true, finished: true, project: await shelf.create(project) };
+    }
   } catch (e) { return { ok: false, error: e.message }; }
 });
 

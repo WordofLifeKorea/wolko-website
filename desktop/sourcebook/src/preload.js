@@ -22,7 +22,7 @@ contextBridge.exposeInMainWorld('sourcebook', {
     list: () => ipcRenderer.invoke('modules:list'),
     download: (p) => ipcRenderer.invoke('modules:download', { path: p }),
     makeBook: (p, module, moduleIsFile, { finishedOnly = false } = {}) => ipcRenderer.invoke('modules:makeBook', { path: p, module, moduleIsFile: !!moduleIsFile, finishedOnly: !!finishedOnly }),
-    makeHtmlBook: (folder, module) => ipcRenderer.invoke('modules:makeHtmlBook', { folder, module }),
+    makeHtmlBook: (folder, module, auto = false) => ipcRenderer.invoke('modules:makeHtmlBook', { folder, module, auto }),
     openHtmlFolder: (dir) => ipcRenderer.invoke('books:openHtmlFolder', dir || null),
     // HTML 책 올리기 (홈페이지를 거쳐 NAS 로): 폴더 고르기 → 올리기. 올리는 동안 onUpload 로 몇 개째인지
     pickHtmlFolder: () => ipcRenderer.invoke('books:pickHtmlFolder'),
