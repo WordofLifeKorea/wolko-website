@@ -464,6 +464,10 @@ test('HTML 책 올리기: 홈페이지를 거쳐 책 폴더의 html/ 에만 쓰�
   assert.deepEqual(readdirSync(join(root, 'Mac', 'Book')), ['HTML']);
   assert.deepEqual(readdirSync(join(root, 'Mac', 'Book', 'HTML')), [`${nfd('교사용')}.html`]);
   assert.equal(readFileSync(join(root, 'Mac', 'Book', 'HTML', `${nfd('교사용')}.html`), 'utf8'), 'NEW');
+  // images 는 이름 그대로 (읽는 쪽과 같게): Images/ 가 있어도 images/ 에 쓴다
+  mkdirSync(join(root, 'Mac', 'Book', 'HTML', 'Images'));
+  await writeHtmlFile(root, 'Mac/Book', 'images/a.png', Buffer.from('png'));
+  assert.ok(await resolveSourceFile(root, 'Mac/Book', 'images/a.png', 'html'));
   // html/ 이나 images/ 가 링크면 쓰지 않는다
   mkdirSync(join(root, 'Links', 'A'), { recursive: true });
   symlinkSync(outside, join(root, 'Links', 'A', 'html'));

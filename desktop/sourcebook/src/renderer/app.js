@@ -392,6 +392,7 @@ const fvPdfItems = () => ((fv.project && fv.project.finished && fv.project.finis
 async function closeFinished() {
   await fvFlush();
   fv.seq++;
+  dropFvConflict(); // 고르지 않은 채 닫으면 내 글을 알림으로 남긴다
   fv.known.clear(); fv.conflict = null; $('#fvPeople').hidden = true;
   fv.id = null; fv.project = null; fv.ms = null; fv.sel = null; fv.plain = ''; fv.plainTag = ''; fv.palette = null; fv.sample = null; fv.pdfPal = null;
   if ($('#designDlg').open && dz.finished) $('#designDlg').close();
@@ -557,7 +558,7 @@ function renderFvUnit() {
   $('#fvHint').hidden = !!u;
   $('#fvAll').hidden = true;
   $('#fvHint').textContent = '미리보기에서 고칠 글을 누르세요. 원고에서 그 글이 여기 열려요.';
-  if (!u) { dropFvConflict(); return; }
+  if (!u) return; // 고를 수 없는 곳을 눌렀을 뿐이면 고르던 충돌은 그대로 둔다 (다른 글을 고르거나 책을 닫을 때 정리)
   $('#fvAt').textContent = `${l ? `${l.no}과 「${l.title}」 쪽 · ` : ''}${u.f === 'html' ? `글 ${u.line}` : `원고 ${u.f} ${u.line}째 줄`}`;
   $('#fvField').innerHTML = `<div class="ms-field" data-unit="${esc(`${u.f}:${u.s}`)}"><span class="ms-label">글</span>`
     + `<textarea rows="3" data-unit="${esc(`${u.f}:${u.s}`)}">${esc(u.t)}</textarea>`

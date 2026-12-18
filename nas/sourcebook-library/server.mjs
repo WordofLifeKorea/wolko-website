@@ -326,7 +326,10 @@ export async function writeHtmlFile(root, folder, file, bytes) {
   if (bytes.length > UPLOAD.maxBytes) return { status: 413, error: 'file too large' };
   let abs = root;
   for (const p of parts) { abs = await childOrMake(root, abs, p); if (!abs) return { status: 409, error: 'path blocked' }; }
-  for (const p of [HTMLDIR.dir, ...name.split('/').slice(0, -1)]) { abs = await childOrMake(root, abs, p, { anyCase: true }); if (!abs) return { status: 409, error: 'path blocked' }; }
+  // html 폴더는 읽을 때처럼 대소문자를 가리지 않고(HTML/), images·fonts 는 읽을 때처럼 이름 그대로
+  abs = await childOrMake(root, abs, HTMLDIR.dir, { anyCase: true });
+  if (!abs) return { status: 409, error: 'path blocked' };
+  for (const p of name.split('/').slice(0, -1)) { abs = await childOrMake(root, abs, p); if (!abs) return { status: 409, error: 'path blocked' }; }
   const last = name.split('/').pop();
   // 맥에서 올린 파일은 이름이 풀어 쓴 꼴(NFD)일 수 있다 — 같은 이름이 있으면 그 실제 이름에 새 판을 쓴다 (나란히 두 개가 생기지 않게)
   let entries = [];
