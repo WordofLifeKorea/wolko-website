@@ -245,3 +245,31 @@ test('두 판 책자 기본 테마: 상자 바탕이 크림 쪽 위에서도 보
   const d = D.normalizeDesign(spec());
   assert.equal(palette('lesson', 'wave', d).c3, D.designVars(d)['--c3']);
 });
+
+test('표지 그림: 설명·그린 때는 걸러 남기고, 그림 주소는 받아 둔 파일·JPEG 만 표지에 깐다', () => {
+  const d = D.normalizeDesign({ name: '새벽', art: '  A quiet <b>dawn</b> field\n with one tree  ', artAt: '2026-12-19T01:02:03.456Z' });
+  assert.equal(d.art, 'A quiet  b dawn /b  field with one tree'.replace(/\s+/g, ' '));
+  assert.equal(d.artAt, '2026-12-19T01:02:03.456Z');
+  assert.equal(D.normalizeDesign({ art: 'x'.repeat(900) }).art.length, 700);
+  assert.equal(D.normalizeDesign({ artAt: 'yesterday' }).artAt, undefined);
+  assert.equal(D.normalizeDesign({}).art, undefined);
+  const ok = 'file:///Users/me/Library/Application%20Support/WOLKO/design-art/dabc-1.jpg';
+  assert.match(D.coverArt(12, ok), /^<img class="ds-photo" src="file:\/\/\/Users\/me\/Library\/Application%20Support\/WOLKO\/design-art\/dabc-1\.jpg" alt=""><i class="ds-scrim"/);
+  assert.match(D.coverArt(12, 'data:image/jpeg;base64,AAAA'), /class="ds-photo"/);
+  for (const bad of ['javascript:alert(1)', 'file:///a" onerror="x', 'https://evil.example/a.jpg', 'data:image/svg+xml;base64,AAAA', 'file:///a b.jpg', null]) {
+    assert.doesNotMatch(D.coverArt(12, bad), /ds-photo/, String(bad));
+  }
+});
+
+test('표지 그림 주소를 받으면 A5 책자와 두 판 책 표지에 깐다 (디자인이 없으면 넣지 않는다)', () => {
+  const photo = 'file:///tmp/design-art/dabc-123.jpg';
+  const p = sample();
+  assert.doesNotMatch(buildBookletHtml(p, { coverPhoto: photo }), /ds-photo/);
+  p.booklet = { ...p.booklet, theme: 'd-dabc-123', design: spec() };
+  assert.match(buildBookletHtml(p, { coverPhoto: photo }), /<section class="cover">\n<img class="ds-photo" src="file:\/\/\/tmp\/design-art\/dabc-123\.jpg" alt="">/);
+  assert.doesNotMatch(buildBookletHtml(p), /ds-photo/);
+  const q = built({ theme: 'd-dabc-123', design: spec() });
+  for (const [kind, book] of [['training', 'leader'], ['lesson', 'student']]) {
+    assert.match(buildEditionHtml(q, kind, book, { onlyBuilt: true, coverPhoto: photo }), /<section class="cover [^"]*"><img class="ds-photo" src="file:\/\/\/tmp/, `${kind}/${book}`);
+  }
+});

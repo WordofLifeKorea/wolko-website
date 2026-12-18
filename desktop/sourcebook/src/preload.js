@@ -73,6 +73,7 @@ contextBridge.exposeInMainWorld('sourcebook', {
     make: (id, hint) => ipcRenderer.invoke('designs:make', { id, hint }),
     remove: (designId) => ipcRenderer.invoke('designs:remove', designId),
     sample: (id, design) => ipcRenderer.invoke('designs:sample', { id, design }),
+    art: (designId, opts = {}) => ipcRenderer.invoke('designs:art', { designId, make: !!opts.make, again: !!opts.again }),
   },
   // 오른쪽 「Claude 대화」: 보내기(답은 onEvent 로 조금씩) · 멈추기 · 고친 안을 번역 문단에 넣기/되돌리기
   chat: {

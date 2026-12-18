@@ -33,6 +33,9 @@ export const DEFAULT = {
   heading: 'band', box: 'fill', corner: 'round',
 };
 export const ID_RE = /^[a-z0-9-]{1,40}$/;
+/** 표지 그림 설명 최대 글자 수, 그림 그린 때 꼴 */
+export const ART_MAX = 700;
+const ISO_RE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 /** 예전(앱 0.2.18 까지) 표지 짜임 → 새 짜임과 바탕. 예전 무늬(motif)는 버린다 (2026-12-18 「표지가 2000년대 초반 디자인 같다」) */
 const OLD_LAYOUT = { solid: ['poster', 'color'], light: ['quiet', 'paper'], split: ['block', 'color'], frame: ['quiet', 'paper'], band: ['block', 'paper'] };
 const HEX_RE = /^#[0-9a-f]{6}$/;
@@ -97,6 +100,10 @@ export function normalizeDesign(input) {
     box: input.box === 'outline' ? 'rule' : pick(input.box, CHOICES.box, DEFAULT.box),
     corner: pick(input.corner, CHOICES.corner, DEFAULT.corner),
   };
+  // 표지 그림 (Gemini 가 그린다 — sourcebookArt.js). art = Claude 가 쓴 그림 설명(영어), artAt = 그림을 다 그린 때
+  const art = text(input.art, ART_MAX);
+  if (art) out.art = art;
+  if (typeof input.artAt === 'string' && ISO_RE.test(input.artAt)) out.artAt = input.artAt;
   if (typeof input.id === 'string' && ID_RE.test(input.id)) out.id = input.id;
   return out;
 }
@@ -118,7 +125,7 @@ const enumField = (list, description) => ({ type: 'string', enum: list, descript
 export const DESIGN_SCHEMA_ONE = {
   type: 'object',
   additionalProperties: false,
-  required: ['name', 'mood', 'colors', 'cover', 'type', 'heading', 'box', 'corner'],
+  required: ['name', 'mood', 'colors', 'cover', 'type', 'heading', 'box', 'corner', 'art'],
   properties: {
     name: { type: 'string', description: '디자인 이름. 한국어 2~8자 (예: 늦가을 편지, 새벽 들판)' },
     mood: { type: 'string', description: '이 디자인이 어떤 느낌이고 왜 이 책에 맞는지 한국어 한 문장 (40자 안팎)' },
@@ -147,6 +154,7 @@ export const DESIGN_SCHEMA_ONE = {
     heading: enumField(CHOICES.heading, '세션·과·장 머리: band=주색 띠 상자에 흰 글자, rule=위에 굵은 주색 선, number=크고 가는 번호와 밑줄, tab=주색 작은 이름표 번호와 강조색 밑줄'),
     box: enumField(CHOICES.box, '성경 인용·암송·활동 상자 (카드처럼 보이는 테두리 상자는 없음): fill=크림에 주색을 아주 조금 섞은 옅은 면, rule=위아래 주색 선만'),
     corner: enumField(CHOICES.corner, '작은 것(이름표 번호·정답 칠·작은 카드)의 모서리: round=살짝 둥글게, square=각지게. 상자·장 머리 띠는 늘 각지게'),
+    art: { type: 'string', description: '표지 그림 설명 (영어, 60~110 단어). 그림 생성 모델이 이 설명으로 글자 없는 표지 그림을 그리고, 프로그램이 그 위에 제목을 얹는다. 무엇을(책 주제에서 나온 하나의 분명한 장면이나 상징), 어떤 화풍으로(예: contemporary editorial illustration, risograph print, gouache, paper cut-out, soft architectural photography 중 이 디자인에 맞는 하나), 어떤 빛·질감으로 그릴지 구체적으로. 주색·강조색과 어울리는 절제된 색. 사람 얼굴 클로즈업·종교 상투 이미지(빛나는 십자가, 성경책 위 빛줄기)·만화풍·글자·로고는 빼세요. 제목 자리는 프로그램이 비워 두라고 따로 알리니 구도는 쓰지 않아도 됨' },
   },
 };
 /** 시안은 꼭 셋 (배열 길이 제한 대신 a·b·c 세 칸) */
@@ -160,14 +168,14 @@ export const DESIGN_SCHEMA = {
 export const DESIGN_STYLE = `${NEW_BOOK_BRIEF}
 
 [이번 일: 디자인 시안]
-위 작업 지시문을 따르는 책의 디자인 시안을 만듭니다. 이번 일은 그중 색과 모양 고르기만 맡습니다. 그림 만들기·보고는 사람이 따로 하니 신경 쓰지 마세요.
+위 작업 지시문을 따르는 책의 디자인 시안을 만듭니다. 이번 일은 색·모양 고르기와 표지 그림 설명(art) 쓰기입니다. 그림은 그 설명으로 그림 생성 모델이 그리고, 보고는 사람이 따로 하니 신경 쓰지 마세요.
 
 책자는 두 판으로 나옵니다.
 - 코어 트레이닝판: 교회학교 교사 훈련용. 강사용 지침서 + 참가자 노트 (4×6배판).
 - 교회 공과판: 교사가 아이들과 쓰는 공과. 교사용 + 학생용(쓰는 칸) + 친구 초대 카드 (4×6배판).
 같은 책을 A5 읽기용 책자로도 찍습니다. 지침서·교사용은 색 표지, 노트·학생용은 같은 디자인의 밝은 변형으로 찍힙니다.
 
-디자인은 정해진 낱말과 색 세 가지(주색·강조색·본문 글자색)로만 정합니다. 프로그램이 이 값으로 표지 짜임·장 머리·상자·제목 글꼴을 그립니다.
+디자인은 정해진 낱말과 색 세 가지(주색·강조색·본문 글자색), 표지 그림 설명으로 정합니다. 프로그램이 이 값으로 표지 짜임·장 머리·상자·제목 글꼴을 그리고, 그림을 표지 바탕에 깝니다.
 이미 정해져 있어 고르지 않는 것: 쪽 바탕은 크림 #F8F4EC, 본문 글꼴은 Pretendard, 판형과 재단 여백, 상자는 카드처럼 보이는 테두리 없이 옅은 면이나 위아래 선.
 월코가 기준으로 삼는 책자: 미싱피스(Missing Piece) 소책자, 리소스 팀의 12과 공과책(파랑·노랑, 굵은 고딕, 색 띠 과 머리), 교사교육자료(청록·노랑·크림). 현대적이고 정갈하며 읽기 쉬운 책이 기준입니다. 그 품질을 지키되 책마다 개성이 달라야 합니다.
 
@@ -181,6 +189,7 @@ export const DESIGN_STYLE = `${NEW_BOOK_BRIEF}
 - 원하는 느낌이 주어지면 셋 모두 그 느낌 안에서 서로 다르게 만드세요.
 - 색은 인쇄용이고 크림 바탕 위에 찍힙니다. 형광·네온·채도가 너무 높은 색은 피하세요. 주색은 흰 글자가 읽히게 짙게, 본문 글자색은 검정에 가깝게.
 - 강조색은 주색 위에서도 크림 바탕 위에서도 눈에 띄되 주색과 어울려야 합니다.
+- 표지에는 그림이 크게 들어갑니다(art 설명으로 그림 생성 모델이 그림). 시중 출판사의 좋은 교재·에세이 표지처럼 한 장면이나 상징 하나가 분명하고, 색이 주색·강조색과 어울리고, 여백이 있는 그림을 설명하세요. 시안 셋의 그림은 화풍과 소재가 서로 달라야 합니다. 청소년·어린이 책이어도 유치한 만화풍은 피하고, 따뜻하고 세련된 일러스트로.
 - 시리즈 이름은 정해지지 않았으니 디자인 이름에도 넣지 마세요. 이름은 한국어로 짧고 시적으로, 설명은 한 문장으로.
 JSON 으로만 답하세요.`;
 
@@ -280,5 +289,23 @@ export async function removeDesign(env, s, id, now = Date.now()) {
   return withTables(env, async () => {
     const r = await env.DB.prepare('UPDATE sourcebook_designs SET deletedAt = ?2, deletedBy = ?3 WHERE id = ?1 AND deletedAt IS NULL').bind(id, new Date(now).toISOString(), s.email).run();
     return { removed: !!r.meta?.changes };
+  });
+}
+
+/** 지우지 않은 디자인 하나 (그림 그리기용). 없으면 null */
+export async function getDesign(env, id) {
+  return withTables(env, async () => {
+    const r = await env.DB.prepare('SELECT * FROM sourcebook_designs WHERE id = ?1 AND deletedAt IS NULL').bind(id).first();
+    return r ? rowOut(r) : null;
+  });
+}
+/** 표지 그림을 다 그렸다고 디자인에 적는다 (목록·책 사본이 그림이 있는지 안다) */
+export async function markArt(env, id, at) {
+  return withTables(env, async () => {
+    const r = await env.DB.prepare('SELECT spec FROM sourcebook_designs WHERE id = ?1').bind(id).first();
+    const spec = r && parse(r.spec);
+    if (!spec) return;
+    spec.artAt = at;
+    await env.DB.prepare('UPDATE sourcebook_designs SET spec = ?2 WHERE id = ?1').bind(id, JSON.stringify(spec)).run();
   });
 }

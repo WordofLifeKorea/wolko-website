@@ -394,6 +394,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .cover.ds-cover-numeral .ds-num { display: block; font-weight: 100; font-size: 58cqw; line-height: .8; letter-spacing: -.07em; color: var(--hl); }
 .cover.ds-cover-numeral.ds-title-sans .ds-num { font-weight: 800; }
 .cover.ds-cover-numeral .cv-title { margin: auto 0 6%; font-size: 12.5cqw; }
+/* 표지 그림이 있으면 (lib/designs.js coverArt 의 .ds-photo) 표지 전체에 깔고 제목 쪽을 바탕색으로 덮는다 — design-covers.css 와 같은 모양 */
+.cover.ds > .ds-photo { position: absolute; z-index: 0; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+.cover.ds > .ds-scrim { position: absolute; z-index: 0; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 82%, transparent) 0, transparent 20%), linear-gradient(to top, var(--bg) 0, color-mix(in srgb, var(--bg) 90%, transparent) 24%, transparent 54%); }
+.cover.ds-cover-poster.ds-align-top > .ds-scrim, .cover.ds-cover-quiet.ds-align-top > .ds-scrim {
+  background: linear-gradient(to bottom, var(--bg) 0, color-mix(in srgb, var(--bg) 90%, transparent) 30%, transparent 58%), linear-gradient(to top, color-mix(in srgb, var(--bg) 82%, transparent) 0, transparent 16%); }
+.cover.ds-cover-block > .ds-scrim { background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 82%, transparent) 0, transparent 20%); }
+.cover.ds-cover-numeral:has(> .ds-photo) .ds-art { display: none; }
 .cover.mini { cursor: default; margin: 0; padding: 12px 11px; }
 .cover.mini:hover { transform: none; box-shadow: none; }
 .cover.mini .cv-title { -webkit-line-clamp: 3; }
@@ -507,3 +515,7 @@ body:not(.simple) .simple-only { display: none !important; }
 .fv-review-box p { margin: 4px 0 6px; }
 #fvReviews li .t { color: #b45309; }
 .fv-review-note pre { white-space: pre-wrap; word-break: break-word; font: 12px/1.5 inherit; max-height: 40vh; overflow: auto; background: rgba(217,119,6,.06); padding: 8px; border-radius: 6px; margin: 6px 0 0; }
+/* 시안 카드의 표지 그림 상태 (그리는 중 · 못 그림 · 다시 그리기) */
+.ds-artline { color: var(--muted); }
+.ds-artline.err { color: var(--accent); }
+.ds-card-text .ds-redraw { align-self: flex-start; margin-top: 4px; }

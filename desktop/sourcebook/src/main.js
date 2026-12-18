@@ -4,7 +4,7 @@
  * 파일 읽기, 서버 통신(로그인 토큰은 운영체제 보안 저장소로 암호화), 공유 책장(책 글은 홈페이지 서버, 원본·PDF 는 NAS),
  * 번역 진행, 책자 PDF, 자동 업데이트.
  */
-const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, Menu, net, utilityProcess } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, safeStorage, shell, Menu, net, utilityProcess, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -70,6 +70,21 @@ let tokenCache = null;
 const getToken = () => tokenCache || '';
 
 const api = createApi({ getServer: () => readSettings().server, getToken });
+// 디자인 표지 그림 (서버가 Gemini 로 그린 것을 받아 둔다 — lib/designart.js). 인쇄용은 긴 변 2400px JPEG, 목록용 작은 그림 따로
+const { createDesignArt } = require('./lib/designart');
+const designArt = createDesignArt({
+  dir: () => path.join(userDir(), 'design-art'),
+  fetchArt: (id, o) => api.designArt(id, o),
+  convert: async (buf) => {
+    const img = nativeImage.createFromBuffer(Buffer.from(buf));
+    if (img.isEmpty()) throw new Error('받은 표지 그림을 열지 못했어요.');
+    const { width, height } = img.getSize();
+    const fit = (max) => (Math.max(width, height) > max ? img.resize(width >= height ? { width: max, quality: 'best' } : { height: max, quality: 'best' }) : img);
+    return { full: fit(2400).toJPEG(88), thumb: fit(480).toJPEG(80) };
+  },
+});
+/** 책 디자인의 표지 그림 주소 (없으면 '') */
+const coverPhotoOf = (project) => designArt.coverPhoto(D.bookDesign((project && project.booklet) || {}));
 const send = (ch, data) => { if (win && !win.isDestroyed()) win.webContents.send(ch, data); };
 
 function createWindow() {
@@ -1920,7 +1935,8 @@ const EDITION_CSS = () => `${fs.readFileSync(path.join(__dirname, 'renderer', 'e
 const fontLinks = () => [...FONT_FILES.map(f => pathToFileURL(require.resolve(`@fontsource/${f}`)).href), pathToFileURL(path.join(__dirname, 'renderer', 'fonts', 'pretendard', 'pretendard.css')).href];
 ipcMain.handle('edition:preview', async (_e, { id, kind, book }) => {
   needLogin();
-  return buildEditionHtml(await shelf.current(id), kind, book, { fontCss: fontLinks(), css: EDITION_CSS(), editable: true });
+  const project = await shelf.current(id);
+  return buildEditionHtml(project, kind, book, { fontCss: fontLinks(), css: EDITION_CSS(), editable: true, coverPhoto: await coverPhotoOf(project) });
 });
 // 한 판의 책을 모두(트레이닝판 2권, 공과판 2권 + 초대 카드) 한 폴더에 PDF 로 저장하고 NAS 에도 올린다
 ipcMain.handle('edition:pdf', async (_e, { id, kind }) => {
@@ -1933,10 +1949,11 @@ ipcMain.handle('edition:pdf', async (_e, { id, kind }) => {
   if (!ed || !E.progress(ed).built) return { ok: false, error: '아직 엮은 내용이 없어요.' };
   const base = String((project.booklet && project.booklet.title) || ed.title || project.titleKo || project.title).replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 100) || 'booklet';
   const files = [];
+  const coverPhoto = await coverPhotoOf(project);
   for (const [book] of E.BOOKS[kind]) {
     let file = path.join(r.filePaths[0], `${base} - ${bookFileLabel(kind, book)}.pdf`);
     for (let i = 2; fs.existsSync(file); i++) file = path.join(r.filePaths[0], `${base} - ${bookFileLabel(kind, book)} (${i}).pdf`);
-    fs.writeFileSync(file, await htmlToPdf(buildEditionHtml(project, kind, book, { fontCss: fontLinks(), css: EDITION_CSS(), onlyBuilt: true }), `${project.id}-${book}`));
+    fs.writeFileSync(file, await htmlToPdf(buildEditionHtml(project, kind, book, { fontCss: fontLinks(), css: EDITION_CSS(), onlyBuilt: true, coverPhoto }), `${project.id}-${book}`));
     files.push(file);
   }
   await shelf.update(id, (p) => { p.log.push({ at: new Date().toISOString(), text: `${E.LABEL[kind]} PDF ${files.length}개 만듦` }); });
@@ -1947,12 +1964,12 @@ ipcMain.handle('edition:pdf', async (_e, { id, kind }) => {
 
 // ── 책자 PDF ────────────────────────────────────────────────
 const FONT_FILES = ['noto-serif-kr/400.css', 'noto-serif-kr/700.css', 'noto-sans-kr/200.css', 'noto-sans-kr/300.css', 'noto-sans-kr/400.css', 'noto-sans-kr/500.css', 'noto-sans-kr/700.css'];
-function bookletHtml(project, { coverCount = null } = {}) {
+async function bookletHtml(project, { coverCount = null } = {}) {
   const css = `${fs.readFileSync(path.join(__dirname, 'renderer', 'booklet.css'), 'utf8')}\n${DESIGN_CSS()}`;
-  return buildBookletHtml(project, { fontCss: fontLinks(), css, coverCount });
+  return buildBookletHtml(project, { fontCss: fontLinks(), css, coverCount, coverPhoto: await coverPhotoOf(project) });
 }
 
-const renderPdf = (project) => htmlToPdf(bookletHtml(project), project.id);
+const renderPdf = async (project) => htmlToPdf(await bookletHtml(project), project.id);
 async function htmlToPdf(html, tag) {
   const tmp = path.join(app.getPath('temp'), `wolko-sourcebook-${tag}.html`);
   fs.writeFileSync(tmp, html);
@@ -2144,6 +2161,14 @@ ipcMain.handle('designs:make', async (_e, { id, hint }) => {
         await wait(3000);
       }
     }
+  } catch (e) { return { ok: false, error: e.message, status: e.status }; }
+});
+/** 표지 그림 받기 — make 면 서버에 없을 때 Gemini 로 그리게 한다(1분 안팎), again 이면 다시 그린다 → { ok, url, thumb } */
+ipcMain.handle('designs:art', async (_e, { designId, make, again }) => {
+  needLogin();
+  try {
+    const r = await designArt.get(String(designId || ''), { make: !!make, again: !!again });
+    return r ? { ok: true, url: r.url, thumb: r.thumb } : { ok: false, none: true };
   } catch (e) { return { ok: false, error: e.message, status: e.status }; }
 });
 ipcMain.handle('designs:remove', async (_e, designId) => {

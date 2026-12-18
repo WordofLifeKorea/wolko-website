@@ -66,7 +66,7 @@ function unitCount(project) {
   return groups ? groups.filter(g => !g.loose).length : chapters.length; // 과에 들지 않은 머리말·부록 장은 세지 않는다
 }
 
-function buildBookletHtml(project, { fontCss = [], css = '', coverCount = null } = {}) {
+function buildBookletHtml(project, { fontCss = [], css = '', coverCount = null, coverPhoto = '' } = {}) {
   const meta = Object.assign({ subtitle: '', series: '', originalCredit: 'Word of Life Fellowship', team: '월코 미디어·소스 팀', edition: '' }, project.booklet || {});
   const title = meta.title || project.titleKo || project.title;
   // 「디자인 만들기」로 고른 디자인이 있으면 그 색·모양, 없으면 기본 테마 넷 중 하나
@@ -116,7 +116,7 @@ ${fontCss.map(h => `<link rel="stylesheet" href="${esc(h)}">`).join('\n')}
 <style>${css}${design ? `\n${D.designRootCss(design)}` : ''}</style></head>
 <body class="${bodyClass}">
 <section class="cover${design ? D.titleFit(title) : ''}">
-${design ? D.coverArt(coverCount == null ? (groups ? units.filter(u => !u.loose).length : units.length) : coverCount) : ''}
+${design ? D.coverArt(coverCount == null ? (groups ? units.filter(u => !u.loose).length : units.length) : coverCount, coverPhoto) : ''}
   <div class="cover-top">${meta.series ? `<span class="series">${esc(meta.series)}</span>` : ''}</div>
   <div class="cover-main">
     <h1>${inline(title)}</h1>
