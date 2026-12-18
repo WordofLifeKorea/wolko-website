@@ -289,9 +289,15 @@ ipcMain.handle('project:load', (_e, id) => { needLogin(); return shelf.load(id);
 // 다른 분이 고쳤는지 확인 (편집 화면이 몇 초마다 부른다)
 ipcMain.handle('project:poll', (_e, { id, rev }) => { needLogin(); return shelf.poll(id, rev); });
 // 지금 보고 있는 책을 알린다 (책장 표지와 편집 화면에 "함께 보는 중"으로 보인다)
-let openBook = null;
-function sendPresence() { if (shelf && getToken()) shelf.presence(openBook).catch(() => {}); }
-ipcMain.handle('project:presence', (_e, id) => { openBook = id || null; sendPresence(); return true; });
+// editing = 오른쪽 칸에 열어 둔 글(글 토막 열쇠 '파일:자리') — 다른 분 화면에 「○○ 님이 고치는 중」으로 보인다
+let openBook = null, openEditing = null;
+function sendPresence() { if (shelf && getToken()) shelf.presence(openBook, openEditing).catch(() => {}); }
+ipcMain.handle('project:presence', (_e, id, editing) => {
+  openBook = id || null;
+  openEditing = openBook && typeof editing === 'string' ? editing.slice(0, 200) : null;
+  sendPresence();
+  return true;
+});
 setInterval(sendPresence, 30 * 1000);
 // 끊긴 동안 고친 것이 있으면 15초마다 보내 본다 (연결되면 저절로 올라간다)
 let flushing = false;
@@ -512,13 +518,57 @@ ipcMain.handle('modules:makeHtmlBook', async (_e, { folder, module }) => {
   } catch (e) { return { ok: false, error: e.message }; }
 });
 
-// HTML 책을 이 컴퓨터의 폴더에서 바로 연다 (NAS 서비스가 아직 html/ 을 읽지 못할 때 · /Volumes/wolko/… 처럼 붙은 NAS 폴더도).
-// 책 폴더(안에 html/book.json) 또는 html 폴더를 고른다. 이 컴퓨터에만 있는 책이라 NAS 「앱 수정본」에는 쓰지 않는다
-ipcMain.handle('books:openHtmlFolder', async () => {
+// ── HTML 책 올리기: 이 컴퓨터의 HTML 책 폴더를 홈페이지를 거쳐 NAS 책 폴더의 html/ 에 올린다 ─────────────
+// (사용자 결정 2026-12-18: 작업물을 NAS 에 직접 붙여 올리지 않고 홈페이지를 거쳐. 올린 뒤에는 팀 모두가 같은 NAS 책을 본다)
+const { htmlUploadFiles, cleanDest, suggestDest, UPLOAD_MAX } = require('./lib/htmlupload');
+ipcMain.handle('books:pickHtmlFolder', async () => {
   needLogin();
-  const r = await dialog.showOpenDialog(win, { title: 'HTML 책 폴더 고르기 (book.json 이 든 html 폴더 또는 그 위 책 폴더)', properties: ['openDirectory'] });
+  const r = await dialog.showOpenDialog(win, { title: '올릴 HTML 책 폴더 고르기 (book.json 이 든 html 폴더 또는 그 위 책 폴더)', properties: ['openDirectory'] });
   if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
   let dir = r.filePaths[0];
+  if (!fs.existsSync(path.join(dir, 'book.json')) && fs.existsSync(path.join(dir, 'html', 'book.json'))) dir = path.join(dir, 'html');
+  if (!fs.existsSync(path.join(dir, 'book.json'))) return { ok: false, error: '이 폴더에 book.json 이 없어요. 책 폴더나 그 안의 html 폴더를 골라 주세요.' };
+  try {
+    const book = H.parseBook(fs.readFileSync(path.join(dir, 'book.json'), 'utf8'));
+    const missing = book.editions.filter(e => !fs.existsSync(path.join(dir, e.file))).map(e => e.file);
+    if (missing.length) return { ok: false, error: `book.json 에 적힌 판 파일이 폴더에 없어요: ${missing.join(', ')}` };
+    const files = htmlUploadFiles(dir);
+    const big = files.find(f => f.size > UPLOAD_MAX);
+    if (big) return { ok: false, error: `${big.name} 이(가) 너무 커요 (25MB 까지).` };
+    const bookDir = path.basename(dir).toLowerCase() === 'html' ? path.dirname(dir) : dir;
+    return { ok: true, dir, title: book.title || path.basename(bookDir), editions: book.editions.map(e => e.label), count: files.length, bytes: files.reduce((n, f) => n + f.size, 0), suggest: suggestDest(bookDir, book) };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('books:uploadHtml', async (_e, { dir, dest }) => {
+  needLogin();
+  const ref = cleanDest(dest);
+  if (!ref) return { ok: false, error: 'NAS 에 올릴 자리가 올바르지 않아요. 「모듈 폴더/책 폴더」처럼 적어 주세요.' };
+  if (typeof dir !== 'string' || !fs.existsSync(path.join(dir, 'book.json'))) return { ok: false, error: '고른 폴더를 다시 찾지 못했어요. 다시 골라 주세요.' };
+  let files;
+  try { H.parseBook(fs.readFileSync(path.join(dir, 'book.json'), 'utf8')); files = htmlUploadFiles(dir); } catch (e) { return { ok: false, error: e.message }; }
+  let done = 0;
+  for (const f of files) {
+    send('books:uploadProgress', { done, total: files.length, name: f.name });
+    try { await api.uploadBookFile(ref, f.name, fs.readFileSync(f.abs)); }
+    catch (e) { return { ok: false, error: `${f.name} 을(를) 올리지 못했어요: ${e.message}`, oldNas: e.status === 501, done }; }
+    done++;
+  }
+  send('books:uploadProgress', { done, total: files.length, name: '' });
+  msCache.delete(HTML_PREFIX + ref); // 같은 책을 새 판으로 올렸으면 다음에 열 때 새로 받는다
+  return { ok: true, ref, module: ref.split('/')[0], count: files.length };
+});
+
+// HTML 책을 이 컴퓨터의 폴더에서 바로 연다 (NAS 서비스가 아직 html/ 을 읽지 못할 때 · /Volumes/wolko/… 처럼 붙은 NAS 폴더도).
+// 책 폴더(안에 html/book.json) 또는 html 폴더를 고른다. 이 컴퓨터에만 있는 책이라 NAS 「앱 수정본」에는 쓰지 않는다
+// (NAS 프로그램이 예전 판이라 올리기가 안 될 때만 쓰는 임시 길 — 「HTML 책 올리기」 창에서 고른 폴더를 그대로 받는다)
+ipcMain.handle('books:openHtmlFolder', async (_e, picked) => {
+  needLogin();
+  let dir = typeof picked === 'string' && picked ? picked : null;
+  if (!dir) {
+    const r = await dialog.showOpenDialog(win, { title: 'HTML 책 폴더 고르기 (book.json 이 든 html 폴더 또는 그 위 책 폴더)', properties: ['openDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return { ok: false, canceled: true };
+    dir = r.filePaths[0];
+  }
   if (!fs.existsSync(path.join(dir, 'book.json')) && fs.existsSync(path.join(dir, 'html', 'book.json'))) dir = path.join(dir, 'html');
   if (!fs.existsSync(path.join(dir, 'book.json'))) return { ok: false, error: '이 폴더에 book.json 이 없어요. 책 폴더나 그 안의 html 폴더를 골라 주세요.' };
   try {
@@ -973,6 +1023,23 @@ ipcMain.handle('manuscript:open', async (_e, { id }) => {
     };
   } catch (e) { return { ok: false, error: e.message }; }
 });
+/**
+ * 같은 글을 두 사람이 함께 고쳤는지: 화면이 마지막으로 안 글(seen)과 서버의 지금 글이 다르고, 내가 쓰려는 글과도 다르면
+ * 그사이 다른 분이 이 글을 고친 것이다 — 덮어쓰지 않고 { theirs } 를 돌려준다 (사람이 고르게)
+ */
+const flat = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+function unitConflict(p, info, u, seen, t) {
+  if (typeof seen !== 'string') return null;
+  const cur = textUnits(p, info).find(x => x.f === u.f && x.s === u.s);
+  const ct = cur ? cur.t : u.t;
+  if (flat(ct) === flat(seen) || flat(ct) === flat(t)) return null;
+  return { theirs: ct };
+}
+async function conflictReply(id, conflict) {
+  let by = null;
+  try { const cur = await shelf.current(id); by = cur && cur._meta ? cur._meta.updatedBy : null; } catch { /* 모름 */ }
+  return { ok: false, conflict: true, theirs: conflict.theirs, by: by ? by.name : '', error: `${by && by.name ? `${by.name} 님이` : '다른 분이'} 방금 이 글을 고쳤어요.` };
+}
 /** 'text' 꼴: 글 토막 하나를 고친다 (틀이 이름표로 쓰는 글이라 짜지 못하게 되면 받지 않는다) */
 async function saveUnit(id, folder, info, unit, value) {
   if (info.html) return saveHtmlUnit(id, folder, info, unit, value);
@@ -1007,13 +1074,17 @@ async function saveUnit(id, folder, info, unit, value) {
   try { await pybuild.buildAll(info.srcDir, { edits }); } catch (e) {
     return { ok: false, error: `이 글을 바꾸면 원고 틀이 짜지 못해요. 틀이 이름표로 쓰는 글(성경 책 이름 같은 것)일 수 있어요. (${e.message.replace(/^원고 틀을 돌리지 못했어요: /, '')})` };
   }
+  let conflict = null;
   const saved = await shelf.update(id, (p) => {
+    conflict = unitConflict(p, info, u, unit.seen, t);
+    if (conflict) return false;
     const now = new Date().toISOString();
     const list = merge(p.manuscript && p.manuscript.edits);
     const first = !msEdited(p);
     p.manuscript = { folder, kind: 'text', edits: list, editedAt: now };
     if (first && list.length) p.log.push({ at: now, text: `원고를 앱에서 고치기 시작함 (NAS ${folder}/source)` });
   });
+  if (conflict) return conflictReply(id, conflict);
   queueNasEdited(id);
   return { ok: true, text: t, count: targets.length, missed: saved ? textMissed(saved, info) : 0 };
 }
@@ -1034,7 +1105,10 @@ async function saveHtmlUnit(id, folder, info, unit, value) {
   const targets = want != null ? info.units.filter((x, i) => x === u || now[i].t === want || (mine && now[i].t === mine.t)) : [u];
   const frag = H.sanitize(raw);
   const t = H.textOf(frag);
+  let conflict = null;
   const saved = await shelf.update(id, (p) => {
+    conflict = unitConflict(p, info, u, unit.seen, t);
+    if (conflict) return false;
     const at = new Date().toISOString();
     const ids = { ...htmlIds(p) };
     for (const x of targets) { if (t === x.t) delete ids[x.key]; else ids[x.key] = frag; }
@@ -1042,9 +1116,23 @@ async function saveHtmlUnit(id, folder, info, unit, value) {
     p.manuscript = { folder, kind: 'html', ids, editedAt: at };
     if (first && Object.keys(ids).length) p.log.push({ at, text: `HTML 책 글을 앱에서 고치기 시작함 (NAS ${nasFolder(folder)}/html)` });
   });
+  if (conflict) return conflictReply(id, conflict);
   queueNasEdited(id);
   return { ok: true, text: t, count: targets.length, missed: saved ? textMissed(saved, info) : 0 };
 }
+// 글 토막 하나의 지금 글 (다른 분이 고친 것을 받은 뒤 오른쪽 칸을 맞추려고)
+ipcMain.handle('manuscript:unit', async (_e, { id, f, s }) => {
+  needLogin();
+  try {
+    const current = await shelf.current(id);
+    const folder = sourceFolder(current, []);
+    if (!folder) return { ok: false };
+    const info = await sourceInfo(folder);
+    if (info.kind !== 'text') return { ok: false };
+    const u = textUnits(current, info).find(x => x.f === f && x.s === s);
+    return u ? { ok: true, t: u.t, edited: !!u.edited } : { ok: false };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
 ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value }) => {
   needLogin();
   try {
@@ -1054,7 +1142,7 @@ ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value }) => 
     const info = await sourceInfo(folder);
     if (info.kind === 'text') {
       if (!at || typeof at.f !== 'string' || !Number.isInteger(at.s)) return { ok: false, error: '없는 글이에요.' };
-      return saveUnit(id, folder, info, { f: at.f, s: at.s, all: !!at.all, same: typeof at.same === 'string' ? at.same.slice(0, 3000) : undefined }, value);
+      return saveUnit(id, folder, info, { f: at.f, s: at.s, all: !!at.all, same: typeof at.same === 'string' ? at.same.slice(0, 3000) : undefined, seen: typeof at.seen === 'string' ? at.seen.slice(0, 6000) : undefined }, value);
     }
     const base = (current.manuscript && current.manuscript.lessons) || info.lessons;
     if (!Number.isInteger(index) || !base[index]) return { ok: false, error: '없는 과예요.' };

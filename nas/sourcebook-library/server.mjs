@@ -16,11 +16,14 @@
  *                             앱에서 고친 원고를 그 책 폴더 안 「앱 수정본」 폴더에만 쓴다 (NAS 원본은 그대로).
  *                             보낸 것으로 앱 수정본을 통째로 바꾼다 — 거기 있던 .py·.json·.md 중 이번에 없는 것은 지운다.
  *                             LIBRARY_WRITE=1 일 때만 (아니면 403). 폴더는 쓰기 되게 붙여야 한다 (compose.yaml)
+ *   PUT /upload?path=<책 폴더>&file=<html 안 경로>  몸통 = 파일 바이트 → { ok, file }
+ *                             리소스 개발 쪽이 만든 HTML 책(WOLKO 책 HTML 규약)을 홈페이지를 거쳐 책 폴더의 html/ 에 올린다.
+ *                             html/ 안(과 images/·fonts/ 한 층)의 책 파일 종류만, 없는 책 폴더는 만든다. LIBRARY_WRITE=1 일 때만
  * /health 말고는 모두 Authorization: Bearer <SOURCEBOOK_LIBRARY_TOKEN> 이 있어야 한다.
  *
  * 보여 주는 것: 맨 위 폴더(모듈 하나)와 맨 위의 낱개 파일 중 PDF·Word(.docx)·.md·.txt.
  * 빼는 것: 숨김(.)·_로 시작하는 이름, 「월코 소스북 설치파일」, source·에셋·fonts 같은 작업 폴더, Word 잠금 파일(~$).
- * 쓰기는 「앱 수정본」 폴더 하나뿐이다 (POST /edited). 그 밖은 읽기만 한다.
+ * 쓰기는 「앱 수정본」 폴더(POST /edited)와 책 폴더의 html/(PUT /upload)뿐이다. 그 밖은 읽기만 한다.
  */
 import http from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
@@ -53,8 +56,14 @@ export const EDITED = {
   maxBytes: 4 * 1024 * 1024,   // 파일 하나
   maxTotal: 16 * 1024 * 1024,  // 한 번에 보내는 것 모두
 };
-/** WOLKO 책 HTML 규약 폴더 (책 폴더/html/book.json) — source 와 같은 규칙으로 읽기만 한다 */
+/** WOLKO 책 HTML 규약 폴더 (책 폴더/html/book.json) — source 와 같은 규칙으로 읽는다 */
 export const HTMLDIR = { dir: 'html', marker: 'book.json' };
+/** HTML 책 올리기 (PUT /upload): html/ 안에 쓸 수 있는 파일 */
+export const UPLOAD = {
+  exts: ['.html', '.htm', '.css', '.json', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.otf', '.ttf', '.woff', '.woff2'],
+  subdirs: ['images', 'fonts'],
+  maxBytes: 25 * 1024 * 1024, // 파일 하나
+};
 const VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 const INSTALLER_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}\.(exe|dmg)$/i;
 const PLATFORMS = { win: { ext: '.exe', yml: 'latest.yml' }, mac: { ext: '.dmg', yml: 'latest-mac.yml' } };
@@ -285,6 +294,55 @@ export async function writeEdited(root, folder, files) {
   }
   return { written: list.map(f => f.name) };
 }
+/** html/ 안 올릴 파일 이름: 「book.json」「12주 교사용.html」「images/cover.png」「fonts/X.woff2」. 이상하면 null */
+export function cleanUploadName(value) {
+  const s = nfc(value || '');
+  if (!s || s.length > 200 || /[\\\x00-\x1f:*?"<>|]/.test(s)) return null;
+  const parts = s.split('/');
+  if (parts.length > 2 || parts.some(p => !p || p === '.' || p === '..' || p.startsWith('.') || p.startsWith('_'))) return null;
+  if (parts.length === 2 && !UPLOAD.subdirs.includes(parts[0])) return null;
+  return UPLOAD.exts.includes(extname(parts[parts.length - 1]).toLowerCase()) ? s : null;
+}
+/** 한 칸 내려가고, 없으면 만든다 (링크는 따라가지 않는다). 못 하면 null */
+async function childOrMake(root, abs, part) {
+  const hit = await child(abs, part, { dir: true });
+  if (hit) return hit;
+  let entries;
+  try { entries = await readdir(abs); } catch { return null; }
+  if (entries.some(n => nfc(n) === part)) return null; // 같은 이름의 파일·링크가 있다
+  const next = join(abs, part);
+  await mkdir(next);
+  return (await inside(root, next)) ? next : null;
+}
+/** HTML 책 파일 하나를 책 폴더의 html/ 에 쓴다 (없는 폴더는 만든다). { file } 또는 { error, status } */
+export async function writeHtmlFile(root, folder, file, bytes) {
+  const s = nfc(folder || '');
+  if (!s || s.length > 1000 || /[\\\x00-\x1f]/.test(s)) return { status: 400, error: 'bad folder' };
+  const parts = s.split('/');
+  if (parts.length > RULES.maxDepth || parts.some(p => !p || p === '.' || p === '..' || !okDirName(p))) return { status: 400, error: 'bad folder' };
+  const name = cleanUploadName(file);
+  if (!name) return { status: 400, error: 'bad file' };
+  if (!Buffer.isBuffer(bytes) || !bytes.length) return { status: 400, error: 'empty' };
+  if (bytes.length > UPLOAD.maxBytes) return { status: 413, error: 'file too large' };
+  let abs = root;
+  for (const p of [...parts, HTMLDIR.dir, ...name.split('/').slice(0, -1)]) {
+    abs = await childOrMake(root, abs, p);
+    if (!abs) return { status: 409, error: 'path blocked' };
+  }
+  const last = name.split('/').pop();
+  const target = join(abs, last);
+  try { if (!(await lstat(target)).isFile()) return { status: 409, error: 'not a file' }; } catch { /* 없음 — 새로 쓴다 */ }
+  const tmp = `${target}.${process.pid}-${Date.now()}.part`;
+  await writeFile(tmp, bytes);
+  await rename(tmp, target);
+  return { file: name };
+}
+async function readBytes(req, limit) {
+  const chunks = [];
+  let n = 0;
+  for await (const c of req) { n += c.length; if (n > limit) throw Object.assign(new Error('too large'), { status: 413 }); chunks.push(c); }
+  return Buffer.concat(chunks);
+}
 async function readJson(req, limit) {
   const chunks = [];
   let n = 0;
@@ -387,6 +445,19 @@ export function createLibraryServer({ directory, token, cacheMs = 30000, write =
       try {
         const r = await writeEdited(directory, body && body.path, body && body.files);
         const text = JSON.stringify(r.error ? { error: r.error } : { ok: true, written: r.written });
+        res.writeHead(r.status || 200, { 'Content-Type': 'application/json; charset=utf-8' }).end(text);
+      } catch { if (!res.headersSent) res.writeHead(500).end('Write failed'); }
+      return;
+    }
+    if (url.pathname === '/upload') {
+      if (req.method !== 'PUT') { res.writeHead(405, { Allow: 'PUT' }).end(); return; }
+      if (!write) { res.writeHead(403).end('Writing is off'); return; }
+      let bytes;
+      try { bytes = await readBytes(req, UPLOAD.maxBytes); } catch (e) { res.writeHead(e.status || 400).end('Bad request'); return; }
+      try {
+        const r = await writeHtmlFile(directory, url.searchParams.get('path'), url.searchParams.get('file'), bytes);
+        if (!r.error) cached = null; // 새 책이 모듈 목록에 바로 보이게
+        const text = JSON.stringify(r.error ? { error: r.error } : { ok: true, file: r.file });
         res.writeHead(r.status || 200, { 'Content-Type': 'application/json; charset=utf-8' }).end(text);
       } catch { if (!res.headersSent) res.writeHead(500).end('Write failed'); }
       return;

@@ -51,6 +51,18 @@ export function cleanEditedName(value) {
   return s;
 }
 
+/** HTML 책 올리기: 책 폴더 html/ 안 파일 이름 (book.json, 판.html, style.css, images/·fonts/ 한 층). 이상하면 null — NAS 서비스가 한 번 더 확인한다 */
+export const UPLOAD_EXT_RE = /\.(html?|css|json|svg|png|jpe?g|webp|gif|otf|ttf|woff2?)$/i;
+export const UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
+export function cleanUploadName(value) {
+  const s = String(value ?? '').normalize('NFC');
+  if (!s || s.length > 200 || /[\\\x00-\x1f:*?"<>|]/.test(s) || !UPLOAD_EXT_RE.test(s)) return null;
+  const parts = s.split('/');
+  if (parts.length > 2 || parts.some(p => !p || p === '.' || p === '..' || p.startsWith('.') || p.startsWith('_'))) return null;
+  if (parts.length === 2 && !['images', 'fonts'].includes(parts[0])) return null;
+  return s;
+}
+
 const str = (v, n = 300) => String(v ?? '').normalize('NFC').slice(0, n);
 const num = (v) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.floor(Number(v)) : 0);
 
@@ -78,9 +90,10 @@ export function cleanModules(data) {
  * NAS 서비스를 부른다. timeout 은 보통 몸통까지 다 받는 시간이고, untilHeaders 면 첫 응답(헤더)까지만 잰다 —
  * 수백 MB 설치 파일은 느린 인터넷에서 오래 걸려도 끊지 않는다
  */
-export function libraryRequest(config, pathname, { method = 'GET', timeout = 60000, untilHeaders = false, json: payload } = {}, fetcher = fetch) {
+export function libraryRequest(config, pathname, { method = 'GET', timeout = 60000, untilHeaders = false, json: payload, bytes } = {}, fetcher = fetch) {
   const init = { method, headers: { Authorization: `Bearer ${config.token}` }, redirect: 'manual' };
   if (payload !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(payload); }
+  if (bytes !== undefined) { init.headers['Content-Type'] = 'application/octet-stream'; init.body = bytes; }
   if (!untilHeaders) return fetcher(`${config.origin}${pathname}`, { ...init, signal: AbortSignal.timeout(timeout) });
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(new DOMException('NAS 응답이 늦어요.', 'TimeoutError')), timeout);

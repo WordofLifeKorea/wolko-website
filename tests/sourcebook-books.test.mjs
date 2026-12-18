@@ -169,6 +169,23 @@ test('누가 어느 책을 보고 있는지 책장에 보인다', async () => {
   assert.deepEqual((await call(listGet, env, A)).body.books[0].viewers, []);
 });
 
+test('함께 고치기: 지금 어느 글을 고치는지(editing)가 보는 사람 목록에 실린다, 예전 표에는 칸을 더한다', async () => {
+  const { env, db } = setup();
+  await call(createPost, env, A, { method: 'POST', body: { project: book() } });
+  // 예전에 만든 표 (editing 칸 없음)
+  db.sqlite.exec('DROP TABLE IF EXISTS sourcebook_presence; CREATE TABLE sourcebook_presence (device TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT, bookId TEXT, at TEXT NOT NULL)');
+  const p = { method: 'POST', path: '/api/sourcebook/presence' };
+  assert.equal((await call(presencePost, env, B, { ...p, body: { device: 'device-bbbb-2222', bookId: 'mabc-1a2b3c', editing: 'html:12' } })).status, 200);
+  let g = await call(bookGet, env, A, { path: '/api/sourcebook/books/mabc-1a2b3c', params: { id: 'mabc-1a2b3c' } });
+  assert.deepEqual(g.body.viewers.map(v => [v.name, v.editing]), [['이도움', 'html:12']]);
+  // 이상한 값은 적지 않고, 책을 닫으면 지운다
+  await call(presencePost, env, B, { ...p, body: { device: 'device-bbbb-2222', bookId: 'mabc-1a2b3c', editing: '<script>' } });
+  g = await call(bookGet, env, A, { path: '/api/sourcebook/books/mabc-1a2b3c', params: { id: 'mabc-1a2b3c' } });
+  assert.equal(g.body.viewers[0].editing, null);
+  await call(presencePost, env, B, { ...p, body: { device: 'device-bbbb-2222', bookId: null, editing: 'content.py:3' } });
+  assert.equal(db.sqlite.prepare('SELECT editing FROM sourcebook_presence').get().editing, null);
+});
+
 test('표가 아직 없으면 처음 쓸 때 만든다', async () => {
   const { env, db } = setup();
   db.sqlite.exec('DROP TABLE sourcebook_books; DROP TABLE sourcebook_presence;');

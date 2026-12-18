@@ -309,6 +309,8 @@ const fv = {
   ed: null, pdfPath: null, lesson: -1, sel: null, // sel: { index, fi, j, k } · 글 토막 꼴은 { unit: { f, s, t, line, edited, orig } }
   timers: new Map(), pending: new Map(), drafts: new Map(), seq: 0, scrollY: 0, over: [], proposal: null, asking: false, note: '',
   pdfSeq: 0, pdfPal: null, // 원고 없는 책: 띄운 PDF 차례(늦게 온 답 버리기) · PDF 틀 색 { path, palette, error }
+  // 함께 고치기: 글 토막마다 마지막으로 안 서버 글('파일:자리' → 글). 저장할 때 보내 그사이 다른 분이 고쳤는지 서버가 견준다
+  known: new Map(), conflict: null, // conflict: { key, d, theirs, by } 다른 분과 같은 글을 함께 고친 때
 };
 const edited = (p) => !!(p && p.manuscript && (p.manuscript.lessons || (p.manuscript.edits && p.manuscript.edits.length) || (p.manuscript.ids && Object.keys(p.manuscript.ids).length)));
 const isHtmlMs = () => !!(fv.ms && fv.ms.html);
@@ -333,6 +335,7 @@ async function openFinished(id) {
   const p = state.projects.find(x => x.id === id);
   $('#fvFilesBox').open = true;
   fv.drafts.clear();
+  fv.known.clear(); fv.conflict = null;
   Object.assign(fv, { id, project: null, source: null, ms: null, ed: null, pdfPath: null, lesson: -1, sel: null, over: [], proposal: null, asking: false, note: '', scrollY: 0, viewText: '', typedAt: 0, plain: '', plainTag: '', palette: null, sample: null });
   fv.seq++;
   renderFvDesign(); // 앞 책의 디자인 이름·버튼을 지운다
@@ -354,7 +357,7 @@ async function openFinished(id) {
   const seq = fv.seq;
   try { fv.project = await sb.projects.load(id); } catch (e) { fv.note = errText(e); }
   if (seq !== fv.seq) return;
-  renderFvFiles();
+  renderFvFiles(); renderFvPeople();
   const r = await sb.finished.sync(id).catch(e => ({ error: errText(e) }));
   if (seq !== fv.seq) return;
   if (r.project) fv.project = r.project;
@@ -389,6 +392,7 @@ const fvPdfItems = () => ((fv.project && fv.project.finished && fv.project.finis
 async function closeFinished() {
   await fvFlush();
   fv.seq++;
+  fv.known.clear(); fv.conflict = null; $('#fvPeople').hidden = true;
   fv.id = null; fv.project = null; fv.ms = null; fv.sel = null; fv.plain = ''; fv.plainTag = ''; fv.palette = null; fv.sample = null; fv.pdfPal = null;
   if ($('#designDlg').open && dz.finished) $('#designDlg').close();
   sb.projects.presence(null);
@@ -649,6 +653,87 @@ async function fvSave(index, fi) {
     scheduleFvPreview();
   }
 }
+/** 함께 보는 분들 (나 말고) 중 이 글을 고치는 분 이름 */
+function othersEditing(key) {
+  const vs = (fv.project && fv.project._meta && fv.project._meta.viewers) || [];
+  return [...new Set(vs.filter(v => v.email !== myEmail() && v.editing === key).map(v => v.name))];
+}
+/** 책 머리 아래: 함께 보는 분 · 지금 고르고 있는 글을 고치는 분 */
+function renderFvPeople() {
+  const vs = ((fv.project && fv.project._meta && fv.project._meta.viewers) || []).filter(v => v.email !== myEmail());
+  const names = [...new Set(vs.map(v => v.name))];
+  const u = fv.sel && fv.sel.unit;
+  const busy = u ? othersEditing(`${u.f}:${u.s}`) : [];
+  $('#fvPeople').hidden = !names.length;
+  $('#fvPeople').textContent = !names.length ? '' : `함께 보는 중: ${names.join(', ')}${busy.length ? ` · ${busy.join(', ')} 님이 지금 이 글을 고치고 있어요` : ''}`;
+}
+/** 같은 글을 함께 고친 때: 오른쪽 칸에 그분 글과 고르는 단추 */
+function renderFvConflict(box) {
+  const c = fv.conflict;
+  const err = box.querySelector('.ms-err');
+  if (!c || !err) return;
+  err.hidden = false;
+  err.innerHTML = `${esc(c.by ? `${c.by} 님이` : '다른 분이')} 방금 이 글을 고쳤어요. 그분 글: 「${esc(c.theirs)}」`
+    + '<span class="ms-cf"><button type="button" class="btn" data-cf="mine">내 글로 저장</button><button type="button" class="btn" data-cf="theirs">그분 글로 두기</button></span>';
+}
+document.querySelector('#finView aside').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-cf]');
+  const c = fv.conflict;
+  if (!b || !c) return;
+  fv.conflict = null;
+  fv.known.set(c.key, c.theirs); // 그분 글을 본 것으로 — 이제 내 글로 저장하면 덮어쓴다
+  const box = [...document.querySelectorAll('#finView .fv-form .ms-field[data-unit]')].find(x => x.dataset.unit === c.key);
+  if (box) { const err = box.querySelector('.ms-err'); err.hidden = true; err.textContent = ''; }
+  if (b.dataset.cf === 'mine') {
+    fv.drafts.set(`u:${c.key}`, c.d);
+    fvSaveUnit(`u:${c.key}`);
+    return;
+  }
+  const u = fv.sel && fv.sel.unit;
+  if (u && `${u.f}:${u.s}` === c.key) { u.t = c.theirs; u.base = c.theirs; }
+  const area = box && box.querySelector('textarea');
+  if (area) area.value = c.theirs;
+  scheduleFvPreview(300);
+});
+/** 5초마다 다른 분이 이 책을 고쳤는지 본다 (편집 화면과 같은 방식). 쓰는 중이거나 저장 중이면 다음 번에 */
+let fvPolling = false;
+async function pollFv() {
+  const p = fv.project;
+  if (!fv.id || !p || !p._meta || fvPolling || document.hidden || fv.timers.size || fv.pending.size) return;
+  const id = fv.id;
+  fvPolling = true;
+  try {
+    const r = await sb.projects.poll(id, p._meta.offline ? 0 : p._meta.rev);
+    if (fv.id !== id) return;
+    if (r.same) {
+      Object.assign(fv.project._meta, { viewers: r.viewers || [], offline: false });
+      renderFvPeople();
+      return;
+    }
+    const by = r.project._meta && r.project._meta.updatedBy;
+    const changed = r.project._meta.rev > p._meta.rev;
+    fv.project = r.project;
+    renderFvPeople();
+    if (!changed || !by || by.email === myEmail()) return;
+    toast(`${by.name} 님이 고친 내용을 받았어요.`, 4000);
+    if (!fv.ms) return;
+    // 열어 둔 글을 그분이 고쳤고 내가 아직 손대지 않았으면 오른쪽 칸도 새 글로
+    const u = fv.sel && fv.sel.unit;
+    if (u && !fv.drafts.has(`u:${u.f}:${u.s}`) && !fv.conflict) {
+      const key = `${u.f}:${u.s}`;
+      const m = await sb.manuscript.unit(id, u.f, u.s).catch(() => ({ ok: false }));
+      const area = [...document.querySelectorAll('#finView .fv-form textarea[data-unit]')].find(x => x.dataset.unit === key);
+      if (m.ok && fv.id === id && fv.sel && fv.sel.unit === u && m.t !== fv.known.get(key) && (!area || area.value === fv.known.get(key))) {
+        fv.known.set(key, m.t);
+        u.t = m.t; u.base = m.t; u.edited = m.edited;
+        if (area) area.value = m.t;
+      }
+    }
+    scheduleFvPreview(300);
+  } catch { /* 연결이 끊긴 동안은 조용히 기다린다 */ }
+  finally { fvPolling = false; }
+}
+setInterval(pollFv, 5000);
 /** 글 토막 하나 저장 (key = 'u:파일:자리') */
 async function fvSaveUnit(key) {
   fv.timers.delete(key);
@@ -656,15 +741,28 @@ async function fvSaveUnit(key) {
   fv.drafts.delete(key);
   if (!d) return;
   const id = fv.id;
-  const boxOf = () => [...document.querySelectorAll('#finView .fv-form .ms-field[data-unit]')].find(b => b.dataset.unit === key.slice(2));
+  const ukey = key.slice(2);
+  // 앞 저장이 끝나야 서버 글(known)이 맞다 — 같은 글의 저장은 하나씩
+  const before = fv.pending.get(key);
+  if (before) { await before; if (fv.id !== id) return; }
+  const boxOf = () => [...document.querySelectorAll('#finView .fv-form .ms-field[data-unit]')].find(b => b.dataset.unit === ukey);
   let box = boxOf();
   if (box) { box.classList.add('saving'); box.classList.remove('saved'); }
-  const job = sb.manuscript.save(id, null, { f: d.f, s: d.s, all: !!d.all, same: d.same }, d.value).catch(e => ({ ok: false, error: errText(e) }));
+  const seen = fv.known.has(ukey) ? fv.known.get(ukey) : undefined;
+  const job = sb.manuscript.save(id, null, { f: d.f, s: d.s, all: !!d.all, same: d.same, seen }, d.value).catch(e => ({ ok: false, error: errText(e) }));
   fv.pending.set(key, job);
   const r = await job;
   if (fv.pending.get(key) === job) fv.pending.delete(key);
   if (fv.id !== id) return;
   box = boxOf();
+  if (r.conflict) {
+    // 다른 분이 그사이 같은 글을 고쳤다 — 덮어쓰지 않고 고르게 한다
+    fv.conflict = { key: ukey, d, theirs: r.theirs, by: r.by };
+    if (box) { box.classList.remove('saving'); renderFvConflict(box); }
+    else { fv.known.set(ukey, r.theirs); fv.conflict = null; toast(`${r.error} 내 글은 저장되지 않았어요: 「${d.value.slice(0, 80)}」`, 10000); }
+    scheduleFvPreview(300);
+    return;
+  }
   if (box) {
     box.classList.remove('saving');
     const err = box.querySelector('.ms-err');
@@ -672,6 +770,8 @@ async function fvSaveUnit(key) {
     if (r.ok) box.classList.add('saved');
   } else if (!r.ok) toast(`원고 ${d.f}: ${r.error}`, 8000);
   if (r.ok) {
+    fv.known.set(ukey, r.text);
+    if (fv.conflict && fv.conflict.key === ukey) fv.conflict = null;
     const u = fv.sel && fv.sel.unit;
     if (u && u.f === d.f && u.s === d.s) { if (!u.edited) u.orig = u.orig || u.t; u.t = r.text; u.edited = true; if (d.all) u.base = r.text; }
     if (fv.ms && Number.isInteger(r.missed)) fv.ms.missed = r.missed;
@@ -945,7 +1045,14 @@ $('#fvPreview').addEventListener('load', () => {
         : '이 글은 원고 칸에서 찾지 못했어요. 성경 본문·차례·쪽 번호처럼 틀이 만드는 글일 수 있어요.' + (fv.lesson >= 0 ? ' 아래 칸 목록에서 고를 수도 있어요.' : '');
       return;
     }
-    if (r.at.unit) r.at.unit.base = r.at.unit.t; // 「함께 바꾸기」는 고를 때의 글과 같은 곳들을
+    if (r.at.unit) {
+      r.at.unit.base = r.at.unit.t; // 「함께 바꾸기」는 고를 때의 글과 같은 곳들을
+      const key = `${r.at.unit.f}:${r.at.unit.s}`;
+      if (!fv.drafts.has(`u:${key}`)) fv.known.set(key, r.at.unit.t);
+      sb.projects.presence(id, key); // 다른 분 화면에 「○○ 님이 이 글을 고치는 중」
+      const who = othersEditing(key);
+      if (who.length) toast(`${who.join(', ')} 님이 지금 이 글을 고치고 있어요. 함께 고치면 나중에 저장하는 쪽에서 어느 글로 할지 물어봐요.`, 6000);
+    } else sb.projects.presence(id);
     fv.lesson = r.at.unit ? prefer : r.at.index; fv.sel = r.at; fv.proposal = null;
     $('#fvAskNote').value = '';
     renderFvLessons(); renderFvSide();
@@ -1944,13 +2051,71 @@ async function doImport(file, { modules = false } = {}) {
   refreshList();
 }
 $('#importBtn').addEventListener('click', () => doImport());
+// HTML 책 올리기: 이 컴퓨터의 HTML 책 폴더를 홈페이지를 거쳐 NAS 에 올리고, 팀 책장에 꽂는다 (이미 꽂힌 책이면 그 책을 연다)
+const up = { dir: '', busy: false };
+const sizeText = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
+function upErr(text, { local = false } = {}) {
+  $('#upErr').hidden = !text; $('#upErr').textContent = text || '';
+  $('#upLocal').hidden = !local;
+}
 $('#htmlFolderBtn').addEventListener('click', async () => {
   let r;
-  try { r = await sb.modules.openHtmlFolder(); } catch (err) { r = { ok: false, error: err.message }; }
+  try { r = await sb.modules.pickHtmlFolder(); } catch (err) { r = { ok: false, error: errText(err) }; }
   if (r.canceled) return;
-  if (!r.ok) { toast(r.error || 'HTML 책을 열지 못했어요.', 6000); return; }
+  if (!r.ok) { toast(r.error || 'HTML 책 폴더를 읽지 못했어요.', 6000); return; }
+  up.dir = r.dir;
+  $('#upWhat').textContent = `「${r.title}」 · ${r.editions.join('·')} · 파일 ${r.count}개 (${sizeText(r.bytes)})`;
+  $('#upDest').value = r.suggest || '';
+  $('#upStatus').hidden = true;
+  upErr('');
+  $('#upGo').disabled = false;
+  $('#uploadDlg').showModal();
+  $('#upDest').focus();
+});
+$('#upCancel').addEventListener('click', () => { if (!up.busy) $('#uploadDlg').close(); });
+$('#uploadDlg').addEventListener('cancel', (e) => { if (up.busy) e.preventDefault(); });
+sb.modules.onUpload((d) => {
+  if (!up.busy) return;
+  $('#upStatus').hidden = false;
+  $('#upStatus').textContent = d.name ? `올리는 중이에요… ${d.done + 1}/${d.total} · ${d.name}` : `${d.total}개를 다 올렸어요. 책장에 꽂는 중이에요…`;
+});
+$('#uploadForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (up.busy) return;
+  const dest = $('#upDest').value.trim();
+  if (!dest) return;
+  up.busy = true; $('#upGo').disabled = true; $('#upCancel').disabled = true; upErr('');
+  try {
+    const r = await sb.modules.uploadHtml(up.dir, dest).catch(err => ({ ok: false, error: errText(err) }));
+    if (!r.ok) {
+      $('#upStatus').hidden = true;
+      upErr(r.oldNas ? `${r.error} NAS 프로그램을 새 판으로 바꾸기 전까지는 「이 컴퓨터에서만 열기」로 볼 수 있어요. 그렇게 연 책은 이 컴퓨터에서만 제대로 보이고 다른 작업자와 함께 고칠 수 없어요.` : r.error, { local: !!r.oldNas });
+      return;
+    }
+    await refreshList();
+    const have = state.projects.find(b => b.stage === 'finished' && b.fromPath === r.ref);
+    let bookId = have ? have.id : null;
+    if (!bookId) {
+      const m = await sb.modules.makeHtmlBook(r.ref, r.module).catch(err => ({ ok: false, error: errText(err) }));
+      if (!m.ok) { upErr(`NAS 에는 올렸지만 책장에 꽂지 못했어요: ${m.error}`); return; }
+      bookId = m.project.id;
+      await refreshList();
+    }
+    $('#uploadDlg').close();
+    toast(have ? `「${have.titleKo || have.bookTitle || have.title}」을 새 판으로 올렸어요. 함께 보는 분들도 다시 열면 새 판이 보여요.` : 'NAS 에 올리고 팀 책장에 꽂았어요. 고친 글은 팀 모두에게 보이고 NAS 「앱 수정본」에도 저장돼요.', 7000);
+    openFinished(bookId);
+  } finally {
+    up.busy = false; $('#upGo').disabled = false; $('#upCancel').disabled = false;
+  }
+});
+$('#upLocal').addEventListener('click', async () => {
+  if (up.busy || !up.dir) return;
+  let r;
+  try { r = await sb.modules.openHtmlFolder(up.dir); } catch (err) { r = { ok: false, error: errText(err) }; }
+  if (!r.ok) { upErr(r.error || 'HTML 책을 열지 못했어요.', { local: true }); return; }
+  $('#uploadDlg').close();
   await refreshList();
-  toast('HTML 책을 꽂았어요. 이 컴퓨터의 폴더라 고친 글은 책장에만 남아요 (NAS 앱 수정본에는 쓰지 않아요).', 7000);
+  toast('이 컴퓨터에서만 여는 임시 책이에요. 고친 글은 책장에만 남고, 다른 작업자 화면에서는 제대로 보이지 않아요.', 8000);
   openFinished(r.project.id);
 });
 $('#moduleBtn').addEventListener('click', () => doImport(null, { modules: true }));

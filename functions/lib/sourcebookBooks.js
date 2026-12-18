@@ -8,6 +8,7 @@
  *
  * run = 지금 이 책을 번역·다듬는 컴퓨터 { device, email, name, kind, at }. 2분 넘게 소식이 없으면 끝난 것으로 본다.
  * sourcebook_presence = 누가 어느 책을 보고 있는지(30초마다 알림, 90초 지나면 안 보는 것으로 본다).
+ *   editing = 그 사람이 지금 오른쪽 칸에 열어 고치는 글(HTML 책의 data-id 같은 글 열쇠). 글을 고를 때마다 바로 알린다.
  *
  * 표는 처음 쓸 때 만든다(camp-team/db/0045_sourcebook_books.sql 과 같은 문장) — 따로 마이그레이션을 돌리지 않아도 된다.
  */
@@ -23,14 +24,22 @@ const CREATE = [
   `CREATE TABLE IF NOT EXISTS sourcebook_books (id TEXT PRIMARY KEY, rev INTEGER NOT NULL, meta TEXT NOT NULL DEFAULT '{}', body TEXT NOT NULL,
     createdBy TEXT, createdName TEXT, createdAt TEXT, updatedBy TEXT, updatedName TEXT, updatedAt TEXT, deletedBy TEXT, deletedAt TEXT, run TEXT)`,
   'CREATE INDEX IF NOT EXISTS sourcebook_books_live ON sourcebook_books (deletedAt, updatedAt)',
-  'CREATE TABLE IF NOT EXISTS sourcebook_presence (device TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT, bookId TEXT, at TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS sourcebook_presence (device TEXT PRIMARY KEY, email TEXT NOT NULL, name TEXT, bookId TEXT, at TEXT NOT NULL, editing TEXT)',
 ];
+/** 예전에 만든 표에는 없는 칸 — 처음 쓸 때 더한다 */
+const ADD_COLUMNS = { editing: 'ALTER TABLE sourcebook_presence ADD COLUMN editing TEXT' };
 
 /** 표가 없으면 만들고 한 번 더 */
 export async function withTables(env, fn) {
   try { return await fn(); }
   catch (e) {
-    if (!/no such table/i.test(String(e?.message || e))) throw e;
+    const msg = String(e?.message || e);
+    const col = msg.match(/no such column:\s*(\w+)/i) || msg.match(/has no column named\s+(\w+)/i);
+    if (col && ADD_COLUMNS[col[1]]) {
+      try { await env.DB.prepare(ADD_COLUMNS[col[1]]).run(); } catch (e2) { if (!/duplicate column/i.test(String(e2?.message || e2))) throw e2; }
+      return fn();
+    }
+    if (!/no such table/i.test(msg)) throw e;
     for (const sql of CREATE) await env.DB.prepare(sql).run();
     return fn();
   }
@@ -100,9 +109,9 @@ export function activeRun(runText, now = Date.now()) {
 /** 지금 책을 보고 있는 사람들 (bookId → [{name,email,device}]) */
 export async function viewers(env, now = Date.now()) {
   const since = new Date(now - VIEW_STALE_MS).toISOString();
-  const rows = (await env.DB.prepare('SELECT device, email, name, bookId FROM sourcebook_presence WHERE at > ?1 AND bookId IS NOT NULL').bind(since).all()).results || [];
+  const rows = (await env.DB.prepare('SELECT device, email, name, bookId, editing FROM sourcebook_presence WHERE at > ?1 AND bookId IS NOT NULL').bind(since).all()).results || [];
   const out = {};
-  for (const r of rows) (out[r.bookId] ||= []).push({ device: r.device, email: r.email, name: r.name || String(r.email).split('@')[0] });
+  for (const r of rows) (out[r.bookId] ||= []).push({ device: r.device, email: r.email, name: r.name || String(r.email).split('@')[0], editing: r.editing || null });
   return out;
 }
 
@@ -196,12 +205,12 @@ export async function runLock(env, s, id, { action, kind, device }, now = Date.n
 }
 
 /** 누가 어느 책을 보고 있는지 알린다. 하루 지난 기록은 그때 지운다 */
-export async function touchPresence(env, s, device, bookId, now = Date.now()) {
+export async function touchPresence(env, s, device, bookId, now = Date.now(), editing = null) {
   const at = new Date(now).toISOString();
   return withTables(env, async () => {
-    await env.DB.prepare(`INSERT INTO sourcebook_presence (device, email, name, bookId, at) VALUES (?1, ?2, ?3, ?4, ?5)
-      ON CONFLICT(device) DO UPDATE SET name = excluded.name, bookId = excluded.bookId, at = excluded.at WHERE sourcebook_presence.email = excluded.email`)
-      .bind(device, s.email, displayName(s), bookId || null, at).run();
+    await env.DB.prepare(`INSERT INTO sourcebook_presence (device, email, name, bookId, at, editing) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+      ON CONFLICT(device) DO UPDATE SET name = excluded.name, bookId = excluded.bookId, at = excluded.at, editing = excluded.editing WHERE sourcebook_presence.email = excluded.email`)
+      .bind(device, s.email, displayName(s), bookId || null, at, (bookId && editing) || null).run();
     await env.DB.prepare('DELETE FROM sourcebook_presence WHERE at < ?1').bind(new Date(now - 24 * 3600 * 1000).toISOString()).run();
     return { ok: true };
   });

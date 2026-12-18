@@ -262,7 +262,7 @@ function createShelf({ api, cacheDir, device, mutations = {}, user = () => '', n
       catch (e) { if (e.status === 409 && e.body && e.body.busy) return { busy: e.body.busy, error: e.message }; throw e; }
     },
 
-    presence: (bookId) => api.presence({ device, bookId: bookId || null }),
+    presence: (bookId, editing) => api.presence({ device, bookId: bookId || null, ...(bookId && editing ? { editing } : {}) }),
 
     /** 원본·책자 PDF 를 NAS 에 올리고 책의 files 목록에 적는다 */
     async uploadFile(id, filePath, kind) {

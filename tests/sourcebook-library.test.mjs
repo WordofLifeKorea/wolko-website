@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, readFileSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createLibraryServer, scanLibrary, resolvePath, latestInstaller, resolveInstaller, resolveSourceDir, listSource, resolveSourceFile, writeEdited, cleanEditedName as nasEditedName } from '../nas/sourcebook-library/server.mjs';
+import { createLibraryServer, scanLibrary, resolvePath, latestInstaller, resolveInstaller, resolveSourceDir, listSource, resolveSourceFile, writeEdited, cleanEditedName as nasEditedName, writeHtmlFile, cleanUploadName as nasUploadName } from '../nas/sourcebook-library/server.mjs';
+import { onRequestPut as putUpload } from '../functions/api/sourcebook/modules/upload.js';
 import { onRequestPost as postEdited } from '../functions/api/sourcebook/modules/edited.js';
 import { onRequestGet as getSource } from '../functions/api/sourcebook/modules/source.js';
 import { onRequestGet as listModules } from '../functions/api/sourcebook/modules/index.js';
 import { onRequestGet as getModuleFile } from '../functions/api/sourcebook/modules/file.js';
-import { libraryConfig, cleanLibraryPath, cleanModules, cleanInstaller, cleanInstallerRequest, cleanFolderPath, cleanSourceFile, cleanEditedName } from '../functions/lib/sourcebookLibrary.js';
+import { libraryConfig, cleanLibraryPath, cleanModules, cleanInstaller, cleanInstallerRequest, cleanFolderPath, cleanSourceFile, cleanEditedName, cleanUploadName } from '../functions/lib/sourcebookLibrary.js';
 import { onRequestGet as latestUpdate } from '../functions/api/sourcebook/update/latest.js';
 import { onRequestGet as updateFile } from '../functions/api/sourcebook/update/file.js';
 import { createHubSessionToken } from '../functions/lib/hubAccounts.js';
@@ -436,4 +437,64 @@ test('HTML 책: 책 폴더/html/book.json 은 모듈 목록 books 에, dir=html 
   assert.equal(readFileSync(join(root, 'Mobilize', nfd('모빌라이즈 공과책'), '앱 수정본', '고친 글.json'), 'utf8'), '{"a":"b"}');
   // Pages 함수는 books 를 넘기고 dir=html 을 전한다
   assert.deepEqual(cleanModules({ modules: [{ name: 'Mobilize', path: 'Mobilize', file: false, files: [], books: [book, '../x'] }] }).modules[0].books, [book]);
+});
+
+test('HTML 책 올리기: 홈페이지를 거쳐 책 폴더의 html/ 에만 쓰고, 없는 폴더는 만들고, 모듈 목록에 바로 보인다', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'lib-up-'));
+  mkdirSync(join(root, 'Mobilize', nfd('모빌라이즈 공과책'), 'html'), { recursive: true });
+  writeFileSync(join(root, 'Mobilize', nfd('모빌라이즈 공과책'), 'html', 'style.css'), 'old');
+  const outside = mkdtempSync(join(tmpdir(), 'outside-'));
+  symlinkSync(outside, join(root, 'Linked'));
+  // 이름 규칙 (NAS · 홈페이지 같게)
+  for (const clean of [nasUploadName, cleanUploadName]) {
+    assert.equal(clean('book.json'), 'book.json');
+    assert.equal(clean('images/cover.png'), 'images/cover.png');
+    assert.equal(clean('fonts/Pretendard-Bold.woff2'), 'fonts/Pretendard-Bold.woff2');
+    for (const bad of ['run.sh', '../x.html', 'other/x.png', 'images/a/b.png', '.hidden.html', '_x.css', 'a\\b.html', '']) assert.equal(clean(bad), null, bad);
+  }
+  // 있는 책 폴더 (NFD 이름)에 새 판으로, 없는 책 폴더는 만든다
+  assert.deepEqual(await writeHtmlFile(root, 'Mobilize/모빌라이즈 공과책', 'style.css', Buffer.from('new')), { file: 'style.css' });
+  assert.equal(readFileSync(join(root, 'Mobilize', nfd('모빌라이즈 공과책'), 'html', 'style.css'), 'utf8'), 'new');
+  assert.deepEqual(await writeHtmlFile(root, 'Accelerate/앞으로 나아가라', 'images/a.png', Buffer.from('png')), { file: 'images/a.png' });
+  assert.ok(existsSync(join(root, 'Accelerate', '앞으로 나아가라', 'html', 'images', 'a.png')));
+  // 막는 것: 링크 폴더, 작업 폴더·설치파일 폴더, 위로 나가기, 너무 깊은 곳, 빈 파일
+  assert.equal((await writeHtmlFile(root, 'Linked/x', 'book.json', Buffer.from('{}'))).status, 409);
+  assert.deepEqual(readdirSync(outside), []);
+  for (const bad of ['../x', 'Mobilize/source', '월코 소스북 설치파일/x', 'a/b/c/d/e', '_archive/x']) assert.equal((await writeHtmlFile(root, bad, 'book.json', Buffer.from('{}'))).status, 400, bad);
+  assert.equal((await writeHtmlFile(root, 'Mobilize/x', 'book.json', Buffer.alloc(0))).status, 400);
+
+  // 서버: 쓰기 꺼져 있으면 403, 켜면 쓰고 모듈 목록을 바로 새로 읽는다
+  const off = createLibraryServer({ directory: root, token: TOKEN }).listen(0);
+  t.after(() => off.close());
+  const put = (srv, q, body, tok = TOKEN) => fetch(`http://127.0.0.1:${srv.address().port}/upload?${q}`, { method: 'PUT', headers: { Authorization: `Bearer ${tok}` }, body });
+  const q = (folder, file) => `path=${encodeURIComponent(folder)}&file=${encodeURIComponent(file)}`;
+  assert.equal((await put(off, q('New/책', 'book.json'), '{}')).status, 403);
+  const on = createLibraryServer({ directory: root, token: TOKEN, write: true }).listen(0);
+  t.after(() => on.close());
+  assert.equal((await put(on, q('New/책', 'book.json'), '{}', 'bad')).status, 401);
+  const before = await (await fetch(`http://127.0.0.1:${on.address().port}/modules`, { headers: { Authorization: `Bearer ${TOKEN}` } })).json();
+  assert.ok(!before.modules.some(m => m.name === 'New'));
+  assert.equal((await put(on, q('New/책', 'book.json'), '{"format":"wolko-book/1"}')).status, 200);
+  const after = await (await fetch(`http://127.0.0.1:${on.address().port}/modules`, { headers: { Authorization: `Bearer ${TOKEN}` } })).json();
+  assert.deepEqual(after.modules.find(m => m.name === 'New').books, ['New/책']);
+
+  // 홈페이지 API: 로그인, 이름 확인, NAS 에 전하기, 예전 NAS 프로그램이면 501
+  const local = `http://127.0.0.1:${on.address().port}`;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (url, opts) => realFetch(String(url).replace('https://library.example.org', local), opts);
+  t.after(() => { globalThis.fetch = realFetch; });
+  const { env, token } = await envWith(CONFIG);
+  const req = (tok, folder, file, body = 'x') => new Request(`https://x/api/sourcebook/modules/upload?${q(folder, file)}`, { method: 'PUT', headers: { Authorization: `Bearer ${tok}` }, body });
+  assert.equal((await putUpload({ env, request: req('bad', 'New/책', 'a.html') })).status, 401);
+  assert.equal((await putUpload({ env, request: req(token, 'New/책', 'run.sh') })).status, 400);
+  assert.equal((await putUpload({ env, request: req(token, '../x', 'a.html') })).status, 400);
+  assert.equal((await putUpload({ env, request: req(token, 'New/책', 'a.html', '') })).status, 400);
+  const ok = await putUpload({ env, request: req(token, 'New/책', '12주 교사용.html', '<html>교사</html>') });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { ok: true, file: '12주 교사용.html' });
+  assert.equal(readFileSync(join(root, 'New', '책', 'html', '12주 교사용.html'), 'utf8'), '<html>교사</html>');
+  globalThis.fetch = (url, opts) => realFetch(String(url).replace('https://library.example.org', `http://127.0.0.1:${off.address().port}`), opts);
+  const old = await putUpload({ env, request: req(token, 'New/책', 'a.html') });
+  assert.equal(old.status, 501);
+  assert.match((await old.json()).error, /예전 판/);
 });
