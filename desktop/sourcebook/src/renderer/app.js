@@ -23,6 +23,9 @@ const art = new Map();
 const bookDesignOf = (bk) => (W && bk ? W.bookDesign(bk) : null);
 // 완성본(원래 틀로 짠 책자)에 디자인 색 입히기 (lib/findesign.js)
 const FD = window.WolkoFinDesign || null;
+// 사용자 결정 2026-12-19: 앱은 HTML 책의 글만 고친다. 디자인 바꾸기와 NAS PDF 보기는 앱에서 뺀다 (코드는 두고 끈다)
+const DESIGN_OFF = true;
+const PDF_OFF = true;
 /** 작은 표지 (디자인 창). 짜임·색은 styles.css 의 .cover.ds (큰 숫자 표지는 기본 12과로 보여 준다) */
 function miniCoverHtml(d, { series = '', title = '', foot = '' } = {}) {
   const m = W.miniCover(d);
@@ -85,7 +88,8 @@ async function refreshList({ cached = false } = {}) {
     state.device = r.device || state.device;
     state.loggedOut = !!r.loggedOut;
     state.offline = !!r.offline;
-    state.projects = r.books || [];
+    // PDF 로만 된 완성본(HTML 책이 아닌 것)은 앱 책장에 보이지 않는다. 서버에는 그대로 있다 (html 은 서버가 알려 준다)
+    state.projects = (r.books || []).filter(b => !(PDF_OFF && b.stage === 'finished' && b.html === false));
     refreshModules(); // NAS 모듈은 1분에 한 번만 새로 받는다
   }
   // 바뀐 것이 없으면 다시 그리지 않는다 (15초마다 새로 받는다)
@@ -105,7 +109,7 @@ async function refreshList({ cached = false } = {}) {
     + (state.offline ? ' · 인터넷이 끊겨 마지막으로 받은 책장을 보여 드려요' : '');
   ul.innerHTML = state.projects.map(p => {
     const theme = THEME_NAME[p.theme] ? p.theme : 'wave';
-    const design = bookDesignOf({ theme: p.theme, design: p.design });
+    const design = DESIGN_OFF ? null : bookDesignOf({ theme: p.theme, design: p.design });
     const look = design ? W.miniCover(design) : null;
     const remote = remoteRun(p.run);
     const busy = isBusy(p.id) || locksBook(p.run);
@@ -178,17 +182,17 @@ function renderModules() {
   $('#nasMods').hidden = !show;
   if (!show) { lastModKey = ''; return; }
   // 읽은 시각(scannedAt)은 받을 때마다 바뀌므로 빼고, 목록이 바뀌었을 때만 다시 그린다
-  const key = JSON.stringify([d.modules, d.stale, d.error]);
+  const key = JSON.stringify([d.modules, d.stale, d.error, state.projects.map(b => b.fromPath || '')]);
   if (key === lastModKey) return;
   lastModKey = key;
   const list = d.modules || [];
   const files = list.reduce((n, m) => n + m.files.length, 0);
   $('#nasSummary').textContent = d.error && !list.length ? d.error
-    : `Translations 폴더 · 모듈 ${list.length}개, 문서 ${files}개${d.stale ? ` · NAS에 닿지 못해 마지막으로 받은 목록이에요` : ''}`;
+    : `${list.every(m => !m.files.length) ? `HTML 책 ${list.length}권` : `Translations 폴더 · 모듈 ${list.length}개, 문서 ${files}개`}${d.stale ? ` · NAS에 닿지 못해 마지막으로 받은 목록이에요` : ''}`;
   $('#modules').innerHTML = list.map((m, i) => `<li><button type="button" class="mod-card" data-i="${i}">
       <span class="mod-name">${esc(m.name)}</span>
-      <span class="mod-meta">${(m.books || []).length ? `HTML 책 ${m.books.length}권 · ` : ''}${m.file ? '문서 1개' : `문서 ${m.files.length}개`} · ${esc(fmtSize(m.bytes || 0))}</span>
-      ${m.mtime ? `<span class="mod-meta">${esc(fmtDay(m.mtime))} 고침</span>` : ''}
+      <span class="mod-meta">${!m.files.length ? `HTML 책${m.books.length > 1 ? ` ${m.books.length}권` : ''}${bookFrom(m.books[0]) ? ' · 책장에 있음' : ''}` : `${(m.books || []).length ? `HTML 책 ${m.books.length}권 · ` : ''}${m.file ? '문서 1개' : `문서 ${m.files.length}개`} · ${esc(fmtSize(m.bytes || 0))}`}</span>
+      ${m.mtime && m.files.length ? `<span class="mod-meta">${esc(fmtDay(m.mtime))} 고침</span>` : ''}
     </button></li>`).join('');
   if (mods.open && $('#moduleDlg').open) renderModuleFiles();
 }
@@ -311,6 +315,8 @@ const fv = {
   pdfSeq: 0, pdfPal: null, // 원고 없는 책: 띄운 PDF 차례(늦게 온 답 버리기) · PDF 틀 색 { path, palette, error }
   // 함께 고치기: 글 토막마다 마지막으로 안 서버 글('파일:자리' → 글). 저장할 때 보내 그사이 다른 분이 고쳤는지 서버가 견준다
   known: new Map(), conflict: null, // conflict: { key, d, theirs, by } 다른 분과 같은 글을 함께 고친 때
+  // 되돌리기·다시 하기: 저장된 글 고침 한 번이 한 걸음 { ukey, f, s, before, after, all }. 책을 열 때마다 새로
+  undo: [], redo: [],
 };
 const edited = (p) => !!(p && p.manuscript && (p.manuscript.lessons || (p.manuscript.edits && p.manuscript.edits.length) || (p.manuscript.ids && Object.keys(p.manuscript.ids).length)));
 const isHtmlMs = () => !!(fv.ms && fv.ms.html);
@@ -336,6 +342,7 @@ async function openFinished(id) {
   $('#fvFilesBox').open = true;
   fv.drafts.clear();
   fv.known.clear(); fv.conflict = null;
+  fv.undo = []; fv.redo = []; renderFvHistory();
   Object.assign(fv, { id, project: null, source: null, ms: null, ed: null, pdfPath: null, lesson: -1, sel: null, over: [], proposal: null, asking: false, note: '', scrollY: 0, viewText: '', typedAt: 0, plain: '', plainTag: '', palette: null, sample: null });
   fv.seq++;
   renderFvDesign(); // 앞 책의 디자인 이름·버튼을 지운다
@@ -376,24 +383,26 @@ async function openFinished(id) {
       if (m.project) fv.project = m.project;
       fv.ed = fv.ms.editions[0] || null;
       $('#fvFilesBox').open = false; // 원고로 짠 책이 가운데에 — 처음 PDF 들은 접어 둔다
-      renderFvLessons(); renderFvEds(); renderFvFiles(); renderFvSide();
+      renderFvLessons(); renderFvEds(); renderFvFiles(); renderFvSide(); renderFvHistory();
       renderFvNas(await sb.manuscript.nasState(id).catch(() => null));
       await refreshFvPreview();
       return;
     }
-    fv.note = [fv.note, `원고를 열지 못해 NAS PDF 로 보여 드려요: ${m.error}`].filter(Boolean).join(' ');
+    fv.note = [fv.note, PDF_OFF ? `책을 열지 못했어요: ${m.error}` : `원고를 열지 못해 NAS PDF 로 보여 드려요: ${m.error}`].filter(Boolean).join(' ');
   }
   // 원고가 없는 완성본: NAS PDF 를 가운데에
   renderFvEds(); renderFvSide();
   const first = fvPdfItems()[0];
   if (first) showFvPdf(first.path); else fvStatus(fv.note);
 }
-const fvPdfItems = () => ((fv.project && fv.project.finished && fv.project.finished.items) || []).filter(i => !i.print);
+// 앱에서는 NAS 의 PDF 를 띄우지 않는다 (사용자 결정 2026-12-19: PDF 는 「확인용 PDF 책」 폴더에서 눈으로만 확인)
+const fvPdfItems = () => (PDF_OFF ? [] : ((fv.project && fv.project.finished && fv.project.finished.items) || []).filter(i => !i.print));
 async function closeFinished() {
   await fvFlush();
   fv.seq++;
   dropFvConflict(); // 고르지 않은 채 닫으면 내 글을 알림으로 남긴다
   fv.known.clear(); fv.conflict = null; $('#fvPeople').hidden = true;
+  fv.undo = []; fv.redo = [];
   fv.id = null; fv.project = null; fv.ms = null; fv.sel = null; fv.plain = ''; fv.plainTag = ''; fv.palette = null; fv.sample = null; fv.pdfPal = null;
   if ($('#designDlg').open && dz.finished) $('#designDlg').close();
   sb.projects.presence(null);
@@ -409,10 +418,11 @@ function renderFvFiles() {
   if (!p) { $('#fvFilesNote').textContent = fv.note || '불러오는 중이에요…'; return; }
   const f = p.finished || { items: [] };
   $('#fvTitle').textContent = p.titleKo || p.title;
-  $('#fvWhere').textContent = f.local && f.html ? `이 컴퓨터의 HTML 책 폴더 · ${f.localDir || ''}${edited(p) ? ' · 앱에서 고친 글' : ''}` : f.local ? '이 컴퓨터에서 그대로 넣은 PDF (NAS 책장 파일)' : `NAS · Translations / ${f.ref || ''}${fv.ms ? (fv.ms.html ? ' · HTML 책 html' : ' · 원고 source') : ''}${edited(p) ? ' · 앱에서 고친 원고' : ''}`;
+  $('#fvWhere').textContent = f.local && f.html ? `이 컴퓨터의 HTML 책 폴더 · ${f.localDir || ''}${edited(p) ? ' · 고친 글 있음' : ''}` : f.local ? '이 컴퓨터에서 그대로 넣은 PDF (NAS 책장 파일)' : `NAS 원본 · ${f.ref || ''}${edited(p) ? ' · 고친 글 있음' : ''}`;
   $('#fvFilesNote').textContent = [fv.note, fv.ms ? '처음 짜 둔 PDF 예요. 「보기」로 앱에서 고친 책자와 견줘 볼 수 있어요.' : '']
     .filter(Boolean).join(' ');
   $('#fvReset').hidden = !(fv.ms && edited(p));
+  $('#fvFilesBox').hidden = PDF_OFF;
   $('#fvFilesSum').textContent = `NAS 완성본 PDF ${f.items.length}개`;
   const groups = [['', f.items.filter(i => !i.print)], ...[...new Set(f.items.filter(i => i.print).map(i => dirOfPath(i.path).split('/').pop()))]
     .map(name => [name, f.items.filter(i => i.print && dirOfPath(i.path).split('/').pop() === name)])];
@@ -435,7 +445,7 @@ $('#fvFiles').addEventListener('click', async (e) => {
     : r.colorError ? `디자인 색을 입히지 못해 원래 PDF 를 저장했어요: ${r.colorError}${old}` : `내려받기 폴더에 저장했어요.${old}`, 7000);
 });
 /** 원고 없는 책에 디자인이 있어 PDF 에 색을 입혀 보여 줄지 */
-const fvPdfColor = () => !!(!fv.ms && fv.project && bookDesignOf(fv.project.booklet));
+const fvPdfColor = () => !!(!DESIGN_OFF && !fv.ms && fv.project && bookDesignOf(fv.project.booklet));
 /** NAS 의 PDF 하나를 가운데 칸에 */
 async function showFvPdf(p) {
   const id = fv.id;
@@ -475,8 +485,9 @@ function renderFvEds() {
     ? fv.ms.editions.map(e => ({ attr: 'data-ed', key: e, label: edName(e), on: fv.ed === e }))
     : pdfs.map(i => ({ attr: 'data-pdf', key: i.path, label: i.label, on: fv.pdfPath === i.path })));
   $('#fvEds').classList.toggle('seg-rows', !!$('#fvEds').querySelector('.seg-row'));
-  $('#fvPdf').hidden = $('#fvPrint').hidden = !(fv.ms && fv.ed);
-  if (fv.ms && fv.ed) $('#fvPdf').textContent = `${edName(fv.ed)} PDF 받기`;
+  $('#fvPdf').hidden = !(fv.ms && fv.ed);
+  $('#fvPrint').hidden = PDF_OFF || !(fv.ms && fv.ed); // 인쇄소용(재단 여백) PDF 는 앱에서 뺐다 — 앱 PDF 는 확인용뿐
+  if (fv.ms && fv.ed) { $('#fvPdf').textContent = '확인용 PDF 저장'; $('#fvPdf').title = `「${edName(fv.ed)}」 판을 눈으로 확인할 PDF 로 내려받기 폴더에 저장해요`; }
   renderFvDesign();
 }
 $('#fvEds').addEventListener('click', async (e) => {
@@ -557,7 +568,7 @@ function renderFvUnit() {
   $('#fvBox').hidden = !u;
   $('#fvHint').hidden = !!u;
   $('#fvAll').hidden = true;
-  $('#fvHint').textContent = '미리보기에서 고칠 글을 누르세요. 원고에서 그 글이 여기 열려요.';
+  $('#fvHint').textContent = '가운데 책에서 고칠 글을 누르면 여기에 열려요.';
   if (!u) return; // 고를 수 없는 곳을 눌렀을 뿐이면 고르던 충돌은 그대로 둔다 (다른 글을 고르거나 책을 닫을 때 정리)
   $('#fvAt').textContent = `${l ? `${l.no}과 「${l.title}」 쪽 · ` : ''}${u.f === 'html' ? `글 ${u.line}` : `원고 ${u.f} ${u.line}째 줄`}`;
   $('#fvField').innerHTML = `<div class="ms-field" data-unit="${esc(`${u.f}:${u.s}`)}"><span class="ms-label">글</span>`
@@ -582,7 +593,7 @@ function renderFvSide() {
   const f = s && l && l.fields[s.fi];
   $('#fvBox').hidden = !f;
   $('#fvHint').hidden = !!f;
-  $('#fvHint').textContent = !fv.ms ? (fv.project ? '이 책은 NAS 에 원고(source)가 없어 글은 고칠 수 없어요. 위 「디자인 만들기」로 PDF 의 색은 바꿀 수 있어요. 글·쪽·사진은 그대로예요.' : '')
+  $('#fvHint').textContent = !fv.ms ? (fv.project ? (DESIGN_OFF ? '이 책은 NAS 에 원고가 없어 앱에서 글을 고칠 수 없어요.' : '이 책은 NAS 에 원고(source)가 없어 글은 고칠 수 없어요. 위 「디자인 만들기」로 PDF 의 색은 바꿀 수 있어요. 글·쪽·사진은 그대로예요.') : '')
     : (l ? `${l.no}과의 칸은 아래에 모두 있어요. 미리보기에서 글을 누르면 그 칸이 여기 열려요.` : '미리보기에서 고칠 글을 누르세요. 원고의 그 칸이 여기 열려요.');
   if (f) {
     $('#fvAt').textContent = `${l.no}과 · ${f.group} · ${f.label}${s.j != null && f.kind !== 'text' ? ` ${s.j + 1}번` : ''}`;
@@ -697,6 +708,7 @@ document.querySelector('#finView aside').addEventListener('click', (e) => {
   const box = [...document.querySelectorAll('#finView .fv-form .ms-field[data-unit]')].find(x => x.dataset.unit === c.key);
   if (box) { const err = box.querySelector('.ms-err'); err.hidden = true; err.textContent = ''; }
   if (b.dataset.cf === 'mine') {
+    c.d.before = undefined; // 이번에 덮는 글은 그분 글 — 되돌리면 그분 글로
     fv.drafts.set(`u:${c.key}`, c.d);
     fvSaveUnit(`u:${c.key}`);
     return;
@@ -761,7 +773,9 @@ async function fvSaveUnit(key) {
   const prev = fv.pending.get(key) || Promise.resolve();
   const job = prev.catch(() => {}).then(() => {
     if (fv.id !== id) return { ok: false, gone: true };
-    const seen = fv.known.has(ukey) ? fv.known.get(ukey) : undefined;
+    // 되돌리기·다시 하기는 그 걸음이 바꾼 글(d.before)이 지금 서버 글일 때만 쓴다 — 그사이 다른 분이 고쳤으면 충돌로 알린다
+    const seen = d.hist ? d.before : fv.known.has(ukey) ? fv.known.get(ukey) : undefined;
+    if (d.before === undefined) d.before = seen; // 되돌리기에 쓸 고치기 전 글
     return sb.manuscript.save(id, null, { f: d.f, s: d.s, all: !!d.all, same: d.same, seen }, d.value).catch(e => ({ ok: false, error: errText(e) }));
   });
   fv.pending.set(key, job);
@@ -769,6 +783,16 @@ async function fvSaveUnit(key) {
   if (fv.pending.get(key) === job) fv.pending.delete(key);
   if (fv.id !== id || r.gone) return;
   box = boxOf();
+  if (r.conflict && d.hist) {
+    // 되돌리는 사이 다른 분이 같은 글을 고쳤다 — 그분 글을 덮어쓰지 않고, 열어 둔 칸도 그분 글로
+    fv.known.set(ukey, r.theirs);
+    const u = fv.sel && fv.sel.unit;
+    if (u && u.f === d.f && u.s === d.s) { u.t = r.theirs; u.base = r.theirs; }
+    if (box) { box.classList.remove('saving'); const area = box.querySelector('textarea'); if (area && !fv.drafts.has(key)) area.value = r.theirs; }
+    toast(`${r.by ? `${r.by} 님이` : '다른 분이'} 그사이 이 글을 고쳐서 ${d.hist === 'undo' ? '되돌리지' : '다시 하지'} 않았어요.`, 7000);
+    renderFvHistory(); scheduleFvPreview(300);
+    return r;
+  }
   if (r.conflict) {
     // 다른 분이 그사이 같은 글을 고쳤다 — 덮어쓰지 않고 고르게 한다
     fv.conflict = { key: ukey, d, theirs: r.theirs, by: r.by };
@@ -782,18 +806,26 @@ async function fvSaveUnit(key) {
     const err = box.querySelector('.ms-err');
     err.hidden = r.ok; err.textContent = r.ok ? '' : r.error;
     if (r.ok) box.classList.add('saved');
-  } else if (!r.ok) toast(`원고 ${d.f}: ${r.error}`, 8000);
+  } else if (!r.ok && !d.hist) toast(`원고 ${d.f}: ${r.error}`, 8000);
+  if (!r.ok && d.hist) { (d.hist === 'undo' ? fv.undo : fv.redo).push(d.entry); renderFvHistory(); } // 못 했으면 그 걸음을 그대로 둔다
   if (r.ok) {
+    fvRecord(d, ukey, r.text);
     fv.known.set(ukey, r.text);
     if (fv.conflict && fv.conflict.key === ukey) fv.conflict = null;
     const u = fv.sel && fv.sel.unit;
-    if (u && u.f === d.f && u.s === d.s) { if (!u.edited) u.orig = u.orig || u.t; u.t = r.text; u.edited = true; if (d.all) u.base = r.text; }
+    if (u && u.f === d.f && u.s === d.s) {
+      if (!u.edited) u.orig = u.orig || u.t; u.t = r.text; u.edited = true; if (d.all) u.base = r.text;
+      // 되돌리기·다시 하기로 바뀐 글은 열어 둔 칸에도 (쓰는 중인 칸은 저장 전에 비웠다)
+      const area = d.hist && box && box.querySelector('textarea');
+      if (area && !fv.drafts.has(key)) area.value = r.text;
+    }
     if (fv.ms && Number.isInteger(r.missed)) fv.ms.missed = r.missed;
     if (r.count > 1) fvStatus(`원고의 같은 글 ${r.count}곳을 함께 바꿨어요. 다시 짜는 중이에요…`);
     if (fv.project) fv.project.manuscript = { ...(fv.project.manuscript || {}), edits: [{ f: d.f, s: d.s }] };
     $('#fvReset').hidden = false;
     scheduleFvPreview();
   }
+  return r;
 }
 document.querySelector('#finView aside').addEventListener('input', (e) => {
   const el = e.target;
@@ -824,6 +856,56 @@ async function fvFlush() {
   }
   await Promise.all([...fv.pending.values()]);
 }
+
+// ── 되돌리기 · 다시 하기 (완성본 HTML 책의 글) ──────────────────────────────
+// 저장된 고침 한 번이 한 걸음이다 (치는 동안은 0.7초 쉬면 저장되므로 그 사이 친 글이 한 걸음). 되돌리기도 보통 저장과 같은 길로
+// 서버에 쓰므로 팀원 모두에게 바로 보이고, 그사이 다른 분이 그 글을 고쳤으면 덮어쓰지 않고 알린다
+const FV_HISTORY_MAX = 100;
+function fvRecord(d, ukey, text) {
+  if (d.hist === 'undo') fv.redo.push(d.entry);
+  else if (d.hist === 'redo') fv.undo.push(d.entry);
+  else if (d.before !== undefined && d.before !== text) {
+    fv.undo.push({ ukey, f: d.f, s: d.s, before: d.before, after: text, all: !!d.all });
+    if (fv.undo.length > FV_HISTORY_MAX) fv.undo.shift();
+    fv.redo = [];
+  }
+  renderFvHistory();
+}
+function renderFvHistory() {
+  const on = !!(fv.ms && fv.ms.kind === 'text');
+  $('#fvUndo').disabled = !on || !fv.undo.length;
+  $('#fvRedo').disabled = !on || !fv.redo.length;
+  const peek = (e) => (e ? `「${String(e.before === undefined ? '' : e.before).slice(0, 30)}」 → 「${String(e.after).slice(0, 30)}」` : '');
+  $('#fvUndo').title = fv.undo.length ? `되돌리기 (⌘/Ctrl+Z): ${peek(fv.undo[fv.undo.length - 1])}` : '되돌릴 고침이 없어요 (⌘/Ctrl+Z)';
+  $('#fvRedo').title = fv.redo.length ? `다시 하기 (⇧⌘/Ctrl+Shift+Z): ${peek(fv.redo[fv.redo.length - 1])}` : '다시 할 것이 없어요 (⇧⌘/Ctrl+Shift+Z)';
+}
+let fvHistBusy = false;
+async function fvHistory(dir) {
+  if (fvHistBusy || !fv.id || !fv.ms || fv.ms.kind !== 'text') return;
+  fvHistBusy = true;
+  try {
+    await fvFlush(); // 치던 글을 먼저 저장해 한 걸음으로 (그래야 그것부터 되돌린다)
+    const e = (dir === 'undo' ? fv.undo : fv.redo).pop();
+    renderFvHistory();
+    if (!e) { toast(dir === 'undo' ? '되돌릴 고침이 없어요.' : '다시 할 것이 없어요.', 2500); return; }
+    const key = `u:${e.ukey}`;
+    const value = dir === 'undo' ? e.before : e.after;
+    // 함께 바꾼 글(같은 글 여러 곳)이면 바꾼 글들을 다시 함께
+    // 한 글씩 되돌린다 (「같은 글 함께 바꾸기」로 바꾼 다른 곳은 따로 되돌리지 않는다 — 원래 같던 엉뚱한 글까지 바꾸지 않게)
+    fv.drafts.set(key, { f: e.f, s: e.s, value, all: false, before: dir === 'undo' ? e.after : e.before, hist: dir, entry: e });
+    const r = await fvSaveUnit(key);
+    if (r && r.ok) toast(`${dir === 'undo' ? '되돌렸어요' : '다시 했어요'}: 「${String(value).slice(0, 60)}」`, 3000);
+    else if (r && !r.ok && !r.conflict) toast(`${dir === 'undo' ? '되돌리지' : '다시 하지'} 못했어요: ${r.error || ''}`, 6000);
+  } finally { fvHistBusy = false; }
+}
+$('#fvUndo').addEventListener('click', () => fvHistory('undo'));
+$('#fvRedo').addEventListener('click', () => fvHistory('redo'));
+// 편집 메뉴·단축키(⌘/Ctrl+Z, ⇧⌘/Ctrl+Shift+Z, Ctrl+Y): 완성본 HTML 책이 열려 있으면 책의 글을, 아니면 글 칸 안에서 되돌린다
+if (sb.onHistory) sb.onHistory((action) => {
+  const act = action === 'redo' ? 'redo' : 'undo';
+  if (!$('#finView').hidden && fv.ms && fv.ms.kind === 'text') { fvHistory(act); return; }
+  document.execCommand(act);
+});
 
 // Claude 에게 맡기기 (고른 줄 하나)
 $('#fvAsk').addEventListener('click', async () => {
@@ -865,7 +947,7 @@ let fvPreviewSeq = 0;
 let fvPreviewBusy = false;
 /** 원래 색 책자(fv.plain)에 이 책의 지금 디자인 색을 입힌 것 */
 function fvColored() {
-  const d = fv.project ? bookDesignOf(fv.project.booklet) : null;
+  const d = !DESIGN_OFF && fv.project ? bookDesignOf(fv.project.booklet) : null;
   return d && FD ? FD.recolorHtml(fv.plain, d, { palette: fv.palette || undefined }) : fv.plain;
 }
 async function refreshFvPreview() {
@@ -1094,23 +1176,23 @@ function renderFvNas(st) {
   box.hidden = !show;
   if (!show) return;
   const when = st && st.at ? new Date(st.at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) : '';
-  $('#fvNasText').textContent = !st ? (edited(fv.project) ? '고친 원고는 NAS 「앱 수정본」 폴더에 따로 써요.' : '글을 고치면 NAS 「앱 수정본」 폴더에 따로 써요. NAS 원본은 그대로예요.')
-    : st.ok ? `${when} NAS 「앱 수정본」에 썼어요${st.count ? ` (고친 곳 ${st.count}개)` : ' (고친 곳 없음)'}.`
-      : `NAS 「앱 수정본」에 쓰지 못했어요: ${st.error}`;
+  $('#fvNasText').textContent = !st ? '고친 글은 조금 뒤 NAS 책 폴더의 「앱 수정본」에 저절로 저장돼요. 원본은 그대로예요.'
+    : st.ok ? `${when} NAS에 저장했어요${st.count ? ` (고친 글 ${st.count}곳)` : ' (고친 글 없음)'}.`
+      : `NAS에 저장하지 못했어요: ${st.error}`;
   $('#fvNasText').classList.toggle('warn', !!(st && !st.ok));
 }
 sb.manuscript.onNas((st) => { if (st && st.id === fv.id) renderFvNas(st); });
 $('#fvNasPush').addEventListener('click', async () => {
   if (!fv.id) return;
   const id = fv.id;
-  $('#fvNasText').textContent = 'NAS 「앱 수정본」에 쓰는 중이에요…';
+  $('#fvNasText').textContent = 'NAS에 저장하는 중이에요…';
   const st = await sb.manuscript.nasPush(id).catch(e => ({ ok: false, error: errText(e) }));
   if (fv.id === id) renderFvNas(st);
 });
 $('#fvPdf').addEventListener('click', () => fvRender(false));
 $('#fvPrint').addEventListener('click', () => fvRender(true));
 $('#fvReset').addEventListener('click', async () => {
-  if (!fv.id || !confirm('앱에서 고친 원고를 모두 지우고 NAS 의 원래 원고로 되돌릴까요?\n팀원 모두에게 적용되고 되돌릴 수 없어요.')) return;
+  if (!fv.id || !confirm('이 책에서 고친 글을 모두 지우고 NAS 원본 글로 되돌릴까요?\n팀원 모두에게 적용되고, 「되돌리기」로도 다시 살릴 수 없어요.')) return;
   const id = fv.id;
   fv.timers.forEach(t => clearTimeout(t)); fv.timers.clear(); fv.drafts.clear();
   await Promise.all([...fv.pending.values()]);
@@ -1119,7 +1201,7 @@ $('#fvReset').addEventListener('click', async () => {
 });
 $('#fvRemove').addEventListener('click', async () => {
   const p = fv.project;
-  if (!p || !confirm(`「${p.titleKo || p.title}」을(를) 팀 책장에서 지울까요?\n모든 팀원의 책장에서 사라져요. NAS 의 PDF 는 그대로 남아요.`)) return;
+  if (!p || !confirm(`「${p.titleKo || p.title}」을(를) 팀 책장에서 뺄까요?\n모든 팀원의 책장에서 사라져요. NAS 의 원본 책은 그대로 남아 「NAS의 HTML 책」에서 다시 꽂을 수 있어요.`)) return;
   await fvFlush();
   await sb.projects.remove(p.id);
   closeFinished();
@@ -1718,7 +1800,9 @@ const bookTitleOf = (p) => (p && ((p.booklet && p.booklet.title) || p.titleKo ||
 
 function renderDesignArea() {
   const f = $('#bookletForm');
-  if (!W || !state.current) return;
+  // 「디자인 만들기」는 뺐다 (사용자 결정 2026-12-19: 시안이 색만 바뀌고 표지가 좋지 않다. 디자인은 리소스 개발 쪽에서 마친다)
+  const old = $('.ds-area', f); if (old) old.remove();
+  if (DESIGN_OFF || !W || !state.current) return;
   let box = $('.ds-area', f);
   if (!box) { box = document.createElement('div'); box.className = 'ds-area'; $('.themes', f).after(box); }
   const p = state.current;
@@ -1917,7 +2001,7 @@ $('#dsReset').addEventListener('click', async () => {
 /** 완성본 머리의 「디자인 만들기」 단추와 지금 디자인 이름 — 원고로 짠 책자, 또는 원고 없이 PDF 만 있는 책 (PDF 의 색을 바꾼다) */
 function renderFvDesign() {
   const p = fv.project;
-  const can = !!(W && FD && p && (fv.ms || fvPdfItems().length));
+  const can = !DESIGN_OFF && !!(W && FD && p && (fv.ms || fvPdfItems().length));
   const d = can ? bookDesignOf(p.booklet) : null;
   $('#fvDsMake').hidden = !can;
   $('#fvDsMake').textContent = can && dz.making.has(p.id) ? '시안 만드는 중' : '디자인 만들기';

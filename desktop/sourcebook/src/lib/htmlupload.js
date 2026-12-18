@@ -46,12 +46,17 @@ function cleanDest(value) {
   return parts.join('/');
 }
 /** 고른 폴더가 NAS 의 Translations 안이면 그 아래 경로를, 아니면 「모듈/책 제목」을 권한다 */
+// 앱이 보는 NAS 폴더 (Translations/앱용 HTML 책/<책>/html). 사용자 결정 2026-12-19
+const HTML_ROOT = '앱용 HTML 책';
 function suggestDest(bookDir, book) {
-  const segs = bookDir.split(/[\\/]+/).map(x => x.normalize('NFC'));
-  const at = segs.lastIndexOf('Translations');
-  if (at >= 0 && segs.length > at + 1) { const d = cleanDest(segs.slice(at + 1).join('/')); if (d) return d; }
-  const title = String(book.title || path.basename(bookDir)).replace(/[\\/:*?"<>|]/g, ' ').trim();
-  return cleanDest(book.module ? `${book.module}/${title}` : title) || '';
+  const segs = bookDir.split(/[\\/]+/).filter(Boolean).map(x => x.normalize('NFC'));
+  const at = segs.lastIndexOf(HTML_ROOT);
+  if (at >= 0 && segs.length > at + 1) { const d = cleanDest(segs.slice(at).join('/')); if (d) return d; }
+  if (at >= 0 && at === segs.length - 1) return cleanDest(`${HTML_ROOT}/${String(book.title || '').replace(/[\\/:*?"<>|]/g, ' ').trim()}`) || '';
+  // NAS Translations 안의 다른 폴더나 이 컴퓨터의 폴더면: 앱용 HTML 책/<책 폴더 이름 또는 제목>
+  const inNas = segs.includes('Translations');
+  const name = String((inNas && segs[segs.length - 1]) || book.title || path.basename(bookDir)).replace(/[\\/:*?"<>|]/g, ' ').trim();
+  return cleanDest(`${HTML_ROOT}/${name}`) || '';
 }
 
 module.exports = { htmlUploadFiles, cleanDest, suggestDest, UPLOAD_MAX };

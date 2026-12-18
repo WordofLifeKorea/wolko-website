@@ -27,7 +27,9 @@ test('cleanDest: 「모듈/책」 꼴만, 작업 폴더·위로 가기·이상�
 });
 
 test('suggestDest: NAS Translations 안이면 그 아래 경로, 아니면 모듈/제목', () => {
-  assert.equal(suggestDest('/Volumes/wolko/Media & Resources/Translations/Accelerate/앞으로 나아가라', { title: '앞으로 나아가라' }), 'Accelerate/앞으로 나아가라');
-  assert.equal(suggestDest('C:\\Users\\a\\Desktop\\book', { title: '나의 이야기', module: 'My Story' }), 'My Story/나의 이야기');
-  assert.equal(suggestDest('/tmp/x', { title: 'A/B: 책' }), 'A B  책');
+  assert.equal(suggestDest('/Volumes/wolko/Media & Resources/Translations/앱용 HTML 책/모빌라이즈 12과', { title: '모빌라이즈' }), '앱용 HTML 책/모빌라이즈 12과');
+  assert.equal(suggestDest('/Volumes/wolko/Media & Resources/Translations/Accelerate/앞으로 나아가라', { title: '앞으로' }), '앱용 HTML 책/앞으로 나아가라');
+  assert.equal(suggestDest('C:\\Users\\a\\Desktop\\book', { title: '나의 이야기', module: 'My Story' }), '앱용 HTML 책/나의 이야기');
+  assert.equal(suggestDest('/tmp/x', { title: 'A/B: 책' }), '앱용 HTML 책/A B  책');
+  assert.equal(suggestDest('/Volumes/wolko/Translations/앱용 HTML 책', { title: '새 책' }), '앱용 HTML 책/새 책');
 });

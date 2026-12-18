@@ -217,7 +217,8 @@ test('색 낱말: #rgb·#rrggbbaa·rgb() 모양을 지키고 범위 밖은 그�
 test('앱에 이어짐: 완성본을 짤 때 디자인 색, 미리보기는 원래 색 책자도 함께, 화면은 findesign.js 를 읽는다', () => {
   const main = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
   // PDF: 짜기 전에 그림을 넣고 틀의 색을 찾아 칠한다 · 미리보기: 원래 색으로 짜서 그 틀의 색(palette)과 함께 돌려준다
-  assert.match(main, /const design = recolor \? D\.bookDesign\(project\.booklet\) : null;/);
+  assert.match(main, /const design = recolor && !DESIGN_OFF \? D\.bookDesign\(project\.booklet\) : null;/);
+  assert.match(main, /const DESIGN_OFF = true;/); // 2026-12-19: 디자인 바꾸기는 꺼 두었다
   assert.match(main, /palette = FD\.templatePalette\(inl\);\r?\n\s*if \(design\) html = FD\.recolorHtml\(inl, design, \{ palette \}\);/);
   assert.match(main, /layoutEdition\(project, edition, 0, \{ recolor: false \}\)/);
   assert.match(main, /html: FD\.mapMarkup\(laid, \(v\) => v, svg\), palette, over/);

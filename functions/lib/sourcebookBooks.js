@@ -117,12 +117,17 @@ export async function viewers(env, now = Date.now()) {
 
 export async function listBooks(env, now = Date.now()) {
   return withTables(env, async () => {
-    const rows = (await env.DB.prepare('SELECT id, rev, meta, createdBy, createdName, createdAt, updatedBy, updatedName, updatedAt, run FROM sourcebook_books WHERE deletedAt IS NULL ORDER BY updatedAt DESC').all()).results || [];
+    // html: 완성본이 HTML 책(finished.html)인지 — 앱은 PDF 로만 된 완성본을 책장에서 숨긴다. 완성본만 몸통을 들여다본다 (작다)
+    const rows = (await env.DB.prepare(`SELECT id, rev, meta, createdBy, createdName, createdAt, updatedBy, updatedName, updatedAt, run,
+      CASE WHEN json_valid(meta) THEN CASE WHEN json_extract(meta, '$.stage') = 'finished'
+        THEN CASE WHEN json_valid(body) THEN COALESCE(json_extract(body, '$.finished.html'), 0) ELSE 0 END END END AS html
+      FROM sourcebook_books WHERE deletedAt IS NULL ORDER BY updatedAt DESC`).all()).results || [];
     const seen = await viewers(env, now);
     return rows.map(r => ({
       id: r.id, rev: Number(r.rev), ...parse(r.meta, {}), createdAt: r.createdAt, updatedAt: r.updatedAt,
       createdBy: who(r.createdBy, r.createdName), updatedBy: who(r.updatedBy, r.updatedName),
       run: activeRun(r.run, now), viewers: seen[r.id] || [],
+      ...(r.html == null ? {} : { html: !!r.html }),
     }));
   });
 }

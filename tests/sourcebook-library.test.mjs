@@ -9,7 +9,7 @@ import { onRequestPost as postEdited } from '../functions/api/sourcebook/modules
 import { onRequestGet as getSource } from '../functions/api/sourcebook/modules/source.js';
 import { onRequestGet as listModules } from '../functions/api/sourcebook/modules/index.js';
 import { onRequestGet as getModuleFile } from '../functions/api/sourcebook/modules/file.js';
-import { libraryConfig, cleanLibraryPath, cleanModules, cleanInstaller, cleanInstallerRequest, cleanFolderPath, cleanSourceFile, cleanEditedName, cleanUploadName } from '../functions/lib/sourcebookLibrary.js';
+import { libraryConfig, cleanLibraryPath, cleanModules, appModules, HTML_ROOT, cleanInstaller, cleanInstallerRequest, cleanFolderPath, cleanSourceFile, cleanEditedName, cleanUploadName } from '../functions/lib/sourcebookLibrary.js';
 import { onRequestGet as latestUpdate } from '../functions/api/sourcebook/update/latest.js';
 import { onRequestGet as updateFile } from '../functions/api/sourcebook/update/file.js';
 import { createHubSessionToken } from '../functions/lib/hubAccounts.js';
@@ -173,9 +173,10 @@ test('cleanLibraryPath and cleanModules keep only sane values', () => {
   assert.equal(cleanLibraryPath('A/b.pdf'), 'A/b.pdf');
   assert.equal(cleanLibraryPath(nfd('놓치는 조각/노트.docx')), '놓치는 조각/노트.docx');
   for (const bad of ['', 'A/../b.pdf', 'A//b.pdf', '.x/b.pdf', 'A/b.exe', 'A\\b.pdf', 'a'.repeat(1001) + '.pdf', null]) assert.equal(cleanLibraryPath(bad), null, String(bad));
-  const out = cleanModules({ modules: [{ name: 'M', path: 'M', file: false, files: [{ path: 'M/a.pdf', name: 'a.pdf', size: 3, mtime: '2026-12-16T00:00:00.000Z', extra: 1 }, { path: '../x.pdf', name: 'x.pdf', size: 1 }], bytes: 3 }, { name: '', files: [] }, 'junk'], scannedAt: 'T' });
+  const out = cleanModules({ modules: [{ name: 'M', path: 'M', file: false, files: [{ path: 'M/a.docx', name: 'a.docx', size: 3, mtime: '2026-12-16T00:00:00.000Z', extra: 1 }, { path: '../x.docx', name: 'x.docx', size: 1 }, { path: 'M/b.pdf', name: 'b.pdf', size: 1 }], bytes: 3 }, { name: '', files: [] }, 'junk'], scannedAt: 'T' });
   assert.equal(out.modules.length, 1);
-  assert.deepEqual(out.modules[0].files, [{ path: 'M/a.pdf', name: 'a.pdf', size: 3, mtime: '2026-12-16T00:00:00.000Z' }]);
+  // 앱에는 PDF 를 보이지 않는다 (사용자 결정 2026-12-19)
+  assert.deepEqual(out.modules[0].files, [{ path: 'M/a.docx', name: 'a.docx', size: 3, mtime: '2026-12-16T00:00:00.000Z' }]);
   assert.equal(out.scannedAt, 'T');
 });
 
@@ -196,7 +197,9 @@ test('modules API: login required, not configured, list and file passthrough', a
   const { env: env2, token: token2 } = await envWith(CONFIG);
   const list = await (await listModules({ env: env2, request: get(token2, '/api/sourcebook/modules') })).json();
   assert.equal(list.configured, true);
-  assert.equal(list.modules.length, 4);
+  // NAS 서비스는 PDF 도 알려 주지만 홈페이지는 앱에 PDF 를 넘기지 않는다 — PDF 만 있는 모듈은 빠진다
+  assert.ok(list.modules.length >= 1);
+  assert.ok(list.modules.every(m => m.files.every(f => !/\.pdf$/i.test(f.path)) && !/\.pdf$/i.test(m.path)));
   const path = '놓치는 조각/발표자용 노트.docx';
   const r = await getModuleFile({ env: env2, request: get(token2, `/api/sourcebook/modules/file?path=${encodeURIComponent(path)}`) });
   assert.equal(r.status, 200);
@@ -355,7 +358,8 @@ test('source API: login, clean paths, list and file passthrough', async (t) => {
   assert.equal((await getSource({ env, request: get(token, url('&file=..%2Fx.py')) })).status, 400);
   assert.equal((await getSource({ env, request: get(token, url('&file=none.py')) })).status, 404);
   const mods = await (await listModules({ env, request: get(token, '/api/sourcebook/modules') })).json();
-  assert.deepEqual(mods.modules[0].sources, [book]);
+  // 원고(source)만 있고 PDF 로 짠 책자는 앱 목록에 보이지 않는다 (사용자 결정 2026-12-19)
+  assert.ok(mods.modules.every(m => !(m.sources || []).includes(book)));
 });
 
 test('앱 수정본: 책 폴더 안 「앱 수정본」에만 쓰고, 지난 파일은 바꾼다', async (t) => {
@@ -521,4 +525,25 @@ test('HTML 책 올리기: 홈페이지를 거쳐 책 폴더의 html/ 에만 쓰�
   const old = await putUpload({ env, request: req(token, 'New/책', 'a.html') });
   assert.equal(old.status, 501);
   assert.match((await old.json()).error, /예전 판/);
+});
+
+test('appModules: 「앱용 HTML 책」이 있으면 그 안의 HTML 책만 한 권씩, 없으면 PDF 만 뺀다', () => {
+  const f = (path) => ({ path, name: path.split('/').pop(), size: 1, mtime: '' });
+  const withRoot = cleanModules({ modules: [
+    { name: 'Missing Piece', path: 'Missing Piece', files: [f('Missing Piece/a.pdf'), f('Missing Piece/b.docx')], books: ['Missing Piece/교사교육자료'] },
+    { name: '확인용 PDF 책', path: '확인용 PDF 책', files: [f('확인용 PDF 책/x/y.pdf')] },
+    { name: HTML_ROOT, path: nfd(HTML_ROOT), files: [f(`${HTML_ROOT}/안내.txt`)], books: [`${HTML_ROOT}/모빌라이즈 12과`, `${HTML_ROOT}/나의 이야기/12과`], mtime: 'T' },
+    { name: '12과 공과책 구성안', path: '12과 공과책 구성안.pdf', file: true, files: [f('12과 공과책 구성안.pdf')] },
+  ] }).modules;
+  assert.deepEqual(withRoot.map(m => [m.name, m.path, m.books, m.files.length]), [
+    ['모빌라이즈 12과', `${HTML_ROOT}/모빌라이즈 12과`, [`${HTML_ROOT}/모빌라이즈 12과`], 0],
+    ['나의 이야기 / 12과', `${HTML_ROOT}/나의 이야기/12과`, [`${HTML_ROOT}/나의 이야기/12과`], 0],
+  ]);
+  const noRoot = appModules([
+    { name: 'M', path: 'M', file: false, files: [f('M/a.pdf'), f('M/b.docx')], sources: [], books: [] },
+    { name: 'P', path: 'P', file: false, files: [f('P/a.PDF')], sources: [], books: [] },
+    { name: 'H', path: 'H', file: false, files: [f('H/a.pdf')], sources: [], books: ['H/책'] },
+    { name: 'x', path: 'x.pdf', file: true, files: [f('x.pdf')], sources: [], books: [] },
+  ]);
+  assert.deepEqual(noRoot.map(m => [m.path, m.files.map(x => x.path), m.books]), [['M', ['M/b.docx'], []], ['H', [], ['H/책']]]);
 });
