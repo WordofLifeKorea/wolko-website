@@ -485,8 +485,8 @@ function renderFvEds() {
     ? fv.ms.editions.map(e => ({ attr: 'data-ed', key: e, label: edName(e), on: fv.ed === e }))
     : pdfs.map(i => ({ attr: 'data-pdf', key: i.path, label: i.label, on: fv.pdfPath === i.path })));
   $('#fvEds').classList.toggle('seg-rows', !!$('#fvEds').querySelector('.seg-row'));
-  $('#fvPdf').hidden = !(fv.ms && fv.ed);
-  $('#fvPrint').hidden = PDF_OFF || !(fv.ms && fv.ed); // 인쇄소용(재단 여백) PDF 는 앱에서 뺐다 — 앱 PDF 는 확인용뿐
+  // PDF 내보내기는 남긴다 (사용자 2026-12-19): 확인용 PDF 와 인쇄소용(재단 여백 3mm) PDF
+  $('#fvPdf').hidden = $('#fvPrint').hidden = !(fv.ms && fv.ed);
   if (fv.ms && fv.ed) { $('#fvPdf').textContent = '확인용 PDF 저장'; $('#fvPdf').title = `「${edName(fv.ed)}」 판을 눈으로 확인할 PDF 로 내려받기 폴더에 저장해요`; }
   renderFvDesign();
 }
