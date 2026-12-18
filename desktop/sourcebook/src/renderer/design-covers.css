@@ -1,0 +1,75 @@
+/* WOLKO Publisher — Claude 가 만든 디자인의 표지 짜임 (lib/designs.js 의 CHOICES.layout · tone · align · title).
+ * 2026-12-18 사용자 「표지가 2000년대 초반 디자인 같다」 → 그림 무늬를 없애고 요즘 출판 표지 짜임 다섯으로:
+ *   poster  큰 제목 — 아주 큰 제목 글자와 넉넉한 여백, 강조색 짧은 막대 하나
+ *   block   색 면   — 표지 아래쪽 절반을 큰 색 면으로, 제목은 그 면 위쪽에
+ *   column  세로 기둥 — 왼쪽에 세로 색 기둥(아래에 과 수), 제목은 오른쪽
+ *   quiet   여백    — 가운데보다 조금 위에 차분한 제목, 가는 선 하나
+ *   numeral 큰 숫자 — 과·세션 수를 아주 크게(가는 글자), 제목은 아래
+ * tone: color = 주색 바탕(흰 글자), paper = 크림 바탕(주색 글자). 노트·학생용(.cover-light)은 늘 밝은 변형.
+ * A5 책자(booklet.css: .cover-top .series .cover-main .subtitle .cover-foot)와 4×6배판 두 판 책자(edition.css: .cv-top .cv-main .cv-kind .cv-sub .cv-name .cv-foot)가
+ * 같이 쓴다. 크기는 --k(4×6배판 1, A5 .8)를 곱해 잡는다. 색은 lib/designs.js 의 변수(--c1 주색, --c2t 주색 위 강조색, --accent 밝은 바탕 위 강조색, --ds-paper, --ds-block 옅은 주색 면, --ds-warm 옅은 강조색 면). */
+
+.ds .cover { --k: 1; --px: 20mm; --bg: var(--c1); --fg: #fff; --hl: var(--c2t); --rule: rgba(255,255,255,.42);
+  position: relative; overflow: hidden; background: var(--bg); color: var(--fg); box-shadow: none; }
+.ds .cover:has(.cover-main) { --k: .8; --px: 18mm; }
+.ds.ds-tone-paper .cover, .ds .cover.cover-light { --bg: var(--ds-paper); --fg: var(--c1); --hl: var(--accent); --rule: color-mix(in srgb, var(--c1) 35%, transparent); }
+.ds .cover > :not(.ds-art) { position: relative; z-index: 1; }
+.ds-art { position: absolute; z-index: 0; pointer-events: none; display: none; }
+.ds-num { display: none; }
+
+/* 위·아래 작은 글 — 선은 가늘고 옅게 */
+.ds .cover .cv-top, .ds .cover .series { border-bottom: .5pt solid var(--rule); font-family: 'Pretendard', 'Noto Sans KR', sans-serif; font-size: calc(8pt * var(--k) + .5pt); letter-spacing: .2em; }
+.ds .cover .cv-foot, .ds .cover .cover-foot { border-top: .5pt solid var(--rule); font-family: 'Pretendard', 'Noto Sans KR', sans-serif; font-size: calc(8pt * var(--k) + .3pt); color: inherit; }
+.ds .cover .cv-kind { color: var(--hl); opacity: 1; font-size: calc(10pt * var(--k)); letter-spacing: .22em; margin-bottom: calc(6mm * var(--k)); }
+.ds .cover .cv-sub, .ds .cover .subtitle { font-family: 'Pretendard', 'Noto Sans KR', sans-serif; font-size: calc(11pt * var(--k) + .5pt); line-height: 1.6; opacity: .88; margin-top: calc(6mm * var(--k)); max-width: 120mm; }
+.ds .cover .cv-shape { display: none; }
+
+/* 제목 글꼴 — 크기는 짜임마다, 굵기·자간은 글꼴마다 */
+.ds .cover h1 { font-family: 'Pretendard', 'Noto Sans KR', sans-serif; font-weight: 800; letter-spacing: -.045em; line-height: 1.1; font-size: calc(var(--h1, 40pt) * var(--k)); color: inherit; text-wrap: balance; }
+.ds-title-sans-light .cover h1 { font-weight: 300; letter-spacing: -.035em; line-height: 1.14; }
+.ds-title-serif .cover h1 { font-family: 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif; font-weight: 700; letter-spacing: -.04em; line-height: 1.2; --h1s: .88; font-size: calc(var(--h1, 40pt) * var(--k) * .88); }
+
+/* 제목 자리 (poster · quiet · numeral) */
+.ds-align-top .cover .cv-main, .ds-align-top .cover .cover-main { margin-top: calc(16mm * var(--k)); margin-bottom: auto; }
+.ds-align-bottom .cover .cv-main, .ds-align-bottom .cover .cover-main { margin-top: auto; margin-bottom: calc(12mm * var(--k)); }
+
+/* ── poster: 큰 제목 ── */
+.ds-cover-poster .cover { --h1: 60pt; }
+.ds-cover-poster .cover .cv-main::before, .ds-cover-poster .cover .cover-main::before { content: ''; display: block; width: calc(18mm * var(--k)); height: calc(2.4mm * var(--k)); background: var(--hl); margin-bottom: calc(8mm * var(--k)); }
+.ds-cover-poster .cover .cv-kind { color: inherit; opacity: .8; }
+
+/* ── block: 아래 절반 색 면 (주색 바탕이면 주색 면에 흰 글자, 크림 바탕이면 옅은 주색 면에 주색 글자) ── */
+.ds-cover-block .cover { --h1: 42pt; --bg: var(--ds-paper); --fg: var(--c1); --rule: color-mix(in srgb, var(--c1) 35%, transparent); --face: var(--c1); --on: #fff; --onhl: var(--c2t); }
+.ds-cover-block.ds-tone-paper .cover { --face: var(--ds-block); --on: var(--c1); --onhl: var(--accent); }
+.ds-cover-block .cover.cover-light { --face: var(--ds-warm); --on: var(--c1); --onhl: var(--accent); }
+.ds-cover-block .cover .ds-art { display: block; left: 0; right: 0; bottom: 0; height: 47%; background: var(--face); }
+.ds-cover-block .cover .cv-main, .ds-cover-block .cover .cover-main { position: absolute; left: var(--px); right: var(--px); top: calc(53% + 11mm * var(--k)); margin: 0; color: var(--on); }
+.ds-cover-block .cover .cv-kind { color: var(--onhl); }
+.ds-cover-block .cover .cv-foot, .ds-cover-block .cover .cover-foot, .ds-cover-block .cover .cv-name { margin-top: auto; color: var(--on); border-color: color-mix(in srgb, var(--on) 40%, transparent); }
+.ds-cover-block .cover .cv-name { margin-bottom: 8mm; }
+
+/* ── column: 왼쪽 세로 기둥 ── */
+.ds-cover-column .cover { --h1: 40pt; --bg: var(--ds-paper); --fg: var(--c1); --rule: color-mix(in srgb, var(--c1) 35%, transparent); --col: var(--c1); --colfg: var(--c2t);
+  padding-left: calc(var(--px) + 34mm * var(--k)); }
+.ds-cover-column.ds-tone-paper .cover { --col: var(--ds-block); --colfg: var(--c1); }
+.ds-cover-column .cover.cover-light { --col: var(--ds-warm); --colfg: var(--c1); }
+.ds-cover-column .cover .ds-art { display: flex; align-items: flex-end; justify-content: center; left: 0; top: 0; bottom: 0; width: calc(34mm * var(--k)); background: var(--col); padding-bottom: calc(16mm * var(--k)); }
+.ds-cover-column .cover .ds-num { display: block; font-family: 'Pretendard', 'Noto Sans KR', sans-serif; font-weight: 200; font-size: calc(46pt * var(--k)); letter-spacing: -.05em; line-height: 1; color: var(--colfg); }
+.ds-cover-column .cover .cv-kind { color: var(--accent); }
+
+/* ── quiet: 여백 ── */
+.ds-cover-quiet .cover { --h1: 30pt; }
+.ds-cover-quiet .cover .cv-top, .ds-cover-quiet .cover .series, .ds-cover-quiet .cover .cv-foot, .ds-cover-quiet .cover .cover-foot { border-color: transparent; }
+.ds-cover-quiet .cover h1 { font-weight: 600; letter-spacing: -.03em; line-height: 1.3; }
+.ds-cover-quiet.ds-title-sans-light .cover h1 { font-weight: 300; }
+.ds-cover-quiet .cover .cv-main, .ds-cover-quiet .cover .cover-main { border-top: .6pt solid var(--hl); padding-top: calc(7mm * var(--k)); }
+.ds-cover-quiet.ds-align-top .cover .cv-main, .ds-cover-quiet.ds-align-top .cover .cover-main { margin-top: calc(48mm * var(--k)); }
+.ds-cover-quiet .cover .cv-kind { color: inherit; opacity: .7; font-weight: 500; }
+
+/* ── numeral: 큰 숫자 ── */
+.ds-cover-numeral .cover { --h1: 40pt; }
+.ds-cover-numeral .cover .ds-art { display: block; right: calc(var(--px) - 4mm); top: calc(24mm * var(--k) + 6mm); }
+.ds-cover-numeral .cover .ds-num { display: block; font-family: 'Pretendard', 'Noto Sans KR', sans-serif; font-weight: 100; font-size: calc(240pt * var(--k)); line-height: .8; letter-spacing: -.07em; color: var(--hl); }
+.ds-cover-numeral.ds-title-sans .cover .ds-num { font-weight: 800; }
+.ds-cover-numeral .cover .cv-main, .ds-cover-numeral .cover .cover-main { margin-top: auto; margin-bottom: calc(12mm * var(--k)); }
+.ds-cover-numeral .cover .cv-kind { color: inherit; opacity: .8; }

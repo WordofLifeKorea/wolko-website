@@ -15,7 +15,7 @@ const { batches, reviseBatches, previousContext } = require('./lib/chunk');
 const { createShelf } = require('./lib/shelf');
 const { findBlock, newCid, patchFn, commentFn, applyCommentFn, chatEditFn, chatUndoFn } = require('./lib/edits');
 const { createApi } = require('./lib/api');
-const { buildBookletHtml, THEMES } = require('./lib/booklet');
+const { buildBookletHtml, THEMES, unitCount: unitCountOf } = require('./lib/booklet');
 const E = require('./lib/editions');
 const { buildEditionHtml, bookFileLabel } = require('./lib/editionBooklet');
 const F = require('./lib/finished');
@@ -1913,8 +1913,8 @@ ipcMain.handle('edition:revise', async (_e, { id, kind, plannedAt, index, path: 
   } catch (e) { return { ok: false, error: e.message }; }
 });
 
-// 「디자인 만들기」 표지 무늬(design-motifs.css)는 A5 책자와 두 판 책자가 함께 쓴다
-const DESIGN_CSS = () => fs.readFileSync(path.join(__dirname, 'renderer', 'design-motifs.css'), 'utf8');
+// 「디자인 만들기」 표지 짜임(design-covers.css)는 A5 책자와 두 판 책자가 함께 쓴다
+const DESIGN_CSS = () => fs.readFileSync(path.join(__dirname, 'renderer', 'design-covers.css'), 'utf8');
 const EDITION_CSS = () => `${fs.readFileSync(path.join(__dirname, 'renderer', 'edition.css'), 'utf8')}\n${DESIGN_CSS()}`;
 // 새 책 본문 글꼴 Pretendard 는 앱 안 renderer/fonts/pretendard 에 넣어 두었다 (npm 꾸러미는 100MB 라 쓰는 굵기만)
 const fontLinks = () => [...FONT_FILES.map(f => pathToFileURL(require.resolve(`@fontsource/${f}`)).href), pathToFileURL(path.join(__dirname, 'renderer', 'fonts', 'pretendard', 'pretendard.css')).href];
@@ -1947,9 +1947,9 @@ ipcMain.handle('edition:pdf', async (_e, { id, kind }) => {
 
 // ── 책자 PDF ────────────────────────────────────────────────
 const FONT_FILES = ['noto-serif-kr/400.css', 'noto-serif-kr/700.css', 'noto-sans-kr/200.css', 'noto-sans-kr/300.css', 'noto-sans-kr/400.css', 'noto-sans-kr/500.css', 'noto-sans-kr/700.css'];
-function bookletHtml(project) {
+function bookletHtml(project, { coverCount = null } = {}) {
   const css = `${fs.readFileSync(path.join(__dirname, 'renderer', 'booklet.css'), 'utf8')}\n${DESIGN_CSS()}`;
-  return buildBookletHtml(project, { fontCss: fontLinks(), css });
+  return buildBookletHtml(project, { fontCss: fontLinks(), css, coverCount });
 }
 
 const renderPdf = (project) => htmlToPdf(bookletHtml(project), project.id);
@@ -2156,9 +2156,11 @@ ipcMain.handle('designs:sample', async (_e, { id, design }) => {
   const d = D.normalizeDesign(design);
   if (!d) return '';
   const project = await shelf.current(id);
-  const chapters = project.sections.filter(sec => sec.blocks.some(b => b.ko || b.src)).slice(0, 1)
-    .map(sec => ({ ...sec, blocks: sec.blocks.slice(0, 18) }));
-  return bookletHtml({ ...project, sections: chapters, booklet: { ...(project.booklet || {}), theme: D.themeKey(d.id || 'preview'), design: d } });
+  const filled = project.sections.filter(sec => sec.blocks.some(b => b.ko || b.src));
+  const chapters = filled.slice(0, 1).map(sec => ({ ...sec, blocks: sec.blocks.slice(0, 18) }));
+  // 큰 숫자·세로 기둥 표지의 숫자는 앞 장만 짠 미리보기가 아니라 책 전체 차례로
+  const coverCount = unitCountOf(project);
+  return bookletHtml({ ...project, sections: chapters, booklet: { ...(project.booklet || {}), theme: D.themeKey(d.id || 'preview'), design: d } }, { coverCount });
 });
 
 // ── 업데이트 (확인할 때마다 NAS 에서 받아 설치하고 다시 연다) ─────────────

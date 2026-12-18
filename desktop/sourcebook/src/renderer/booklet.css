@@ -97,28 +97,14 @@ body { --cover-bg: var(--deep); --cover-ink: #fff; --cover-rule: rgba(255,255,25
 .cover { background: var(--cover-bg); color: var(--cover-ink); }
 .series, .cover-foot { border-color: var(--cover-rule); }
 
-/* ── Claude 가 만든 디자인 (body.ds — lib/designs.js 가 거른 색과 정해진 낱말만 들어온다, 무늬는 design-motifs.css) ── */
+/* ── Claude 가 만든 디자인 (body.ds — lib/designs.js 가 거른 색과 정해진 낱말만 들어온다, 표지 짜임은 design-covers.css) ── */
 .ds { --ds-r: 2mm; --ds-r-sm: 1mm; --cover-bg: var(--deep); --cover-ink: #fff; --cover-rule: rgba(255,255,255,.5); }
 .ds-corner-square { --ds-r: 0; --ds-r-sm: 0; }
-/* 표지 짜임 */
-.ds-cover-light { --cover-bg: var(--ds-paper); --cover-ink: var(--deep); --cover-rule: var(--deep); }
-.ds-cover-frame { --cover-bg: var(--ds-paper); --cover-ink: var(--deep); --cover-rule: var(--deep); }
-.ds-cover-frame .cover { box-shadow: inset 0 0 0 7mm var(--ds-paper), inset 0 0 0 7.7mm var(--deep); padding: 24mm 22mm 22mm; }
-.ds-cover-band { --cover-bg: var(--ds-paper); --cover-ink: var(--deep); --cover-rule: var(--deep); }
-.ds-cover-band .cover-main { background: var(--deep); color: #fff; margin-left: -18mm; margin-right: -18mm; padding: 11mm 18mm 12mm; }
-.ds-cover-split .cover { background: linear-gradient(180deg, var(--deep) 0 60%, var(--ds-paper) 60%); }
-.ds-cover-split .cover-foot { color: var(--deep); border-color: var(--deep); }
-/* 제목 자리 */
-.ds-align-top .cover-main { margin-top: 12mm; margin-bottom: auto; }
-.ds-align-center .cover-main { margin-top: auto; margin-bottom: auto; }
-.ds-align-bottom .cover-main { margin-top: auto; margin-bottom: 8mm; }
-.ds.ds-cover-split .cover-main { margin: auto 0 66mm; }
+/* 표지는 design-covers.css */
 /* 제목·본문 글꼴 — 본문은 새 책 작업 지시문대로 Pretendard (없으면 본고딕) */
-.ds-title-serif .cover h1, .ds-title-serif .opener h2, .ds-title-serif .colophon .ct { font-family: 'Noto Serif KR', serif; font-weight: 700; }
-.ds-title-sans .cover h1, .ds-title-sans .opener h2 { font-family: 'Noto Sans KR', sans-serif; font-weight: 700; letter-spacing: -.03em; }
-.ds-title-sans .cover h1 { font-size: 29pt; line-height: 1.24; }
-.ds-title-sans-light .cover h1, .ds-title-sans-light .opener h2 { font-family: 'Noto Sans KR', sans-serif; letter-spacing: -.02em; }
-.ds-title-sans-light .cover h1 { font-weight: 300; font-size: 31pt; line-height: 1.25; }
+.ds-title-serif .opener h2, .ds-title-serif .colophon .ct { font-family: 'Noto Serif KR', serif; font-weight: 700; }
+.ds-title-sans .opener h2 { font-family: 'Noto Sans KR', sans-serif; font-weight: 700; letter-spacing: -.03em; }
+.ds-title-sans-light .opener h2 { font-family: 'Noto Sans KR', sans-serif; letter-spacing: -.02em; }
 .ds-title-sans-light .opener h2 { font-weight: 500; }
 .ds-body-sans { font-family: 'Pretendard', 'Noto Sans KR', sans-serif; font-size: 9.2pt; line-height: 1.8; }
 .ds-body-sans .scripture p { font-family: 'Noto Serif KR', serif; }

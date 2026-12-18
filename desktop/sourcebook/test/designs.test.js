@@ -13,7 +13,7 @@ const S = require('./sample-editions');
 const spec = (over = {}) => ({
   id: 'dabc-123', name: '가을 들녘', mood: '따뜻한 갈색',
   colors: { main: '#7a3e1d', accent: '#e8a33d', paper: '#f7efe3', ink: '#2a1d14' },
-  cover: { layout: 'frame', motif: 'cross', align: 'top' }, type: { title: 'serif', body: 'sans' },
+  cover: { layout: 'column', tone: 'paper', align: 'top' }, type: { title: 'serif', body: 'sans' },
   heading: 'tab', box: 'rule', corner: 'square', ...over,
 });
 
@@ -31,7 +31,7 @@ test('디자인 값: 정해진 낱말과 #rrggbb 색만 남고, 이상한 값은
   const d = D.normalizeDesign({
     id: 'x"><script>', name: '<b>이름</b>\u0000이 아주아주아주아주아주아주 긴 디자인 이름', mood: 'a\nb',
     colors: { main: 'red; background:url(x)', accent: '#ABC', paper: '#000000', ink: 'url(javascript:1)' },
-    cover: { layout: 'solid}body{display:none', motif: 'waves', align: 'nowhere' },
+    cover: { layout: 'solid}body{display:none', tone: 'neon', align: 'nowhere' },
     type: { title: 'comic', body: 'sans' }, heading: 'band', box: ['fill'], corner: 'round',
   });
   assert.equal(d.id, undefined); // id 모양이 아니면 버린다
@@ -42,7 +42,7 @@ test('디자인 값: 정해진 낱말과 #rrggbb 색만 남고, 이상한 값은
   assert.equal(d.colors.accent, '#aabbcc');
   assert.ok(D.contrast(d.colors.paper, '#000000') > 12, '검은 바탕은 밝게 고친다');
   for (const v of Object.values(d.colors)) assert.match(v, /^#[0-9a-f]{6}$/);
-  assert.deepEqual(d.cover, { layout: 'solid', motif: 'waves', align: 'center' });
+  assert.deepEqual(d.cover, { layout: 'poster', tone: 'color', align: 'bottom' });
   assert.equal(d.type.title, 'sans');
   assert.equal(d.box, 'fill');
   assert.equal(D.normalizeDesign(null), null);
@@ -67,30 +67,46 @@ test('책의 디자인: d-<id> 테마일 때만, 클래스는 정해진 낱말�
   assert.equal(D.bookDesign({ theme: 'd-dabc-123' }), null);
   const d = D.bookDesign({ theme: 'd-dabc-123', design: spec() });
   assert.equal(d.name, '가을 들녘');
-  assert.equal(D.designClasses(d), 'ds ds-cover-frame ds-motif-cross ds-align-top ds-title-serif ds-body-sans ds-head-tab ds-box-rule ds-corner-square');
+  assert.equal(D.designClasses(d), 'ds ds-cover-column ds-tone-paper ds-align-top ds-title-serif ds-body-sans ds-head-tab ds-box-rule ds-corner-square');
   assert.match(D.designRootCss(d), /^:root\{(--[a-z0-9-]+:#[0-9a-f]{6};?)+\}$/);
   assert.equal(D.themeKey('dabc-123'), 'd-dabc-123');
   assert.equal(D.isDesignTheme('d-dabc-123'), true);
   assert.equal(D.isDesignTheme('dawn'), false);
 });
 
-test('A5 책자: 고른 디자인의 색·클래스·표지 무늬가 들어가고, 기본 테마는 그대로', () => {
+test('예전 표지 낱말(0.2.18 까지)은 가까운 새 짜임으로, 무늬는 버린다', () => {
+  const old = (layout, align = 'center') => D.normalizeDesign(spec({ cover: { layout, motif: 'cross', align } })).cover;
+  assert.deepEqual(old('solid'), { layout: 'poster', tone: 'color', align: 'bottom' });
+  assert.deepEqual(old('light'), { layout: 'quiet', tone: 'paper', align: 'top' });
+  assert.deepEqual(old('split', 'top'), { layout: 'block', tone: 'color', align: 'top' });
+  assert.deepEqual(old('frame', 'bottom'), { layout: 'quiet', tone: 'paper', align: 'bottom' });
+  assert.deepEqual(old('band'), { layout: 'block', tone: 'paper', align: 'bottom' });
+  assert.equal('motif' in D.normalizeDesign(spec()).cover, false);
+  assert.match(D.describe(D.normalizeDesign(spec())), /^세로 기둥 표지 · 크림 바탕 · /);
+});
+
+test('표지 그림 자리: 큰 숫자 표지는 과 수를, 이상한 수는 비운다', () => {
+  assert.equal(D.coverArt(12), '<div class="ds-art" aria-hidden="true"><b class="ds-num">12</b></div>');
+  for (const n of [0, -1, 1.5, '12', null, 5000]) assert.match(D.coverArt(n), /<b class="ds-num"><\/b>/);
+});
+
+test('A5 책자: 고른 디자인의 색·클래스·표지 그림 자리가 들어가고, 기본 테마는 그대로', () => {
   const p = sample();
   p.booklet = { ...p.booklet, theme: 'd-dabc-123', design: spec() };
   const html = buildBookletHtml(p);
-  assert.match(html, /<body class="theme-custom ds ds-cover-frame /);
+  assert.match(html, /<body class="theme-custom ds ds-cover-column /);
   assert.match(html, /:root\{--c1:#[0-9a-f]{6};/);
-  assert.match(html, /<section class="cover">\n<div class="ds-motif" aria-hidden="true">/);
+  assert.match(html, /<section class="cover">\n<div class="ds-art" aria-hidden="true"><b class="ds-num">\d+<\/b><\/div>/);
   // 디자인 값이 이상하게 들어와도 책자에는 걸러 낸 것만
   p.booklet.design = spec({ name: '</style><script>alert(1)</script>', colors: { main: '#123456;}</style><script>' }, cover: { layout: '"><script>' } });
   const bad = buildBookletHtml(p);
   assert.doesNotMatch(bad, /<script|alert/);
-  assert.match(bad, /ds-cover-solid/);
+  assert.match(bad, /ds-cover-poster/);
   // 디자인 테마가 아니면 예전처럼
   p.booklet.theme = 'dawn';
   const plain = buildBookletHtml(p);
   assert.match(plain, /<body class="theme-dawn">/);
-  assert.doesNotMatch(plain, /ds-motif|:root\{--c1/);
+  assert.doesNotMatch(plain, /ds-art|:root\{--c1/);
 });
 
 test('두 판 책자: 트레이닝판·공과판 모두 같은 디자인을 입는다', () => {
@@ -98,13 +114,14 @@ test('두 판 책자: 트레이닝판·공과판 모두 같은 디자인을 입�
   for (const [kind, book] of [['training', 'leader'], ['training', 'participant'], ['lesson', 'teacher'], ['lesson', 'student'], ['lesson', 'cards']]) {
     const html = buildEditionHtml(p, kind, book, { onlyBuilt: true });
     assert.match(html, /--c1:#[0-9a-f]{6}/, `${kind}/${book}`);
-    assert.match(html, /class="[^"]*\bds ds-cover-frame ds-motif-cross\b/, `${kind}/${book}`);
+    assert.match(html, /class="[^"]*\bds ds-cover-column ds-tone-paper\b/, `${kind}/${book}`);
   }
-  assert.match(buildEditionHtml(p, 'lesson', 'teacher', { onlyBuilt: true }), /<div class="ds-motif" aria-hidden="true">/);
+  // 큰 숫자·세로 기둥 표지에 찍을 과 수 (엮은 과가 아니라 차례의 과 수)
+  assert.match(buildEditionHtml(p, 'lesson', 'teacher', { onlyBuilt: true }), new RegExp(`<b class="ds-num">${E.edition(p, 'lesson').units.length}</b>`));
   // 기본 테마의 판 색은 그대로 (트레이닝판은 고정 색)
   const q = built({ theme: 'field' });
   assert.match(buildEditionHtml(q, 'training', 'leader'), /--c1:#0F4C5C/);
-  assert.doesNotMatch(buildEditionHtml(q, 'lesson', 'teacher'), /ds-motif/);
+  assert.doesNotMatch(buildEditionHtml(q, 'lesson', 'teacher'), /ds-art/);
 });
 
 test('책에 입히기: 걸러 낸 사본을 저장하고, 기본 테마로 바꾸면 사본을 지운다', () => {
