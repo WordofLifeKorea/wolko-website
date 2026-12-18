@@ -141,7 +141,7 @@ function createApi({ getServer, getToken, fetchImpl = fetch, fileWaitMs = 2 * 60
     // ── 공유 책장 ──
     listBooks: () => call('/api/sourcebook/books', { timeout: 30000 }),
     getBook: (id, ifRev) => call(`/api/sourcebook/books/${encodeURIComponent(id)}${ifRev ? `?ifRev=${Number(ifRev)}` : ''}`, { timeout: 60000 }),
-    createBook: (project) => call('/api/sourcebook/books', { method: 'POST', body: { project }, timeout: 60000 }),
+    createBook: (project, { auto = false } = {}) => call('/api/sourcebook/books', { method: 'POST', body: auto ? { project, auto: true } : { project }, timeout: 60000 }),
     putBook: (id, rev, project) => call(`/api/sourcebook/books/${encodeURIComponent(id)}`, { method: 'PUT', body: { rev, project }, timeout: 60000 }),
     deleteBook: (id) => call(`/api/sourcebook/books/${encodeURIComponent(id)}`, { method: 'DELETE', timeout: 30000 }),
     runLock: (id, body) => call(`/api/sourcebook/books/${encodeURIComponent(id)}/run`, { method: 'POST', body, timeout: 30000 }),

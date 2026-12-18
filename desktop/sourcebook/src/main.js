@@ -519,7 +519,7 @@ ipcMain.handle('modules:makeHtmlBook', async (_e, { folder, module, auto }) => {
       finished: { ref, single: false, html: true, items: found.items, checkedAt: now, editions: info.outputs.map(o => o.label), lessons: H.lessonsOf(info.outputs[0].html).length },
       log: [{ at: now, text: `${auto ? 'NAS 에 올라와 자동으로 꽂음' : 'HTML 책으로 꽂음'} (NAS ${ref}/html) · ${info.outputs.map(o => o.label).join('·')}` }],
     };
-    try { return { ok: true, finished: true, project: await shelf.create(project) }; } catch (e) {
+    try { return { ok: true, finished: true, project: await shelf.create(project, { auto: !!auto }) }; } catch (e) {
       // 전에 책장에서 뺀 책: 자동으로는 다시 꽂지 않고, 손으로 꽂을 때만 새 자리로 꽂는다
       if (!(e.status === 409 && e.body && e.body.deleted)) throw e;
       if (auto) return { ok: false, removed: true };
@@ -1304,7 +1304,8 @@ async function layoutEdition(project, edition, bleed = 0, { recolor = true } = {
     const o = info.outputs.find(x => x.name === edition);
     if (!o) throw new Error('없는 판이에요.');
     let h = H.applyIds(o.html, htmlIds(project), o.name, info.units);
-    if (project.cover && project.cover.c) h = H.withCover(h, pathToFileURL(await coverFile(project.id, project.cover.c)).href); // 고른 표지 그림 (첫 쪽 위)
+    // 고른 표지 그림 (첫 쪽 위). 그림을 받지 못하면(끊김 따위) 그림 없이 짠다
+    if (project.cover && project.cover.c) { try { h = H.withCover(h, pathToFileURL(await coverFile(project.id, project.cover.c)).href); } catch (e) { console.warn('cover', e.message); } }
     if (bleed) h = H.withVars(h, { '--bleed': `${bleed}mm` }); // 인쇄소용: 규약의 --bleed 로 판 크기를 늘린다
     // 그림·글꼴은 html/ 폴더를 기준으로 (images/ fonts/)
     const base = `<base href="${pathToFileURL(info.srcDir).href.replace(/\/?$/, '/')}">`;

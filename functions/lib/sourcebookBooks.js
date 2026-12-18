@@ -148,11 +148,17 @@ export async function getBook(env, id, { ifRev, now = Date.now() } = {}) {
 }
 
 /** 새 책. 같은 id 가 이미 있으면 { exists } (예전 컴퓨터 책을 다시 올려도 겹치지 않게) */
-export async function createBook(env, s, project, now = Date.now()) {
+export async function createBook(env, s, project, now = Date.now(), { auto = false } = {}) {
   const { text } = bodyText(project);
   const at = new Date(now).toISOString();
   const name = displayName(s);
   return withTables(env, async () => {
+    // 자동 꽂기(NAS 에 올라온 책): 같은 NAS 자리의 책을 누가 책장에서 뺐으면 다시 꽂지 않는다 (예전 id 로 꽂았다 뺀 책도)
+    const from = project.from && project.from.path;
+    if (auto && from) {
+      const gone = await env.DB.prepare(`SELECT id FROM sourcebook_books WHERE deletedAt IS NOT NULL AND json_valid(meta) AND json_extract(meta, '$.fromPath') = ?1 LIMIT 1`).bind(String(from).slice(0, 1000)).first();
+      if (gone) return { exists: true, rev: 0, deleted: true };
+    }
     const r = await env.DB.prepare(`INSERT INTO sourcebook_books (id, rev, meta, body, createdBy, createdName, createdAt, updatedBy, updatedName, updatedAt)
       VALUES (?1, 1, ?2, ?3, ?4, ?5, ?6, ?4, ?5, ?6) ON CONFLICT(id) DO NOTHING`)
       .bind(project.id, JSON.stringify(summarize(project)), text, s.email, name, at).run();

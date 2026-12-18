@@ -196,11 +196,11 @@ function createShelf({ api, cacheDir, device, mutations = {}, user = () => '', n
     },
 
     /** 새 책. 이미 같은 책이 있으면(예전 컴퓨터 책을 다시 올린 경우) 서버 것을 받아 온다 */
-    async create(project) {
+    async create(project, { auto = false } = {}) {
       const body = trimProject(clone(cleanProject(project)));
       body.updatedAt = now();
       try {
-        const r = await api.createBook(body);
+        const r = await api.createBook(body, auto ? { auto: true } : undefined);
         const e = { rev: r.rev, project: body, updatedAt: r.updatedAt, updatedBy: null, run: null, viewers: [] };
         remember(body.id, e);
         return view(e);

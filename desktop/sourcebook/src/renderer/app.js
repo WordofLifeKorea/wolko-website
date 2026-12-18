@@ -158,7 +158,7 @@ function refreshModules({ force = false } = {}) {
   if (!state.auth.loggedIn || state.loggedOut) { mods.data = null; renderModules(); return Promise.resolve(); }
   if (mods.loading) return mods.loading;
   if (!force && mods.data && Date.now() - mods.at < 60000) { renderModules(); return Promise.resolve(); }
-  mods.loading = sb.modules.list().then((r) => { mods.data = r; mods.at = Date.now(); }).catch(() => {}).finally(() => { mods.loading = null; renderModules(); autoShelve(); });
+  mods.loading = sb.modules.list().then((r) => { mods.data = r; mods.at = Date.now(); }).catch(() => {}).finally(() => { mods.loading = null; renderModules(); lastListKey = ''; refreshList({ cached: true }); autoShelve(); });
   return mods.loading;
 }
 // ── 자동 꽂기: NAS 「앱용 HTML 책」에 올라온 책은 손으로 꽂지 않아도 팀 책장에 꽂힌다 ─────
@@ -166,20 +166,21 @@ function refreshModules({ force = false } = {}) {
 // 전에 책장에서 뺀 책은 다시 꽂지 않는다. NAS 에서 없어진 책은 지우지 않고 「NAS에 없음」으로만 보인다 (고친 글은 서버에 그대로)
 const HTML_ROOT = '앱용 HTML 책';
 const inHtmlRoot = (ref) => String(ref || '').normalize('NFC').startsWith(`${HTML_ROOT}/`);
-const autoSkip = new Set(); // 이번에 켠 동안 다시 시도하지 않을 책 (뺀 책·꽂지 못한 책)
+const autoSkip = new Set(); // 이번에 켠 동안 다시 시도하지 않을 책 (책장에서 뺀 책)
+const autoWait = new Map(); // 꽂지 못한 책 → 다시 해 볼 시각 (아직 올리는 중이거나 잠깐 끊긴 때. 5분 뒤 다시)
 let shelving = false;
 async function autoShelve() {
   const d = mods.data;
   if (shelving || !d || !d.configured || d.stale || d.error || state.loggedOut || state.offline) return;
   const todo = (d.modules || []).flatMap(m => (m.books || []).map(ref => ({ ref, name: m.name })))
-    .filter(b => inHtmlRoot(b.ref) && !autoSkip.has(b.ref) && !bookFrom(b.ref));
+    .filter(b => inHtmlRoot(b.ref) && !autoSkip.has(b.ref) && !(autoWait.get(b.ref) > Date.now()) && !bookFrom(b.ref));
   if (!todo.length) return;
   shelving = true;
   let added = 0;
   try {
     for (const b of todo) {
       const r = await sb.modules.makeHtmlBook(b.ref, b.name, true).catch(err => ({ ok: false, error: err.message }));
-      if (r.ok) added++; else autoSkip.add(b.ref);
+      if (r.ok) { added++; autoWait.delete(b.ref); } else if (r.removed) autoSkip.add(b.ref); else autoWait.set(b.ref, Date.now() + 5 * 60 * 1000);
     }
   } finally { shelving = false; }
   if (added) { await refreshList(); toast(`NAS 에 새로 올라온 책 ${added}권을 책장에 꽂았어요.`, 5000); }
@@ -228,10 +229,10 @@ function loadShelfCovers() {
     const put = (url) => { const b = document.querySelector(`#projects li[data-id="${CSS.escape(p.id)}"] .cover`); if (b && url) { b.classList.add('has-art'); b.style.setProperty('--art', `url("${url}")`); } };
     if (shelfCover.has(key)) { put(shelfCover.get(key)); continue; }
     shelfCover.set(key, '');
-    sb.cover.file(p.id, p.cover).then((r) => { if (r && r.ok) { shelfCover.set(key, r.url); put(r.url); } }).catch(() => {});
+    sb.cover.file(p.id, p.cover).then((r) => { if (r && r.ok) { shelfCover.set(key, r.url); put(r.url); } else shelfCover.delete(key); }).catch(() => shelfCover.delete(key));
   }
 }
-$('#libSearch').addEventListener('input', () => { lastListKey = ''; refreshList({ cached: true }); });
+$('#libSearch').addEventListener('input', () => { picked.clear(); lastListKey = ''; refreshList({ cached: true }); });
 /** NAS 목록을 제대로 받았는데 그 안에 없는 「앱용 HTML 책」 책 */
 function goneFromNas(p) {
   const d = mods.data;
@@ -978,8 +979,10 @@ async function fvHistory(dir) {
     const e = (dir === 'undo' ? fv.undo : fv.redo).pop();
     renderFvHistory();
     if (!e) { toast(dir === 'undo' ? '되돌릴 고침이 없어요.' : '다시 할 것이 없어요.', 2500); return; }
-    if (e.cover) { // 표지 그림 바꾸기 한 걸음
-      const r = await applyCover(fv.id, dir === 'undo' ? e.before : e.after);
+    if (e.cover) { // 표지 그림 바꾸기 한 걸음 (이 책의 걸음만)
+      if (e.id !== fv.id) return;
+      const r = await applyCover(e.id, dir === 'undo' ? e.before : e.after);
+      if (fv.id !== e.id) return;
       (r.ok ? (dir === 'undo' ? fv.redo : fv.undo) : (dir === 'undo' ? fv.undo : fv.redo)).push(e);
       renderFvHistory();
       toast(r.ok ? `표지 그림을 ${dir === 'undo' ? '되돌렸어요' : '다시 바꿨어요'}.` : `표지 그림을 바꾸지 못했어요: ${r.error || ''}`, r.ok ? 3000 : 6000);
@@ -1009,7 +1012,8 @@ async function pickCover(c) {
   if (!id || before === (c || null)) return;
   const r = await applyCover(id, c);
   if (!r.ok) { toast(`표지 그림을 바꾸지 못했어요: ${r.error}`, 6000); return; }
-  fv.undo.push({ cover: true, before, after: c || null }); fv.redo = []; renderFvHistory();
+  if (fv.id !== id) return; // 그사이 다른 책을 열었으면 그 책의 되돌리기에 넣지 않는다
+  fv.undo.push({ cover: true, id, before, after: c || null }); fv.redo = []; renderFvHistory();
 }
 async function autoCover(id) {
   if (!isHtmlMs() || !fv.project || fv.project.cover !== undefined || cv.auto.has(id)) return;
@@ -1376,7 +1380,7 @@ function renderPicks() {
 }
 $('#pickAll').addEventListener('change', (e) => {
   picked.clear();
-  if (e.target.checked) for (const p of state.projects) picked.add(p.id);
+  if (e.target.checked) document.querySelectorAll('#projects li[data-id]').forEach(li => picked.add(li.dataset.id)); // 찾기로 보이는 책만
   document.querySelectorAll('#projects .pick').forEach(c => { c.checked = e.target.checked; c.closest('li').querySelector('.cover').classList.toggle('picked', e.target.checked); });
   renderPicks();
 });
