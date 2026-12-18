@@ -29,7 +29,8 @@ function parseBook(text) {
     .sort((x, y) => (ORDER.indexOf(x.id) < 0 ? 99 : ORDER.indexOf(x.id)) - (ORDER.indexOf(y.id) < 0 ? 99 : ORDER.indexOf(y.id)));
   if (!editions.length) throw new Error('book.json 에 판(editions)이 없어요.');
   const str = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
-  return { format: FORMAT, title: str(b.title), subtitle: str(b.subtitle), module: str(b.module), series: str(b.series), updated: str(b.updated, 40), style: okName(b.style) ? b.style : 'style.css', editions };
+  const cover = typeof b.cover === 'string' && coverRel(b.cover) ? b.cover : '';
+  return { cover, format: FORMAT, title: str(b.title), subtitle: str(b.subtitle), module: str(b.module), series: str(b.series), updated: str(b.updated, 40), style: okName(b.style) ? b.style : 'style.css', editions };
 }
 
 /** 여는 태그 안의 속성 값 */
@@ -186,6 +187,19 @@ function unitsOf(outputs) {
   return list;
 }
 
+/**
+ * 책 폴더가 가진 표지 그림 (2026-12-19 결정): book.json 의 cover, 없으면 html/images/cover.png·jpg·jpeg·webp.
+ * 있으면 앱은 그 그림을 그대로 쓴다 (책장 카드 전체·첫 쪽). has(상대 경로) → 있는지
+ */
+const COVER_NAMES = ['images/cover.png', 'images/cover.jpg', 'images/cover.jpeg', 'images/cover.webp'];
+function coverRel(p) {
+  const parts = String(p || '').split('/');
+  return parts.length <= 2 && parts.every(okName) && /\.(png|jpe?g|webp)$/i.test(String(p));
+}
+function bookCoverPath(book, has) {
+  if (book && book.cover && coverRel(book.cover) && has(book.cover)) return book.cover;
+  return COVER_NAMES.find(has) || '';
+}
 /** :root 의 색 변수 (--main 따위) — 없으면 '' */
 function cssVar(html, name) {
   const m = String(html).match(new RegExp(`${name.replace(/[-]/g, '\\-')}\\s*:\\s*(#[0-9a-fA-F]{3,8})\\b`));
@@ -217,4 +231,4 @@ section.page.wolko-has-cover>*:not(.wolko-cover-art){position:relative;z-index:1
   return out;
 }
 
-module.exports = { withCover, cssVar, FORMAT, EDITIONS, parseBook, scanIds, textOf, sanitize, applyIds, stripScripts, inlineCss, lessonsOf, reviewsOf, reviewReason, withVars, unitsOf, attr };
+module.exports = { bookCoverPath, COVER_NAMES, withCover, cssVar, FORMAT, EDITIONS, parseBook, scanIds, textOf, sanitize, applyIds, stripScripts, inlineCss, lessonsOf, reviewsOf, reviewReason, withVars, unitsOf, attr };

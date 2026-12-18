@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('sourcebook', {
     make: (id, wish, count) => ipcRenderer.invoke('cover:make', { id, wish, count }),
     set: (id, c) => ipcRenderer.invoke('cover:set', { id, c: c || null }),
     file: (id, c) => ipcRenderer.invoke('cover:file', { id, c }),
+    nas: (ref) => ipcRenderer.invoke('cover:nas', { ref }),
   },
   modules: {
     list: () => ipcRenderer.invoke('modules:list'),

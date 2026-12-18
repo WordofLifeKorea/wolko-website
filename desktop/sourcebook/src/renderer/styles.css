@@ -564,3 +564,8 @@ body.simple .book .pick { display: none; }
 .cover.bookish .bk-eds { align-self: flex-start; margin-top: 8%; font-size: 9.5px; font-weight: 700; color: var(--bk-paper); background: var(--bk-main); border-radius: 3px; padding: 2px 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cover.bookish .bk-brand { margin-top: auto; font-size: 9.5px; font-weight: 600; color: color-mix(in srgb, var(--bk-main) 55%, var(--bk-paper)); letter-spacing: .1em; }
 .cover.bookish:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgba(15,42,61,.1), 0 12px 22px -10px rgba(15,42,61,.35); }
+
+/* 책 폴더의 표지 그림이 있으면 카드 전체를 그 그림으로 */
+.cover.bookish.full-art { background: var(--art) center / cover no-repeat !important; border-color: rgba(15,42,61,.12); }
+.cover.bookish.full-art > * { visibility: hidden; }
+.cover.bookish.full-art::after { display: none; }

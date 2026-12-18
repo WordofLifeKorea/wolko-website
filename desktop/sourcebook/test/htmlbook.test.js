@@ -113,3 +113,13 @@ test('표지 그림: 첫 쪽 위에 얹고 색 변수를 읽는다', () => {
   assert.equal(H.cssVar(html, '--main'), '#0F4C5C');
   assert.equal(H.cssVar(html, '--paper'), '');
 });
+
+test('책 폴더의 표지 그림: book.json cover 먼저, 없으면 images/cover.*', () => {
+  const b = H.parseBook(JSON.stringify({ format: 'wolko-book/1', cover: 'images/표지.png', editions: [{ id: '12w-youth', file: 'a.html' }] }));
+  assert.equal(b.cover, 'images/표지.png');
+  assert.equal(H.parseBook(JSON.stringify({ format: 'wolko-book/1', cover: '../x.png', editions: [{ id: 'a', file: 'a.html' }] })).cover, '');
+  const has = (set) => (p) => set.includes(p);
+  assert.equal(H.bookCoverPath(b, has(['images/표지.png', 'images/cover.png'])), 'images/표지.png');
+  assert.equal(H.bookCoverPath(b, has(['images/cover.jpg'])), 'images/cover.jpg'); // 적힌 그림이 없으면 기본 이름
+  assert.equal(H.bookCoverPath(null, has([])), '');
+});
