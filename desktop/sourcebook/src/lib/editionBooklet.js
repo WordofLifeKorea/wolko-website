@@ -65,11 +65,11 @@ function makeTools(editable, kind, ed) {
 }
 
 // ── 공통: 표지 · 차례 ──────────────────────────────────────
-function cover({ kind, book, title, meta, design, count }) {
+function cover({ kind, book, title, meta, design, count, photo }) {
   const bookName = Object.fromEntries(BOOKS[kind])[book];
   const series = kind === 'training' ? 'WOLKO CORE TRAINING' : 'WOLKO 교회 공과';
   const learner = book === 'participant' || book === 'student' || book === 'elementary';
-  return `<section class="cover ${learner ? 'cover-light' : 'cover-dark'}${design ? D.titleFit(title) : ''}">${design ? D.coverArt(count) : ''}
+  return `<section class="cover ${learner ? 'cover-light' : 'cover-dark'}${design ? D.titleFit(title) : ''}">${design ? D.coverArt(count, photo) : ''}
   <div class="cv-top"><span class="cv-series">${esc(series)}</span><span class="cv-book">${esc(bookName)}</span></div>
   <div class="cv-main">
     <p class="cv-kind">${esc(LABEL[kind])}</p>
@@ -277,7 +277,7 @@ function cardsPages(ed, de) {
  * @param {string} book leader|participant|teacher|student|cards
  * @param {{ fontCss?: string[], css?: string, editable?: boolean, onlyBuilt?: boolean }} opts
  */
-function buildEditionHtml(project, kind, book, { fontCss = [], css = '', editable = false, onlyBuilt = false } = {}) {
+function buildEditionHtml(project, kind, book, { fontCss = [], css = '', editable = false, onlyBuilt = false, coverPhoto = '' } = {}) {
   const ed = project.editions && project.editions[kind];
   if (!ed || !BOOKS[kind].some(([k]) => k === book)) throw new Error('엮은 판이 없어요.');
   const meta = Object.assign({ subtitle: '', originalCredit: 'Word of Life Fellowship', team: '월코 미디어·소스 팀', edition: '' }, project.booklet || {});
@@ -294,7 +294,7 @@ function buildEditionHtml(project, kind, book, { fontCss = [], css = '', editabl
       return book === 'teacher' ? teacherUnit(u, i, de) : studentUnit(u, i, de, book === 'elementary');
     }).join('\n');
     const intro = kind === 'lecture' ? lectureIntro() : kind === 'lesson' && book === 'teacher' ? teacherIntro() : '';
-    body = [cover({ kind, book, title, meta, design, count: ed.units.length }), toc({ kind, ed, project, meta }), intro, units].join('\n');
+    body = [cover({ kind, book, title, meta, design, count: ed.units.length, photo: coverPhoto }), toc({ kind, ed, project, meta }), intro, units].join('\n');
   }
   const vars = design ? D.designRootCss(design) : `:root{--c1:${pal.c1};--c2:${pal.c2};--c3:${pal.c3};--ink:${pal.ink}}`;
   return `<!DOCTYPE html>

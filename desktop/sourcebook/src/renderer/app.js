@@ -18,13 +18,15 @@ const THEMES = [
 
 // Claude 가 만든 디자인 (lib/designs.js 를 <script> 로 읽는다). 못 읽었으면 기본 테마만 쓴다
 const W = window.WolkoDesigns || null;
+/** 디자인 표지 그림: 디자인 id → { thumb, url } · { drawing } · { loading } · { error } · { none } (아래 「표지 그림」) */
+const art = new Map();
 const bookDesignOf = (bk) => (W && bk ? W.bookDesign(bk) : null);
 // 완성본(원래 틀로 짠 책자)에 디자인 색 입히기 (lib/findesign.js)
 const FD = window.WolkoFinDesign || null;
 /** 작은 표지 (디자인 창). 짜임·색은 styles.css 의 .cover.ds (큰 숫자 표지는 기본 12과로 보여 준다) */
 function miniCoverHtml(d, { series = '', title = '', foot = '' } = {}) {
   const m = W.miniCover(d);
-  return `<div class="cover mini ${m.cls}" style="${esc(m.style)}" aria-hidden="true">${W.coverArt(12)}<span class="cv-series">${esc(series)}</span><span class="cv-title">${esc(title)}</span><span class="cv-foot">${esc(foot)}</span></div>`;
+  return `<div class="cover mini ${m.cls}" style="${esc(m.style)}" aria-hidden="true">${W.coverArt(12, artThumb(d))}<span class="cv-series">${esc(series)}</span><span class="cv-title">${esc(title)}</span><span class="cv-foot">${esc(foot)}</span></div>`;
 }
 
 const state = { projects: [], current: null, auth: { loggedIn: false }, progress: {}, tab: 'booklet', device: '', offline: false, loggedOut: false };
@@ -114,7 +116,7 @@ async function refreshList() {
     const by = p.createdBy && p.createdBy.name ? ` · ${p.createdBy.name} 올림` : '';
     return `<li class="book ${locked ? 'locked' : ''} ${busy ? 'busy' : ''}" data-id="${esc(p.id)}">
       <button type="button" class="cover ${look ? look.cls : `theme-${theme}`} ${picked.has(p.id) ? 'picked' : ''}" ${look ? `style="${esc(look.style)}"` : ''} aria-label="${esc(title)} ${locked ? esc(stage) : '열기'}">
-        ${look ? W.coverArt(12) : ''}<span class="cv-series">${esc(p.series || 'WOLKO SOURCEBOOK')}</span>
+        ${look ? W.coverArt(12, artThumb(design)) : ''}<span class="cv-series">${esc(p.series || 'WOLKO SOURCEBOOK')}</span>
         <span class="cv-title">${esc(title)}</span>
         ${!look && theme === 'ink' ? '<span class="cv-line"></span>' : ''}${foot}
       </button>
@@ -1509,6 +1511,78 @@ $('#bookletForm').addEventListener('click', async (e) => {
 // 만든 시안은 모두 팀 서버에 쌓여 「만든 디자인」에서 누구나 다시 쓸 수 있다 (서버가 서버 키로 Claude 를 부른다)
 const dz = { list: [], loaded: false, at: 0, loading: null, gen: 0, listError: '', stale: false, bookId: null,
   making: new Set(), drafts: new Map(), errors: new Map(), shown: '' };
+
+// ── 표지 그림 (서버가 Gemini 로 그린 글자 없는 그림, 2026-12-19) ──
+// 시안이 나오면 셋의 그림을 바로 그리게 하고(1분 안팎), 목록·책장의 그림은 이 컴퓨터에 받아 둔 작은 그림으로 보여 준다
+function artThumb(d) {
+  if (!d || !d.id) return '';
+  const a = art.get(d.id);
+  if (!a && d.artAt) loadArt(d); // 그려 둔 그림이 있는데 처음 보면 받아 둔 것·서버에 있는 것을 찾는다
+  return a && a.thumb ? a.thumb : '';
+}
+/** 그림이 새로 생기면 보이는 곳을 다시 그린다 (목록·현재 디자인·책장·시안 미리보기) */
+let redrawTimer = null;
+function redrawArt() {
+  clearTimeout(redrawTimer);
+  redrawTimer = setTimeout(redrawNow, 250); // 여러 그림이 잇달아 와도 한 번만
+}
+function redrawNow() {
+  dz.shown = '';
+  if ($('#designDlg').open) renderDesignDlg();
+  renderDesignArea(); renderFvDesign();
+  lastListKey = '';
+  refreshList();
+}
+// 목록에 그림 있는 디자인이 많아도 한 번에 셋씩만 받는다 (받아 둔 것은 곧바로)
+const artQueue = [];
+let artBusy = 0;
+function loadArt(d) {
+  art.set(d.id, { loading: true });
+  artQueue.push(d.id);
+  pumpArt();
+}
+function pumpArt() {
+  while (artBusy < 3 && artQueue.length) {
+    const id = artQueue.shift();
+    artBusy++;
+    sb.designs.art(id).then((r) => {
+      if ((art.get(id) || {}).loading) art.set(id, r && r.ok ? { thumb: r.thumb, url: r.url } : { none: true });
+      if (r && r.ok) redrawArt();
+    }).catch(() => { if ((art.get(id) || {}).loading) art.set(id, { none: true }); })
+      .finally(() => { artBusy--; pumpArt(); });
+  }
+}
+/** 그림 그리기 (again: 다시 그리기). 디자인 값에도 그린 때를 적어 책에 입힐 때 같이 들어가게 */
+async function drawArt(d, { again = false } = {}) {
+  if (!d || !d.id || !d.art) return;
+  const now = art.get(d.id);
+  if (now && now.drawing) return;
+  art.set(d.id, { drawing: true });
+  dz.shown = ''; renderDesignDlg();
+  let r;
+  try { r = await sb.designs.art(d.id, { make: !again, again }); } catch (e) { r = { ok: false, error: e.message }; }
+  if (r && r.ok) {
+    const at = new Date().toISOString();
+    for (const x of [...dz.list, ...[...dz.drafts.values()].flat()]) if (x.id === d.id) x.artAt = at;
+    art.set(d.id, { thumb: r.thumb, url: r.url });
+    redrawArt();
+    // 이미 이 디자인을 입힌 책이면 표지 미리보기도 새 그림으로
+    if (state.current && state.tab === 'booklet' && currentDesignOf(state.current) === d.id) renderBooklet();
+  } else {
+    art.set(d.id, { error: (r && r.error) || '그림을 그리지 못했어요.' });
+    dz.shown = ''; renderDesignDlg();
+  }
+}
+const currentDesignOf = (p) => { const x = p ? bookDesignOf(p.booklet) : null; return x ? x.id || '' : ''; };
+/** 시안 카드 아래 그림 상태 한 줄 */
+function artLine(d) {
+  if (!d.art) return '';
+  const a = art.get(d.id) || {};
+  if (a.drawing) return '<small class="ds-artline">표지 그림을 그리는 중이에요. 1분쯤 걸려요.</small>';
+  if (a.error) return `<small class="ds-artline err">그림을 못 그렸어요: ${esc(a.error)}</small><button type="button" class="btn sm ghost ds-redraw">그림 다시 그리기</button>`;
+  if (a.thumb) return '<button type="button" class="btn sm ghost ds-redraw">그림 다시 그리기</button>';
+  return '<button type="button" class="btn sm ghost ds-redraw">표지 그림 그리기</button>';
+}
 /** 시안 미리보기: 표지와 첫 장을 나란히 (A5 두 쪽 = 148mm × 2 + 사이 24px) */
 const THUMB_W = 1143;
 const THUMB_H = 794;
@@ -1572,6 +1646,7 @@ async function makeDesigns(id) {
   const fin = (state.projects.find(b => b.id === id) || (fv.id === id ? fv.project : {}) || {}).stage === 'finished';
   if (r.ok) {
     dz.drafts.set(id, r.designs);
+    if (!fin) for (const d of r.designs) drawArt(d); // 셋을 한꺼번에 그린다 (완성본은 색만 바꾸니 그림이 없다)
     // 서버 목록을 다시 받기 전에도 새 시안이 목록 맨 앞에 보이게
     dz.list = [...r.designs, ...dz.list.filter(d => !r.designs.some(x => x.id === d.id))];
     if (!here) toast(`「${title}」 디자인 시안 3개가 나왔어요. ${fin ? '완성본 화면의 「디자인 만들기」' : '책자 탭의 「만든 디자인」'}에서 골라 주세요.`, 7000);
@@ -1613,7 +1688,7 @@ function renderDesignDlg() {
       : drafts.length ? '마음에 드는 시안의 「이 디자인 쓰기」를 누르세요. 마음에 드는 것이 없으면 바라는 느낌을 적고 새 시안을 만들어 보세요. 앞의 시안은 아래 목록에 남아요.'
         : '「시안 3개 만들기」를 누르면 Claude가 이 책의 제목과 내용을 보고 서로 다른 시안 셋을 만들어요.';
   // 시안 칸은 바뀔 때만 다시 그린다 (미리보기 깜박임 방지)
-  const key = making ? `${id}:making` : `${id}:${drafts.map(d => d.id).join(',')}:${currentDesignId()}${dz.finished ? `:${fv.plainTag}:${fv.pdfPal ? `${fv.pdfPal.id}/${fv.pdfPal.palette ? 'ok' : fv.pdfPal.loading ? 'wait' : 'err'}` : ''}` : ''}`;
+  const key = making ? `${id}:making` : `${id}:${drafts.map(d => `${d.id}/${JSON.stringify(art.get(d.id) || {})}`).join(',')}:${currentDesignId()}${dz.finished ? `:${fv.plainTag}:${fv.pdfPal ? `${fv.pdfPal.id}/${fv.pdfPal.palette ? 'ok' : fv.pdfPal.loading ? 'wait' : 'err'}` : ''}` : ''}`;
   if (key !== dz.shown) {
     dz.shown = key;
     const box = $('#dsDrafts');
@@ -1623,7 +1698,7 @@ function renderDesignDlg() {
       const on = currentDesignId();
       box.innerHTML = drafts.map((d, i) => `<article class="ds-card" data-id="${esc(d.id)}">
         <div class="ds-thumb"><iframe tabindex="-1" title="시안 ${i + 1} 미리보기"></iframe></div>
-        <div class="ds-card-text"><b>${esc(d.name)}</b><small>${esc(d.mood)}</small><small class="ds-about">${esc(W.describe(d))}</small></div>
+        <div class="ds-card-text"><b>${esc(d.name)}</b><small>${esc(d.mood)}</small><small class="ds-about">${esc(W.describe(d))}</small>${dz.finished ? '' : artLine(d)}</div>
         <button type="button" class="btn sm ${d.id === on ? '' : 'primary'} ds-use" ${d.id === on ? 'disabled' : ''}>${d.id === on ? '지금 쓰는 디자인' : '이 디자인 쓰기'}</button>
       </article>`).join('');
       fitThumbs();
@@ -1676,10 +1751,12 @@ function renderSaved() {
 $('#designDlg').addEventListener('click', async (e) => {
   const use = e.target.closest('.ds-use');
   const del = e.target.closest('.ds-del');
-  if (!use && !del) return;
+  const redraw = e.target.closest('.ds-redraw');
+  if (!use && !del && !redraw) return;
   const el = e.target.closest('[data-id]');
   const d = el && dz.list.find(x => x.id === el.dataset.id) || (dz.drafts.get(dz.bookId) || []).find(x => el && x.id === el.dataset.id);
   if (!d) return;
+  if (redraw) { const a = art.get(d.id) || {}; drawArt(d, { again: !!a.thumb }); return; }
   if (use) await useDesign(d);
   else await removeDesign(d);
 });

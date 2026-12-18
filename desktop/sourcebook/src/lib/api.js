@@ -165,6 +165,8 @@ function createApi({ getServer, getToken, fetchImpl = fetch, fileWaitMs = 2 * 60
     listDesigns: () => call('/api/sourcebook/designs', { timeout: 30000 }),
     makeDesigns: (body) => call('/api/sourcebook/designs', { method: 'POST', body, timeout: 5 * 60 * 1000 }),
     deleteDesign: (id) => call(`/api/sourcebook/designs/${encodeURIComponent(id)}`, { method: 'DELETE', timeout: 30000 }),
+    // 표지 그림 (Gemini 가 그린다, 1분 안팎). make 면 없을 때 그리고, again 이면 다시 그린다. 그림 바이트(Buffer)
+    designArt: (id, { make = false, again = false } = {}) => call(`/api/sourcebook/designs/${encodeURIComponent(id)}/art${again ? '?again=1' : ''}`, { method: make || again ? 'POST' : 'GET', binary: true, timeout: make || again ? 4 * 60 * 1000 : 60000 }),
     // 프로그램 업데이트 — NAS 폴더가 안 보이는 곳에서 홈페이지 서버를 거쳐 NAS 의 설치 파일을 받는다
     updateLatest: (platform) => call(`/api/sourcebook/update/latest?platform=${encodeURIComponent(platform)}`, { timeout: 60000 }),
     updateFile: (version, name) => call(`/api/sourcebook/update/file?version=${encodeURIComponent(version)}&name=${encodeURIComponent(name)}`, { stream: true, timeout: fileWaitMs }), // 첫 응답까지만 기다린다

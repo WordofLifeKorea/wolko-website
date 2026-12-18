@@ -46,6 +46,11 @@
     heading: 'band', box: 'fill', corner: 'round',
   };
   const ID_RE = /^[a-z0-9-]{1,40}$/;
+  /** 표지 그림 설명 최대 글자 수, 그림 그린 때 꼴 (서버 sourcebookDesigns.js 와 같다) */
+  const ART_MAX = 700;
+  const ISO_RE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
+  /** 표지 그림 주소 — 메인 프로세스가 받아 둔 파일(file:)이나 JPEG data: 만 */
+  const PHOTO_RE = /^(file:\/\/\/[^"'<>\s\\]+|data:image\/jpeg;base64,[a-z0-9+/=]+)$/i;
   const HEX_RE = /^#[0-9a-f]{6}$/;
   const THEME_PREFIX = 'd-';
   /** 예전(0.2.18 까지) 표지 짜임 → 새 짜임과 바탕. 예전 무늬(motif)는 버린다 */
@@ -121,6 +126,10 @@
       box: input.box === 'outline' ? 'rule' : pick(input.box, CHOICES.box, DEFAULT.box),
       corner: pick(input.corner, CHOICES.corner, DEFAULT.corner),
     };
+    // 표지 그림 (서버가 Gemini 로 그린다). art = 그림 설명, artAt = 그림을 다 그린 때. 그림 자체는 메인 프로세스가 받아 둔다
+    const art = text(input.art, ART_MAX);
+    if (art) out.art = art;
+    if (typeof input.artAt === 'string' && ISO_RE.test(input.artAt)) out.artAt = input.artAt;
     if (typeof input.id === 'string' && ID_RE.test(input.id)) out.id = input.id;
     return out;
   }
@@ -161,11 +170,13 @@
   const designRootCss = (d) => `:root{${varsText(d)}}`;
   /**
    * 표지 그림 자리 (design-covers.css 가 짜임에 따라 그린다). 큰 숫자 표지는 과·세션 수를 크게 찍는다 (없으면 숫자 대신 비움).
-   * 다른 짜임에서는 숨는다
+   * 다른 짜임에서는 숨는다. photo 는 표지 그림 주소 (없으면 그림 없이)
    */
-  const coverArt = (count) => {
+  const coverArt = (count, photo) => {
     const n = Number.isInteger(count) && count > 0 && count < 1000 ? String(count) : '';
-    return `<div class="ds-art" aria-hidden="true"><b class="ds-num">${n}</b></div>`;
+    // 표지 그림이 있으면 표지 전체에 깔고, 제목 쪽을 표지 바탕색으로 부드럽게 덮는다 (design-covers.css)
+    const img = typeof photo === 'string' && PHOTO_RE.test(photo) ? `<img class="ds-photo" src="${photo}" alt=""><i class="ds-scrim" aria-hidden="true"></i>` : '';
+    return `${img}<div class="ds-art" aria-hidden="true"><b class="ds-num">${n}</b></div>`;
   };
   /** 책장 표지·디자인 목록의 작은 표지에 붙일 { cls, style } */
   const miniCover = (d) => ({ cls: designClasses(d), style: varsText(d) });
