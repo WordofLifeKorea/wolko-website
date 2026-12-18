@@ -9,13 +9,15 @@ const { htmlUploadFiles, cleanDest, suggestDest } = require('../src/lib/htmluplo
 test('htmlUploadFiles: 책 파일만, images·fonts 한 층, book.json 은 맨 뒤, 못 올리는 파일은 알린다', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'up-'));
   const mk = (rel, body = 'x') => { const p = path.join(dir, ...rel.split('/')); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, body); };
-  ['book.json', 'style.css', '12주 교사용.html', 'images/a.png', 'fonts/P.woff2', 'run.sh', '.DS_Store', '_old.html', 'images/sub/b.png', 'other/c.png', 'images/a?.png'].forEach(f => mk(f));
+  ['book.json', 'style.css', '12주 교사용.html', 'images/a.png', 'fonts/P.woff2', 'run.sh', '.DS_Store', '_old.html', 'images/sub/b.png', 'other/c.png'].forEach(f => mk(f));
+  const win = process.platform === 'win32'; // 윈도우는 ? 가 든 이름을 만들 수 없다
+  if (!win) mk('images/a?.png');
   const { files, skipped } = htmlUploadFiles(dir);
   const names = files.map(f => f.name);
   assert.deepEqual(names.slice(-1), ['book.json']);
   assert.deepEqual([...names].sort(), ['12주 교사용.html', 'book.json', 'fonts/P.woff2', 'images/a.png', 'style.css']);
   assert.ok(files.every(f => f.size === 1));
-  assert.deepEqual(skipped, ['_old.html', 'images/a?.png', 'images/sub/b.png', 'other/c.png', 'run.sh']);
+  assert.deepEqual(skipped, ['_old.html', ...(win ? [] : ['images/a?.png']), 'images/sub/b.png', 'other/c.png', 'run.sh']);
 });
 
 test('cleanDest: 「모듈/책」 꼴만, 작업 폴더·위로 가기·이상한 글자는 막는다', () => {
