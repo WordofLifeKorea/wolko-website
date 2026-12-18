@@ -18,6 +18,12 @@ contextBridge.exposeInMainWorld('sourcebook', {
     onNotice: on('shelf:notice'),
   },
   files: { download: (id, key) => ipcRenderer.invoke('file:download', { id, key }) },
+  // 표지 그림: 후보 그리기(서버가 Gemini 로) · 고르기/빼기(c=null) · 받아 둔 그림 주소
+  cover: {
+    make: (id, wish, count) => ipcRenderer.invoke('cover:make', { id, wish, count }),
+    set: (id, c) => ipcRenderer.invoke('cover:set', { id, c: c || null }),
+    file: (id, c) => ipcRenderer.invoke('cover:file', { id, c }),
+  },
   modules: {
     list: () => ipcRenderer.invoke('modules:list'),
     download: (p) => ipcRenderer.invoke('modules:download', { path: p }),

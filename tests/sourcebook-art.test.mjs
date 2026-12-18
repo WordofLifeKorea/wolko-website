@@ -128,3 +128,16 @@ test('표지 그림은 한 사람이 한 시간에 정해진 장 수까지', asy
   assert.equal(await claimArt(env, 'other@wolko.org', now + 1000), true);
   assert.equal(await claimArt(env, A, now + 3601 * 1000), true);
 });
+
+test('HTML 책 표지 그림 글: 책 내용·청소년 사역·글자 없음, 바라는 느낌과 색', async () => {
+  const { buildCoverPrompt } = await import('../functions/lib/sourcebookArt.js');
+  const p = buildCoverPrompt({ title: '앞으로 나아가라', subtitle: '들은 복음을 전하고', lessons: ['1과', '2과'], wish: '새벽 햇살', colors: { main: '#0F4C5C', accent: 'red;x', paper: '#F8F4EC' } });
+  assert.match(p, /youth-ministry/);
+  assert.match(p, /"앞으로 나아가라" \(들은 복음을 전하고\)/);
+  assert.match(p, /1과 \/ 2과/);
+  assert.match(p, /Direction from the editor: 새벽 햇살/);
+  assert.match(p, /#0F4C5C/);
+  assert.match(p, /accent of #2E8B57/); // 이상한 색 값은 기본값으로
+  assert.match(p, /Strictly no text/);
+  assert.doesNotMatch(buildCoverPrompt({ title: 'x' }), /Direction from the editor/);
+});

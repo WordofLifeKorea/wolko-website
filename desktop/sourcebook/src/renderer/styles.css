@@ -523,3 +523,31 @@ body:not(.simple) .simple-only { display: none !important; }
 .ds-artline { color: var(--muted); }
 .ds-artline.err { color: var(--accent); }
 .ds-card-text .ds-redraw { align-self: flex-start; margin-top: 4px; }
+
+/* 표지 그림 창 */
+.cv-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin: 8px 0; }
+.cv-list { list-style: none; padding: 0; margin: 8px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.cv-list li { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line, #d9dde3); border-radius: 10px; padding: 8px; }
+.cv-list li.on { border-color: var(--ink, #1d3343); box-shadow: 0 0 0 2px var(--ink, #1d3343) inset; }
+.cv-list img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: #eee; }
+
+/* 책장 새 짜임 (간단 보기) */
+body.simple #nasMods { display: none !important; }
+body.simple .pick-all, body.simple #pickCount { display: none; }
+.lib-note { margin-top: 4px; }
+.lib-search { width: 220px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 14px; background: #fff; }
+.lib-search:focus { outline: 2px solid var(--deep); outline-offset: 1px; }
+body.simple .shelf { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 24px 24px; padding-top: 8px; }
+.shelf-group { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; border-bottom: 1px solid var(--line); padding: 18px 0 8px; margin-bottom: -4px; }
+.shelf-group h2 { font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+.shelf-group .muted { font-size: 13px; }
+.shelf-empty { grid-column: 1 / -1; color: var(--muted); font-size: 15px; padding: 40px 0; }
+body.simple .cover { border-radius: 4px; box-shadow: 0 1px 3px rgba(15,42,61,.12); }
+.cover.has-art { background: #f8f4ec !important; color: #0f4c5c; border: 1px solid #e6dfd2; justify-content: flex-end; padding-top: 0; }
+.cover.has-art::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 52%; background: var(--art) center / cover no-repeat; -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent); mask-image: linear-gradient(to bottom, #000 78%, transparent); }
+.cover.has-art > * { position: relative; }
+.cover.has-art .cv-series, .cover.has-art .cv-foot { color: #6b7a80; }
+.bk-meta + .bk-meta { margin-top: -2px; }
+.bk-gone { color: var(--danger, #b3261e); font-weight: 600; }
+.bk-who { font-weight: 500; }
+body.simple .book .pick { display: none; }

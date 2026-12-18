@@ -48,14 +48,14 @@ function fromB64(s) {
  * 그림 한 장 → { ok, bytes, mime, model } 또는 { ok:false, status, error }
  * 모델이 없다(404)·이 크기를 못 받는다(400)면 다음 모델로. 그 밖 실패는 바로 돌려준다
  */
-export async function drawArt(env, design, { fetchImpl = fetch } = {}) {
-  if (!env.GEMINI_API_KEY) return { ok: false, status: 503, error: '그림 키(GEMINI_API_KEY)가 아직 서버에 없어요.' };
-  const prompt = buildArtPrompt(design);
+export async function drawArt(env, design, { fetchImpl = fetch, prompt: given, aspectRatio = '3:4' } = {}) {
+  if (!env.GEMINI_API_KEY) return { ok: false, status: 503, error: '그림 키(GEMINI_API_KEY)가 아직 서버에 없어요. Cloudflare Pages 설정의 비밀값에 GEMINI_API_KEY 를 넣어 주세요.' };
+  const prompt = given || buildArtPrompt(design);
   const size = /^(1K|2K|4K)$/.test(String(env.SOURCEBOOK_IMAGE_SIZE || '')) ? env.SOURCEBOOK_IMAGE_SIZE : '2K';
   let last = { ok: false, status: 502, error: '그림을 받지 못했어요.' };
   for (const model of models(env)) {
     for (const withSize of [true, false]) {
-      const imageConfig = { aspectRatio: '3:4', ...(withSize ? { imageSize: size } : {}) };
+      const imageConfig = { aspectRatio, ...(withSize ? { imageSize: size } : {}) };
       let res;
       try {
         res = await fetchImpl(`${API}/v1beta/models/${model}:generateContent`, {
@@ -98,4 +98,27 @@ export async function claimArt(env, email, now = Date.now()) {
     r = await run();
   }
   return Number(r?.meta?.changes || 0) === 1;
+}
+
+// ── HTML 책 표지 그림 (2026-12-19 사용자 요청: 책 내용에 맞고 청소년 사역에 쓰는 표지 그림을 자동으로) ─────────────
+// 앱이 책 제목·부제·과 제목·바라는 느낌·책 색을 보내면 글자 없는 가로 그림을 그린다. 그림은 첫 쪽(속표지) 위쪽에 얹고 제목 글은 HTML 그대로.
+// 후보는 CAMP_KV 의 sbcover:<책 id>:<후보 id> 에 60일 두고, 고른 것은 기한 없이 둔다
+export const COVER_TTL = 60 * 24 * 3600;
+export const COVER_RE = /^[a-z0-9]{6,24}$/;
+export const coverKey = (bookId, c) => `sbcover:${bookId}:${c}`;
+const clip = (v, n) => String(v || '').replace(/[\x00-\x1f]+/g, ' ').trim().slice(0, n);
+const hex = (v, d) => (/^#[0-9a-fA-F]{3,8}$/.test(String(v || '')) ? String(v) : d);
+export function buildCoverPrompt(book = {}) {
+  const lessons = (Array.isArray(book.lessons) ? book.lessons : []).map(l => clip(l, 60)).filter(Boolean).slice(0, 12);
+  const c = book.colors || {};
+  const wish = clip(book.wish, 400);
+  return [
+    'Cover illustration for a Korean church youth-ministry Bible study book, used with middle and high school students and their teachers. Landscape image that fills the upper part of the cover page; the printed title is set below it on cream paper.',
+    `The book is titled "${clip(book.title, 80)}"${book.subtitle ? ` (${clip(book.subtitle, 120)})` : ''}.${lessons.length ? ` Its lessons are: ${lessons.join(' / ')}.` : ''} These titles are only for understanding the content; do not write them.`,
+    'Show one clear, meaningful visual metaphor for this content: hopeful, warm and contemporary, appealing to today\'s teenagers, not childish and not cheesy, respectful of the Christian faith. People, if any, appear small or from behind, without detailed faces.',
+    wish ? `Direction from the editor: ${wish}` : '',
+    `Color palette: restrained, built around ${hex(c.main, '#0F4C5C')} with a small accent of ${hex(c.accent, '#2E8B57')}, on warm cream ${hex(c.paper, '#F8F4EC')} tones. Print-friendly, not neon, not oversaturated. Let the bottom edge fade softly into the cream paper color.`,
+    'Strictly no text: no letters, words, numbers, typography, logos, signatures or watermarks anywhere in the image. No borders or frames.',
+    'Quality of a contemporary commercial publisher cover: one focal subject, generous negative space, refined composition.',
+  ].filter(Boolean).join('\n\n');
 }

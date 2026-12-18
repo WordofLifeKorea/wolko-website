@@ -66,6 +66,11 @@ export function summarize(project) {
   if (design) out.design = design;
   // NAS 모듈 파일로 만든 책이면 그 파일 경로 (프로그램이 모듈 목록에 「책장에 있음」을 보여 준다)
   if (project.from && project.from.path) out.fromPath = str(project.from.path, 1000);
+  // 책장 카드: 고른 표지 그림, HTML 책의 판 이름·과 수
+  if (project.cover && /^[a-z0-9]{6,24}$/.test(String(project.cover.c || ''))) out.cover = String(project.cover.c);
+  const fin = project.finished || {};
+  if (Array.isArray(fin.editions)) out.editions = fin.editions.slice(0, 12).map(e => str(e, 40));
+  if (Number.isInteger(fin.lessons) && fin.lessons >= 0) out.lessons = Math.min(fin.lessons, 999);
   return out;
 }
 

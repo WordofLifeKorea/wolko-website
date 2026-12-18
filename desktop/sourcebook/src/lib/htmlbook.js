@@ -186,4 +186,35 @@ function unitsOf(outputs) {
   return list;
 }
 
-module.exports = { FORMAT, EDITIONS, parseBook, scanIds, textOf, sanitize, applyIds, stripScripts, inlineCss, lessonsOf, reviewsOf, reviewReason, withVars, unitsOf, attr };
+/** :root 의 색 변수 (--main 따위) — 없으면 '' */
+function cssVar(html, name) {
+  const m = String(html).match(new RegExp(`${name.replace(/[-]/g, '\\-')}\\s*:\\s*(#[0-9a-fA-F]{3,8})\\b`));
+  return m ? m[1] : '';
+}
+/**
+ * 표지 그림을 첫 쪽(속표지) 위쪽에 얹는다 (2026-12-19). 그림 아래로 속표지 글을 내리고, 쪽 머리글은 감춘다. 글은 HTML 그대로.
+ * url 은 file:/data: 주소만. 첫 section.page 가 없으면 그대로
+ */
+function withCover(html, url) {
+  const s = String(html);
+  if (!/^(file:|data:image\/)/.test(String(url || ''))) return s;
+  const m = s.match(/<section\b[^>]*class\s*=\s*(["'])([^"']*\bpage\b[^"']*)\1[^>]*>/i);
+  if (!m) return s;
+  const safe = String(url).replace(/"/g, '%22').replace(/[<>]/g, '');
+  const tag = m[0].replace(m[2], `${m[2]} wolko-has-cover`);
+  const fig = `<figure class="wolko-cover-art" data-slot="cover-art"><img src="${safe}" alt=""></figure>`;
+  const css = `<style data-wolko-cover>
+section.page.wolko-has-cover{padding-top:calc(var(--page-h,257mm) * 0.47) !important}
+section.page.wolko-has-cover>.run{display:none}
+section.page.wolko-has-cover .tp{padding-top:0}
+section.page.wolko-has-cover>*:not(.wolko-cover-art){position:relative;z-index:1}
+.wolko-cover-art{position:absolute;left:0;right:0;top:0;height:calc(var(--page-h,257mm) * 0.44);margin:0;z-index:0;overflow:hidden}
+.wolko-cover-art img{display:block;width:100%;height:100%;object-fit:cover}
+.wolko-cover-art::after{content:"";position:absolute;left:0;right:0;bottom:0;height:22%;background:linear-gradient(to bottom,transparent,var(--paper,#F8F4EC))}
+</style>`;
+  let out = s.slice(0, m.index) + tag + fig + s.slice(m.index + m[0].length);
+  out = /<\/head>/i.test(out) ? out.replace(/<\/head>/i, `${css}</head>`) : css + out;
+  return out;
+}
+
+module.exports = { withCover, cssVar, FORMAT, EDITIONS, parseBook, scanIds, textOf, sanitize, applyIds, stripScripts, inlineCss, lessonsOf, reviewsOf, reviewReason, withVars, unitsOf, attr };

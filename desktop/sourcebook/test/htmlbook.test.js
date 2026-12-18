@@ -101,3 +101,15 @@ test('결정 필요(data-review): 사유와 data-id, 빈 값은 「결정 필요
   assert.equal(H.reviewReason('결정 필요'), '결정 필요');
   assert.deepEqual(H.reviewsOf('<p data-review class="k" data-id="q">'), [{ reason: '결정 필요', id: 'q' }]);
 });
+
+test('표지 그림: 첫 쪽 위에 얹고 색 변수를 읽는다', () => {
+  const html = '<html><head><style>:root{--main: #0F4C5C; --accent:#2E8B57}</style></head><body><section class="page right"><div class="tp">제목</div></section><section class="page left">둘</section></body></html>';
+  const out = H.withCover(html, 'file:///c/x.img');
+  assert.match(out, /<section class="page right wolko-has-cover"><figure class="wolko-cover-art" data-slot="cover-art"><img src="file:\/\/\/c\/x.img" alt=""><\/figure><div class="tp">/);
+  assert.equal((out.match(/wolko-has-cover"/g) || []).length, 1); // 첫 쪽에만
+  assert.match(out, /<style data-wolko-cover>[\s\S]*<\/style><\/head>/);
+  assert.equal(H.withCover(html, 'https://x/y.png'), html); // 바깥 주소는 넣지 않는다
+  assert.equal(H.withCover(html, 'javascript:alert(1)'), html);
+  assert.equal(H.cssVar(html, '--main'), '#0F4C5C');
+  assert.equal(H.cssVar(html, '--paper'), '');
+});
