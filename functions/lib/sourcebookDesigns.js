@@ -14,9 +14,9 @@ import { displayName } from './sourcebookBooks.js';
 import { NEW_BOOK_BRIEF } from './sourcebookBrief.js';
 
 export const CHOICES = {
-  layout: ['solid', 'light', 'split', 'frame', 'band'],
-  motif: ['circles', 'arc', 'stripes', 'grid', 'cross', 'waves', 'lines', 'blocks', 'none'],
-  align: ['top', 'center', 'bottom'],
+  layout: ['poster', 'block', 'column', 'quiet', 'numeral'],
+  tone: ['color', 'paper'],
+  align: ['top', 'bottom'],
   title: ['serif', 'sans', 'sans-light'],
   body: ['sans'],
   heading: ['band', 'rule', 'number', 'tab'],
@@ -28,11 +28,13 @@ export const PAPER = '#f8f4ec';
 export const DEFAULT = {
   name: '새 디자인', mood: '',
   colors: { main: '#1e5aa8', accent: '#f5b83d', paper: PAPER, ink: '#1b2633' },
-  cover: { layout: 'solid', motif: 'circles', align: 'center' },
+  cover: { layout: 'poster', tone: 'color', align: 'bottom' },
   type: { title: 'sans', body: 'sans' },
   heading: 'band', box: 'fill', corner: 'round',
 };
 export const ID_RE = /^[a-z0-9-]{1,40}$/;
+/** 예전(앱 0.2.18 까지) 표지 짜임 → 새 짜임과 바탕. 예전 무늬(motif)는 버린다 (2026-12-18 「표지가 2000년대 초반 디자인 같다」) */
+const OLD_LAYOUT = { solid: ['poster', 'color'], light: ['quiet', 'paper'], split: ['block', 'color'], frame: ['quiet', 'paper'], band: ['block', 'paper'] };
 const HEX_RE = /^#[0-9a-f]{6}$/;
 /** 한 사람이 한 시간에 시안을 만들 수 있는 횟수 (한 번 = 3개). Claude 를 부르기 전에 세므로 실패한 것도 센다 */
 export const MAKE_PER_HOUR = 12;
@@ -69,6 +71,16 @@ export function fixColors(colors) {
 const pick = (v, list, def) => (list.includes(v) ? v : def);
 const text = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
+/** 표지 낱말 — 예전 짜임 이름이면 새 짜임으로, 예전 가운데 자리(center)는 아래로 (desktop 의 designs.js 와 같다) */
+function coverOf(cover) {
+  const old = Object.prototype.hasOwnProperty.call(OLD_LAYOUT, cover.layout) ? OLD_LAYOUT[cover.layout] : null;
+  return {
+    layout: old ? old[0] : pick(cover.layout, CHOICES.layout, DEFAULT.cover.layout),
+    tone: pick(cover.tone, CHOICES.tone, old ? old[1] : DEFAULT.cover.tone),
+    align: pick(cover.align, CHOICES.align, cover.align === 'center' && old && old[0] === 'quiet' ? 'top' : DEFAULT.cover.align),
+  };
+}
+
 /** 들어온 디자인을 안전한 모양으로. 객체가 아니면 null */
 export function normalizeDesign(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
@@ -78,11 +90,7 @@ export function normalizeDesign(input) {
     name: text(input.name, 24) || DEFAULT.name,
     mood: text(input.mood, 120),
     colors: fixColors(input.colors),
-    cover: {
-      layout: pick(cover.layout, CHOICES.layout, DEFAULT.cover.layout),
-      motif: pick(cover.motif, CHOICES.motif, DEFAULT.cover.motif),
-      align: pick(cover.align, CHOICES.align, DEFAULT.cover.align),
-    },
+    cover: coverOf(cover),
     type: { title: pick(type.title, CHOICES.title, DEFAULT.type.title), body: DEFAULT.type.body },
     heading: pick(input.heading, CHOICES.heading, DEFAULT.heading),
     // 예전 테두리 상자(outline)는 카드처럼 보여 위아래 선(rule)으로 바꾼다
@@ -117,23 +125,23 @@ export const DESIGN_SCHEMA_ONE = {
     colors: {
       type: 'object', additionalProperties: false, required: ['main', 'accent', 'ink'],
       properties: {
-        main: hexField('주색: 색 표지 바탕, 장 머리 띠, 소제목. 흰 글자와 크림 바탕(#F8F4EC) 위 글자로 또렷이 읽히는 짙은 색'),
-        accent: hexField('강조색: 표지 무늬, 번호, 빈칸 정답 칠. 주색·크림 바탕과 어울리면서 눈에 띄는 색'),
+        main: hexField('주색: 색 표지 바탕·색 면·세로 기둥, 장 머리, 소제목. 흰 글자와 크림 바탕(#F8F4EC) 위 글자로 또렷이 읽히는 짙은 색'),
+        accent: hexField('강조색: 표지의 짧은 막대·가는 선·큰 숫자, 번호, 빈칸 정답 칠. 아껴 쓰는 한 점 색. 주색·크림 바탕과 어울리면서 눈에 띄는 색'),
         ink: hexField('본문 글자색: 검정에 가까운 짙은 색 (주색 기운을 조금 섞어도 좋음)'),
       },
     },
     cover: {
-      type: 'object', additionalProperties: false, required: ['layout', 'motif', 'align'],
+      type: 'object', additionalProperties: false, required: ['layout', 'tone', 'align'],
       properties: {
-        layout: enumField(CHOICES.layout, 'solid=주색 꽉 찬 표지, light=크림 밝은 표지에 주색 글자, split=위 60% 주색·아래 크림으로 나눔(제목은 위칸 아래쪽), frame=크림 표지에 안쪽 테두리선, band=크림 표지에 제목만 주색 가로 띠'),
-        motif: enumField(CHOICES.motif, '표지 무늬(강조색, 제목 반대쪽 칸에만): circles=크기 다른 원 셋, arc=모서리에서 들어오는 큰 고리 두 겹, stripes=빗금, grid=가는 모눈과 작은 사각형, cross=십자가, waves=퍼져 나가는 둥근 물결선, lines=가로줄, blocks=겹친 사각형, none=무늬 없음'),
-        align: enumField(CHOICES.align, '표지 제목 자리: top=위, center=가운데, bottom=아래 (split 은 자리가 정해져 있어 무시)'),
+        layout: enumField(CHOICES.layout, '표지 짜임 (그림 무늬 없이 글자·색 면·여백으로만): poster=아주 큰 제목(60pt 안팎)과 강조색 짧은 막대, 포스터처럼 힘 있게. block=표지 아래 절반이 큰 색 면이고 제목이 그 면 위쪽에, 위 절반은 비워 둠. column=왼쪽에 세로 색 기둥(아래에 과 수 숫자), 제목은 오른쪽. quiet=넉넉한 여백에 차분한 중간 크기 제목과 가는 강조색 선 하나, 문학책처럼. numeral=과 수(12 등)를 아주 크고 가는 숫자로 오른쪽 위에, 제목은 아래'),
+        tone: enumField(CHOICES.tone, '표지 바탕 (지침서·교사용 표지 기준, 노트·학생용은 늘 크림 바탕의 밝은 변형): color=주색 바탕에 흰 글자(block·column 은 색 면·기둥이 주색), paper=크림 바탕에 주색 글자(block·column 은 색 면·기둥이 옅은 주색)'),
+        align: enumField(CHOICES.align, '제목 자리 (poster·quiet 에만): top=위쪽, bottom=아래쪽. block·column·numeral 은 자리가 정해져 있어 무시'),
       },
     },
     type: {
       type: 'object', additionalProperties: false, required: ['title'],
       properties: {
-        title: enumField(CHOICES.title, '제목 글꼴 (본문은 Pretendard 로 정해져 있음): serif=본명조 굵게(차분·문학적), sans=본고딕 굵게(힘 있고 현대적), sans-light=본고딕 가늘고 크게(맑고 세련됨)'),
+        title: enumField(CHOICES.title, '제목 글꼴 (본문은 Pretendard 로 정해져 있음): serif=본명조 굵게(차분·문학적), sans=Pretendard 아주 굵게 좁은 자간(힘 있고 현대적), sans-light=Pretendard 가늘고 크게(맑고 세련됨, numeral 이면 숫자도 가늘게)'),
       },
     },
     heading: enumField(CHOICES.heading, '세션·과·장 머리: band=주색 띠 상자에 흰 글자, rule=위에 굵은 주색 선, number=크고 가는 번호와 밑줄, tab=주색 작은 이름표 번호와 강조색 밑줄'),
@@ -159,15 +167,17 @@ export const DESIGN_STYLE = `${NEW_BOOK_BRIEF}
 - 교회 공과판: 교사가 아이들과 쓰는 공과. 교사용 + 학생용(쓰는 칸) + 친구 초대 카드 (4×6배판).
 같은 책을 A5 읽기용 책자로도 찍습니다. 지침서·교사용은 색 표지, 노트·학생용은 같은 디자인의 밝은 변형으로 찍힙니다.
 
-디자인은 정해진 낱말과 색 세 가지(주색·강조색·본문 글자색)로만 정합니다. 프로그램이 이 값으로 표지·장 머리·상자·제목 글꼴을 그립니다.
+디자인은 정해진 낱말과 색 세 가지(주색·강조색·본문 글자색)로만 정합니다. 프로그램이 이 값으로 표지 짜임·장 머리·상자·제목 글꼴을 그립니다.
 이미 정해져 있어 고르지 않는 것: 쪽 바탕은 크림 #F8F4EC, 본문 글꼴은 Pretendard, 판형과 재단 여백, 상자는 카드처럼 보이는 테두리 없이 옅은 면이나 위아래 선.
 월코가 기준으로 삼는 책자: 미싱피스(Missing Piece) 소책자, 리소스 팀의 12과 공과책(파랑·노랑, 굵은 고딕, 색 띠 과 머리), 교사교육자료(청록·노랑·크림). 현대적이고 정갈하며 읽기 쉬운 책이 기준입니다. 그 품질을 지키되 책마다 개성이 달라야 합니다.
 
 원칙
-- 시안 셋은 서로 분명히 달라야 합니다. 색 계열, 표지 짜임(layout), 무늬(motif), 제목 글꼴, 장 머리 모양이 겹치지 않게 고르세요. 하나는 차분하게, 하나는 힘 있게, 하나는 뜻밖이지만 책에 어울리게.
+- 표지는 요즘 상업 출판 표지처럼: 큰 타이포그래피, 절제된 색(주색 하나 + 강조색 한 점), 넉넉한 여백, 정돈된 격자. 클립아트 같은 장식은 없습니다.
+- 시안 셋은 서로 분명히 달라야 합니다. 표지 짜임(layout)은 셋 모두 다르게, 색 계열·표지 바탕(tone)·제목 글꼴·장 머리 모양도 되도록 겹치지 않게 고르세요. 하나는 차분하게, 하나는 힘 있게, 하나는 뜻밖이지만 책에 어울리게.
 - 이미 팀이 만든 디자인 목록이 주어지면, 그것들과도 색과 짜임이 겹치지 않게 하세요.
-- 책 제목·내용·읽는 사람(교사, 청소년, 초등학생)에 맞추세요. 주제가 주는 이미지(예: 추수=들판·볏빛, 빛=새벽, 친구=따뜻함)를 색과 무늬로 살리되 유치하지 않게.
-- 화려한 장식보다 읽기 쉬움이 먼저입니다. 무늬는 표지에만 들어가니, 본문 쪽은 장 머리와 상자 모양으로 차분하게 정돈하세요.
+- 책 제목·내용·읽는 사람(교사, 청소년, 초등학생)에 맞추세요. 주제가 주는 이미지(예: 추수=들판·볏빛, 빛=새벽, 친구=따뜻함)는 색과 짜임의 분위기로 살리되 유치하지 않게.
+- 화려한 장식보다 읽기 쉬움이 먼저입니다. 본문 쪽은 장 머리와 상자 모양으로 차분하게 정돈하세요.
+- 강조색은 넓게 칠하지 않고 한 점으로만 쓰입니다(짧은 막대, 가는 선, 큰 숫자). 그래서 주색보다 밝고 따뜻하거나 맑은 색이 잘 어울립니다.
 - 원하는 느낌이 주어지면 셋 모두 그 느낌 안에서 서로 다르게 만드세요.
 - 색은 인쇄용이고 크림 바탕 위에 찍힙니다. 형광·네온·채도가 너무 높은 색은 피하세요. 주색은 흰 글자가 읽히게 짙게, 본문 글자색은 검정에 가깝게.
 - 강조색은 주색 위에서도 크림 바탕 위에서도 눈에 띄되 주색과 어울려야 합니다.
@@ -186,7 +196,7 @@ export function buildDesignMessage({ title, subtitle = '', outline = [], sample 
   if (sample) lines.push(`본문 맛보기:\n${sample}`);
   lines.push(hint ? `원하는 느낌: ${hint}` : '원하는 느낌: 따로 없음 (책 내용을 보고 정하세요)');
   if (avoid.length) {
-    lines.push(`이미 팀이 만든 디자인 (이것들과 겹치지 않게):\n${avoid.map(d => `- ${d.name}: 주색 ${d.colors.main}, 강조 ${d.colors.accent}, 표지 ${d.cover.layout}/${d.cover.motif}, 제목 ${d.type.title}, 장 머리 ${d.heading}`).join('\n')}`);
+    lines.push(`이미 팀이 만든 디자인 (이것들과 겹치지 않게):\n${avoid.map(d => `- ${d.name}: 주색 ${d.colors.main}, 강조 ${d.colors.accent}, 표지 ${d.cover.layout}/${d.cover.tone}, 제목 ${d.type.title}, 장 머리 ${d.heading}`).join('\n')}`);
   }
   lines.push('이 책에 맞는 디자인 시안 셋(a, b, c)을 만들어 주세요.');
   return lines.join('\n\n');

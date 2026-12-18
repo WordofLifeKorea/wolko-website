@@ -362,26 +362,43 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ed-proposal .why { margin: 0; color: var(--paper-muted); font-size: 12px; }
 
 /* ── 디자인 만들기 ───────────────────────────────────────── */
-/* Claude 가 만든 디자인의 작은 표지 (책장·디자인 창). 무늬는 design-motifs.css, 색은 표지에 붙인 --c1(주색) --c2(강조) --c3(바탕) */
-.cover.ds { background: var(--c1); color: #fff; justify-content: flex-start; }
-.cover.ds .cv-series { color: var(--c2t); opacity: 1; }
-.cover.ds .cv-title { margin: auto 0; }
+/* Claude 가 만든 디자인의 작은 표지 (책장·디자인 창). 책자 표지(design-covers.css)와 같은 짜임을 작게. 색은 표지에 붙인 --c1(주색) --c2t --accent --ds-paper --ds-block */
+.cover.ds { --bg: var(--c1); --fg: #fff; --hl: var(--c2t); background: var(--bg); color: var(--fg); justify-content: flex-start; overflow: hidden; container-type: inline-size; }
+.cover.ds.ds-tone-paper { --bg: var(--ds-paper); --fg: var(--c1); --hl: var(--accent); }
+.cover.ds > :not(.ds-art) { position: relative; z-index: 1; }
+.cover.ds .cv-series { color: inherit; opacity: .75; }
+.cover.ds .cv-foot { color: inherit; }
+.cover.ds .cv-title { font-family: 'Pretendard', 'Noto Sans KR', sans-serif; font-weight: 800; letter-spacing: -.04em; line-height: 1.12; font-size: 15cqw; margin: auto 0 6%; text-wrap: balance; }
 .cover.ds-align-top .cv-title { margin: 14% 0 auto; }
-.cover.ds-align-bottom .cv-title { margin: auto 0 8%; }
-.cover.ds-cover-light, .cover.ds-cover-frame, .cover.ds-cover-band { background: var(--ds-paper); color: var(--c1); }
-.cover.ds-cover-light .cv-series, .cover.ds-cover-frame .cv-series, .cover.ds-cover-band .cv-series { color: var(--c1); opacity: .85; }
-.cover.ds-cover-frame::after { content: ''; position: absolute; inset: 7px; border: 1.5px solid var(--c1); pointer-events: none; }
-.cover.ds-cover-band .cv-title { background: var(--c1); color: #fff; margin-left: -16px; margin-right: -16px; padding: 10px 16px; }
-.cover.ds-cover-split { background: linear-gradient(180deg, var(--c1) 0 60%, var(--ds-paper) 60%); }
-.cover.ds.ds-cover-split .cv-title { margin: auto 0 62%; }
-.cover.ds-cover-split .cv-foot { color: var(--c1); opacity: 1; }
-.cover.ds-title-sans .cv-title { font-family: 'Noto Sans KR', sans-serif; letter-spacing: -.03em; }
-.cover.ds-title-sans-light .cv-title { font-family: 'Noto Sans KR', sans-serif; font-weight: 300; letter-spacing: -.02em; }
+.cover.ds-title-sans-light .cv-title { font-weight: 300; }
+.cover.ds-title-serif .cv-title { font-family: 'Noto Serif KR', serif; font-weight: 700; font-size: 13.5cqw; line-height: 1.22; }
+.cover.ds-cover-poster .cv-title { font-size: 17cqw; }
+.cover.ds-cover-poster .cv-title::before { content: ''; display: block; width: 14cqw; height: 2cqw; background: var(--hl); margin-bottom: 6cqw; }
+.cover.ds-cover-block { --bg: var(--ds-paper); --fg: var(--c1); }
+.cover.ds-cover-block .ds-art { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 47%; background: var(--c1); }
+.cover.ds-cover-block.ds-tone-paper .ds-art { background: var(--ds-block); }
+.cover.ds-cover-block .cv-title { position: absolute; left: 11cqw; right: 11cqw; top: 59%; margin: 0; font-size: 11.5cqw; color: #fff; -webkit-line-clamp: 3; } /* 3줄까지 — 꼬리말과 안 겹치게 */
+.cover.ds-cover-block.ds-tone-paper .cv-title { color: var(--c1); }
+.cover.ds-cover-block .cv-foot { margin-top: auto; color: #fff; }
+.cover.ds-cover-block.ds-tone-paper .cv-foot { color: var(--c1); }
+.cover.ds-cover-column { --bg: var(--ds-paper); --fg: var(--c1); padding-left: 36%; } /* 표지 자신의 cqw 는 못 쓴다. 안쪽 cqw 는 이 여백을 뺀 너비라 글자를 조금 크게 */
+.cover.ds-cover-column .ds-art { display: flex; align-items: flex-end; justify-content: center; position: absolute; left: 0; top: 0; bottom: 0; width: 25%; padding-bottom: 10%; background: var(--c1); }
+.cover.ds-cover-column.ds-tone-paper .ds-art { background: var(--ds-block); }
+.cover.ds-cover-column .ds-num { display: block; font-weight: 200; font-size: 22cqw; line-height: 1; color: var(--c2t); }
+.cover.ds-cover-column.ds-tone-paper .ds-num { color: var(--c1); }
+.cover.ds-cover-column .cv-title { font-size: 19cqw; margin: auto 0 6%; }
+.cover.ds-cover-quiet .cv-title { font-size: 10cqw; font-weight: 600; line-height: 1.3; border-top: 1px solid var(--hl); padding-top: 5cqw; margin: 38% 0 auto; }
+.cover.ds-cover-quiet.ds-align-bottom .cv-title { margin: auto 0 10%; }
+.cover.ds-cover-quiet.ds-title-sans-light .cv-title { font-weight: 300; }
+.cover.ds-cover-numeral .ds-art { display: block; position: absolute; right: 6cqw; top: 32cqw; }
+.cover.ds-cover-numeral .ds-num { display: block; font-weight: 100; font-size: 58cqw; line-height: .8; letter-spacing: -.07em; color: var(--hl); }
+.cover.ds-cover-numeral.ds-title-sans .ds-num { font-weight: 800; }
+.cover.ds-cover-numeral .cv-title { margin: auto 0 6%; font-size: 12.5cqw; }
 .cover.mini { cursor: default; margin: 0; padding: 12px 11px; }
 .cover.mini:hover { transform: none; box-shadow: none; }
-.cover.mini .cv-title { font-size: 13px; -webkit-line-clamp: 3; }
+.cover.mini .cv-title { -webkit-line-clamp: 3; }
+.cover.mini:not(.ds) .cv-title { font-size: 13px; }
 .cover.mini .cv-series { font-size: 8px; padding-right: 0; }
-.cover.mini.ds-cover-band .cv-title { margin-left: -11px; margin-right: -11px; padding: 7px 11px; }
 
 /* 책자 탭: 지금 쓰는 디자인, 만들기·목록 단추 */
 .ds-area { display: flex; flex-direction: column; gap: 6px; }

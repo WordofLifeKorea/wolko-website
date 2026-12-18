@@ -35,7 +35,7 @@ async function call(fn, env, email, { method = 'GET', path = '/api/sourcebook/de
 }
 const draft = (name, main, extra = {}) => ({
   name, mood: `${name} 느낌`, colors: { main, accent: '#f2b134', paper: '#fbf6ea', ink: '#1d2b30' },
-  cover: { layout: 'split', motif: 'arc', align: 'top' }, type: { title: 'serif', body: 'sans' }, heading: 'rule', box: 'outline', corner: 'square', ...extra,
+  cover: { layout: 'block', tone: 'paper', align: 'top' }, type: { title: 'serif', body: 'sans' }, heading: 'rule', box: 'outline', corner: 'square', ...extra,
 });
 function claudeReplies(t, data, seen = []) {
   t.mock.method(globalThis, 'fetch', async (url, init) => {
@@ -56,7 +56,7 @@ test('디자인 만들기: 서버 키로 Claude 에게 시안 셋을 받아 걸�
   const env = setup();
   const seen = claudeReplies(t, {
     a: draft('새벽 들판', '#3d6838'),
-    b: draft('<script>x</script>', 'red;}</style><script>alert(1)</script>', { cover: { layout: 'url(x)', motif: 'cross', align: 'middle' }, heading: 'nope' }),
+    b: draft('<script>x</script>', 'red;}</style><script>alert(1)</script>', { cover: { layout: 'url(x)', tone: 'neon', align: 'middle' }, heading: 'nope' }),
     c: draft('늦가을 편지', '#ffe066', { colors: { main: '#ffe066', accent: '#ffffff', paper: '#333333', ink: '#999999' } }),
   });
   const r = await call(makePost, env, A, { method: 'POST', body: { bookId: 'mabc-1a2b3c', title: '놓치고 있는 한 조각', subtitle: '친구', series: '임시 시리즈', outline: ['기도', '복음'], sample: '예수께서…', hint: '따뜻한 가을' } });
@@ -70,9 +70,10 @@ test('디자인 만들기: 서버 키로 Claude 에게 시안 셋을 받아 걸�
   // 이상한 값은 정해진 낱말·색으로 바뀌고, 이름의 꺾쇠는 빠진다
   assert.doesNotMatch(b.name, /[<>]/);
   assert.match(b.colors.main, /^#[0-9a-f]{6}$/);
-  assert.equal(b.cover.layout, 'solid');
-  assert.equal(b.cover.motif, 'cross');
-  assert.equal(b.cover.align, 'center');
+  assert.equal(b.cover.layout, 'poster');
+  assert.equal(b.cover.tone, 'color');
+  assert.equal(b.cover.align, 'bottom');
+  assert.equal('motif' in b.cover, false);
   assert.equal(b.heading, 'band');
   // 읽을 수 없는 색은 고친다: 흰 글자가 주색 위에서, 본문 글자가 바탕 위에서 읽혀야 한다
   assert.ok(contrast(c.colors.main, '#ffffff') >= 4.5, c.colors.main);
@@ -181,7 +182,7 @@ test('책장 요약: 디자인을 입힌 책만 표지용 디자인 요약을 �
   assert.equal(summarize({ ...base, booklet: { theme: 'd-abc', design: null } }).design, undefined);
   const s = summarize({ ...base, booklet: { theme: 'd-abc', design: draft('하나', '#123456') } });
   assert.equal(s.theme, 'd-abc');
-  assert.equal(s.design.cover.layout, 'split');
+  assert.equal(s.design.cover.layout, 'block');
   assert.equal(s.design.mood, undefined);
   assert.equal(bookDesignSummary({ theme: 'wave', design: draft('x', '#123456') }), null);
 });
@@ -192,6 +193,9 @@ test('서버와 프로그램의 거르는 규칙이 같다', () => {
     draft('밝은 주색', '#ffe066', { colors: { main: '#ffe066', accent: '#fff', paper: '#333', ink: '#aaa' } }),
     { name: 'x'.repeat(50), colors: { main: 'blue' }, cover: { layout: 'band', motif: 'waves', align: 'bottom' }, type: { title: 'sans-light', body: 'serif' }, heading: 'tab', box: 'rule', corner: 'round', id: 'd-ok' },
     { id: 'BAD ID', mood: '\u0000줄\n바꿈' },
+    // 예전(0.2.18 까지) 표지 낱말 — 두 쪽이 같은 새 짜임으로 옮긴다
+    ...['solid', 'light', 'split', 'frame', 'band'].flatMap(layout => ['top', 'center', 'bottom'].map(align => ({ cover: { layout, motif: 'circles', align } }))),
+    { cover: { layout: 'numeral', tone: 'paper', align: 'top' } }, { cover: { layout: 'constructor', tone: 'toString' } },
     { name: '예전 테두리', colors: { main: '#0f4c5c', accent: '#f2b134', paper: '#dff0ff', ink: '#1d2b30' }, type: { title: 'serif', body: 'serif' }, box: 'outline', corner: 'square' },
     null, [], 'str',
   ];
@@ -202,7 +206,7 @@ test('서버와 프로그램의 거르는 규칙이 같다', () => {
   const one = DESIGN_SCHEMA.properties.a.properties;
   assert.deepEqual(appDesigns.CHOICES, {
     layout: one.cover.properties.layout.enum,
-    motif: one.cover.properties.motif.enum,
+    tone: one.cover.properties.tone.enum,
     align: one.cover.properties.align.enum,
     title: one.type.properties.title.enum,
     body: SERVER_CHOICES.body, // 본문 글꼴은 고르지 않는다(스키마에 없음)

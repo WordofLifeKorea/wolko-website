@@ -59,7 +59,14 @@ function renderBlocks(blocks) {
   return out.join('\n');
 }
 
-function buildBookletHtml(project, { fontCss = [], css = '' } = {}) {
+/** A5 책자의 과·장 수 (차례 줄 수) — 디자인 미리보기가 앞 장만 짤 때도 표지 숫자는 책 전체로 */
+function unitCount(project) {
+  const chapters = project.sections.filter(s => s.blocks.some(b => b.type !== 'heading' || b.ko || b.src));
+  const groups = require('./modulepack').bookletGroups(project, chapters);
+  return groups ? groups.filter(g => !g.loose).length : chapters.length; // 과에 들지 않은 머리말·부록 장은 세지 않는다
+}
+
+function buildBookletHtml(project, { fontCss = [], css = '', coverCount = null } = {}) {
   const meta = Object.assign({ subtitle: '', series: '', originalCredit: 'Word of Life Fellowship', team: '월코 미디어·소스 팀', edition: '' }, project.booklet || {});
   const title = meta.title || project.titleKo || project.title;
   // 「디자인 만들기」로 고른 디자인이 있으면 그 색·모양, 없으면 기본 테마 넷 중 하나
@@ -84,6 +91,7 @@ function buildBookletHtml(project, { fontCss = [], css = '' } = {}) {
     return t && String(unitTitle || '').includes(t) ? ROLE[s.role] : `${ROLE[s.role]} · ${t}`;
   };
   // 번호는 공과·강의안과 맞게 12과 번호 그대로 (모듈 과에 들지 않은 장은 번호 없이)
+  // (unitCount 와 같은 셈 — 큰 숫자 표지의 숫자)
   const units = groups
     ? groups.map(g => (g.loose ? { no: '', title: chapterTitle(g.sections[0]), head: headingOf(g.sections[0]), sections: g.sections, loose: true } : { no: two(g.no), title: g.title, sections: g.sections }))
     : chapters.map((s, i) => ({ no: two(i + 1), title: chapterTitle(s), head: headingOf(s), sections: [s], loose: true }));
@@ -107,8 +115,8 @@ function buildBookletHtml(project, { fontCss = [], css = '' } = {}) {
 ${fontCss.map(h => `<link rel="stylesheet" href="${esc(h)}">`).join('\n')}
 <style>${css}${design ? `\n${D.designRootCss(design)}` : ''}</style></head>
 <body class="${bodyClass}">
-<section class="cover">
-${design ? D.MOTIF_HTML : ''}
+<section class="cover${design ? D.titleFit(title) : ''}">
+${design ? D.coverArt(coverCount == null ? (groups ? units.filter(u => !u.loose).length : units.length) : coverCount) : ''}
   <div class="cover-top">${meta.series ? `<span class="series">${esc(meta.series)}</span>` : ''}</div>
   <div class="cover-main">
     <h1>${inline(title)}</h1>
@@ -137,4 +145,4 @@ ${body}
 </body></html>`;
 }
 
-module.exports = { THEMES, buildBookletHtml, renderBlocks, splitReference, inline };
+module.exports = { unitCount, THEMES, buildBookletHtml, renderBlocks, splitReference, inline };

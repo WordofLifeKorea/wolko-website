@@ -1,7 +1,9 @@
 /**
  * Claude 가 만든 책 디자인 — 「디자인 만들기」로 나온 시안을 책자에 입힌다.
  *
- * 디자인 하나 = 색 네 가지(#rrggbb) + 정해진 낱말 고르기(표지 짜임·무늬·제목 자리·제목 글꼴·본문 글꼴·장 머리·상자·모서리).
+ * 디자인 하나 = 색 네 가지(#rrggbb) + 정해진 낱말 고르기(표지 짜임·표지 바탕·제목 자리·제목 글꼴·본문 글꼴·장 머리·상자·모서리).
+ * 표지 짜임은 2026-12-18 사용자 「표지가 2000년대 초반 디자인 같다」에 따라 그림 무늬(원·십자가·물결…)를 없애고,
+ * 큰 제목·색 면·여백·큰 숫자 같은 요즘 출판 표지 짜임 다섯으로 바꿨다. 예전 낱말로 저장된 디자인은 가까운 새 짜임으로 옮긴다(OLD_LAYOUT).
  * 책자에 들어가는 것은 걸러 낸 색과 아래 CHOICES 의 낱말뿐이다. 임의 CSS·글자·스크립트는 받지 않는다.
  * 새 책 작업 지시문(2026-12-17, 사용자 지정)을 따라 바탕은 크림 #F8F4EC 로 고정하고, 본문은 Pretendard(고딕) 하나,
  * 상자는 카드처럼 보이는 테두리 상자 없이 옅은 색 면(fill) 또는 위아래 선(rule)만 쓴다. 예전에 저장된 디자인도 거를 때 이렇게 바뀐다.
@@ -18,9 +20,9 @@
   'use strict';
 
   const CHOICES = {
-    layout: ['solid', 'light', 'split', 'frame', 'band'],
-    motif: ['circles', 'arc', 'stripes', 'grid', 'cross', 'waves', 'lines', 'blocks', 'none'],
-    align: ['top', 'center', 'bottom'],
+    layout: ['poster', 'block', 'column', 'quiet', 'numeral'],
+    tone: ['color', 'paper'],
+    align: ['top', 'bottom'],
     title: ['serif', 'sans', 'sans-light'],
     body: ['sans'],
     heading: ['band', 'rule', 'number', 'tab'],
@@ -29,8 +31,8 @@
   };
   /** 화면에 보일 이름 (고르는 창·설명) */
   const LABELS = {
-    layout: { solid: '색 표지', light: '밝은 표지', split: '위아래 나눈 표지', frame: '테두리 표지', band: '띠 표지' },
-    motif: { circles: '원', arc: '큰 고리', stripes: '빗금', grid: '모눈', cross: '십자가', waves: '물결 고리', lines: '가로줄', blocks: '겹친 사각형', none: '무늬 없음' },
+    layout: { poster: '큰 제목 표지', block: '색 면 표지', column: '세로 기둥 표지', quiet: '여백 표지', numeral: '큰 숫자 표지' },
+    tone: { color: '주색 바탕', paper: '크림 바탕' },
     title: { serif: '명조 제목', sans: '굵은 고딕 제목', 'sans-light': '가는 고딕 제목' },
     heading: { band: '색 띠 장 머리', rule: '굵은 선 장 머리', number: '큰 번호 장 머리', tab: '이름표 장 머리' },
   };
@@ -39,13 +41,17 @@
   const DEFAULT = {
     name: '새 디자인', mood: '',
     colors: { main: '#1e5aa8', accent: '#f5b83d', paper: PAPER, ink: '#1b2633' },
-    cover: { layout: 'solid', motif: 'circles', align: 'center' },
+    cover: { layout: 'poster', tone: 'color', align: 'bottom' },
     type: { title: 'sans', body: 'sans' },
     heading: 'band', box: 'fill', corner: 'round',
   };
   const ID_RE = /^[a-z0-9-]{1,40}$/;
   const HEX_RE = /^#[0-9a-f]{6}$/;
   const THEME_PREFIX = 'd-';
+  /** 예전(0.2.18 까지) 표지 짜임 → 새 짜임과 바탕. 예전 무늬(motif)는 버린다 */
+  const OLD_LAYOUT = {
+    solid: ['poster', 'color'], light: ['quiet', 'paper'], split: ['block', 'color'], frame: ['quiet', 'paper'], band: ['block', 'paper'],
+  };
 
   // ── 색 ────────────────────────────────────────────────
   const hex = (v) => {
@@ -89,6 +95,16 @@
   // 이름·설명은 화면에 글자로만 보인다(찍을 때 이스케이프). 제어 문자와 꺾쇠는 미리 뺀다
   const text = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
+  /** 표지 낱말 — 예전 짜임 이름이면 새 짜임으로, 예전 가운데 자리(center)는 아래로 */
+  function coverOf(cover) {
+    const old = Object.prototype.hasOwnProperty.call(OLD_LAYOUT, cover.layout) ? OLD_LAYOUT[cover.layout] : null;
+    return {
+      layout: old ? old[0] : pick(cover.layout, CHOICES.layout, DEFAULT.cover.layout),
+      tone: pick(cover.tone, CHOICES.tone, old ? old[1] : DEFAULT.cover.tone),
+      align: pick(cover.align, CHOICES.align, cover.align === 'center' && old && old[0] === 'quiet' ? 'top' : DEFAULT.cover.align),
+    };
+  }
+
   /** 들어온 디자인을 안전한 모양으로. 객체가 아니면 null */
   function normalizeDesign(input) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
@@ -98,11 +114,7 @@
       name: text(input.name, 24) || DEFAULT.name,
       mood: text(input.mood, 120),
       colors: fixColors(input.colors),
-      cover: {
-        layout: pick(cover.layout, CHOICES.layout, DEFAULT.cover.layout),
-        motif: pick(cover.motif, CHOICES.motif, DEFAULT.cover.motif),
-        align: pick(cover.align, CHOICES.align, DEFAULT.cover.align),
-      },
+      cover: coverOf(cover),
       type: { title: pick(type.title, CHOICES.title, DEFAULT.type.title), body: DEFAULT.type.body },
       heading: pick(input.heading, CHOICES.heading, DEFAULT.heading),
       // 예전 테두리 상자(outline)는 카드처럼 보여 위아래 선(rule)으로 바꾼다
@@ -125,7 +137,7 @@
   // ── 책자에 입히기 ─────────────────────────────────────
   /** body(또는 표지)에 붙일 클래스. 모두 CHOICES 의 낱말이다 */
   function designClasses(d) {
-    return ['ds', `ds-cover-${d.cover.layout}`, `ds-motif-${d.cover.motif}`, `ds-align-${d.cover.align}`, `ds-title-${d.type.title}`,
+    return ['ds', `ds-cover-${d.cover.layout}`, `ds-tone-${d.cover.tone}`, `ds-align-${d.cover.align}`, `ds-title-${d.type.title}`,
       `ds-body-${d.type.body}`, `ds-head-${d.heading}`, `ds-box-${d.box}`, `ds-corner-${d.corner}`].join(' ');
   }
   /**
@@ -139,6 +151,7 @@
     const tint = mix(c.paper, c.main, 0.09); // 두 판 책자의 기본 테마도 같은 값을 쓴다 (editionBooklet.js BOX_TINT)
     return {
       '--c1': c.main, '--c2': c.accent, '--c3': tint, '--ink': c.ink, '--c2t': onMain, '--ds-paper': c.paper,
+      '--ds-block': mix(c.paper, c.main, 0.16), '--ds-warm': mix(c.paper, c.accent, 0.32),
       '--ds-line': mix(c.paper, c.main, 0.45), '--ds-soft-line': mix(c.paper, c.main, 0.2),
       '--deep': c.main, '--soft': tint, '--line': mix(c.paper, c.main, 0.22), '--muted': mix(c.ink, '#ffffff', 0.38), '--accent': accentInk,
     };
@@ -146,15 +159,30 @@
   const varsText = (d) => Object.entries(designVars(d)).map(([k, v]) => `${k}:${v}`).join(';');
   /** <style> 안에 넣을 한 줄 */
   const designRootCss = (d) => `:root{${varsText(d)}}`;
-  /** 표지 무늬 자리 (design-motifs.css 가 CHOICES.motif 에 따라 그린다) */
-  const MOTIF_HTML = '<div class="ds-motif" aria-hidden="true"><i></i><i></i><i></i></div>';
+  /**
+   * 표지 그림 자리 (design-covers.css 가 짜임에 따라 그린다). 큰 숫자 표지는 과·세션 수를 크게 찍는다 (없으면 숫자 대신 비움).
+   * 다른 짜임에서는 숨는다
+   */
+  const coverArt = (count) => {
+    const n = Number.isInteger(count) && count > 0 && count < 1000 ? String(count) : '';
+    return `<div class="ds-art" aria-hidden="true"><b class="ds-num">${n}</b></div>`;
+  };
   /** 책장 표지·디자인 목록의 작은 표지에 붙일 { cls, style } */
   const miniCover = (d) => ({ cls: designClasses(d), style: varsText(d) });
 
-  /** 한 줄 설명 (시안 카드 아래) */
-  function describe(d) {
-    return [LABELS.layout[d.cover.layout], LABELS.motif[d.cover.motif], LABELS.title[d.type.title], LABELS.heading[d.heading]].filter(Boolean).join(' · ');
+  /**
+   * 표지 제목이 길면 글자를 줄이는 클래스 (앞에 빈칸 포함). 큰 제목 짜임이 쪽 밖으로 밀리거나 꼬리말에 겹치지 않게.
+   * 글자 수는 꺾쇠 태그·빈칸을 뺀 것
+   */
+  function titleFit(title) {
+    const n = String(title == null ? '' : title).replace(/<[^>]*>/g, '').replace(/\s+/g, '').length;
+    return n > 26 ? ' cv-xlong' : n > 14 ? ' cv-long' : '';
   }
 
-  return { CHOICES, LABELS, DEFAULT, PAPER, ID_RE, THEME_PREFIX, normalizeDesign, fixColors, contrast, mix, themeKey, isDesignTheme, bookDesign, designClasses, designVars, designRootCss, MOTIF_HTML, miniCover, describe };
+  /** 한 줄 설명 (시안 카드 아래) */
+  function describe(d) {
+    return [LABELS.layout[d.cover.layout], LABELS.tone[d.cover.tone], LABELS.title[d.type.title], LABELS.heading[d.heading]].filter(Boolean).join(' · ');
+  }
+
+  return { CHOICES, LABELS, DEFAULT, PAPER, ID_RE, THEME_PREFIX, normalizeDesign, fixColors, contrast, mix, themeKey, isDesignTheme, bookDesign, designClasses, designVars, designRootCss, coverArt, titleFit, miniCover, describe };
 }));

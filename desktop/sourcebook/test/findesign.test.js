@@ -30,7 +30,7 @@ const TEMPLATE = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><ti
 <script>document.title = '#0F4C5C';</script>
 </body></html>`;
 const DESIGN = { id: 'v-rose', name: '장미', mood: '', colors: { main: '#9b2148', accent: '#f4a6b8', paper: '#fdf1f4', ink: '#2b1520' },
-  cover: { layout: 'band', motif: 'stripes', align: 'center' }, type: { title: 'serif', body: 'sans' }, heading: 'number', box: 'fill', corner: 'square' };
+  cover: { layout: 'block', tone: 'paper', align: 'bottom' }, type: { title: 'serif', body: 'sans' }, heading: 'number', box: 'fill', corner: 'square' };
 const spec = D.normalizeDesign(DESIGN);
 const hsl = (hex) => FD.rgbHsl(FD.hexRgb(hex.replace(/^#|^%23/, '')));
 const varOf = (html, name) => (html.match(new RegExp(`${name}:(#[0-9a-f]{6})`, 'i')) || [])[1];

@@ -124,11 +124,11 @@ test('chatStream: 사용자가 멈추면 -1 로 끝난다', async () => {
 test('parseReply: <design> 은 디자인 조각으로, JSON 은 닫힌 뒤에만 읽는다', () => {
   const W = require('../src/lib/chat');
   const D = require('../src/lib/designs');
-  const r = W.parseReply('밝게 했어요.\n<design>```json\n{"name":"새벽","colors":{"main":"#123456"},"cover":{"layout":"light"}}\n```</design>\n<edit id="b.x">글</edit> 끝 <des');
+  const r = W.parseReply('밝게 했어요.\n<design>```json\n{"name":"새벽","colors":{"main":"#123456"},"cover":{"layout":"quiet"}}\n```</design>\n<edit id="b.x">글</edit> 끝 <des');
   assert.deepEqual(r.map(x => x.type), ['text', 'design', 'edit', 'text']);
   assert.equal(r[1].done, true);
   assert.equal(r[1].spec.name, '새벽');
-  assert.equal(D.normalizeDesign(r[1].spec).cover.layout, 'light');
+  assert.equal(D.normalizeDesign(r[1].spec).cover.layout, 'quiet');
   assert.equal(r[3].text.trim(), '끝'); // 쓰는 중인 <des 꼬리는 숨긴다
   const p = W.parseReply('<design>{"name":');
   assert.equal(p[0].type, 'design');

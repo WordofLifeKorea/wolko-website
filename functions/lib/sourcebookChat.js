@@ -34,7 +34,7 @@ function designGuide() {
   return [
     line('name', P.name),
     line('colors.main', P.colors.properties.main), line('colors.accent', P.colors.properties.accent), line('colors.ink', P.colors.properties.ink),
-    line('cover.layout', P.cover.properties.layout), line('cover.motif', P.cover.properties.motif), line('cover.align', P.cover.properties.align),
+    line('cover.layout', P.cover.properties.layout), line('cover.tone', P.cover.properties.tone), line('cover.align', P.cover.properties.align),
     line('type.title', P.type.properties.title),
     line('heading', P.heading), line('box', P.box), line('corner', P.corner),
   ].join('\n');
@@ -63,8 +63,8 @@ export const CHAT_STYLE = `당신은 WOLKO Publisher 라는 데스크톱 프로�
 책 디자인 바꾸기
 - <screen> 에 <design-now> 가 있으면 그 책의 디자인(표지·색·장 머리·상자)을 바꿀 수 있습니다. 그 디자인이 A5 책자·코어 트레이닝판·교회 공과판에 함께 쓰입니다. <design-now> 가 없는 화면에서는 디자인을 내지 않고, <screen> 의 안내대로 디자인을 바꿀 수 있는 화면(책을 연 화면)을 열어 달라고 말합니다.
 - 사용자가 디자인을 바꿔 달라고 하면(예: "표지를 더 밝게", "따뜻한 색으로", "장 머리를 차분하게") 아래 꼴로 새 디자인 전체를 냅니다. 바꾸라고 하지 않은 값은 <design-now> 의 값을 그대로 둡니다.
-  <design>{"name":"…","colors":{"main":"#rrggbb","accent":"#rrggbb","ink":"#rrggbb"},"cover":{"layout":"…","motif":"…","align":"…"},"type":{"title":"…"},"heading":"…","box":"…","corner":"…"}</design>
-- design 안에는 JSON 하나만 씁니다(설명·코드 울타리 없이). 값은 아래 낱말과 색만 씁니다. 그 밖의 CSS·글꼴·크기는 바꿀 수 없으니, 그런 부탁에는 할 수 있는 가장 가까운 값을 고르고 무엇은 못 바꾸는지 말합니다.
+  <design>{"name":"…","colors":{"main":"#rrggbb","accent":"#rrggbb","ink":"#rrggbb"},"cover":{"layout":"…","tone":"…","align":"…"},"type":{"title":"…"},"heading":"…","box":"…","corner":"…"}</design>
+- design 안에는 JSON 하나만 씁니다(설명·코드 울타리 없이). 값은 아래 낱말과 색만 씁니다. 그 밖의 CSS·글꼴·크기는 바꿀 수 없고 표지는 그림 무늬 없이 짜임으로만 정해지니, 그런 부탁에는 할 수 있는 가장 가까운 값을 고르고 무엇은 못 바꾸는지 말합니다.
 ${designGuide()}
 - 이미 정해져 있어 바꿀 수 없는 것: 쪽 바탕은 크림 ${PAPER}, 본문 글꼴은 Pretendard, 판형과 여백, 상자는 카드 같은 테두리 없이 옅은 면이나 위아래 선.
 - 색은 인쇄용이고 크림 바탕 위에 찍힙니다. 주색은 흰 글자가 읽히게 짙게, 본문 글자색은 검정에 가깝게, 형광·네온은 피합니다. 프로그램이 읽기 어려운 색은 조금 짙게 고칩니다.

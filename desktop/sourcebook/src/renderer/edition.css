@@ -158,31 +158,13 @@ em { font-style: normal; text-decoration: underline; text-underline-offset: 2px;
 .back-c dd { margin: 0; border-bottom: .5pt solid #b9c2c5; height: 4.6mm; }
 .back-c .c-foot { margin-top: auto; font-size: 6.5pt; color: #6b7478; letter-spacing: .06em; }
 
-/* ── Claude 가 만든 디자인 (body.ds — lib/designs.js 가 거른 색과 정해진 낱말만 들어온다, 무늬는 design-motifs.css) ── */
+/* ── Claude 가 만든 디자인 (body.ds — lib/designs.js 가 거른 색과 정해진 낱말만 들어온다, 표지 짜임은 design-covers.css) ── */
 .ds { --ds-r: 2mm; --ds-r-sm: 1mm; }
 .ds-corner-square { --ds-r: 0; --ds-r-sm: 0; }
 .ds .cv-shape { display: none; }
-/* 표지 짜임 — solid 는 기본(지침서·교사용은 색 표지, 노트·학생용은 밝은 표지) */
-.ds-cover-light .cover, .ds-cover-frame .cover, .ds-cover-band .cover { background: var(--ds-paper); color: var(--c1); }
-.ds-cover-frame .cover { box-shadow: inset 0 0 0 8mm var(--ds-paper), inset 0 0 0 8.8mm var(--c1); padding: 26mm 25mm 24mm; }
-.ds-cover-band .cv-main { background: var(--c1); color: #fff; margin-left: -20mm; margin-right: -20mm; padding: 12mm 20mm 13mm; }
-.ds-cover-split .cover { background: linear-gradient(180deg, var(--c1) 0 60%, var(--ds-paper) 60%); color: #fff; }
-.ds-cover-split .cv-name, .ds-cover-split .cv-foot { color: var(--c1); }
-/* 판 이름(코어 트레이닝판·교회 공과판) 색: 주색 바탕 위에서는 강조색(읽히지 않으면 흰색), 밝은 바탕 위에서는 주색 */
-.ds .cover .cv-kind { color: var(--c2t); opacity: 1; }
-.ds .cover-light .cv-kind, .ds-cover-light .cover .cv-kind, .ds-cover-frame .cover .cv-kind { color: var(--c1); opacity: .8; }
-.ds-cover-band .cover .cv-kind, .ds-cover-split .cover .cv-kind { color: var(--c2t); opacity: 1; }
-/* 제목 자리 */
-.ds-align-top .cv-main { margin-top: 14mm; margin-bottom: auto; }
-.ds-align-center .cv-main { margin-top: auto; margin-bottom: auto; }
-.ds-align-bottom .cv-main { margin-top: auto; margin-bottom: 10mm; }
-.ds.ds-cover-split .cv-main { margin-top: auto; margin-bottom: 84mm; }
-.ds.ds-cover-split .cover-light .cv-main { margin-bottom: 66mm; }
-/* 제목 글꼴 (본문은 기본 Pretendard 하나) */
-.ds-title-serif .cover h1, .ds-title-serif .u-head h2, .ds-title-serif .step-h, .ds-title-serif .toc-title { font-family: 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif; font-weight: 700; }
-.ds-title-sans .cover h1 { letter-spacing: -.03em; }
-.ds-title-sans-light .cover h1 { font-weight: 300; font-size: 33pt; line-height: 1.25; }
+.ds-title-serif .u-head h2, .ds-title-serif .step-h, .ds-title-serif .toc-title { font-family: 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif; font-weight: 700; }
 .ds-title-sans-light .u-head h2 { font-weight: 500; }
+/* 표지는 design-covers.css */
 /* 세션·과 머리 — band 는 기본 모양(색 띠) */
 .ds-head-rule .u-head, .ds-head-number .u-head, .ds-head-tab .u-head { background: transparent; color: var(--ink); border-radius: 0; padding-left: 0; padding-right: 0; }
 .ds-head-rule .u-head, .ds-head-number .u-head, .ds-head-tab .u-head { padding-top: 4mm; }

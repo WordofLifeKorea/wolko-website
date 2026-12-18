@@ -21,10 +21,10 @@ const W = window.WolkoDesigns || null;
 const bookDesignOf = (bk) => (W && bk ? W.bookDesign(bk) : null);
 // 완성본(원래 틀로 짠 책자)에 디자인 색 입히기 (lib/findesign.js)
 const FD = window.WolkoFinDesign || null;
-/** 작은 표지 (디자인 창). 무늬·색은 design-motifs.css 와 styles.css 의 .cover.ds */
+/** 작은 표지 (디자인 창). 짜임·색은 styles.css 의 .cover.ds (큰 숫자 표지는 기본 12과로 보여 준다) */
 function miniCoverHtml(d, { series = '', title = '', foot = '' } = {}) {
   const m = W.miniCover(d);
-  return `<div class="cover mini ${m.cls}" style="${esc(m.style)}" aria-hidden="true">${W.MOTIF_HTML}<span class="cv-series">${esc(series)}</span><span class="cv-title">${esc(title)}</span><span class="cv-foot">${esc(foot)}</span></div>`;
+  return `<div class="cover mini ${m.cls}" style="${esc(m.style)}" aria-hidden="true">${W.coverArt(12)}<span class="cv-series">${esc(series)}</span><span class="cv-title">${esc(title)}</span><span class="cv-foot">${esc(foot)}</span></div>`;
 }
 
 const state = { projects: [], current: null, auth: { loggedIn: false }, progress: {}, tab: 'booklet', device: '', offline: false, loggedOut: false };
@@ -114,7 +114,7 @@ async function refreshList() {
     const by = p.createdBy && p.createdBy.name ? ` · ${p.createdBy.name} 올림` : '';
     return `<li class="book ${locked ? 'locked' : ''} ${busy ? 'busy' : ''}" data-id="${esc(p.id)}">
       <button type="button" class="cover ${look ? look.cls : `theme-${theme}`} ${picked.has(p.id) ? 'picked' : ''}" ${look ? `style="${esc(look.style)}"` : ''} aria-label="${esc(title)} ${locked ? esc(stage) : '열기'}">
-        ${look ? W.MOTIF_HTML : ''}<span class="cv-series">${esc(p.series || 'WOLKO SOURCEBOOK')}</span>
+        ${look ? W.coverArt(12) : ''}<span class="cv-series">${esc(p.series || 'WOLKO SOURCEBOOK')}</span>
         <span class="cv-title">${esc(title)}</span>
         ${!look && theme === 'ink' ? '<span class="cv-line"></span>' : ''}${foot}
       </button>

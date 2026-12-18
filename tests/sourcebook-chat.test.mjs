@@ -144,7 +144,7 @@ test('요청 거르기: 마지막은 사용자 말, 긴 대화는 오래된 말�
 test('대화 지침에 디자인 만들기와 같은 낱말이 모두 들어간다', async () => {
   const { CHAT_STYLE } = await import('../functions/lib/sourcebookChat.js');
   const { CHOICES } = await import('../functions/lib/sourcebookDesigns.js');
-  for (const k of ['layout', 'motif', 'align', 'title', 'heading', 'box', 'corner']) {
+  for (const k of ['layout', 'tone', 'align', 'title', 'heading', 'box', 'corner']) {
     assert.ok(CHAT_STYLE.includes(CHOICES[k].join(' | ')), k);
   }
   assert.match(CHAT_STYLE, /<design>\{/);
