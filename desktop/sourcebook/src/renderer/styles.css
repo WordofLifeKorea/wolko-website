@@ -551,3 +551,16 @@ body.simple .cover { border-radius: 4px; box-shadow: 0 1px 3px rgba(15,42,61,.12
 .bk-gone { color: var(--danger, #b3261e); font-weight: 600; }
 .bk-who { font-weight: 500; }
 body.simple .book .pick { display: none; }
+
+/* 책장 표지 카드: 책의 첫 쪽처럼 */
+.cover.bookish { background: var(--bk-paper) !important; color: var(--bk-main); border: 1px solid color-mix(in srgb, var(--bk-main) 14%, var(--bk-paper)); border-radius: 3px; padding: 0 9% 9%; justify-content: flex-start; gap: 0; overflow: hidden; box-shadow: 0 1px 2px rgba(15,42,61,.08), 0 6px 14px -8px rgba(15,42,61,.25); }
+.cover.bookish::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: color-mix(in srgb, var(--bk-main) 10%, transparent); }
+.cover.bookish .bk-art { display: block; flex: 0 0 auto; height: 22%; margin: 0 -11%; }
+.cover.bookish.has-art .bk-art { height: 44%; background: var(--art) center / cover no-repeat; -webkit-mask-image: linear-gradient(to bottom, #000 75%, transparent); mask-image: linear-gradient(to bottom, #000 75%, transparent); margin-bottom: 4%; }
+.cover.bookish.has-art::before { display: none; }
+.cover.bookish .bk-bar { width: 16%; height: 3px; border-radius: 2px; background: var(--bk-accent); margin: 0 0 7%; }
+.cover.bookish .bk-course { font-size: 10px; font-weight: 700; color: var(--bk-accent); letter-spacing: .06em; margin-bottom: 3%; }
+.cover.bookish .bk-title { font-size: 17px; font-weight: 800; line-height: 1.22; letter-spacing: -.03em; color: var(--bk-main); word-break: keep-all; }
+.cover.bookish .bk-eds { align-self: flex-start; margin-top: 8%; font-size: 9.5px; font-weight: 700; color: var(--bk-paper); background: var(--bk-main); border-radius: 3px; padding: 2px 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cover.bookish .bk-brand { margin-top: auto; font-size: 9.5px; font-weight: 600; color: color-mix(in srgb, var(--bk-main) 55%, var(--bk-paper)); letter-spacing: .1em; }
+.cover.bookish:hover { transform: translateY(-3px); box-shadow: 0 2px 4px rgba(15,42,61,.1), 0 12px 22px -10px rgba(15,42,61,.35); }

@@ -127,6 +127,9 @@ async function refreshList({ cached = false } = {}) {
     const title = p.bookTitle || p.title;
     const seen = others(p.viewers);
     const by = p.createdBy && p.createdBy.name ? ` · ${p.createdBy.name} 올림` : '';
+    if (simpleMode() && p.stage === 'finished') return `<li class="book" data-id="${esc(p.id)}">${bookCover(p, title)}
+      <span class="bk-name">${esc(title)}</span>${shelfMeta(p, seen)}
+    </li>`;
     return `<li class="book ${locked ? 'locked' : ''} ${busy ? 'busy' : ''}" data-id="${esc(p.id)}">
       <button type="button" class="cover ${look ? look.cls : `theme-${theme}`} ${picked.has(p.id) ? 'picked' : ''}" ${look ? `style="${esc(look.style)}"` : ''} aria-label="${esc(title)} ${locked ? esc(stage) : '열기'}">
         ${look ? W.coverArt(12, p.stage === 'finished' ? '' : artThumb(design)) : ''}<span class="cv-series">${esc(p.series || (simpleMode() ? 'WOLKO' : 'WOLKO SOURCEBOOK'))}</span>
@@ -219,6 +222,26 @@ function shelfMeta(p, seen) {
   return `<span class="bk-meta">${esc(parts.join(' · ') || 'HTML 책')}${goneFromNas(p) ? ' · <b class="bk-gone">NAS에 없음</b>' : ''}</span>
       ${when ? `<span class="bk-meta">최근 고침 ${esc(when)}${who ? ` · ${esc(who)}` : ''}</span>` : ''}
       ${seen.length ? `<span class="bk-who">● ${esc(namesOf(editing.length ? editing : seen))} 님이 ${editing.length ? '고치는' : '보는'} 중</span>` : ''}`;
+}
+/**
+ * 책장 표지 카드 = 그 책의 첫 쪽(속표지)을 작게 (크림 종이, 책의 주색 제목, 강조 막대, 판 이름, 월코).
+ * 색은 책의 style.css 에서 꽂을 때 읽어 둔 것(colors). 표지 그림을 골랐으면 위쪽에 그림
+ */
+const okColor = (v, d) => (/^#[0-9a-fA-F]{3,8}$/.test(String(v || '')) ? v : d);
+const shortEd = (label) => String(label).replace(/^\d+주\s*/, '');
+function bookCover(p, title) {
+  const c = p.colors || {};
+  const style = `--bk-main:${okColor(c.main, '#0F4C5C')};--bk-accent:${okColor(c.accent, '#2E8B57')};--bk-paper:${okColor(c.paper, '#F8F4EC')}`;
+  const eds = [...new Set((p.editions || []).map(shortEd))];
+  const course = [...new Set((p.editions || []).map(e => (String(e).match(/^(\d+주)/) || [])[1]).filter(Boolean))].join('·');
+  return `<button type="button" class="cover bookish" style="${esc(style)}" aria-label="${esc(title)} 열기">
+        <span class="bk-art" aria-hidden="true"></span>
+        <span class="bk-bar"></span>
+        ${course || p.lessons ? `<span class="bk-course">${esc(course ? `${course} 과정` : `${p.lessons}과`)}</span>` : ''}
+        <span class="bk-title">${esc(title)}</span>
+        ${eds.length ? `<span class="bk-eds">${esc(eds.slice(0, 3).join(' · '))}${eds.length > 3 ? ' …' : ''}</span>` : ''}
+        <span class="bk-brand">월코${goneFromNas(p) ? ' · NAS에 없음' : ''}</span>
+      </button>`;
 }
 /** 고른 표지 그림이 있는 책은 책장 표지에 그 그림을 (받아 둔 그림 파일) */
 const shelfCover = new Map(); // `${id}:${c}` → url

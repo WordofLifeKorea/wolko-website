@@ -516,7 +516,7 @@ ipcMain.handle('modules:makeHtmlBook', async (_e, { folder, module, auto }) => {
       images: 0, sections: [], notes: [], files: [],
       booklet: { theme: await pickTheme(), title, subtitle: info.book.subtitle || '', series: info.book.series || '', originalCredit: '', team: '월코 미디어·소스 팀' },
       from: { module: String(module || ''), path: ref },
-      finished: { ref, single: false, html: true, items: found.items, checkedAt: now, editions: info.outputs.map(o => o.label), lessons: H.lessonsOf(info.outputs[0].html).length },
+      finished: { ref, single: false, html: true, items: found.items, checkedAt: now, editions: info.outputs.map(o => o.label), lessons: H.lessonsOf(info.outputs[0].html).length, colors: { main: H.cssVar(info.outputs[0].html, '--main'), accent: H.cssVar(info.outputs[0].html, '--accent'), paper: H.cssVar(info.outputs[0].html, '--paper') } },
       log: [{ at: now, text: `${auto ? 'NAS 에 올라와 자동으로 꽂음' : 'HTML 책으로 꽂음'} (NAS ${ref}/html) · ${info.outputs.map(o => o.label).join('·')}` }],
     };
     try { return { ok: true, finished: true, project: await shelf.create(project, { auto: !!auto }) }; } catch (e) {
