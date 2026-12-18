@@ -19,8 +19,10 @@ function createDesignArt({ dir, fetchArt, convert, now = () => Date.now() }) {
 
   function local(id) {
     if (!ID_RE.test(String(id || ''))) return null;
-    const f = file(id);
-    return fs.existsSync(f) ? { url: url(f), thumb: fs.existsSync(file(id, true)) ? url(file(id, true)) : url(f) } : null;
+    // 다시 그리면 같은 파일 이름이라 화면이 예전 그림을 기억할 수 있다 → 고친 때를 주소 끝에 붙인다
+    const v = (f) => { try { return `${url(f)}?v=${Math.round(fs.statSync(f).mtimeMs)}`; } catch { return null; } };
+    const full = v(file(id));
+    return full ? { url: full, thumb: v(file(id, true)) || full } : null;
   }
 
   async function save(id, buf) {

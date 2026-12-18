@@ -26,7 +26,8 @@ const FD = window.WolkoFinDesign || null;
 /** 작은 표지 (디자인 창). 짜임·색은 styles.css 의 .cover.ds (큰 숫자 표지는 기본 12과로 보여 준다) */
 function miniCoverHtml(d, { series = '', title = '', foot = '' } = {}) {
   const m = W.miniCover(d);
-  return `<div class="cover mini ${m.cls}" style="${esc(m.style)}" aria-hidden="true">${W.coverArt(12, artThumb(d))}<span class="cv-series">${esc(series)}</span><span class="cv-title">${esc(title)}</span><span class="cv-foot">${esc(foot)}</span></div>`;
+  // 완성본 디자인 창에서는 그림을 보이지 않는다 (완성본은 색만 바꾼다)
+  return `<div class="cover mini ${m.cls}" style="${esc(m.style)}" aria-hidden="true">${W.coverArt(12, dz.finished ? '' : artThumb(d))}<span class="cv-series">${esc(series)}</span><span class="cv-title">${esc(title)}</span><span class="cv-foot">${esc(foot)}</span></div>`;
 }
 
 const state = { projects: [], current: null, auth: { loggedIn: false }, progress: {}, tab: 'booklet', device: '', offline: false, loggedOut: false };
@@ -77,13 +78,16 @@ document.getElementById('advBtn').addEventListener('click', () => {
 });
 const namesOf = (list) => [...new Set(list.map(v => v.name))].join(', ');
 let lastListKey = '';
-async function refreshList() {
-  const r = await sb.projects.list();
-  state.device = r.device || state.device;
-  state.loggedOut = !!r.loggedOut;
-  state.offline = !!r.offline;
-  state.projects = r.books || [];
-  refreshModules(); // NAS 모듈은 1분에 한 번만 새로 받는다
+/** cached: 서버에서 다시 받지 않고 받아 둔 책장으로 다시 그린다 (표지 그림이 새로 왔을 때) */
+async function refreshList({ cached = false } = {}) {
+  if (!cached) {
+    const r = await sb.projects.list();
+    state.device = r.device || state.device;
+    state.loggedOut = !!r.loggedOut;
+    state.offline = !!r.offline;
+    state.projects = r.books || [];
+    refreshModules(); // NAS 모듈은 1분에 한 번만 새로 받는다
+  }
   // 바뀐 것이 없으면 다시 그리지 않는다 (15초마다 새로 받는다)
   const key = JSON.stringify([state.loggedOut, state.offline, state.projects, state.progress, [...picked]]);
   if (key === lastListKey) return;
@@ -116,7 +120,7 @@ async function refreshList() {
     const by = p.createdBy && p.createdBy.name ? ` · ${p.createdBy.name} 올림` : '';
     return `<li class="book ${locked ? 'locked' : ''} ${busy ? 'busy' : ''}" data-id="${esc(p.id)}">
       <button type="button" class="cover ${look ? look.cls : `theme-${theme}`} ${picked.has(p.id) ? 'picked' : ''}" ${look ? `style="${esc(look.style)}"` : ''} aria-label="${esc(title)} ${locked ? esc(stage) : '열기'}">
-        ${look ? W.coverArt(12, artThumb(design)) : ''}<span class="cv-series">${esc(p.series || 'WOLKO SOURCEBOOK')}</span>
+        ${look ? W.coverArt(12, p.stage === 'finished' ? '' : artThumb(design)) : ''}<span class="cv-series">${esc(p.series || 'WOLKO SOURCEBOOK')}</span>
         <span class="cv-title">${esc(title)}</span>
         ${!look && theme === 'ink' ? '<span class="cv-line"></span>' : ''}${foot}
       </button>
@@ -1517,7 +1521,9 @@ const dz = { list: [], loaded: false, at: 0, loading: null, gen: 0, listError: '
 function artThumb(d) {
   if (!d || !d.id) return '';
   const a = art.get(d.id);
-  if (!a && d.artAt) loadArt(d); // 그려 둔 그림이 있는데 처음 보면 받아 둔 것·서버에 있는 것을 찾는다
+  // 처음 보는 그림이면 받아 둔 것·서버에 있는 것을 찾는다. 그리는 중에 책에 입힌 디자인은 artAt 이 없을 수 있어 설명(art)만 있어도 찾는다
+  // (없다고 들으면 { none } 으로 남겨 다시 묻지 않는다)
+  if (!a && (d.art || d.artAt)) loadArt(d);
   return a && a.thumb ? a.thumb : '';
 }
 /** 그림이 새로 생기면 보이는 곳을 다시 그린다 (목록·현재 디자인·책장·시안 미리보기) */
@@ -1527,11 +1533,11 @@ function redrawArt() {
   redrawTimer = setTimeout(redrawNow, 250); // 여러 그림이 잇달아 와도 한 번만
 }
 function redrawNow() {
-  dz.shown = '';
+  // 시안 칸은 그림 상태가 열쇠에 들어 있어 바뀐 것만 다시 그린다. 책장은 받아 둔 목록으로 다시 그린다 (서버를 부르지 않음)
   if ($('#designDlg').open) renderDesignDlg();
   renderDesignArea(); renderFvDesign();
   lastListKey = '';
-  refreshList();
+  refreshList({ cached: true });
 }
 // 목록에 그림 있는 디자인이 많아도 한 번에 셋씩만 받는다 (받아 둔 것은 곧바로)
 const artQueue = [];
@@ -1558,7 +1564,7 @@ async function drawArt(d, { again = false } = {}) {
   const now = art.get(d.id);
   if (now && now.drawing) return;
   art.set(d.id, { drawing: true });
-  dz.shown = ''; renderDesignDlg();
+  renderDesignDlg();
   let r;
   try { r = await sb.designs.art(d.id, { make: !again, again }); } catch (e) { r = { ok: false, error: e.message }; }
   if (r && r.ok) {
@@ -1570,7 +1576,7 @@ async function drawArt(d, { again = false } = {}) {
     if (state.current && state.tab === 'booklet' && currentDesignOf(state.current) === d.id) renderBooklet();
   } else {
     art.set(d.id, { error: (r && r.error) || '그림을 그리지 못했어요.' });
-    dz.shown = ''; renderDesignDlg();
+    renderDesignDlg();
   }
 }
 const currentDesignOf = (p) => { const x = p ? bookDesignOf(p.booklet) : null; return x ? x.id || '' : ''; };

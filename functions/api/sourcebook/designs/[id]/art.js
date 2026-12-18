@@ -40,7 +40,10 @@ export async function onRequestPost({ env, request, params }) {
   if (!await claimArt(env, s.email)) return json({ error: `표지 그림은 한 사람이 한 시간에 ${ART_PER_HOUR}장까지 그릴 수 있어요. 잠시 뒤 다시 해 주세요.`, retryAfter: 600 }, 429);
   const r = await drawArt(env, design);
   if (!r.ok) return json({ error: r.error, retryAfter: r.retryAfter }, r.status);
-  await env.CAMP_KV.put(artKey(id), r.bytes, { metadata: { mime: r.mime, model: r.model, by: s.email, at: new Date().toISOString() } });
-  await markArt(env, id, new Date().toISOString());
+  // 저장하지 못해도 그린 그림은 돌려준다 (앱이 받아 둔다). 다른 컴퓨터에서는 다시 그려야 한다
+  try {
+    await env.CAMP_KV.put(artKey(id), r.bytes, { metadata: { mime: r.mime, model: r.model, by: s.email, at: new Date().toISOString() } });
+    await markArt(env, id, new Date().toISOString());
+  } catch (e) { console.error('sourcebook art save', id, String(e?.message || e)); }
   return image(r.bytes, r.mime);
 }
