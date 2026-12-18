@@ -457,6 +457,20 @@ test('HTML 책 올리기: 홈페이지를 거쳐 책 폴더의 html/ 에만 쓰�
   assert.equal(readFileSync(join(root, 'Mobilize', nfd('모빌라이즈 공과책'), 'html', 'style.css'), 'utf8'), 'new');
   assert.deepEqual(await writeHtmlFile(root, 'Accelerate/앞으로 나아가라', 'images/a.png', Buffer.from('png')), { file: 'images/a.png' });
   assert.ok(existsSync(join(root, 'Accelerate', '앞으로 나아가라', 'html', 'images', 'a.png')));
+  // 맥에서 올린 NFD 이름의 파일·대문자 HTML 폴더가 이미 있으면 나란히 새로 만들지 않고 그 파일에 새 판을 쓴다
+  mkdirSync(join(root, 'Mac', 'Book', 'HTML'), { recursive: true });
+  writeFileSync(join(root, 'Mac', 'Book', 'HTML', `${nfd('교사용')}.html`), 'OLD');
+  assert.deepEqual(await writeHtmlFile(root, 'Mac/Book', '교사용.html', Buffer.from('NEW')), { file: '교사용.html' });
+  assert.deepEqual(readdirSync(join(root, 'Mac', 'Book')), ['HTML']);
+  assert.deepEqual(readdirSync(join(root, 'Mac', 'Book', 'HTML')), [`${nfd('교사용')}.html`]);
+  assert.equal(readFileSync(join(root, 'Mac', 'Book', 'HTML', `${nfd('교사용')}.html`), 'utf8'), 'NEW');
+  // html/ 이나 images/ 가 링크면 쓰지 않는다
+  mkdirSync(join(root, 'Links', 'A'), { recursive: true });
+  symlinkSync(outside, join(root, 'Links', 'A', 'html'));
+  assert.equal((await writeHtmlFile(root, 'Links/A', 'book.json', Buffer.from('{}'))).status, 409);
+  mkdirSync(join(root, 'Links', 'B', 'html'), { recursive: true });
+  symlinkSync(outside, join(root, 'Links', 'B', 'html', 'images'));
+  assert.equal((await writeHtmlFile(root, 'Links/B', 'images/a.png', Buffer.from('x'))).status, 409);
   // 막는 것: 링크 폴더, 작업 폴더·설치파일 폴더, 위로 나가기, 너무 깊은 곳, 빈 파일
   assert.equal((await writeHtmlFile(root, 'Linked/x', 'book.json', Buffer.from('{}'))).status, 409);
   assert.deepEqual(readdirSync(outside), []);
@@ -469,6 +483,7 @@ test('HTML 책 올리기: 홈페이지를 거쳐 책 폴더의 html/ 에만 쓰�
   const put = (srv, q, body, tok = TOKEN) => fetch(`http://127.0.0.1:${srv.address().port}/upload?${q}`, { method: 'PUT', headers: { Authorization: `Bearer ${tok}` }, body });
   const q = (folder, file) => `path=${encodeURIComponent(folder)}&file=${encodeURIComponent(file)}`;
   assert.equal((await put(off, q('New/책', 'book.json'), '{}')).status, 403);
+  // 홈페이지는 쓰기 꺼짐(403)을 예전 판(501)과 다르게 알린다 — 아래에서 확인
   const on = createLibraryServer({ directory: root, token: TOKEN, write: true }).listen(0);
   t.after(() => on.close());
   assert.equal((await put(on, q('New/책', 'book.json'), '{}', 'bad')).status, 401);
@@ -494,6 +509,10 @@ test('HTML 책 올리기: 홈페이지를 거쳐 책 폴더의 html/ 에만 쓰�
   assert.deepEqual(await ok.json(), { ok: true, file: '12주 교사용.html' });
   assert.equal(readFileSync(join(root, 'New', '책', 'html', '12주 교사용.html'), 'utf8'), '<html>교사</html>');
   globalThis.fetch = (url, opts) => realFetch(String(url).replace('https://library.example.org', `http://127.0.0.1:${off.address().port}`), opts);
+  const writeOff = await putUpload({ env, request: req(token, 'New/책', 'a.html') });
+  assert.equal(writeOff.status, 503);
+  assert.match((await writeOff.json()).error, /쓰기가 꺼져/);
+  globalThis.fetch = async () => new Response('Not found', { status: 404 }); // /upload 를 모르는 예전 NAS 프로그램
   const old = await putUpload({ env, request: req(token, 'New/책', 'a.html') });
   assert.equal(old.status, 501);
   assert.match((await old.json()).error, /예전 판/);

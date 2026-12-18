@@ -532,11 +532,11 @@ ipcMain.handle('books:pickHtmlFolder', async () => {
     const book = H.parseBook(fs.readFileSync(path.join(dir, 'book.json'), 'utf8'));
     const missing = book.editions.filter(e => !fs.existsSync(path.join(dir, e.file))).map(e => e.file);
     if (missing.length) return { ok: false, error: `book.json 에 적힌 판 파일이 폴더에 없어요: ${missing.join(', ')}` };
-    const files = htmlUploadFiles(dir);
+    const { files, skipped } = htmlUploadFiles(dir);
     const big = files.find(f => f.size > UPLOAD_MAX);
     if (big) return { ok: false, error: `${big.name} 이(가) 너무 커요 (25MB 까지).` };
     const bookDir = path.basename(dir).toLowerCase() === 'html' ? path.dirname(dir) : dir;
-    return { ok: true, dir, title: book.title || path.basename(bookDir), editions: book.editions.map(e => e.label), count: files.length, bytes: files.reduce((n, f) => n + f.size, 0), suggest: suggestDest(bookDir, book) };
+    return { ok: true, dir, title: book.title || path.basename(bookDir), editions: book.editions.map(e => e.label), count: files.length, skipped, bytes: files.reduce((n, f) => n + f.size, 0), suggest: suggestDest(bookDir, book) };
   } catch (e) { return { ok: false, error: e.message }; }
 });
 ipcMain.handle('books:uploadHtml', async (_e, { dir, dest }) => {
@@ -545,7 +545,7 @@ ipcMain.handle('books:uploadHtml', async (_e, { dir, dest }) => {
   if (!ref) return { ok: false, error: 'NAS 에 올릴 자리가 올바르지 않아요. 「모듈 폴더/책 폴더」처럼 적어 주세요.' };
   if (typeof dir !== 'string' || !fs.existsSync(path.join(dir, 'book.json'))) return { ok: false, error: '고른 폴더를 다시 찾지 못했어요. 다시 골라 주세요.' };
   let files;
-  try { H.parseBook(fs.readFileSync(path.join(dir, 'book.json'), 'utf8')); files = htmlUploadFiles(dir); } catch (e) { return { ok: false, error: e.message }; }
+  try { H.parseBook(fs.readFileSync(path.join(dir, 'book.json'), 'utf8')); files = htmlUploadFiles(dir).files; } catch (e) { return { ok: false, error: e.message }; }
   let done = 0;
   for (const f of files) {
     send('books:uploadProgress', { done, total: files.length, name: f.name });

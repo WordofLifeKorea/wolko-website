@@ -15,6 +15,6 @@ export async function onRequestPost({ env, request }) {
   try { input = await request.json(); } catch { return json({ error: '잘못된 요청 형식이에요.' }, 400); }
   if (!DEVICE_RE.test(String(input?.device || ''))) return json({ error: '잘못된 요청이에요.' }, 400);
   const bookId = input.bookId && ID_RE.test(String(input.bookId)) ? input.bookId : null;
-  const editing = typeof input.editing === 'string' && /^[\w:.\-가-힣 /]{1,200}$/u.test(input.editing) ? input.editing : null;
+  const editing = typeof input.editing === 'string' && /^[^\x00-\x1f\x7f]{1,200}$/.test(input.editing) ? input.editing : null;
   return json(await touchPresence(env, s, input.device, bookId, Date.now(), editing));
 }

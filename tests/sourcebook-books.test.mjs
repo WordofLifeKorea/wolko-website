@@ -179,7 +179,7 @@ test('함께 고치기: 지금 어느 글을 고치는지(editing)가 보는 사
   let g = await call(bookGet, env, A, { path: '/api/sourcebook/books/mabc-1a2b3c', params: { id: 'mabc-1a2b3c' } });
   assert.deepEqual(g.body.viewers.map(v => [v.name, v.editing]), [['이도움', 'html:12']]);
   // 이상한 값은 적지 않고, 책을 닫으면 지운다
-  await call(presencePost, env, B, { ...p, body: { device: 'device-bbbb-2222', bookId: 'mabc-1a2b3c', editing: '<script>' } });
+  await call(presencePost, env, B, { ...p, body: { device: 'device-bbbb-2222', bookId: 'mabc-1a2b3c', editing: 'a\nb' } });
   g = await call(bookGet, env, A, { path: '/api/sourcebook/books/mabc-1a2b3c', params: { id: 'mabc-1a2b3c' } });
   assert.equal(g.body.viewers[0].editing, null);
   await call(presencePost, env, B, { ...p, body: { device: 'device-bbbb-2222', bookId: null, editing: 'content.py:3' } });

@@ -557,7 +557,7 @@ function renderFvUnit() {
   $('#fvHint').hidden = !!u;
   $('#fvAll').hidden = true;
   $('#fvHint').textContent = '미리보기에서 고칠 글을 누르세요. 원고에서 그 글이 여기 열려요.';
-  if (!u) return;
+  if (!u) { dropFvConflict(); return; }
   $('#fvAt').textContent = `${l ? `${l.no}과 「${l.title}」 쪽 · ` : ''}${u.f === 'html' ? `글 ${u.line}` : `원고 ${u.f} ${u.line}째 줄`}`;
   $('#fvField').innerHTML = `<div class="ms-field" data-unit="${esc(`${u.f}:${u.s}`)}"><span class="ms-label">글</span>`
     + `<textarea rows="3" data-unit="${esc(`${u.f}:${u.s}`)}">${esc(u.t)}</textarea>`
@@ -566,6 +566,9 @@ function renderFvUnit() {
     + '<span class="ms-err" hidden></span></div>';
   const target = $('#fvField').querySelector('textarea');
   target.classList.add('fv-target');
+  const c = fv.conflict;
+  if (c && c.key === `${u.f}:${u.s}`) { target.value = c.d.value; renderFvConflict($('#fvField .ms-field')); } // 고르던 중이면 다시 보여 준다
+  else if (c) dropFvConflict();
   setTimeout(() => target.focus({ preventScroll: false }), 0);
   $('#fvAskBox').hidden = false;
   renderFvAsk();
@@ -667,6 +670,14 @@ function renderFvPeople() {
   $('#fvPeople').hidden = !names.length;
   $('#fvPeople').textContent = !names.length ? '' : `함께 보는 중: ${names.join(', ')}${busy.length ? ` · ${busy.join(', ')} 님이 지금 이 글을 고치고 있어요` : ''}`;
 }
+/** 고르지 않고 다른 글로 옮긴 때: 그분 글을 두고, 내 글은 알림으로 남긴다 (잃지 않게) */
+function dropFvConflict() {
+  const c = fv.conflict;
+  if (!c) return;
+  fv.conflict = null;
+  fv.known.set(c.key, c.theirs);
+  toast(`${c.by ? `${c.by} 님이` : '다른 분이'} 고친 글로 두었어요. 내가 쓴 글은 저장되지 않았어요: 「${c.d.value.slice(0, 200)}」`, 12000);
+}
 /** 같은 글을 함께 고친 때: 오른쪽 칸에 그분 글과 고르는 단추 */
 function renderFvConflict(box) {
   const c = fv.conflict;
@@ -742,18 +753,20 @@ async function fvSaveUnit(key) {
   if (!d) return;
   const id = fv.id;
   const ukey = key.slice(2);
-  // 앞 저장이 끝나야 서버 글(known)이 맞다 — 같은 글의 저장은 하나씩
-  const before = fv.pending.get(key);
-  if (before) { await before; if (fv.id !== id) return; }
   const boxOf = () => [...document.querySelectorAll('#finView .fv-form .ms-field[data-unit]')].find(b => b.dataset.unit === ukey);
   let box = boxOf();
   if (box) { box.classList.add('saving'); box.classList.remove('saved'); }
-  const seen = fv.known.has(ukey) ? fv.known.get(ukey) : undefined;
-  const job = sb.manuscript.save(id, null, { f: d.f, s: d.s, all: !!d.all, same: d.same, seen }, d.value).catch(e => ({ ok: false, error: errText(e) }));
+  // 같은 글의 저장은 하나씩 줄 세운다 — 앞 저장이 끝나야 서버 글(known)이 맞다 (seen 은 차례가 왔을 때 읽는다)
+  const prev = fv.pending.get(key) || Promise.resolve();
+  const job = prev.catch(() => {}).then(() => {
+    if (fv.id !== id) return { ok: false, gone: true };
+    const seen = fv.known.has(ukey) ? fv.known.get(ukey) : undefined;
+    return sb.manuscript.save(id, null, { f: d.f, s: d.s, all: !!d.all, same: d.same, seen }, d.value).catch(e => ({ ok: false, error: errText(e) }));
+  });
   fv.pending.set(key, job);
   const r = await job;
   if (fv.pending.get(key) === job) fv.pending.delete(key);
-  if (fv.id !== id) return;
+  if (fv.id !== id || r.gone) return;
   box = boxOf();
   if (r.conflict) {
     // 다른 분이 그사이 같은 글을 고쳤다 — 덮어쓰지 않고 고르게 한다
@@ -2064,7 +2077,9 @@ $('#htmlFolderBtn').addEventListener('click', async () => {
   if (r.canceled) return;
   if (!r.ok) { toast(r.error || 'HTML 책 폴더를 읽지 못했어요.', 6000); return; }
   up.dir = r.dir;
-  $('#upWhat').textContent = `「${r.title}」 · ${r.editions.join('·')} · 파일 ${r.count}개 (${sizeText(r.bytes)})`;
+  const sk = r.skipped || [];
+  $('#upWhat').textContent = `「${r.title}」 · ${r.editions.join('·')} · 파일 ${r.count}개 (${sizeText(r.bytes)})`
+    + (sk.length ? ` · 올리지 않는 파일 ${sk.length}개: ${sk.slice(0, 6).join(', ')}${sk.length > 6 ? ' …' : ''} (html 폴더 바로 안과 images·fonts 폴더의 책 파일만 올려요. 그림이 빠지면 그 폴더로 옮겨 주세요)` : '');
   $('#upDest').value = r.suggest || '';
   $('#upStatus').hidden = true;
   upErr('');

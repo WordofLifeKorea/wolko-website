@@ -9,22 +9,33 @@ const path = require('path');
 const UPLOAD_EXT = /\.(html?|css|json|svg|png|jpe?g|webp|gif|otf|ttf|woff2?)$/i;
 const UPLOAD_SUBDIRS = ['images', 'fonts'];
 const UPLOAD_MAX = 25 * 1024 * 1024;
-/** html 폴더 안 올릴 파일 [{ name: 'images/a.png', abs, size }] (book.json 은 맨 뒤 — 다 올라간 뒤에야 책으로 보이게) */
+/**
+ * html 폴더 안 올릴 파일 { files: [{ name: 'images/a.png', abs, size }], skipped: ['img/x.png', …] }
+ * book.json 은 맨 뒤 — 다 올라간 뒤에야 책으로 보이게. 규칙에 안 맞아 올리지 않는 파일(다른 폴더·더 깊은 폴더·쓸 수 없는 이름)은 skipped 에
+ * (숨김 파일 .DS_Store 같은 것은 알리지 않는다)
+ */
 function htmlUploadFiles(dir) {
-  const out = [];
-  const okName = (n) => n && !n.startsWith('.') && !n.startsWith('_') && UPLOAD_EXT.test(n);
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const n = e.name.normalize('NFC');
-    if (e.isFile() && okName(n)) out.push({ name: n, abs: path.join(dir, e.name) });
-    else if (e.isDirectory() && UPLOAD_SUBDIRS.includes(n)) {
-      for (const f of fs.readdirSync(path.join(dir, e.name), { withFileTypes: true })) {
-        const fn = f.name.normalize('NFC');
-        if (f.isFile() && okName(fn)) out.push({ name: `${n}/${fn}`, abs: path.join(dir, e.name, f.name) });
+  const files = [], skipped = [];
+  const okName = (n) => n.length <= 200 && !n.startsWith('_') && !/[\\\x00-\x1f:*?"<>|]/.test(n) && UPLOAD_EXT.test(n);
+  function walk(abs, rel, depth) {
+    for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
+      const n = e.name.normalize('NFC');
+      if (n.startsWith('.')) continue;
+      const name = rel ? `${rel}/${n}` : n;
+      if (e.isDirectory()) {
+        if (depth < 3) walk(path.join(abs, e.name), name, depth + 1);
+        continue;
       }
+      if (!e.isFile()) continue;
+      const okDir = !rel || UPLOAD_SUBDIRS.includes(rel);
+      if (okDir && okName(n)) files.push({ name, abs: path.join(abs, e.name) });
+      else skipped.push(name);
     }
   }
-  for (const f of out) f.size = fs.statSync(f.abs).size;
-  return out.sort((a, b) => (a.name === 'book.json') - (b.name === 'book.json') || a.name.localeCompare(b.name));
+  walk(dir, '', 0);
+  for (const f of files) f.size = fs.statSync(f.abs).size;
+  files.sort((a, b) => (a.name === 'book.json') - (b.name === 'book.json') || a.name.localeCompare(b.name));
+  return { files, skipped: skipped.sort() };
 }
 /** 올릴 NAS 책 폴더 (Translations 아래, 모듈/책). 이상하면 null */
 function cleanDest(value) {

@@ -30,7 +30,8 @@ export async function onRequestPut({ env, request }) {
   const q = `path=${encodeURIComponent(folder)}&file=${encodeURIComponent(file)}`;
   try { res = await libraryRequest(config, `/upload?${q}`, { method: 'PUT', bytes, timeout: 300000 }); } catch { res = null; }
   if (!res) return json({ error: 'NAS 모듈 서비스에 닿지 못했어요. NAS가 켜져 있는지 확인해 주세요.' }, 502);
-  if (res.status === 403 || res.status === 405 || (res.status === 404 && !(res.headers.get('content-type') || '').includes('json'))) {
+  if (res.status === 403) return json({ error: 'NAS 모듈 서비스의 쓰기가 꺼져 있어요 (NAS 설정 LIBRARY_WRITE=1 이 필요해요).' }, 503);
+  if (res.status === 405 || (res.status === 404 && !(res.headers.get('content-type') || '').includes('json'))) {
     return json({ error: 'NAS 모듈 서비스가 아직 책 올리기를 모르는 예전 판이에요.' }, 501);
   }
   if (res.status === 409) return json({ error: 'NAS 의 그 자리에 같은 이름의 다른 것이 있어 쓰지 못했어요.' }, 409);

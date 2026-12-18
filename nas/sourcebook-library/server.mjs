@@ -303,13 +303,13 @@ export function cleanUploadName(value) {
   if (parts.length === 2 && !UPLOAD.subdirs.includes(parts[0])) return null;
   return UPLOAD.exts.includes(extname(parts[parts.length - 1]).toLowerCase()) ? s : null;
 }
-/** 한 칸 내려가고, 없으면 만든다 (링크는 따라가지 않는다). 못 하면 null */
-async function childOrMake(root, abs, part) {
-  const hit = await child(abs, part, { dir: true });
-  if (hit) return hit;
+/** 한 칸 내려가고, 없으면 만든다 (링크는 따라가지 않는다). anyCase 면 대소문자를 가리지 않는다(html/HTML). 못 하면 null */
+async function childOrMake(root, abs, part, { anyCase = false } = {}) {
   let entries;
   try { entries = await readdir(abs); } catch { return null; }
-  if (entries.some(n => nfc(n) === part)) return null; // 같은 이름의 파일·링크가 있다
+  const same = (n) => (anyCase ? nfc(n).toLowerCase() === part.toLowerCase() : nfc(n) === part);
+  const name = entries.find(same);
+  if (name) return child(abs, nfc(name), { dir: true }); // 있으면 그것(링크·파일이면 null)
   const next = join(abs, part);
   await mkdir(next);
   return (await inside(root, next)) ? next : null;
@@ -325,12 +325,13 @@ export async function writeHtmlFile(root, folder, file, bytes) {
   if (!Buffer.isBuffer(bytes) || !bytes.length) return { status: 400, error: 'empty' };
   if (bytes.length > UPLOAD.maxBytes) return { status: 413, error: 'file too large' };
   let abs = root;
-  for (const p of [...parts, HTMLDIR.dir, ...name.split('/').slice(0, -1)]) {
-    abs = await childOrMake(root, abs, p);
-    if (!abs) return { status: 409, error: 'path blocked' };
-  }
+  for (const p of parts) { abs = await childOrMake(root, abs, p); if (!abs) return { status: 409, error: 'path blocked' }; }
+  for (const p of [HTMLDIR.dir, ...name.split('/').slice(0, -1)]) { abs = await childOrMake(root, abs, p, { anyCase: true }); if (!abs) return { status: 409, error: 'path blocked' }; }
   const last = name.split('/').pop();
-  const target = join(abs, last);
+  // 맥에서 올린 파일은 이름이 풀어 쓴 꼴(NFD)일 수 있다 — 같은 이름이 있으면 그 실제 이름에 새 판을 쓴다 (나란히 두 개가 생기지 않게)
+  let entries = [];
+  try { entries = await readdir(abs); } catch { /* 빈 폴더 */ }
+  const target = join(abs, entries.find(n => nfc(n) === last) || last);
   try { if (!(await lstat(target)).isFile()) return { status: 409, error: 'not a file' }; } catch { /* 없음 — 새로 쓴다 */ }
   const tmp = `${target}.${process.pid}-${Date.now()}.part`;
   await writeFile(tmp, bytes);
