@@ -69,7 +69,7 @@ function cover({ kind, book, title, meta, design, count }) {
   const bookName = Object.fromEntries(BOOKS[kind])[book];
   const series = kind === 'training' ? 'WOLKO CORE TRAINING' : 'WOLKO 교회 공과';
   const learner = book === 'participant' || book === 'student' || book === 'elementary';
-  return `<section class="cover ${learner ? 'cover-light' : 'cover-dark'}">${design ? D.coverArt(count) : ''}
+  return `<section class="cover ${learner ? 'cover-light' : 'cover-dark'}${design ? D.titleFit(title) : ''}">${design ? D.coverArt(count) : ''}
   <div class="cv-top"><span class="cv-series">${esc(series)}</span><span class="cv-book">${esc(bookName)}</span></div>
   <div class="cv-main">
     <p class="cv-kind">${esc(LABEL[kind])}</p>

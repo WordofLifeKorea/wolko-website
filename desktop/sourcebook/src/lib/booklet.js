@@ -63,7 +63,7 @@ function renderBlocks(blocks) {
 function unitCount(project) {
   const chapters = project.sections.filter(s => s.blocks.some(b => b.type !== 'heading' || b.ko || b.src));
   const groups = require('./modulepack').bookletGroups(project, chapters);
-  return groups ? groups.length : chapters.length;
+  return groups ? groups.filter(g => !g.loose).length : chapters.length; // 과에 들지 않은 머리말·부록 장은 세지 않는다
 }
 
 function buildBookletHtml(project, { fontCss = [], css = '', coverCount = null } = {}) {
@@ -115,8 +115,8 @@ function buildBookletHtml(project, { fontCss = [], css = '', coverCount = null }
 ${fontCss.map(h => `<link rel="stylesheet" href="${esc(h)}">`).join('\n')}
 <style>${css}${design ? `\n${D.designRootCss(design)}` : ''}</style></head>
 <body class="${bodyClass}">
-<section class="cover">
-${design ? D.coverArt(coverCount == null ? units.length : coverCount) : ''}
+<section class="cover${design ? D.titleFit(title) : ''}">
+${design ? D.coverArt(coverCount == null ? (groups ? units.filter(u => !u.loose).length : units.length) : coverCount) : ''}
   <div class="cover-top">${meta.series ? `<span class="series">${esc(meta.series)}</span>` : ''}</div>
   <div class="cover-main">
     <h1>${inline(title)}</h1>

@@ -377,7 +377,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .cover.ds-cover-block { --bg: var(--ds-paper); --fg: var(--c1); }
 .cover.ds-cover-block .ds-art { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 47%; background: var(--c1); }
 .cover.ds-cover-block.ds-tone-paper .ds-art { background: var(--ds-block); }
-.cover.ds-cover-block .cv-title { position: absolute; left: 11cqw; right: 11cqw; top: 60%; margin: 0; font-size: 12.5cqw; color: #fff; }
+.cover.ds-cover-block .cv-title { position: absolute; left: 11cqw; right: 11cqw; top: 59%; margin: 0; font-size: 11.5cqw; color: #fff; -webkit-line-clamp: 3; } /* 3줄까지 — 꼬리말과 안 겹치게 */
 .cover.ds-cover-block.ds-tone-paper .cv-title { color: var(--c1); }
 .cover.ds-cover-block .cv-foot { margin-top: auto; color: #fff; }
 .cover.ds-cover-block.ds-tone-paper .cv-foot { color: var(--c1); }
@@ -390,7 +390,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .cover.ds-cover-quiet .cv-title { font-size: 10cqw; font-weight: 600; line-height: 1.3; border-top: 1px solid var(--hl); padding-top: 5cqw; margin: 38% 0 auto; }
 .cover.ds-cover-quiet.ds-align-bottom .cv-title { margin: auto 0 10%; }
 .cover.ds-cover-quiet.ds-title-sans-light .cv-title { font-weight: 300; }
-.cover.ds-cover-numeral .ds-art { display: block; position: absolute; right: 6cqw; top: 24cqw; }
+.cover.ds-cover-numeral .ds-art { display: block; position: absolute; right: 6cqw; top: 32cqw; }
 .cover.ds-cover-numeral .ds-num { display: block; font-weight: 100; font-size: 58cqw; line-height: .8; letter-spacing: -.07em; color: var(--hl); }
 .cover.ds-cover-numeral.ds-title-sans .ds-num { font-weight: 800; }
 .cover.ds-cover-numeral .cv-title { margin: auto 0 6%; font-size: 12.5cqw; }

@@ -90,6 +90,30 @@ test('표지 그림 자리: 큰 숫자 표지는 과 수를, 이상한 수는 �
   for (const n of [0, -1, 1.5, '12', null, 5000]) assert.match(D.coverArt(n), /<b class="ds-num"><\/b>/);
 });
 
+test('긴 표지 제목은 글자를 줄이는 클래스', () => {
+  assert.equal(D.titleFit('놓치고 있는 한 조각'), '');
+  assert.equal(D.titleFit('하나님의 말씀으로 세워지는 제자의 삶'), ' cv-long');
+  assert.equal(D.titleFit('하나님의 말씀으로 세워지는 제자의 삶과 공동체: 열두 번의 만남'), ' cv-xlong');
+  assert.equal(D.titleFit('<b>짧은</b> 제목'), '');
+  assert.equal(D.titleFit(null), '');
+});
+
+test('A5 책자 표지 숫자: 모듈 책은 과만 세고 과에 들지 않은 장은 빼고, 미리보기는 책 전체 수를 받는다', () => {
+  const B = require('../src/lib/booklet');
+  const MP = require('../src/lib/modulepack');
+  const p = sample();
+  const chapters = p.sections.filter(s => s.blocks.some(b => b.type !== 'heading' || b.ko || b.src));
+  const real = MP.bookletGroups;
+  try {
+    MP.bookletGroups = () => [{ no: 1, title: '1과', sections: [] }, { loose: true, sections: [chapters[0]] }, { no: 2, title: '2과', sections: [] }];
+    assert.equal(B.unitCount(p), 2);
+    p.booklet = { ...p.booklet, theme: 'd-dabc-123', design: spec() };
+    assert.match(B.buildBookletHtml(p), /<b class="ds-num">2<\/b>/);
+    assert.match(B.buildBookletHtml(p, { coverCount: 12 }), /<b class="ds-num">12<\/b>/);
+  } finally { MP.bookletGroups = real; }
+  assert.equal(B.unitCount(p), chapters.length); // 모듈 책이 아니면 장마다 하나
+});
+
 test('A5 책자: 고른 디자인의 색·클래스·표지 그림 자리가 들어가고, 기본 테마는 그대로', () => {
   const p = sample();
   p.booklet = { ...p.booklet, theme: 'd-dabc-123', design: spec() };

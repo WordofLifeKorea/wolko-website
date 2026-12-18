@@ -25,9 +25,14 @@
 .ds .cover .cv-shape { display: none; }
 
 /* 제목 글꼴 — 크기는 짜임마다, 굵기·자간은 글꼴마다 */
-.ds .cover h1 { font-family: 'Pretendard', 'Noto Sans KR', sans-serif; font-weight: 800; letter-spacing: -.045em; line-height: 1.1; font-size: calc(var(--h1, 40pt) * var(--k)); color: inherit; text-wrap: balance; }
+.ds .cover h1 { font-family: 'Pretendard', 'Noto Sans KR', sans-serif; font-weight: 800; letter-spacing: -.045em; line-height: 1.1; font-size: calc(var(--h1, 40pt) * var(--k) * var(--fit, 1)); color: inherit; text-wrap: balance; }
 .ds-title-sans-light .cover h1 { font-weight: 300; letter-spacing: -.035em; line-height: 1.14; }
-.ds-title-serif .cover h1 { font-family: 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif; font-weight: 700; letter-spacing: -.04em; line-height: 1.2; --h1s: .88; font-size: calc(var(--h1, 40pt) * var(--k) * .88); }
+.ds-title-serif .cover h1 { font-family: 'Noto Serif KR', 'AppleMyungjo', 'Batang', serif; font-weight: 700; letter-spacing: -.04em; line-height: 1.2; font-size: calc(var(--h1, 40pt) * var(--k) * var(--fit, 1) * .88); }
+
+/* 긴 제목은 글자를 줄인다 (lib/designs.js titleFit — 빈칸 뺀 글자 15자 넘으면 long, 27자 넘으면 xlong) */
+.ds .cover.cv-long { --fit: .78; }
+.ds .cover.cv-xlong { --fit: .6; }
+.ds-cover-quiet .cover.cv-long, .ds-cover-quiet .cover.cv-xlong { --fit: .86; }
 
 /* 제목 자리 (poster · quiet · numeral) */
 .ds-align-top .cover .cv-main, .ds-align-top .cover .cover-main { margin-top: calc(16mm * var(--k)); margin-bottom: auto; }
@@ -38,14 +43,16 @@
 .ds-cover-poster .cover .cv-main::before, .ds-cover-poster .cover .cover-main::before { content: ''; display: block; width: calc(18mm * var(--k)); height: calc(2.4mm * var(--k)); background: var(--hl); margin-bottom: calc(8mm * var(--k)); }
 .ds-cover-poster .cover .cv-kind { color: inherit; opacity: .8; }
 
-/* ── block: 아래 절반 색 면 (주색 바탕이면 주색 면에 흰 글자, 크림 바탕이면 옅은 주색 면에 주색 글자) ── */
+/* ── block: 아래쪽 큰 색 면 (주색 바탕이면 주색 면에 흰 글자, 크림 바탕이면 옅은 주색 면에 주색 글자, 학생용은 옅은 강조색 면).
+   면은 제목 칸(.cv-main)의 ::before 로 그려 제목 위 12mm 부터 표지 끝까지 — 제목이 길면 면이 위로 같이 늘어나 꼬리말과 겹치지 않는다.
+   제목이 짧아도 면은 표지 높이의 47% 쯤(min-height) */
 .ds-cover-block .cover { --h1: 42pt; --bg: var(--ds-paper); --fg: var(--c1); --rule: color-mix(in srgb, var(--c1) 35%, transparent); --face: var(--c1); --on: #fff; --onhl: var(--c2t); }
 .ds-cover-block.ds-tone-paper .cover { --face: var(--ds-block); --on: var(--c1); --onhl: var(--accent); }
 .ds-cover-block .cover.cover-light { --face: var(--ds-warm); --on: var(--c1); --onhl: var(--accent); }
-.ds-cover-block .cover .ds-art { display: block; left: 0; right: 0; bottom: 0; height: 47%; background: var(--face); }
-.ds-cover-block .cover .cv-main, .ds-cover-block .cover .cover-main { position: absolute; left: var(--px); right: var(--px); top: calc(53% + 11mm * var(--k)); margin: 0; color: var(--on); }
+.ds-cover-block .cover .cv-main, .ds-cover-block .cover .cover-main { margin: auto 0 0; padding-top: calc(11mm * var(--k)); padding-bottom: calc(10mm * var(--k)); min-height: calc(47% - 24mm); color: var(--on); }
+.ds-cover-block .cover .cv-main::before, .ds-cover-block .cover .cover-main::before { content: ''; position: absolute; z-index: -1; left: calc(-1 * var(--px)); right: calc(-1 * var(--px)); top: 0; height: 400mm; background: var(--face); }
 .ds-cover-block .cover .cv-kind { color: var(--onhl); }
-.ds-cover-block .cover .cv-foot, .ds-cover-block .cover .cover-foot, .ds-cover-block .cover .cv-name { margin-top: auto; color: var(--on); border-color: color-mix(in srgb, var(--on) 40%, transparent); }
+.ds-cover-block .cover .cv-foot, .ds-cover-block .cover .cover-foot, .ds-cover-block .cover .cv-name { color: var(--on); border-color: color-mix(in srgb, var(--on) 40%, transparent); }
 .ds-cover-block .cover .cv-name { margin-bottom: 8mm; }
 
 /* ── column: 왼쪽 세로 기둥 ── */

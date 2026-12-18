@@ -170,10 +170,19 @@
   /** 책장 표지·디자인 목록의 작은 표지에 붙일 { cls, style } */
   const miniCover = (d) => ({ cls: designClasses(d), style: varsText(d) });
 
+  /**
+   * 표지 제목이 길면 글자를 줄이는 클래스 (앞에 빈칸 포함). 큰 제목 짜임이 쪽 밖으로 밀리거나 꼬리말에 겹치지 않게.
+   * 글자 수는 꺾쇠 태그·빈칸을 뺀 것
+   */
+  function titleFit(title) {
+    const n = String(title == null ? '' : title).replace(/<[^>]*>/g, '').replace(/\s+/g, '').length;
+    return n > 26 ? ' cv-xlong' : n > 14 ? ' cv-long' : '';
+  }
+
   /** 한 줄 설명 (시안 카드 아래) */
   function describe(d) {
     return [LABELS.layout[d.cover.layout], LABELS.tone[d.cover.tone], LABELS.title[d.type.title], LABELS.heading[d.heading]].filter(Boolean).join(' · ');
   }
 
-  return { CHOICES, LABELS, DEFAULT, PAPER, ID_RE, THEME_PREFIX, normalizeDesign, fixColors, contrast, mix, themeKey, isDesignTheme, bookDesign, designClasses, designVars, designRootCss, coverArt, miniCover, describe };
+  return { CHOICES, LABELS, DEFAULT, PAPER, ID_RE, THEME_PREFIX, normalizeDesign, fixColors, contrast, mix, themeKey, isDesignTheme, bookDesign, designClasses, designVars, designRootCss, coverArt, titleFit, miniCover, describe };
 }));
