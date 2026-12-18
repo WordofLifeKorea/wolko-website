@@ -161,6 +161,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ed-title .muted { font-size: 12.5px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ed-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .ed-actions .muted { margin: 0 8px 0 0; font-size: 12.5px; }
+.fv-undo { display: inline-flex; gap: 4px; margin-right: 6px; }
+.fv-undo .btn[disabled] { opacity: .45; cursor: default; }
 .editor .bar { flex: none; position: relative; overflow: hidden; height: 3px; border-radius: 0; background: transparent; }
 #barTranslated { background: var(--paper-btn); }
 #barApproved { background: var(--acc); }

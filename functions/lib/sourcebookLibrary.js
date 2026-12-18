@@ -75,11 +75,30 @@ export function cleanModules(data) {
       .filter(f => f && cleanLibraryPath(f.path))
       .map(f => ({ path: cleanLibraryPath(f.path), name: str(f.name, 200), size: num(f.size), mtime: str(f.mtime, 40) }));
     const sources = (Array.isArray(m.sources) ? m.sources : []).map(cleanFolderPath).filter(Boolean).slice(0, 50);
-    const books = (Array.isArray(m.books) ? m.books : []).map(cleanFolderPath).filter(Boolean).slice(0, 50);
+    // 「앱용 HTML 책」은 책이 많을 수 있다 (한 권이 한 모듈이 된다)
+    const books = (Array.isArray(m.books) ? m.books : []).map(cleanFolderPath).filter(Boolean).slice(0, 500);
     if (!files.length && !books.length) continue;
     modules.push({ name: str(m.name, 200), path: str(m.path, 500), file: !!m.file, files, sources, books, bytes: num(m.bytes), mtime: str(m.mtime, 40) });
   }
-  return { modules, scannedAt: str(data?.scannedAt, 40) };
+  return { modules: appModules(modules), scannedAt: str(data?.scannedAt, 40) };
+}
+
+/**
+ * 앱에 보이는 모듈 (사용자 결정 2026-12-19: 앱에서는 PDF 를 띄우지 않는다. PDF 는 「확인용 PDF 책」 폴더에서 눈으로만 확인한다).
+ * Translations 에 「앱용 HTML 책」 폴더가 있으면 그 안의 HTML 책만 한 권씩 모듈로 보인다 (다른 폴더는 앱에 보이지 않는다).
+ * 그 폴더가 없는 NAS 에서도 PDF 는 목록에서 뺀다. NAS 의 파일은 그대로 둔다
+ */
+export const HTML_ROOT = '앱용 HTML 책';
+const isPdf = (p) => /\.pdf$/i.test(p);
+export function appModules(modules) {
+  const root = modules.find(m => !m.file && m.path.normalize('NFC') === HTML_ROOT);
+  if (root) {
+    return root.books.filter(b => b.includes('/'))
+      .map(b => ({ name: b.split('/').slice(1).join(' / '), path: b, file: false, files: [], sources: [], books: [b], bytes: 0, mtime: root.mtime }));
+  }
+  return modules
+    .map(m => ({ ...m, files: m.files.filter(f => !isPdf(f.path)) }))
+    .filter(m => !isPdf(m.path) && (m.files.length || m.books.length));
 }
 
 /**

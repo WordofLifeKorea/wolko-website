@@ -267,3 +267,13 @@ test('파일 올리기: 허용하지 않는 형식·종류, 없는 책, NAS 미�
   assert.equal((await upload(env, A, 'nope-1')).status, 404);
   assert.equal((await upload(env, A, 'mabc-1a2b3c', { name: '책자.pdf', kind: 'pdf' })).status, 201);
 });
+
+test('책장 목록은 완성본이 HTML 책인지(html) 알려 준다 — 앱은 PDF 로만 된 완성본을 숨긴다', async () => {
+  const { env } = setup();
+  await call(createPost, env, A, { method: 'POST', body: { project: book('mabc-000001') } });
+  await call(createPost, env, A, { method: 'POST', body: { project: book('mabc-000002', { stage: 'finished', sections: [], finished: { ref: 'M/a.pdf', items: [] } }) } });
+  await call(createPost, env, A, { method: 'POST', body: { project: book('mabc-000003', { stage: 'finished', sections: [], finished: { ref: '앱용 HTML 책/X', html: true, items: [] } }) } });
+  const l = await call(listGet, env, B);
+  const by = Object.fromEntries(l.body.books.map(b => [b.id, b.html]));
+  assert.deepEqual(by, { 'mabc-000001': undefined, 'mabc-000002': false, 'mabc-000003': true });
+});

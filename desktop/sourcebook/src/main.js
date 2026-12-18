@@ -23,6 +23,8 @@ const EN = require('./lib/editednas');
 const H = require('./lib/htmlbook');
 const D = require('./lib/designs');
 const FD = require('./lib/findesign');
+// 사용자 결정 2026-12-19: 앱에서 「디자인 만들기」(디자인 색 입히기)를 뺐다. 화면(renderer/app.js)도 같은 이름으로 끈다
+const DESIGN_OFF = true;
 const { templateSvg } = require('./lib/templatesvg');
 const { createColorCache } = require('./lib/pdfcolorcache');
 const M = require('./lib/manuscript');
@@ -339,7 +341,7 @@ ipcMain.handle('project:import', async (_e, filePath) => {
   needLogin();
   let files = filePath ? [filePath] : null;
   if (!files) {
-    const r = await dialog.showOpenDialog(win, { title: '번역할 문서 올리기', properties: ['openFile', 'multiSelections'], filters: [{ name: '문서·모듈 zip', extensions: ['docx', 'pdf', 'txt', 'md', 'zip'] }] });
+    const r = await dialog.showOpenDialog(win, { title: '번역할 문서 올리기', properties: ['openFile', 'multiSelections'], filters: [{ name: '문서·모듈 zip', extensions: ['docx', 'txt', 'md', 'zip'] }] });
     if (r.canceled) return [];
     files = r.filePaths;
   }
@@ -347,7 +349,8 @@ ipcMain.handle('project:import', async (_e, filePath) => {
   for (const f of files) {
     try {
       if (isModuleSource(f)) out.push(...await importModule(f));
-      else if (F.isPdf(f)) out.push(await importPdf(f));
+      // 사용자 결정 2026-12-19: 앱에는 PDF 를 넣지 않는다 (PDF 는 확인용. 책은 HTML 로 만들어 「HTML 책 올리기」로)
+      else if (F.isPdf(f)) out.push({ ok: false, file: path.basename(f), error: 'PDF 는 앱에 넣지 않아요. 책은 HTML 로 만들어 「HTML 책 올리기」로 올려 주세요.' });
       else out.push({ ok: true, project: await importFile(f) });
     } catch (e) { out.push({ ok: false, file: path.basename(f), error: e.message }); }
   }
@@ -600,6 +603,8 @@ ipcMain.handle('finished:sync', async (_e, { id }) => {
   const { items } = F.finishedItems(list.modules, ref, single);
   const source = sourceFolder(project, list.modules);
   if (list.stale) return { project, stale: true, source };
+  // HTML 책은 PDF 목록을 맞추지 않는다 — 앱 목록에 PDF 가 오지 않으므로(2026-12-19) 맞추면 지난 목록을 지우게 된다
+  if (project.finished.html) return { project, source };
   if (!items.length && !project.finished.html) return { project, missing: true, source }; // NAS 에서 다 사라졌으면 지난 목록을 그대로 둔다
   if (!F.itemsChanged(project.finished.items, items)) return { project, source };
   const what = F.describeChange(project.finished.items, items);
@@ -1259,7 +1264,8 @@ async function layoutEdition(project, edition, bleed = 0, { recolor = true } = {
   }
   // 「디자인 만들기」로 고른 디자인이 있으면 틀의 색만 그 디자인 색으로 (쪽 짜임·글꼴은 원래 틀 그대로).
   // 틀의 색은 짜기 전 HTML(.svg 그림을 넣은 것)에서 찾는다 — 화면 미리보기도 이 palette 로 칠해서 PDF 와 같은 색이 된다
-  const design = recolor ? D.bookDesign(project.booklet) : null;
+  // 디자인 바꾸기는 뺐다 (사용자 결정 2026-12-19, DESIGN_OFF) — 늘 원래 틀의 색으로 짠다
+  const design = recolor && !DESIGN_OFF ? D.bookDesign(project.booklet) : null;
   const svg = templateSvg(info.srcDir); // 미리보기는 짠 뒤에 그림을 넣는다 — 같은 읽기(한 번 읽은 그림)를 쓴다
   let palette = null;
   if (design || !recolor) {
@@ -2413,7 +2419,17 @@ app.whenReady().then(async () => {
   tokenCache = await readToken();
   app.setName(APP_NAME);
   // 기본 메뉴의 화면 확대(⌘+/−)를 빼서, 그 키가 책자 확대로 가게 한다. 복사·붙여넣기 메뉴는 남긴다
-  Menu.setApplicationMenu(Menu.buildFromTemplate([...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []), { role: 'editMenu' }, { role: 'windowMenu' }]));
+  // 되돌리기·다시 하기는 화면이 정한다 — 완성본(HTML 책)에서는 저장한 글을 한 걸음씩, 다른 곳에서는 글 칸 안에서 (edit:history)
+  const hist = (action) => () => send('edit:history', action);
+  Menu.setApplicationMenu(Menu.buildFromTemplate([...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []), {
+    label: '편집',
+    submenu: [
+      { label: '되돌리기', accelerator: 'CmdOrCtrl+Z', click: hist('undo') },
+      { label: '다시 하기', accelerator: 'Shift+CmdOrCtrl+Z', click: hist('redo') },
+      ...(process.platform === 'darwin' ? [] : [{ label: '다시 하기', accelerator: 'Ctrl+Y', click: hist('redo'), visible: false }]),
+      { type: 'separator' }, { role: 'cut', label: '잘라내기' }, { role: 'copy', label: '복사' }, { role: 'paste', label: '붙여넣기' }, { role: 'selectAll', label: '모두 선택' },
+    ],
+  }, { role: 'windowMenu' }]));
   noteLaunch();
   // 끊긴 동안 고친 것은 고친 사람이 로그인해 있을 때만 보낸다
   shelf = createShelf({ api, cacheDir: path.join(userDir(), 'shelf-cache'), device, mutations: MUTATIONS, user: () => (getToken() ? readSettings().email || '' : '') });
