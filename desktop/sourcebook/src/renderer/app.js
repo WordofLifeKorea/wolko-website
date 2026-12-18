@@ -71,7 +71,9 @@ function setSimple(on) {
   const b = document.getElementById('advBtn');
   if (b) { b.textContent = on ? '번역·엮기 켜기' : '번역·엮기 끄기'; b.setAttribute('aria-pressed', String(!on)); }
 }
-setSimple(localStorage.getItem('sb.advanced') !== '1');
+// 앱은 HTML 책 다듬기만 한다 (2026-12-19): 늘 간단 보기. 예전 큰 기능 켜기 단추는 숨긴다
+setSimple(true);
+document.getElementById('advBtn').hidden = true;
 document.getElementById('advBtn').addEventListener('click', () => {
   const on = !simpleMode();
   try { localStorage.setItem('sb.advanced', on ? '0' : '1'); } catch { /* */ }
@@ -105,10 +107,13 @@ async function refreshList({ cached = false } = {}) {
     return;
   }
   const busyN = state.projects.filter(p => isBusy(p.id) || locksBook(p.run)).length;
-  $('#libSummary').textContent = (state.projects.length ? `팀 책장 · 책자 ${state.projects.length}권${busyN ? ` · 번역 중 ${busyN}권` : ''}` : '아직 올린 문서가 없어요')
+  const editingNow = [...new Set(state.projects.flatMap(p => others(p.viewers).filter(v => v.editing).map(v => v.name)))];
+  $('#libSummary').textContent = (state.projects.length ? `팀 책장 · 책 ${state.projects.length}권${busyN ? ` · 번역 중 ${busyN}권` : ''}${editingNow.length ? ` · 지금 고치는 분: ${editingNow.join(', ')}` : ''}` : '아직 책이 없어요')
     + (state.offline ? ' · 인터넷이 끊겨 마지막으로 받은 책장을 보여 드려요' : '');
-  ul.innerHTML = state.projects.map(p => {
-    const theme = THEME_NAME[p.theme] ? p.theme : 'wave';
+  const q = ($('#libSearch').value || '').trim().normalize('NFC').toLowerCase();
+  const shown = state.projects.filter(p => !q || `${p.bookTitle || ''} ${p.title || ''} ${p.series || ''}`.normalize('NFC').toLowerCase().includes(q));
+  const card = (p) => {
+    const theme = simpleMode() && p.stage === 'finished' ? groupTheme(p) : THEME_NAME[p.theme] ? p.theme : 'wave';
     const design = DESIGN_OFF ? null : bookDesignOf({ theme: p.theme, design: p.design });
     const look = design ? W.miniCover(design) : null;
     const remote = remoteRun(p.run);
@@ -117,24 +122,28 @@ async function refreshList({ cached = false } = {}) {
     // 번역이 100% 끝날 때까지 표지를 회색으로 잠가 둔다 (진행률은 보여 주지 않는다)
     const locked = busy || (p.total > 0 && p.translated < p.total);
     const kind = remote ? remote.kind : ((state.progress[p.id] || {}).kind || (p.run && p.run.kind));
-    const stage = p.stage === 'finished' ? '완성본' : remote ? runText(remote) : binding ? '판으로 엮는 중' : busy ? (kind === 'revise' ? '다듬는 중' : '번역 중') : locked ? '번역 멈춤' : (STAGES[stageIndex(p.stage)] || STAGES[0])[1];
+    const stage = p.stage === 'finished' ? (goneFromNas(p) ? 'NAS에 없음' : simpleMode() ? 'HTML 책' : '완성본') : remote ? runText(remote) : binding ? '판으로 엮는 중' : busy ? (kind === 'revise' ? '다듬는 중' : '번역 중') : locked ? '번역 멈춤' : (STAGES[stageIndex(p.stage)] || STAGES[0])[1];
     const foot = `<span class="cv-foot">${esc(stage)}</span>`;
     const title = p.bookTitle || p.title;
     const seen = others(p.viewers);
     const by = p.createdBy && p.createdBy.name ? ` · ${p.createdBy.name} 올림` : '';
     return `<li class="book ${locked ? 'locked' : ''} ${busy ? 'busy' : ''}" data-id="${esc(p.id)}">
       <button type="button" class="cover ${look ? look.cls : `theme-${theme}`} ${picked.has(p.id) ? 'picked' : ''}" ${look ? `style="${esc(look.style)}"` : ''} aria-label="${esc(title)} ${locked ? esc(stage) : '열기'}">
-        ${look ? W.coverArt(12, p.stage === 'finished' ? '' : artThumb(design)) : ''}<span class="cv-series">${esc(p.series || 'WOLKO SOURCEBOOK')}</span>
+        ${look ? W.coverArt(12, p.stage === 'finished' ? '' : artThumb(design)) : ''}<span class="cv-series">${esc(p.series || (simpleMode() ? 'WOLKO' : 'WOLKO SOURCEBOOK'))}</span>
         <span class="cv-title">${esc(title)}</span>
         ${!look && theme === 'ink' ? '<span class="cv-line"></span>' : ''}${foot}
       </button>
       <input type="checkbox" class="pick" aria-label="${esc(title)} 선택" ${picked.has(p.id) ? 'checked' : ''}>
-      <span class="bk-name">${esc(title)}</span><span class="bk-meta" title="${esc(design ? `${design.name} 디자인` : `${THEME_NAME[theme]} 테마`)}">${esc(stage)}${esc(by)}</span>
-      ${seen.length ? `<span class="bk-who">${esc(namesOf(seen))} 님이 보는 중</span>` : ''}
+      <span class="bk-name">${esc(title)}</span>${simpleMode() && p.stage === 'finished' ? shelfMeta(p, seen) : `<span class="bk-meta" title="${esc(design ? `${design.name} 디자인` : `${THEME_NAME[theme]} 테마`)}">${esc(stage)}${esc(by)}</span>
+      ${seen.length ? `<span class="bk-who">${esc(namesOf(seen))} 님이 보는 중</span>` : ''}`}
     </li>`;
-  }).join('') + (simpleMode()
-    ? `<li class="drop-tile"><p class="tile-note">리소스 개발에서 다 만든 책은<br>위 「NAS 모듈」에서 골라<br>「책장에 꽂기」를 누르세요</p></li>`
-    : `<li class="drop-tile"><button type="button" id="dropTile">Word·PDF나<br>모듈 폴더·zip을<br>여기에 놓으면<br>바로 번역해요</button></li>`);
+  };
+  ul.innerHTML = (simpleMode()
+    ? shelfGroups(shown).map(([name, list]) => `${name ? `<li class="shelf-group" role="presentation"><h2>${esc(name)}</h2><span class="muted">${list.length}권</span></li>` : ''}${list.map(card).join('')}`).join('')
+      + (state.projects.length && !shown.length ? `<li class="shelf-empty" role="presentation">「${esc(q)}」에 맞는 책이 없어요.</li>` : '')
+      + (state.projects.length ? '' : `<li class="shelf-empty" role="presentation">아직 책이 없어요. NAS 「앱용 HTML 책」 폴더에 책 폴더를 올리면 1분 안에 여기에 꽂혀요.</li>`)
+    : state.projects.map(card).join('') + `<li class="drop-tile"><button type="button" id="dropTile">Word·PDF나<br>모듈 폴더·zip을<br>여기에 놓으면<br>바로 번역해요</button></li>`);
+  loadShelfCovers();
   for (const id of [...picked]) if (!state.projects.some(p => p.id === id)) picked.delete(id);
   $('.pick-all').hidden = !state.projects.length;
   renderPicks();
@@ -149,8 +158,87 @@ function refreshModules({ force = false } = {}) {
   if (!state.auth.loggedIn || state.loggedOut) { mods.data = null; renderModules(); return Promise.resolve(); }
   if (mods.loading) return mods.loading;
   if (!force && mods.data && Date.now() - mods.at < 60000) { renderModules(); return Promise.resolve(); }
-  mods.loading = sb.modules.list().then((r) => { mods.data = r; mods.at = Date.now(); }).catch(() => {}).finally(() => { mods.loading = null; renderModules(); });
+  mods.loading = sb.modules.list().then((r) => { mods.data = r; mods.at = Date.now(); }).catch(() => {}).finally(() => { mods.loading = null; renderModules(); lastListKey = ''; refreshList({ cached: true }); autoShelve(); });
   return mods.loading;
+}
+// ── 자동 꽂기: NAS 「앱용 HTML 책」에 올라온 책은 손으로 꽂지 않아도 팀 책장에 꽂힌다 ─────
+// (사용자 결정 2026-12-19) 1분마다 NAS 목록을 받을 때 책장에 없는 책을 꽂는다. 책 id 를 NAS 자리로 정해 여러 컴퓨터가 함께 꽂아도 한 권.
+// 전에 책장에서 뺀 책은 다시 꽂지 않는다. NAS 에서 없어진 책은 지우지 않고 「NAS에 없음」으로만 보인다 (고친 글은 서버에 그대로)
+const HTML_ROOT = '앱용 HTML 책';
+const inHtmlRoot = (ref) => String(ref || '').normalize('NFC').startsWith(`${HTML_ROOT}/`);
+const autoSkip = new Set(); // 이번에 켠 동안 다시 시도하지 않을 책 (책장에서 뺀 책)
+const autoWait = new Map(); // 꽂지 못한 책 → 다시 해 볼 시각 (아직 올리는 중이거나 잠깐 끊긴 때. 5분 뒤 다시)
+let shelving = false;
+async function autoShelve() {
+  const d = mods.data;
+  if (shelving || !d || !d.configured || d.stale || d.error || state.loggedOut || state.offline) return;
+  const todo = (d.modules || []).flatMap(m => (m.books || []).map(ref => ({ ref, name: m.name })))
+    .filter(b => inHtmlRoot(b.ref) && !autoSkip.has(b.ref) && !(autoWait.get(b.ref) > Date.now()) && !bookFrom(b.ref));
+  if (!todo.length) return;
+  shelving = true;
+  let added = 0;
+  try {
+    for (const b of todo) {
+      const r = await sb.modules.makeHtmlBook(b.ref, b.name, true).catch(err => ({ ok: false, error: err.message }));
+      if (r.ok) { added++; autoWait.delete(b.ref); } else if (r.removed) autoSkip.add(b.ref); else autoWait.set(b.ref, Date.now() + 5 * 60 * 1000);
+    }
+  } finally { shelving = false; }
+  if (added) { await refreshList(); toast(`NAS 에 새로 올라온 책 ${added}권을 책장에 꽂았어요.`, 5000); }
+}
+// ── 책장 (간단 보기, 2026-12-19 새 짜임): 묶음별 표지 카드 · 찾기 · 판·과 수 · 최근 고친 분 · 지금 고치는 분 ─────
+/** 묶음 이름: 시리즈가 있으면 시리즈, 없으면 제목 앞부분(「놓치고 있는 한 조각 12과」 → 「놓치고 있는 한 조각」). 한 권뿐인 묶음은 「그 밖의 책」 */
+function groupName(p) {
+  if (p.series) return p.series;
+  const t = String(p.bookTitle || p.title || '').trim();
+  const m = t.match(/^(.+?)\s+(?:\d+\s*(?:과|주)|전체판|추천안|교사|한\s*시간|소책자|\().*$/);
+  return m ? m[1] : t;
+}
+/** 같은 묶음은 같은 표지 색 (책장에서 한눈에 묶이게) */
+const GROUP_THEMES = ['wave', 'dawn', 'field'];
+function groupTheme(p) {
+  const names = [...new Set(state.projects.map(groupName))].sort((a, b) => a.localeCompare(b, 'ko'));
+  return GROUP_THEMES[Math.max(0, names.indexOf(groupName(p))) % GROUP_THEMES.length];
+}
+function shelfGroups(list) {
+  const map = new Map();
+  for (const p of list) { const g = groupName(p); if (!map.has(g)) map.set(g, []); map.get(g).push(p); }
+  const rest = [];
+  const out = [];
+  for (const [g, l] of map) (l.length > 1 ? out : rest).push(...(l.length > 1 ? [[g, l]] : l));
+  out.sort((a, b) => a[0].localeCompare(b[0], 'ko'));
+  if (rest.length) out.push([out.length ? '그 밖의 책' : '', rest]);
+  return out;
+}
+function shelfMeta(p, seen) {
+  const parts = [];
+  if (p.editions && p.editions.length) parts.push(`판 ${p.editions.length}개`);
+  if (p.lessons) parts.push(`${p.lessons}과`);
+  const when = p.updatedAt ? fmtDay(p.updatedAt) : '';
+  const who = p.updatedBy && p.updatedBy.name;
+  const editing = seen.filter(v => v.editing);
+  return `<span class="bk-meta">${esc(parts.join(' · ') || 'HTML 책')}${goneFromNas(p) ? ' · <b class="bk-gone">NAS에 없음</b>' : ''}</span>
+      ${when ? `<span class="bk-meta">최근 고침 ${esc(when)}${who ? ` · ${esc(who)}` : ''}</span>` : ''}
+      ${seen.length ? `<span class="bk-who">● ${esc(namesOf(editing.length ? editing : seen))} 님이 ${editing.length ? '고치는' : '보는'} 중</span>` : ''}`;
+}
+/** 고른 표지 그림이 있는 책은 책장 표지에 그 그림을 (받아 둔 그림 파일) */
+const shelfCover = new Map(); // `${id}:${c}` → url
+function loadShelfCovers() {
+  for (const p of state.projects) {
+    if (!p.cover) continue;
+    const key = `${p.id}:${p.cover}`;
+    const put = (url) => { const b = document.querySelector(`#projects li[data-id="${CSS.escape(p.id)}"] .cover`); if (b && url) { b.classList.add('has-art'); b.style.setProperty('--art', `url("${url}")`); } };
+    if (shelfCover.has(key)) { put(shelfCover.get(key)); continue; }
+    shelfCover.set(key, '');
+    sb.cover.file(p.id, p.cover).then((r) => { if (r && r.ok) { shelfCover.set(key, r.url); put(r.url); } else shelfCover.delete(key); }).catch(() => shelfCover.delete(key));
+  }
+}
+$('#libSearch').addEventListener('input', () => { picked.clear(); lastListKey = ''; refreshList({ cached: true }); });
+/** NAS 목록을 제대로 받았는데 그 안에 없는 「앱용 HTML 책」 책 */
+function goneFromNas(p) {
+  const d = mods.data;
+  if (!d || !d.configured || d.stale || d.error || p.stage !== 'finished' || !inHtmlRoot(p.fromPath)) return false;
+  const ref = p.fromPath.normalize('NFC');
+  return !(d.modules || []).some(m => (m.books || []).some(b => b.normalize('NFC') === ref));
 }
 // 모듈이 많으면 책장이 밀려나지 않도록 칸을 접어 둘 수 있다 (컴퓨터마다 기억)
 function setModsOpen(open) {
@@ -386,6 +474,7 @@ async function openFinished(id) {
       renderFvLessons(); renderFvEds(); renderFvFiles(); renderFvSide(); renderFvHistory();
       renderFvNas(await sb.manuscript.nasState(id).catch(() => null));
       await refreshFvPreview();
+      autoCover(id);
       return;
     }
     fv.note = [fv.note, PDF_OFF ? `책을 열지 못했어요: ${m.error}` : `원고를 열지 못해 NAS PDF 로 보여 드려요: ${m.error}`].filter(Boolean).join(' ');
@@ -402,7 +491,8 @@ async function closeFinished() {
   fv.seq++;
   dropFvConflict(); // 고르지 않은 채 닫으면 내 글을 알림으로 남긴다
   fv.known.clear(); fv.conflict = null; $('#fvPeople').hidden = true;
-  fv.undo = []; fv.redo = [];
+  fv.undo = []; fv.redo = []; cv.list = [];
+  if ($('#coverDlg').open) $('#coverDlg').close();
   fv.id = null; fv.project = null; fv.ms = null; fv.sel = null; fv.plain = ''; fv.plainTag = ''; fv.palette = null; fv.sample = null; fv.pdfPal = null;
   if ($('#designDlg').open && dz.finished) $('#designDlg').close();
   sb.projects.presence(null);
@@ -487,6 +577,7 @@ function renderFvEds() {
   $('#fvEds').classList.toggle('seg-rows', !!$('#fvEds').querySelector('.seg-row'));
   // PDF 내보내기는 남긴다 (사용자 2026-12-19): 확인용 PDF 와 인쇄소용(재단 여백 3mm) PDF
   $('#fvPdf').hidden = $('#fvPrint').hidden = !(fv.ms && fv.ed);
+  $('#fvCover').hidden = !isHtmlMs();
   if (fv.ms && fv.ed) { $('#fvPdf').textContent = '확인용 PDF 저장'; $('#fvPdf').title = `「${edName(fv.ed)}」 판을 눈으로 확인할 PDF 로 내려받기 폴더에 저장해요`; }
   renderFvDesign();
 }
@@ -875,7 +966,7 @@ function renderFvHistory() {
   const on = !!(fv.ms && fv.ms.kind === 'text');
   $('#fvUndo').disabled = !on || !fv.undo.length;
   $('#fvRedo').disabled = !on || !fv.redo.length;
-  const peek = (e) => (e ? `「${String(e.before === undefined ? '' : e.before).slice(0, 30)}」 → 「${String(e.after).slice(0, 30)}」` : '');
+  const peek = (e) => (e && e.cover ? '표지 그림' : e ? `「${String(e.before === undefined ? '' : e.before).slice(0, 30)}」 → 「${String(e.after).slice(0, 30)}」` : '');
   $('#fvUndo').title = fv.undo.length ? `되돌리기 (⌘/Ctrl+Z): ${peek(fv.undo[fv.undo.length - 1])}` : '되돌릴 고침이 없어요 (⌘/Ctrl+Z)';
   $('#fvRedo').title = fv.redo.length ? `다시 하기 (⇧⌘/Ctrl+Shift+Z): ${peek(fv.redo[fv.redo.length - 1])}` : '다시 할 것이 없어요 (⇧⌘/Ctrl+Shift+Z)';
 }
@@ -888,6 +979,15 @@ async function fvHistory(dir) {
     const e = (dir === 'undo' ? fv.undo : fv.redo).pop();
     renderFvHistory();
     if (!e) { toast(dir === 'undo' ? '되돌릴 고침이 없어요.' : '다시 할 것이 없어요.', 2500); return; }
+    if (e.cover) { // 표지 그림 바꾸기 한 걸음 (이 책의 걸음만)
+      if (e.id !== fv.id) return;
+      const r = await applyCover(e.id, dir === 'undo' ? e.before : e.after);
+      if (fv.id !== e.id) return;
+      (r.ok ? (dir === 'undo' ? fv.redo : fv.undo) : (dir === 'undo' ? fv.undo : fv.redo)).push(e);
+      renderFvHistory();
+      toast(r.ok ? `표지 그림을 ${dir === 'undo' ? '되돌렸어요' : '다시 바꿨어요'}.` : `표지 그림을 바꾸지 못했어요: ${r.error || ''}`, r.ok ? 3000 : 6000);
+      return;
+    }
     const key = `u:${e.ukey}`;
     const value = dir === 'undo' ? e.before : e.after;
     // 함께 바꾼 글(같은 글 여러 곳)이면 바꾼 글들을 다시 함께
@@ -898,6 +998,64 @@ async function fvHistory(dir) {
     else if (r && !r.ok && !r.conflict) toast(`${dir === 'undo' ? '되돌리지' : '다시 하지'} 못했어요: ${r.error || ''}`, 6000);
   } finally { fvHistBusy = false; }
 }
+// ── 표지 그림 (2026-12-19): 서버가 Gemini 로 책 내용·청소년 사역에 맞는 글자 없는 그림을 그린다. 첫 쪽 위쪽에 얹고, 제목 글은 HTML 그대로 ─────
+// 표지 그림이 아직 없는 HTML 책은 처음 열 때 한 장을 그려 자동으로 넣는다(뺀 책은 cover: null 이라 넣지 않는다). 바꾸기는 「표지 그림」 창, 되돌리기로 되돌린다
+const cv = { list: [], busy: false, auto: new Set() };
+const curCover = () => (fv.project && fv.project.cover && fv.project.cover.c) || null;
+async function applyCover(id, c) {
+  const r = await sb.cover.set(id, c).catch(e => ({ ok: false, error: errText(e) }));
+  if (r.ok && fv.id === id && fv.project) { fv.project.cover = c ? { c } : null; renderCoverList(); refreshFvPreview(); refreshList(); }
+  return r;
+}
+async function pickCover(c) {
+  const id = fv.id, before = curCover();
+  if (!id || before === (c || null)) return;
+  const r = await applyCover(id, c);
+  if (!r.ok) { toast(`표지 그림을 바꾸지 못했어요: ${r.error}`, 6000); return; }
+  if (fv.id !== id) return; // 그사이 다른 책을 열었으면 그 책의 되돌리기에 넣지 않는다
+  fv.undo.push({ cover: true, id, before, after: c || null }); fv.redo = []; renderFvHistory();
+}
+async function autoCover(id) {
+  if (!isHtmlMs() || !fv.project || fv.project.cover !== undefined || cv.auto.has(id)) return;
+  cv.auto.add(id);
+  const r = await sb.cover.make(id, '', 1).catch(e => ({ ok: false, error: errText(e) }));
+  if (!r.ok || !r.candidates.length || fv.id !== id || fv.project.cover !== undefined) return; // 키가 없거나 실패하면 조용히 (창에서 다시 그릴 수 있다)
+  cv.list = r.candidates.concat(cv.list);
+  await pickCover(r.candidates[0].c);
+  toast('책 내용에 맞는 표지 그림을 넣었어요. 위 「표지 그림」에서 바꾸거나, 되돌리기로 뺄 수 있어요.', 7000);
+}
+function renderCoverList() {
+  const now = curCover();
+  $('#cvList').innerHTML = cv.list.map((x) => `<li class="${x.c === now ? 'on' : ''}"><img src="${esc(x.url)}" alt="표지 그림 후보">
+    <button type="button" class="btn sm ${x.c === now ? '' : 'primary'}" data-c="${esc(x.c)}" ${x.c === now ? 'disabled' : ''}>${x.c === now ? '지금 표지' : '이 그림으로'}</button></li>`).join('');
+  $('#cvNone').disabled = !now;
+}
+$('#fvCover').addEventListener('click', async () => {
+  const now = curCover();
+  if (now && !cv.list.some(x => x.c === now)) {
+    const f = await sb.cover.file(fv.id, now).catch(() => null);
+    if (f && f.ok) cv.list.unshift({ c: now, url: f.url });
+  }
+  $('#cvStatus').textContent = '';
+  renderCoverList();
+  $('#coverDlg').showModal();
+});
+$('#cvMake').addEventListener('click', async () => {
+  if (cv.busy || !fv.id) return;
+  const id = fv.id, n = Number($('#cvCount').value) || 1;
+  cv.busy = true; $('#cvMake').disabled = true;
+  $('#cvStatus').textContent = `그림 ${n}장을 그리는 중이에요… (30초~1분쯤 걸려요)`;
+  const r = await sb.cover.make(id, $('#cvWish').value.trim(), n).catch(e => ({ ok: false, error: errText(e) }));
+  cv.busy = false; $('#cvMake').disabled = false;
+  if (fv.id !== id) return;
+  if (!r.ok) { $('#cvStatus').textContent = r.error; return; }
+  cv.list = r.candidates.concat(cv.list).slice(0, 12);
+  $('#cvStatus').textContent = `${r.candidates.length}장을 그렸어요. 마음에 드는 그림의 「이 그림으로」를 누르세요.`;
+  renderCoverList();
+});
+$('#cvList').addEventListener('click', (e) => { const b = e.target.closest('button[data-c]'); if (b) pickCover(b.dataset.c); });
+$('#cvNone').addEventListener('click', () => pickCover(null));
+$('#cvClose').addEventListener('click', () => $('#coverDlg').close());
 $('#fvUndo').addEventListener('click', () => fvHistory('undo'));
 $('#fvRedo').addEventListener('click', () => fvHistory('redo'));
 // 편집 메뉴·단축키(⌘/Ctrl+Z, ⇧⌘/Ctrl+Shift+Z, Ctrl+Y): 완성본 HTML 책이 열려 있으면 책의 글을, 아니면 글 칸 안에서 되돌린다
@@ -1222,7 +1380,7 @@ function renderPicks() {
 }
 $('#pickAll').addEventListener('change', (e) => {
   picked.clear();
-  if (e.target.checked) for (const p of state.projects) picked.add(p.id);
+  if (e.target.checked) document.querySelectorAll('#projects li[data-id]').forEach(li => picked.add(li.dataset.id)); // 찾기로 보이는 책만
   document.querySelectorAll('#projects .pick').forEach(c => { c.checked = e.target.checked; c.closest('li').querySelector('.cover').classList.toggle('picked', e.target.checked); });
   renderPicks();
 });

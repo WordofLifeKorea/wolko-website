@@ -19,7 +19,7 @@
   <header class="top">
     <div class="brand-nav">
       <strong class="brand">WOLKO Publisher</strong>
-      <nav class="nav"><span class="on">책장</span><button id="glossaryBtn" class="navlink adv">용어집</button></nav>
+      <nav class="nav"><span class="on">책장</span><button id="glossaryBtn" class="navlink">용어집</button></nav>
     </div>
     <div class="top-right">
       <button id="accountBtn" class="btn ghost">로그인</button>
@@ -29,8 +29,9 @@
     </div>
   </header>
   <div class="lib-head">
-    <div><h1>책장</h1><p id="libSummary" class="muted"></p></div>
+    <div><h1>책장</h1><p id="libSummary" class="muted"></p><p class="muted small simple-only lib-note">NAS 「앱용 HTML 책」 폴더에 올라온 책은 1분 안에 저절로 꽂혀요. 표지를 누르면 열어서 글을 고칠 수 있어요.</p></div>
     <div class="lib-actions">
+      <input id="libSearch" class="lib-search" type="search" placeholder="책 이름으로 찾기" aria-label="책 이름으로 찾기" autocomplete="off">
       <label class="pick-all"><input type="checkbox" id="pickAll" aria-label="모두 선택"> 모두 선택</label>
       <span id="pickCount" class="muted"></span>
       <span id="bulkBar" class="bulk" hidden>
@@ -49,11 +50,6 @@
     <ul id="modules" class="mod-list"></ul>
   </section>
   <ul id="projects" class="shelf"></ul>
-  <footer class="lib-steps simple-only">
-    <div><b>01 불러오기</b><span>리소스 개발에서 NAS에 올린 책을 「NAS의 HTML 책」에서 골라 책장에 꽂아요</span></div>
-    <div><b>02 다듬기</b><span>12주·4주 교사용·초등용·중고등용 판을 골라 어색한 말·낱말·제목을 고쳐요</span></div>
-    <div><b>03 저장</b><span>고친 글은 NAS 책 폴더의 「앱 수정본」에 저장돼요 (원본은 그대로). 눈으로 볼 확인용 PDF 도 저장할 수 있어요</span></div>
-  </footer>
   <footer class="lib-steps adv">
     <div><b>01 올리기</b><span>Word 문서를 끌어다 놓으면 바로 번역을 시작해요</span></div>
     <div><b>02 번역</b><span>표지 아래 막대가 번역 진행이에요</span></div>
@@ -188,6 +184,7 @@
       <span id="fvDsNow" class="fv-ds-now muted" hidden></span>
       <button type="button" id="fvDsMake" class="btn" hidden>디자인 만들기</button>
       <span class="fv-undo" role="group" aria-label="되돌리기"><button type="button" id="fvUndo" class="btn ghost" disabled title="방금 고친 글을 되돌려요 (⌘/Ctrl+Z)">↶ 되돌리기</button><button type="button" id="fvRedo" class="btn ghost" disabled title="되돌린 것을 다시 해요 (⇧⌘/Ctrl+Shift+Z)">↷ 다시 하기</button></span>
+      <button type="button" id="fvCover" class="btn" hidden title="책 내용에 맞는 표지 그림을 그려 첫 쪽에 넣어요">표지 그림</button>
       <button id="fvPdf" class="btn" hidden>확인용 PDF 저장</button>
       <button id="fvPrint" class="btn primary" hidden title="재단 여백(3mm)을 넣은 인쇄소용 PDF 를 내려받기 폴더에 저장해요">인쇄소용 PDF 저장</button>
     </div>
@@ -256,6 +253,17 @@
   </form>
 </dialog>
 
+<dialog id="coverDlg" class="dlg wide-dlg" aria-labelledby="cvTitle">
+  <form method="dialog">
+    <h2 id="cvTitle">표지 그림</h2>
+    <p class="muted">책 제목과 과 제목을 읽고 청소년 사역에 어울리는 그림을 그려요. 그림에는 글자를 넣지 않고, 책 제목은 지금 글 그대로 그림 아래에 놓여요.</p>
+    <label>바라는 느낌 (비워 두면 책 내용만 보고 그려요)<textarea id="cvWish" rows="2" placeholder="예: 새벽 햇살 아래 함께 걷는 친구들, 따뜻하고 밝게"></textarea></label>
+    <div class="cv-row"><label>몇 장 <select id="cvCount"><option>1</option><option selected>2</option><option>3</option></select></label><button type="button" id="cvMake" class="btn primary">그림 그리기</button></div>
+    <p id="cvStatus" class="muted" aria-live="polite"></p>
+    <ul id="cvList" class="cv-list"></ul>
+    <div class="dlg-actions"><button type="button" id="cvNone" class="btn ghost">표지 그림 빼기</button><button type="button" id="cvClose" class="btn">닫기</button></div>
+  </form>
+</dialog>
 <dialog id="uploadDlg" class="dlg" aria-labelledby="upTitle">
   <form method="dialog" id="uploadForm">
     <h2 id="upTitle">HTML 책 올리기</h2>

@@ -194,6 +194,14 @@ test('표가 아직 없으면 처음 쓸 때 만든다', async () => {
   assert.equal((await call(createPost, env, A, { method: 'POST', body: { project: book() } })).status, 201);
 });
 
+test('summarize: HTML 책 카드 (표지 그림·판·과 수)', () => {
+  const s = summarize({ title: 'x', stage: 'finished', cover: { c: 'abc123def' }, finished: { html: true, editions: ['교사용', '학생용'], lessons: 12 } });
+  assert.equal(s.cover, 'abc123def');
+  assert.deepEqual(s.editions, ['교사용', '학생용']);
+  assert.equal(s.lessons, 12);
+  assert.equal(summarize({ title: 'x', cover: { c: '../bad' } }).cover, undefined);
+});
+
 test('summarize / cleanBody', () => {
   assert.deepEqual(summarize(book()), { title: 'Dare to Share', sourceName: 'dts.docx', stage: 'organized', theme: 'dawn', series: '', bookTitle: '', total: 2, translated: 1, approved: 1 });
   assert.deepEqual(Object.keys(cleanBody({ id: 'a', _meta: 1, conflicts: [], undoRefused: true, sections: [] })), ['id', 'sections']);

@@ -499,7 +499,9 @@ ipcMain.handle('modules:makeBook', async (_e, { path: p, module, moduleIsFile, f
 
 // ── HTML 책 (WOLKO 책 HTML 규약 v1): NAS 책 폴더의 html/book.json · 판 HTML 들을 그대로 꽂는다 ─────────────
 // 판은 book.json 의 editions, 글은 [data-id] 단위로 앱에서 고친다 (같은 id 는 모든 판에). PDF 가 함께 있으면 처음 PDF 로 보여 준다
-ipcMain.handle('modules:makeHtmlBook', async (_e, { folder, module }) => {
+// NAS 책 하나에는 책장 책 하나: id 를 책 자리에서 정해, 여러 컴퓨터가 함께 자동으로 꽂아도 한 권만 생긴다
+const htmlBookId = (ref) => `nas-${crypto.createHash('sha1').update(String(ref).normalize('NFC')).digest('hex').slice(0, 24)}`;
+ipcMain.handle('modules:makeHtmlBook', async (_e, { folder, module, auto }) => {
   needLogin();
   try {
     const ref = String(folder || '');
@@ -510,14 +512,71 @@ ipcMain.handle('modules:makeHtmlBook', async (_e, { folder, module }) => {
     const title = info.book.title || found.title || ref.split('/').pop();
     const now = new Date().toISOString();
     const project = {
-      id: shelf.newId(), title, titleKo: title, sourceName: ref.split('/').pop(), createdAt: now, stage: 'finished', sourceLang: 'ko',
+      id: htmlBookId(ref), title, titleKo: title, sourceName: ref.split('/').pop(), createdAt: now, stage: 'finished', sourceLang: 'ko',
       images: 0, sections: [], notes: [], files: [],
       booklet: { theme: await pickTheme(), title, subtitle: info.book.subtitle || '', series: info.book.series || '', originalCredit: '', team: '월코 미디어·소스 팀' },
       from: { module: String(module || ''), path: ref },
-      finished: { ref, single: false, html: true, items: found.items, checkedAt: now },
-      log: [{ at: now, text: `HTML 책으로 꽂음 (NAS ${ref}/html) · ${info.outputs.map(o => o.label).join('·')}` }],
+      finished: { ref, single: false, html: true, items: found.items, checkedAt: now, editions: info.outputs.map(o => o.label), lessons: H.lessonsOf(info.outputs[0].html).length },
+      log: [{ at: now, text: `${auto ? 'NAS 에 올라와 자동으로 꽂음' : 'HTML 책으로 꽂음'} (NAS ${ref}/html) · ${info.outputs.map(o => o.label).join('·')}` }],
     };
-    return { ok: true, finished: true, project: await shelf.create(project) };
+    try { return { ok: true, finished: true, project: await shelf.create(project, { auto: !!auto }) }; } catch (e) {
+      // 전에 책장에서 뺀 책: 자동으로는 다시 꽂지 않고, 손으로 꽂을 때만 새 자리로 꽂는다
+      if (!(e.status === 409 && e.body && e.body.deleted)) throw e;
+      if (auto) return { ok: false, removed: true };
+      project.id = shelf.newId();
+      return { ok: true, finished: true, project: await shelf.create(project) };
+    }
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+
+// ── 표지 그림 (2026-12-19): 서버가 Gemini 로 글자 없는 그림을 그리고(키는 서버에만), 앱은 받아 두었다가 첫 쪽 위에 얹는다 ─────────────
+const coverDir = () => path.join(app.getPath('userData'), 'covers');
+async function coverFile(id, c) {
+  if (!/^[a-z0-9-]{1,64}$/.test(String(id)) || !/^[a-z0-9]{6,24}$/.test(String(c))) throw new Error('표지 그림 이름이 올바르지 않아요.');
+  const f = path.join(coverDir(), `${id}-${c}.img`);
+  if (!fs.existsSync(f)) {
+    const bytes = await api.bookCover(id, c);
+    fs.mkdirSync(coverDir(), { recursive: true });
+    fs.writeFileSync(f, bytes);
+  }
+  return f;
+}
+ipcMain.handle('cover:file', async (_e, { id, c }) => {
+  needLogin();
+  try { return { ok: true, url: pathToFileURL(await coverFile(id, c)).href }; } catch (e) { return { ok: false, error: e.message }; }
+});
+// 그림 후보 그리기: 책 제목·부제·과 제목·책 색과 바라는 느낌(wish)을 서버로. count 1~3장
+ipcMain.handle('cover:make', async (_e, { id, wish, count }) => {
+  needLogin();
+  try {
+    const project = await shelf.load(id);
+    const folder = sourceFolder(project, []) || sourceFolder(project, (await moduleList()).modules);
+    const info = folder ? await sourceInfo(folder) : null;
+    const first = info && info.html && info.outputs[0] ? info.outputs[0].html : '';
+    const bk = project.booklet || {};
+    const body = {
+      title: bk.title || project.titleKo || project.title, subtitle: bk.subtitle || '',
+      lessons: first ? H.lessonsOf(first).map(l => l.title).filter(Boolean) : [],
+      colors: first ? { main: H.cssVar(first, '--main'), accent: H.cssVar(first, '--accent'), paper: H.cssVar(first, '--paper') } : {},
+      wish: String(wish || '').slice(0, 400), count: Math.min(3, Math.max(1, Number(count) || 1)),
+    };
+    const r = await api.makeBookCover(id, body);
+    const candidates = [];
+    for (const x of r.candidates || []) candidates.push({ c: x.c, url: pathToFileURL(await coverFile(id, x.c)).href });
+    return { ok: true, candidates };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+// 표지 그림 고르기(c) 또는 빼기(null). 팀 모두에게 — 책에 적어 둔다
+ipcMain.handle('cover:set', async (_e, { id, c }) => {
+  needLogin();
+  try {
+    const next = c ? String(c) : null;
+    if (next) { await coverFile(id, next); await api.keepBookCover(id, next); }
+    await shelf.update(id, (p) => {
+      if (((p.cover && p.cover.c) || null) === next) return false;
+      p.cover = next ? { c: next, at: new Date().toISOString() } : null;
+    });
+    return { ok: true };
   } catch (e) { return { ok: false, error: e.message }; }
 });
 
@@ -1245,6 +1304,8 @@ async function layoutEdition(project, edition, bleed = 0, { recolor = true } = {
     const o = info.outputs.find(x => x.name === edition);
     if (!o) throw new Error('없는 판이에요.');
     let h = H.applyIds(o.html, htmlIds(project), o.name, info.units);
+    // 고른 표지 그림 (첫 쪽 위). 그림을 받지 못하면(끊김 따위) 그림 없이 짠다
+    if (project.cover && project.cover.c) { try { h = H.withCover(h, pathToFileURL(await coverFile(project.id, project.cover.c)).href); } catch (e) { console.warn('cover', e.message); } }
     if (bleed) h = H.withVars(h, { '--bleed': `${bleed}mm` }); // 인쇄소용: 규약의 --bleed 로 판 크기를 늘린다
     // 그림·글꼴은 html/ 폴더를 기준으로 (images/ fonts/)
     const base = `<base href="${pathToFileURL(info.srcDir).href.replace(/\/?$/, '/')}">`;

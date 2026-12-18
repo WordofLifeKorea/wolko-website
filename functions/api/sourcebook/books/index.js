@@ -25,7 +25,7 @@ export async function onRequestPost({ env, request }) {
   const bad = checkProject(project?.id, project);
   if (bad) return json({ error: bad }, 400);
   if (bodyText(project).tooBig) return json({ error: '책이 너무 커서 서버에 올리지 못했어요. 문서를 나눠서 올려 주세요.' }, 413);
-  const r = await createBook(env, s, project);
+  const r = await createBook(env, s, project, Date.now(), { auto: input.auto === true });
   if (r.exists) return json({ error: '같은 책이 이미 책장에 있어요.', exists: true, rev: r.rev, deleted: r.deleted }, 409);
   return json(r, 201);
 }

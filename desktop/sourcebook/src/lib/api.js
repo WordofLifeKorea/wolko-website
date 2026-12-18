@@ -141,7 +141,7 @@ function createApi({ getServer, getToken, fetchImpl = fetch, fileWaitMs = 2 * 60
     // ── 공유 책장 ──
     listBooks: () => call('/api/sourcebook/books', { timeout: 30000 }),
     getBook: (id, ifRev) => call(`/api/sourcebook/books/${encodeURIComponent(id)}${ifRev ? `?ifRev=${Number(ifRev)}` : ''}`, { timeout: 60000 }),
-    createBook: (project) => call('/api/sourcebook/books', { method: 'POST', body: { project }, timeout: 60000 }),
+    createBook: (project, { auto = false } = {}) => call('/api/sourcebook/books', { method: 'POST', body: auto ? { project, auto: true } : { project }, timeout: 60000 }),
     putBook: (id, rev, project) => call(`/api/sourcebook/books/${encodeURIComponent(id)}`, { method: 'PUT', body: { rev, project }, timeout: 60000 }),
     deleteBook: (id) => call(`/api/sourcebook/books/${encodeURIComponent(id)}`, { method: 'DELETE', timeout: 30000 }),
     runLock: (id, body) => call(`/api/sourcebook/books/${encodeURIComponent(id)}/run`, { method: 'POST', body, timeout: 30000 }),
@@ -171,6 +171,10 @@ function createApi({ getServer, getToken, fetchImpl = fetch, fileWaitMs = 2 * 60
     deleteDesign: (id) => call(`/api/sourcebook/designs/${encodeURIComponent(id)}`, { method: 'DELETE', timeout: 30000 }),
     // 표지 그림 (Gemini 가 그린다, 1분 안팎). make 면 없을 때 그리고, again 이면 다시 그린다. 그림 바이트(Buffer)
     designArt: (id, { make = false, again = false } = {}) => call(`/api/sourcebook/designs/${encodeURIComponent(id)}/art${again ? '?again=1' : ''}`, { method: make || again ? 'POST' : 'GET', binary: true, timeout: make || again ? 4 * 60 * 1000 : 60000 }),
+    // HTML 책 표지 그림 (서버가 Gemini 로 그린다. 한 장에 30초 안팎)
+    makeBookCover: (id, body) => call(`/api/sourcebook/books/${encodeURIComponent(id)}/cover`, { method: 'POST', body, timeout: 4 * 60 * 1000 }),
+    keepBookCover: (id, c) => call(`/api/sourcebook/books/${encodeURIComponent(id)}/cover`, { method: 'POST', body: { keep: c }, timeout: 60000 }),
+    bookCover: (id, c) => call(`/api/sourcebook/books/${encodeURIComponent(id)}/cover?c=${encodeURIComponent(c)}`, { binary: true, timeout: 120000 }),
     // 프로그램 업데이트 — NAS 폴더가 안 보이는 곳에서 홈페이지 서버를 거쳐 NAS 의 설치 파일을 받는다
     updateLatest: (platform) => call(`/api/sourcebook/update/latest?platform=${encodeURIComponent(platform)}`, { timeout: 60000 }),
     updateFile: (version, name) => call(`/api/sourcebook/update/file?version=${encodeURIComponent(version)}&name=${encodeURIComponent(name)}`, { stream: true, timeout: fileWaitMs }), // 첫 응답까지만 기다린다
