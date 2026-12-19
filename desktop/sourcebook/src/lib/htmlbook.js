@@ -207,17 +207,23 @@ function cssVar(html, name) {
 }
 /**
  * 표지 그림을 첫 쪽(속표지) 위쪽에 얹는다 (2026-12-19). 그림 아래로 속표지 글을 내리고, 쪽 머리글은 감춘다. 글은 HTML 그대로.
+ * full: 책 폴더의 완성 표지(제목·로고가 그림 안에 있음)는 첫 쪽 전체에 그대로 보인다. 잘리거나 제목이 두 번 나오지 않게.
  * url 은 file:/data: 주소만. 첫 section.page 가 없으면 그대로
  */
-function withCover(html, url) {
+function withCover(html, url, { full = false } = {}) {
   const s = String(html);
   if (!/^(file:|data:image\/)/.test(String(url || ''))) return s;
   const m = s.match(/<section\b[^>]*class\s*=\s*(["'])([^"']*\bpage\b[^"']*)\1[^>]*>/i);
   if (!m) return s;
   const safe = String(url).replace(/"/g, '%22').replace(/[<>]/g, '');
-  const tag = m[0].replace(m[2], `${m[2]} wolko-has-cover`);
+  const tag = m[0].replace(m[2], `${m[2]} ${full ? 'wolko-full-cover' : 'wolko-has-cover'}`);
   const fig = `<figure class="wolko-cover-art" data-slot="cover-art"><img src="${safe}" alt=""></figure>`;
-  const css = `<style data-wolko-cover>
+  const css = full ? `<style data-wolko-cover>
+section.page.wolko-full-cover{position:relative;overflow:hidden}
+section.page.wolko-full-cover>*:not(.wolko-cover-art){visibility:hidden}
+section.page.wolko-full-cover>.wolko-cover-art{position:absolute;inset:0;margin:0;z-index:5}
+section.page.wolko-full-cover>.wolko-cover-art img{display:block;width:100%;height:100%;object-fit:cover}
+</style>` : `<style data-wolko-cover>
 section.page.wolko-has-cover{padding-top:calc(var(--page-h,257mm) * 0.47) !important}
 section.page.wolko-has-cover>.run{display:none}
 section.page.wolko-has-cover .tp{padding-top:0}
