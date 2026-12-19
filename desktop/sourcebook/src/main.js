@@ -516,7 +516,7 @@ ipcMain.handle('modules:makeHtmlBook', async (_e, { folder, module, auto }) => {
       images: 0, sections: [], notes: [], files: [],
       booklet: { theme: await pickTheme(), title, subtitle: info.book.subtitle || '', series: info.book.series || '', originalCredit: '', team: '월코 미디어·소스 팀' },
       from: { module: String(module || ''), path: ref },
-      finished: { ref, single: false, html: true, items: found.items, checkedAt: now, editions: info.outputs.map(o => o.label), lessons: H.lessonsOf(info.outputs[0].html).length },
+      finished: { ref, single: false, html: true, items: found.items, checkedAt: now, editions: info.outputs.map(o => o.label), lessons: H.lessonsOf(info.outputs[0].html).length, colors: { main: H.cssVar(info.outputs[0].html, '--main'), accent: H.cssVar(info.outputs[0].html, '--accent'), paper: H.cssVar(info.outputs[0].html, '--paper') } },
       log: [{ at: now, text: `${auto ? 'NAS 에 올라와 자동으로 꽂음' : 'HTML 책으로 꽂음'} (NAS ${ref}/html) · ${info.outputs.map(o => o.label).join('·')}` }],
     };
     try { return { ok: true, finished: true, project: await shelf.create(project, { auto: !!auto }) }; } catch (e) {
@@ -541,6 +541,31 @@ async function coverFile(id, c) {
   }
   return f;
 }
+// 책장 카드: NAS 책 폴더의 표지 그림 (book.json cover 또는 html/images/cover.*). 크기·고친 시각이 같으면 받아 둔 것을
+const nasCoverMemo = new Map(); // ref → { url|null, at }
+ipcMain.handle('cover:nas', async (_e, { ref }) => {
+  needLogin();
+  const key = String(ref || '');
+  const m = nasCoverMemo.get(key);
+  if (m && (m.url || Date.now() - m.at < 10 * 60 * 1000)) return { ok: true, url: m.url };
+  try {
+    const files = (await api.listSource(key, 'html')).files || [];
+    const by = new Map(files.map(f => [f.path, f]));
+    let book = null;
+    if (by.has('book.json')) { try { book = H.parseBook((await api.downloadSourceFile(key, 'book.json', 'html')).toString('utf8')); } catch { /* 표지 없이 */ } }
+    const rel = H.bookCoverPath(book, (p) => by.has(p));
+    let url = null;
+    if (rel) {
+      const f = by.get(rel);
+      const dir = path.join(app.getPath('userData'), 'nascovers');
+      const file = path.join(dir, `${crypto.createHash('sha1').update(`${key}|${rel}|${f.size}|${f.mtime}`).digest('hex').slice(0, 24)}${path.extname(rel).toLowerCase()}`);
+      if (!fs.existsSync(file)) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, await api.downloadSourceFile(key, rel, 'html')); }
+      url = pathToFileURL(file).href;
+    }
+    nasCoverMemo.set(key, { url, at: Date.now() });
+    return { ok: true, url };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
 ipcMain.handle('cover:file', async (_e, { id, c }) => {
   needLogin();
   try { return { ok: true, url: pathToFileURL(await coverFile(id, c)).href }; } catch (e) { return { ok: false, error: e.message }; }
@@ -974,7 +999,8 @@ function openHtml(srcDir) {
     if (raw != null) outputs.push({ name: e.id, label: e.label, file: e.file, html: H.inlineCss(H.stripScripts(raw), read) });
   }
   if (!outputs.length) throw new Error('book.json 에 적힌 판 HTML 파일이 html 폴더에 없어요.');
-  return { kind: 'text', html: true, book, srcDir, units: H.unitsOf(outputs), outputs };
+  const coverRel = H.bookCoverPath(book, (rel) => { try { return fs.statSync(path.join(srcDir, ...rel.split('/'))).isFile(); } catch { return false; } });
+  return { kind: 'text', html: true, book, srcDir, units: H.unitsOf(outputs), outputs, coverRel };
 }
 /**
  * 책 폴더의 「결정 필요.md」 (리소스 개발 쪽이 정하지 못한 것들을 적어 둔 글). 책 폴더 바로 아래(모듈 목록의 문서) 또는 html/ 안.
@@ -1074,7 +1100,7 @@ ipcMain.handle('manuscript:open', async (_e, { id }) => {
       const first = info.outputs.find(o => o.name === eds[0].ed);
       return {
         ok: true, kind: 'text', project, folder, stale: info.stale, edited: msEdited(project), missed: textMissed(project, info),
-        editions: eds.map(e => ({ ed: e.ed, label: e.label })), lessons: info.html ? H.lessonsOf(first ? first.html : '') : M.heroes(first ? first.html : ''), html: !!info.html,
+        editions: eds.map(e => ({ ed: e.ed, label: e.label })), lessons: info.html ? H.lessonsOf(first ? first.html : '') : M.heroes(first ? first.html : ''), html: !!info.html, bookCover: !!info.coverRel,
         // HTML 책의 「결정 필요」(data-review) 수: 판마다
         reviews: info.html ? Object.fromEntries(info.outputs.map(o => [o.name, H.reviewsOf(o.html).length])) : null,
         reviewNote: info.html ? await reviewNote(folder, info) : '',
@@ -1304,8 +1330,10 @@ async function layoutEdition(project, edition, bleed = 0, { recolor = true } = {
     const o = info.outputs.find(x => x.name === edition);
     if (!o) throw new Error('없는 판이에요.');
     let h = H.applyIds(o.html, htmlIds(project), o.name, info.units);
-    // 고른 표지 그림 (첫 쪽 위). 그림을 받지 못하면(끊김 따위) 그림 없이 짠다
-    if (project.cover && project.cover.c) { try { h = H.withCover(h, pathToFileURL(await coverFile(project.id, project.cover.c)).href); } catch (e) { console.warn('cover', e.message); } }
+    // 책 폴더의 표지 그림이 있으면 그것을 (HTML 이 이미 쓰고 있으면 그대로). 없을 때만 앱에서 고른 표지 그림 (첫 쪽 위).
+    // 그림을 받지 못하면(끊김 따위) 그림 없이 짠다
+    if (info.coverRel) { if (!h.includes(info.coverRel)) h = H.withCover(h, pathToFileURL(path.join(info.srcDir, ...info.coverRel.split('/'))).href); }
+    else if (project.cover && project.cover.c) { try { h = H.withCover(h, pathToFileURL(await coverFile(project.id, project.cover.c)).href); } catch (e) { console.warn('cover', e.message); } }
     if (bleed) h = H.withVars(h, { '--bleed': `${bleed}mm` }); // 인쇄소용: 규약의 --bleed 로 판 크기를 늘린다
     // 그림·글꼴은 html/ 폴더를 기준으로 (images/ fonts/)
     const base = `<base href="${pathToFileURL(info.srcDir).href.replace(/\/?$/, '/')}">`;

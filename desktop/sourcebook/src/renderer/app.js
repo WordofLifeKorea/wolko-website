@@ -127,6 +127,9 @@ async function refreshList({ cached = false } = {}) {
     const title = p.bookTitle || p.title;
     const seen = others(p.viewers);
     const by = p.createdBy && p.createdBy.name ? ` · ${p.createdBy.name} 올림` : '';
+    if (simpleMode() && p.stage === 'finished') return `<li class="book" data-id="${esc(p.id)}">${bookCover(p, title)}
+      <span class="bk-name">${esc(title)}</span>${shelfMeta(p, seen)}
+    </li>`;
     return `<li class="book ${locked ? 'locked' : ''} ${busy ? 'busy' : ''}" data-id="${esc(p.id)}">
       <button type="button" class="cover ${look ? look.cls : `theme-${theme}`} ${picked.has(p.id) ? 'picked' : ''}" ${look ? `style="${esc(look.style)}"` : ''} aria-label="${esc(title)} ${locked ? esc(stage) : '열기'}">
         ${look ? W.coverArt(12, p.stage === 'finished' ? '' : artThumb(design)) : ''}<span class="cv-series">${esc(p.series || (simpleMode() ? 'WOLKO' : 'WOLKO SOURCEBOOK'))}</span>
@@ -220,10 +223,41 @@ function shelfMeta(p, seen) {
       ${when ? `<span class="bk-meta">최근 고침 ${esc(when)}${who ? ` · ${esc(who)}` : ''}</span>` : ''}
       ${seen.length ? `<span class="bk-who">● ${esc(namesOf(editing.length ? editing : seen))} 님이 ${editing.length ? '고치는' : '보는'} 중</span>` : ''}`;
 }
+/**
+ * 책장 표지 카드 = 그 책의 첫 쪽(속표지)을 작게 (크림 종이, 책의 주색 제목, 강조 막대, 판 이름, 월코).
+ * 색은 책의 style.css 에서 꽂을 때 읽어 둔 것(colors). 표지 그림을 골랐으면 위쪽에 그림
+ */
+const okColor = (v, d) => (/^#[0-9a-fA-F]{3,8}$/.test(String(v || '')) ? v : d);
+const shortEd = (label) => String(label).replace(/^\d+주\s*/, '');
+function bookCover(p, title) {
+  const c = p.colors || {};
+  const style = `--bk-main:${okColor(c.main, '#0F4C5C')};--bk-accent:${okColor(c.accent, '#2E8B57')};--bk-paper:${okColor(c.paper, '#F8F4EC')}`;
+  const eds = [...new Set((p.editions || []).map(shortEd))];
+  const course = [...new Set((p.editions || []).map(e => (String(e).match(/^(\d+주)/) || [])[1]).filter(Boolean))].join('·');
+  return `<button type="button" class="cover bookish" style="${esc(style)}" aria-label="${esc(title)} 열기">
+        <span class="bk-art" aria-hidden="true"></span>
+        <span class="bk-bar"></span>
+        ${course || p.lessons ? `<span class="bk-course">${esc(course ? `${course} 과정` : `${p.lessons}과`)}</span>` : ''}
+        <span class="bk-title">${esc(title)}</span>
+        ${eds.length ? `<span class="bk-eds">${esc(eds.slice(0, 3).join(' · '))}${eds.length > 3 ? ' …' : ''}</span>` : ''}
+        <span class="bk-brand">월코${goneFromNas(p) ? ' · NAS에 없음' : ''}</span>
+      </button>`;
+}
 /** 고른 표지 그림이 있는 책은 책장 표지에 그 그림을 (받아 둔 그림 파일) */
 const shelfCover = new Map(); // `${id}:${c}` → url
+const nasCover = new Map(); // fromPath → url ('' 받는 중·없음)
 function loadShelfCovers() {
   for (const p of state.projects) {
+    // 책 폴더의 표지 그림이 먼저 (카드 전체를 그 그림으로)
+    if (p.stage === 'finished' && inHtmlRoot(p.fromPath)) {
+      const ref = p.fromPath;
+      const full = (url) => { const b = document.querySelector(`#projects li[data-id="${CSS.escape(p.id)}"] .cover`); if (b && url) { b.classList.add('full-art'); b.style.setProperty('--art', `url("${url}")`); } };
+      if (nasCover.has(ref)) { if (nasCover.get(ref)) { full(nasCover.get(ref)); continue; } }
+      else {
+        nasCover.set(ref, '');
+        sb.cover.nas(ref).then((r) => { if (r && r.ok && r.url) { nasCover.set(ref, r.url); full(r.url); } else if (!r || !r.ok) nasCover.delete(ref); }).catch(() => nasCover.delete(ref));
+      }
+    }
     if (!p.cover) continue;
     const key = `${p.id}:${p.cover}`;
     const put = (url) => { const b = document.querySelector(`#projects li[data-id="${CSS.escape(p.id)}"] .cover`); if (b && url) { b.classList.add('has-art'); b.style.setProperty('--art', `url("${url}")`); } };
@@ -466,7 +500,7 @@ async function openFinished(id) {
     if (seq !== fv.seq) return;
     if (m.ok) {
       fv.ms = m.kind === 'text'
-        ? { kind: 'text', html: !!m.html, reviews: m.reviews || null, reviewNote: m.reviewNote || '', lessons: m.lessons || [], editions: m.editions.map(e => e.ed), names: Object.fromEntries(m.editions.map(e => [e.ed, e.label])), folder: m.folder, edited: m.edited, stale: m.stale, missed: m.missed || 0 }
+        ? { kind: 'text', html: !!m.html, bookCover: !!m.bookCover, reviews: m.reviews || null, reviewNote: m.reviewNote || '', lessons: m.lessons || [], editions: m.editions.map(e => e.ed), names: Object.fromEntries(m.editions.map(e => [e.ed, e.label])), folder: m.folder, edited: m.edited, stale: m.stale, missed: m.missed || 0 }
         : { kind: 'lessons', lessons: m.lessons, editions: ED_ORDER.filter(e => (m.editions || []).includes(e)), folder: m.folder, edited: m.edited, stale: m.stale };
       if (m.project) fv.project = m.project;
       fv.ed = fv.ms.editions[0] || null;
@@ -577,7 +611,7 @@ function renderFvEds() {
   $('#fvEds').classList.toggle('seg-rows', !!$('#fvEds').querySelector('.seg-row'));
   // PDF 내보내기는 남긴다 (사용자 2026-12-19): 확인용 PDF 와 인쇄소용(재단 여백 3mm) PDF
   $('#fvPdf').hidden = $('#fvPrint').hidden = !(fv.ms && fv.ed);
-  $('#fvCover').hidden = !isHtmlMs();
+  $('#fvCover').hidden = !isHtmlMs() || !!fv.ms.bookCover; // 책 폴더에 표지 그림이 있으면 그것을 그대로
   if (fv.ms && fv.ed) { $('#fvPdf').textContent = '확인용 PDF 저장'; $('#fvPdf').title = `「${edName(fv.ed)}」 판을 눈으로 확인할 PDF 로 내려받기 폴더에 저장해요`; }
   renderFvDesign();
 }
@@ -1016,7 +1050,7 @@ async function pickCover(c) {
   fv.undo.push({ cover: true, id, before, after: c || null }); fv.redo = []; renderFvHistory();
 }
 async function autoCover(id) {
-  if (!isHtmlMs() || !fv.project || fv.project.cover !== undefined || cv.auto.has(id)) return;
+  if (!isHtmlMs() || fv.ms.bookCover || !fv.project || fv.project.cover !== undefined || cv.auto.has(id)) return;
   cv.auto.add(id);
   const r = await sb.cover.make(id, '', 1).catch(e => ({ ok: false, error: errText(e) }));
   if (!r.ok || !r.candidates.length || fv.id !== id || fv.project.cover !== undefined) return; // 키가 없거나 실패하면 조용히 (창에서 다시 그릴 수 있다)
