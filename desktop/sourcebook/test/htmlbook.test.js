@@ -112,6 +112,10 @@ test('표지 그림: 첫 쪽 위에 얹고 색 변수를 읽는다', () => {
   assert.equal(H.withCover(html, 'javascript:alert(1)'), html);
   assert.equal(H.cssVar(html, '--main'), '#0F4C5C');
   assert.equal(H.cssVar(html, '--paper'), '');
+  const whole = H.withCover(html, 'file:///c/x.img', { full: true }); // 책 폴더의 완성 표지는 첫 쪽 전체
+  assert.match(whole, /<section class="page right wolko-full-cover"><figure class="wolko-cover-art"/);
+  assert.match(whole, /wolko-full-cover>\.wolko-cover-art\{position:absolute;inset:0/);
+  assert.doesNotMatch(whole, /0\.44/);
 });
 
 test('책 폴더의 표지 그림: book.json cover 먼저, 없으면 images/cover.*', () => {

@@ -1332,7 +1332,7 @@ async function layoutEdition(project, edition, bleed = 0, { recolor = true } = {
     let h = H.applyIds(o.html, htmlIds(project), o.name, info.units);
     // 책 폴더의 표지 그림이 있으면 그것을 (HTML 이 이미 쓰고 있으면 그대로). 없을 때만 앱에서 고른 표지 그림 (첫 쪽 위).
     // 그림을 받지 못하면(끊김 따위) 그림 없이 짠다
-    if (info.coverRel) { if (!h.includes(info.coverRel)) h = H.withCover(h, pathToFileURL(path.join(info.srcDir, ...info.coverRel.split('/'))).href); }
+    if (info.coverRel) { if (!h.includes(info.coverRel)) h = H.withCover(h, pathToFileURL(path.join(info.srcDir, ...info.coverRel.split('/'))).href, { full: true }); }
     else if (project.cover && project.cover.c) { try { h = H.withCover(h, pathToFileURL(await coverFile(project.id, project.cover.c)).href); } catch (e) { console.warn('cover', e.message); } }
     if (bleed) h = H.withVars(h, { '--bleed': `${bleed}mm` }); // 인쇄소용: 규약의 --bleed 로 판 크기를 늘린다
     // 그림·글꼴은 html/ 폴더를 기준으로 (images/ fonts/)
