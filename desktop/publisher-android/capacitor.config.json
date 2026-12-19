@@ -1,0 +1,14 @@
+{
+  "appId": "org.wolko.publisher",
+  "appName": "WOLKO Publisher",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "style": "LIGHT"
+    }
+  }
+}

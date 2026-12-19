@@ -1,0 +1,25 @@
+{
+  "name": "wolko-publisher-android",
+  "productName": "WOLKO Publisher",
+  "version": "0.1.0",
+  "description": "WOLKO Publisher 안드로이드 앱 — 팀 책장의 HTML 책 읽기와 문구 고치기",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.js",
+    "android:sync": "npm run build && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0",
+    "esbuild": "^0.28.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
