@@ -45,7 +45,7 @@ function cut(s, max) {
  */
 export function buildReportNotice(r) {
   const url = reportUrl(r.slug);
-  const issue = clean(r.issue);
+  const issue = cut(clean(r.issue), 40);   // 호 이름이 아주 길어도 첫 줄이 한도를 다 먹지 않게
   const title = clean(r.title);
   const head = `[월코 선교보고] ${issue ? issue + ' 소식이' : '새 선교보고가'} 올라왔어요.`;
   const tail = `기도와 후원으로 함께해 주셔서 감사합니다.\n\n읽기: ${url}`;

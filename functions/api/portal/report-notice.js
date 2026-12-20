@@ -1,7 +1,8 @@
 /**
  * 선교보고 카카오톡 채널 발송 도우미 — 마스터·관리자 전용.
  *   GET  /api/portal/report-notice?slugs=2026-q4,2026-q3  → 각 분기의 발송 기록과 지금이 밤 시간(20:50~08:00)인지
- *   POST /api/portal/report-notice { slug, action }         → 'mark' 발송함으로 표시 / 'unmark' 표시 지우기
+ *   POST /api/portal/report-notice { slug, action, force }  → 'mark' 발송함으로 표시 / 'unmark' 표시 지우기
+ *     이미 기록이 있으면 'mark'는 409 와 그 기록을 돌려준다(다른 사람이 먼저 보냈을 수 있다). force: true 면 다시 기록한다.
  * 메시지는 여기서 보내지 않는다. 카카오톡 채널 관리자센터에서 사람이 보낸 뒤 '보냈어요'를 눌러 기록만 남긴다(같은 보고를 두 번 보내지 않게).
  */
 import { portalSession } from '../../lib/hubAccounts.js';
@@ -42,6 +43,10 @@ export async function onRequestPost({ env, request }) {
     return Response.json({ ok: true, slug, sent: null }, { headers: H });
   }
   if (body?.action !== 'mark') return fail('알 수 없는 요청입니다.');
+  const existing = await env.CAMP_KV.get(sentKey(slug), 'json');
+  if (existing && body?.force !== true) {
+    return Response.json({ ok: false, error: '이미 보냈다고 기록된 보고입니다.', slug, sent: { at: existing.at, by: existing.by } }, { status: 409, headers: H });
+  }
   const rec = { at: new Date().toISOString(), by: g.session.name || g.session.email };
   await env.CAMP_KV.put(sentKey(slug), JSON.stringify(rec));
   return Response.json({ ok: true, slug, sent: rec }, { headers: H });

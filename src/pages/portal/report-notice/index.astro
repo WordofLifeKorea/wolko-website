@@ -222,7 +222,8 @@ const dataJson = JSON.stringify({ reports, limit: BODY_LIMIT, adminUrl: KAKAO_AD
 
       // 대표 사진을 800×400 으로 가운데를 잘라 jpg 로 저장한다(같은 사이트 사진이라 캔버스로 읽을 수 있다)
       function saveImage() {
-        if (!current || !current.image) { flash($('imgMsg'), '이 보고에는 대표 사진이 없어요.', false); return; }
+        var r = current;   // 사진을 불러오는 사이에 다른 보고로 바꿔도 파일 이름과 사진이 어긋나지 않게
+        if (!r || !r.image) { flash($('imgMsg'), '이 보고에는 대표 사진이 없어요.', false); return; }
         var img = new Image();
         img.onload = function () {
           var W = 800, H = 400, c = document.createElement('canvas');
@@ -236,16 +237,21 @@ const dataJson = JSON.stringify({ reports, limit: BODY_LIMIT, adminUrl: KAKAO_AD
             if (!blob) { flash($('imgMsg'), '사진을 만들지 못했어요.', false); return; }
             var a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = 'wolko-' + current.slug + '-kakao.jpg';
+            a.download = 'wolko-' + r.slug + '-kakao.jpg';
             document.body.appendChild(a); a.click(); a.remove();
             setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
             flash($('imgMsg'), '저장했어요 (' + a.download + ').', true);
           }, 'image/jpeg', 0.9);
         };
         img.onerror = function () { flash($('imgMsg'), '사진을 불러오지 못했어요.', false); };
-        img.src = current.image;
+        img.src = r.image;
       }
 
+      async function postSent(slug, action, force) {
+        var res = await fetch('/api/portal/report-notice', { method: 'POST', headers: headers(true), body: JSON.stringify({ slug: slug, action: action, force: !!force }) });
+        var data = await res.json().catch(function () { return {}; });
+        return { status: res.status, data: data };
+      }
       async function setSent(action) {
         if (!current) return;
         var slug = current.slug;
@@ -254,27 +260,58 @@ const dataJson = JSON.stringify({ reports, limit: BODY_LIMIT, adminUrl: KAKAO_AD
         var btn = action === 'mark' ? $('markSent') : $('unmark');
         btn.disabled = true;
         try {
-          var res = await fetch('/api/portal/report-notice', { method: 'POST', headers: headers(true), body: JSON.stringify({ slug: slug, action: action }) });
-          var data = await res.json().catch(function () { return {}; });
-          if (!res.ok || !data.ok) throw new Error(data.error || '기록하지 못했어요.');
-          if (data.sent) sent[slug] = data.sent; else delete sent[slug];
+          var r = await postSent(slug, action, action === 'mark' && !!sent[slug]);
+          // 그사이 다른 사람이 먼저 보냈다고 기록했으면, 그 기록을 보여 주고 한 번 더 묻는다
+          if (r.status === 409 && r.data.sent) {
+            sent[slug] = r.data.sent;
+            if (current.slug === slug) paintSent();
+            if (!confirm('그사이 ' + (r.data.sent.by || '다른 사람') + '님이 ' + fmt(r.data.sent.at) + '에 보냈다고 기록했어요. 그래도 다시 보낸 것으로 기록할까요?')) return;
+            r = await postSent(slug, action, true);
+          }
+          if (r.status >= 400 || !r.data.ok) throw new Error(r.data.error || '기록하지 못했어요.');
+          if (r.data.sent) sent[slug] = r.data.sent; else delete sent[slug];
           if (current.slug === slug) { paintSent(); flash($('markMsg'), action === 'mark' ? '기록했어요.' : '기록을 지웠어요.', true); }
         } catch (err) { flash($('markMsg'), err.message, false); }
         finally { btn.disabled = false; }
       }
 
-      async function load() {
+      // 다른 사람이 보낸 기록과 밤 시간 안내를 새로 받아 온다(보고를 바꿀 때, 창으로 돌아올 때, 5분마다)
+      var refreshing = null;
+      function refresh() {
+        if ($('app').hidden || refreshing) return refreshing;
         var slugs = REPORTS.map(function (r) { return r.slug; }).join(',');
-        var res = await fetch('/api/portal/report-notice?slugs=' + encodeURIComponent(slugs), { headers: headers() });
-        var data = await res.json().catch(function () { return {}; });
-        if (!res.ok) { $('app').hidden = true; $('loginBox').hidden = false; $('loginMsg').textContent = data.error || '확인하지 못했습니다.'; return; }
-        $('loginBox').hidden = true; $('app').hidden = false;
-        sent = data.sent || {};
-        $('quietNotice').hidden = !data.quietHours;
-        select(current ? current.slug : (REPORTS[0] && REPORTS[0].slug));
+        refreshing = fetch('/api/portal/report-notice?slugs=' + encodeURIComponent(slugs), { headers: headers() })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (data) {
+            if (!data) return;
+            sent = data.sent || {};
+            $('quietNotice').hidden = !data.quietHours;
+            paintSent();
+          })
+          .catch(function () {})
+          .finally(function () { refreshing = null; });
+        return refreshing;
       }
 
-      $('report').addEventListener('change', function () { select($('report').value); });
+      async function load() {
+        try {
+          var slugs = REPORTS.map(function (r) { return r.slug; }).join(',');
+          var res = await fetch('/api/portal/report-notice?slugs=' + encodeURIComponent(slugs), { headers: headers() });
+          var data = await res.json().catch(function () { return {}; });
+          if (!res.ok) { $('app').hidden = true; $('loginBox').hidden = false; $('loginMsg').textContent = data.error || '확인하지 못했습니다.'; return; }
+          $('loginBox').hidden = true; $('app').hidden = false;
+          sent = data.sent || {};
+          $('quietNotice').hidden = !data.quietHours;
+          select(current ? current.slug : (REPORTS[0] && REPORTS[0].slug));
+        } catch (err) {
+          $('app').hidden = true; $('loginBox').hidden = false;
+          $('loginMsg').textContent = '연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+        }
+      }
+
+      $('report').addEventListener('change', function () { select($('report').value); refresh(); });
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+      setInterval(refresh, 5 * 60 * 1000);
       $('text').addEventListener('input', function () { if (current) edits[current.slug] = $('text').value; paintText(); });
       $('saveImg').addEventListener('click', saveImage);
       $('copyText').addEventListener('click', function () { copy($('text').value, $('textMsg')); });
