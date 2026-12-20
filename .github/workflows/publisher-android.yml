@@ -10,7 +10,7 @@ on:
   push:
     tags: ['publisher-android-v*']
     branches: ['main', 'claude/project-thread-8fs67m']
-    paths: ['desktop/publisher-android/**', 'desktop/sourcebook/src/lib/htmlbook.js', 'desktop/sourcebook/src/lib/editednas.js', 'desktop/sourcebook/src/lib/manuscript.js', '.github/workflows/publisher-android.yml']
+    paths: ['desktop/publisher-android/**', 'desktop/sourcebook/src/lib/htmlbook.js', 'desktop/sourcebook/src/lib/editednas.js', 'desktop/sourcebook/src/lib/manuscript.js', 'desktop/sourcebook/src/lib/edgroups.js', 'desktop/sourcebook/src/lib/bookorder.js', '.github/workflows/publisher-android.yml']
 permissions:
   contents: read
 jobs:
@@ -65,8 +65,9 @@ jobs:
           XML
       - name: 앱 아이콘
         run: |
-          mkdir -p assets && cp ../sourcebook/build/icon.png assets/icon-only.png
-          npx capacitor-assets generate --android --iconBackgroundColor '#F8F4EC' --splashBackgroundColor '#F8F4EC'
+          # 폰 앱 아이콘은 3안 「책과 빛」 (사용자 2026-12-20, 컴퓨터 앱은 2안 「책과 펜촉」). 바탕색 = 그림 바탕색이라 둥근·네모 아이콘 모두 이어져 보인다
+          mkdir -p assets && cp assets/icon.png assets/icon-only.png
+          npx capacitor-assets generate --android --iconBackgroundColor '#133E4F' --iconBackgroundColorDark '#133E4F' --splashBackgroundColor '#F8F4EC'
       - name: 판 번호 (versionCode = 실행 번호, versionName = package.json)
         run: |
           ver=$(node -p "require('./package.json').version")
