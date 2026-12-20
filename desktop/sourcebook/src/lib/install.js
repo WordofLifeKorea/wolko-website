@@ -43,6 +43,9 @@ rm -rf "$DEST" || fail "지우기"
 [ "$NEW" != "$DEST" ] && rm -rf "$NEW"
 mv "$STAGE" "$NEW" || fail "옮기기"
 xattr -dr com.apple.quarantine "$NEW" 2>/dev/null
+# Dock·Finder 가 옛 아이콘을 붙들지 않게: 날짜를 새로 하고 앱 정보를 다시 등록한다
+touch "$NEW"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$NEW" 2>/dev/null
 rm -f "$DMG"
 echo "완료: $NEW"
 open "$NEW"
