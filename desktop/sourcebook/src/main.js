@@ -516,7 +516,7 @@ ipcMain.handle('modules:makeHtmlBook', async (_e, { folder, module, auto }) => {
       images: 0, sections: [], notes: [], files: [],
       booklet: { theme: await pickTheme(), title, subtitle: info.book.subtitle || '', series: info.book.series || '', originalCredit: '', team: '월코 미디어·소스 팀' },
       from: { module: String(module || ''), path: ref },
-      finished: { ref, single: false, html: true, items: found.items, checkedAt: now, editions: info.outputs.map(o => o.label), lessons: H.lessonsOf(info.outputs[0].html).length, colors: { main: H.cssVar(info.outputs[0].html, '--main'), accent: H.cssVar(info.outputs[0].html, '--accent'), paper: H.cssVar(info.outputs[0].html, '--paper') } },
+      finished: { ref, single: false, html: true, order: info.book.order || 0, items: found.items, checkedAt: now, editions: info.outputs.map(o => o.label), lessons: H.lessonsOf(info.outputs[0].html).length, colors: { main: H.cssVar(info.outputs[0].html, '--main'), accent: H.cssVar(info.outputs[0].html, '--accent'), paper: H.cssVar(info.outputs[0].html, '--paper') } },
       log: [{ at: now, text: `${auto ? 'NAS 에 올라와 자동으로 꽂음' : 'HTML 책으로 꽂음'} (NAS ${ref}/html) · ${info.outputs.map(o => o.label).join('·')}` }],
     };
     try { return { ok: true, finished: true, project: await shelf.create(project, { auto: !!auto }) }; } catch (e) {
@@ -561,11 +561,12 @@ ipcMain.handle('modules:refreshHtmlBook', async (_e, { id }) => {
       const fin = p.finished || {};
       const bk = p.booklet || {};
       const same = (!facts.title || (facts.title === (p.titleKo || p.title) && facts.title === bk.title))
-        && facts.subtitle === (bk.subtitle || '') && facts.series === (bk.series || '') && eds.join('\n') === (fin.editions || []).join('\n');
+        && facts.subtitle === (bk.subtitle || '') && facts.series === (bk.series || '') && eds.join('\n') === (fin.editions || []).join('\n')
+        && facts.order === (fin.order || 0);
       if (same) return false;
       if (facts.title) { p.title = p.titleKo = facts.title; }
       p.booklet = { ...bk, ...(facts.title ? { title: facts.title } : {}), subtitle: facts.subtitle, series: facts.series };
-      p.finished = { ...fin, editions: eds, ...extra, checkedAt: new Date().toISOString() };
+      p.finished = { ...fin, editions: eds, order: facts.order, ...extra, checkedAt: new Date().toISOString() };
       p.log = [...(p.log || []), { at: new Date().toISOString(), text: `NAS book.json 에 맞춰 고침 · ${p.title} · ${eds.join('·')}` }].slice(-200);
       changed = true;
       return true;

@@ -288,13 +288,24 @@ function groupTheme(p) {
   const names = [...new Set(state.projects.map(groupName))].sort((a, b) => a.localeCompare(b, 'ko'));
   return GROUP_THEMES[Math.max(0, names.indexOf(groupName(p))) % GROUP_THEMES.length];
 }
+/**
+ * 책장 묶음. 훈련 순서(book.json "order")가 있는 묶음이 먼저 그 순서대로, 이름 앞에 차례 번호(1. 2. …)를 붙인다.
+ * 순서가 없는 묶음은 그 뒤에 이름 순, 순서 없는 한 권짜리는 맨 뒤 「그 밖의 책」. 묶음 안의 책도 순서 → 제목 순
+ */
 function shelfGroups(list) {
+  const O = window.WolkoOrder || { byOrder: (a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'ko'), groupRank: () => Infinity };
   const map = new Map();
   for (const p of list) { const g = groupName(p); if (!map.has(g)) map.set(g, []); map.get(g).push(p); }
   const rest = [];
   const out = [];
-  for (const [g, l] of map) (l.length > 1 ? out : rest).push(...(l.length > 1 ? [[g, l]] : l));
-  out.sort((a, b) => a[0].localeCompare(b[0], 'ko'));
+  for (const [g, l] of map) {
+    l.sort(O.byOrder);
+    if (l.length > 1 || O.groupRank(l) < Infinity) out.push([g, l]); else rest.push(...l);
+  }
+  out.sort((a, b) => (O.groupRank(a[1]) - O.groupRank(b[1])) || a[0].localeCompare(b[0], 'ko'));
+  let step = 0;
+  for (const g of out) if (O.groupRank(g[1]) < Infinity) g[0] = `${++step}. ${g[0]}`;
+  rest.sort(O.byOrder);
   if (rest.length) out.push([out.length ? '그 밖의 책' : '', rest]);
   return out;
 }

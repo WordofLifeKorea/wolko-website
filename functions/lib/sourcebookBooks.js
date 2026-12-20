@@ -71,6 +71,8 @@ export function summarize(project) {
   const fin = project.finished || {};
   if (Array.isArray(fin.editions)) out.editions = fin.editions.slice(0, 12).map(e => str(e, 40));
   if (Number.isInteger(fin.lessons) && fin.lessons >= 0) out.lessons = Math.min(fin.lessons, 999);
+  // 훈련 순서 (NAS book.json "order"): 책장이 이 순서로 놓는다
+  if (Number.isInteger(fin.order) && fin.order > 0 && fin.order < 1000) out.order = fin.order;
   if (fin.colors && typeof fin.colors === 'object') {
     const col = {};
     for (const k of ['main', 'accent', 'paper']) if (/^#[0-9a-fA-F]{3,8}$/.test(String(fin.colors[k] || ''))) col[k] = fin.colors[k];
