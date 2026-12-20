@@ -160,8 +160,16 @@ export async function createBook(env, s, project, now = Date.now(), { auto = fal
   return withTables(env, async () => {
     // 자동 꽂기(NAS 에 올라온 책): 같은 NAS 자리의 책을 누가 책장에서 뺐으면 다시 꽂지 않는다 (예전 id 로 꽂았다 뺀 책도)
     const from = project.from && project.from.path;
+    // NAS 폴더가 사라져 앱이 스스로 내린 책(deletedBy = NAS_GONE)은 사람이 뺀 것이 아니다: 폴더가 다시 오면 그 자리를 되살린다
+    // (예전 글 고침이 남아 있게 몸은 그대로 두고 표시만 푼다)
     if (auto && from) {
-      const gone = await env.DB.prepare(`SELECT id FROM sourcebook_books WHERE deletedAt IS NOT NULL AND json_valid(meta) AND json_extract(meta, '$.fromPath') = ?1 LIMIT 1`).bind(String(from).slice(0, 1000)).first();
+      const back = await env.DB.prepare(`UPDATE sourcebook_books SET deletedAt = NULL, deletedBy = NULL, rev = rev + 1, updatedAt = ?2
+        WHERE id = ?1 AND deletedBy = '${NAS_GONE}' AND deletedAt IS NOT NULL`).bind(project.id, at).run();
+      if (back.meta?.changes) {
+        const cur = await env.DB.prepare('SELECT rev FROM sourcebook_books WHERE id = ?1').bind(project.id).first();
+        return { exists: true, rev: Number(cur?.rev || 0), deleted: false, revived: true };
+      }
+      const gone = await env.DB.prepare(`SELECT id FROM sourcebook_books WHERE deletedAt IS NOT NULL AND (deletedBy IS NULL OR deletedBy <> '${NAS_GONE}') AND json_valid(meta) AND json_extract(meta, '$.fromPath') = ?1 LIMIT 1`).bind(String(from).slice(0, 1000)).first();
       if (gone) return { exists: true, rev: 0, deleted: true };
     }
     const r = await env.DB.prepare(`INSERT INTO sourcebook_books (id, rev, meta, body, createdBy, createdName, createdAt, updatedBy, updatedName, updatedAt)
@@ -188,10 +196,12 @@ export async function saveBook(env, s, id, rev, project, now = Date.now()) {
   });
 }
 
-/** 지우기는 표시만 한다(실수로 지워도 서버에서 되살릴 수 있게) */
-export async function removeBook(env, s, id, now = Date.now()) {
+/** 앱이 NAS 「앱용 HTML 책」 목록과 맞추다 폴더가 사라져 내린 책의 지운 사람 표시 (사람이 뺀 책과 구분) */
+export const NAS_GONE = 'nas-gone';
+/** 지우기는 표시만 한다(실수로 지워도 서버에서 되살릴 수 있게). nasGone: NAS 폴더가 사라져 앱이 내린 것 */
+export async function removeBook(env, s, id, now = Date.now(), { nasGone = false } = {}) {
   return withTables(env, async () => {
-    const r = await env.DB.prepare('UPDATE sourcebook_books SET deletedAt = ?2, deletedBy = ?3, run = NULL WHERE id = ?1 AND deletedAt IS NULL').bind(id, new Date(now).toISOString(), s.email).run();
+    const r = await env.DB.prepare('UPDATE sourcebook_books SET deletedAt = ?2, deletedBy = ?3, run = NULL WHERE id = ?1 AND deletedAt IS NULL').bind(id, new Date(now).toISOString(), nasGone ? NAS_GONE : s.email).run();
     return { removed: !!r.meta?.changes };
   });
 }
