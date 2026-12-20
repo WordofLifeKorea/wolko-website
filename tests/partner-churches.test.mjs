@@ -4,7 +4,7 @@ import { partnerChurchNames, partnerChurchList, cleanChurchWebsite, loadPartnerC
 import { onRequestGet } from '../functions/api/partner-churches.js';
 
 const records = {
-  a: { churchName: '평택중앙교회', pastorName: '김 목사', phone: '010-0000-0000', stepsVersion: 3, steps: { 1: true } },
+  a: { churchName: '평택중앙교회', pastorName: '김 목사', phone: '010-0000-0000', website: 'ptjungang.org', stepsVersion: 3, steps: { 1: true } },
   b: { churchName: '  소망  교회 ', stepsVersion: 3, steps: { 2: true, 3: true } },
   c: { churchName: '접촉만 한 교회', stepsVersion: 3, steps: {} },
   d: { churchName: '단계 없음 교회' },
@@ -54,9 +54,13 @@ test('협력 교회 API: CRS 에서 읽은 뒤 저장하고, 읽기에 실패하
     const { env: e, store } = env({ FIREBASE_CRS_SERVICE_ACCOUNT: account });
     const first = await (await onRequestGet({ env: e })).json();
     assert.deepEqual(first.churches, ['소망 교회', '평택중앙교회', 'Mission Baptist Church']);
+    assert.deepEqual(first.links, { '평택중앙교회': 'https://ptjungang.org/' }, 'CRS 홈페이지 칸이 링크로 나간다');
+    assert.deepEqual(Object.keys(first), ['churches', 'links'], '이름·링크 말고는 내보내지 않는다');
+    assert.equal(/김 목사|010/.test(JSON.stringify(first)), false);
     await onRequestGet({ env: e });
     assert.equal(crsCalls, 1, '두 번째는 저장된 목록을 쓴다');
     assert.ok(store.has(PARTNER_CHURCH_KEY));
+    assert.deepEqual(JSON.parse(store.get(PARTNER_CHURCH_KEY)).links, { '평택중앙교회': 'https://ptjungang.org/' });
     const broken = env({ FIREBASE_CRS_SERVICE_ACCOUNT: account }); fail = true;
     const out = await onRequestGet({ env: broken.env });
     assert.deepEqual(await out.json(), { churches: [], links: {} }); assert.equal(out.status, 200);
@@ -112,11 +116,13 @@ test('협력 교회 홈페이지 링크: 진행 단계가 있는 교회의 http/
     c: { churchName: '송탄명성교회', website: '', stepsVersion: 3, steps: { 1: true } },
     d: { churchName: '위험한교회', website: 'javascript:alert(1)', stepsVersion: 3, steps: { 1: true } },
     e: { churchName: '단계없는교회', website: 'https://x.org/', stepsVersion: 3, steps: {} },
-    f: { churchName: '꿈꾸는교회', website: 'https://other.org/', stepsVersion: 3, steps: { 2: true } },
+    f: { churchName: '꿈꾸는교회', website: 'https://www.gpdc.kr/', stepsVersion: 3, steps: { 2: true } },
+    h: { churchName: '은혜교회', website: 'https://a-grace.org/', stepsVersion: 3, steps: { 1: true } },
+    i: { churchName: '은혜교회', website: 'https://b-grace.org/', stepsVersion: 3, steps: { 1: true } },
     g: { churchName: '로컬교회', website: 'http://localhost/', stepsVersion: 3, steps: { 1: true } },
   });
-  assert.deepEqual(list.names, ['꿈꾸는교회', '로컬교회', '살렘교회', '송탄명성교회', '위험한교회']);
-  assert.deepEqual(list.links, { '꿈꾸는교회': 'https://www.gpdc.kr/', '살렘교회': 'https://sallem.kr/' });
+  assert.deepEqual(list.names, ['꿈꾸는교회', '로컬교회', '살렘교회', '송탄명성교회', '위험한교회', '은혜교회']);
+  assert.deepEqual(list.links, { '꿈꾸는교회': 'https://www.gpdc.kr/', '살렘교회': 'https://sallem.kr/' }, '같은 이름·같은 주소는 링크, 같은 이름·다른 주소(은혜교회)는 링크 없음');
   assert.equal(JSON.stringify(list).includes('정 목사'), false);
   assert.equal(cleanChurchWebsite('ftp://a.org'), '');
   assert.equal(cleanChurchWebsite('https://user:pw@a.org/'), '');

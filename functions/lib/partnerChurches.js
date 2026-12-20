@@ -29,14 +29,18 @@ export function partnerChurchNames(records) {
 
 /** CRS churches 레코드 → { names, links } — links 는 { 교회 이름: 홈페이지 주소 } (홈페이지가 없는 교회는 빠진다) */
 export function partnerChurchList(records) {
-  const names = new Set(), links = {};
+  const names = new Set(), urls = new Map();
   for (const church of Object.values(records || {})) {
     const name = cleanName(church?.churchName);
     if (!name || doneSteps(church).length === 0) continue;
     names.add(name);
     const url = cleanChurchWebsite(church?.website);
-    if (url && !links[name]) links[name] = url;   // 같은 이름이 둘이면 먼저 나온 주소
+    if (!url) continue;
+    if (!urls.has(name)) urls.set(name, url);
+    else if (urls.get(name) !== url) urls.set(name, '');   // 이름이 같은 다른 교회가 서로 다른 주소를 가지면, 엉뚱한 교회로 보내지 않게 링크를 빼고 글자만 둔다
   }
+  const links = {};
+  for (const [name, url] of urls) if (url) links[name] = url;
   const latin = n => (/^[A-Za-z]/.test(n) ? 1 : 0);   // 한글 이름이 먼저, 영문 이름은 뒤 (실행 환경과 상관없이 같은 순서)
   return { names: [...names].sort((a, b) => latin(a) - latin(b) || a.localeCompare(b, 'ko')), links };
 }
