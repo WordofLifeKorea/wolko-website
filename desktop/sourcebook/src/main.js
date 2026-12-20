@@ -2642,8 +2642,36 @@ app.on('before-quit', (e) => {
   stopAll(5000).finally(() => app.quit());
 });
 
+/**
+ * 앱 아이콘 (사용자 2026-12-20: 「새 판을 깔아도 아이콘이 그대로」). 설치 파일 속 아이콘은 새 그림인데,
+ * 맥 Dock·Finder 와 윈도우 바로가기가 옛 그림을 기억해 두는 일이 있다.
+ * 맥: 실행 중 Dock 아이콘을 앱이 직접 새 그림으로 그린다. 판이 바뀐 뒤 처음 켤 때 한 번, 앱 정보를 다시 등록하고(맥) 아이콘 기억을 새로 한다(윈도우).
+ */
+function refreshAppIcon() {
+  const png = path.join(__dirname, 'assets', 'app-icon.png');
+  if (process.platform === 'darwin' && app.dock) {
+    try { const img = nativeImage.createFromPath(png); if (!img.isEmpty()) app.dock.setIcon(img); } catch { /* 옛 그림 그대로 */ }
+  }
+  const mark = path.join(userDir(), 'icon-refreshed.txt');
+  let last = '';
+  try { last = fs.readFileSync(mark, 'utf8').trim(); } catch { /* 처음 */ }
+  if (last === app.getVersion() || !app.isPackaged) return;
+  try { fs.writeFileSync(mark, app.getVersion()); } catch { /* 다음에 다시 */ }
+  const { execFile } = require('child_process');
+  const quiet = () => {};
+  if (process.platform === 'darwin') {
+    const bundle = require('./lib/install').macBundle(process.execPath);
+    if (!bundle) return;
+    execFile('/usr/bin/touch', [bundle], quiet);
+    execFile('/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister', ['-f', bundle], quiet);
+  } else if (process.platform === 'win32') {
+    execFile('ie4uinit.exe', ['-show'], { windowsHide: true }, quiet);
+  }
+}
+
 app.whenReady().then(async () => {
   fs.mkdirSync(userDir(), { recursive: true });
+  refreshAppIcon();
   // 로그인 암호를 먼저 연 뒤(예전 이름의 키체인 열쇠) 메뉴·대화 상자에 보이는 이름을 새 이름으로 바꾼다
   tokenCache = await readToken();
   app.setName(APP_NAME);
