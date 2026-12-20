@@ -265,26 +265,40 @@ const dataJson = JSON.stringify({ reports, limit: BODY_LIMIT, adminUrl: KAKAO_AD
           if (r.status === 409 && r.data.sent) {
             sent[slug] = r.data.sent;
             if (current.slug === slug) paintSent();
-            if (!confirm('그사이 ' + (r.data.sent.by || '다른 사람') + '님이 ' + fmt(r.data.sent.at) + '에 보냈다고 기록했어요. 그래도 다시 보낸 것으로 기록할까요?')) return;
+            var issue = (REPORTS.find(function (x) { return x.slug === slug; }) || {}).issue || slug;
+            if (!confirm('「' + issue + '」은(는) 그사이 ' + (r.data.sent.by || '다른 사람') + '님이 ' + fmt(r.data.sent.at) + '에 보냈다고 기록했어요. 그래도 다시 보낸 것으로 기록할까요?')) return;
             r = await postSent(slug, action, true);
           }
           if (r.status >= 400 || !r.data.ok) throw new Error(r.data.error || '기록하지 못했어요.');
           if (r.data.sent) sent[slug] = r.data.sent; else delete sent[slug];
+          gen++;
+          localWrites[slug] = { sent: r.data.sent || null, at: Date.now() };
           if (current.slug === slug) { paintSent(); flash($('markMsg'), action === 'mark' ? '기록했어요.' : '기록을 지웠어요.', true); }
         } catch (err) { flash($('markMsg'), err.message, false); }
         finally { btn.disabled = false; }
       }
 
       // 다른 사람이 보낸 기록과 밤 시간 안내를 새로 받아 온다(보고를 바꿀 때, 창으로 돌아올 때, 5분마다)
-      var refreshing = null;
+      // gen: 이 페이지에서 기록을 바꿀 때마다 1씩 오른다 — 바꾸기 전에 출발한 새로 받기 결과는 버린다
+      // localWrites: 방금 바꾼 기록은 KV 가 다른 곳에서 잠깐(최대 1분쯤) 옛 값을 줄 수 있어 90초 동안 이 페이지 값을 우선한다
+      var refreshing = null, gen = 0, localWrites = {}, stopped = false;
       function refresh() {
-        if ($('app').hidden || refreshing) return refreshing;
+        if (stopped || $('app').hidden || refreshing) return refreshing;
+        var g = gen;
         var slugs = REPORTS.map(function (r) { return r.slug; }).join(',');
         refreshing = fetch('/api/portal/report-notice?slugs=' + encodeURIComponent(slugs), { headers: headers() })
-          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (res) {
+            if (res.status === 401 || res.status === 403) { stopped = true; return null; }   // 로그인이 끝났으면 다시 묻지 않는다
+            return res.ok ? res.json() : null;
+          })
           .then(function (data) {
-            if (!data) return;
+            if (!data || g !== gen) return;
             sent = data.sent || {};
+            Object.keys(localWrites).forEach(function (slug) {
+              var w = localWrites[slug];
+              if (Date.now() - w.at > 90000) { delete localWrites[slug]; return; }
+              if (w.sent) sent[slug] = w.sent; else delete sent[slug];
+            });
             $('quietNotice').hidden = !data.quietHours;
             paintSent();
           })
@@ -324,7 +338,7 @@ const dataJson = JSON.stringify({ reports, limit: BODY_LIMIT, adminUrl: KAKAO_AD
           var res = await fetch('/api/hub/account-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: $('email').value, password: $('password').value }) });
           var data = await res.json().catch(function () { return {}; });
           if (!res.ok) throw new Error(data.error || '로그인하지 못했습니다.');
-          sessionStorage.setItem(KEY, data.hubToken); $('password').value = '';
+          sessionStorage.setItem(KEY, data.hubToken); $('password').value = ''; stopped = false;
           await load();
         } catch (err) { $('loginMsg').textContent = err.message; }
       });
