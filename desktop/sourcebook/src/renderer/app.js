@@ -142,7 +142,9 @@ async function refreshList({ cached = false } = {}) {
     </li>`;
   };
   ul.innerHTML = (simpleMode()
-    ? shelfGroups(shown).map(([name, list]) => `${name ? `<li class="shelf-group" role="presentation"><h2>${esc(name)}</h2><span class="muted">${list.length}권</span></li>` : ''}${list.map(card).join('')}`).join('')
+    // (사용자 2026-12-20: 「세로로 쭉 나열돼 공간 활용을 못 한다」) 묶음 제목 줄 없이 한 격자에 가로로 나란히.
+    // 훈련 순서는 표지 왼쪽 위 번호 배지로, 번호 없는 「그 밖의 책」은 같은 격자 맨 뒤
+    ? shelfGroups(shown).map(([name, list, step]) => `${list.map(p => step ? card(p).replace(/^\s*<li class="book"[^>]*>/, (m) => `${m}<span class="bk-step" title="${esc(`훈련 순서 ${step}. ${name}`)}">${step}</span>`) : card(p)).join('')}`).join('')
       + (state.projects.length && !shown.length ? `<li class="shelf-empty" role="presentation">「${esc(q)}」에 맞는 책이 없어요.</li>` : '')
       + (state.projects.length ? '' : `<li class="shelf-empty" role="presentation">아직 책이 없어요. NAS 「앱용 HTML 책」 폴더에 책 폴더를 올리면 1분 안에 여기에 꽂혀요.</li>`)
     : state.projects.map(card).join('') + `<li class="drop-tile"><button type="button" id="dropTile">Word·PDF나<br>모듈 폴더·zip을<br>여기에 놓으면<br>바로 번역해요</button></li>`);
@@ -289,8 +291,8 @@ function groupTheme(p) {
   return GROUP_THEMES[Math.max(0, names.indexOf(groupName(p))) % GROUP_THEMES.length];
 }
 /**
- * 책장 묶음. 훈련 순서(book.json "order")가 있는 묶음이 먼저 그 순서대로, 이름 앞에 차례 번호(1. 2. …)를 붙인다.
- * 순서가 없는 묶음은 그 뒤에 이름 순, 순서 없는 한 권짜리는 맨 뒤 「그 밖의 책」. 묶음 안의 책도 순서 → 제목 순
+ * 책장 묶음. 훈련 순서(book.json "order")가 있는 묶음이 먼저 그 순서대로, 차례 번호(1, 2, …)를 매긴다.
+ * (세 번째 값 = 차례 번호, 없으면 0) 순서가 없는 묶음은 그 뒤에 이름 순, 순서 없는 한 권짜리는 맨 뒤 「그 밖의 책」. 묶음 안의 책도 순서 → 제목 순
  */
 function shelfGroups(list) {
   const O = window.WolkoOrder || { byOrder: (a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'ko'), groupRank: () => Infinity };
@@ -304,7 +306,7 @@ function shelfGroups(list) {
   }
   out.sort((a, b) => (O.groupRank(a[1]) - O.groupRank(b[1])) || a[0].localeCompare(b[0], 'ko'));
   let step = 0;
-  for (const g of out) if (O.groupRank(g[1]) < Infinity) g[0] = `${++step}. ${g[0]}`;
+  for (const g of out) g[2] = O.groupRank(g[1]) < Infinity ? ++step : 0;
   rest.sort(O.byOrder);
   if (rest.length) out.push([out.length ? '그 밖의 책' : '', rest]);
   return out;

@@ -36,7 +36,7 @@ textarea { resize: vertical; line-height: 1.6; }
 /* 책장 */
 .shelf-tools { padding: 12px 12px 0; }
 .shelf-msg { padding: 0 12px; color: var(--muted); }
-.books { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 12px; padding: 12px 12px calc(24px + var(--safe-bottom)); }
+.books { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px 12px; padding: 12px 12px calc(24px + var(--safe-bottom)); }
 .book { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; min-height: 0; }
 .cover { position: relative; aspect-ratio: 3 / 4; border-radius: 4px; overflow: hidden; background: var(--c-paper, #fff); box-shadow: 0 1px 4px rgba(0,0,0,.18); display: flex; flex-direction: column; justify-content: flex-end; }
 .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -88,3 +88,5 @@ textarea { resize: vertical; line-height: 1.6; }
 .toast { position: fixed; left: 12px; right: 12px; bottom: calc(44px + var(--safe-bottom)); z-index: 30; padding: 12px 14px; border-radius: var(--radius); background: #263238; color: #fff; font-size: 14px; line-height: 1.5; }
 /* 책장 카드: 영어 원 모듈 이름 */
 .book .bo { margin: 1px 0 0; font-size: 12px; color: var(--muted); }
+
+.cover .step { position: absolute; top: 6px; left: 6px; z-index: 2; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: rgba(15,42,61,.88); color: #fff; font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; }

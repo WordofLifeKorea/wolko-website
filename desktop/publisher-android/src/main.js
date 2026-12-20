@@ -168,11 +168,14 @@ async function loadShelf() {
 function renderShelf() {
   const q = $('#search').value.trim();
   const box = $('#books'); box.replaceChildren();
+  // 훈련 순서 번호 (book.json order 값이 있는 책만, 작은 값부터 1, 2, 3 …)
+  const steps = [...new Set(books.map(x => x.order).filter(n => Number.isInteger(n)))].sort((a, b) => a - b);
   for (const b of books.filter(x => !q || String(x.title || '').includes(q))) {
     const ref = b.fromPath;
     const col = b.colors || {};
     const cover = el('div', { class: 'cover', style: `--c-main:${safeColor(col.main) || '#004F68'};--c-paper:${safeColor(col.paper) || '#fff'}` },
-      el('div', { class: 'band' }), el('div', { class: 'ct' }, el('strong', { text: b.title || '' }), el('span', { text: '월코' })));
+      el('div', { class: 'band' }), el('div', { class: 'ct' }, el('strong', { text: b.title || '' }), el('span', { text: '월코' })),
+      Number.isInteger(b.order) ? el('span', { class: 'step', text: String(steps.indexOf(b.order) + 1) }) : null);
     const seen = C.othersOn(b.viewers, me);
     const meta = [b.editions && b.editions.length ? `${b.editions.length}개 판` : '', b.lessons ? `${b.lessons}과` : ''].filter(Boolean).join(' · ');
     const card = el('button', { class: 'book', type: 'button' }, cover, el('p', { class: 'bt', text: b.title || '(제목 없음)' }),
