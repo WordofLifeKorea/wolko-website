@@ -30,7 +30,9 @@ function parseBook(text) {
   if (!editions.length) throw new Error('book.json 에 판(editions)이 없어요.');
   const str = (v, n = 200) => (typeof v === 'string' ? v.slice(0, n) : '');
   const cover = typeof b.cover === 'string' && coverRel(b.cover) ? b.cover : '';
-  return { cover, format: FORMAT, title: str(b.title), subtitle: str(b.subtitle), module: str(b.module), series: str(b.series), updated: str(b.updated, 40), style: okName(b.style) ? b.style : 'style.css', editions };
+  // 훈련 순서 (사용자 2026-12-20): 책장이 이 숫자 순으로 놓는다. 1 부터, 없으면 0 (맨 뒤)
+  const order = Number.isInteger(b.order) && b.order > 0 && b.order < 1000 ? b.order : 0;
+  return { cover, order, format: FORMAT, title: str(b.title), subtitle: str(b.subtitle), module: str(b.module), series: str(b.series), updated: str(b.updated, 40), style: okName(b.style) ? b.style : 'style.css', editions };
 }
 
 /** 여는 태그 안의 속성 값 */
@@ -249,8 +251,10 @@ function bookFacts(book, project) {
   const editions = (book.editions || []).map(e => e.label);
   const editionsChanged = editions.join('\n') !== was.join('\n');
   const titleChanged = !!title && (title !== (project.titleKo || project.title || '') || title !== (bk.title || ''));
-  const same = !titleChanged && (book.subtitle || '') === (bk.subtitle || '') && (book.series || '') === (bk.series || '') && !editionsChanged;
-  return same ? null : { title, subtitle: book.subtitle || '', series: book.series || '', editions, editionsChanged };
+  const order = book.order || 0;
+  const same = !titleChanged && (book.subtitle || '') === (bk.subtitle || '') && (book.series || '') === (bk.series || '') && !editionsChanged
+    && order === ((project.finished && project.finished.order) || 0);
+  return same ? null : { title, subtitle: book.subtitle || '', series: book.series || '', editions, editionsChanged, order };
 }
 
 /**

@@ -6,6 +6,7 @@
 const H = require('../../sourcebook/src/lib/htmlbook');
 const EN = require('../../sourcebook/src/lib/editednas');
 const { edGroups } = require('../../sourcebook/src/lib/edgroups'); // 판 이름 묶음 (데스크톱 판 고르기와 같은 규칙)
+const { byOrder } = require('../../sourcebook/src/lib/bookorder'); // 훈련 순서 (book.json order) → 제목
 
 const HTML_PREFIX = 'html:'; // 데스크톱과 같은 원고 폴더 이름 (main.js HTML_PREFIX)
 const flat = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
@@ -15,7 +16,7 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 function htmlShelf(books) {
   return (Array.isArray(books) ? books : [])
     .filter(b => b && b.html === true && typeof b.fromPath === 'string' && b.fromPath)
-    .sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'ko'));
+    .sort(byOrder);
 }
 /** 책의 NAS 책 폴더 (Translations 아래). 폰에서 열 수 없는 책이면 '' */
 function refOf(project) {
