@@ -1,7 +1,7 @@
 {
   "name": "wolko-sourcebook",
   "productName": "WOLKO Publisher",
-  "version": "0.2.28",
+  "version": "0.2.29",
   "description": "영어 사역 모듈을 한국어 책자로 번역·편집하는 월코 미디어/소스 팀 프로그램",
   "author": "Word of Life Korea",
   "main": "src/main.js",
