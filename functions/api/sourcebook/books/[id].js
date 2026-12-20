@@ -39,5 +39,7 @@ export async function onRequestDelete({ env, request, params }) {
   const s = await portalSession(request, env);
   if (!s) return json({ error: LOGIN }, 401);
   if (!ID_RE.test(String(params.id))) return json({ error: NOT_FOUND }, 404);
-  return json(await removeBook(env, s, params.id));
+  // ?reason=nas-gone: NAS 책 폴더가 사라져 앱이 스스로 내리는 것 (폴더가 다시 오면 자동으로 되살아난다)
+  const nasGone = new URL(request.url).searchParams.get('reason') === 'nas-gone';
+  return json(await removeBook(env, s, params.id, Date.now(), { nasGone }));
 }

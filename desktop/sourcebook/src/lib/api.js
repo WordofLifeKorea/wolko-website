@@ -137,13 +137,14 @@ function createApi({ getServer, getToken, fetchImpl = fetch, fileWaitMs = 2 * 60
     getGlossary: () => call('/api/sourcebook/glossary'),
     saveGlossary: ({ items, base }) => call('/api/sourcebook/glossary', { method: 'PUT', body: { items, base } }),
     revise: (body) => call('/api/sourcebook/revise', { method: 'POST', body }),
+    ripple: (body) => call('/api/sourcebook/ripple', { method: 'POST', body, timeout: 180000 }),
     translateBatch,
     // ── 공유 책장 ──
     listBooks: () => call('/api/sourcebook/books', { timeout: 30000 }),
     getBook: (id, ifRev) => call(`/api/sourcebook/books/${encodeURIComponent(id)}${ifRev ? `?ifRev=${Number(ifRev)}` : ''}`, { timeout: 60000 }),
     createBook: (project, { auto = false } = {}) => call('/api/sourcebook/books', { method: 'POST', body: auto ? { project, auto: true } : { project }, timeout: 60000 }),
     putBook: (id, rev, project) => call(`/api/sourcebook/books/${encodeURIComponent(id)}`, { method: 'PUT', body: { rev, project }, timeout: 60000 }),
-    deleteBook: (id) => call(`/api/sourcebook/books/${encodeURIComponent(id)}`, { method: 'DELETE', timeout: 30000 }),
+    deleteBook: (id, { nasGone = false } = {}) => call(`/api/sourcebook/books/${encodeURIComponent(id)}${nasGone ? '?reason=nas-gone' : ''}`, { method: 'DELETE', timeout: 30000 }),
     runLock: (id, body) => call(`/api/sourcebook/books/${encodeURIComponent(id)}/run`, { method: 'POST', body, timeout: 30000 }),
     presence: (body) => call('/api/sourcebook/presence', { method: 'POST', body, timeout: 15000 }),
     /** 원본·책자 PDF 를 서버를 거쳐 NAS 에 올린다 (bytes = Buffer) */

@@ -127,3 +127,30 @@ test('책 폴더의 표지 그림: book.json cover 먼저, 없으면 images/cove
   assert.equal(H.bookCoverPath(b, has(['images/cover.jpg'])), 'images/cover.jpg'); // 적힌 그림이 없으면 기본 이름
   assert.equal(H.bookCoverPath(null, has([])), '');
 });
+
+test('NAS book.json 이 바뀌면 책장 책의 제목·판 목록을 고칠 것을 알려 준다', () => {
+  const book = H.parseBook(JSON.stringify({ format: 'wolko-book/1', title: '한걸음 더', editions: [{ id: '12w-teacher', label: '12주 교사용', file: 'a.html' }, { id: '4w-teacher', label: '4주 교사용', file: 'b.html' }] }));
+  const p = { title: '앞으로 나아가라', titleKo: '앞으로 나아가라', booklet: { title: '앞으로 나아가라', subtitle: '', series: '' }, finished: { editions: ['12주 교사용'] } };
+  const f = H.bookFacts(book, p);
+  assert.equal(f.title, '한걸음 더');
+  assert.deepEqual(f.editions, ['12주 교사용', '4주 교사용']);
+  assert.equal(f.editionsChanged, true);
+  const same = { title: '한걸음 더', titleKo: '한걸음 더', booklet: { title: '한걸음 더', subtitle: '', series: '' }, finished: { editions: ['12주 교사용', '4주 교사용'] } };
+  assert.equal(H.bookFacts(book, same), null); // 같으면 고칠 것 없음
+  const renamedOnly = H.bookFacts(book, { ...same, title: '옛 이름', titleKo: '옛 이름' });
+  assert.equal(renamedOnly.editionsChanged, false); // 제목만 바뀌면 판 HTML 은 받지 않는다
+  const untitled = H.parseBook(JSON.stringify({ format: 'wolko-book/1', editions: [{ id: '12w-teacher', label: '12주 교사용', file: 'a.html' }, { id: '4w-teacher', label: '4주 교사용', file: 'b.html' }] }));
+  assert.equal(H.bookFacts(untitled, same), null); // book.json 에 제목이 없으면 책장 제목 그대로
+  assert.equal(H.bookFacts(untitled, { ...same, booklet: { title: '앱에서 고친 제목', subtitle: '', series: '' } }), null);
+});
+
+test('고친 부분을 다른 판·다른 책의 글에 얹는다', () => {
+  assert.deepEqual(H.changeSpan('복음은 좋은 뉴스입니다.', '복음은 좋은 소식입니다.'), { old: '뉴스', neu: '소식' });
+  assert.deepEqual(H.changeSpan('서로 사랑하세요', '서로 사람하세요'), { old: '사랑하세요', neu: '사람하세요' }); // 한 글자면 낱말까지
+  assert.equal(H.changeSpan('하나님', '하나님은'), null); // 넣기만 하면 찾을 말이 없다
+  assert.equal(H.rippleText('우리에게 온 좋은 뉴스예요.', '복음은 좋은 뉴스입니다.', '복음은 좋은 소식입니다.'), '우리에게 온 좋은 소식예요.');
+  assert.equal(H.rippleText('복음은 좋은 뉴스입니다.', '복음은 좋은 뉴스입니다.', '복음은 좋은 소식입니다.'), '복음은 좋은 소식입니다.');
+  assert.equal(H.rippleText('하나님은 사랑이에요.', '복음은 좋은 뉴스입니다.', '복음은 좋은 소식입니다.'), null);
+  assert.equal(H.rippleText('하나님', '하나님', '하나님은'), '하나님은'); // 글 전체가 같으면 넣기만 한 고침도
+  assert.ok(H.likeness('복음은 좋은 뉴스입니다', '복음은 우리에게 좋은 뉴스예요') > H.likeness('복음은 좋은 뉴스입니다', '오늘 말씀은 창세기'));
+});

@@ -254,7 +254,8 @@ function createShelf({ api, cacheDir, device, mutations = {}, user = () => '', n
     },
     pending: () => outbox.filter(mine).length,
 
-    async remove(id) { await api.deleteBook(id); forget(id); },
+    /** nasGone: NAS 책 폴더가 사라져 앱이 내린다 (폴더가 다시 오면 자동으로 되살아난다) */
+    async remove(id, { nasGone = false } = {}) { await (nasGone ? api.deleteBook(id, { nasGone: true }) : api.deleteBook(id)); forget(id); },
 
     /** 번역·다듬기 자리 잡기: start → { ok } 또는 { busy } */
     async runLock(id, action, kind) {

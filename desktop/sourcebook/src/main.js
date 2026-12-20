@@ -529,6 +529,66 @@ ipcMain.handle('modules:makeHtmlBook', async (_e, { folder, module, auto }) => {
   } catch (e) { return { ok: false, error: e.message }; }
 });
 
+/**
+ * 책장을 NAS 와 맞추기 (2026-12-20): 「앱용 HTML 책」 책 폴더의 book.json 을 다시 읽어 제목·부제·시리즈·판 목록이 바뀌었으면
+ * 책장 책에 고쳐 둔다 (폴더를 합치거나 제목을 바꿔도 책장이 옛 것을 기억하지 않게). 표지는 다음 책장 그리기 때 새로 본다
+ */
+ipcMain.handle('modules:refreshHtmlBook', async (_e, { id }) => {
+  needLogin();
+  try {
+    const project = await shelf.load(String(id || ''));
+    const f = project && project.finished;
+    if (!f || !f.html || f.localDir || !f.ref) return { ok: true, changed: false };
+    nasCoverMemo.delete(String(f.ref)); // 표지가 바뀌었을 수 있다 (받아 둔 그림은 크기·시각이 같으면 다시 받지 않는다)
+    const files = (await api.listSource(f.ref, 'html')).files || [];
+    if (!files.some(x => x.path === 'book.json')) return { ok: true, changed: false };
+    const book = H.parseBook((await api.downloadSourceFile(f.ref, 'book.json', 'html')).toString('utf8'));
+    const next = H.bookFacts(book, project);
+    if (!next) return { ok: true, changed: false };
+    // 판이 바뀌었으면 과 수·색도 새로 (판 HTML 을 받아야 알 수 있다)
+    let extra = {};
+    if (next.editionsChanged) {
+      const info = await openSource(HTML_PREFIX + f.ref);
+      const first = info.outputs[0];
+      extra = { editions: info.outputs.map(o => o.label), lessons: H.lessonsOf(first.html).length, colors: { main: H.cssVar(first.html, '--main'), accent: H.cssVar(first.html, '--accent'), paper: H.cssVar(first.html, '--paper') } };
+    }
+    let changed = false;
+    await shelf.update(project.id, (p) => {
+      const facts = H.bookFacts(book, p);
+      if (!facts) return false;
+      // book.json 에 적혔어도 html 폴더에 아직 없는 판은 열 수 없다: 실제로 열리는 판 목록으로 견준다 (같으면 저장하지 않는다)
+      const eds = extra.editions || facts.editions;
+      const fin = p.finished || {};
+      const bk = p.booklet || {};
+      const same = (!facts.title || (facts.title === (p.titleKo || p.title) && facts.title === bk.title))
+        && facts.subtitle === (bk.subtitle || '') && facts.series === (bk.series || '') && eds.join('\n') === (fin.editions || []).join('\n');
+      if (same) return false;
+      if (facts.title) { p.title = p.titleKo = facts.title; }
+      p.booklet = { ...bk, ...(facts.title ? { title: facts.title } : {}), subtitle: facts.subtitle, series: facts.series };
+      p.finished = { ...fin, editions: eds, ...extra, checkedAt: new Date().toISOString() };
+      p.log = [...(p.log || []), { at: new Date().toISOString(), text: `NAS book.json 에 맞춰 고침 · ${p.title} · ${eds.join('·')}` }].slice(-200);
+      changed = true;
+      return true;
+    });
+    return { ok: true, changed };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+/** 「앱용 HTML 책」에서 폴더가 사라진 책을 책장에서 내린다 (사람이 뺀 것과 달리, 폴더가 다시 오면 자동으로 되살아난다) */
+ipcMain.handle('modules:dropGoneBook', async (_e, { id, ref }) => {
+  needLogin();
+  try {
+    const project = await shelf.load(String(id || ''));
+    const f = project && project.finished;
+    if (!f || !f.html || f.localDir || String(f.ref || '').normalize('NFC') !== String(ref || '').normalize('NFC')) return { ok: false, error: '책장 책과 NAS 자리가 맞지 않아요.' };
+    // 한 번 더 NAS 에 물어본다: 목록이 잠깐 비었던 것이면 내리지 않는다
+    try { const files = (await api.listSource(f.ref, 'html')).files || []; if (files.some(x => x.path === 'book.json')) return { ok: false, still: true }; } catch (e) { if (e.status !== 404) return { ok: false, error: e.message }; }
+    const c = running.get(project.id);
+    if (c) c.abort();
+    await shelf.remove(project.id, { nasGone: true });
+    return { ok: true };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+
 // ── 표지 그림 (2026-12-19): 서버가 Gemini 로 글자 없는 그림을 그리고(키는 서버에만), 앱은 받아 두었다가 첫 쪽 위에 얹는다 ─────────────
 const coverDir = () => path.join(app.getPath('userData'), 'covers');
 async function coverFile(id, c) {
@@ -1210,6 +1270,85 @@ async function saveHtmlUnit(id, folder, info, unit, value) {
   queueNasEdited(id);
   return { ok: true, text: t, count: targets.length, missed: saved ? textMissed(saved, info) : 0 };
 }
+// ── 고친 글을 다른 판·다른 책에도 (2026-12-20) ─────────────────────────────────────────────
+// 같은 data-id 는 원래 모든 판에 함께 바뀐다. 이것은 id 가 다른 같은 글(판마다 따로 쓴 글, 12과·4과, 다른 책)을 찾아
+// 「다른 곳에도 바꿀까요?」로 보여 주고, 사람이 고른 곳만 바꾼다. 바꾸는 길은 보통 고치기와 같다(앱 수정본, NAS 원본은 그대로, 같은 글 동시 고침 확인)
+/** 찾을 책: 지금 책 + 책장의 다른 HTML 책 (이 컴퓨터 폴더 책은 이 컴퓨터에서만) */
+async function rippleBooks(id) {
+  const out = [];
+  const add = async (bid) => {
+    try {
+      const project = await shelf.current(bid);
+      if (!project || !project.finished || !project.finished.html) return;
+      const folder = sourceFolder(project, []);
+      if (!folder) return;
+      const info = await sourceInfo(folder);
+      if (!info.html) return;
+      const label = new Map(info.outputs.map(o => [o.name, o.label]));
+      out.push({ id: bid, title: project.titleKo || project.title || '', project, info, label });
+    } catch { /* 열지 못한 책은 건너뛴다 */ }
+  };
+  await add(id);
+  const { books } = await shelf.list();
+  for (const b of books || []) if (b.id !== id && b.stage === 'finished') await add(b.id);
+  return out;
+}
+const rippleItem = (b, u, next) => ({ book: b.id, title: b.title, f: u.f, s: u.s, where: u.eds.map(e => b.label.get(e) || e).join('·'), line: u.line, t: u.t, next });
+ipcMain.handle('ripple:find', async (_e, { id, f, s, before, after }) => {
+  needLogin();
+  try {
+    const a = String(before || ''), b2 = String(after || '');
+    if (!a || !b2 || a === b2) return { ok: true, items: [] };
+    const items = [];
+    for (const b of await rippleBooks(id)) {
+      for (const u of textUnits(b.project, b.info)) {
+        if (b.id === id && u.f === f && u.s === s) continue;
+        const next = H.rippleText(u.t, a, b2);
+        if (next) items.push(rippleItem(b, u, next));
+        if (items.length >= 200) break;
+      }
+    }
+    return { ok: true, items };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('ripple:similar', async (_e, { id, f, s, before, after, skip = [] }) => {
+  needLogin();
+  try {
+    const a = String(before || ''), b2 = String(after || '');
+    if (!a || !b2 || a === b2) return { ok: true, items: [] };
+    const known = new Set((Array.isArray(skip) ? skip : []).map(String));
+    const pool = [];
+    for (const b of await rippleBooks(id)) {
+      for (const u of textUnits(b.project, b.info)) {
+        if ((b.id === id && u.f === f && u.s === s) || known.has(`${b.id}|${u.f}:${u.s}`) || u.t === b2 || u.t.includes('\n')) continue; // 줄을 바꾼 글은 Claude 에게 보내지 않는다
+        const score = H.likeness(a, u.t);
+        if (score >= 0.25) pool.push({ b, u, score });
+      }
+    }
+    pool.sort((x, y) => y.score - x.score);
+    const top = pool.slice(0, 60);
+    if (!top.length) return { ok: true, items: [] };
+    const r = await api.ripple({ before: a, after: b2, candidates: top.map((x, i) => ({ i, t: x.u.t })) });
+    const items = (r.matches || []).filter(m => top[m.i]).map(m => ({ ...rippleItem(top[m.i].b, top[m.i].u, m.next), why: m.why, ai: true }));
+    return { ok: true, items };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+/** 고른 곳만 바꾼다. items: [{ book, f, s, seen(보여 준 글), value }] → 곳마다 { ok, text } 또는 { conflict, theirs } */
+ipcMain.handle('ripple:apply', async (_e, { items }) => {
+  needLogin();
+  const out = [];
+  for (const it of (Array.isArray(items) ? items : []).slice(0, 300)) {
+    try {
+      const current = await shelf.current(String(it.book || ''));
+      const folder = current && sourceFolder(current, []);
+      if (!folder) { out.push({ ok: false, error: '책을 찾지 못했어요.' }); continue; }
+      const info = await sourceInfo(folder);
+      if (!info.html) { out.push({ ok: false, error: 'HTML 책이 아니에요.' }); continue; }
+      out.push(await saveHtmlUnit(current.id, folder, info, { f: String(it.f), s: Number(it.s), all: false, seen: typeof it.seen === 'string' ? it.seen : undefined }, it.value));
+    } catch (e) { out.push({ ok: false, error: e.message }); }
+  }
+  return { ok: true, results: out };
+});
 // 글 토막 하나의 지금 글 (다른 분이 고친 것을 받은 뒤 오른쪽 칸을 맞추려고)
 ipcMain.handle('manuscript:unit', async (_e, { id, f, s }) => {
   needLogin();
@@ -2518,6 +2657,9 @@ app.whenReady().then(async () => {
       ...(process.platform === 'darwin' ? [] : [{ label: '다시 하기', accelerator: 'Ctrl+Y', click: hist('redo'), visible: false }]),
       { type: 'separator' }, { role: 'cut', label: '잘라내기' }, { role: 'copy', label: '복사' }, { role: 'paste', label: '붙여넣기' }, { role: 'selectAll', label: '모두 선택' },
     ],
+  }, {
+    label: '보기',
+    submenu: [{ label: '새로 고침', accelerator: 'CmdOrCtrl+R', click: () => send('shelf:refresh') }],
   }, { role: 'windowMenu' }]));
   noteLaunch();
   // 끊긴 동안 고친 것은 고친 사람이 로그인해 있을 때만 보낸다

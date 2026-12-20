@@ -161,32 +161,118 @@ function refreshModules({ force = false } = {}) {
   if (!state.auth.loggedIn || state.loggedOut) { mods.data = null; renderModules(); return Promise.resolve(); }
   if (mods.loading) return mods.loading;
   if (!force && mods.data && Date.now() - mods.at < 60000) { renderModules(); return Promise.resolve(); }
-  mods.loading = sb.modules.list().then((r) => { mods.data = r; mods.at = Date.now(); }).catch(() => {}).finally(() => { mods.loading = null; renderModules(); lastListKey = ''; refreshList({ cached: true }); autoShelve(); });
+  mods.loading = sb.modules.list().then((r) => { mods.data = r; mods.at = Date.now(); }).catch((err) => { mods.listError = errText(err); }).finally(() => { mods.loading = null; renderModules(); lastListKey = ''; refreshList({ cached: true }); autoShelve().finally(syncShelf); });
   return mods.loading;
 }
 // ── 자동 꽂기: NAS 「앱용 HTML 책」에 올라온 책은 손으로 꽂지 않아도 팀 책장에 꽂힌다 ─────
 // (사용자 결정 2026-12-19) 1분마다 NAS 목록을 받을 때 책장에 없는 책을 꽂는다. 책 id 를 NAS 자리로 정해 여러 컴퓨터가 함께 꽂아도 한 권.
-// 전에 책장에서 뺀 책은 다시 꽂지 않는다. NAS 에서 없어진 책은 지우지 않고 「NAS에 없음」으로만 보인다 (고친 글은 서버에 그대로)
+// 전에 책장에서 뺀 책은 다시 꽂지 않는다. NAS 에서 없어진 책은 syncShelf 가 책장에서 내린다 (2026-12-20, 아래)
 const HTML_ROOT = '앱용 HTML 책';
 const inHtmlRoot = (ref) => String(ref || '').normalize('NFC').startsWith(`${HTML_ROOT}/`);
 const autoSkip = new Set(); // 이번에 켠 동안 다시 시도하지 않을 책 (책장에서 뺀 책)
 const autoWait = new Map(); // 꽂지 못한 책 → 다시 해 볼 시각 (아직 올리는 중이거나 잠깐 끊긴 때. 5분 뒤 다시)
-let shelving = false;
-async function autoShelve() {
+let shelving = null; // 꽂는 중이면 그 일 (새로 고침이 끝나기를 기다린다)
+const nasHtmlBooks = (d) => (d && d.modules || []).flatMap(m => (m.books || []).map(ref => ({ ref, name: m.name }))).filter(b => inHtmlRoot(b.ref));
+/**
+ * manual: 새로 고침 단추·⌘R. 5분 기다림을 무시하고 바로 다시 해 보고, 결과를 돌려준다
+ * @returns {{added:number, removed:string[], failed:{ref:string,error:string}[]}}
+ */
+async function autoShelve({ manual = false } = {}) {
+  const none = { added: 0, removed: [], failed: [] };
+  if (shelving) { await shelving.catch(() => {}); if (!manual) return none; }
   const d = mods.data;
-  if (shelving || !d || !d.configured || d.stale || d.error || state.loggedOut || state.offline) return;
-  const todo = (d.modules || []).flatMap(m => (m.books || []).map(ref => ({ ref, name: m.name })))
-    .filter(b => inHtmlRoot(b.ref) && !autoSkip.has(b.ref) && !(autoWait.get(b.ref) > Date.now()) && !bookFrom(b.ref));
-  if (!todo.length) return;
-  shelving = true;
-  let added = 0;
-  try {
+  if (!d || !d.configured || d.stale || d.error || state.loggedOut || state.offline) return none;
+  const books = nasHtmlBooks(d).filter(b => !bookFrom(b.ref));
+  const removed = books.filter(b => autoSkip.has(b.ref)).map(b => b.ref);
+  const todo = books.filter(b => !autoSkip.has(b.ref) && (manual || !(autoWait.get(b.ref) > Date.now())));
+  if (!todo.length) return { ...none, removed };
+  const out = { added: 0, removed, failed: [] };
+  shelving = (async () => {
     for (const b of todo) {
-      const r = await sb.modules.makeHtmlBook(b.ref, b.name, true).catch(err => ({ ok: false, error: err.message }));
-      if (r.ok) { added++; autoWait.delete(b.ref); } else if (r.removed) autoSkip.add(b.ref); else autoWait.set(b.ref, Date.now() + 5 * 60 * 1000);
+      const r = await sb.modules.makeHtmlBook(b.ref, b.name, true).catch(err => ({ ok: false, error: errText(err) }));
+      if (r.ok) { out.added++; autoWait.delete(b.ref); } else if (r.removed) { autoSkip.add(b.ref); out.removed.push(b.ref); } else { autoWait.set(b.ref, Date.now() + 5 * 60 * 1000); out.failed.push({ ref: b.ref, error: r.error || '' }); }
     }
-  } finally { shelving = false; }
-  if (added) { await refreshList(); toast(`NAS 에 새로 올라온 책 ${added}권을 책장에 꽂았어요.`, 5000); }
+  })();
+  try { await shelving; } finally { shelving = null; }
+  if (out.added) { await refreshList(); if (!manual) toast(`NAS 에 새로 올라온 책 ${out.added}권을 책장에 꽂았어요.`, 5000); }
+  renderModules();
+  return out;
+}
+/** 책 폴더 이름 (「앱용 HTML 책/한걸음 더」 → 「한걸음 더」) */
+const refName = (ref) => String(ref).split('/').slice(1).join(' / ') || String(ref);
+/**
+ * 새로 고침 (사용자 2026-12-20: 「새로고침 버튼이 작동을 안 한다, 찾지 못한 교재는 뜨지 않는다」):
+ * 팀 책장과 NAS 목록을 바로 다시 받고, 책장에 없는 책을 꽂고, book.json 을 다시 읽은 뒤 무엇을 했는지 보여 준다
+ */
+let refreshingAll = false;
+async function shelfRefreshNow() {
+  if (refreshingAll) return;
+  refreshingAll = true;
+  const btn = $('#shelfRefresh');
+  btn.disabled = true; btn.textContent = '찾는 중…';
+  const say = (msg) => { const el = $('#nasStatus'); el.textContent = msg; el.hidden = !msg; toast(msg, 9000); };
+  try {
+    if (!state.auth.loggedIn || state.loggedOut) { say('로그인해야 팀 책장과 NAS 책을 볼 수 있어요.'); return; }
+    mods.listError = '';
+    await refreshList();
+    if (state.offline) { say('홈페이지 서버에 닿지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'); return; }
+    await refreshModules({ force: true });
+    const d = mods.data;
+    if (!d || mods.listError) { say(`NAS 책 목록을 받지 못했어요${mods.listError ? `: ${mods.listError}` : ''}. 잠시 뒤 다시 눌러 주세요.`); return; }
+    if (!d.configured) { say('NAS 책 서비스에 아직 닿지 않아요. 잠시 뒤 다시 눌러 주세요.'); return; }
+    if (d.stale || d.error) { say(`NAS 에 닿지 못해 지난번 목록을 보여 드려요${d.error ? ` (${d.error})` : ''}. 잠시 뒤 다시 눌러 주세요.`); return; }
+    const r = await autoShelve({ manual: true });
+    refreshedAt.clear(); // 남은 책의 book.json(제목·판)도 바로 다시 읽는다
+    await syncShelf();
+    const all = nasHtmlBooks(d);
+    const missing = all.filter(b => !bookFrom(b.ref));
+    const parts = [`NAS 「${HTML_ROOT}」에 ${all.length}권, 책장에 ${all.length - missing.length}권이 있어요.`];
+    parts.push(r.added ? `새로 꽂은 책 ${r.added}권.` : missing.length ? '' : '새로 꽂을 책은 없었어요.');
+    if (r.removed.length) parts.push(`전에 책장에서 뺀 책 ${r.removed.length}권(${r.removed.map(refName).join(', ')})은 다시 꽂지 않았어요. 아래 NAS 칸에서 그 책을 눌러 「책장에 꽂기」로 다시 꽂을 수 있어요.`);
+    if (r.failed.length) parts.push(`꽂지 못한 책 ${r.failed.length}권: ${r.failed.map(f => `${refName(f.ref)}${f.error ? ` (${f.error})` : ''}`).join(', ')}.`);
+    say(parts.filter(Boolean).join(' '));
+  } finally {
+    refreshingAll = false;
+    btn.disabled = false; btn.textContent = '↻ 새로 고침';
+  }
+}
+$('#shelfRefresh').addEventListener('click', shelfRefreshNow);
+if (sb.onShelfRefresh) sb.onShelfRefresh(() => { if (!$('#library').hidden) shelfRefreshNow(); });
+// ── 책장을 NAS 와 맞추기 (2026-12-20): 폴더를 합치거나 옮기거나 제목을 바꾸면 책장도 따라간다 ─────
+// · 「앱용 HTML 책」에서 폴더가 사라진 책: 두 번 잇달아 받은 NAS 목록에 없고, 프로그램이 한 번 더 물어봐도 없으면 책장에서 내린다.
+//   사람이 뺀 것과 달리 표시해 두어, 같은 폴더가 다시 오면 예전 자리(고친 글 그대로)로 되살아난다.
+// · 남은 책: 10분에 한 번 NAS book.json 을 다시 읽어 제목·판 목록을 고치고 표지를 새로 본다.
+// 이 컴퓨터 폴더나 「앱용 HTML 책」 밖에서 꽂은 책은 건드리지 않는다
+const goneSeen = new Map(); // 책 id → 없다고 처음 본 NAS 목록의 시각
+const refreshedAt = new Map(); // 책 id → book.json 을 마지막으로 본 시각
+let syncing = false;
+async function syncShelf() {
+  const d = mods.data;
+  if (syncing || !d || !d.configured || d.stale || d.error || state.loggedOut || state.offline) return;
+  // 목록에 「앱용 HTML 책」 책이 하나도 없으면 NAS 가 잠깐 이상한 것일 수 있다: 아무것도 내리지 않는다
+  if (!(d.modules || []).some(m => (m.books || []).some(inHtmlRoot))) return;
+  syncing = true;
+  let touched = 0;
+  try {
+    for (const p of state.projects.filter(x => x.stage === 'finished' && inHtmlRoot(x.fromPath))) {
+      if (state.current && state.current.id === p.id) continue; // 열어 둔 책은 닫은 뒤에
+      if (goneFromNas(p)) {
+        const first = goneSeen.get(p.id);
+        if (!first) { goneSeen.set(p.id, mods.at); continue; }
+        if (mods.at - first < 50000 || p.run) continue; // 바로 다시 받은 목록이면(올리기 뒤 등) 1분은 기다린다
+        const r = await sb.modules.dropGoneBook(p.id, p.fromPath).catch(() => null);
+        if (r && (r.ok || r.still)) goneSeen.delete(p.id);
+        if (r && r.ok) touched++;
+        continue;
+      }
+      goneSeen.delete(p.id);
+      if (Date.now() - (refreshedAt.get(p.id) || 0) < 10 * 60 * 1000) continue;
+      refreshedAt.set(p.id, Date.now());
+      const r = await sb.modules.refreshHtmlBook(p.id).catch(() => null);
+      if (r && r.ok) { nasCover.delete(p.fromPath); touched++; }
+    }
+  } finally { syncing = false; }
+  if (touched) { lastListKey = ''; await refreshList(); }
 }
 // ── 책장 (간단 보기, 2026-12-19 새 짜임): 묶음별 표지 카드 · 찾기 · 판·과 수 · 최근 고친 분 · 지금 고치는 분 ─────
 /** 묶음 이름: 시리즈가 있으면 시리즈, 없으면 제목 앞부분(「놓치고 있는 한 조각 12과」 → 「놓치고 있는 한 조각」). 한 권뿐인 묶음은 「그 밖의 책」 */
@@ -304,7 +390,7 @@ function renderModules() {
   $('#nasMods').hidden = !show;
   if (!show) { lastModKey = ''; return; }
   // 읽은 시각(scannedAt)은 받을 때마다 바뀌므로 빼고, 목록이 바뀌었을 때만 다시 그린다
-  const key = JSON.stringify([d.modules, d.stale, d.error, state.projects.map(b => b.fromPath || '')]);
+  const key = JSON.stringify([d.modules, d.stale, d.error, state.projects.map(b => b.fromPath || ''), [...autoSkip]]);
   if (key === lastModKey) return;
   lastModKey = key;
   const list = d.modules || [];
@@ -313,7 +399,7 @@ function renderModules() {
     : `${list.every(m => !m.files.length) ? `HTML 책 ${list.length}권` : `Translations 폴더 · 모듈 ${list.length}개, 문서 ${files}개`}${d.stale ? ` · NAS에 닿지 못해 마지막으로 받은 목록이에요` : ''}`;
   $('#modules').innerHTML = list.map((m, i) => `<li><button type="button" class="mod-card" data-i="${i}">
       <span class="mod-name">${esc(m.name)}</span>
-      <span class="mod-meta">${!m.files.length ? `HTML 책${m.books.length > 1 ? ` ${m.books.length}권` : ''}${bookFrom(m.books[0]) ? ' · 책장에 있음' : ''}` : `${(m.books || []).length ? `HTML 책 ${m.books.length}권 · ` : ''}${m.file ? '문서 1개' : `문서 ${m.files.length}개`} · ${esc(fmtSize(m.bytes || 0))}`}</span>
+      <span class="mod-meta">${!m.files.length ? `HTML 책${m.books.length > 1 ? ` ${m.books.length}권` : ''}${bookFrom(m.books[0]) ? ' · 책장에 있음' : inHtmlRoot(m.books[0]) ? (autoSkip.has(m.books[0]) ? ' · <b class="mod-off">책장에서 뺀 책</b>' : ' · <b class="mod-off">책장에 없음</b>') : ''}` : `${(m.books || []).length ? `HTML 책 ${m.books.length}권 · ` : ''}${m.file ? '문서 1개' : `문서 ${m.files.length}개`} · ${esc(fmtSize(m.bytes || 0))}`}</span>
       ${m.mtime && m.files.length ? `<span class="mod-meta">${esc(fmtDay(m.mtime))} 고침</span>` : ''}
     </button></li>`).join('');
   if (mods.open && $('#moduleDlg').open) renderModuleFiles();
@@ -592,23 +678,28 @@ async function showFvPdf(p) {
           : `${stale}다 짠 PDF 예요. 이 책은 NAS 에 원고(source)가 없어 글은 고칠 수 없지만, 「디자인 만들기」로 색은 바꿀 수 있어요.`);
 }
 /**
- * 판 고르기 단추들. 판 이름이 「12주 교사용」「4주 초등용」처럼 기간으로 시작하면 기간마다 한 줄로 묶는다
- * (리소스 개발 프로젝트가 NAS 에 올리는 여섯 판: 12주·4주 × 교사용·초등용·중고등용)
+ * 판 고르기 단추들. 판 이름을 앞말(12과·4과·소책자·전체판…)로 묶어 묶음마다 한 줄,
+ * 줄 왼쪽에 묶음 이름, 오른쪽에 교사용·초등용… 단추를 같은 너비로 가지런히 (lib/edgroups.js)
  */
 function edButtons(list) {
   const btn = (x, text) => `<button type="button" ${x.attr}="${esc(x.key)}" class="${x.on ? 'on' : ''}" aria-pressed="${x.on}" title="${esc(x.label)}">${esc(text)}</button>`;
-  const span = (l) => (String(l).match(/^(\d+\s*(?:주|과|시간))\s+(.+)$/) || []);
-  if (list.length < 2 || !list.every(x => span(x.label).length)) return list.map(x => btn(x, x.label)).join('');
-  const rows = new Map();
-  for (const x of list) { const [, when, who] = span(x.label); if (!rows.has(when)) rows.set(when, []); rows.get(when).push({ x, who }); }
-  return [...rows].map(([when, xs]) => `<span class="seg-row"><span class="seg-k">${esc(when)}</span>${xs.map(({ x, who }) => btn(x, who)).join('')}</span>`).join('');
+  const groups = window.WolkoEdGroups ? window.WolkoEdGroups.edGroups(list.map(x => x.label)) : null;
+  if (!groups) return { html: list.map(x => btn(x, x.label)).join(''), vars: '' };
+  const len = (s) => [...String(s)].length;
+  const kw = Math.max(...groups.map(g => len(g.key)));
+  const bw = Math.max(...groups.flatMap(g => g.items.map(x => len(x.who))));
+  const n = Math.max(...groups.map(g => g.items.length));
+  const html = groups.map(g => `<div class="seg-row" role="group" aria-label="${esc(g.key)}"><span class="seg-k">${esc(g.key)}</span>${g.items.map(({ i, who }) => btn(list[i], who)).join('')}${g.items.length < n ? `<span class="seg-fill" style="grid-column:span ${n - g.items.length}"></span>` : ''}</div>`).join('');
+  return { html, vars: `--seg-kw:${kw};--seg-bw:${bw};--seg-n:${n}` };
 }
 function renderFvEds() {
   const pdfs = fv.ms ? [] : fvPdfItems();
-  $('#fvEds').innerHTML = edButtons(fv.ms
+  const eds = edButtons(fv.ms
     ? fv.ms.editions.map(e => ({ attr: 'data-ed', key: e, label: edName(e), on: fv.ed === e }))
     : pdfs.map(i => ({ attr: 'data-pdf', key: i.path, label: i.label, on: fv.pdfPath === i.path })));
-  $('#fvEds').classList.toggle('seg-rows', !!$('#fvEds').querySelector('.seg-row'));
+  $('#fvEds').innerHTML = eds.html;
+  $('#fvEds').style.cssText = eds.vars;
+  $('#fvEds').classList.toggle('seg-rows', !!eds.vars);
   // PDF 내보내기는 남긴다 (사용자 2026-12-19): 확인용 PDF 와 인쇄소용(재단 여백 3mm) PDF
   $('#fvPdf').hidden = $('#fvPrint').hidden = !(fv.ms && fv.ed);
   $('#fvCover').hidden = !isHtmlMs() || !!fv.ms.bookCover; // 책 폴더에 표지 그림이 있으면 그것을 그대로
@@ -1000,7 +1091,7 @@ function renderFvHistory() {
   const on = !!(fv.ms && fv.ms.kind === 'text');
   $('#fvUndo').disabled = !on || !fv.undo.length;
   $('#fvRedo').disabled = !on || !fv.redo.length;
-  const peek = (e) => (e && e.cover ? '표지 그림' : e ? `「${String(e.before === undefined ? '' : e.before).slice(0, 30)}」 → 「${String(e.after).slice(0, 30)}」` : '');
+  const peek = (e) => (e && e.cover ? '표지 그림' : e && e.ripple ? `다른 곳 ${e.items.length}곳 함께 바꾸기` : e ? `「${String(e.before === undefined ? '' : e.before).slice(0, 30)}」 → 「${String(e.after).slice(0, 30)}」` : '');
   $('#fvUndo').title = fv.undo.length ? `되돌리기 (⌘/Ctrl+Z): ${peek(fv.undo[fv.undo.length - 1])}` : '되돌릴 고침이 없어요 (⌘/Ctrl+Z)';
   $('#fvRedo').title = fv.redo.length ? `다시 하기 (⇧⌘/Ctrl+Shift+Z): ${peek(fv.redo[fv.redo.length - 1])}` : '다시 할 것이 없어요 (⇧⌘/Ctrl+Shift+Z)';
 }
@@ -1022,6 +1113,16 @@ async function fvHistory(dir) {
       toast(r.ok ? `표지 그림을 ${dir === 'undo' ? '되돌렸어요' : '다시 바꿨어요'}.` : `표지 그림을 바꾸지 못했어요: ${r.error || ''}`, r.ok ? 3000 : 6000);
       return;
     }
+    if (e.ripple) { // 「다른 곳에도 바꾸기」 한 걸음: 바꾼 곳들을 함께 (이 책을 연 동안만)
+      if (e.id !== fv.id) return;
+      const back = dir === 'undo';
+      const { done, clash } = await rippleWrite(e.items.map(x => ({ book: x.book, f: x.f, s: x.s, from: back ? x.after : x.before, to: back ? x.before : x.after })));
+      if (fv.id !== e.id) return;
+      if (done.length) { (back ? fv.redo : fv.undo).push(e); } else (back ? fv.undo : fv.redo).push(e);
+      renderFvHistory();
+      toast(`다른 곳 ${done.length}곳을 ${back ? '되돌렸어요' : '다시 바꿨어요'}.${clash.length ? ` ${clash.length}곳은 그사이 다른 분이 고쳐서 두었어요.` : ''}`, 5000);
+      return;
+    }
     const key = `u:${e.ukey}`;
     const value = dir === 'undo' ? e.before : e.after;
     // 함께 바꾼 글(같은 글 여러 곳)이면 바꾼 글들을 다시 함께
@@ -1032,6 +1133,109 @@ async function fvHistory(dir) {
     else if (r && !r.ok && !r.conflict) toast(`${dir === 'undo' ? '되돌리지' : '다시 하지'} 못했어요: ${r.error || ''}`, 6000);
   } finally { fvHistBusy = false; }
 }
+// ── 고친 글을 다른 판·다른 책에도 (2026-12-20) ─────────────────────────────────────────────
+// 같은 id 글은 원래 모든 판에 함께 바뀐다. 글 칸을 떠날 때 고친 것이 있으면, id 가 다른 같은 글(판마다 따로 쓴 글, 12과·4과, 다른 책)을 찾아
+// 「다른 곳에도 바꿀까요?」로 보여 준다. 마음대로 바꾸지 않고, 사람이 고른 곳만 바꾼다. 되돌리기 한 걸음으로 함께 되돌린다
+const rip = { start: null, job: null, items: [], busy: false };
+document.querySelector('#finView aside').addEventListener('focusin', (e) => {
+  const el = e.target;
+  if (!el.dataset || !el.dataset.unit || !el.closest('.fv-form') || !isHtmlMs()) return;
+  if (rip.start && rip.start.ukey === el.dataset.unit && rip.start.id === fv.id) return;
+  rip.start = { id: fv.id, ukey: el.dataset.unit, t: fv.known.has(el.dataset.unit) ? fv.known.get(el.dataset.unit) : el.value };
+});
+document.querySelector('#finView aside').addEventListener('focusout', async (e) => {
+  const el = e.target;
+  const st = rip.start;
+  if (!st || !el.dataset || el.dataset.unit !== st.ukey || st.id !== fv.id) return;
+  rip.start = null;
+  await fvFlush(); // 치던 글을 먼저 저장
+  const after = fv.known.get(st.ukey);
+  if (fv.id !== st.id || after === undefined || after === st.t || fv.conflict) return;
+  const at = st.ukey.lastIndexOf(':');
+  openRipple({ id: st.id, f: st.ukey.slice(0, at), s: Number(st.ukey.slice(at + 1)), before: st.t, after });
+});
+async function openRipple(q) {
+  rip.job = q; rip.items = [];
+  const r = await sb.ripple.find(q).catch(e => ({ ok: false, error: errText(e) }));
+  if (rip.job !== q || fv.id !== q.id) return;
+  rip.items = r.ok ? r.items : [];
+  if (rip.items.length) { showRipple(); return; }
+  // 똑같은 글이 없으면 창을 띄우지 않고, 글 칸 아래에 비슷한 문장 찾기만 남긴다
+  const box = [...document.querySelectorAll('#finView .fv-form .ms-field[data-unit]')].find(b => b.dataset.unit === `${q.f}:${q.s}`);
+  if (!box) return;
+  box.querySelector('.ms-ripple')?.remove();
+  const line = document.createElement('span');
+  line.className = 'ms-ripple';
+  line.innerHTML = `${r.ok ? '다른 판·다른 책에 똑같은 글은 없어요.' : `다른 곳을 찾지 못했어요: ${esc(r.error || '')}`} <button type="button">비슷한 문장 찾기 (Claude)</button>`;
+  line.querySelector('button').addEventListener('click', () => { if (rip.job === q) { showRipple(); findSimilar(); } });
+  box.querySelector('.ms-err').before(line);
+}
+function showRipple() {
+  const q = rip.job;
+  $('#ripWhat').textContent = `「${q.before.slice(0, 80)}」 → 「${q.after.slice(0, 80)}」로 고쳤어요. 다른 판·다른 책에서 같은 글을 찾았어요. 바꿀 곳만 고르세요. 앱 수정본에만 저장되고 NAS 원본은 그대로예요.`;
+  $('#ripStatus').textContent = rip.items.length ? '' : '똑같은 글은 없었어요.';
+  renderRipple();
+  if (!$('#ripDlg').open) $('#ripDlg').showModal();
+}
+function renderRipple() {
+  $('#ripList').innerHTML = rip.items.map((x, i) => `<li><label><input type="checkbox" data-i="${i}"${x.ai ? '' : ' checked'}>
+    <span class="rip-at">${esc(x.title)} · ${esc(x.where)} · 글 ${esc(x.line)}${x.book === fv.id ? ' (이 책)' : ''}${x.ai ? '<span class="rip-ai">Claude 제안</span>' : ''}</span>
+    <span class="rip-old">${esc(x.t)}</span><span class="rip-new">${esc(x.next)}</span>${x.why ? `<span class="rip-why">${esc(x.why)}</span>` : ''}</label></li>`).join('');
+  $('#ripApply').disabled = rip.busy || !$('#ripList').querySelector('input:checked');
+  $('#ripAi').disabled = rip.busy || !!rip.job?.aiDone;
+}
+async function findSimilar() {
+  const q = rip.job;
+  if (!q || rip.busy || q.aiDone) return;
+  rip.busy = true; renderRipple();
+  $('#ripStatus').textContent = '다른 판·다른 책에서 비슷한 문장을 찾는 중이에요… (Claude)';
+  const r = await sb.ripple.similar({ ...q, skip: rip.items.map(x => `${x.book}|${x.f}:${x.s}`) }).catch(e => ({ ok: false, error: errText(e) }));
+  rip.busy = false;
+  if (rip.job !== q) return;
+  q.aiDone = true;
+  if (r.ok) rip.items = rip.items.concat(r.items);
+  $('#ripStatus').textContent = !r.ok ? `비슷한 문장을 찾지 못했어요: ${r.error || ''}` : r.items.length ? `비슷한 문장 ${r.items.length}곳을 찾았어요. Claude 제안은 한 번 더 읽고 골라 주세요.` : '비슷한 문장도 없었어요.';
+  renderRipple();
+}
+$('#ripList').addEventListener('change', () => { $('#ripApply').disabled = rip.busy || !$('#ripList').querySelector('input:checked'); });
+$('#ripAi').addEventListener('click', findSimilar);
+$('#ripClose').addEventListener('click', () => { rip.job = null; $('#ripDlg').close(); });
+/** 고른 곳을 바꾸거나(값 next) 되돌린다. list: [{ book, f, s, from(지금 글), to }] → 된 것 */
+async function rippleWrite(list) {
+  const r = await sb.ripple.apply(list.map(x => ({ book: x.book, f: x.f, s: x.s, seen: x.from, value: x.to }))).catch(e => ({ ok: false, error: errText(e), results: [] }));
+  const done = [], clash = [];
+  (r.results || []).forEach((x, i) => { if (x && x.ok) done.push({ ...list[i], to: x.text }); else if (x && x.conflict) clash.push(list[i]); });
+  for (const x of done) {
+    if (x.book !== fv.id) continue;
+    const ukey = `${x.f}:${x.s}`;
+    fv.known.set(ukey, x.to);
+    // 열어 둔 글이면 칸·글도 새 글로 (안 그러면 옛 글에 이어 쳐서 방금 바꾼 것을 덮는다). 쓰는 중인 칸은 건드리지 않는다
+    const u = fv.sel && fv.sel.unit;
+    if (u && u.f === x.f && u.s === x.s && !fv.drafts.has(`u:${ukey}`)) {
+      if (!u.edited) u.orig = u.orig || u.t;
+      u.t = x.to; u.base = x.to; u.edited = true;
+      const area = [...document.querySelectorAll('#finView .fv-form textarea[data-unit]')].find(a => a.dataset.unit === ukey);
+      if (area) area.value = x.to;
+      if (rip.start && rip.start.ukey === ukey) rip.start.t = x.to;
+    }
+  }
+  if (done.some(x => x.book === fv.id)) scheduleFvPreview(300);
+  return { done, clash, error: r.ok === false ? r.error : '' };
+}
+$('#ripApply').addEventListener('click', async () => {
+  const q = rip.job;
+  if (!q || rip.busy) return;
+  const pick = [...$('#ripList').querySelectorAll('input:checked')].map(i => rip.items[Number(i.dataset.i)]).filter(Boolean);
+  if (!pick.length) return;
+  rip.busy = true; renderRipple();
+  $('#ripStatus').textContent = `${pick.length}곳을 바꾸는 중이에요…`;
+  const { done, clash, error } = await rippleWrite(pick.map(x => ({ book: x.book, f: x.f, s: x.s, from: x.t, to: x.next })));
+  rip.busy = false;
+  if (done.length && fv.id === q.id) { fv.undo.push({ ripple: true, id: q.id, items: done.map(x => ({ book: x.book, f: x.f, s: x.s, before: x.from, after: x.to })) }); fv.redo = []; renderFvHistory(); }
+  rip.job = null;
+  $('#ripDlg').close();
+  toast(`다른 곳 ${done.length}곳을 함께 바꿨어요.${clash.length ? ` ${clash.length}곳은 그사이 다른 분이 고쳐서 두었어요.` : ''}${error ? ` ${error}` : ''} 되돌리기로 한 번에 되돌릴 수 있어요.`, 7000);
+});
 // ── 표지 그림 (2026-12-19): 서버가 Gemini 로 책 내용·청소년 사역에 맞는 글자 없는 그림을 그린다. 첫 쪽 위쪽에 얹고, 제목 글은 HTML 그대로 ─────
 // 표지 그림이 아직 없는 HTML 책은 처음 열 때 한 장을 그려 자동으로 넣는다(뺀 책은 cover: null 이라 넣지 않는다). 바꾸기는 「표지 그림」 창, 되돌리기로 되돌린다
 const cv = { list: [], busy: false, auto: new Set() };

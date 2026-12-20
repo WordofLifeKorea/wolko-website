@@ -237,4 +237,62 @@ section.page.wolko-has-cover>*:not(.wolko-cover-art){position:relative;z-index:1
   return out;
 }
 
-module.exports = { bookCoverPath, COVER_NAMES, withCover, cssVar, FORMAT, EDITIONS, parseBook, scanIds, textOf, sanitize, applyIds, stripScripts, inlineCss, lessonsOf, reviewsOf, reviewReason, withVars, unitsOf, attr };
+/**
+ * NAS book.json 과 책장 책이 다른 것: 제목·부제·시리즈·판 이름 목록 (2026-12-20). 같으면 null.
+ * book.json 에 제목이 없으면 책장 제목을 그대로 둔다
+ */
+function bookFacts(book, project) {
+  if (!book || !project) return null;
+  const bk = project.booklet || {};
+  const was = (project.finished && Array.isArray(project.finished.editions)) ? project.finished.editions : [];
+  const title = book.title || ''; // 비었으면 책장 제목(앱에서 고친 것 포함)을 건드리지 않는다
+  const editions = (book.editions || []).map(e => e.label);
+  const editionsChanged = editions.join('\n') !== was.join('\n');
+  const titleChanged = !!title && (title !== (project.titleKo || project.title || '') || title !== (bk.title || ''));
+  const same = !titleChanged && (book.subtitle || '') === (bk.subtitle || '') && (book.series || '') === (bk.series || '') && !editionsChanged;
+  return same ? null : { title, subtitle: book.subtitle || '', series: book.series || '', editions, editionsChanged };
+}
+
+/**
+ * 고친 글에서 바뀐 부분 (2026-12-20, 다른 판·다른 책에서 같은 글 찾기). 앞뒤 같은 곳을 떼고 남은 것.
+ * 한두 글자만 바뀌었으면(「사랑」→「사람」) 낱말 끝까지 넓힌다 — 「랑」만으로 찾으면 엉뚱한 곳이 걸린다.
+ * 넣기만 했거나 지우기만 해서 찾을 말이 없으면 null
+ */
+function changeSpan(before, after) {
+  const a = String(before || ''), b = String(after || '');
+  if (!a || a === b) return null;
+  let p = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  let q = 0;
+  while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+  if (a.length - p - q === 0) return null; // 넣기만 한 고침
+  const cut = (x) => /[\s.,!?;:·…"'“”‘’()「」『』\[\]]/.test(x);
+  if (Math.min(a.length - p - q, b.length - p - q) < 2) {
+    while (p > 0 && !cut(a[p - 1])) p--;
+    while (q > 0 && !cut(a[a.length - q])) q--;
+  }
+  const old = a.slice(p, a.length - q), neu = b.slice(p, b.length - q);
+  if (old.trim().length < 2) return null;
+  return { old, neu };
+}
+/** 다른 글에 같은 고침을 얹은 안: 바뀐 부분이 있으면 모두 바꾸고, 글 전체가 고치기 전 글과 같으면 고친 뒤 글로. 해당 없으면 null */
+function rippleText(t, before, after) {
+  const x = String(t || '');
+  if (!x || x === after) return null;
+  if (x === before) return after;
+  const sp = changeSpan(before, after);
+  if (!sp || !x.includes(sp.old)) return null;
+  const next = x.split(sp.old).join(sp.neu);
+  return next === x ? null : next;
+}
+/** 두 글이 얼마나 닮았는지 (글자 두 개씩 묶음이 겹치는 정도, 0~1). Claude 에게 보낼 후보를 고를 때만 쓴다 */
+function likeness(a, b) {
+  const grams = (s) => { const g = new Set(); const t = String(s || '').replace(/\s+/g, ''); for (let i = 0; i < t.length - 1; i++) g.add(t.slice(i, i + 2)); return g; };
+  const x = grams(a), y = grams(b);
+  if (!x.size || !y.size) return 0;
+  let n = 0;
+  for (const g of x) if (y.has(g)) n++;
+  return n / Math.min(x.size, y.size);
+}
+
+module.exports = { changeSpan, rippleText, likeness, bookFacts, bookCoverPath, COVER_NAMES, withCover, cssVar, FORMAT, EDITIONS, parseBook, scanIds, textOf, sanitize, applyIds, stripScripts, inlineCss, lessonsOf, reviewsOf, reviewReason, withVars, unitsOf, attr };

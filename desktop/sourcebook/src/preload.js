@@ -30,6 +30,9 @@ contextBridge.exposeInMainWorld('sourcebook', {
     download: (p) => ipcRenderer.invoke('modules:download', { path: p }),
     makeBook: (p, module, moduleIsFile, { finishedOnly = false } = {}) => ipcRenderer.invoke('modules:makeBook', { path: p, module, moduleIsFile: !!moduleIsFile, finishedOnly: !!finishedOnly }),
     makeHtmlBook: (folder, module, auto = false) => ipcRenderer.invoke('modules:makeHtmlBook', { folder, module, auto }),
+    // 책장을 NAS 와 맞추기: 책 제목·판 목록·표지를 NAS book.json 대로 새로 읽기 · 폴더가 사라진 책 내리기
+    refreshHtmlBook: (id) => ipcRenderer.invoke('modules:refreshHtmlBook', { id }),
+    dropGoneBook: (id, ref) => ipcRenderer.invoke('modules:dropGoneBook', { id, ref }),
     openHtmlFolder: (dir) => ipcRenderer.invoke('books:openHtmlFolder', dir || null),
     // HTML 책 올리기 (홈페이지를 거쳐 NAS 로): 폴더 고르기 → 올리기. 올리는 동안 onUpload 로 몇 개째인지
     pickHtmlFolder: () => ipcRenderer.invoke('books:pickHtmlFolder'),
@@ -68,6 +71,12 @@ contextBridge.exposeInMainWorld('sourcebook', {
   },
   glossary: { get: () => ipcRenderer.invoke('glossary:get'), save: (body) => ipcRenderer.invoke('glossary:save', body) },
   translate: { start: (id) => ipcRenderer.invoke('translate:start', id), stop: (id) => ipcRenderer.invoke('translate:stop', id), onProgress: on('translate:progress') },
+  // 고친 글을 다른 판·다른 책에도 (2026-12-20): 같은 글 찾기 · 비슷한 글 찾기(서버 Claude) · 고른 곳만 바꾸기
+  ripple: {
+    find: (p) => ipcRenderer.invoke('ripple:find', p),
+    similar: (p) => ipcRenderer.invoke('ripple:similar', p),
+    apply: (items) => ipcRenderer.invoke('ripple:apply', { items }),
+  },
   revise: { all: (id, instruction) => ipcRenderer.invoke('revise:all', { id, instruction }), undoAll: (id) => ipcRenderer.invoke('revise:undoAll', { id }) },
   editions: {
     build: (id, opts = {}) => ipcRenderer.invoke('edition:build', { id, ...opts }),
@@ -108,6 +117,8 @@ contextBridge.exposeInMainWorld('sourcebook', {
   launchInfo: () => ipcRenderer.invoke('app:launchInfo'),
   // 편집 메뉴의 되돌리기·다시 하기 ('undo' | 'redo')
   onHistory: on('edit:history'),
+  // 보기 메뉴의 새로 고침 (⌘/Ctrl+R): 책장·NAS 목록을 바로 다시 읽는다
+  onShelfRefresh: on('shelf:refresh'),
   // 창을 닫기 직전: 아직 저장하지 않은 입력을 저장하고 알린다
   onFlush: (fn) => ipcRenderer.on('app:flush', async (_e, token) => { try { await fn(); } finally { ipcRenderer.send('app:flushed', token); } }),
 });

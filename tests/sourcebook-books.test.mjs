@@ -285,3 +285,27 @@ test('책장 목록은 완성본이 HTML 책인지(html) 알려 준다 — 앱�
   const by = Object.fromEntries(l.body.books.map(b => [b.id, b.html]));
   assert.deepEqual(by, { 'mabc-000001': undefined, 'mabc-000002': false, 'mabc-000003': true });
 });
+
+test('NAS 폴더가 사라져 앱이 내린 책은 폴더가 다시 오면 되살아나고, 사람이 뺀 책은 다시 꽂지 않는다', async () => {
+  const { env, db } = setup();
+  const nas = (id, path) => book(id, { stage: 'finished', from: { module: 'x', path }, finished: { html: true, ref: path } });
+  const A1 = nas('nas-aaaa1111', '앱용 HTML 책/가'), B1 = nas('nas-bbbb2222', '앱용 HTML 책/나');
+  await call(createPost, env, A, { method: 'POST', body: { project: A1, auto: true } });
+  await call(createPost, env, A, { method: 'POST', body: { project: B1, auto: true } });
+  // 가: NAS 에서 사라져 앱이 내림 · 나: 사람이 뺌
+  const gone = await call(bookDelete, env, A, { method: 'DELETE', params: { id: A1.id }, path: `/api/sourcebook/books/${A1.id}?reason=nas-gone` });
+  assert.equal(gone.body.removed, true);
+  assert.equal(db.sqlite.prepare('SELECT deletedBy FROM sourcebook_books WHERE id = ?').get(A1.id).deletedBy, 'nas-gone');
+  await call(bookDelete, env, B, { method: 'DELETE', params: { id: B1.id } });
+  assert.equal((await call(listGet, env, A)).body.books.length, 0);
+  // 폴더가 돌아와 자동 꽂기: 가는 예전 자리(몸 그대로)가 되살아나 409 exists(deleted 아님) → 앱이 서버 것을 받는다
+  const back = await call(createPost, env, A, { method: 'POST', body: { project: { ...A1, title: '새 몸' }, auto: true } });
+  assert.equal(back.status, 409);
+  assert.equal(back.body.deleted, false);
+  const got = await call(bookGet, env, A, { params: { id: A1.id } });
+  assert.equal(got.status, 200);
+  assert.equal(got.body.project.title, 'Dare to Share');
+  // 나: 사람이 뺐으니 자동으로는 다시 꽂지 않는다
+  assert.equal((await call(createPost, env, A, { method: 'POST', body: { project: B1, auto: true } })).body.deleted, true);
+  assert.deepEqual((await call(listGet, env, A)).body.books.map(b => b.id), [A1.id]);
+});

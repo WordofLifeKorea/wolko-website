@@ -5,6 +5,7 @@
  */
 const H = require('../../sourcebook/src/lib/htmlbook');
 const EN = require('../../sourcebook/src/lib/editednas');
+const { edGroups } = require('../../sourcebook/src/lib/edgroups'); // 판 이름 묶음 (데스크톱 판 고르기와 같은 규칙)
 
 const HTML_PREFIX = 'html:'; // 데스크톱과 같은 원고 폴더 이름 (main.js HTML_PREFIX)
 const flat = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
@@ -127,4 +128,4 @@ function othersOn(viewers, me) {
 }
 const editingKey = (s) => `html:${s}`; // 데스크톱과 같은 「고치는 중」 열쇠 (f:s)
 
-module.exports = { htmlShelf, refOf, idsOf, relRefs, isBundledFont, BUNDLED_FONTS, openBook, keyMap, unitIndex, unitNow, editionHtml, COVER_MARK, applyEdit, nasFiles, othersOn, editingKey, flat, H };
+module.exports = { edGroups, htmlShelf, refOf, idsOf, relRefs, isBundledFont, BUNDLED_FONTS, openBook, keyMap, unitIndex, unitNow, editionHtml, COVER_MARK, applyEdit, nasFiles, othersOn, editingKey, flat, H };
