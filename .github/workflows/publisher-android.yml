@@ -65,9 +65,9 @@ jobs:
           XML
       - name: 앱 아이콘
         run: |
-          # 폰 앱 아이콘은 10번 「붉은 도장 성경」 (사용자 2026-12-20 다시 고름, 컴퓨터 앱은 4번 「새싹 책」). 바탕색 = 그림 바탕색이라 둥근·네모 아이콘 모두 이어져 보인다
+          # 앱 아이콘 = 「등대와 책」 (사용자 2026-12-20 최종, 컴퓨터 앱과 같은 그림). 바탕색 = 그림 바탕색이라 둥근·네모 아이콘 모두 이어져 보인다
           mkdir -p assets && cp assets/icon.png assets/icon-only.png
-          npx capacitor-assets generate --android --iconBackgroundColor '#F1EADA' --iconBackgroundColorDark '#F1EADA' --splashBackgroundColor '#F8F4EC'
+          npx capacitor-assets generate --android --iconBackgroundColor '#0B1A2F' --iconBackgroundColorDark '#0B1A2F' --splashBackgroundColor '#F8F4EC'
       - name: 판 번호 (versionCode = 실행 번호, versionName = package.json)
         run: |
           ver=$(node -p "require('./package.json').version")
