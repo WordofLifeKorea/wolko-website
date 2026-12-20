@@ -20,3 +20,13 @@ test('book.json order 읽기·바뀜 알기', () => {
   p.finished.order = 2;
   assert.strictEqual(H.bookFacts(book, p), null);
 });
+test('book.json originalTitle', () => {
+  const j = (o) => JSON.stringify({ format: H.FORMAT, title: 'T', originalTitle: o, editions: [{ id: '12w-teacher', file: 'a.html' }] });
+  assert.strictEqual(H.parseBook(j(' Missing Piece ')).originalTitle, 'Missing Piece');
+  assert.strictEqual(H.parseBook(j(3)).originalTitle, '');
+  const book = H.parseBook(j('Missing Piece'));
+  const p = { title: 'T', titleKo: 'T', booklet: { title: 'T' }, finished: { editions: book.editions.map(e => e.label) } };
+  assert.strictEqual(H.bookFacts(book, p).originalTitle, 'Missing Piece');
+  p.finished.originalTitle = 'Missing Piece';
+  assert.strictEqual(H.bookFacts(book, p), null);
+});

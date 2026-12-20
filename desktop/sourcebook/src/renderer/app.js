@@ -128,7 +128,7 @@ async function refreshList({ cached = false } = {}) {
     const seen = others(p.viewers);
     const by = p.createdBy && p.createdBy.name ? ` · ${p.createdBy.name} 올림` : '';
     if (simpleMode() && p.stage === 'finished') return `<li class="book" data-id="${esc(p.id)}">${bookCover(p, title)}
-      <span class="bk-name">${esc(title)}</span>${shelfMeta(p, seen)}
+      <span class="bk-name">${esc(title)}</span>${p.originalTitle ? `<span class="bk-orig" lang="en">${esc(p.originalTitle)}</span>` : ''}${shelfMeta(p, seen)}
     </li>`;
     return `<li class="book ${locked ? 'locked' : ''} ${busy ? 'busy' : ''}" data-id="${esc(p.id)}">
       <button type="button" class="cover ${look ? look.cls : `theme-${theme}`} ${picked.has(p.id) ? 'picked' : ''}" ${look ? `style="${esc(look.style)}"` : ''} aria-label="${esc(title)} ${locked ? esc(stage) : '열기'}">

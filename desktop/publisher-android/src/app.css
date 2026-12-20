@@ -86,3 +86,5 @@ textarea { resize: vertical; line-height: 1.6; }
 .conflict p { margin: 0; font-size: 14px; line-height: 1.55; }
 
 .toast { position: fixed; left: 12px; right: 12px; bottom: calc(44px + var(--safe-bottom)); z-index: 30; padding: 12px 14px; border-radius: var(--radius); background: #263238; color: #fff; font-size: 14px; line-height: 1.5; }
+/* 책장 카드: 영어 원 모듈 이름 */
+.book .bo { margin: 1px 0 0; font-size: 12px; color: var(--muted); }
