@@ -183,6 +183,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ed-pick { position: relative; }
 .ed-pick.pop #fvEds { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; background: var(--paper-card, #fff); box-shadow: 0 6px 24px rgba(15,42,61,.18); }
 .ed-pick.pop:not(.open) #fvEds { display: none; }
+/* 판 고르기 작은 창 (사용자 2026-12-20: 「너무 각졌다, 버튼 다듬고 따닥따닥 붙이지 말자」): 표 대신 묶음 제목 + 둥근 알약 단추 줄 */
+.ed-pick.pop #fvEds { display: flex; flex-wrap: wrap; gap: 8px; width: max-content; max-width: min(460px, 80vw); padding: 14px 16px 16px; border: 1px solid var(--paper-line); border-radius: 14px; box-shadow: 0 10px 32px rgba(15,42,61,.16), 0 2px 6px rgba(15,42,61,.08); overflow: visible; }
+.ed-pick.pop #fvEds.seg-rows { flex-direction: column; flex-wrap: nowrap; gap: 14px; }
+.ed-pick.pop #fvEds .seg-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ed-pick.pop #fvEds .seg-k { flex-basis: 100%; padding: 0 2px; margin-bottom: -2px; border: 0; background: none; font-size: 12px; font-weight: 700; color: var(--paper-muted); }
+.ed-pick.pop #fvEds .seg-fill { display: none; }
+.ed-pick.pop #fvEds button { height: 32px; min-width: 72px; padding: 0 16px; border: 1px solid var(--paper-btn); border-radius: 999px; background: var(--paper-card, #fff); color: var(--paper-ink); font-size: 13px; transition: background .12s, border-color .12s; }
+.ed-pick.pop #fvEds button:hover { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 8%, var(--paper-card, #fff)); }
+.ed-pick.pop #fvEds button.on { background: var(--acc); border-color: var(--acc); color: #fff; font-weight: 700; }
+#fvEdBtn { border-radius: 999px; padding: 0 14px; }
 #fvEdBtn { font-weight: 600; white-space: pre; }
 .src-list .sb { margin: 0 0 12px; font-size: 13.5px; line-height: 1.8; color: #4a3f37; padding: 6px 10px; margin-left: -10px; margin-right: -10px; border-radius: 4px; cursor: pointer; white-space: pre-wrap; }
 .src-list .sb:hover { background: rgba(239,227,207,.55); }
