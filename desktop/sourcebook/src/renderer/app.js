@@ -161,7 +161,7 @@ function refreshModules({ force = false } = {}) {
   if (!state.auth.loggedIn || state.loggedOut) { mods.data = null; renderModules(); return Promise.resolve(); }
   if (mods.loading) return mods.loading;
   if (!force && mods.data && Date.now() - mods.at < 60000) { renderModules(); return Promise.resolve(); }
-  mods.loading = sb.modules.list().then((r) => { mods.data = r; mods.at = Date.now(); }).catch(() => {}).finally(() => { mods.loading = null; renderModules(); lastListKey = ''; refreshList({ cached: true }); autoShelve().finally(syncShelf); });
+  mods.loading = sb.modules.list().then((r) => { mods.data = r; mods.at = Date.now(); }).catch((err) => { mods.listError = errText(err); }).finally(() => { mods.loading = null; renderModules(); lastListKey = ''; refreshList({ cached: true }); autoShelve().finally(syncShelf); });
   return mods.loading;
 }
 // ── 자동 꽂기: NAS 「앱용 HTML 책」에 올라온 책은 손으로 꽂지 않아도 팀 책장에 꽂힌다 ─────
@@ -171,23 +171,73 @@ const HTML_ROOT = '앱용 HTML 책';
 const inHtmlRoot = (ref) => String(ref || '').normalize('NFC').startsWith(`${HTML_ROOT}/`);
 const autoSkip = new Set(); // 이번에 켠 동안 다시 시도하지 않을 책 (책장에서 뺀 책)
 const autoWait = new Map(); // 꽂지 못한 책 → 다시 해 볼 시각 (아직 올리는 중이거나 잠깐 끊긴 때. 5분 뒤 다시)
-let shelving = false;
-async function autoShelve() {
+let shelving = null; // 꽂는 중이면 그 일 (새로 고침이 끝나기를 기다린다)
+const nasHtmlBooks = (d) => (d && d.modules || []).flatMap(m => (m.books || []).map(ref => ({ ref, name: m.name }))).filter(b => inHtmlRoot(b.ref));
+/**
+ * manual: 새로 고침 단추·⌘R. 5분 기다림을 무시하고 바로 다시 해 보고, 결과를 돌려준다
+ * @returns {{added:number, removed:string[], failed:{ref:string,error:string}[]}}
+ */
+async function autoShelve({ manual = false } = {}) {
+  const none = { added: 0, removed: [], failed: [] };
+  if (shelving) { await shelving.catch(() => {}); if (!manual) return none; }
   const d = mods.data;
-  if (shelving || !d || !d.configured || d.stale || d.error || state.loggedOut || state.offline) return;
-  const todo = (d.modules || []).flatMap(m => (m.books || []).map(ref => ({ ref, name: m.name })))
-    .filter(b => inHtmlRoot(b.ref) && !autoSkip.has(b.ref) && !(autoWait.get(b.ref) > Date.now()) && !bookFrom(b.ref));
-  if (!todo.length) return;
-  shelving = true;
-  let added = 0;
-  try {
+  if (!d || !d.configured || d.stale || d.error || state.loggedOut || state.offline) return none;
+  const books = nasHtmlBooks(d).filter(b => !bookFrom(b.ref));
+  const removed = books.filter(b => autoSkip.has(b.ref)).map(b => b.ref);
+  const todo = books.filter(b => !autoSkip.has(b.ref) && (manual || !(autoWait.get(b.ref) > Date.now())));
+  if (!todo.length) return { ...none, removed };
+  const out = { added: 0, removed, failed: [] };
+  shelving = (async () => {
     for (const b of todo) {
-      const r = await sb.modules.makeHtmlBook(b.ref, b.name, true).catch(err => ({ ok: false, error: err.message }));
-      if (r.ok) { added++; autoWait.delete(b.ref); } else if (r.removed) autoSkip.add(b.ref); else autoWait.set(b.ref, Date.now() + 5 * 60 * 1000);
+      const r = await sb.modules.makeHtmlBook(b.ref, b.name, true).catch(err => ({ ok: false, error: errText(err) }));
+      if (r.ok) { out.added++; autoWait.delete(b.ref); } else if (r.removed) { autoSkip.add(b.ref); out.removed.push(b.ref); } else { autoWait.set(b.ref, Date.now() + 5 * 60 * 1000); out.failed.push({ ref: b.ref, error: r.error || '' }); }
     }
-  } finally { shelving = false; }
-  if (added) { await refreshList(); toast(`NAS 에 새로 올라온 책 ${added}권을 책장에 꽂았어요.`, 5000); }
+  })();
+  try { await shelving; } finally { shelving = null; }
+  if (out.added) { await refreshList(); if (!manual) toast(`NAS 에 새로 올라온 책 ${out.added}권을 책장에 꽂았어요.`, 5000); }
+  renderModules();
+  return out;
 }
+/** 책 폴더 이름 (「앱용 HTML 책/한걸음 더」 → 「한걸음 더」) */
+const refName = (ref) => String(ref).split('/').slice(1).join(' / ') || String(ref);
+/**
+ * 새로 고침 (사용자 2026-12-20: 「새로고침 버튼이 작동을 안 한다, 찾지 못한 교재는 뜨지 않는다」):
+ * 팀 책장과 NAS 목록을 바로 다시 받고, 책장에 없는 책을 꽂고, book.json 을 다시 읽은 뒤 무엇을 했는지 보여 준다
+ */
+let refreshingAll = false;
+async function shelfRefreshNow() {
+  if (refreshingAll) return;
+  refreshingAll = true;
+  const btn = $('#shelfRefresh');
+  btn.disabled = true; btn.textContent = '찾는 중…';
+  const say = (msg) => { const el = $('#nasStatus'); el.textContent = msg; el.hidden = !msg; toast(msg, 9000); };
+  try {
+    if (!state.auth.loggedIn || state.loggedOut) { say('로그인해야 팀 책장과 NAS 책을 볼 수 있어요.'); return; }
+    mods.listError = '';
+    await refreshList();
+    if (state.offline) { say('홈페이지 서버에 닿지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.'); return; }
+    await refreshModules({ force: true });
+    const d = mods.data;
+    if (!d || mods.listError) { say(`NAS 책 목록을 받지 못했어요${mods.listError ? `: ${mods.listError}` : ''}. 잠시 뒤 다시 눌러 주세요.`); return; }
+    if (!d.configured) { say('NAS 책 서비스에 아직 닿지 않아요. 잠시 뒤 다시 눌러 주세요.'); return; }
+    if (d.stale || d.error) { say(`NAS 에 닿지 못해 지난번 목록을 보여 드려요${d.error ? ` (${d.error})` : ''}. 잠시 뒤 다시 눌러 주세요.`); return; }
+    const r = await autoShelve({ manual: true });
+    refreshedAt.clear(); // 남은 책의 book.json(제목·판)도 바로 다시 읽는다
+    await syncShelf();
+    const all = nasHtmlBooks(d);
+    const missing = all.filter(b => !bookFrom(b.ref));
+    const parts = [`NAS 「${HTML_ROOT}」에 ${all.length}권, 책장에 ${all.length - missing.length}권이 있어요.`];
+    parts.push(r.added ? `새로 꽂은 책 ${r.added}권.` : missing.length ? '' : '새로 꽂을 책은 없었어요.');
+    if (r.removed.length) parts.push(`전에 책장에서 뺀 책 ${r.removed.length}권(${r.removed.map(refName).join(', ')})은 다시 꽂지 않았어요. 아래 NAS 칸에서 그 책을 눌러 「책장에 꽂기」로 다시 꽂을 수 있어요.`);
+    if (r.failed.length) parts.push(`꽂지 못한 책 ${r.failed.length}권: ${r.failed.map(f => `${refName(f.ref)}${f.error ? ` (${f.error})` : ''}`).join(', ')}.`);
+    say(parts.filter(Boolean).join(' '));
+  } finally {
+    refreshingAll = false;
+    btn.disabled = false; btn.textContent = '↻ 새로 고침';
+  }
+}
+$('#shelfRefresh').addEventListener('click', shelfRefreshNow);
+if (sb.onShelfRefresh) sb.onShelfRefresh(() => { if (!$('#library').hidden) shelfRefreshNow(); });
 // ── 책장을 NAS 와 맞추기 (2026-12-20): 폴더를 합치거나 옮기거나 제목을 바꾸면 책장도 따라간다 ─────
 // · 「앱용 HTML 책」에서 폴더가 사라진 책: 두 번 잇달아 받은 NAS 목록에 없고, 프로그램이 한 번 더 물어봐도 없으면 책장에서 내린다.
 //   사람이 뺀 것과 달리 표시해 두어, 같은 폴더가 다시 오면 예전 자리(고친 글 그대로)로 되살아난다.
@@ -340,7 +390,7 @@ function renderModules() {
   $('#nasMods').hidden = !show;
   if (!show) { lastModKey = ''; return; }
   // 읽은 시각(scannedAt)은 받을 때마다 바뀌므로 빼고, 목록이 바뀌었을 때만 다시 그린다
-  const key = JSON.stringify([d.modules, d.stale, d.error, state.projects.map(b => b.fromPath || '')]);
+  const key = JSON.stringify([d.modules, d.stale, d.error, state.projects.map(b => b.fromPath || ''), [...autoSkip]]);
   if (key === lastModKey) return;
   lastModKey = key;
   const list = d.modules || [];
@@ -349,7 +399,7 @@ function renderModules() {
     : `${list.every(m => !m.files.length) ? `HTML 책 ${list.length}권` : `Translations 폴더 · 모듈 ${list.length}개, 문서 ${files}개`}${d.stale ? ` · NAS에 닿지 못해 마지막으로 받은 목록이에요` : ''}`;
   $('#modules').innerHTML = list.map((m, i) => `<li><button type="button" class="mod-card" data-i="${i}">
       <span class="mod-name">${esc(m.name)}</span>
-      <span class="mod-meta">${!m.files.length ? `HTML 책${m.books.length > 1 ? ` ${m.books.length}권` : ''}${bookFrom(m.books[0]) ? ' · 책장에 있음' : ''}` : `${(m.books || []).length ? `HTML 책 ${m.books.length}권 · ` : ''}${m.file ? '문서 1개' : `문서 ${m.files.length}개`} · ${esc(fmtSize(m.bytes || 0))}`}</span>
+      <span class="mod-meta">${!m.files.length ? `HTML 책${m.books.length > 1 ? ` ${m.books.length}권` : ''}${bookFrom(m.books[0]) ? ' · 책장에 있음' : inHtmlRoot(m.books[0]) ? (autoSkip.has(m.books[0]) ? ' · <b class="mod-off">책장에서 뺀 책</b>' : ' · <b class="mod-off">책장에 없음</b>') : ''}` : `${(m.books || []).length ? `HTML 책 ${m.books.length}권 · ` : ''}${m.file ? '문서 1개' : `문서 ${m.files.length}개`} · ${esc(fmtSize(m.bytes || 0))}`}</span>
       ${m.mtime && m.files.length ? `<span class="mod-meta">${esc(fmtDay(m.mtime))} 고침</span>` : ''}
     </button></li>`).join('');
   if (mods.open && $('#moduleDlg').open) renderModuleFiles();

@@ -2657,6 +2657,9 @@ app.whenReady().then(async () => {
       ...(process.platform === 'darwin' ? [] : [{ label: '다시 하기', accelerator: 'Ctrl+Y', click: hist('redo'), visible: false }]),
       { type: 'separator' }, { role: 'cut', label: '잘라내기' }, { role: 'copy', label: '복사' }, { role: 'paste', label: '붙여넣기' }, { role: 'selectAll', label: '모두 선택' },
     ],
+  }, {
+    label: '보기',
+    submenu: [{ label: '새로 고침', accelerator: 'CmdOrCtrl+R', click: () => send('shelf:refresh') }],
   }, { role: 'windowMenu' }]));
   noteLaunch();
   // 끊긴 동안 고친 것은 고친 사람이 로그인해 있을 때만 보낸다

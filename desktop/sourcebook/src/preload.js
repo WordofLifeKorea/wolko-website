@@ -117,6 +117,8 @@ contextBridge.exposeInMainWorld('sourcebook', {
   launchInfo: () => ipcRenderer.invoke('app:launchInfo'),
   // 편집 메뉴의 되돌리기·다시 하기 ('undo' | 'redo')
   onHistory: on('edit:history'),
+  // 보기 메뉴의 새로 고침 (⌘/Ctrl+R): 책장·NAS 목록을 바로 다시 읽는다
+  onShelfRefresh: on('shelf:refresh'),
   // 창을 닫기 직전: 아직 저장하지 않은 입력을 저장하고 알린다
   onFlush: (fn) => ipcRenderer.on('app:flush', async (_e, token) => { try { await fn(); } finally { ipcRenderer.send('app:flushed', token); } }),
 });
