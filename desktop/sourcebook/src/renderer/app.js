@@ -1399,13 +1399,34 @@ function fitFv() {
   const w = page ? page.getBoundingClientRect().width : doc.body.getBoundingClientRect().width;
   if (!w) return;
   const fit = Math.max(0.5, Math.min(1.8, (fr.clientWidth - 40) / w));
-  doc.documentElement.style.zoom = String(Math.round(Math.max(0.4, Math.min(3, fit * userZoom)) * 1000) / 1000);
-  $('#fvZoomPct').textContent = `${Math.round(userZoom * 100)}%`;
+  // 한 페이지 보기 (사용자 2026-12-20): 한 쪽이 창 높이(와 너비) 안에 통째로 들어오는 배율. +/−/폭 맞춤을 누르면 풀린다
+  const h = page ? page.getBoundingClientRect().height : 0;
+  const pageZ = h ? Math.min((fr.clientHeight - 32) / h, (fr.clientWidth - 40) / w) : 0;
+  const z = fvPageMode && pageZ > 0 ? pageZ : fit * userZoom;
+  doc.documentElement.style.zoom = String(Math.round(Math.max(0.2, Math.min(3, z)) * 1000) / 1000);
+  $('#fvZoomPct').textContent = fvPageMode && pageZ > 0 ? `${Math.round(pageZ / fit * 100)}%` : `${Math.round(userZoom * 100)}%`;
+  $('#fvZoomPage').classList.toggle('on', fvPageMode);
+  $('#fvZoomPage').setAttribute('aria-pressed', String(fvPageMode));
+}
+let fvPageMode = false;
+/** 한 페이지 보기: 지금 창 맨 위에 걸친 쪽을 골라, 배율을 맞춘 뒤 그 쪽 머리로 옮긴다 */
+function fvShowOnePage() {
+  const fr = $('#fvPreview');
+  const doc = fr.contentDocument;
+  let target = null;
+  if (doc) {
+    const pages = [...doc.querySelectorAll('.page')];
+    target = pages.find(pg => pg.getBoundingClientRect().bottom > fr.clientHeight * 0.3) || pages[0] || null;
+  }
+  fvPageMode = true;
+  fitFv();
+  if (target) target.scrollIntoView({ block: 'center' });
 }
 new ResizeObserver(() => fitFv()).observe($('#fvPreview'));
 $('#fvZoomIn').addEventListener('click', () => setZoom(userZoom + 0.1));
 $('#fvZoomOut').addEventListener('click', () => setZoom(userZoom - 0.1));
 $('#fvZoomFit').addEventListener('click', () => setZoom(1));
+$('#fvZoomPage').addEventListener('click', fvShowOnePage);
 $('#finView').addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(userZoom + (e.deltaY < 0 ? 0.1 : -0.1)); } }, { passive: false });
 /** 누른 쪽이 속한 과 (그 쪽부터 앞으로 거슬러 과 첫 쪽의 제목을 찾는다) */
 function fvLessonOf(el) {
@@ -2960,6 +2981,7 @@ function fitPreview(fr = $('#preview')) {
 // 확대: 1 = 칸 너비에 맞춤. 원문 글자도 같은 비율로 키운다
 let userZoom = Number(localStorage.getItem('sb.zoom')) || 1;
 function setZoom(z) {
+  fvPageMode = false; // 배율을 바꾸면 한 페이지 보기는 풀린다
   userZoom = Math.round(Math.max(0.6, Math.min(2.5, z)) * 10) / 10;
   localStorage.setItem('sb.zoom', String(userZoom));
   $('#project').style.setProperty('--read-scale', String(userZoom));
