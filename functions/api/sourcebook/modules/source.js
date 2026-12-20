@@ -44,6 +44,7 @@ export async function onRequestGet({ env, request }) {
     'Content-Type': 'application/octet-stream',
     'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(file.split('/').pop())}`,
     'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+    'Access-Control-Allow-Origin': '*', // 안드로이드 앱(웹뷰)이 받도록. 로그인 토큰이 있어야 하는 것은 그대로
   };
   const length = res.headers.get('content-length');
   if (length) headers['Content-Length'] = length;

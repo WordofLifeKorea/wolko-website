@@ -21,7 +21,7 @@ export async function onRequestGet({ env, request, params }) {
   if (!ID_RE.test(id) || !COVER_RE.test(c)) return json({ error: BAD }, 400);
   const r = await env.CAMP_KV.getWithMetadata(coverKey(id, c), 'arrayBuffer');
   if (!r || !r.value) return json({ error: '표지 그림을 찾지 못했어요.' }, 404);
-  return new Response(r.value, { headers: { 'Content-Type': r.metadata?.mime || 'image/png', 'Cache-Control': 'private, max-age=86400' } });
+  return new Response(r.value, { headers: { 'Content-Type': r.metadata?.mime || 'image/png', 'Cache-Control': 'private, max-age=86400', 'Access-Control-Allow-Origin': '*' } });
 }
 
 export async function onRequestPost({ env, request, params }) {
