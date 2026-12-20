@@ -32,35 +32,36 @@ const campusDay = campusDayEntry && campusDayEntry.data.status === 'open' ? camp
 const HERO_VIDEO = { poster: '/videos/home-hero-poster.jpg?v=2', webm: '/videos/home-hero.webm?v=2', mp4: '/videos/home-hero.mp4?v=2' };
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
-// 월코 비전 다섯 가지 — 펼치기 없이 다섯 칸에 글을 모두 보여 준다
+// 월코 핵심 5가지 — Word of Life 본부(wol.org/about)의 'Global Ministry Distinctives' 다섯 가지와 같은 이름·한 줄 글.
+// 월코소개(about) 페이지의 '핵심 5가지'와 글자까지 맞춘다 (2026-12-20 요청). 긴 글(d)은 펼쳤을 때 보인다.
 const visions = [
   {
-    ko: '성경중심', en: 'Bible-Centered',
-    sKo: '모든 사역은 변하지 않는 하나님의 말씀 위에 서 있습니다.', sEn: 'Every ministry stands firmly on the unchanging Word of God.',
+    ko: '성경 중심', en: 'Bible-Centered',
+    sKo: '하나님의 말씀이 우리 삶과 사역의 기준입니다.', sEn: "The clear truth of God's Word is our guide.",
     dKo: '월코의 모든 사역 한가운데에는 변하지 않는 성경의 진리가 있습니다. 성경은 단순한 책이 아니라 우리의 기초이자 삶의 길잡이이며, 흔들리지 않는 소망의 근원입니다. 여름 캠프부터 제주 월비의 깊이 있는 성경 공부까지, 월코가 하는 모든 일은 하나님의 말씀 위에 굳게 서 있습니다.',
     dEn: 'At the heart of every WOLKO ministry is the unchanging truth of Scripture. The Bible is not merely a book — it is our foundation, our guide for life, and our unshakeable source of hope. From summer camps to the deep Bible studies at WOLBI Jeju, everything we do is firmly built on the Word of God.',
   },
   {
     ko: '청소년 사역 중심', en: 'Youth-Focused',
-    sKo: '그리스도를 위해 세상을 바꿀 다음 세대에 온 힘을 쏟습니다.', sEn: 'We pour everything into a generation that can change the world for Christ.',
+    sKo: '다음 세대 안에 담긴 가능성을 볼 때 우리의 열정이 뜨거워집니다.', sEn: 'The potential of the next generation is our passion.',
     dKo: '월코를 움직이는 힘은 다음 세대를 향한 열정입니다. 그들 안에는 그리스도를 위해 세상을 바꿀 놀라운 가능성이 있습니다. 그 가능성을 믿기에, 월코는 모든 사역에 온 힘을 쏟습니다.',
     dEn: 'The driving force behind WOLKO is a passion for the next generation. Young people hold incredible potential to change the world for Christ. Because we believe in that potential, WOLKO pours everything into every ministry we do.',
   },
   {
-    ko: '복음전파', en: 'Evangelism',
-    sKo: '오직 예수 그리스도 안에 있는 구원의 소식, 복음을 모든 세대에 전합니다.', sEn: 'We share the Gospel, the message of salvation in Jesus Christ alone, with every generation.',
+    ko: '복음 중심', en: 'Gospel-Driven',
+    sKo: '우리가 전하고자 하는 메시지는 바로 예수님의 복음입니다.', sEn: 'The Good News of Jesus is our message.',
     dKo: '월코가 전하는 메시지는 단순하지만 삶을 바꿉니다. 바로 예수 그리스도가 해답이라는 것입니다. 역동적인 청소년 사역, 성경학교 캠퍼스, 해외 선교, 청소년 캠프를 통해 월코는 모든 세대에 복음을 전하는 일에 힘쓰고 있습니다.',
     dEn: 'The message WOLKO carries is simple, yet life-changing: Jesus Christ is the answer. Through dynamic youth ministry, Bible school campuses, international missions, and youth camps, WOLKO is committed to sharing the Gospel with every generation.',
   },
   {
-    ko: '제자훈련', en: 'Discipleship',
-    sKo: '지상명령에 순종해 제자를 세우고, 그 제자가 또 제자를 세웁니다.', sEn: 'Obeying the Great Commission, we make disciples who make disciples.',
+    ko: '제자 삼기', en: 'Disciple-Making',
+    sKo: '다시 제자를 세우는 제자를 훈련하는 것이 우리의 방식입니다.', sEn: 'The training of multipliers is our method.',
     dKo: '월코는 주님께서 주신 지상명령에 순종하여 제자를 세웁니다. 참 제자는 또 다른 제자를 세웁니다.',
     dEn: 'In obedience to the Great Commission, WOLKO makes disciples — and true disciples make more disciples.',
   },
   {
-    ko: '열정과 헌신', en: 'Passion-Driven',
-    sKo: '그리스도를 위해 사는 기쁨과 확신이 모든 일을 움직입니다.', sEn: 'The joy and conviction of living for Christ drives everything we do.',
+    ko: '열정과 헌신', en: 'High Energy',
+    sKo: '그리스도 안에서 누리는 생동감 넘치는 삶이 우리 사역의 원동력입니다.', sEn: 'The excitement of life in Christ is our culture.',
     dKo: '월코는 열정과 목적, 그리고 복음을 전하려는 하나 된 헌신 위에 세워졌습니다. 그리스도를 위해 사는 것은 우리가 아는 가장 위대한 모험이며, 그 기쁨과 확신이 월코의 모든 일을 움직입니다.',
     dEn: 'WOLKO was built on passion, purpose, and a unified devotion to sharing the Gospel. Living for Christ is the greatest adventure we know — and that excitement and conviction drives everything we do.',
   },
