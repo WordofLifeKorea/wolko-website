@@ -3,9 +3,11 @@
  * 데스크톱 앱과 같은 서버 책장을 쓴다: 고친 글은 책(D1)의 manuscript.ids 에, NAS 「앱 수정본」에도 같은 꼴로.
  */
 import { App } from '@capacitor/app';
-import { createApi } from './api.js';
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { FileOpener } from '@capawesome-team/capacitor-file-opener';
+import { createApi, SERVER } from './api.js';
 import * as C from './core.js';
-import { checkUpdate } from './update.js';
+import { checkUpdate, fileUrl, toBase64 } from './update.js';
 
 const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0'; // build.mjs 가 package.json 판을 넣는다
 
@@ -94,16 +96,63 @@ async function openShelf() {
   findUpdate();
   await loadShelf();
 }
-// 새 판 알림 (앱을 켜고 처음 책장을 열 때 한 번). 「받기」는 휴대폰 브라우저로 APK 를 받는다 — 받은 뒤 알림에서 열어 설치
-let updateChecked = false;
+// 새 판 알림 (앱을 켜고 처음 책장을 열 때 한 번). NAS 의 APK 를 앱 안에서 받아 안드로이드 설치 화면을 띄운다
+let updateChecked = false, updating = false;
 async function findUpdate() {
-  if (updateChecked) return;
+  if (updateChecked || !token) return;
   updateChecked = true;
-  const u = await checkUpdate(APP_VERSION);
+  const u = await checkUpdate(api, APP_VERSION);
   if (!u) return;
-  $('#updateText').textContent = `새 판 ${u.version} 이 나왔어요 (지금 ${APP_VERSION}). 받은 뒤 알림에서 파일을 열어 「업데이트」를 눌러 주세요. 책과 로그인은 그대로 남아요.`;
-  $('#updateBtn').onclick = () => { window.location.href = u.url; };
+  $('#updateText').textContent = `새 판 ${u.version} 이 나왔어요 (지금 ${APP_VERSION}). 「새 판 받기」를 누르면 받은 뒤 설치 화면이 열려요. 「업데이트」를 눌러 주세요. 책과 로그인은 그대로 남아요.`;
+  $('#updateBtn').onclick = () => installUpdate(u);
   $('#update').hidden = false;
+}
+async function installUpdate(u) {
+  if (updating) return;
+  updating = true;
+  const btn = $('#updateBtn'), text = $('#updateText');
+  btn.disabled = true;
+  try {
+    const path = 'wolko-publisher-update.apk';
+    let uri;
+    try {
+      const st = await Filesystem.stat({ path, directory: Directory.Cache }); // 전에 다 받아 둔 같은 판이면 다시 받지 않는다
+      uri = u.size && st.size === u.size ? st.uri : null;
+    } catch { uri = null; }
+    if (!uri || localStorage.getItem('wp.updateVer') !== u.version) {
+      const res = await fetch(`${SERVER}${fileUrl(u)}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok || !res.body) throw new Error('down');
+      const total = u.size || Number(res.headers.get('content-length')) || 0;
+      const reader = res.body.getReader(), chunks = [];
+      let got = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value); got += value.length;
+        if (total) btn.textContent = `받는 중 ${Math.min(99, Math.floor(got * 100 / total))}%`;
+      }
+      if (total && got !== total) throw new Error('size');
+      btn.textContent = '저장하는 중…';
+      const all = new Uint8Array(got);
+      let at = 0;
+      for (const c of chunks) { all.set(c, at); at += c.length; }
+      const PIECE = 3 * 1024 * 1024; // 다리(bridge)에 한 번에 너무 크게 싣지 않는다
+      for (let i = 0; i < all.length; i += PIECE) {
+        const data = toBase64(all.subarray(i, i + PIECE));
+        if (i === 0) await Filesystem.writeFile({ path, data, directory: Directory.Cache });
+        else await Filesystem.appendFile({ path, data, directory: Directory.Cache });
+      }
+      uri = (await Filesystem.getUri({ path, directory: Directory.Cache })).uri;
+      localStorage.setItem('wp.updateVer', u.version);
+    }
+    btn.textContent = '설치 화면 여는 중…';
+    await FileOpener.openFile({ path: uri, mimeType: 'application/vnd.android.package-archive' });
+    text.textContent = `설치 화면에서 「업데이트」를 눌러 주세요. 처음이면 「이 출처 허용」을 켠 뒤 뒤로 가기를 눌러 주세요. 설치 화면이 사라졌으면 「새 판 받기」를 다시 누르세요.`;
+  } catch {
+    text.textContent = '새 판을 받지 못했어요. 인터넷과 NAS가 켜져 있는지 확인한 뒤 다시 눌러 주세요.';
+  } finally {
+    btn.disabled = false; btn.textContent = '새 판 받기'; updating = false;
+  }
 }
 $('#updateLater').addEventListener('click', () => { $('#update').hidden = true; });
 async function loadShelf() {
@@ -160,7 +209,7 @@ async function openBook(id) {
   show('reader');
   $('#bookTitle').textContent = (books.find(b => b.id === id) || {}).title || '';
   $('#bookWho').textContent = ''; setStatus('');
-  $('#edition').replaceChildren(); $('#lesson').replaceChildren();
+  $('#editionName').textContent = ''; $('#lesson').replaceChildren();
   $('#page').srcdoc = '';
   loading('책을 받는 중이에요…');
   const my = book = { id, blobs: new Map(), applied: new Map() };
@@ -187,11 +236,7 @@ async function openBook(id) {
     // 판 고르기 (지난번에 본 판)
     const last = localStorage.getItem(LS.ed + id);
     my.ed = my.info.outputs.some(o => o.name === last) ? last : my.info.outputs[0].name;
-    // 판이 12과·4과·소책자처럼 묶이면 묶음마다 칸을 나눠 보여 준다 (optgroup)
-    const outs = my.info.outputs, opt = (o, text) => el('option', { value: o.name, text, selected: o.name === my.ed });
-    const groups = C.edGroups(outs.map(o => o.label));
-    if (groups) for (const g of groups) $('#edition').append(el('optgroup', { label: g.key }, ...g.items.map(x => opt(outs[x.i], `${g.key} ${x.who}`))));
-    else for (const o of outs) $('#edition').append(opt(o, o.label));
+    showEdition(my);
     await loadAssets(my);
     if (book !== my) return;
     await render();
@@ -264,7 +309,36 @@ window.addEventListener('resize', fit);
 function setZoom(z) { userZoom = Math.max(1, Math.min(2.5, Math.round(z * 10) / 10)); localStorage.setItem(LS.zoom, String(userZoom)); fit(); }
 $('#zoomIn').addEventListener('click', () => setZoom(userZoom + 0.25));
 $('#zoomOut').addEventListener('click', () => setZoom(userZoom - 0.25));
-$('#edition').addEventListener('change', () => { if (!book) return; book.ed = $('#edition').value; localStorage.setItem(LS.ed + book.id, book.ed); render(); });
+// 판 고르기: 아래에서 올라오는 칸. 판이 12과·4과·소책자처럼 묶이면 묶음마다 작은 제목을 두고 대상(교사용·초등용…)을 버튼으로 (데스크톱과 같은 묶음 규칙)
+function showEdition(my) {
+  const o = my.info.outputs.find(x => x.name === my.ed);
+  $('#editionName').textContent = o ? o.label : '';
+  $('#editionBtn').disabled = my.info.outputs.length < 2;
+}
+function openEditions() {
+  if (!book || !book.info) return;
+  const my = book, outs = my.info.outputs;
+  const pick = (o, text) => {
+    const b = el('button', { type: 'button', text });
+    b.setAttribute('aria-pressed', String(o.name === my.ed));
+    b.addEventListener('click', () => {
+      $('#edSheet').hidden = true;
+      if (book !== my || my.ed === o.name) return;
+      my.ed = o.name; localStorage.setItem(LS.ed + my.id, my.ed); showEdition(my); render();
+    });
+    return b;
+  };
+  const groups = C.edGroups(outs.map(o => o.label));
+  const list = groups
+    ? groups.map(g => el('section', { class: 'ed-group' }, el('h3', { text: g.key }),
+      el('div', { class: 'ed-grid' }, ...g.items.map(x => pick(outs[x.i], x.who)))))
+    : [el('section', { class: 'ed-group' }, el('div', { class: 'ed-grid wide' }, ...outs.map(o => pick(o, o.label))))];
+  $('#edList').replaceChildren(...list);
+  $('#edSheet').hidden = false;
+}
+$('#editionBtn').addEventListener('click', openEditions);
+$('#edClose').addEventListener('click', () => { $('#edSheet').hidden = true; });
+$('#edSheet').addEventListener('click', (ev) => { if (ev.target === $('#edSheet')) $('#edSheet').hidden = true; });
 $('#lesson').addEventListener('change', () => {
   const doc = $('#page').contentDocument; const no = $('#lesson').value; if (!doc || !no) return;
   const a = doc.querySelector(`article.lesson[data-lesson="${CSS.escape(no)}"]`) || [...doc.querySelectorAll('article.lesson')][Number(no) - 1];
@@ -410,7 +484,7 @@ function closeBook() {
     for (const u of book.blobs.values()) URL.revokeObjectURL(u);
     if (book.pickedUrl) URL.revokeObjectURL(book.pickedUrl);
   }
-  book = null; editing = null; $('#sheet').hidden = true;
+  book = null; editing = null; $('#sheet').hidden = true; $('#edSheet').hidden = true;
   if (token) sendPresence();
 }
 $('#backBtn').addEventListener('click', () => { show('shelf'); closeBook(); loadShelf(); });
@@ -420,6 +494,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && bo
 try {
   App.addListener('backButton', () => {
     if (!$('#sheet').hidden) closeSheet();
+    else if (!$('#edSheet').hidden) $('#edSheet').hidden = true;
     else if (!$('#reader').hidden) $('#backBtn').click();
     else App.exitApp();
   });

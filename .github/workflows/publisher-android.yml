@@ -52,6 +52,17 @@ jobs:
         run: |
           npx cap add android
           npx cap sync android
+          # 앱 안에서 받은 새 판 APK 로 설치 화면을 여는 권한, 받은 파일을 설치 화면에 건네는 길(FileProvider)
+          m=android/app/src/main/AndroidManifest.xml
+          grep -q REQUEST_INSTALL_PACKAGES $m || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>#' $m
+          grep -n 'REQUEST_INSTALL_PACKAGES\|fileprovider' $m
+          cat > android/app/src/main/res/xml/file_paths.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <paths xmlns:android="http://schemas.android.com/apk/res/android">
+              <files-path name="files" path="." />
+              <cache-path name="cache" path="." />
+          </paths>
+          XML
       - name: 앱 아이콘
         run: |
           mkdir -p assets && cp ../sourcebook/build/icon.png assets/icon-only.png
@@ -110,7 +121,7 @@ jobs:
           path: desktop/publisher-android/dist/*.apk
           if-no-files-found: error
   release:
-    # 태그일 때만, 쓰기 권한은 이 작업에만. 앱이 볼 수 있게 초안이 아닌 릴리스로 (--latest=false: 저장소 대표 릴리스는 건드리지 않는다)
+    # 태그일 때만, 쓰기 권한은 이 작업에만. 앱은 NAS 에서 새 판을 받으므로 GitHub 릴리스는 파일 보관용 초안이다
     if: startsWith(github.ref, 'refs/tags/publisher-android-v')
     needs: apk
     runs-on: ubuntu-latest
@@ -124,4 +135,4 @@ jobs:
       - name: 초안 릴리스
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.apk --repo "$GITHUB_REPOSITORY" --latest=false --title "WOLKO Publisher 안드로이드 ${GITHUB_REF_NAME#publisher-android-v}" --notes "폰에 직접 까는 APK 입니다. 처음 깔 때 「출처를 알 수 없는 앱 설치」를 허용해 주세요. 깔린 앱은 책장을 열 때 이 릴리스를 보고 새 판을 알려 줍니다."
+        run: gh release create "$GITHUB_REF_NAME" dist/*.apk --repo "$GITHUB_REPOSITORY" --draft --latest=false --title "WOLKO Publisher 안드로이드 ${GITHUB_REF_NAME#publisher-android-v}" --notes "NAS 「월코 소스북 설치파일/android/<판>/」 에 넣으면 깔린 앱이 책장을 열 때 새 판을 알려 주고 앱 안에서 받아 설치 화면을 엽니다."

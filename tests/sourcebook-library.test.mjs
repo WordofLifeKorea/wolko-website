@@ -111,6 +111,10 @@ function installers() {
   put('0.1.9/wolko-publisher-0.1.9-mac-universal.dmg', 'mac-9');
   put('0.2.0-beta/wolko-publisher-0.2.0-win-x64.exe', 'beta');
   put('notes/readme.txt');
+  put('android/0.1.1/wolko-publisher-android-0.1.1-release.apk', 'apk-1');
+  put('android/0.1.12/wolko-publisher-android-0.1.12-release.apk', 'apk-12');
+  put('android/0.2.0/notes.txt');
+  put('0.5.0/stray.apk', 'stray');
   const outside = mkdtempSync(join(tmpdir(), 'outside-'));
   writeFileSync(join(outside, 'evil.exe'), 'evil');
   mkdirSync(join(setup, '0.3.0'));
@@ -124,6 +128,11 @@ test('installers: newest per platform with sha512 from latest*.yml, links and od
   assert.deepEqual(await latestInstaller(root, 'win'), { version: '0.1.10', name: 'wolko-publisher-0.1.10-win-x64.exe', size: 7, sha512: 'QUJD' });
   assert.deepEqual(await latestInstaller(root, 'mac'), { version: '0.1.9', name: 'wolko-publisher-0.1.9-mac-universal.dmg', size: 5, sha512: '' });
   assert.equal(await latestInstaller(root, 'linux'), null);
+  // 안드로이드 APK 는 「android」 폴더 안에서만, 윈도우·맥은 그 폴더를 보지 않는다
+  assert.deepEqual(await latestInstaller(root, 'android'), { version: '0.1.12', name: 'wolko-publisher-android-0.1.12-release.apk', size: 6, sha512: '' });
+  assert.ok(await resolveInstaller(root, '0.1.1', 'wolko-publisher-android-0.1.1-release.apk'));
+  assert.equal(await resolveInstaller(root, '0.5.0', 'stray.apk'), null);
+  assert.equal(await resolveInstaller(root, '0.1.10', 'wolko-publisher-0.1.10-win-x64.exe').then(x => !!x), true);
   assert.equal(await latestInstaller(mkdtempSync(join(tmpdir(), 'empty-')), 'win'), null);
   assert.ok(await resolveInstaller(root, '0.1.6', 'wolko-sourcebook-0.1.6-mac-universal.dmg'));
   for (const [v, n] of [['0.3.0', 'wolko-publisher-0.3.0-win-x64.exe'], ['0.4.0', 'evil.exe'], ['0.1.6', '../0.1.10/wolko-publisher-0.1.10-win-x64.exe'],
@@ -237,6 +246,11 @@ test('update API: login, not configured, newest installer and file passthrough, 
   assert.deepEqual(win, { configured: true, installer: { version: '0.1.10', name: 'wolko-publisher-0.1.10-win-x64.exe', size: 7, sha512: '' } });
   const mac = await (await latestUpdate({ env: env2, request: get(token2, '/api/sourcebook/update/latest?platform=mac') })).json();
   assert.equal(mac.installer.version, '0.1.9');
+  const android = await (await latestUpdate({ env: env2, request: get(token2, '/api/sourcebook/update/latest?platform=android') })).json();
+  assert.equal(android.installer.name, 'wolko-publisher-android-0.1.12-release.apk');
+  const apk = await updateFile({ env: env2, request: get(token2, '/api/sourcebook/update/file?version=0.1.12&name=wolko-publisher-android-0.1.12-release.apk') });
+  assert.equal(apk.headers.get('access-control-allow-origin'), '*');
+  assert.equal(await apk.text(), 'apk-12');
   const r = await updateFile({ env: env2, request: get(token2, '/api/sourcebook/update/file?version=0.1.10&name=wolko-publisher-0.1.10-win-x64.exe') });
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('content-type'), 'application/octet-stream');
