@@ -73,6 +73,8 @@ export function summarize(project) {
   if (Number.isInteger(fin.lessons) && fin.lessons >= 0) out.lessons = Math.min(fin.lessons, 999);
   // 훈련 순서 (NAS book.json "order"): 책장이 이 순서로 놓는다
   if (Number.isInteger(fin.order) && fin.order > 0 && fin.order < 1000) out.order = fin.order;
+  // 영어 원 모듈 이름 (book.json "originalTitle"): 책장 카드 제목 아래 작게
+  if (typeof fin.originalTitle === 'string' && fin.originalTitle.trim()) out.originalTitle = str(fin.originalTitle.trim(), 120);
   if (fin.colors && typeof fin.colors === 'object') {
     const col = {};
     for (const k of ['main', 'accent', 'paper']) if (/^#[0-9a-fA-F]{3,8}$/.test(String(fin.colors[k] || ''))) col[k] = fin.colors[k];

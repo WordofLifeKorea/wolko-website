@@ -32,7 +32,9 @@ function parseBook(text) {
   const cover = typeof b.cover === 'string' && coverRel(b.cover) ? b.cover : '';
   // 훈련 순서 (사용자 2026-12-20): 책장이 이 숫자 순으로 놓는다. 1 부터, 없으면 0 (맨 뒤)
   const order = Number.isInteger(b.order) && b.order > 0 && b.order < 1000 ? b.order : 0;
-  return { cover, order, format: FORMAT, title: str(b.title), subtitle: str(b.subtitle), module: str(b.module), series: str(b.series), updated: str(b.updated, 40), style: okName(b.style) ? b.style : 'style.css', editions };
+  // 영어 원 모듈 이름 (사용자 2026-12-20): 책장 카드 제목 아래 작게. 책 본문·표지에는 쓰지 않는다
+  const originalTitle = str(b.originalTitle, 120).trim();
+  return { cover, order, originalTitle, format: FORMAT, title: str(b.title), subtitle: str(b.subtitle), module: str(b.module), series: str(b.series), updated: str(b.updated, 40), style: okName(b.style) ? b.style : 'style.css', editions };
 }
 
 /** 여는 태그 안의 속성 값 */
@@ -252,9 +254,11 @@ function bookFacts(book, project) {
   const editionsChanged = editions.join('\n') !== was.join('\n');
   const titleChanged = !!title && (title !== (project.titleKo || project.title || '') || title !== (bk.title || ''));
   const order = book.order || 0;
+  const originalTitle = book.originalTitle || '';
   const same = !titleChanged && (book.subtitle || '') === (bk.subtitle || '') && (book.series || '') === (bk.series || '') && !editionsChanged
-    && order === ((project.finished && project.finished.order) || 0);
-  return same ? null : { title, subtitle: book.subtitle || '', series: book.series || '', editions, editionsChanged, order };
+    && order === ((project.finished && project.finished.order) || 0)
+    && originalTitle === ((project.finished && project.finished.originalTitle) || '');
+  return same ? null : { title, subtitle: book.subtitle || '', series: book.series || '', editions, editionsChanged, order, originalTitle };
 }
 
 /**

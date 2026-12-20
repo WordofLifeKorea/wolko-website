@@ -176,6 +176,7 @@ function renderShelf() {
     const seen = C.othersOn(b.viewers, me);
     const meta = [b.editions && b.editions.length ? `${b.editions.length}개 판` : '', b.lessons ? `${b.lessons}과` : ''].filter(Boolean).join(' · ');
     const card = el('button', { class: 'book', type: 'button' }, cover, el('p', { class: 'bt', text: b.title || '(제목 없음)' }),
+      b.originalTitle ? el('p', { class: 'bo', lang: 'en', text: b.originalTitle }) : null,
       el('p', { class: 'bm', text: [meta, seen.seeing.length ? `${seen.seeing.join(', ')} 님이 보는 중` : ''].filter(Boolean).join(' · ') }));
     card.addEventListener('click', () => openBook(b.id));
     box.append(card);
