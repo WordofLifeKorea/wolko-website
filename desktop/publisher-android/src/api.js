@@ -30,6 +30,7 @@ function createApi({ getToken, fetchImpl = (...a) => fetch(...a), server = SERVE
   return {
     login: (email, password) => call('/api/hub/account-login', { method: 'POST', body: { email, password }, auth: false }),
     listBooks: () => call('/api/sourcebook/books', { timeout: 30000 }),
+    listModules: () => call('/api/sourcebook/modules', { timeout: 60000 }), // NAS 「앱용 HTML 책」 목록 (새로 고침 결과 알림)
     getBook: (id, ifRev) => call(`/api/sourcebook/books/${q(id)}${ifRev ? `?ifRev=${Number(ifRev)}` : ''}`),
     putBook: (id, rev, project) => call(`/api/sourcebook/books/${q(id)}`, { method: 'PUT', body: { rev, project } }),
     presence: (body) => call('/api/sourcebook/presence', { method: 'POST', body, timeout: 15000 }),

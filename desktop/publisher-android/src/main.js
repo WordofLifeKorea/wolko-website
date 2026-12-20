@@ -200,7 +200,27 @@ async function shelfCover(ref, box) {
   if (url && box.isConnected) { box.classList.add('has-img'); box.prepend(el('img', { src: url, alt: '' })); }
 }
 $('#search').addEventListener('input', renderShelf);
-$('#refreshBtn').addEventListener('click', loadShelf);
+// 새로 고침 (사용자 2026-12-20: 「눌러도 작동을 안 한다」): 팀 책장과 NAS 「앱용 HTML 책」 목록을 다시 받고 결과를 알려 준다.
+// 새 NAS 책을 책장에 꽂는 일은 컴퓨터 앱이 한다: 폰은 책장에 아직 없는 NAS 책의 이름만 알려 준다
+$('#refreshBtn').addEventListener('click', async () => {
+  const btn = $('#refreshBtn');
+  if (btn.disabled) return;
+  btn.disabled = true; btn.textContent = '받는 중…';
+  const before = new Set(books.map(b => b.id));
+  try {
+    await loadShelf();
+    const added = books.filter(b => !before.has(b.id)).length;
+    let nas = '';
+    try {
+      const m = await api.listModules();
+      const refs = (m.modules || []).flatMap(x => x.books || []).filter(r => String(r).normalize('NFC').startsWith('앱용 HTML 책/'));
+      const have = new Set(books.map(b => String(b.fromPath || '').normalize('NFC')));
+      const missing = refs.filter(r => !have.has(String(r).normalize('NFC'))).map(r => String(r).split('/').slice(1).join(' / '));
+      nas = m.configured === false ? '' : ` NAS 책 ${refs.length}권${missing.length ? ` 중 책장에 없는 책: ${missing.join(', ')} (컴퓨터 앱에서 「새로 고침」을 누르면 꽂혀요)` : '이 모두 책장에 있어요'}.`;
+    } catch (e) { nas = ` NAS 목록은 받지 못했어요 (${e.message}).`; }
+    toast(`팀 책장을 새로 받았어요 · ${books.length}권${added ? ` (새 책 ${added}권)` : ''}.${nas}`, 8000);
+  } finally { btn.disabled = false; btn.textContent = '새로 고침'; }
+});
 
 // ── 책 열기 ──────────────────────────────────────────────
 function loading(text) { $('#loading').hidden = !text; if (text) $('#loadingText').textContent = text; }
