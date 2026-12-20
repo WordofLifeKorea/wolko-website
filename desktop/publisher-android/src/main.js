@@ -187,7 +187,11 @@ async function openBook(id) {
     // 판 고르기 (지난번에 본 판)
     const last = localStorage.getItem(LS.ed + id);
     my.ed = my.info.outputs.some(o => o.name === last) ? last : my.info.outputs[0].name;
-    for (const o of my.info.outputs) $('#edition').append(el('option', { value: o.name, text: o.label, selected: o.name === my.ed }));
+    // 판이 12과·4과·소책자처럼 묶이면 묶음마다 칸을 나눠 보여 준다 (optgroup)
+    const outs = my.info.outputs, opt = (o, text) => el('option', { value: o.name, text, selected: o.name === my.ed });
+    const groups = C.edGroups(outs.map(o => o.label));
+    if (groups) for (const g of groups) $('#edition').append(el('optgroup', { label: g.key }, ...g.items.map(x => opt(outs[x.i], `${g.key} ${x.who}`))));
+    else for (const o of outs) $('#edition').append(opt(o, o.label));
     await loadAssets(my);
     if (book !== my) return;
     await render();

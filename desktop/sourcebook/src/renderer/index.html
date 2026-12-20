@@ -40,13 +40,14 @@
         <button id="bulkRemove" class="btn danger">지우기</button>
       </span>
       <button id="moduleBtn" class="btn adv" title="본부에서 통째로 받은 모듈 폴더나 zip 을 여러 개 넣으면, 모듈마다 책 한 권으로 만들어요">모듈 넣기</button>
+      <button id="shelfRefresh" class="btn ghost" title="NAS 「앱용 HTML 책」 목록을 지금 다시 읽고, 책장에 없는 책을 꽂아요 (⌘/Ctrl+R)">↻ 새로 고침</button>
       <button id="htmlFolderBtn" class="btn" title="리소스 개발 쪽이 만든 HTML 책 폴더(book.json 이 든 html 폴더)를 홈페이지를 거쳐 NAS 에 올리고 팀 책장에 꽂아요">HTML 책 올리기</button>
       <button id="importBtn" class="btn primary adv">문서 올리기</button>
     </div>
   </div>
   <!-- NAS 의 Translations 폴더 (NAS 모듈 서비스가 연결돼 있을 때만 보인다) -->
   <section id="nasMods" class="nas-mods" aria-labelledby="nasModsH" hidden>
-    <div class="nas-head"><h2 id="nasModsH">NAS의 HTML 책</h2><p id="nasSummary" class="muted small"></p><button type="button" id="nasToggle" class="btn ghost sm" aria-controls="modules" aria-expanded="true">접기</button></div>
+    <div class="nas-head"><h2 id="nasModsH">NAS의 HTML 책</h2><p id="nasSummary" class="muted small"></p><p id="nasStatus" class="nas-status small" role="status" hidden></p><button type="button" id="nasToggle" class="btn ghost sm" aria-controls="modules" aria-expanded="true">접기</button></div>
     <ul id="modules" class="mod-list"></ul>
   </section>
   <ul id="projects" class="shelf"></ul>
@@ -330,6 +331,7 @@
 <script src="../lib/designs.js"></script>
 <script src="../lib/findesign.js"></script>
 <script src="../lib/scrollsync.js"></script>
+<script src="../lib/edgroups.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
