@@ -55,7 +55,13 @@
     window.scrollTo(0, 0);
   }
 
-  function show(names) {
+  /** 공개 목록에서 받은 홈페이지 주소 — http/https 주소만 링크로 쓴다(그 밖의 값이면 글자만 둔다) */
+  function safeUrl(v) {
+    if (typeof v !== 'string' || !/^https?:\/\//i.test(v)) return '';
+    try { var u = new URL(v); return /^https?:$/.test(u.protocol) ? u.href : ''; } catch (e) { return ''; }
+  }
+
+  function show(names, links) {
     Array.prototype.forEach.call(band.querySelectorAll('.pc-count'), function (c) { c.textContent = names.length; });
     names.forEach(function (name) {
       var li = document.createElement('li'), txt = document.createElement('span'), nm = document.createElement('span');
@@ -64,7 +70,20 @@
       li.className = 'pc-item';
       txt.className = 'pc-text'; nm.className = 'pc-name'; nm.textContent = main; txt.appendChild(nm);
       if (en) { var sub = document.createElement('small'); sub.className = 'pc-en'; sub.textContent = en; txt.appendChild(sub); }
-      li.appendChild(txt);
+      var url = safeUrl(links && links[name]);
+      if (url) {
+        // 홈페이지가 있는 교회만 이름 전체를 링크로 — 새 탭에서 연다. 링크 없는 교회는 지금처럼 글자만
+        var a = document.createElement('a'), sr = document.createElement('span');
+        a.className = 'pc-link'; a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        sr.className = 'pc-sr';
+        [['wl-ko', ' (새 창에서 교회 홈페이지 열기)'], ['wl-en', ' (opens the church website in a new tab)']].forEach(function (p) { var s = document.createElement('span'); s.className = p[0]; s.textContent = p[1]; sr.appendChild(s); });   // 화면 읽기 프로그램용 안내(눈에는 안 보인다)
+        txt.appendChild(sr);
+        a.appendChild(txt);
+        li.classList.add('pc-item--link');
+        li.appendChild(a);
+      } else {
+        li.appendChild(txt);
+      }
       list.appendChild(li);
     });
     band.hidden = false;
@@ -81,6 +100,6 @@
 
   fetch('/api/partner-churches', { headers: { Accept: 'application/json' } })
     .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (d) { var names = d && Array.isArray(d.churches) ? d.churches.filter(function (n) { return typeof n === 'string' && n; }) : []; if (names.length) show(names); })
+    .then(function (d) { var names = d && Array.isArray(d.churches) ? d.churches.filter(function (n) { return typeof n === 'string' && n; }) : []; if (names.length) show(names, d && d.links && typeof d.links === 'object' ? d.links : {}); })
     .catch(function () { /* 읽지 못하면 이 구역은 그냥 숨어 있다 */ });
 })();

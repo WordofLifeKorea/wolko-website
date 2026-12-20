@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { partnerChurchNames, loadPartnerChurches, PARTNER_CHURCH_KEY } from '../functions/lib/partnerChurches.js';
+import { partnerChurchNames, partnerChurchList, cleanChurchWebsite, loadPartnerChurches, PARTNER_CHURCH_KEY } from '../functions/lib/partnerChurches.js';
 import { onRequestGet } from '../functions/api/partner-churches.js';
 
 const records = {
@@ -30,12 +30,12 @@ test('협력 교회 API: CRS 연결이 없으면 빈 목록, 저장된 목록이
   const none = env();
   assert.equal(await loadPartnerChurches(none.env), null);
   const res = await onRequestGet({ env: none.env });
-  assert.deepEqual(await res.json(), { churches: [] });
+  assert.deepEqual(await res.json(), { churches: [], links: {} });
   assert.equal(res.headers.get('cache-control'), 'no-store');
 
   const cached = env(); cached.store.set(PARTNER_CHURCH_KEY, JSON.stringify({ names: ['소망 교회'] }));
   const ok = await onRequestGet({ env: cached.env });
-  assert.deepEqual(await ok.json(), { churches: ['소망 교회'] });
+  assert.deepEqual(await ok.json(), { churches: ['소망 교회'], links: {} }, '예전 모양(이름만) 저장값도 그대로 읽는다');
   assert.match(ok.headers.get('cache-control'), /public/);
 });
 
@@ -59,7 +59,7 @@ test('협력 교회 API: CRS 에서 읽은 뒤 저장하고, 읽기에 실패하
     assert.ok(store.has(PARTNER_CHURCH_KEY));
     const broken = env({ FIREBASE_CRS_SERVICE_ACCOUNT: account }); fail = true;
     const out = await onRequestGet({ env: broken.env });
-    assert.deepEqual(await out.json(), { churches: [] }); assert.equal(out.status, 200);
+    assert.deepEqual(await out.json(), { churches: [], links: {} }); assert.equal(out.status, 200);
   } finally { globalThis.fetch = realFetch; }
 });
 
@@ -103,4 +103,34 @@ test('히어로 아래 띠: 글자는 단색이고, 숫자가 올라가도 줄 �
   assert.doesNotMatch(css.match(/@keyframes pc-pop \{[^]*?\n/)[0], /width|margin|padding|font-size|top|left/, '배치를 바꾸는 값은 쓰지 않는다');
   assert.match(js, /classList\.add\('is-counted'\)/, '숫자가 다 올라가면 표시한다');
   assert.match(js, /if \(still\) \{ if \(!reduce\)/, '모션 줄이기에서는 표시하지 않는다');
+});
+
+test('협력 교회 홈페이지 링크: 진행 단계가 있는 교회의 http/https 주소만, 다른 정보는 내보내지 않는다', () => {
+  const list = partnerChurchList({
+    a: { churchName: '꿈꾸는교회', website: 'https://www.gpdc.kr/', pastorName: '정 목사', stepsVersion: 3, steps: { 1: true } },
+    b: { churchName: '살렘교회', website: 'sallem.kr', stepsVersion: 3, steps: { 1: true } },
+    c: { churchName: '송탄명성교회', website: '', stepsVersion: 3, steps: { 1: true } },
+    d: { churchName: '위험한교회', website: 'javascript:alert(1)', stepsVersion: 3, steps: { 1: true } },
+    e: { churchName: '단계없는교회', website: 'https://x.org/', stepsVersion: 3, steps: {} },
+    f: { churchName: '꿈꾸는교회', website: 'https://other.org/', stepsVersion: 3, steps: { 2: true } },
+    g: { churchName: '로컬교회', website: 'http://localhost/', stepsVersion: 3, steps: { 1: true } },
+  });
+  assert.deepEqual(list.names, ['꿈꾸는교회', '로컬교회', '살렘교회', '송탄명성교회', '위험한교회']);
+  assert.deepEqual(list.links, { '꿈꾸는교회': 'https://www.gpdc.kr/', '살렘교회': 'https://sallem.kr/' });
+  assert.equal(JSON.stringify(list).includes('정 목사'), false);
+  assert.equal(cleanChurchWebsite('ftp://a.org'), '');
+  assert.equal(cleanChurchWebsite('https://user:pw@a.org/'), '');
+  assert.equal(cleanChurchWebsite('http://www.shhc.or.kr/'), 'http://www.shhc.or.kr/');
+});
+
+test('협력 교회 화면: 홈페이지가 있는 교회만 새 탭 링크(noopener), 키보드 포커스·호버 표시가 있고 화살표는 없다', async () => {
+  const { readFileSync } = await import('node:fs');
+  const js = readFileSync(new URL('../public/partner-churches.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../public/partner-churches.css', import.meta.url), 'utf8');
+  assert.match(js, /a\.target = '_blank'; a\.rel = 'noopener noreferrer'/);
+  assert.match(js, /\/\^https\?:\\\/\\\/\/i\.test\(v\)/, 'http/https 주소만 링크로');
+  assert.match(js, /\} else \{\s*li\.appendChild\(txt\);/, '링크가 없으면 예전처럼 글자만');
+  assert.match(css, /\.pc-link:focus-visible \{[^}]*outline:/);
+  assert.match(css, /\.pc-link:hover \.pc-name \{/);
+  assert.doesNotMatch(css + js, /[→↗]/, '링크에 화살표를 붙이지 않는다');
 });
