@@ -9,7 +9,7 @@
  *   GET /source/file?path=<책 폴더>&file=<source 안 경로> → 원고 파일 하나
  *   …&dir=html              위 둘을 책 폴더의 html/ (WOLKO 책 HTML 규약: html/book.json 이 있는 폴더)에서. 모듈 목록의 books 에 그런 폴더가 적혀 있다
  *   GET /health             → 폴더를 읽을 수 있으면 200 ok (토큰 없이, 내용은 보여 주지 않는다)
- *   GET /updates/latest?platform=win|mac → { installer: { version, name, size, sha512 } | null }
+ *   GET /updates/latest?platform=win|mac|android → { installer: { version, name, size, sha512 } | null }
  *                             「월코 소스북 설치파일」/<버전>/ 에서 그 운영체제의 가장 새 설치 파일 (sha512 는 latest*.yml 에서)
  *   GET /updates/file?version=<버전>&name=<파일 이름> → 설치 파일 (밖에서도 「업데이트 확인」으로 받게)
  *   POST /edited            { path: <책 폴더>, files: [{ name, text }] } → { ok, written }
@@ -65,8 +65,10 @@ export const UPLOAD = {
   maxBytes: 25 * 1024 * 1024, // 파일 하나
 };
 const VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
-const INSTALLER_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}\.(exe|dmg)$/i;
-const PLATFORMS = { win: { ext: '.exe', yml: 'latest.yml' }, mac: { ext: '.dmg', yml: 'latest-mac.yml' } };
+const INSTALLER_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}\.(exe|dmg|apk)$/i;
+// 안드로이드 앱(APK)은 판 번호가 따로라 설치파일 폴더 안 「android」 폴더에 <판>/ 으로 둔다
+const PLATFORMS = { win: { ext: '.exe', yml: 'latest.yml' }, mac: { ext: '.dmg', yml: 'latest-mac.yml' }, android: { ext: '.apk', sub: 'android' } };
+const ANDROID_DIR = 'android';
 const TYPES = {
   '.pdf': 'application/pdf',
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -379,10 +381,15 @@ async function setupDir(root) {
   const hit = entries.find(e => e.isDirectory() && nfc(e.name) === RULES.setupFolder);
   return hit ? join(root, hit.name) : '';
 }
+/** 설치파일 폴더 (sub 가 있으면 그 안의 진짜 폴더, 링크는 안 된다). 없으면 '' */
+async function platformDir(dir, sub) {
+  if (!dir || !sub) return dir || '';
+  try { return (await lstat(join(dir, sub))).isDirectory() ? join(dir, sub) : ''; } catch { return ''; }
+}
 /** 설치파일 폴더에서 이 운영체제(win|mac)의 가장 새 설치 파일. 없으면 null */
 export async function latestInstaller(root, platform) {
   const want = PLATFORMS[platform];
-  const dir = want && await setupDir(root);
+  const dir = want && await platformDir(await setupDir(root), want.sub);
   if (!dir) return null;
   const versions = (await readdir(dir, { withFileTypes: true }))
     .filter(e => e.isDirectory() && VERSION_RE.test(e.name)).map(e => e.name)
@@ -394,7 +401,7 @@ export async function latestInstaller(root, platform) {
     if (!file) continue; // 이 운영체제 파일이 아직 없는 버전은 건너뛴다
     let st, sha512 = '';
     try { st = await stat(join(dir, version, file.name)); } catch { continue; }
-    try { sha512 = ymlHashes(await readFile(join(dir, version, want.yml), 'utf8'))[file.name] || ''; } catch { /* 없어도 된다 */ }
+    if (want.yml) try { sha512 = ymlHashes(await readFile(join(dir, version, want.yml), 'utf8'))[file.name] || ''; } catch { /* 없어도 된다 */ }
     return { version, name: file.name, size: st.size, sha512 };
   }
   return null;
@@ -402,7 +409,7 @@ export async function latestInstaller(root, platform) {
 /** 받을 설치 파일 하나를 찾는다 (버전·이름 꼴이 맞고, 링크가 아니고, 설치파일 폴더 안일 때만). 없으면 null */
 export async function resolveInstaller(root, version, name) {
   if (!VERSION_RE.test(String(version || '')) || !INSTALLER_RE.test(String(name || ''))) return null;
-  const dir = await setupDir(root);
+  const dir = await platformDir(await setupDir(root), /\.apk$/i.test(name) ? ANDROID_DIR : '');
   if (!dir) return null;
   const vdir = join(dir, version), file = join(vdir, name);
   try {

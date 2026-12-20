@@ -27,6 +27,7 @@ export async function onRequestGet({ env, request }) {
     'Content-Type': 'application/octet-stream',
     'Content-Disposition': `attachment; filename="${want.name}"`,
     'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+    'Access-Control-Allow-Origin': '*', // 안드로이드 앱이 앱 안에서 받는다
   };
   const length = res.headers.get('content-length');
   if (length && /^\d+$/.test(length)) headers['Content-Length'] = length;

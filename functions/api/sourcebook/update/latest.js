@@ -1,5 +1,5 @@
 /**
- * GET /api/sourcebook/update/latest?platform=win|mac — NAS 「월코 소스북 설치파일」에서 이 운영체제의 가장 새 버전 (포탈 계정 누구나)
+ * GET /api/sourcebook/update/latest?platform=win|mac|android — NAS 「월코 소스북 설치파일」에서 이 운영체제의 가장 새 버전 (포탈 계정 누구나)
  *   응답 { configured, installer: { version, name, size, sha512 } | null }
  *   NAS 서비스가 설정되지 않았으면 { configured: false } — 프로그램은 예전처럼 NAS 폴더만 본다.
  */

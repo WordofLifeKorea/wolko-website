@@ -36,6 +36,7 @@ function createApi({ getToken, fetchImpl = (...a) => fetch(...a), server = SERVE
     listHtml: (ref) => call(`/api/sourcebook/modules/source?path=${q(ref)}&dir=html`),
     htmlFile: (ref, file) => call(`/api/sourcebook/modules/source?path=${q(ref)}&file=${q(file)}&dir=html`, { binary: true, timeout: 5 * 60 * 1000 }),
     saveEdited: (ref, files) => call('/api/sourcebook/modules/edited', { method: 'POST', body: { path: ref, files }, timeout: 120000 }),
+    updateLatest: () => call('/api/sourcebook/update/latest?platform=android', { timeout: 20000 }),
     bookCover: (id, c) => call(`/api/sourcebook/books/${q(id)}/cover?c=${q(c)}`, { binary: true, timeout: 120000 }),
   };
 }

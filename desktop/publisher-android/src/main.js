@@ -3,9 +3,11 @@
  * 데스크톱 앱과 같은 서버 책장을 쓴다: 고친 글은 책(D1)의 manuscript.ids 에, NAS 「앱 수정본」에도 같은 꼴로.
  */
 import { App } from '@capacitor/app';
-import { createApi } from './api.js';
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { FileOpener } from '@capawesome-team/capacitor-file-opener';
+import { createApi, SERVER } from './api.js';
 import * as C from './core.js';
-import { checkUpdate } from './update.js';
+import { checkUpdate, fileUrl, toBase64 } from './update.js';
 
 const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0'; // build.mjs 가 package.json 판을 넣는다
 
@@ -94,16 +96,63 @@ async function openShelf() {
   findUpdate();
   await loadShelf();
 }
-// 새 판 알림 (앱을 켜고 처음 책장을 열 때 한 번). 「받기」는 휴대폰 브라우저로 APK 를 받는다 — 받은 뒤 알림에서 열어 설치
-let updateChecked = false;
+// 새 판 알림 (앱을 켜고 처음 책장을 열 때 한 번). NAS 의 APK 를 앱 안에서 받아 안드로이드 설치 화면을 띄운다
+let updateChecked = false, updating = false;
 async function findUpdate() {
-  if (updateChecked) return;
+  if (updateChecked || !token) return;
   updateChecked = true;
-  const u = await checkUpdate(APP_VERSION);
+  const u = await checkUpdate(api, APP_VERSION);
   if (!u) return;
-  $('#updateText').textContent = `새 판 ${u.version} 이 나왔어요 (지금 ${APP_VERSION}). 받은 뒤 알림에서 파일을 열어 「업데이트」를 눌러 주세요. 책과 로그인은 그대로 남아요.`;
-  $('#updateBtn').onclick = () => { window.location.href = u.url; };
+  $('#updateText').textContent = `새 판 ${u.version} 이 나왔어요 (지금 ${APP_VERSION}). 「새 판 받기」를 누르면 받은 뒤 설치 화면이 열려요. 「업데이트」를 눌러 주세요. 책과 로그인은 그대로 남아요.`;
+  $('#updateBtn').onclick = () => installUpdate(u);
   $('#update').hidden = false;
+}
+async function installUpdate(u) {
+  if (updating) return;
+  updating = true;
+  const btn = $('#updateBtn'), text = $('#updateText');
+  btn.disabled = true;
+  try {
+    const path = 'wolko-publisher-update.apk';
+    let uri;
+    try {
+      const st = await Filesystem.stat({ path, directory: Directory.Cache }); // 전에 다 받아 둔 같은 판이면 다시 받지 않는다
+      uri = u.size && st.size === u.size ? st.uri : null;
+    } catch { uri = null; }
+    if (!uri || localStorage.getItem('wp.updateVer') !== u.version) {
+      const res = await fetch(`${SERVER}${fileUrl(u)}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok || !res.body) throw new Error('down');
+      const total = u.size || Number(res.headers.get('content-length')) || 0;
+      const reader = res.body.getReader(), chunks = [];
+      let got = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value); got += value.length;
+        if (total) btn.textContent = `받는 중 ${Math.min(99, Math.floor(got * 100 / total))}%`;
+      }
+      if (total && got !== total) throw new Error('size');
+      btn.textContent = '저장하는 중…';
+      const all = new Uint8Array(got);
+      let at = 0;
+      for (const c of chunks) { all.set(c, at); at += c.length; }
+      const PIECE = 3 * 1024 * 1024; // 다리(bridge)에 한 번에 너무 크게 싣지 않는다
+      for (let i = 0; i < all.length; i += PIECE) {
+        const data = toBase64(all.subarray(i, i + PIECE));
+        if (i === 0) await Filesystem.writeFile({ path, data, directory: Directory.Cache });
+        else await Filesystem.appendFile({ path, data, directory: Directory.Cache });
+      }
+      uri = (await Filesystem.getUri({ path, directory: Directory.Cache })).uri;
+      localStorage.setItem('wp.updateVer', u.version);
+    }
+    btn.textContent = '설치 화면 여는 중…';
+    await FileOpener.openFile({ path: uri, mimeType: 'application/vnd.android.package-archive' });
+    text.textContent = `설치 화면에서 「업데이트」를 눌러 주세요. 처음이면 「이 출처 허용」을 켠 뒤 뒤로 가기를 눌러 주세요. 설치 화면이 사라졌으면 「새 판 받기」를 다시 누르세요.`;
+  } catch {
+    text.textContent = '새 판을 받지 못했어요. 인터넷과 NAS가 켜져 있는지 확인한 뒤 다시 눌러 주세요.';
+  } finally {
+    btn.disabled = false; btn.textContent = '새 판 받기'; updating = false;
+  }
 }
 $('#updateLater').addEventListener('click', () => { $('#update').hidden = true; });
 async function loadShelf() {
