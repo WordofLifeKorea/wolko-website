@@ -86,6 +86,10 @@ function editionHtml(project, info, ed, { coverRel = '', picked = false } = {}) 
  * @returns {{ error } | { conflict } | { project, text, changed }}
  */
 function applyEdit(project, info, s, value, { seen, force = false, now = new Date().toISOString() } = {}) {
+  const ms = project && project.manuscript;
+  if (ms && (ms.lessons || (ms.edits && ms.edits.length) || (ms.folder && ms.folder !== HTML_PREFIX + refOf(project)))) {
+    return { error: '이 책은 컴퓨터에서 다른 원고로 고친 적이 있어 폰에서는 고칠 수 없어요. 컴퓨터의 WOLKO Publisher 에서 고쳐 주세요.' };
+  }
   const u = info.units[s];
   if (!u) return { error: '이 글을 HTML 책에서 찾지 못했어요. NAS 책이 바뀌었을 수 있어요.' };
   const raw = String(value == null ? '' : value).replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').trim();

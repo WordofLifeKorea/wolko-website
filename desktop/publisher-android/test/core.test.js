@@ -72,3 +72,11 @@ test('함께 보는 분: 나는 빼고, 고치는 글 열쇠는 데스크톱과 
   assert.deepEqual(o.seeing, ['가']);
   assert.deepEqual(o.editing.get(C.editingKey(3)), ['가']);
 });
+
+test('컴퓨터에서 다른 원고로 고친 책은 폰에서 고치지 않는다', () => {
+  const i = info();
+  const p = { ...project(), manuscript: { folder: 'html:다른/책', kind: 'html', ids: {} } };
+  assert.ok(C.applyEdit(p, i, 0, '새 글', {}).error.includes('컴퓨터'));
+  const q = { ...project(), manuscript: { folder: 'Mod/source', edits: [{ x: 1 }] } };
+  assert.ok(C.applyEdit(q, i, 0, '새 글', {}).error);
+});

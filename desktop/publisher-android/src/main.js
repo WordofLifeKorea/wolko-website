@@ -58,8 +58,8 @@ $('#loginForm').addEventListener('submit', async (ev) => {
   } catch (e) { $('#loginMsg').textContent = e.message; } finally { btn.disabled = false; }
 });
 function logout(msg = '') {
+  closeBook(); // 남은 「앱 수정본」 쓰기를 로그인이 남아 있을 때 보낸다
   token = ''; localStorage.removeItem(LS.token);
-  closeBook();
   show('login'); $('#email').value = me; $('#loginMsg').textContent = msg;
 }
 $('#logoutBtn').addEventListener('click', () => logout());
@@ -158,7 +158,7 @@ async function openBook(id) {
     if (!by.has('book.json')) throw new Error('NAS 책 폴더에 html/book.json 이 없어요.');
     const bkText = utf8(await htmlFile(ref, by.get('book.json')));
     const bk = C.H.parseBook(bkText);
-    const want = [...new Set([bk.style, ...bk.editions.map(e => e.file), ...files.map(f => f.path).filter(p => /\.css$/i.test(p) && !p.includes('/'))])].filter(p => by.has(p));
+    const want = [...new Set([bk.style, ...bk.editions.map(e => e.file), ...files.map(f => f.path).filter(p => /\.css$/i.test(p))])].filter(p => by.has(p));
     let done = 0;
     const texts = new Map();
     await pool(want, 4, async (p) => { texts.set(p, utf8(await htmlFile(ref, by.get(p)))); loading(`책을 받는 중이에요… (${++done}/${want.length})`); });
@@ -281,6 +281,7 @@ function updateStatus() {
 // ── 글 고치기 ─────────────────────────────────────────────
 function onPageClick(ev) {
   const my = book; if (!my || !my.km) return;
+  if (ev.target && ev.target.closest && ev.target.closest('a[href]')) ev.preventDefault(); // 책 안 링크로 쪽을 떠나지 않게
   const target = ev.target && ev.target.closest ? ev.target.closest('[data-id]') : null;
   if (!target) { toast('이 글은 고칠 수 있게 표시된 글이 아니에요 (쪽 번호·꾸밈 글일 수 있어요).'); return; }
   ev.preventDefault();
@@ -373,7 +374,7 @@ async function poll() {
     const r = await api.getBook(my.id, my.rev);
     if (book !== my) return;
     my.viewers = r.viewers;
-    if (!r.same && r.project) { my.project = r.project; my.rev = r.rev; my.updatedBy = r.updatedBy; refreshEdits(); }
+    if (!r.same && r.project && r.rev > my.rev) { my.project = r.project; my.rev = r.rev; my.updatedBy = r.updatedBy; refreshEdits(); }
     updateStatus();
   } catch (e) { signedOut(e); } finally { polling = false; }
 }
