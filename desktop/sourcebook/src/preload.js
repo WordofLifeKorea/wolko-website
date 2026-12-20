@@ -30,6 +30,9 @@ contextBridge.exposeInMainWorld('sourcebook', {
     download: (p) => ipcRenderer.invoke('modules:download', { path: p }),
     makeBook: (p, module, moduleIsFile, { finishedOnly = false } = {}) => ipcRenderer.invoke('modules:makeBook', { path: p, module, moduleIsFile: !!moduleIsFile, finishedOnly: !!finishedOnly }),
     makeHtmlBook: (folder, module, auto = false) => ipcRenderer.invoke('modules:makeHtmlBook', { folder, module, auto }),
+    // 책장을 NAS 와 맞추기: 책 제목·판 목록·표지를 NAS book.json 대로 새로 읽기 · 폴더가 사라진 책 내리기
+    refreshHtmlBook: (id) => ipcRenderer.invoke('modules:refreshHtmlBook', { id }),
+    dropGoneBook: (id, ref) => ipcRenderer.invoke('modules:dropGoneBook', { id, ref }),
     openHtmlFolder: (dir) => ipcRenderer.invoke('books:openHtmlFolder', dir || null),
     // HTML 책 올리기 (홈페이지를 거쳐 NAS 로): 폴더 고르기 → 올리기. 올리는 동안 onUpload 로 몇 개째인지
     pickHtmlFolder: () => ipcRenderer.invoke('books:pickHtmlFolder'),

@@ -237,4 +237,20 @@ section.page.wolko-has-cover>*:not(.wolko-cover-art){position:relative;z-index:1
   return out;
 }
 
-module.exports = { bookCoverPath, COVER_NAMES, withCover, cssVar, FORMAT, EDITIONS, parseBook, scanIds, textOf, sanitize, applyIds, stripScripts, inlineCss, lessonsOf, reviewsOf, reviewReason, withVars, unitsOf, attr };
+/**
+ * NAS book.json 과 책장 책이 다른 것: 제목·부제·시리즈·판 이름 목록 (2026-12-20). 같으면 null.
+ * book.json 에 제목이 없으면 책장 제목을 그대로 둔다
+ */
+function bookFacts(book, project) {
+  if (!book || !project) return null;
+  const bk = project.booklet || {};
+  const was = (project.finished && Array.isArray(project.finished.editions)) ? project.finished.editions : [];
+  const title = book.title || ''; // 비었으면 책장 제목(앱에서 고친 것 포함)을 건드리지 않는다
+  const editions = (book.editions || []).map(e => e.label);
+  const editionsChanged = editions.join('\n') !== was.join('\n');
+  const titleChanged = !!title && (title !== (project.titleKo || project.title || '') || title !== (bk.title || ''));
+  const same = !titleChanged && (book.subtitle || '') === (bk.subtitle || '') && (book.series || '') === (bk.series || '') && !editionsChanged;
+  return same ? null : { title, subtitle: book.subtitle || '', series: book.series || '', editions, editionsChanged };
+}
+
+module.exports = { bookFacts, bookCoverPath, COVER_NAMES, withCover, cssVar, FORMAT, EDITIONS, parseBook, scanIds, textOf, sanitize, applyIds, stripScripts, inlineCss, lessonsOf, reviewsOf, reviewReason, withVars, unitsOf, attr };

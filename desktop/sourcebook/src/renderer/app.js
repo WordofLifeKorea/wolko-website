@@ -161,12 +161,12 @@ function refreshModules({ force = false } = {}) {
   if (!state.auth.loggedIn || state.loggedOut) { mods.data = null; renderModules(); return Promise.resolve(); }
   if (mods.loading) return mods.loading;
   if (!force && mods.data && Date.now() - mods.at < 60000) { renderModules(); return Promise.resolve(); }
-  mods.loading = sb.modules.list().then((r) => { mods.data = r; mods.at = Date.now(); }).catch(() => {}).finally(() => { mods.loading = null; renderModules(); lastListKey = ''; refreshList({ cached: true }); autoShelve(); });
+  mods.loading = sb.modules.list().then((r) => { mods.data = r; mods.at = Date.now(); }).catch(() => {}).finally(() => { mods.loading = null; renderModules(); lastListKey = ''; refreshList({ cached: true }); autoShelve().finally(syncShelf); });
   return mods.loading;
 }
 // ── 자동 꽂기: NAS 「앱용 HTML 책」에 올라온 책은 손으로 꽂지 않아도 팀 책장에 꽂힌다 ─────
 // (사용자 결정 2026-12-19) 1분마다 NAS 목록을 받을 때 책장에 없는 책을 꽂는다. 책 id 를 NAS 자리로 정해 여러 컴퓨터가 함께 꽂아도 한 권.
-// 전에 책장에서 뺀 책은 다시 꽂지 않는다. NAS 에서 없어진 책은 지우지 않고 「NAS에 없음」으로만 보인다 (고친 글은 서버에 그대로)
+// 전에 책장에서 뺀 책은 다시 꽂지 않는다. NAS 에서 없어진 책은 syncShelf 가 책장에서 내린다 (2026-12-20, 아래)
 const HTML_ROOT = '앱용 HTML 책';
 const inHtmlRoot = (ref) => String(ref || '').normalize('NFC').startsWith(`${HTML_ROOT}/`);
 const autoSkip = new Set(); // 이번에 켠 동안 다시 시도하지 않을 책 (책장에서 뺀 책)
@@ -187,6 +187,42 @@ async function autoShelve() {
     }
   } finally { shelving = false; }
   if (added) { await refreshList(); toast(`NAS 에 새로 올라온 책 ${added}권을 책장에 꽂았어요.`, 5000); }
+}
+// ── 책장을 NAS 와 맞추기 (2026-12-20): 폴더를 합치거나 옮기거나 제목을 바꾸면 책장도 따라간다 ─────
+// · 「앱용 HTML 책」에서 폴더가 사라진 책: 두 번 잇달아 받은 NAS 목록에 없고, 프로그램이 한 번 더 물어봐도 없으면 책장에서 내린다.
+//   사람이 뺀 것과 달리 표시해 두어, 같은 폴더가 다시 오면 예전 자리(고친 글 그대로)로 되살아난다.
+// · 남은 책: 10분에 한 번 NAS book.json 을 다시 읽어 제목·판 목록을 고치고 표지를 새로 본다.
+// 이 컴퓨터 폴더나 「앱용 HTML 책」 밖에서 꽂은 책은 건드리지 않는다
+const goneSeen = new Map(); // 책 id → 없다고 처음 본 NAS 목록의 시각
+const refreshedAt = new Map(); // 책 id → book.json 을 마지막으로 본 시각
+let syncing = false;
+async function syncShelf() {
+  const d = mods.data;
+  if (syncing || !d || !d.configured || d.stale || d.error || state.loggedOut || state.offline) return;
+  // 목록에 「앱용 HTML 책」 책이 하나도 없으면 NAS 가 잠깐 이상한 것일 수 있다: 아무것도 내리지 않는다
+  if (!(d.modules || []).some(m => (m.books || []).some(inHtmlRoot))) return;
+  syncing = true;
+  let touched = 0;
+  try {
+    for (const p of state.projects.filter(x => x.stage === 'finished' && inHtmlRoot(x.fromPath))) {
+      if (state.current && state.current.id === p.id) continue; // 열어 둔 책은 닫은 뒤에
+      if (goneFromNas(p)) {
+        const first = goneSeen.get(p.id);
+        if (!first) { goneSeen.set(p.id, mods.at); continue; }
+        if (mods.at - first < 50000 || p.run) continue; // 바로 다시 받은 목록이면(올리기 뒤 등) 1분은 기다린다
+        const r = await sb.modules.dropGoneBook(p.id, p.fromPath).catch(() => null);
+        if (r && (r.ok || r.still)) goneSeen.delete(p.id);
+        if (r && r.ok) touched++;
+        continue;
+      }
+      goneSeen.delete(p.id);
+      if (Date.now() - (refreshedAt.get(p.id) || 0) < 10 * 60 * 1000) continue;
+      refreshedAt.set(p.id, Date.now());
+      const r = await sb.modules.refreshHtmlBook(p.id).catch(() => null);
+      if (r && r.ok) { nasCover.delete(p.fromPath); touched++; }
+    }
+  } finally { syncing = false; }
+  if (touched) { lastListKey = ''; await refreshList(); }
 }
 // ── 책장 (간단 보기, 2026-12-19 새 짜임): 묶음별 표지 카드 · 찾기 · 판·과 수 · 최근 고친 분 · 지금 고치는 분 ─────
 /** 묶음 이름: 시리즈가 있으면 시리즈, 없으면 제목 앞부분(「놓치고 있는 한 조각 12과」 → 「놓치고 있는 한 조각」). 한 권뿐인 묶음은 「그 밖의 책」 */

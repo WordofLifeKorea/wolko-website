@@ -127,3 +127,19 @@ test('책 폴더의 표지 그림: book.json cover 먼저, 없으면 images/cove
   assert.equal(H.bookCoverPath(b, has(['images/cover.jpg'])), 'images/cover.jpg'); // 적힌 그림이 없으면 기본 이름
   assert.equal(H.bookCoverPath(null, has([])), '');
 });
+
+test('NAS book.json 이 바뀌면 책장 책의 제목·판 목록을 고칠 것을 알려 준다', () => {
+  const book = H.parseBook(JSON.stringify({ format: 'wolko-book/1', title: '한걸음 더', editions: [{ id: '12w-teacher', label: '12주 교사용', file: 'a.html' }, { id: '4w-teacher', label: '4주 교사용', file: 'b.html' }] }));
+  const p = { title: '앞으로 나아가라', titleKo: '앞으로 나아가라', booklet: { title: '앞으로 나아가라', subtitle: '', series: '' }, finished: { editions: ['12주 교사용'] } };
+  const f = H.bookFacts(book, p);
+  assert.equal(f.title, '한걸음 더');
+  assert.deepEqual(f.editions, ['12주 교사용', '4주 교사용']);
+  assert.equal(f.editionsChanged, true);
+  const same = { title: '한걸음 더', titleKo: '한걸음 더', booklet: { title: '한걸음 더', subtitle: '', series: '' }, finished: { editions: ['12주 교사용', '4주 교사용'] } };
+  assert.equal(H.bookFacts(book, same), null); // 같으면 고칠 것 없음
+  const renamedOnly = H.bookFacts(book, { ...same, title: '옛 이름', titleKo: '옛 이름' });
+  assert.equal(renamedOnly.editionsChanged, false); // 제목만 바뀌면 판 HTML 은 받지 않는다
+  const untitled = H.parseBook(JSON.stringify({ format: 'wolko-book/1', editions: [{ id: '12w-teacher', label: '12주 교사용', file: 'a.html' }, { id: '4w-teacher', label: '4주 교사용', file: 'b.html' }] }));
+  assert.equal(H.bookFacts(untitled, same), null); // book.json 에 제목이 없으면 책장 제목 그대로
+  assert.equal(H.bookFacts(untitled, { ...same, booklet: { title: '앱에서 고친 제목', subtitle: '', series: '' } }), null);
+});
