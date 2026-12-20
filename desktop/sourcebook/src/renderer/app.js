@@ -713,15 +713,33 @@ function renderFvEds() {
   $('#fvEds').innerHTML = eds.html;
   $('#fvEds').style.cssText = eds.vars;
   $('#fvEds').classList.toggle('seg-rows', !!eds.vars);
+  // 판이 많으면 (사용자 2026-12-20: 「판 고르기 표가 교재 뷰어 자리를 차지한다」) 위에는 지금 판 이름 단추 하나만, 누르면 표가 작은 창으로 열린다
+  const n = fv.ms ? fv.ms.editions.length : pdfs.length;
+  const pop = n > 3;
+  const cur = fv.ms ? (fv.ed ? edName(fv.ed) : '') : ((pdfs.find(i => i.path === fv.pdfPath) || {}).label || '');
+  $('#fvEdPick').classList.toggle('pop', pop);
+  $('#fvEdBtn').hidden = !pop;
+  $('#fvEdBtn').textContent = cur ? `${cur}  ▾` : '판 고르기  ▾';
+  $('#fvEdBtn').title = '다른 판 고르기';
+  if (!pop) fvEdPop(false);
   // PDF 내보내기는 남긴다 (사용자 2026-12-19): 확인용 PDF 와 인쇄소용(재단 여백 3mm) PDF
   $('#fvPdf').hidden = $('#fvPrint').hidden = !(fv.ms && fv.ed);
   $('#fvCover').hidden = !isHtmlMs() || !!fv.ms.bookCover; // 책 폴더에 표지 그림이 있으면 그것을 그대로
   if (fv.ms && fv.ed) { $('#fvPdf').textContent = '확인용 PDF 저장'; $('#fvPdf').title = `「${edName(fv.ed)}」 판을 눈으로 확인할 PDF 로 내려받기 폴더에 저장해요`; }
   renderFvDesign();
 }
+/** 판 고르기 작은 창 열기/닫기 */
+function fvEdPop(open) {
+  $('#fvEdPick').classList.toggle('open', !!open);
+  $('#fvEdBtn').setAttribute('aria-expanded', String(!!open));
+}
+$('#fvEdBtn').addEventListener('click', () => fvEdPop(!$('#fvEdPick').classList.contains('open')));
+document.addEventListener('mousedown', (e) => { if ($('#fvEdPick').classList.contains('open') && !e.target.closest('#fvEdPick')) fvEdPop(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#fvEdPick').classList.contains('open')) fvEdPop(false); });
 $('#fvEds').addEventListener('click', async (e) => {
   const b = e.target.closest('button');
   if (!b) return;
+  fvEdPop(false);
   if (b.dataset.pdf) { showFvPdf(b.dataset.pdf); return; }
   if (!b.dataset.ed || (fv.ed === b.dataset.ed && !$('#fvPreview').hidden)) return;
   fv.ed = b.dataset.ed; fv.pdfPath = null; fv.scrollY = 0;
