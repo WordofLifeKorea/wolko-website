@@ -5,6 +5,9 @@
 import { App } from '@capacitor/app';
 import { createApi } from './api.js';
 import * as C from './core.js';
+import { checkUpdate } from './update.js';
+
+const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0'; // build.mjs 가 package.json 판을 넣는다
 
 const $ = (s) => document.querySelector(s);
 const LS = { token: 'wp.token', email: 'wp.email', device: 'wp.device', zoom: 'wp.zoom', ed: 'wp.ed.' };
@@ -88,8 +91,21 @@ const coverMemo = new Map(); // ref → blob 주소 | null
 async function openShelf() {
   closeBook();
   show('shelf');
+  findUpdate();
   await loadShelf();
 }
+// 새 판 알림 (앱을 켜고 처음 책장을 열 때 한 번). 「받기」는 휴대폰 브라우저로 APK 를 받는다 — 받은 뒤 알림에서 열어 설치
+let updateChecked = false;
+async function findUpdate() {
+  if (updateChecked) return;
+  updateChecked = true;
+  const u = await checkUpdate(APP_VERSION);
+  if (!u) return;
+  $('#updateText').textContent = `새 판 ${u.version} 이 나왔어요 (지금 ${APP_VERSION}). 받은 뒤 알림에서 파일을 열어 「업데이트」를 눌러 주세요. 책과 로그인은 그대로 남아요.`;
+  $('#updateBtn').onclick = () => { window.location.href = u.url; };
+  $('#update').hidden = false;
+}
+$('#updateLater').addEventListener('click', () => { $('#update').hidden = true; });
 async function loadShelf() {
   $('#shelfMsg').textContent = books.length ? '' : '책장을 받는 중이에요…';
   try {
