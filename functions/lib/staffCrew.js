@@ -18,6 +18,20 @@ export const GUARDIAN_RELATIONS = ['부', '모', '조부모', '기타'];
  *  (예: 2026-inland-union, 2027-unity-winter — 캠프 목록과 어긋나지 않는지 테스트가 확인한다) */
 export const isCrewClosedCamp = id => /(^|-)(union|unity)(-|$)/.test(String(id || ''));
 
+/** 보호자 동의 화면(/camp-register/consent/)에서 보호자가 동의하는 내용 — 관리자 '부모님 서명 현황'의 동의서 보기 · 인쇄가 같은 글을 쓴다.
+ *  화면의 글과 한 글자도 다르지 않은지 테스트(tests/guardian-consents.test.mjs)가 확인한다 — 화면 글을 바꾸면 여기도 같이 바꾼다. */
+// 문구를 바꾸면 버전을 올린다 — 보호자가 동의할 때 이 버전이 지원서(parentConsent.termsVersion)에 같이 저장되고, 관리자 화면은 버전이 다르면 '지금 문구'라고 알린다.
+// 버전이 저장되기 전(2026-12-21 이전)의 동의는 이 첫 버전 문구에 동의한 것이다(그때까지 문구가 바뀐 적 없음).
+export const CONSENT_TERMS_VERSION = '2026-12-v1';
+export const CONSENT_TERMS = [
+  { ko: '위 지원자가 월코 캠프 기간 동안 크루(봉사자)로 참여하는 것에 동의합니다.', en: 'I consent to the applicant serving as camp crew during WOLKO Camp.' },
+  { ko: '캠프 운영 중 촬영되는 사진 및 영상이 홍보 목적으로 사용될 수 있음을 이해합니다.', en: 'I understand that photos and videos taken during camp may be used for promotional purposes.' },
+  { ko: '캠프 진행과 관련한 사실 확인이나 안전을 위해 보호자에게 연락이 이루어질 수 있음에 동의합니다.', en: 'I agree that WOLKO may contact me, as the guardian, to confirm details or for safety during camp.' },
+  { ko: '캠프 운영을 위해 지원서에 적힌 정보를 월코가 수집·이용하는 것에 동의합니다.', en: 'I consent to WOLKO collecting and using the information in the application to run the camp.' },
+  { ko: '최종 참여 여부는 월코 캠프 담당자의 검토 후 개별적으로 안내됩니다.', en: 'Final participation is confirmed individually after review by the WOLKO camp team.' },
+];
+export const CONSENT_CONFIRM_KO = '위 내용을 확인했으며 동의합니다.';
+
 // 보호자 동의 문자는 캠프 업무 휴대폰 번호로 보낸다(캠프 안내에 이미 공개된 번호). 솔라피에 발신번호로 등록돼 있어야 실제로 나간다.
 // 운영에서 바꿔야 하면 CAMP_SMS_SENDER_PHONE 환경 변수로 덮어쓴다.
 export const CAMP_SMS_SENDER_DEFAULT = '01073109216';
