@@ -1,0 +1,242 @@
+---
+// 관리자 · 마스터 · 캠프팀(보기만) — 캠프 크루(미성년자) 지원의 부모님(보호자) 동의 현황. 보호자 성함(서명) · 동의 시각 · 연락처, 동의서 보기 · 인쇄(PDF 저장) · 엑셀(CSV).
+// 보호자가 동의하는 곳: 공개 페이지 /camp-register/consent/?t=… · 서버: functions/api/staff-consent.js(동의), functions/api/portal/guardian-consents.js(이 화면)
+// 화면 모양은 서약서 서명 기록(/portal/agreements/)과 맞춘다.
+---
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <script is:inline src="/wolko-busy.js?v=3"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <script is:inline src="/wolko-scroll-lock.js?v=1"></script>
+  <script is:inline src="/wolko-back-close.js?v=3"></script>
+  <title>부모님 서명 현황 — WOLKO</title>
+  <link rel="icon" type="image/png" href="/images/WOLKO Circle.png">
+  <style is:global>
+    :root { --ink:#132c37; --muted:#607681; --line:#dbe7eb; --deep:#004f68; --ok:#15803d; --wait:#c2410c; --bad:#b91c1c; --bg:#f6fafc; --card:#fff; }
+    @media (prefers-color-scheme: dark) { :root { --ink:#e6f0f4; --muted:#9db3bd; --line:#2a4350; --deep:#73d1f5; --ok:#4ade80; --wait:#fb923c; --bad:#f87171; --bg:#0f2029; --card:#142a35; } }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:24px 16px 64px; background:var(--bg); color:var(--ink); font:15px/1.6 'Noto Sans KR', system-ui, sans-serif; }
+    main { max-width:1080px; margin:0 auto; display:grid; gap:16px; }
+    h1 { font-size:22px; margin:0; } p.sub { margin:4px 0 0; color:var(--muted); font-size:13px; }
+    section, .card { background:var(--card); border:1px solid var(--line); border-radius: var(--ws-radius-sm, 8px); padding:16px 18px; }
+    input, select { width:100%; padding:0 12px; border:1px solid var(--line); border-radius: var(--ws-radius-sm, 8px); background:transparent; color:inherit; font:inherit; height:44px; }
+    button { height:36px; padding:0 16px; border:1px solid var(--line); border-radius: var(--ws-radius-sm, 8px); background:transparent; color:inherit; font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+    button.primary { background:var(--deep); border-color:var(--deep); color:#fff; }
+    @media (prefers-color-scheme: dark) { button.primary { color:#00303f; } }
+    button:disabled { opacity:.5; cursor:default; }
+    .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; } .row > input, .row > select { width:auto; flex:1; min-width:150px; }
+    .grid { display:grid; gap:10px; }
+    .meta { color:var(--muted); font-size:13px; }
+    .msg { font-size:13px; min-height:1.2em; } .msg.bad { color:var(--bad); }
+    .wrap { overflow-x:auto; border:1px solid var(--line); border-radius: var(--ws-radius-sm, 8px); }
+    table { width:100%; border-collapse:collapse; font-size:14px; min-width:860px; }
+    th, td { padding:9px 12px; text-align:left; border-bottom:1px solid var(--line); vertical-align:middle; overflow-wrap:anywhere; }
+    th { background:color-mix(in srgb, var(--deep) 7%, transparent); color:var(--muted); font-size:12px; white-space:nowrap; }
+    tr:last-child td { border-bottom:0; }
+    td.nm { white-space:nowrap; font-weight:700; }
+    td.nm small, td.st small, td.gd small { display:block; font-weight:500; color:var(--muted); font-size:11.5px; }
+    td.gd, td button { white-space:nowrap; }
+    td.mail { overflow-wrap:normal; word-break:break-all; min-width:170px; font-size:13px; }
+    .tag { display:inline-block; padding:0 8px; height:22px; line-height:20px; border-radius: var(--ws-radius-sm, 8px); font-size:12px; font-weight:800; border:1px solid var(--line); white-space:nowrap; }
+    .tag.crew { color:#5a44ad; border-color:#5a44ad; } .tag.acc { color:var(--ok); border-color:var(--ok); }
+    @media (prefers-color-scheme: dark) { .tag.crew { color:#b9a9f5; border-color:#b9a9f5; } }
+    .camps { display:flex; flex-wrap:wrap; gap:4px 6px; align-items:center; }
+    .prog { font-weight:800; white-space:nowrap; } .prog.ok { color:var(--ok); } .prog.wait { color:var(--wait); }
+    .signer { font-weight:800; white-space:nowrap; }
+    .chk { display:inline-flex; align-items:center; gap:6px; font-size:13.5px; color:var(--ink); white-space:nowrap; }
+    .chk input { width:16px; height:16px; }
+    .overlay { position:fixed; inset:0; z-index:50; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(16,41,54,.55); }
+    .overlay[hidden] { display:none; }
+    .modal { width:min(760px,100%); max-height:calc(100dvh - 40px); overflow-y:auto; background:var(--card); border-radius: var(--ws-radius-sm, 8px); padding:22px 24px 26px; display:grid; gap:12px; }
+    /* 보호자 서명 = 보호자가 적은 성함(손 서명 그림은 없다) */
+    .sigbox { border:1px solid var(--line); border-radius: var(--ws-radius-sm, 8px); padding:14px 18px; display:grid; gap:2px; }
+    .sigbox .lbl { font-size:12px; color:var(--muted); font-weight:700; }
+    .sigbox .nm { font-size:24px; font-weight:800; letter-spacing:-.01em; }
+    .sigbox.pending .nm { font-size:16px; color:var(--wait); }
+    dl.kv { display:grid; grid-template-columns:130px 1fr; gap:4px 12px; margin:0; font-size:14px; } dl.kv dt { color:var(--muted); } dl.kv dd { margin:0; font-weight:600; overflow-wrap:anywhere; }
+    ol.items { margin:0; padding:0; list-style:none; font-size:13.5px; } ol.items li { padding:7px 0; border-top:1px solid var(--line); display:grid; grid-template-columns:30px 1fr; gap:8px; }
+    .confirm { margin:0; padding:10px 14px; border:1px solid var(--line); border-radius: var(--ws-radius-sm, 8px); background:color-mix(in srgb, var(--deep) 5%, transparent); font-size:13.5px; font-weight:600; }
+    [hidden] { display:none !important; }
+    @media (max-width:560px) { dl.kv { grid-template-columns:1fr; } .modal { padding:18px 16px 22px; } }
+  </style>
+  <script src="/wolko-access.js?v=3" defer></script>
+  <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
+</head>
+<body>
+  <main>
+    <div>
+      <h1>부모님 서명 현황</h1>
+      <p class="sub">캠프 크루(미성년자) 지원자의 부모님(보호자) 동의 기록이에요. 지원할 때 보호자에게 문자 · 이메일로 동의 링크가 가고, 보호자가 성함을 서명으로 적어 동의해요. 지원자와 보호자의 이름 · 연락처가 들어 있어 관리자와 캠프팀만 볼 수 있어요(보기 전용).</p>
+    </div>
+
+    <section id="loginBox">
+      <div class="grid">
+        <input id="email" type="email" placeholder="이메일" autocomplete="username">
+        <input id="password" type="password" placeholder="비밀번호" autocomplete="current-password">
+        <div class="row"><button id="loginBtn" class="primary" type="button">로그인</button><span id="loginMsg" class="msg bad"></span></div>
+      </div>
+    </section>
+
+    <div id="app" hidden class="grid">
+      <div class="card grid">
+        <div class="row">
+          <select id="fCamp" aria-label="캠프"></select>
+          <input id="fSearch" type="search" placeholder="이름 · 이메일 · 전화번호 검색">
+          <label class="chk"><input id="fTodo" type="checkbox"> 아직 서명하지 않은 사람만</label>
+        </div>
+        <div class="row"><span class="meta" id="count"></span><button id="csvBtn" type="button">엑셀(CSV)로 받기</button><span class="msg bad" id="msg"></span></div>
+      </div>
+      <div class="wrap" id="listWrap"><table>
+        <thead><tr><th>지원자</th><th>부모님 서명</th><th>지원한 캠프</th><th>보호자</th><th>보호자 연락처</th><th>동의 링크</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <p id="empty" class="sub" hidden>아직 크루 지원이 없어요.</p>
+      <p class="sub">동의 링크 다시 보내기와 수락은 캠프 관리자의 '스태프 · 봉사자 지원 목록'에서 해요. 지원서가 취소(삭제)되면 여기서도 빠져요.</p>
+    </div>
+  </main>
+
+  <div class="overlay" id="ov" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+      <div class="row" style="justify-content:space-between"><strong id="mTitle" style="font-size:18px"></strong><button id="mClose" type="button">닫기</button></div>
+      <div class="sigbox" id="mSig"></div>
+      <dl class="kv" id="mKv"></dl>
+      <div class="row"><button id="mPrint" type="button" class="primary">인쇄 · PDF로 저장</button></div>
+      <div id="mDoc"></div>
+    </div>
+  </div>
+
+  <script is:inline>
+    (function () {
+      var KEY = 'wolko-hub-token';
+      var $ = function (id) { return document.getElementById(id); };
+      var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+      var VIA = { sms: '문자', email: '이메일' };
+      var GENDER = { male: '남', female: '여' };
+      var data = { items: [], terms: [], confirm: '' }, current = null, shown = [];   // shown: 지금 표에 보이는 줄(동의서 보기 단추가 순서로 찾는다)
+      function headers() { return { Authorization: 'Bearer ' + (sessionStorage.getItem(KEY) || '') }; }
+      function fmt(iso, opts) { if (!iso) return ''; var d = new Date(iso); if (isNaN(d)) return ''; try { return new Intl.DateTimeFormat('ko-KR', Object.assign({ timeZone: 'Asia/Seoul', hour12: false }, opts)).format(d); } catch (e) { return ''; } }
+      function when(iso) { return fmt(iso, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+      function shortWhen(iso) { return fmt(iso, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }); }
+      function guardianLine(i) { return i.guardianName + (i.guardianRelation ? ' (' + i.guardianRelation + ')' : ''); }
+      function contacts(i) { return [i.guardianPhone, i.guardianEmail].filter(Boolean); }
+      function campNames(i) { return i.camps.map(function (c) { return c.title + (c.accepted ? ' (수락됨)' : ''); }).join(', '); }
+      function sentLine(i) {
+        var via = (i.sentVia || []).map(function (v) { return VIA[v] || v; }).join(' · ');
+        var at = i.lastSentAt || i.requestedAt;
+        return via ? via + (at ? ' · ' + shortWhen(at) : '') : '보내지 못함';
+      }
+      function filtered() {
+        var fc = $('fCamp').value, todo = $('fTodo').checked, q = $('fSearch').value.trim().toLowerCase(), qd = q.replace(/\D/g, '');
+        return data.items.filter(function (i) {
+          if (fc && !i.camps.some(function (c) { return c.id === fc; })) return false;
+          if (todo && i.status === 'agreed') return false;
+          if (!q) return true;
+          var text = [i.name, i.email, i.guardianName, i.guardianEmail, i.signerName].join(' ').toLowerCase();
+          var digits = [i.phone, i.guardianPhone].join(' ').replace(/\D/g, '');
+          return text.indexOf(q) >= 0 || (qd.length >= 3 && digits.indexOf(qd) >= 0);
+        });
+      }
+      function render() {
+        var list = filtered(), all = data.items;
+        var done = all.filter(function (i) { return i.status === 'agreed'; }).length;
+        $('count').textContent = '크루 지원 ' + all.length + '명 · 서명 완료 ' + done + '명 · 아직 ' + (all.length - done) + '명' + (list.length !== all.length ? ' · 지금 ' + list.length + '명 보임' : '') + (data.truncated ? ' (기록이 많아 일부만 보여요)' : '');
+        $('empty').hidden = list.length > 0;
+        $('empty').textContent = all.length ? '조건에 맞는 사람이 없어요.' : '아직 크루 지원이 없어요.';
+        $('rows').innerHTML = list.map(function (i, n) {
+          var ok = i.status === 'agreed';
+          return '<tr><td class="nm">' + esc(i.name) + ' <span class="tag crew">' + esc(i.roleLabel || '크루') + '</span>' + (i.birthDate ? '<small>' + esc(i.birthDate) + (GENDER[i.gender] ? ' · ' + GENDER[i.gender] : '') + '</small>' : '') + '</td>'
+            + '<td class="st">' + (ok ? '<span class="prog ok">서명 완료</span><small>' + esc(shortWhen(i.agreedAt)) + ' · <span class="signer">' + esc(i.signerName) + '</span></small>' : '<span class="prog wait">아직</span>') + '</td>'
+            + '<td><div class="camps">' + i.camps.map(function (c) { return '<span>' + esc(c.title) + '</span>' + (c.accepted ? '<span class="tag acc">수락됨</span>' : ''); }).join('') + '</div></td>'
+            + '<td class="gd">' + esc(guardianLine(i)) + '</td>'
+            + '<td class="mail">' + contacts(i).map(esc).join('<br>') + '</td>'
+            + '<td class="meta" style="white-space:nowrap">' + esc(sentLine(i)) + '</td>'
+            + '<td><button type="button" data-view="' + n + '">동의서 보기</button></td></tr>';
+        }).join('');
+        shown = list;
+      }
+      async function load() {
+        var res = await fetch('/api/portal/guardian-consents', { headers: headers() });
+        var body = await res.json().catch(function () { return {}; });
+        if (!res.ok) { $('app').hidden = true; $('loginBox').hidden = false; $('loginMsg').textContent = body.error || '확인하지 못했습니다.'; return; }
+        data = body;
+        var camps = {}, order = [];
+        data.items.forEach(function (i) { i.camps.forEach(function (c) { if (!camps[c.id]) { camps[c.id] = c.title; order.push(c.id); } }); });
+        var keep = $('fCamp').value;
+        $('fCamp').innerHTML = '<option value="">캠프 전체</option>' + order.map(function (id) { return '<option value="' + esc(id) + '">' + esc(camps[id]) + '</option>'; }).join('');
+        if (camps[keep]) $('fCamp').value = keep;
+        $('loginBox').hidden = true; $('app').hidden = false; render();
+      }
+      function termsHtml() {
+        return '<ol class="items">' + (data.terms || []).map(function (t, n) { return '<li><b>' + String(n + 1).padStart(2, '0') + '</b><span>' + esc(t) + '</span></li>'; }).join('') + '</ol>';
+      }
+      function kvPairs(i) {
+        var ok = i.status === 'agreed';
+        return [['지원자', i.name], ['구분', (i.roleLabel || '크루') + ' (미성년자)'], ['생년월일', i.birthDate || '—'], ['지원자 연락처', [i.phone, i.email].filter(Boolean).join(' · ') || '—'], ['지원한 캠프', campNames(i) || '—'],
+          ['보호자', guardianLine(i) || '—'], ['보호자 휴대폰', i.guardianPhone || '—'], ['보호자 이메일', i.guardianEmail || '—'],
+          ['동의 링크', sentLine(i) + (i.lastSentAt && i.requestedAt && i.lastSentAt !== i.requestedAt ? ' (처음 요청 ' + shortWhen(i.requestedAt) + ')' : '')],
+          ['서명 상태', ok ? '서명 완료' : '아직 서명하지 않음'], ...(ok ? [['서명(보호자 성함)', i.signerName], ['서명 시각', when(i.agreedAt) + ' (한국 시간)'], ['동의서 문구 버전', i.termsVersion || '—']] : []), ['지원 번호', i.id]];
+      }
+      function view(n) {
+        var i = shown[n]; if (!i) return;
+        current = i;
+        var ok = i.status === 'agreed';
+        $('mTitle').textContent = '보호자 동의서 · ' + i.name;
+        $('mSig').className = 'sigbox' + (ok ? '' : ' pending');
+        $('mSig').innerHTML = ok
+          ? '<span class="lbl">보호자 서명(성함)</span><span class="nm">' + esc(i.signerName) + '</span><span class="meta">' + esc(when(i.agreedAt)) + ' (한국 시간) · 보호자가 동의 화면에서 성함을 적고 동의했어요</span>'
+          : '<span class="lbl">보호자 서명</span><span class="nm">아직 서명하지 않았어요</span><span class="meta">' + esc(guardianLine(i)) + '님께 보낸 링크: ' + esc(sentLine(i)) + '</span>';
+        $('mKv').innerHTML = kvPairs(i).map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('');
+        var changed = ok && i.termsVersion && data.termsVersion && i.termsVersion !== data.termsVersion;   // 동의한 뒤 문구가 바뀌었으면 '지금 문구'라고 밝힌다
+        $('mDoc').innerHTML = '<strong>' + (changed ? '지금 동의서 내용' : ok ? '보호자가 동의한 내용' : '보호자에게 보낸 동의서 내용') + '</strong>' + (changed ? '<p class="meta">보호자는 예전 문구(' + esc(i.termsVersion) + ')에 동의했어요. 아래는 지금 문구(' + esc(data.termsVersion) + ')예요.</p>' : '') + termsHtml() + (ok && data.confirm ? '<p class="confirm">' + esc(data.confirm) + ' (체크)</p>' : '');
+        $('ov').hidden = false; document.body.style.overflow = 'hidden';
+      }
+      function closeModal() { $('ov').hidden = true; document.body.style.overflow = ''; current = null; }
+      function printCurrent() {
+        if (!current) return;
+        var i = current, ok = i.status === 'agreed';
+        var w = window.open('', '_blank'); if (!w) { alert('팝업을 허용한 뒤 다시 눌러 주세요.'); return; }
+        var terms = (data.terms || []).map(function (t, n) { return '<li><b>' + String(n + 1).padStart(2, '0') + '</b><span>' + esc(t) + '</span></li>'; }).join('');
+        w.document.write('<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>보호자 동의서 — ' + esc(i.name) + '</title><style>body{font:14px/1.75 "Noto Sans KR",system-ui,sans-serif;color:#10252e;max-width:760px;margin:32px auto;padding:0 24px}h1{font-size:22px;margin:0 0 4px}.sub{color:#587383;font-size:13px;margin:0 0 18px}ol{list-style:none;padding:0}li{display:grid;grid-template-columns:34px 1fr;gap:10px;padding:8px 0;border-top:1px solid #d6dee2}li b{color:#004f68}.pledge{padding:10px 14px;border:1px solid #d6dee2;background:#f6f9fb;font-weight:600}.sig{margin-top:24px;border:1px solid #d6dee2;padding:14px 18px}.sig .nm{font-size:24px;font-weight:800;border-bottom:1px solid #9fb0b8;padding:4px 0 6px;margin:4px 0 10px}dl{display:grid;grid-template-columns:130px 1fr;gap:4px 12px;font-size:13px}dt{color:#587383}dd{margin:0;font-weight:600}</style></head><body>'
+          + '<h1>캠프 크루 참여 보호자 동의서</h1><p class="sub">Word of Life Korea · 월코 캠프</p>'
+          + '<p>' + esc(i.name) + ' 님이 월코 캠프 크루(봉사자)로 지원했습니다. 미성년자가 캠프 봉사에 참여하려면 보호자의 동의가 필요합니다.</p>'
+          + (ok && i.termsVersion && data.termsVersion && i.termsVersion !== data.termsVersion ? '<p class="sub">보호자는 예전 문구(' + esc(i.termsVersion) + ')에 동의했습니다. 아래는 지금 문구(' + esc(data.termsVersion) + ')입니다.</p>' : '') + '<ol>' + terms + '</ol>' + (ok && data.confirm ? '<p class="pledge">' + esc(data.confirm) + '</p>' : '')
+          + '<div class="sig"><div style="font-size:12px;color:#587383;font-weight:700">보호자 서명(성함)</div><div class="nm">' + (ok ? esc(i.signerName) : '(아직 서명하지 않음)') + '</div><dl>'
+          + kvPairs(i).map(function (p) { return '<dt>' + esc(p[0]) + '</dt><dd>' + esc(p[1]) + '</dd>'; }).join('') + '</dl></div>'
+          + '<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>');
+        w.document.close();
+      }
+      function csvCell(v) { var s = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+      function csv() {   // 지금 보이는 사람(필터 그대로)
+        var lines = [['지원자', '구분', '생년월일', '지원자 휴대폰', '지원자 이메일', '지원한 캠프', '보호자', '관계', '보호자 휴대폰', '보호자 이메일', '서명 상태', '서명(보호자 성함)', '서명 시각(한국시간)', '동의 링크 보낸 경로', '동의 링크 보낸 시각(한국시간)', '지원 번호'].map(csvCell).join(',')];
+        filtered().forEach(function (i) {
+          var ok = i.status === 'agreed';
+          lines.push([i.name, i.roleLabel || '크루', i.birthDate, i.phone, i.email, campNames(i), i.guardianName, i.guardianRelation, i.guardianPhone, i.guardianEmail, ok ? '서명 완료' : '아직', ok ? i.signerName : '', ok ? when(i.agreedAt) : '', (i.sentVia || []).map(function (v) { return VIA[v] || v; }).join(' · '), (i.sentVia || []).length ? when(i.lastSentAt || i.requestedAt) : '', i.id].map(csvCell).join(','));
+        });
+        var blob = new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'wolko-guardian-consents.csv'; document.body.append(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      }
+      $('rows').addEventListener('click', function (e) { var b = e.target.closest('[data-view]'); if (b) view(Number(b.dataset.view)); });
+      $('fTodo').addEventListener('change', render); $('fCamp').addEventListener('change', render); $('fSearch').addEventListener('input', render);
+      $('csvBtn').addEventListener('click', csv);
+      $('mClose').addEventListener('click', closeModal); $('ov').addEventListener('mousedown', function (e) { if (e.target === $('ov')) closeModal(); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('ov').hidden) closeModal(); });
+      $('mPrint').addEventListener('click', printCurrent);
+      $('loginBtn').addEventListener('click', async function () {
+        $('loginMsg').textContent = '';
+        try {
+          var res = await fetch('/api/hub/account-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: $('email').value, password: $('password').value }) });
+          var body = await res.json().catch(function () { return {}; });
+          if (!res.ok) throw new Error(body.error || '로그인하지 못했습니다.');
+          sessionStorage.setItem(KEY, body.hubToken); $('password').value = '';
+          await load();
+        } catch (err) { $('loginMsg').textContent = err.message; }
+      });
+      if (sessionStorage.getItem(KEY)) load();
+    })();
+  </script>
+</body>
+</html>

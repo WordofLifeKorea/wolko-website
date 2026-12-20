@@ -4,7 +4,7 @@
  *   POST /api/staff-consent           — body: { t, signerName, agree: true } → 지원서(캠프별 여러 건)에 동의를 기록
  * 토큰은 지원할 때 만들어 보호자에게만 문자·이메일로 보낸다(functions/lib/staffCrew.js).
  */
-import { consentKey, isValidConsentToken, updateApplicationRegs } from '../lib/staffCrew.js';
+import { consentKey, isValidConsentToken, updateApplicationRegs, CONSENT_TERMS_VERSION } from '../lib/staffCrew.js';
 
 const CORS = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' };
 
@@ -77,7 +77,7 @@ export async function onRequestPost(context) {
     const agreedAt = new Date().toISOString();
     const updated = await updateApplicationRegs(env, found.info.regs, reg => ({
       ...reg,
-      parentConsent: { ...(reg.parentConsent || {}), status: 'agreed', agreedAt, signerName },
+      parentConsent: { ...(reg.parentConsent || {}), status: 'agreed', agreedAt, signerName, termsVersion: CONSENT_TERMS_VERSION },   // 어떤 문구에 동의했는지(관리자 '부모님 서명 현황')
     }));
     context.waitUntil(notifyAdmin(env, found.info, signerName).catch(e => console.error('crew consent admin mail failed:', e)));
     return Response.json(publicView({ info: found.info, regs: updated }), { headers: CORS });
