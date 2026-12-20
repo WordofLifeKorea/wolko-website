@@ -55,7 +55,20 @@ textarea { resize: vertical; line-height: 1.6; }
 /* 읽기 */
 #reader { display: flex; flex-direction: column; height: 100%; }
 .reader-tools { display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
-.reader-tools select { flex: 1; min-width: 0; }
+.reader-tools select, .reader-tools .pick { flex: 1; min-width: 0; }
+.pick { min-height: 42px; padding: 0 10px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--main); }
+.pick::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-3px) rotate(45deg); }
+
+/* 판 고르기 칸: 묶음(12과·4과·소책자…)마다 작은 제목, 그 아래 대상(교사용·초등용…) 버튼을 같은 너비로 */
+.ed-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.ed-head h2 { margin: 0; }
+.ed-group { padding: 10px 0; border-top: 1px solid var(--line); }
+.ed-group:first-child { border-top: 0; }
+.ed-group h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.ed-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ed-grid.wide { grid-template-columns: repeat(2, 1fr); }
+.ed-grid button { min-height: 46px; padding: 0 8px; font-size: 15px; line-height: 1.25; }
+.ed-grid button[aria-pressed="true"] { background: var(--main); border-color: var(--main); color: #fff; font-weight: 600; }
 .zoom { display: flex; gap: 2px; }
 .zoom button { padding: 0 10px; }
 .frame-wrap { position: relative; flex: 1; min-height: 0; background: #e9e4d9; }

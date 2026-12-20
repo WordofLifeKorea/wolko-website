@@ -209,7 +209,7 @@ async function openBook(id) {
   show('reader');
   $('#bookTitle').textContent = (books.find(b => b.id === id) || {}).title || '';
   $('#bookWho').textContent = ''; setStatus('');
-  $('#edition').replaceChildren(); $('#lesson').replaceChildren();
+  $('#editionName').textContent = ''; $('#lesson').replaceChildren();
   $('#page').srcdoc = '';
   loading('책을 받는 중이에요…');
   const my = book = { id, blobs: new Map(), applied: new Map() };
@@ -236,11 +236,7 @@ async function openBook(id) {
     // 판 고르기 (지난번에 본 판)
     const last = localStorage.getItem(LS.ed + id);
     my.ed = my.info.outputs.some(o => o.name === last) ? last : my.info.outputs[0].name;
-    // 판이 12과·4과·소책자처럼 묶이면 묶음마다 칸을 나눠 보여 준다 (optgroup)
-    const outs = my.info.outputs, opt = (o, text) => el('option', { value: o.name, text, selected: o.name === my.ed });
-    const groups = C.edGroups(outs.map(o => o.label));
-    if (groups) for (const g of groups) $('#edition').append(el('optgroup', { label: g.key }, ...g.items.map(x => opt(outs[x.i], `${g.key} ${x.who}`))));
-    else for (const o of outs) $('#edition').append(opt(o, o.label));
+    showEdition(my);
     await loadAssets(my);
     if (book !== my) return;
     await render();
@@ -313,7 +309,36 @@ window.addEventListener('resize', fit);
 function setZoom(z) { userZoom = Math.max(1, Math.min(2.5, Math.round(z * 10) / 10)); localStorage.setItem(LS.zoom, String(userZoom)); fit(); }
 $('#zoomIn').addEventListener('click', () => setZoom(userZoom + 0.25));
 $('#zoomOut').addEventListener('click', () => setZoom(userZoom - 0.25));
-$('#edition').addEventListener('change', () => { if (!book) return; book.ed = $('#edition').value; localStorage.setItem(LS.ed + book.id, book.ed); render(); });
+// 판 고르기: 아래에서 올라오는 칸. 판이 12과·4과·소책자처럼 묶이면 묶음마다 작은 제목을 두고 대상(교사용·초등용…)을 버튼으로 (데스크톱과 같은 묶음 규칙)
+function showEdition(my) {
+  const o = my.info.outputs.find(x => x.name === my.ed);
+  $('#editionName').textContent = o ? o.label : '';
+  $('#editionBtn').disabled = my.info.outputs.length < 2;
+}
+function openEditions() {
+  if (!book || !book.info) return;
+  const my = book, outs = my.info.outputs;
+  const pick = (o, text) => {
+    const b = el('button', { type: 'button', text });
+    b.setAttribute('aria-pressed', String(o.name === my.ed));
+    b.addEventListener('click', () => {
+      $('#edSheet').hidden = true;
+      if (book !== my || my.ed === o.name) return;
+      my.ed = o.name; localStorage.setItem(LS.ed + my.id, my.ed); showEdition(my); render();
+    });
+    return b;
+  };
+  const groups = C.edGroups(outs.map(o => o.label));
+  const list = groups
+    ? groups.map(g => el('section', { class: 'ed-group' }, el('h3', { text: g.key }),
+      el('div', { class: 'ed-grid' }, ...g.items.map(x => pick(outs[x.i], x.who)))))
+    : [el('section', { class: 'ed-group' }, el('div', { class: 'ed-grid wide' }, ...outs.map(o => pick(o, o.label))))];
+  $('#edList').replaceChildren(...list);
+  $('#edSheet').hidden = false;
+}
+$('#editionBtn').addEventListener('click', openEditions);
+$('#edClose').addEventListener('click', () => { $('#edSheet').hidden = true; });
+$('#edSheet').addEventListener('click', (ev) => { if (ev.target === $('#edSheet')) $('#edSheet').hidden = true; });
 $('#lesson').addEventListener('change', () => {
   const doc = $('#page').contentDocument; const no = $('#lesson').value; if (!doc || !no) return;
   const a = doc.querySelector(`article.lesson[data-lesson="${CSS.escape(no)}"]`) || [...doc.querySelectorAll('article.lesson')][Number(no) - 1];
@@ -459,7 +484,7 @@ function closeBook() {
     for (const u of book.blobs.values()) URL.revokeObjectURL(u);
     if (book.pickedUrl) URL.revokeObjectURL(book.pickedUrl);
   }
-  book = null; editing = null; $('#sheet').hidden = true;
+  book = null; editing = null; $('#sheet').hidden = true; $('#edSheet').hidden = true;
   if (token) sendPresence();
 }
 $('#backBtn').addEventListener('click', () => { show('shelf'); closeBook(); loadShelf(); });
@@ -469,6 +494,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && bo
 try {
   App.addListener('backButton', () => {
     if (!$('#sheet').hidden) closeSheet();
+    else if (!$('#edSheet').hidden) $('#edSheet').hidden = true;
     else if (!$('#reader').hidden) $('#backBtn').click();
     else App.exitApp();
   });
