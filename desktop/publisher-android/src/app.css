@@ -36,6 +36,7 @@ textarea { resize: vertical; line-height: 1.6; }
 /* 책장 */
 .shelf-tools { padding: 12px 12px 0; }
 .shelf-msg { padding: 0 12px; color: var(--muted); }
+.shelf-msg:empty { display: none; }
 .books { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 16px 12px; padding: 12px 12px calc(24px + var(--safe-bottom)); }
 .book { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; min-height: 0; }
 .cover { position: relative; aspect-ratio: 3 / 4; border-radius: 4px; overflow: hidden; background: var(--c-paper, #fff); box-shadow: 0 1px 4px rgba(0,0,0,.18); display: flex; flex-direction: column; justify-content: flex-end; }

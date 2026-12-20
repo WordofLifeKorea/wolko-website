@@ -1,7 +1,7 @@
 {
   "name": "wolko-publisher-android",
   "productName": "WOLKO Publisher",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "WOLKO Publisher 안드로이드 앱 — 팀 책장의 HTML 책 읽기와 문구 고치기",
   "private": true,
   "scripts": {
