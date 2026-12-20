@@ -71,6 +71,12 @@ contextBridge.exposeInMainWorld('sourcebook', {
   },
   glossary: { get: () => ipcRenderer.invoke('glossary:get'), save: (body) => ipcRenderer.invoke('glossary:save', body) },
   translate: { start: (id) => ipcRenderer.invoke('translate:start', id), stop: (id) => ipcRenderer.invoke('translate:stop', id), onProgress: on('translate:progress') },
+  // 고친 글을 다른 판·다른 책에도 (2026-12-20): 같은 글 찾기 · 비슷한 글 찾기(서버 Claude) · 고른 곳만 바꾸기
+  ripple: {
+    find: (p) => ipcRenderer.invoke('ripple:find', p),
+    similar: (p) => ipcRenderer.invoke('ripple:similar', p),
+    apply: (items) => ipcRenderer.invoke('ripple:apply', { items }),
+  },
   revise: { all: (id, instruction) => ipcRenderer.invoke('revise:all', { id, instruction }), undoAll: (id) => ipcRenderer.invoke('revise:undoAll', { id }) },
   editions: {
     build: (id, opts = {}) => ipcRenderer.invoke('edition:build', { id, ...opts }),

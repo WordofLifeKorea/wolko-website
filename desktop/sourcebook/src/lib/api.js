@@ -137,6 +137,7 @@ function createApi({ getServer, getToken, fetchImpl = fetch, fileWaitMs = 2 * 60
     getGlossary: () => call('/api/sourcebook/glossary'),
     saveGlossary: ({ items, base }) => call('/api/sourcebook/glossary', { method: 'PUT', body: { items, base } }),
     revise: (body) => call('/api/sourcebook/revise', { method: 'POST', body }),
+    ripple: (body) => call('/api/sourcebook/ripple', { method: 'POST', body, timeout: 180000 }),
     translateBatch,
     // ── 공유 책장 ──
     listBooks: () => call('/api/sourcebook/books', { timeout: 30000 }),

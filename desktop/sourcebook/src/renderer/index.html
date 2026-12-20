@@ -264,6 +264,15 @@
     <div class="dlg-actions"><button type="button" id="cvNone" class="btn ghost">표지 그림 빼기</button><button type="button" id="cvClose" class="btn">닫기</button></div>
   </form>
 </dialog>
+<dialog id="ripDlg" class="dlg wide-dlg" aria-labelledby="ripTitle">
+  <form method="dialog">
+    <h2 id="ripTitle">다른 곳에도 바꿀까요?</h2>
+    <p id="ripWhat" class="muted"></p>
+    <p id="ripStatus" class="muted" aria-live="polite"></p>
+    <ul id="ripList" class="rip-list"></ul>
+    <div class="dlg-actions"><button type="button" id="ripAi" class="btn ghost">비슷한 문장도 찾기 (Claude)</button><button type="button" id="ripClose" class="btn">그대로 두기</button><button type="button" id="ripApply" class="btn primary" disabled>고른 곳 바꾸기</button></div>
+  </form>
+</dialog>
 <dialog id="uploadDlg" class="dlg" aria-labelledby="upTitle">
   <form method="dialog" id="uploadForm">
     <h2 id="upTitle">HTML 책 올리기</h2>
