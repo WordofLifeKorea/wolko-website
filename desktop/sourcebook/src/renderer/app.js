@@ -628,23 +628,28 @@ async function showFvPdf(p) {
           : `${stale}다 짠 PDF 예요. 이 책은 NAS 에 원고(source)가 없어 글은 고칠 수 없지만, 「디자인 만들기」로 색은 바꿀 수 있어요.`);
 }
 /**
- * 판 고르기 단추들. 판 이름이 「12주 교사용」「4주 초등용」처럼 기간으로 시작하면 기간마다 한 줄로 묶는다
- * (리소스 개발 프로젝트가 NAS 에 올리는 여섯 판: 12주·4주 × 교사용·초등용·중고등용)
+ * 판 고르기 단추들. 판 이름을 앞말(12과·4과·소책자·전체판…)로 묶어 묶음마다 한 줄,
+ * 줄 왼쪽에 묶음 이름, 오른쪽에 교사용·초등용… 단추를 같은 너비로 가지런히 (lib/edgroups.js)
  */
 function edButtons(list) {
   const btn = (x, text) => `<button type="button" ${x.attr}="${esc(x.key)}" class="${x.on ? 'on' : ''}" aria-pressed="${x.on}" title="${esc(x.label)}">${esc(text)}</button>`;
-  const span = (l) => (String(l).match(/^(\d+\s*(?:주|과|시간))\s+(.+)$/) || []);
-  if (list.length < 2 || !list.every(x => span(x.label).length)) return list.map(x => btn(x, x.label)).join('');
-  const rows = new Map();
-  for (const x of list) { const [, when, who] = span(x.label); if (!rows.has(when)) rows.set(when, []); rows.get(when).push({ x, who }); }
-  return [...rows].map(([when, xs]) => `<span class="seg-row"><span class="seg-k">${esc(when)}</span>${xs.map(({ x, who }) => btn(x, who)).join('')}</span>`).join('');
+  const groups = window.WolkoEdGroups ? window.WolkoEdGroups.edGroups(list.map(x => x.label)) : null;
+  if (!groups) return { html: list.map(x => btn(x, x.label)).join(''), vars: '' };
+  const len = (s) => [...String(s)].length;
+  const kw = Math.max(...groups.map(g => len(g.key)));
+  const bw = Math.max(...groups.flatMap(g => g.items.map(x => len(x.who))));
+  const n = Math.max(...groups.map(g => g.items.length));
+  const html = groups.map(g => `<div class="seg-row" role="group" aria-label="${esc(g.key)}"><span class="seg-k">${esc(g.key)}</span>${g.items.map(({ i, who }) => btn(list[i], who)).join('')}${g.items.length < n ? `<span class="seg-fill" style="grid-column:span ${n - g.items.length}"></span>` : ''}</div>`).join('');
+  return { html, vars: `--seg-kw:${kw};--seg-bw:${bw};--seg-n:${n}` };
 }
 function renderFvEds() {
   const pdfs = fv.ms ? [] : fvPdfItems();
-  $('#fvEds').innerHTML = edButtons(fv.ms
+  const eds = edButtons(fv.ms
     ? fv.ms.editions.map(e => ({ attr: 'data-ed', key: e, label: edName(e), on: fv.ed === e }))
     : pdfs.map(i => ({ attr: 'data-pdf', key: i.path, label: i.label, on: fv.pdfPath === i.path })));
-  $('#fvEds').classList.toggle('seg-rows', !!$('#fvEds').querySelector('.seg-row'));
+  $('#fvEds').innerHTML = eds.html;
+  $('#fvEds').style.cssText = eds.vars;
+  $('#fvEds').classList.toggle('seg-rows', !!eds.vars);
   // PDF 내보내기는 남긴다 (사용자 2026-12-19): 확인용 PDF 와 인쇄소용(재단 여백 3mm) PDF
   $('#fvPdf').hidden = $('#fvPrint').hidden = !(fv.ms && fv.ed);
   $('#fvCover').hidden = !isHtmlMs() || !!fv.ms.bookCover; // 책 폴더에 표지 그림이 있으면 그것을 그대로

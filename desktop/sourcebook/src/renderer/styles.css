@@ -345,12 +345,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .seg button { white-space: nowrap; border: 0; background: transparent; height: 30px; padding: 0 12px; font: inherit; font-size: 12.5px; cursor: pointer; color: var(--paper-muted); }
 .seg button + button { border-left: 1px solid var(--paper-btn); }
 .seg button.on { background: var(--acc); color: #fff; font-weight: 700; }
-/* 판이 기간(12주·4주)으로 나뉘면 기간마다 한 줄 */
-.seg.seg-rows { flex-direction: column; }
-.seg-row { display: flex; align-items: stretch; }
-.seg-row + .seg-row { border-top: 1px solid var(--paper-btn); }
-.seg-k { display: flex; align-items: center; min-width: 46px; padding: 0 10px; font-size: 12px; font-weight: 700; color: var(--paper-muted); border-right: 1px solid var(--paper-btn); }
-.seg-row button + button { border-left: 1px solid var(--paper-btn); }
+/* 판이 묶음(12과·4과·소책자…)으로 나뉘면 묶음마다 한 줄: 왼쪽 묶음 이름, 오른쪽 같은 너비 단추가 칸을 맞춰 선다 */
+.seg.seg-rows { display: inline-grid; grid-template-columns: calc(var(--seg-kw) * 1em + 20px) repeat(var(--seg-n), calc(var(--seg-bw) * 1em + 24px)); font-size: 12.5px; }
+.seg-rows .seg-row { display: contents; }
+.seg-rows .seg-k, .seg-rows button { border-top: 1px solid var(--paper-btn); }
+.seg-rows .seg-row:first-child > * { border-top: 0; }
+.seg-k { display: flex; align-items: center; padding: 0 10px; font-size: 12px; font-weight: 700; color: var(--paper-ink); background: var(--paper-btn-bg, rgba(0,0,0,.035)); border-right: 1px solid var(--paper-btn); }
+.seg-rows button { padding: 0 8px; text-align: center; }
+.seg-rows .seg-row button + button { border-left: 1px solid var(--paper-btn); }
+.seg-rows .seg-k { grid-column: 1; }
+.seg-rows .seg-fill { border-top: 1px solid var(--paper-btn); border-left: 1px solid var(--paper-btn); }
+.seg-rows .seg-row:first-child > .seg-fill { border-top: 0; }
+.col-h-row:has(#fvEds) { flex-wrap: wrap; gap: 8px; align-items: flex-start; }
 .ed-part { display: flex; flex-direction: column; gap: 8px; }
 .ed-part h3 { font-size: 13.5px; margin: 0; }
 .ed-part .ed-ask-h { margin-top: 10px; }
