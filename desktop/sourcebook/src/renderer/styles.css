@@ -180,6 +180,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .col-h { font-size: 12px; letter-spacing: .1em; color: var(--paper-muted); font-weight: 500; margin-bottom: 14px; }
 .col-h-row { display: flex; justify-content: space-between; align-items: center; }
 .col-h-row .col-h { margin: 0; }
+.ed-pick { position: relative; }
+.ed-pick.pop #fvEds { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; background: var(--paper-card, #fff); box-shadow: 0 6px 24px rgba(15,42,61,.18); }
+.ed-pick.pop:not(.open) #fvEds { display: none; }
+#fvEdBtn { font-weight: 600; white-space: pre; }
 .src-list .sb { margin: 0 0 12px; font-size: 13.5px; line-height: 1.8; color: #4a3f37; padding: 6px 10px; margin-left: -10px; margin-right: -10px; border-radius: 4px; cursor: pointer; white-space: pre-wrap; }
 .src-list .sb:hover { background: rgba(239,227,207,.55); }
 .src-list .sb.sel { background: var(--paper-hi); color: var(--paper-ink); }
