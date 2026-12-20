@@ -143,3 +143,26 @@ test('validateSegments: current 도 길이에 셈하고 문자열이어야 한�
   assert.ok(validateSegments([{ id: 'a', text: 'x', current: 'y'.repeat(40001) }]));
   assert.equal(validateSegments([{ id: 'a', text: 'x', current: 'y' }]), null);
 });
+
+import { onRequestPost as ripple } from '../functions/api/sourcebook/ripple.js';
+
+test('ripple: 같은 뜻의 다른 글을 서버의 Claude 로 고르고, 없는 번호·바뀌지 않은 안은 버린다', async (t) => {
+  const { env, token } = await envWith();
+  let body;
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    body = JSON.parse(init.body);
+    return Response.json({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ matches: [
+      { i: 1, next: '복음은 우리에게 온 좋은 소식이에요.', why: '같은 문장' },
+      { i: 9, next: '없는 글', why: '번호 없음' },
+      { i: 2, next: '하나님은 사랑이에요.', why: '그대로' },
+    ] }) }] });
+  });
+  const r = await ripple({ env, request: req(token, { before: '복음은 좋은 뉴스입니다.', after: '복음은 좋은 소식입니다.', candidates: [{ i: 1, t: '복음은 우리에게 온 좋은 뉴스예요.' }, { i: 2, t: '하나님은 사랑이에요.' }] }) });
+  assert.equal(r.status, 200);
+  const out = await r.json();
+  assert.deepEqual(out.matches.map(m => m.i), [1]);
+  assert.match(body.messages[0].content, /\[1\] 복음은 우리에게 온 좋은 뉴스예요\./);
+  assert.equal(body.output_config.format.schema.required[0], 'matches');
+  assert.equal((await ripple({ env, request: req(token, { before: '가', after: '가', candidates: [] }) })).status, 400);
+  assert.equal((await ripple({ env, request: new Request('https://x', { method: 'POST', body: '{}' }) })).status, 401);
+});

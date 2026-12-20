@@ -143,3 +143,14 @@ test('NAS book.json 이 바뀌면 책장 책의 제목·판 목록을 고칠 것
   assert.equal(H.bookFacts(untitled, same), null); // book.json 에 제목이 없으면 책장 제목 그대로
   assert.equal(H.bookFacts(untitled, { ...same, booklet: { title: '앱에서 고친 제목', subtitle: '', series: '' } }), null);
 });
+
+test('고친 부분을 다른 판·다른 책의 글에 얹는다', () => {
+  assert.deepEqual(H.changeSpan('복음은 좋은 뉴스입니다.', '복음은 좋은 소식입니다.'), { old: '뉴스', neu: '소식' });
+  assert.deepEqual(H.changeSpan('서로 사랑하세요', '서로 사람하세요'), { old: '사랑하세요', neu: '사람하세요' }); // 한 글자면 낱말까지
+  assert.equal(H.changeSpan('하나님', '하나님은'), null); // 넣기만 하면 찾을 말이 없다
+  assert.equal(H.rippleText('우리에게 온 좋은 뉴스예요.', '복음은 좋은 뉴스입니다.', '복음은 좋은 소식입니다.'), '우리에게 온 좋은 소식예요.');
+  assert.equal(H.rippleText('복음은 좋은 뉴스입니다.', '복음은 좋은 뉴스입니다.', '복음은 좋은 소식입니다.'), '복음은 좋은 소식입니다.');
+  assert.equal(H.rippleText('하나님은 사랑이에요.', '복음은 좋은 뉴스입니다.', '복음은 좋은 소식입니다.'), null);
+  assert.equal(H.rippleText('하나님', '하나님', '하나님은'), '하나님은'); // 글 전체가 같으면 넣기만 한 고침도
+  assert.ok(H.likeness('복음은 좋은 뉴스입니다', '복음은 우리에게 좋은 뉴스예요') > H.likeness('복음은 좋은 뉴스입니다', '오늘 말씀은 창세기'));
+});

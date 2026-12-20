@@ -1036,7 +1036,7 @@ function renderFvHistory() {
   const on = !!(fv.ms && fv.ms.kind === 'text');
   $('#fvUndo').disabled = !on || !fv.undo.length;
   $('#fvRedo').disabled = !on || !fv.redo.length;
-  const peek = (e) => (e && e.cover ? '표지 그림' : e ? `「${String(e.before === undefined ? '' : e.before).slice(0, 30)}」 → 「${String(e.after).slice(0, 30)}」` : '');
+  const peek = (e) => (e && e.cover ? '표지 그림' : e && e.ripple ? `다른 곳 ${e.items.length}곳 함께 바꾸기` : e ? `「${String(e.before === undefined ? '' : e.before).slice(0, 30)}」 → 「${String(e.after).slice(0, 30)}」` : '');
   $('#fvUndo').title = fv.undo.length ? `되돌리기 (⌘/Ctrl+Z): ${peek(fv.undo[fv.undo.length - 1])}` : '되돌릴 고침이 없어요 (⌘/Ctrl+Z)';
   $('#fvRedo').title = fv.redo.length ? `다시 하기 (⇧⌘/Ctrl+Shift+Z): ${peek(fv.redo[fv.redo.length - 1])}` : '다시 할 것이 없어요 (⇧⌘/Ctrl+Shift+Z)';
 }
@@ -1058,6 +1058,16 @@ async function fvHistory(dir) {
       toast(r.ok ? `표지 그림을 ${dir === 'undo' ? '되돌렸어요' : '다시 바꿨어요'}.` : `표지 그림을 바꾸지 못했어요: ${r.error || ''}`, r.ok ? 3000 : 6000);
       return;
     }
+    if (e.ripple) { // 「다른 곳에도 바꾸기」 한 걸음: 바꾼 곳들을 함께 (이 책을 연 동안만)
+      if (e.id !== fv.id) return;
+      const back = dir === 'undo';
+      const { done, clash } = await rippleWrite(e.items.map(x => ({ book: x.book, f: x.f, s: x.s, from: back ? x.after : x.before, to: back ? x.before : x.after })));
+      if (fv.id !== e.id) return;
+      if (done.length) { (back ? fv.redo : fv.undo).push(e); } else (back ? fv.undo : fv.redo).push(e);
+      renderFvHistory();
+      toast(`다른 곳 ${done.length}곳을 ${back ? '되돌렸어요' : '다시 바꿨어요'}.${clash.length ? ` ${clash.length}곳은 그사이 다른 분이 고쳐서 두었어요.` : ''}`, 5000);
+      return;
+    }
     const key = `u:${e.ukey}`;
     const value = dir === 'undo' ? e.before : e.after;
     // 함께 바꾼 글(같은 글 여러 곳)이면 바꾼 글들을 다시 함께
@@ -1068,6 +1078,109 @@ async function fvHistory(dir) {
     else if (r && !r.ok && !r.conflict) toast(`${dir === 'undo' ? '되돌리지' : '다시 하지'} 못했어요: ${r.error || ''}`, 6000);
   } finally { fvHistBusy = false; }
 }
+// ── 고친 글을 다른 판·다른 책에도 (2026-12-20) ─────────────────────────────────────────────
+// 같은 id 글은 원래 모든 판에 함께 바뀐다. 글 칸을 떠날 때 고친 것이 있으면, id 가 다른 같은 글(판마다 따로 쓴 글, 12과·4과, 다른 책)을 찾아
+// 「다른 곳에도 바꿀까요?」로 보여 준다. 마음대로 바꾸지 않고, 사람이 고른 곳만 바꾼다. 되돌리기 한 걸음으로 함께 되돌린다
+const rip = { start: null, job: null, items: [], busy: false };
+document.querySelector('#finView aside').addEventListener('focusin', (e) => {
+  const el = e.target;
+  if (!el.dataset || !el.dataset.unit || !el.closest('.fv-form') || !isHtmlMs()) return;
+  if (rip.start && rip.start.ukey === el.dataset.unit && rip.start.id === fv.id) return;
+  rip.start = { id: fv.id, ukey: el.dataset.unit, t: fv.known.has(el.dataset.unit) ? fv.known.get(el.dataset.unit) : el.value };
+});
+document.querySelector('#finView aside').addEventListener('focusout', async (e) => {
+  const el = e.target;
+  const st = rip.start;
+  if (!st || !el.dataset || el.dataset.unit !== st.ukey || st.id !== fv.id) return;
+  rip.start = null;
+  await fvFlush(); // 치던 글을 먼저 저장
+  const after = fv.known.get(st.ukey);
+  if (fv.id !== st.id || after === undefined || after === st.t || fv.conflict) return;
+  const at = st.ukey.lastIndexOf(':');
+  openRipple({ id: st.id, f: st.ukey.slice(0, at), s: Number(st.ukey.slice(at + 1)), before: st.t, after });
+});
+async function openRipple(q) {
+  rip.job = q; rip.items = [];
+  const r = await sb.ripple.find(q).catch(e => ({ ok: false, error: errText(e) }));
+  if (rip.job !== q || fv.id !== q.id) return;
+  rip.items = r.ok ? r.items : [];
+  if (rip.items.length) { showRipple(); return; }
+  // 똑같은 글이 없으면 창을 띄우지 않고, 글 칸 아래에 비슷한 문장 찾기만 남긴다
+  const box = [...document.querySelectorAll('#finView .fv-form .ms-field[data-unit]')].find(b => b.dataset.unit === `${q.f}:${q.s}`);
+  if (!box) return;
+  box.querySelector('.ms-ripple')?.remove();
+  const line = document.createElement('span');
+  line.className = 'ms-ripple';
+  line.innerHTML = `${r.ok ? '다른 판·다른 책에 똑같은 글은 없어요.' : `다른 곳을 찾지 못했어요: ${esc(r.error || '')}`} <button type="button">비슷한 문장 찾기 (Claude)</button>`;
+  line.querySelector('button').addEventListener('click', () => { if (rip.job === q) { showRipple(); findSimilar(); } });
+  box.querySelector('.ms-err').before(line);
+}
+function showRipple() {
+  const q = rip.job;
+  $('#ripWhat').textContent = `「${q.before.slice(0, 80)}」 → 「${q.after.slice(0, 80)}」로 고쳤어요. 다른 판·다른 책에서 같은 글을 찾았어요. 바꿀 곳만 고르세요. 앱 수정본에만 저장되고 NAS 원본은 그대로예요.`;
+  $('#ripStatus').textContent = rip.items.length ? '' : '똑같은 글은 없었어요.';
+  renderRipple();
+  if (!$('#ripDlg').open) $('#ripDlg').showModal();
+}
+function renderRipple() {
+  $('#ripList').innerHTML = rip.items.map((x, i) => `<li><label><input type="checkbox" data-i="${i}"${x.ai ? '' : ' checked'}>
+    <span class="rip-at">${esc(x.title)} · ${esc(x.where)} · 글 ${esc(x.line)}${x.book === fv.id ? ' (이 책)' : ''}${x.ai ? '<span class="rip-ai">Claude 제안</span>' : ''}</span>
+    <span class="rip-old">${esc(x.t)}</span><span class="rip-new">${esc(x.next)}</span>${x.why ? `<span class="rip-why">${esc(x.why)}</span>` : ''}</label></li>`).join('');
+  $('#ripApply').disabled = rip.busy || !$('#ripList').querySelector('input:checked');
+  $('#ripAi').disabled = rip.busy || !!rip.job?.aiDone;
+}
+async function findSimilar() {
+  const q = rip.job;
+  if (!q || rip.busy || q.aiDone) return;
+  rip.busy = true; renderRipple();
+  $('#ripStatus').textContent = '다른 판·다른 책에서 비슷한 문장을 찾는 중이에요… (Claude)';
+  const r = await sb.ripple.similar({ ...q, skip: rip.items.map(x => `${x.book}|${x.f}:${x.s}`) }).catch(e => ({ ok: false, error: errText(e) }));
+  rip.busy = false;
+  if (rip.job !== q) return;
+  q.aiDone = true;
+  if (r.ok) rip.items = rip.items.concat(r.items);
+  $('#ripStatus').textContent = !r.ok ? `비슷한 문장을 찾지 못했어요: ${r.error || ''}` : r.items.length ? `비슷한 문장 ${r.items.length}곳을 찾았어요. Claude 제안은 한 번 더 읽고 골라 주세요.` : '비슷한 문장도 없었어요.';
+  renderRipple();
+}
+$('#ripList').addEventListener('change', () => { $('#ripApply').disabled = rip.busy || !$('#ripList').querySelector('input:checked'); });
+$('#ripAi').addEventListener('click', findSimilar);
+$('#ripClose').addEventListener('click', () => { rip.job = null; $('#ripDlg').close(); });
+/** 고른 곳을 바꾸거나(값 next) 되돌린다. list: [{ book, f, s, from(지금 글), to }] → 된 것 */
+async function rippleWrite(list) {
+  const r = await sb.ripple.apply(list.map(x => ({ book: x.book, f: x.f, s: x.s, seen: x.from, value: x.to }))).catch(e => ({ ok: false, error: errText(e), results: [] }));
+  const done = [], clash = [];
+  (r.results || []).forEach((x, i) => { if (x && x.ok) done.push({ ...list[i], to: x.text }); else if (x && x.conflict) clash.push(list[i]); });
+  for (const x of done) {
+    if (x.book !== fv.id) continue;
+    const ukey = `${x.f}:${x.s}`;
+    fv.known.set(ukey, x.to);
+    // 열어 둔 글이면 칸·글도 새 글로 (안 그러면 옛 글에 이어 쳐서 방금 바꾼 것을 덮는다). 쓰는 중인 칸은 건드리지 않는다
+    const u = fv.sel && fv.sel.unit;
+    if (u && u.f === x.f && u.s === x.s && !fv.drafts.has(`u:${ukey}`)) {
+      if (!u.edited) u.orig = u.orig || u.t;
+      u.t = x.to; u.base = x.to; u.edited = true;
+      const area = [...document.querySelectorAll('#finView .fv-form textarea[data-unit]')].find(a => a.dataset.unit === ukey);
+      if (area) area.value = x.to;
+      if (rip.start && rip.start.ukey === ukey) rip.start.t = x.to;
+    }
+  }
+  if (done.some(x => x.book === fv.id)) scheduleFvPreview(300);
+  return { done, clash, error: r.ok === false ? r.error : '' };
+}
+$('#ripApply').addEventListener('click', async () => {
+  const q = rip.job;
+  if (!q || rip.busy) return;
+  const pick = [...$('#ripList').querySelectorAll('input:checked')].map(i => rip.items[Number(i.dataset.i)]).filter(Boolean);
+  if (!pick.length) return;
+  rip.busy = true; renderRipple();
+  $('#ripStatus').textContent = `${pick.length}곳을 바꾸는 중이에요…`;
+  const { done, clash, error } = await rippleWrite(pick.map(x => ({ book: x.book, f: x.f, s: x.s, from: x.t, to: x.next })));
+  rip.busy = false;
+  if (done.length && fv.id === q.id) { fv.undo.push({ ripple: true, id: q.id, items: done.map(x => ({ book: x.book, f: x.f, s: x.s, before: x.from, after: x.to })) }); fv.redo = []; renderFvHistory(); }
+  rip.job = null;
+  $('#ripDlg').close();
+  toast(`다른 곳 ${done.length}곳을 함께 바꿨어요.${clash.length ? ` ${clash.length}곳은 그사이 다른 분이 고쳐서 두었어요.` : ''}${error ? ` ${error}` : ''} 되돌리기로 한 번에 되돌릴 수 있어요.`, 7000);
+});
 // ── 표지 그림 (2026-12-19): 서버가 Gemini 로 책 내용·청소년 사역에 맞는 글자 없는 그림을 그린다. 첫 쪽 위쪽에 얹고, 제목 글은 HTML 그대로 ─────
 // 표지 그림이 아직 없는 HTML 책은 처음 열 때 한 장을 그려 자동으로 넣는다(뺀 책은 cover: null 이라 넣지 않는다). 바꾸기는 「표지 그림」 창, 되돌리기로 되돌린다
 const cv = { list: [], busy: false, auto: new Set() };

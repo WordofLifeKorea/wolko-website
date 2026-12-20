@@ -1270,6 +1270,85 @@ async function saveHtmlUnit(id, folder, info, unit, value) {
   queueNasEdited(id);
   return { ok: true, text: t, count: targets.length, missed: saved ? textMissed(saved, info) : 0 };
 }
+// ── 고친 글을 다른 판·다른 책에도 (2026-12-20) ─────────────────────────────────────────────
+// 같은 data-id 는 원래 모든 판에 함께 바뀐다. 이것은 id 가 다른 같은 글(판마다 따로 쓴 글, 12과·4과, 다른 책)을 찾아
+// 「다른 곳에도 바꿀까요?」로 보여 주고, 사람이 고른 곳만 바꾼다. 바꾸는 길은 보통 고치기와 같다(앱 수정본, NAS 원본은 그대로, 같은 글 동시 고침 확인)
+/** 찾을 책: 지금 책 + 책장의 다른 HTML 책 (이 컴퓨터 폴더 책은 이 컴퓨터에서만) */
+async function rippleBooks(id) {
+  const out = [];
+  const add = async (bid) => {
+    try {
+      const project = await shelf.current(bid);
+      if (!project || !project.finished || !project.finished.html) return;
+      const folder = sourceFolder(project, []);
+      if (!folder) return;
+      const info = await sourceInfo(folder);
+      if (!info.html) return;
+      const label = new Map(info.outputs.map(o => [o.name, o.label]));
+      out.push({ id: bid, title: project.titleKo || project.title || '', project, info, label });
+    } catch { /* 열지 못한 책은 건너뛴다 */ }
+  };
+  await add(id);
+  const { books } = await shelf.list();
+  for (const b of books || []) if (b.id !== id && b.stage === 'finished') await add(b.id);
+  return out;
+}
+const rippleItem = (b, u, next) => ({ book: b.id, title: b.title, f: u.f, s: u.s, where: u.eds.map(e => b.label.get(e) || e).join('·'), line: u.line, t: u.t, next });
+ipcMain.handle('ripple:find', async (_e, { id, f, s, before, after }) => {
+  needLogin();
+  try {
+    const a = String(before || ''), b2 = String(after || '');
+    if (!a || !b2 || a === b2) return { ok: true, items: [] };
+    const items = [];
+    for (const b of await rippleBooks(id)) {
+      for (const u of textUnits(b.project, b.info)) {
+        if (b.id === id && u.f === f && u.s === s) continue;
+        const next = H.rippleText(u.t, a, b2);
+        if (next) items.push(rippleItem(b, u, next));
+        if (items.length >= 200) break;
+      }
+    }
+    return { ok: true, items };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle('ripple:similar', async (_e, { id, f, s, before, after, skip = [] }) => {
+  needLogin();
+  try {
+    const a = String(before || ''), b2 = String(after || '');
+    if (!a || !b2 || a === b2) return { ok: true, items: [] };
+    const known = new Set((Array.isArray(skip) ? skip : []).map(String));
+    const pool = [];
+    for (const b of await rippleBooks(id)) {
+      for (const u of textUnits(b.project, b.info)) {
+        if ((b.id === id && u.f === f && u.s === s) || known.has(`${b.id}|${u.f}:${u.s}`) || u.t === b2 || u.t.includes('\n')) continue; // 줄을 바꾼 글은 Claude 에게 보내지 않는다
+        const score = H.likeness(a, u.t);
+        if (score >= 0.25) pool.push({ b, u, score });
+      }
+    }
+    pool.sort((x, y) => y.score - x.score);
+    const top = pool.slice(0, 60);
+    if (!top.length) return { ok: true, items: [] };
+    const r = await api.ripple({ before: a, after: b2, candidates: top.map((x, i) => ({ i, t: x.u.t })) });
+    const items = (r.matches || []).filter(m => top[m.i]).map(m => ({ ...rippleItem(top[m.i].b, top[m.i].u, m.next), why: m.why, ai: true }));
+    return { ok: true, items };
+  } catch (e) { return { ok: false, error: e.message }; }
+});
+/** 고른 곳만 바꾼다. items: [{ book, f, s, seen(보여 준 글), value }] → 곳마다 { ok, text } 또는 { conflict, theirs } */
+ipcMain.handle('ripple:apply', async (_e, { items }) => {
+  needLogin();
+  const out = [];
+  for (const it of (Array.isArray(items) ? items : []).slice(0, 300)) {
+    try {
+      const current = await shelf.current(String(it.book || ''));
+      const folder = current && sourceFolder(current, []);
+      if (!folder) { out.push({ ok: false, error: '책을 찾지 못했어요.' }); continue; }
+      const info = await sourceInfo(folder);
+      if (!info.html) { out.push({ ok: false, error: 'HTML 책이 아니에요.' }); continue; }
+      out.push(await saveHtmlUnit(current.id, folder, info, { f: String(it.f), s: Number(it.s), all: false, seen: typeof it.seen === 'string' ? it.seen : undefined }, it.value));
+    } catch (e) { out.push({ ok: false, error: e.message }); }
+  }
+  return { ok: true, results: out };
+});
 // 글 토막 하나의 지금 글 (다른 분이 고친 것을 받은 뒤 오른쪽 칸을 맞추려고)
 ipcMain.handle('manuscript:unit', async (_e, { id, f, s }) => {
   needLogin();
