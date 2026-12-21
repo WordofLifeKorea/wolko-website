@@ -16,6 +16,7 @@
  * 구 데이터 호환: status 없는 데이터는 confirmed 필드로 판단
  */
 import { recountChurches } from '../../lib/campChurches.js';
+import { countsTowardGauge, registrationSpots } from '../../lib/campHeadcount.js';
 import { sendAlimtalk } from '../../lib/solapi.js';
 import { sendApplicantNotice } from '../../lib/applicantNotice.js';
 import { parseHubSessionToken, portalSession } from '../../lib/hubAccounts.js';
@@ -89,39 +90,8 @@ async function verifyEditor(request, env) {
   return !!session && isCampRegistrationEditor(session.email);
 }
 
-/** 잔금까지 확인되어 최종 확정된 신청인지 여부 */
-function isFinalConfirmed(reg) {
-  if (reg.status === 'confirmed') return true;
-  return reg.status === undefined && reg.confirmed === true;
-}
-
-/** 홈페이지 신청 현황 게이지에 반영되는 신청인지 여부 — 예약금이 확인된 신청(예약금 수납 · 최종 확정) */
-function countsTowardGauge(reg) {
-  return reg.status === 'deposit' || isFinalConfirmed(reg);
-}
-
-// 단체 신청은 참가자 명단에 이름이 실제로 입력된 인원만 정원에 반영한다.
-// (참가자 명단을 나중에 제출하는 단체 신청은 groupCount만큼 자리를 확보해도
-//  이름이 입력되기 전까지는 정원 카운트에 포함하지 않는다)
-function registrationSpots(reg) {
-  if (reg.registrationType === 'staff') {
-    return { total: 0, male: 0, female: 0 };
-  }
-  if (reg.registrationType === 'group') {
-    const participants = Array.isArray(reg.participants) ? reg.participants : [];
-    const named = participants.filter(p => p && String(p.name || '').trim());
-    return {
-      total: named.length,
-      male: named.filter(p => p.gender === 'male').length,
-      female: named.filter(p => p.gender === 'female').length,
-    };
-  }
-  return {
-    total: 1,
-    male: reg.gender === 'male' ? 1 : 0,
-    female: reg.gender === 'female' ? 1 : 0,
-  };
-}
+// 신청 현황 게이지 · 정원에 반영하는 기준(countsTowardGauge · registrationSpots)은 functions/lib/campHeadcount.js —
+// 신청(register.js)도 같은 기준을 쓴다. 연합캠프는 신청이 들어오자마자 적어 낸 인원만큼 센다.
 
 function formatWon(amount) {
   return `${Math.max(0, parseInt(amount, 10) || 0).toLocaleString('ko-KR')}원`;
@@ -213,7 +183,8 @@ function replaceRegistration(registrations, updatedReg) {
 
 /** 공개 정원 그래프용 KV 카운터를 최종확정 신청 기준으로 동기화 */
 async function syncConfirmedCounters(env, campId, registrations) {
-  const counts = registrations.reduce((acc, reg) => {
+  const counts = registrations.reduce((acc, row) => {
+    const reg = row && !row.campId ? { ...row, campId } : row;   // 연합캠프 기준을 고르려면 캠프 ID가 있어야 한다
     if (!countsTowardGauge(reg)) return acc;
     const spots = registrationSpots(reg);
     acc.count += spots.total;
@@ -232,13 +203,13 @@ async function syncConfirmedCounters(env, campId, registrations) {
 
 /**
  * 신규 신청 정원 게이트(register.js)가 참조하는 submissions 카운터를
- * 실제 등록 데이터(이름 입력된 인원 기준) 로 동기화한다.
+ * 실제 등록 데이터(이름 입력된 인원 기준, 연합캠프는 적어 낸 인원 기준) 로 동기화한다.
  * staff 신청은 정원 집계에서 제외.
  */
 async function syncSubmissionCounters(env, campId, registrations) {
-  const totals = registrations.reduce((acc, reg) => {
-    if (reg.registrationType === 'staff') return acc;
-    const spots = registrationSpots(reg);
+  const totals = registrations.reduce((acc, row) => {
+    if (row.registrationType === 'staff') return acc;
+    const spots = registrationSpots(row && !row.campId ? { ...row, campId } : row);
     acc.total += spots.total;
     acc.male += spots.male;
     acc.female += spots.female;

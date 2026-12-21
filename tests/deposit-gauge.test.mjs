@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { countsTowardGauge, registrationSpots } from '../functions/lib/campHeadcount.js';
 
 const source = readFileSync(new URL('../functions/api/admin/registrations.js', import.meta.url), 'utf8');
 const grab = name => {
@@ -9,8 +10,9 @@ const grab = name => {
   const from = source.lastIndexOf('\n', start) + 1;
   return source.slice(from, source.indexOf('\n}', start) + 2);
 };
-const code = ['isFinalConfirmed', 'countsTowardGauge', 'registrationSpots', 'syncConfirmedCounters'].map(grab).join('\n');
-const sync = runInNewContext(`${code}\nsyncConfirmedCounters`);
+// 게이지 기준(countsTowardGauge · registrationSpots)은 functions/lib/campHeadcount.js 에 있고, 관리 화면이 가져다 쓴다
+const code = ['syncConfirmedCounters'].map(grab).join('\n');
+const sync = runInNewContext(`${code}\nsyncConfirmedCounters`, { countsTowardGauge, registrationSpots });
 
 const person = (status, gender, extra = {}) => ({ registrationType: 'individual', status, gender, ...extra });
 

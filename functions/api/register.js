@@ -12,11 +12,12 @@
  * 아니면(심사중/미설정) SMS로 자동 폴백.
  */
 import { recountChurches } from '../lib/campChurches.js';
+import { recountHeadcount } from '../lib/campHeadcount.js';
 import { attachFormTranslation } from '../lib/formTranslate.js';
 import { appendRow, appendRowsToTab } from '../lib/googleSheets.js';
 import { sendSms, sendAlimtalk } from '../lib/solapi.js';
 import { sendApplicantNotice } from '../lib/applicantNotice.js';
-import { GENDER_CAPACITY, WINTER_CAMP_POLICY, birthYearCheck, isUnionGroupCamp, registrationState, unityCampQuote, usesUnityCampPolicy, usesWinterCampPolicy, winterCampQuote, winterCamperScholarships } from '../lib/winterCampPolicy.js';
+import { GENDER_CAPACITY, WINTER_CAMP_POLICY, birthYearCheck, countsOnSubmit, isUnionGroupCamp, registrationState, unityCampQuote, usesUnityCampPolicy, usesWinterCampPolicy, winterCampQuote, winterCamperScholarships } from '../lib/winterCampPolicy.js';
 import { normalizePhone } from '../lib/phone.js';
 import { personDupeKey } from '../lib/personDupe.js';
 import { campCapacityFor } from '../lib/campCapacity.js';
@@ -795,13 +796,22 @@ export async function onRequestPost(context) {
       waitlistLastKey ? env.CAMP_KV.put(waitlistLastKey, String(waitlistNumber)) : Promise.resolve(),
     ]);
 
+    // 연합캠프: 신청이 들어오자마자 인원(교회가 적어 낸 인원)과 참여 교회 수를 다시 센다 — 응답 전에 끝내서
+    // 신청 직후 카드를 다시 불러오면 바로 늘어난 숫자가 보이게 한다(실패해도 신청은 그대로).
+    if (countsOnSubmit(campId)) {
+      await Promise.all([
+        recountHeadcount(env, campId, { upsert: reg }).catch(e => console.error('headcount recount failed:', e)),
+        recountChurches(env, campId, { upsert: reg }).catch(e => console.error('church recount failed:', e)),
+      ]);
+    }
+
     // KV 저장 완료 후 이메일·시트·SMS는 백그라운드에서 실행 (응답 속도에 영향 없음)
     context.waitUntil(
       Promise.allSettled([
         // 교회 · 학교 · 메모 · 알게 된 경로(기타)를 한↔영 자동 번역해 기록에 붙인다(실패해도 신청은 그대로)
         attachFormTranslation(env, 'camp', `camp:${campId}:reg:${regId}`, reg),
-        // 연합캠프는 참여 교회 수를 다시 센다(신청 카드의 '참여 교회' 표시)
-        recountChurches(env, campId, { upsert: reg }).catch(e => console.error('church recount failed:', e)),
+        // 연합캠프는 참여 교회 수를 다시 센다(신청 카드의 '참여 교회' 표시) — 지금 정책 캠프는 위에서 이미 셌다
+        countsOnSubmit(campId) ? Promise.resolve() : recountChurches(env, campId, { upsert: reg }).catch(e => console.error('church recount failed:', e)),
         sendRegistrationEmail(env, reg).catch(e => console.error('registration email failed:', e)),
         syncToSheet(env, reg).catch(e => console.error('sheets sync failed:', e)),
         notifyAdmin(env, reg).catch(e => console.error('admin notify failed:', e)),

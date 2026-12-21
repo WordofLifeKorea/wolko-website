@@ -16,7 +16,7 @@ async function setup() {
     delete: async k => { store.delete(k); },
     list: async ({ prefix }) => ({ keys: [...store.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true }),
   };
-  const env = { CAMP_KV: kv, ADMIN_PASSWORD: 'secret', ASSETS: fakeAssets({ list: [{ id: '2027-unity-winter', capacity: 2 }] }) };
+  const env = { CAMP_KV: kv, ADMIN_PASSWORD: 'secret', ASSETS: fakeAssets({ list: [{ id: '2027-unity-winter', capacity: 2 }, { id: 'test-waitlist-camp', capacity: 2 }] }) };
   const token = await createHubSessionToken('secret', 'admin@wolko.org', 'master');
   const list = campId => admin.onRequestGet({ env, request: new Request(`https://x/api/admin/registrations${campId ? `?campId=${campId}` : ''}`, { headers: { Authorization: `Bearer ${token}` } }) });
   const signup = async fields => {
@@ -63,15 +63,16 @@ test('성별 정원 캠프는 남녀 예비 번호 기록을 따로 맞춘다', 
 
 test('관리자 목록을 연 뒤에도 남아 있는 예비 번호를 다시 주지 않는다(앞 번호가 최종확정돼 예비 수가 줄어도)', async () => {
   const { store, list, signup } = await setup();
-  const camp = '2027-unity-winter';   // 정원 2
+  // 명단 추후 제출 단체를 0명으로 세는 보통 캠프(연합캠프는 적어 낸 인원을 바로 센다 — camp-headcount.test.mjs)
+  const camp = 'test-waitlist-camp';   // 정원 2
   put(store, camp, 'p1', { gender: 'male' }); put(store, camp, 'p2', { gender: 'female' });
   store.set(`camp:${camp}:submissions`, '2');
-  assert.equal((await signup({ name: 'A', phone: '01011110001' })).waitlistNumber, 1);
-  assert.equal((await signup({ name: '단체', phone: '01011110002', registrationType: 'group', groupCount: 20, participants: [] })).waitlistNumber, 2);
-  assert.equal((await signup({ name: 'B', phone: '01011110003' })).waitlistNumber, 3);
+  assert.equal((await signup({ campId: camp, name: 'A', phone: '01011110001' })).waitlistNumber, 1);
+  assert.equal((await signup({ campId: camp, name: '단체', phone: '01011110002', registrationType: 'group', groupCount: 20, participants: [], participantDetailsDeferred: true })).waitlistNumber, 2);
+  assert.equal((await signup({ campId: camp, name: 'B', phone: '01011110003' })).waitlistNumber, 3);
   // A 가 최종확정 → 남은 예비는 단체 · B 둘이지만 B 는 3번을 가지고 있다
   const aKey = [...store.keys()].find(k => k.includes(':reg:') && JSON.parse(store.get(k)).name === 'A');
   store.set(aKey, JSON.stringify({ ...JSON.parse(store.get(aKey)), status: 'confirmed' }));
   await list(camp);
-  assert.equal((await signup({ name: 'C', phone: '01011110004' })).waitlistNumber, 4);
+  assert.equal((await signup({ campId: camp, name: 'C', phone: '01011110004' })).waitlistNumber, 4);
 });

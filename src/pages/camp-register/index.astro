@@ -230,6 +230,10 @@ html, body { overflow-x: hidden; max-width: 100%; }
 .crp-reg-card > .crp-churches + .crp-cap { margin-top: 0; }
 .crp-churches .crp-cap-info { margin-bottom: 6px; }
 .crp-church-note { margin: 0; font-size: 13px; line-height: 1.55; color: var(--c-body); }
+/* 최소 교회 수를 채우면: 조건 문구는 줄을 긋고 흐리게, 그 아래에 진행 확정 안내 */
+.crp-church-met { display: none; margin: 4px 0 0; font-size: 13px; line-height: 1.55; font-weight: 600; color: var(--c-deep); }
+.crp-churches.is-met .crp-church-met { display: block; }
+.crp-churches.is-met .crp-church-note { color: var(--c-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
 /* 정원 막대와 버튼은 카드 아래쪽에 붙인다 (카드 높이가 달라도 버튼 줄이 맞는다) */
 .crp-reg-card > .crp-cap { margin-top: auto; }
 .crp-reg-card > .crp-cap ~ .crp-reg-btn,
@@ -1805,7 +1809,7 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
                       </details>
                     )}
                     {churchMinimum(s.id) && d.status === 'open' && !d.use_external_form && (
-                      <div class="crp-churches" data-church-id={s.id}>
+                      <div class="crp-churches" data-church-id={s.id} data-church-min={churchMinimum(s.id).min}>
                         <div class="crp-cap-info">
                           <span><span class="wl-ko">참여 교회</span><span class="wl-en">Churches</span></span>
                           <strong><span class="crp-church-count">—</span>{` / ${churchMinimum(s.id).min}`}<span class="wl-ko">곳</span></strong>
@@ -1813,6 +1817,11 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
                         <p class="crp-church-note">
                           <span class="wl-ko">{`${UNITY_CAMP_POLICY.minChurchesByKo}까지 ${churchMinimum(s.id).min}개 교회 이상 참여 신청 시 캠프가 진행됩니다.`}</span>
                           <span class="wl-en">{`The camp goes ahead if at least ${churchMinimum(s.id).min} churches apply by ${UNITY_CAMP_POLICY.minChurchesByEn}.`}</span>
+                        </p>
+                        {/* 참여 교회가 최소 수를 채우면(스크립트가 .is-met) 위 조건 문구에 줄을 긋고 이 안내를 띄운다 */}
+                        <p class="crp-church-met">
+                          <span class="wl-ko">{`${churchMinimum(s.id).min}개 이상 교회가 참여하여 연합캠프가 진행될 예정입니다.`}</span>
+                          <span class="wl-en">{`${churchMinimum(s.id).min} or more churches have joined, so the Unity Camp will go ahead.`}</span>
                         </p>
                       </div>
                     )}
@@ -3392,7 +3401,12 @@ async function loadCrpCapacities() {
       updateCrpCapBar(el, subsData, cap);
       // 연합캠프: 같은 응답의 참여 교회 수
       var churchBox = document.querySelector('.crp-churches[data-church-id="' + campId + '"]');
-      if (churchBox && typeof data.churches === 'number') churchBox.querySelector('.crp-church-count').textContent = data.churches;
+      if (churchBox && typeof data.churches === 'number') {
+        churchBox.querySelector('.crp-church-count').textContent = data.churches;
+        // 최소 교회 수를 채우면 조건 문구에 줄을 긋고 '진행될 예정' 안내를 띄운다
+        var churchMin = parseInt(churchBox.dataset.churchMin, 10) || 0;
+        churchBox.classList.toggle('is-met', churchMin > 0 && data.churches >= churchMin);
+      }
       if (btn) {
         if (subs >= cap + WAITLIST_SIZE) {
           btn.disabled = true;
@@ -5114,6 +5128,7 @@ document.getElementById('crpForm').addEventListener('submit', async function(e) 
       successWrap.hidden = false;
       if (window.wolkoConversion) window.wolkoConversion('camp_register'); // 구글 광고 전환(개인 정보 없이 '신청 완료'만) — public/wolko-ads.js
       crpClearDraft(payload.campId); // 신청이 끝났으니 임시 저장을 지운다(다시 열면 빈 신청서)
+      loadCrpCapacities(); // 방금 신청한 인원 · 참여 교회 수를 카드에 바로 반영(연합캠프는 접수 즉시 센다)
       document.getElementById('crpRestoreNote').hidden = true;
 
       var successMsg = document.getElementById('crpSuccessMsg');
