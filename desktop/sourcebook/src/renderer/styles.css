@@ -114,8 +114,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ms-field .ms-err { display: block; color: var(--accent); font-size: 12px; margin-top: 4px; }
 .ms-field .ms-err .ms-cf { display: flex; gap: 6px; margin-top: 6px; }
 #fvPeople { margin-top: 2px; font-size: 12px; }
-.ms-field .ms-same { display: flex; gap: 8px; align-items: center; font-size: 12.5px; line-height: 1.45; margin-top: 8px; color: var(--ink); cursor: pointer; }
-.ms-field .ms-same input { flex: none; width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--acc); }
+/* 같은 글이 다른 곳에도 있을 때: 옅은 띠 카드 (위: 알림, 아래: 「함께 바꾸기」 + 켜고 끄는 스위치) */
+.ms-field .ms-same { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #eef4f6; border: 1px solid #d3e3e9; color: var(--ink); cursor: pointer; }
+.ms-field .ms-same-t { font-size: 12.5px; font-weight: 700; color: var(--acc); line-height: 1.4; }
+.ms-field .ms-same-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; line-height: 1; }
+.ms-field .ms-same input.sw { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 38px; height: 22px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: #c9d3d8; cursor: pointer; transition: background .15s; }
+.ms-field .ms-same input.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s; }
+.ms-field .ms-same input.sw:checked { background: var(--acc); }
+.ms-field .ms-same input.sw:checked::after { transform: translateX(16px); }
+.ms-field .ms-same input.sw:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 .ms-field .ms-note { display: block; color: var(--muted, #6b6459); font-size: 12px; margin-top: 6px; line-height: 1.5; }
 /* 저장 상태: 칸 이름 옆 작은 알약 */
 .ms-field.saving > .ms-label::after, .ms-field.saved > .ms-label::after { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; font-size: 11px; line-height: 18px; font-weight: 400; vertical-align: 1px; }

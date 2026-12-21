@@ -822,7 +822,7 @@ function renderFvUnit() {
   $('#fvAt').title = u.f === 'html' ? `글 번호 ${u.line}` : `원고 ${u.f} ${u.line}째 줄`;
   $('#fvField').innerHTML = `<div class="ms-field" data-unit="${esc(`${u.f}:${u.s}`)}"><span class="ms-label">고칠 글</span>`
     + `<textarea rows="3" data-unit="${esc(`${u.f}:${u.s}`)}">${esc(u.t)}</textarea>`
-    + (u.uses > 1 ? `<label class="ms-same"><input type="checkbox" id="fvSame"${fv.sameFor === `${u.f}:${u.s}` ? ' checked' : ''}><span>같은 글이 다른 ${u.uses - 1}곳에도 있어요. 함께 바꾸기</span></label>` : '')
+    + (u.uses > 1 ? `<label class="ms-same"><span class="ms-same-t">같은 글이 다른 ${u.uses - 1}곳에도 있어요</span><span class="ms-same-row"><span>함께 바꾸기</span><input type="checkbox" class="sw" role="switch" id="fvSame"${fv.sameFor === `${u.f}:${u.s}` ? ' checked' : ''}></span></label>` : '')
     + `<span class="ms-note">${u.f === 'html' ? '다른 판의 같은 자리 글도 함께 바뀌어요.' : '이 글을 쓰는 다른 쪽도 함께 바뀌어요.'}${u.edited && u.orig ? ` 처음 글: 「${esc(u.orig)}」` : ''}</span>`
     + '<span class="ms-err" hidden></span></div>';
   const target = $('#fvField').querySelector('textarea');
@@ -878,7 +878,7 @@ function renderFvAsk() {
   $('#fvProposal').hidden = !pr;
   if (pr) { $('#fvPropText').textContent = pr.text; $('#fvPropWhy').textContent = pr.why || ''; }
   $('#fvAsk').disabled = fv.asking;
-  $('#fvAsk').textContent = fv.asking ? '고치는 중…' : '고쳐 받기';
+  $('#fvAsk').textContent = fv.asking ? '다듬는 중…' : '다듬어 주세요';
 }
 /** 칸의 지금 값 (화면에서 모은다) */
 function fvValue(box, f) {
@@ -3302,7 +3302,7 @@ function renderEdPart() {
     $('#edPropWhy').textContent = pr.why || '';
   }
   $('#edAsk').disabled = edv.asking;
-  $('#edAsk').textContent = edv.asking ? '고치는 중…' : '고쳐 받기';
+  $('#edAsk').textContent = edv.asking ? '다듬는 중…' : '다듬어 주세요';
 }
 /**
  * 고른 글을 저장한다. text 를 주면 그 글로(Claude 안 반영), base 는 그 안을 만들 때 본 글 (없으면 저장할 때의 s.base).
