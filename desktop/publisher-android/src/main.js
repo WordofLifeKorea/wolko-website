@@ -7,6 +7,7 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import { FileOpener } from '@capawesome-team/capacitor-file-opener';
 import { createApi, SERVER } from './api.js';
 import * as C from './core.js';
+import { createDraftStore, matchesUnit } from './drafts.js';
 import { checkUpdate, fileUrl, toBase64 } from './update.js';
 
 const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0'; // build.mjs 가 package.json 판을 넣는다
@@ -20,10 +21,12 @@ let token = localStorage.getItem(LS.token) || '';
 let me = localStorage.getItem(LS.email) || '';
 const device = localStorage.getItem(LS.device) || (() => { const d = `android-${crypto.randomUUID()}`; localStorage.setItem(LS.device, d); return d; })();
 const api = createApi({ getToken: () => token });
+const drafts = createDraftStore(localStorage);
 
 let books = [];
 let book = null; // { id, rev, project, ref, info, files, coverUrl, coverRel, picked, ed, blobs: Map, applied: Map }
-let editing = null; // { s, seen }
+let editing = null; // { s, key, seen, el }
+let saving = false;
 let userZoom = Number(localStorage.getItem(LS.zoom)) || 1;
 let pollTimer = null, presenceTimer = null, nasTimer = null;
 
@@ -47,7 +50,14 @@ function signedOut(e) {
   logout('로그인이 끝났어요. 다시 로그인해 주세요.');
   return true;
 }
-const setStatus = (t) => { $('#status').textContent = t; };
+const setStatus = (t) => { if ($('#status').textContent !== t) $('#status').textContent = t; };
+
+function showPassword(visible) {
+  $('#password').type = visible ? 'text' : 'password';
+  $('#passwordToggle').textContent = visible ? '숨기기' : '보기';
+  $('#passwordToggle').setAttribute('aria-label', visible ? '비밀번호 숨기기' : '비밀번호 보기');
+}
+$('#passwordToggle').addEventListener('click', () => showPassword($('#password').type === 'password'));
 
 // ── 로그인 ───────────────────────────────────────────────
 $('#loginForm').addEventListener('submit', async (ev) => {
@@ -58,7 +68,7 @@ $('#loginForm').addEventListener('submit', async (ev) => {
     if (!r.hubToken) throw new Error(r.error || '로그인하지 못했어요.');
     token = r.hubToken; me = r.email || $('#email').value.trim();
     localStorage.setItem(LS.token, token); localStorage.setItem(LS.email, me);
-    $('#password').value = '';
+    $('#password').value = ''; showPassword(false);
     openShelf();
   } catch (e) { $('#loginMsg').textContent = e.message; } finally { btn.disabled = false; }
 });
@@ -160,7 +170,7 @@ async function loadShelf() {
   try {
     const r = await api.listBooks();
     books = C.htmlShelf(r.books);
-    if (r.me) me = r.me;
+    if (r.me) { me = r.me; localStorage.setItem(LS.email, me); }
     $('#shelfMsg').textContent = books.length ? '' : '폰에서 열 수 있는 HTML 책이 아직 없어요.';
     renderShelf();
   } catch (e) { if (!signedOut(e)) $('#shelfMsg').textContent = e.message; }
@@ -234,9 +244,10 @@ async function openBook(id) {
   $('#bookTitle').textContent = (books.find(b => b.id === id) || {}).title || '';
   $('#bookWho').textContent = ''; setStatus('');
   $('#editionName').textContent = ''; $('#lesson').replaceChildren();
+  $('#editListBtn').disabled = true; $('#draftListBtn').hidden = true; $('#nasRetry').hidden = true;
   $('#page').srcdoc = '';
   loading('책을 받는 중이에요…');
-  const my = book = { id, blobs: new Map(), applied: new Map() };
+  const my = book = { id, owner: me, blobs: new Map(), applied: new Map() };
   try {
     const r = await api.getBook(id);
     const ref = C.refOf(r.project);
@@ -254,6 +265,9 @@ async function openBook(id) {
     if (book !== my) return;
     my.info = C.openBook(bkText, (p) => (texts.has(p) ? texts.get(p) : null));
     my.files = by;
+    if (nasNeedsRetry(my)) {
+      my.nasNote = 'NAS 반영 확인 필요'; my.nasFailed = true;
+    }
     my.coverRel = C.H.bookCoverPath(bk, (p) => by.has(p));
     my.picked = !my.coverRel && !!(r.project.cover && r.project.cover.c);
     $('#bookTitle').textContent = r.project.titleKo || r.project.title || bk.title;
@@ -319,6 +333,7 @@ async function render({ keepScroll = false } = {}) {
   const lessons = C.H.lessonsOf(o.html);
   $('#lesson').replaceChildren(el('option', { value: '', text: lessons.length ? '과로 가기' : '과 없음' }), ...lessons.map(l => el('option', { value: String(l.no), text: `${l.no}과${l.title ? ` ${l.title}` : ''}` })));
   loading('');
+  $('#editListBtn').disabled = false;
   updateStatus();
 }
 function fit() {
@@ -337,6 +352,7 @@ $('#zoomOut').addEventListener('click', () => setZoom(userZoom - 0.25));
 function showEdition(my) {
   const o = my.info.outputs.find(x => x.name === my.ed);
   $('#editionName').textContent = o ? o.label : '';
+  $('#editionBtn').setAttribute('aria-label', o ? `판 고르기 · ${o.label}` : '판 고르기');
   $('#editionBtn').disabled = my.info.outputs.length < 2;
 }
 function openEditions() {
@@ -346,7 +362,7 @@ function openEditions() {
     const b = el('button', { type: 'button', text });
     b.setAttribute('aria-pressed', String(o.name === my.ed));
     b.addEventListener('click', () => {
-      $('#edSheet').hidden = true;
+      hideReaderSheet('#edSheet');
       if (book !== my || my.ed === o.name) return;
       my.ed = o.name; localStorage.setItem(LS.ed + my.id, my.ed); showEdition(my); render();
     });
@@ -358,11 +374,11 @@ function openEditions() {
       el('div', { class: 'ed-grid' }, ...g.items.map(x => pick(outs[x.i], x.who)))))
     : [el('section', { class: 'ed-group' }, el('div', { class: 'ed-grid wide' }, ...outs.map(o => pick(o, o.label))))];
   $('#edList').replaceChildren(...list);
-  $('#edSheet').hidden = false;
+  showReaderSheet('#edSheet', '#edTitle');
 }
 $('#editionBtn').addEventListener('click', openEditions);
-$('#edClose').addEventListener('click', () => { $('#edSheet').hidden = true; });
-$('#edSheet').addEventListener('click', (ev) => { if (ev.target === $('#edSheet')) $('#edSheet').hidden = true; });
+$('#edClose').addEventListener('click', () => hideReaderSheet('#edSheet'));
+$('#edSheet').addEventListener('click', ev => { if (ev.target === $('#edSheet')) hideReaderSheet('#edSheet'); });
 $('#lesson').addEventListener('change', () => {
   const doc = $('#page').contentDocument; const no = $('#lesson').value; if (!doc || !no) return;
   const a = doc.querySelector(`article.lesson[data-lesson="${CSS.escape(no)}"]`) || [...doc.querySelectorAll('article.lesson')][Number(no) - 1];
@@ -393,89 +409,279 @@ function updateStatus() {
   const n = Object.keys(C.idsOf(book.project)).length;
   const seen = C.othersOn(book.viewers, me);
   $('#bookWho').textContent = seen.seeing.length ? `${seen.seeing.join(', ')} 님이 함께 보는 중` : '';
-  setStatus(`${n ? `앱에서 고친 글 ${n}곳` : 'NAS HTML 그대로'}${book.nasNote ? ` · ${book.nasNote}` : ''}`);
+  const status = book.teamNote || (n ? `팀 책장 · 고친 글 ${n}곳` : '팀 책장 · NAS 원고');
+  setStatus([status, book.nasNote].filter(Boolean).join(' · '));
+  $('#nasRetry').hidden = !book.nasFailed;
+  paintDraftCount();
 }
 
 // ── 글 고치기 ─────────────────────────────────────────────
+function paintDraftCount() {
+  const count = book ? drafts.list(book.owner, book.id).length : 0;
+  $('#draftListBtn').hidden = !count;
+  $('#draftListBtn').textContent = count ? `미저장 초안 ${count}개` : '';
+}
+
+let readerFocus = null;
+function showReaderSheet(id, focus) {
+  if (!$('#reader').inert) readerFocus = document.activeElement;
+  $('#reader').inert = true;
+  $(id).hidden = false;
+  $(focus).focus();
+}
+function hideReaderSheet(id, restore = true) {
+  $(id).hidden = true;
+  if (!restore) return;
+  $('#reader').inert = false;
+  const target = readerFocus && !readerFocus.hidden && !readerFocus.disabled ? readerFocus : $('#editListBtn');
+  target.focus();
+  readerFocus = null;
+}
+
+function openFragments(recover) {
+  const my = book, doc = $('#page').contentDocument;
+  if (!my?.info || !doc || saving) return;
+  const list = $('#fragmentList'), hint = $('#fragmentHint');
+  list.replaceChildren();
+  $('#fragmentTitle').textContent = recover ? '미저장 초안' : '고칠 글 찾기';
+  hint.hidden = true;
+  if (recover) {
+    for (const [key, draft] of drafts.list(my.owner, my.id)) {
+      const s = C.unitIndex(my.info, key);
+      const ed = my.info.outputs.find(o => o.name === draft.ed);
+      const label = [ed?.label, draft.value.replace(/\s+/g, ' ').trim().slice(0, 90) || '내용이 빈 초안'].filter(Boolean).join(' · ');
+      const button = el('button', { type: 'button', text: label });
+      button.addEventListener('click', () => {
+        hideReaderSheet('#fragmentSheet', false);
+        openEditor(my, s, null, key);
+      });
+      list.append(el('li', {}, button));
+    }
+  } else {
+    const page = [...doc.querySelectorAll('.page')].find(e => e.getBoundingClientRect().bottom > doc.defaultView.innerHeight / 3);
+    const section = page?.closest('article.lesson') || page || doc.body;
+    const seen = new Set();
+    for (const target of section.querySelectorAll('[data-id]')) {
+      const key = my.km.get(target.getAttribute('data-id'));
+      const text = target.textContent.replace(/\s+/g, ' ').trim();
+      if (!key || !text || seen.has(key)) continue;
+      seen.add(key);
+      const button = el('button', { type: 'button', text: text.length > 90 ? text.slice(0, 90) + '…' : text });
+      button.addEventListener('click', () => {
+        hideReaderSheet('#fragmentSheet', false);
+        target.scrollIntoView({ block: 'center' });
+        openEditor(my, C.unitIndex(my.info, key), target, key);
+      });
+      list.append(el('li', {}, button));
+    }
+  }
+  if (!list.children.length) {
+    hint.hidden = false;
+    hint.textContent = recover ? '보관된 초안이 없어요.' : '지금 보는 쪽에는 고칠 글이 없어요. 과를 선택하거나 다음 쪽으로 내려가 보세요.';
+  }
+  showReaderSheet('#fragmentSheet', '#fragmentTitle');
+}
+$('#editListBtn').addEventListener('click', () => openFragments(false));
+$('#draftListBtn').addEventListener('click', () => openFragments(true));
+$('#fragmentClose').addEventListener('click', () => hideReaderSheet('#fragmentSheet'));
+$('#fragmentSheet').addEventListener('click', ev => { if (ev.target === $('#fragmentSheet')) hideReaderSheet('#fragmentSheet'); });
+
 function onPageClick(ev) {
-  const my = book; if (!my || !my.km) return;
-  if (ev.target && ev.target.closest && ev.target.closest('a[href]')) ev.preventDefault(); // 책 안 링크로 쪽을 떠나지 않게
-  const target = ev.target && ev.target.closest ? ev.target.closest('[data-id]') : null;
-  if (!target) { toast('이 글은 고칠 수 있게 표시된 글이 아니에요 (쪽 번호·꾸밈 글일 수 있어요).'); return; }
+  const my = book;
+  if (!my?.km || saving) return;
+  if (ev.target.closest('a[href]')) ev.preventDefault(); // 책 안 링크로 쪽을 떠나지 않게
+  const target = ev.target.closest('[data-id]');
+  const key = target && my.km.get(target.getAttribute('data-id'));
+  if (!key) return;
   ev.preventDefault();
-  const key = my.km.get(target.getAttribute('data-id'));
-  const s = key ? C.unitIndex(my.info, key) : -1;
-  if (s < 0) return;
-  const now = C.unitNow(my.project, my.info, s);
-  for (const x of target.ownerDocument.querySelectorAll('.wp-sel')) x.classList.remove('wp-sel');
-  target.classList.add('wp-sel');
-  editing = { s, seen: now.t, el: target };
-  const review = target.closest('[data-review]');
-  const who = C.othersOn(my.viewers, me).editing.get(C.editingKey(s)) || [];
+  openEditor(my, C.unitIndex(my.info, key), target, key);
+}
+
+function openEditor(my, s, target, key) {
+  if (book !== my || saving) return;
+  const draft = drafts.get(my.owner, my.id, key);
+  if (draft && !matchesUnit(draft, my.info.units[s])) s = -1;
+  const unit = my.info.units[s];
+  if (!unit && !draft) return;
+  const now = unit && C.unitNow(my.project, my.info, s);
+  const doc = $('#page').contentDocument;
+  doc?.querySelectorAll('.wp-sel').forEach(node => node.classList.remove('wp-sel'));
+  target?.classList.add('wp-sel');
+  editing = { s, key, seen: draft ? draft.seen : now.t, ed: draft?.ed || my.ed, el: target };
+  const review = target?.closest('[data-review]');
+  const who = unit ? C.othersOn(my.viewers, me).editing.get(C.editingKey(s)) || [] : [];
   const notes = [];
-  if (review) notes.push(`결정 필요: ${C.H.reviewReason(review.getAttribute('data-review'))}`);
+  if (review) notes.push(`결정 필요 · ${C.H.reviewReason(review.getAttribute('data-review'))}`);
   if (who.length) notes.push(`${who.join(', ')} 님이 지금 이 글을 고치고 있어요.`);
-  if (my.info.units[s].eds.length > 1) notes.push(`같은 글이 ${my.info.units[s].eds.length}개 판에 함께 들어가요.`);
+  if (unit) notes.push(`적용되는 판 · ${unit.eds.map(id => my.info.outputs.find(o => o.name === id)?.label || id).join(', ')}`);
+  else notes.push('원고가 바뀌어 이 초안의 위치를 찾을 수 없어요. 글을 복사해 새 원고의 알맞은 위치에서 편집할 수 있어요.');
   $('#sheetNote').hidden = !notes.length; $('#sheetNote').textContent = notes.join(' ');
-  $('#sheetText').value = now.t;
-  $('#sheetMsg').textContent = ''; $('#sheetConflict').hidden = true; $('#sheetButtons').hidden = false;
-  $('#sheet').hidden = false;
+  $('#sheetText').value = draft?.value ?? now.t;
+  $('#sheetText').readOnly = !unit;
+  $('#sheetTitle').textContent = draft ? '초안 이어서 고치기' : '글 고치기';
+  $('#sheetMsg').textContent = ''; $('#sheetConflict').hidden = true; $('#saveEdit').hidden = !unit;
+  $('#saveEdit').textContent = '팀 책장에 저장';
+  paintSheetDraft(!!draft, drafts.isStored(my.owner, my.id));
+  showReaderSheet('#sheet', '#sheetTitle');
   sendPresence();
 }
-function closeSheet() {
-  $('#sheet').hidden = true;
-  if (editing && editing.el) editing.el.classList.remove('wp-sel');
-  editing = null; sendPresence();
+function paintSheetDraft(hasDraft, stored = true) {
+  $('#sheetDraft').hidden = !hasDraft;
+  $('#sheetDraft').textContent = stored ? '미저장 초안 · 이 기기에 보관 중' : '이 기기에 쓰지 못했어요. 화면이 열린 동안 초안을 복사하거나 팀 책장에 저장해 주세요.';
+  $('#discardEdit').hidden = !hasDraft;
+  $('#cancelEdit').textContent = hasDraft ? '초안 두고 닫기' : '닫기';
+  paintDraftCount();
 }
-$('#cancelEdit').addEventListener('click', closeSheet);
-$('#sheet').addEventListener('click', (ev) => { if (ev.target === $('#sheet')) closeSheet(); });
+function rememberText() {
+  const my = book, ed = editing;
+  if (!my || !ed || ed.s < 0) return false;
+  const value = $('#sheetText').value;
+  if (value === ed.seen) {
+    const cleared = drafts.remove(my.owner, my.id, ed.key);
+    paintSheetDraft(!cleared, cleared);
+    return cleared;
+  }
+  const unit = my.info.units[ed.s];
+  const stored = drafts.set(my.owner, my.id, ed.key, {
+    value, seen: ed.seen, ed: ed.ed, dataId: unit.id, editions: unit.eds,
+  });
+  paintSheetDraft(true, stored);
+  return stored;
+}
+$('#sheetText').addEventListener('input', rememberText);
+
+function closeSheet(force = false) {
+  if (saving && !force) return;
+  if (!force && editing && !drafts.isStored(book.owner, book.id)
+      && !confirm('초안을 기기에 보관하지 못했어요. 앱을 종료하면 이 글이 사라질 수 있어요. 편집창을 닫을까요?')) return;
+  editing?.el?.classList.remove('wp-sel');
+  editing = null;
+  hideReaderSheet('#sheet');
+  sendPresence();
+}
+$('#cancelEdit').addEventListener('click', () => closeSheet());
+$('#sheet').addEventListener('click', ev => { if (ev.target === $('#sheet')) closeSheet(); });
+$('#discardEdit').addEventListener('click', () => {
+  if (saving || !editing || !confirm('이 기기의 미저장 초안을 지울까요?')) return;
+  if (!drafts.remove(book.owner, book.id, editing.key)) {
+    $('#sheetMsg').textContent = '이 기기에서 초안을 지우지 못했어요.';
+    return;
+  }
+  paintDraftCount();
+  closeSheet();
+});
 $('#saveEdit').addEventListener('click', () => save(false));
 $('#useMine').addEventListener('click', () => save(true));
-$('#keepTheirs').addEventListener('click', () => { refreshEdits(); closeSheet(); });
+$('#keepTheirs').addEventListener('click', () => {
+  if (!editing || saving) return;
+  if (!drafts.remove(book.owner, book.id, editing.key)) {
+    $('#sheetMsg').textContent = '이 기기에서 초안을 지우지 못했어요.';
+    return;
+  }
+  refreshEdits(); paintDraftCount(); closeSheet();
+});
 
-async function save(force) {
-  const my = book; const ed = editing; if (!my || !ed) return;
+async function save(useMine) {
+  const my = book, ed = editing;
+  if (!my || !ed || ed.s < 0 || saving) return;
   const value = $('#sheetText').value;
-  $('#saveEdit').disabled = true; $('#useMine').disabled = true; $('#sheetMsg').textContent = '';
+  rememberText();
+  const seen = useMine ? ed.conflictText : ed.seen;
+  const controls = ['#saveEdit', '#useMine', '#keepTheirs', '#discardEdit', '#cancelEdit', '#sheetText'];
+  saving = true;
+  controls.forEach(id => { $(id).disabled = true; });
+  $('#saveEdit').textContent = '저장 중…'; $('#sheetMsg').textContent = '';
   try {
     for (let attempt = 0; attempt < 4; attempt++) {
-      const r = C.applyEdit(my.project, my.info, ed.s, value, { seen: ed.seen, force });
+      const r = C.applyEdit(my.project, my.info, ed.s, value, { seen });
       if (r.error) { $('#sheetMsg').textContent = r.error; return; }
       if (r.conflict) {
-        const by = my.updatedBy && my.updatedBy.name ? `${my.updatedBy.name} 님이` : '다른 분이';
-        $('#conflictText').textContent = `${by} 그사이 이 글을 「${r.conflict.theirs}」(으)로 고쳤어요. 어느 글로 둘까요?`;
-        $('#sheetConflict').hidden = false; $('#sheetButtons').hidden = true;
+        const by = my.updatedBy?.name ? `${my.updatedBy.name} 님이` : '다른 분이';
+        ed.conflictText = r.conflict.theirs;
+        $('#conflictText').textContent = `${by} 그사이 이 글을 「${ed.conflictText}」(으)로 고쳤어요. 어느 글로 둘까요?`;
+        $('#sheetConflict').hidden = false; $('#saveEdit').hidden = true;
         return;
       }
-      if (!r.changed) { closeSheet(); return; }
       try {
-        const res = await api.putBook(my.id, my.rev, r.project);
-        if (book !== my) return;
-        my.rev = res.rev; my.project = r.project; my.updatedBy = null;
-        refreshEdits(); closeSheet(); toast('저장했어요. 다른 분 화면에도 곧 보여요.');
-        queueNas();
+        if (r.changed) {
+          const res = await api.putBook(my.id, my.rev, r.project);
+          if (book !== my) return;
+          if (res.rev >= my.rev) { my.rev = res.rev; my.project = r.project; my.updatedBy = null; }
+          queueNas(my);
+        } else if (drafts.get(my.owner, my.id, ed.key) && C.flat(ed.seen) !== C.flat(r.text)) {
+          queueNas(my); // 이전 전송이 됐지만 응답을 못 받았을 때도 NAS 반영을 요청한다
+        }
+        const cleared = drafts.remove(my.owner, my.id, ed.key);
+        my.teamNote = '팀 책장 저장 완료';
+        refreshEdits(); updateStatus(); closeSheet(true);
+        toast(cleared ? '팀 책장에 저장했어요.' : '팀 책장에 저장했어요. 이 기기의 초안 기록은 지우지 못했어요.');
         return;
       } catch (e) {
-        if (e.status === 409 && e.body && e.body.project) { my.project = e.body.project; my.rev = e.body.rev; my.updatedBy = e.body.updatedBy; refreshEdits(); continue; }
+        if (e.status === 409 && e.body?.project) {
+          if (e.body.rev >= my.rev) { my.project = e.body.project; my.rev = e.body.rev; my.updatedBy = e.body.updatedBy; }
+          refreshEdits(); continue;
+        }
         throw e;
       }
     }
-    $('#sheetMsg').textContent = '다른 분들이 계속 고치고 있어 저장하지 못했어요. 잠시 뒤 다시 해 주세요.';
+    $('#sheetMsg').textContent = '편집이 겹쳐 팀 책장에 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
   } catch (e) {
-    if (!signedOut(e)) $('#sheetMsg').textContent = e.message;
-  } finally { $('#saveEdit').disabled = false; $('#useMine').disabled = false; }
+    if (!signedOut(e)) $('#sheetMsg').textContent = `팀 책장에 저장하지 못했어요. ${e.message}`;
+  } finally {
+    saving = false;
+    controls.forEach(id => { $(id).disabled = false; });
+    $('#saveEdit').textContent = '팀 책장에 저장';
+  }
 }
 /** NAS 「앱 수정본」 (데스크톱과 같은 파일). 몇 초 모았다가 한 번에 */
-function queueNas() {
-  clearTimeout(nasTimer);
-  const my = book;
-  nasTimer = setTimeout(async () => {
-    if (!my || !my.info) return;
-    try { await api.saveEdited(my.ref, C.nasFiles(my.project, my.info)); my.nasNote = 'NAS 앱 수정본에도 적음'; }
-    catch (e) { my.nasNote = `NAS 앱 수정본에는 못 적음 (${e.message})`; }
-    if (book === my) updateStatus();
-  }, 4000);
+const nasWrites = new Map();
+const nasRequests = new Map();
+const nasKey = my => 'wp.nasPending:' + JSON.stringify([my.owner.trim().toLowerCase(), my.id]);
+function nasNeedsRetry(my) {
+  try { return localStorage.getItem(nasKey(my)) === '1'; } catch { return false; }
 }
+function trackNas(my, pending) {
+  try {
+    if (pending) localStorage.setItem(nasKey(my), '1');
+    else localStorage.removeItem(nasKey(my));
+  } catch { /* 여는 동안엔 화면에 상태를 둔다 */ }
+}
+function queueNas(my, wait = 4000) {
+  clearTimeout(nasTimer);
+  const ownerToken = token;
+  const request = Symbol();
+  my.nasRequest = request;
+  nasRequests.set(nasKey(my), request);
+  trackNas(my, true);
+  my.nasFailed = false;
+  my.nasNote = 'NAS 반영 대기';
+  if (book === my) updateStatus();
+  nasTimer = setTimeout(() => pushNas(my, request, ownerToken), wait);
+}
+function pushNas(my, request, ownerToken) {
+  nasTimer = null;
+  const before = nasWrites.get(my.ref) || Promise.resolve();
+  const key = nasKey(my);
+  const write = before.then(async () => {
+    if (token !== ownerToken || nasRequests.get(key) !== request) return;
+    let failed = false;
+    try {
+      const latest = await api.getBook(my.id);
+      if (token !== ownerToken || nasRequests.get(key) !== request) return;
+      await api.saveEdited(my.ref, C.nasFiles(latest.project, my.info));
+    } catch { failed = true; }
+    if (nasRequests.get(key) !== request) return;
+    nasRequests.delete(key);
+    trackNas(my, failed);
+    const target = book?.info && nasKey(book) === key ? book : my;
+    target.nasNote = failed ? 'NAS 반영 실패' : 'NAS 반영 완료';
+    target.nasFailed = failed;
+    if (book === target) updateStatus();
+  });
+  nasWrites.set(my.ref, write);
+  write.finally(() => { if (nasWrites.get(my.ref) === write) nasWrites.delete(my.ref); });
+}
+$('#nasRetry').addEventListener('click', () => { if (book?.info) queueNas(book, 0); });
 
 // ── 함께 보기: 5초마다 책을, 30초마다 「보는 중」을 ─────────────────
 function startPolling() {
@@ -486,11 +692,11 @@ function startPolling() {
 }
 let polling = false;
 async function poll() {
-  const my = book; if (!my || !my.info || polling || document.hidden) return;
+  const my = book; if (!my || !my.info || polling || saving || document.hidden) return;
   polling = true;
   try {
     const r = await api.getBook(my.id, my.rev);
-    if (book !== my) return;
+    if (book !== my || saving) return;
     my.viewers = r.viewers;
     if (!r.same && r.project && r.rev > my.rev) { my.project = r.project; my.rev = r.rev; my.updatedBy = r.updatedBy; refreshEdits(); }
     updateStatus();
@@ -499,16 +705,17 @@ async function poll() {
 function sendPresence() {
   if (!token) return;
   const bookId = book && book.id;
-  api.presence({ device, bookId: bookId || null, ...(bookId && editing ? { editing: C.editingKey(editing.s) } : {}) }).catch(() => {});
+  api.presence({ device, bookId: bookId || null, ...(bookId && editing?.s >= 0 ? { editing: C.editingKey(editing.s) } : {}) }).catch(() => {});
 }
 function closeBook() {
   clearInterval(pollTimer); pollTimer = null;
   if (book) {
-    if (nasTimer) { clearTimeout(nasTimer); nasTimer = null; const my = book; api.saveEdited(my.ref, C.nasFiles(my.project, my.info)).catch(() => {}); }
+    if (nasTimer) { clearTimeout(nasTimer); pushNas(book, book.nasRequest, token); }
     for (const u of book.blobs.values()) URL.revokeObjectURL(u);
     if (book.pickedUrl) URL.revokeObjectURL(book.pickedUrl);
   }
-  book = null; editing = null; $('#sheet').hidden = true; $('#edSheet').hidden = true;
+  book = null; editing = null; readerFocus = null;
+  $('#reader').inert = false; $('#sheet').hidden = true; $('#fragmentSheet').hidden = true; $('#edSheet').hidden = true;
   if (token) sendPresence();
 }
 $('#backBtn').addEventListener('click', () => { show('shelf'); closeBook(); loadShelf(); });
@@ -518,11 +725,19 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && bo
 try {
   App.addListener('backButton', () => {
     if (!$('#sheet').hidden) closeSheet();
-    else if (!$('#edSheet').hidden) $('#edSheet').hidden = true;
+    else if (!$('#fragmentSheet').hidden) hideReaderSheet('#fragmentSheet');
+    else if (!$('#edSheet').hidden) hideReaderSheet('#edSheet');
     else if (!$('#reader').hidden) $('#backBtn').click();
     else App.exitApp();
   });
 } catch { /* 브라우저에서 볼 때 */ }
+
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'Escape') return;
+  if (!$('#sheet').hidden) closeSheet();
+  else if (!$('#fragmentSheet').hidden) hideReaderSheet('#fragmentSheet');
+  else if (!$('#edSheet').hidden) hideReaderSheet('#edSheet');
+});
 
 // ── 시작 ────────────────────────────────────────────────
 if (token) openShelf(); else { show('login'); $('#email').value = me; }

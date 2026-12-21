@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const renderer = fs.readFileSync(path.join(__dirname, '../src/renderer/app.js'), 'utf8');
+const renderer = fs.readFileSync(path.join(__dirname, '../src/renderer/app.js'), 'utf8').replace(/\r\n/g, '\n');
 const region = (start, end) => renderer.slice(renderer.indexOf(start), renderer.indexOf(end, renderer.indexOf(start)));
 
 function editor(storage, save, email = 'editor@example.com', kind = 'text') {

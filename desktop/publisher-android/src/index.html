@@ -14,7 +14,11 @@
       <h1>월코 포탈 계정으로 로그인</h1>
       <form id="loginForm" autocomplete="on">
         <label>이메일<input id="email" type="email" autocomplete="username" required></label>
-        <label>비밀번호<input id="password" type="password" autocomplete="current-password" required></label>
+        <label for="password">비밀번호</label>
+        <div class="password-row">
+          <input id="password" type="password" autocomplete="current-password" required>
+          <button type="button" class="plain" id="passwordToggle" aria-controls="password" aria-label="비밀번호 보기">보기</button>
+        </div>
         <button type="submit" class="primary" id="loginBtn">로그인</button>
         <p id="loginMsg" class="msg" role="alert"></p>
       </form>
@@ -51,12 +55,19 @@
       <iframe id="page" title="책 쪽" sandbox="allow-same-origin"></iframe>
       <div id="loading" class="loading" hidden><p id="loadingText">책을 받는 중이에요…</p></div>
     </div>
-    <footer class="status"><span id="status"></span></footer>
+    <footer class="status">
+      <p id="status" role="status"></p>
+      <div class="reader-actions">
+        <button type="button" id="editListBtn" aria-haspopup="dialog" disabled>고칠 글 찾기</button>
+        <button type="button" id="draftListBtn" aria-haspopup="dialog" hidden></button>
+        <button type="button" id="nasRetry" hidden>NAS 다시 저장</button>
+      </div>
+    </footer>
   </main>
 
   <div id="sheet" class="sheet" hidden>
     <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-      <h2 id="sheetTitle">글 고치기</h2>
+      <h2 id="sheetTitle" tabindex="-1">글 고치기</h2>
       <p id="sheetNote" class="note" hidden></p>
       <textarea id="sheetText" rows="6" aria-label="고칠 글"></textarea>
       <div id="sheetConflict" class="conflict" hidden>
@@ -64,13 +75,24 @@
         <div class="row"><button type="button" class="plain" id="keepTheirs">그분 글 그대로 두기</button><button type="button" class="primary" id="useMine">내 글로 바꾸기</button></div>
       </div>
       <p id="sheetMsg" class="msg" role="alert"></p>
-      <div class="row" id="sheetButtons"><button type="button" class="plain" id="cancelEdit">닫기</button><button type="button" class="primary" id="saveEdit">저장</button></div>
-      <p class="fine">고친 글은 팀 책장에 바로 저장되고, 같은 글이 있는 모든 판에 함께 들어갑니다. NAS 원본은 그대로이고 「앱 수정본」에 따로 적혀요.</p>
+      <p id="sheetDraft" class="fine draft-state" role="status" hidden></p>
+      <div class="row sheet-actions" id="sheetActions">
+        <button type="button" class="plain" id="discardEdit" hidden>초안 지우기</button>
+        <button type="button" class="plain" id="cancelEdit">닫기</button>
+        <button type="button" class="primary" id="saveEdit">팀 책장에 저장</button>
+      </div>
+    </div>
+  </div>
+  <div id="fragmentSheet" class="sheet" hidden>
+    <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="fragmentTitle">
+      <div class="ed-head"><h2 id="fragmentTitle" tabindex="-1"></h2><button type="button" class="plain" id="fragmentClose">닫기</button></div>
+      <p id="fragmentHint" class="fine" hidden></p>
+      <ul id="fragmentList" class="fragment-list"></ul>
     </div>
   </div>
   <div id="edSheet" class="sheet" hidden>
     <div class="sheet-box ed-box" role="dialog" aria-modal="true" aria-labelledby="edTitle">
-      <div class="ed-head"><h2 id="edTitle">판 고르기</h2><button type="button" class="plain" id="edClose">닫기</button></div>
+      <div class="ed-head"><h2 id="edTitle" tabindex="-1">판 고르기</h2><button type="button" class="plain" id="edClose">닫기</button></div>
       <div id="edList" class="ed-list"></div>
     </div>
   </div>
