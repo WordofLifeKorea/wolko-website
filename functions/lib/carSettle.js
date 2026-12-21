@@ -114,8 +114,11 @@ export function applySettleAction(entry, rec, action, session, now = new Date().
     if (action === 'settle' && cur === 'settled') return { error: '이미 정산 완료된 기록입니다.', status: 409 };
     if (action === 'unsettle' && cur !== 'settled') return { error: '정산 완료된 기록만 되돌릴 수 있습니다.', status: 409 };
   } else return { error: '잘못된 요청입니다.', status: 400 };
-  const event = { action, at: now, by: session.email, name: session.name || session.email, amountKrw: Number(entry.cost?.totalKrw) || 0 };
   const past = (rec?.log || []).map(({ from, to, ignored, ...ev }) => ev);
+  // 시각은 늘 앞 사건보다 뒤 — 같은 순간에 눌렀거나 서버 시계가 조금 달라도 순서가 바뀌거나 한 건으로 합쳐지지 않게
+  const last = past.reduce((max, ev) => Math.max(max, Date.parse(ev.at) || 0), 0);
+  const at = Date.parse(now) > last ? now : new Date(last + 1).toISOString();
+  const event = { action, at, by: session.email, name: session.name || session.email, amountKrw: Number(entry.cost?.totalKrw) || 0 };
   return { event, rec: foldEvents([...past, event]) };
 }
 
