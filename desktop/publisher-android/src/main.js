@@ -7,7 +7,7 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import { FileOpener } from '@capawesome-team/capacitor-file-opener';
 import { createApi, SERVER } from './api.js';
 import * as C from './core.js';
-import { createDraftStore } from './drafts.js';
+import { createDraftStore, matchesUnit } from './drafts.js';
 import { checkUpdate, fileUrl, toBase64 } from './update.js';
 
 const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0'; // build.mjs 가 package.json 판을 넣는다
@@ -265,6 +265,9 @@ async function openBook(id) {
     if (book !== my) return;
     my.info = C.openBook(bkText, (p) => (texts.has(p) ? texts.get(p) : null));
     my.files = by;
+    if (nasNeedsRetry(my)) {
+      my.nasNote = 'NAS 반영 확인 필요'; my.nasFailed = true;
+    }
     my.coverRel = C.H.bookCoverPath(bk, (p) => by.has(p));
     my.picked = !my.coverRel && !!(r.project.cover && r.project.cover.c);
     $('#bookTitle').textContent = r.project.titleKo || r.project.title || bk.title;
@@ -496,8 +499,9 @@ function onPageClick(ev) {
 
 function openEditor(my, s, target, key) {
   if (book !== my || saving) return;
-  const unit = my.info.units[s];
   const draft = drafts.get(my.owner, my.id, key);
+  if (draft && !matchesUnit(draft, my.info.units[s])) s = -1;
+  const unit = my.info.units[s];
   if (!unit && !draft) return;
   const now = unit && C.unitNow(my.project, my.info, s);
   const doc = $('#page').contentDocument;
@@ -537,7 +541,10 @@ function rememberText() {
     paintSheetDraft(!cleared, cleared);
     return cleared;
   }
-  const stored = drafts.set(my.owner, my.id, ed.key, { value, seen: ed.seen, ed: ed.ed });
+  const unit = my.info.units[ed.s];
+  const stored = drafts.set(my.owner, my.id, ed.key, {
+    value, seen: ed.seen, ed: ed.ed, dataId: unit.id, editions: unit.eds,
+  });
   paintSheetDraft(true, stored);
   return stored;
 }
@@ -628,11 +635,24 @@ async function save(useMine) {
 }
 /** NAS 「앱 수정본」 (데스크톱과 같은 파일). 몇 초 모았다가 한 번에 */
 const nasWrites = new Map();
+const nasRequests = new Map();
+const nasKey = my => 'wp.nasPending:' + JSON.stringify([my.owner.trim().toLowerCase(), my.id]);
+function nasNeedsRetry(my) {
+  try { return localStorage.getItem(nasKey(my)) === '1'; } catch { return false; }
+}
+function trackNas(my, pending) {
+  try {
+    if (pending) localStorage.setItem(nasKey(my), '1');
+    else localStorage.removeItem(nasKey(my));
+  } catch { /* 여는 동안엔 화면에 상태를 둔다 */ }
+}
 function queueNas(my, wait = 4000) {
   clearTimeout(nasTimer);
   const ownerToken = token;
   const request = Symbol();
   my.nasRequest = request;
+  nasRequests.set(nasKey(my), request);
+  trackNas(my, true);
   my.nasFailed = false;
   my.nasNote = 'NAS 반영 대기';
   if (book === my) updateStatus();
@@ -641,17 +661,22 @@ function queueNas(my, wait = 4000) {
 function pushNas(my, request, ownerToken) {
   nasTimer = null;
   const before = nasWrites.get(my.ref) || Promise.resolve();
+  const key = nasKey(my);
   const write = before.then(async () => {
-    if (token !== ownerToken || my.nasRequest !== request) return;
+    if (token !== ownerToken || nasRequests.get(key) !== request) return;
+    let failed = false;
     try {
-      await api.saveEdited(my.ref, C.nasFiles(my.project, my.info));
-      if (my.nasRequest !== request) return;
-      my.nasNote = 'NAS 반영 완료'; my.nasFailed = false;
-    } catch {
-      if (my.nasRequest !== request) return;
-      my.nasNote = 'NAS 반영 실패'; my.nasFailed = true;
-    }
-    if (book === my) updateStatus();
+      const latest = await api.getBook(my.id);
+      if (token !== ownerToken || nasRequests.get(key) !== request) return;
+      await api.saveEdited(my.ref, C.nasFiles(latest.project, my.info));
+    } catch { failed = true; }
+    if (nasRequests.get(key) !== request) return;
+    nasRequests.delete(key);
+    trackNas(my, failed);
+    const target = book?.info && nasKey(book) === key ? book : my;
+    target.nasNote = failed ? 'NAS 반영 실패' : 'NAS 반영 완료';
+    target.nasFailed = failed;
+    if (book === target) updateStatus();
   });
   nasWrites.set(my.ref, write);
   write.finally(() => { if (nasWrites.get(my.ref) === write) nasWrites.delete(my.ref); });

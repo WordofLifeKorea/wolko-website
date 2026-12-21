@@ -47,4 +47,10 @@ function createDraftStore(storage) {
   };
 }
 
-module.exports = { createDraftStore };
+function matchesUnit(draft, unit) {
+  return !!unit && !!draft && draft.dataId === unit.id && unit.eds.includes(draft.ed)
+    && Array.isArray(draft.editions) && draft.editions.length === unit.eds.length
+    && draft.editions.every(ed => unit.eds.includes(ed));
+}
+
+module.exports = { createDraftStore, matchesUnit };

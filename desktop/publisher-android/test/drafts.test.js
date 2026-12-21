@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createDraftStore } = require('../src/drafts');
+const { createDraftStore, matchesUnit } = require('../src/drafts');
 const { applyEdit } = require('../src/core');
 
 function memory() {
@@ -48,4 +48,12 @@ test('다시 연 초안은 마지막으로 본 글과 비교하고, 충돌에서
   assert.equal(first.conflict.theirs, '동료 글');
   const second = applyEdit(latest('다음 수정'), info, 0, restored.value, { seen: first.conflict.theirs });
   assert.equal(second.conflict.theirs, '다음 수정');
+});
+
+test('판 구성 변경으로 같은 data-id 열쇠가 다른 판에 붙으면 초안을 해당 칸에 적용하지 않는다', () => {
+  const draft = { ed: '12w-elementary', editions: ['12w-elementary'], dataId: 'answer' };
+  assert.ok(matchesUnit(draft, { id: 'answer', eds: ['12w-elementary'] }));
+  assert.equal(matchesUnit(draft, { id: 'answer', eds: ['12w-teacher'] }), false);
+  assert.equal(matchesUnit(draft, { id: 'answer', eds: ['12w-elementary', '12w-teacher'] }), false);
+  assert.equal(matchesUnit(draft, { id: 'other', eds: ['12w-elementary'] }), false);
 });
