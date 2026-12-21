@@ -1449,8 +1449,7 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 
 /* v207 — 아래 고정 합계 바를 한 줄로 얇게: 합계 + 제출만 남기고, 지우기·저장 상태는 '항목 추가' 줄로 */
 :root:root:root body .ex-wrap .ex-addline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; }
-:root:root:root body .ex-wrap .ex-addline .ex-draft-status { margin: 0 0 0 auto; }
-:root:root:root body .ex-wrap .ex-addline .ex-draft-status:empty + .ex-btn-quiet { margin-left: auto; }
+:root:root:root body .ex-wrap .ex-addline .ex-btn-quiet { margin-left: auto; }
 :root:root:root body .ex-wrap .ex-addline .ex-btn-quiet { min-height: 40px; padding: 0 14px; border-color: transparent !important; background: transparent !important; box-shadow: none !important; color: var(--mid, #5b7480); font-weight: 500 !important; }
 :root:root:root body .ex-wrap .ex-addline .ex-btn-quiet:hover { color: var(--ex-ink, #10232d); text-decoration: underline; }
 @media (max-width: 640px) {
@@ -1531,13 +1530,9 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 /* 「임시저장」은 합계 바에서 「경비 리포트 제출」 바로 왼쪽 — 같은 높이 · 모서리 · 글자 크기, 흰 바탕 테두리 단추 */
 :root:root:root body .ex-wrap .ex-total-bar .ex-draft-save { border: 1px solid var(--ex-line, #dde7ec) !important; background: #fff !important; color: var(--ex-deep, #004f68) !important; font-weight: 700 !important; box-shadow: none !important; white-space: nowrap; }
 :root:root:root body .ex-wrap .ex-total-bar .ex-draft-save:hover { border-color: var(--ex-deep, #004f68) !important; background: #f2f9fb !important; }
-:root:root:root body .ex-wrap .ex-addline .ex-draft-status.is-conflict { flex: 1 1 100%; justify-content: flex-end; text-align: right; }   /* 고르기 안내는 긴 글이라 한 줄을 다 쓰고, 「작성 내용 지우기」는 어느 폭에서나 다음 줄 오른쪽 */
-:root:root:root body .ex-wrap .ex-addline .ex-draft-status.is-conflict + .ex-btn-quiet { margin-left: auto; }
 .ex-draft-status.is-conflict { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-weight: 600; color: var(--ex-deep, #004f68); }
-:root:root:root body .ex-wrap .ex-addline .ex-draft-status.is-conflict { color: var(--ex-deep, #004f68); }   /* 어느 쪽을 쓸지 고르는 것이라 실패(빨강)와 다른 색 */
 /* 휴대폰: 저장 상태 글은 한 줄을 다 쓰고(오른쪽 맞춤), 두 단추는 늘 함께 다음 줄 오른쪽에 — 상태 글이 바뀌어도 단추가 자리를 옮기지 않게 */
 @media (max-width: 600px) {
-  :root:root:root body .ex-wrap .ex-addline .ex-draft-status:not(:empty) { flex: 1 1 100%; margin: 0; text-align: right; justify-content: flex-end; }
   :root:root:root body .ex-wrap .ex-addline .ex-btn-quiet { margin-left: auto; }
   .ex-draft-status.is-conflict .ex-draft-msg { flex: 1 1 100%; }   /* 안내는 한 줄, 두 고르기는 함께 다음 줄 */
   .ex-draft-picks { gap: 0 12px; }
@@ -1580,3 +1575,12 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 /* 승인 대기 — 사람별 목록에서 펼친 자리(.ex-detail)는 이미 옅은 바탕이라, 항목은 흰 바탕으로 한 건씩 구분한다 */
 :root:root body .ex-wrap .ex-appr-detail .ex-table tbody tr,
 :root:root body .ex-wrap .ex-appr-detail .ex-table tbody td { background: #fff; }
+
+/* 작성 상태를 합계·저장·제출과 함께 보여 준다. */
+.ex-wrap .ex-total-bar .ex-draft-status { min-width: 0; flex: 1 1 150px; }
+.ex-wrap .ex-total-bar .ex-draft-status.is-conflict { flex-basis: 100%; justify-content: flex-start; }
+@media (max-width: 640px) {
+  .ex-wrap .ex-total-bar .ex-total { flex: 1 1 auto; }
+  .ex-wrap .ex-total-bar .ex-draft-status { flex: 0 1 auto; max-width: 54%; margin: 0; text-align: right; }
+  .ex-wrap .ex-total-bar .ex-draft-status.is-conflict { max-width: none; text-align: left; }
+}

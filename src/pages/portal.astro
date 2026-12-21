@@ -33,7 +33,7 @@
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-site.css?v=16">
   <link rel="stylesheet" href="/wolko-login.css?v=1">
-  <link rel="stylesheet" href="/portal-auth.css?v=5">
+  <link rel="stylesheet" href="/portal-auth.css?v=6">
   <!-- 로그인 전 화면의 제출 단추가 보내는 동안(aria-disabled): 지금의 :disabled 모양(wolko-auth.css)과 같게 흐리고, 마우스를 올려도 색이 바뀌지 않게 -->
   <style is:inline>
     :root:root .login-screen.portal-auth .login-btn[aria-disabled="true"] { opacity: .62; cursor: not-allowed; }
@@ -58,7 +58,7 @@
 <script is:inline src="/phone-input.js?v=3" defer></script>
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
   <!-- 첫 화면(2026-12: 컴퓨터는 밝은 현황판 — 시안 A, 폰은 앱 홈 화면 — 시안 J) — 위의 모든 스타일 다음에 -->
-  <link rel="stylesheet" href="/portal-home.css?v=12">
+  <link rel="stylesheet" href="/portal-home.css?v=13">
 </head>
 <body>
 
@@ -81,7 +81,10 @@
         </div>
         <div class="login-input-wrap">
           <label class="auth-label" for="loginPwInput" data-t="passwordLabel">비밀번호</label>
-          <input class="login-input" type="password" id="loginPwInput" name="password" autocomplete="current-password" aria-describedby="emailError">
+          <div class="auth-password-field">
+            <input class="login-input" type="password" id="loginPwInput" name="password" autocomplete="current-password" aria-describedby="emailError">
+            <button class="auth-password-toggle" type="button" aria-controls="loginPwInput" data-password-toggle data-t="showPassword">보기</button>
+          </div>
         </div>
         <div class="auth-checks">
           <label class="remember-email"><input type="checkbox" id="rememberEmail"><span data-t="rememberEmail">아이디 저장</span></label>
@@ -122,11 +125,17 @@
       <form class="portal-login-form" id="resetNewForm" novalidate>
         <div class="login-input-wrap">
           <label class="auth-label" for="resetNewPw"><span data-t="newPasswordLabel">새 비밀번호</span><span class="auth-label-note" data-t="passwordRule">띄어쓰기 없이 영문·숫자·기호 8자 이상</span></label>
-          <input class="login-input" type="password" id="resetNewPw" autocomplete="new-password" aria-describedby="resetNewMsg">
+          <div class="auth-password-field">
+            <input class="login-input" type="password" id="resetNewPw" autocomplete="new-password" aria-describedby="resetNewMsg">
+            <button class="auth-password-toggle" type="button" aria-controls="resetNewPw" data-password-toggle data-t="showPassword">보기</button>
+          </div>
         </div>
         <div class="login-input-wrap">
           <label class="auth-label" for="resetNewPw2" data-t="newPassword2Label">새 비밀번호 한 번 더</label>
-          <input class="login-input" type="password" id="resetNewPw2" autocomplete="new-password" aria-describedby="resetNewMsg">
+          <div class="auth-password-field">
+            <input class="login-input" type="password" id="resetNewPw2" autocomplete="new-password" aria-describedby="resetNewMsg">
+            <button class="auth-password-toggle" type="button" aria-controls="resetNewPw2" data-password-toggle data-t="showPassword">보기</button>
+          </div>
         </div>
         <p class="login-error" id="resetNewMsg" role="status"></p>
         <button class="login-btn" id="resetNewBtn" type="submit" data-t="resetNewBtn">비밀번호 변경</button>
@@ -140,6 +149,7 @@
     <div class="login-card">
       <div class="login-logo"><img class="login-logo-lockup" src="/images/wolko-logo.svg?v=2" alt="WOLKO 월코 — Word of Life Korea" width="220" height="43" style="width:220px !important;height:auto !important;max-width:100% !important;border-radius:0 !important;box-shadow:none !important;background:none !important"></div>
       <h1 class="login-title" tabindex="-1" data-t="signupTitle">포탈 가입</h1>
+      <p class="login-description" data-t="signupSteps">월코 이메일은 메일 확인 후 이용할 수 있어요. 그 밖의 이메일은 담당자가 승인하면 이용할 수 있어요.</p>
       <form class="portal-login-form" id="signupForm" novalidate>
         <div class="login-input-wrap">
           <label class="auth-label" for="signupNameInput" data-t="nameLabel">이름</label>
@@ -164,7 +174,10 @@
         </div>
         <div class="login-input-wrap" id="signupPwWrap">
           <label class="auth-label" for="signupPwInput"><span data-t="passwordLabel">비밀번호</span><span class="auth-label-note" data-t="passwordRule">띄어쓰기 없이 영문·숫자·기호 8자 이상</span></label>
-          <input class="login-input" type="password" id="signupPwInput" name="new-password" autocomplete="new-password" aria-describedby="signupError">
+          <div class="auth-password-field">
+            <input class="login-input" type="password" id="signupPwInput" name="new-password" autocomplete="new-password" aria-describedby="signupError">
+            <button class="auth-password-toggle" type="button" aria-controls="signupPwInput" data-password-toggle data-t="showPassword">보기</button>
+          </div>
         </div>
         <p class="login-error" id="signupError" role="alert"></p>
         <button class="login-btn" id="signupBtn" type="submit" data-t="signupBtn">가입 요청</button>
@@ -270,6 +283,7 @@
             </div>
           </div>
           <div class="ph-kpis" id="phKpis"></div>
+          <nav class="ph-shortcuts" id="phShortcuts" data-t-aria="quickTools" aria-label="업무 바로가기" hidden></nav>
           <div class="ph-widgets" id="phWidgets"></div>
           <nav class="ph-apps" id="phApps" data-t-aria="toolsAll" aria-label="모든 도구"></nav>
         </section>
@@ -417,6 +431,9 @@
         kitchenTitle: '키친 듀티', kitchenSub: '식사별 준비 · 클린업', carTitle: '차량 운행', carSub: '오늘 픽업 · 드롭오프', noticesTitle: '공지', noticesSub: '모두가 알아야 할 이번 주 소식', eventsSub: '앞으로 2주', prayersSub: '최근 1주일 동안 나눈 기도제목', churchesSub: 'CRS에서 최근에 바뀐 교회',
         dashLoadFail: '불러오지 못했어요.', dashMore: '더 보기', dashMoreAria: function (title) { return title + ' 더 보기'; },
         dashHello: function (n) { return n + '님, 안녕하세요'; }, dashAsk: function (n) { return n + '님, 무엇을 할까요?'; }, dashAskNoName: '무엇을 할까요?',
+        quickTools: '업무 바로가기', showPassword: '보기', hidePassword: '숨기기',
+        showPasswordLabel: label => label + ' 보기', hidePasswordLabel: label => label + ' 숨기기',
+        signupSteps: '월코 이메일은 메일 확인 후 이용할 수 있어요. 그 밖의 이메일은 담당자가 승인하면 이용할 수 있어요.',
         toolsAll: '모든 도구', toolsOpenAria: '도구 패널 열기', toolsCloseAria: '도구 패널 닫기', searchLabel: '포탈 검색', searchPh: '도구, 공지, 일정, 기도제목, 교회 검색', searchNone: function (q) { return '"' + q + '"에 맞는 결과가 없어요'; }, searchCount: function (n) { return n + '개 찾음'; },
         kindTool: '도구', kindNotice: '공지', kindEvent: '일정', kindPrayer: '기도제목', kindChurch: '교회', kindTask: '할 일',
         quickExpense: '경비 리포트 쓰기', quickCalendar: '월코 캘린더', quickPrayer: '기도제목 나누기', quickNotice: '공지 올리기', quickLabel: '할 일과 바로가기', campusWolko: '평택', campusJeju: '제주', campusAll: '전체', noticeTo: '대상', campusView: '보기', bellTitle: '알림', bellNone: '새 알림이 없어요', bellLabel: function (n) { return n ? '알림 ' + n + '개' : '알림'; }, wxKind: { clear: '맑음', partly: '구름 조금', cloudy: '흐림', fog: '안개', rain: '비', snow: '눈', storm: '천둥번개' }, wxNight: '맑은 밤', wxTip: { clear: '하늘이 맑아요. 기분 좋은 하루 보내세요', clearNight: '맑은 밤하늘이에요', partly: '구름이 조금 꼈어요', cloudy: '흐린 하루예요', fog: '안개가 꼈어요. 운전 조심하세요', rain: '비가 와요. 우산 챙기세요', snow: '눈이 와요. 길 조심하세요', storm: '천둥 번개가 쳐요. 야외 활동은 조심하세요' }, wxCold: ' · 쌀쌀해요, 따뜻하게 입으세요', wxHot: ' · 무더워요, 물 많이 드세요', wxFeels: '체감', wxHiLo: function (hi, lo) { return '최고 ' + hi + '° / 최저 ' + lo + '°'; }, wxRain: '강수확률', todayKitchen: function (meal, slot) { return '오늘 ' + meal + ' ' + slot + ' 담당이에요'; }, todayCar: function (what) { return '오늘 ' + what + ' 운행 담당이에요'; }, todayGospel: '지난달 복음 통계 보고를 아직 안 했어요', todayGospelGo: '보고하기', todayCampGo: '확인하기',
@@ -514,6 +531,9 @@
         kitchenTitle: 'Kitchen duty', kitchenSub: 'Prep and clean-up by meal', carTitle: 'Vehicle runs', carSub: 'Pick-up and drop-off today', noticesTitle: 'Notices', noticesSub: 'What everyone needs to know this week', eventsSub: 'Next two weeks', prayersSub: 'Shared in the past week', churchesSub: 'Recently changed in CRS',
         dashLoadFail: 'Could not load.', dashMore: 'More', dashMoreAria: function (title) { return 'More: ' + title; },
         dashHello: function (n) { return 'Hello, ' + n; }, dashAsk: function (n) { return 'Hi ' + n + ', what would you like to do?'; }, dashAskNoName: 'What would you like to do?',
+        quickTools: 'Quick access', showPassword: 'Show', hidePassword: 'Hide',
+        showPasswordLabel: label => 'Show ' + label.toLowerCase(), hidePasswordLabel: label => 'Hide ' + label.toLowerCase(),
+        signupSteps: 'Verify your WOLKO email to get access. Other email addresses require team approval.',
         toolsAll: 'All tools', toolsOpenAria: 'Open the tools panel', toolsCloseAria: 'Close the tools panel', searchLabel: 'Search the portal', searchPh: 'Search tools, notices, events, prayers, churches', searchNone: function (q) { return 'Nothing matches "' + q + '"'; }, searchCount: function (n) { return n + (n === 1 ? ' result' : ' results'); },
         kindTool: 'Tool', kindNotice: 'Notice', kindEvent: 'Event', kindPrayer: 'Prayer', kindChurch: 'Church', kindTask: 'To do',
         quickExpense: 'New expense report', quickCalendar: 'WOLKO Calendar', quickPrayer: 'Share a prayer request', quickNotice: 'Post a notice', quickLabel: 'To-dos and shortcuts', campusWolko: 'Pyeongtaek', campusJeju: 'Jeju', campusAll: 'Everyone', noticeTo: 'For', campusView: 'View', bellTitle: 'Notifications', bellNone: 'No new notifications', bellLabel: function (n) { return n ? n + ' notification' + (n === 1 ? '' : 's') : 'Notifications'; }, wxKind: { clear: 'Clear', partly: 'Partly cloudy', cloudy: 'Cloudy', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Thunderstorm' }, wxNight: 'Clear night', wxTip: { clear: 'Clear skies. Have a lovely day', clearNight: 'A clear night sky', partly: 'A few clouds today', cloudy: 'A cloudy day', fog: 'Foggy. Drive carefully', rain: "It's raining. Take an umbrella", snow: "It's snowing. Watch your step", storm: 'Thunderstorms. Be careful outdoors' }, wxCold: ' · Chilly, dress warmly', wxHot: ' · Hot, drink plenty of water', wxFeels: 'Feels', wxHiLo: function (hi, lo) { return 'High ' + hi + '° / Low ' + lo + '°'; }, wxRain: 'Rain', todayKitchen: function (meal, slot) { return "You're on " + meal + ' ' + slot + ' today'; }, todayCar: function (what) { return "You're driving the " + what + ' today'; }, todayGospel: "You haven't submitted last month's Gospel report", todayGospelGo: 'Report now', todayCampGo: 'Check',
@@ -612,9 +632,35 @@
       showToast._t = setTimeout(() => el.classList.remove('is-visible'), 3000);
     }
 
-    function markVisited(href) {
-      try { localStorage.setItem('wolko-hub-last', href); } catch (e) {}
+    function shortcutKey() {
+      const account = currentSession?.email;
+      return account ? 'wolko-hub-shortcuts:' + account.toLowerCase() : '';
     }
+    function recentTools() {
+      const key = shortcutKey();
+      try {
+        const recent = key && JSON.parse(localStorage.getItem(key) || '[]');
+        return Array.isArray(recent) ? recent : [];
+      } catch { return []; }
+    }
+    function markVisited(href) {
+      try {
+        localStorage.setItem('wolko-hub-last', href);
+        const key = shortcutKey();
+        if (key) localStorage.setItem(key, JSON.stringify([href, ...recentTools().filter(x => x !== href)].slice(0, TOOLS.length)));
+      } catch {}
+    }
+    function renderShortcuts() {
+      const nav = $('phShortcuts');
+      const links = [...new Set([...recentTools(), '/portal/expense', '/portal/tasks', '/portal/schedule', ...TOOLS.map(x => x.href)])]
+        .map(href => TOOLS.find(x => x.href === href && toolOpen(href)))
+        .filter(Boolean).slice(0, 3);
+      nav.hidden = !links.length;
+      nav.innerHTML = links.length ? '<h2>' + esc(t('quickTools')) + '</h2><div>'
+        + links.map(x => '<a href="' + x.href + '" data-visit="' + x.href + '">' + esc(hubLang === 'en' ? x.title_en : x.title_ko) + '</a>').join('')
+        + '</div>' : '';
+    }
+    window.addEventListener('pageshow', e => { if (e.persisted && dashData) renderShortcuts(); });
 
     /* ───────── 첫 화면 대시보드: 이번 주 공지 · 오늘 키친 듀티 · 오늘 차량 · 다가오는 일정 · 최근 교회 ───────── */
     let dashData = null, dashFailed = false;
@@ -911,6 +957,7 @@
         + '<section class="ph-wid ph-wid--tasks" aria-labelledby="phWidTasks"><h2 class="ph-wid-title" id="phWidTasks">' + esc(t('kindTask')) + (n ? ' <b>' + n + '</b>' : '') + '</h2>'
         + (n ? '<ul>' + list + '</ul>' + (n > 3 ? '<button type="button" class="ph-wid-more" data-open-bell>' + esc(t('tasksMore', n - 3)) + '</button>' : '') : '<p class="ph-wid-none">' + esc(t('tasksNone')) + '</p>') + '</section>';
       renderApps(d);
+      renderShortcuts();
       const cal = $('phDockCal'), me = $('phDockMe');
       if (cal) cal.hidden = !(toolOpen('/portal/schedule') && !(d.hidden || []).includes('events'));
       if (me) me.hidden = !toolOpen('/portal/mypage');
@@ -929,7 +976,7 @@
           + '<span class="ph-app-name">' + esc(hubLang === 'en' ? x.title_en : x.title_ko) + '</span></a>';
       }).join('');
     }
-    document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.ph-app[data-visit]'); if (a) markVisited(a.dataset.visit); });
+    document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#phApps [data-visit], #phShortcuts [data-visit]'); if (a) markVisited(a.dataset.visit); });
     /** 알림 종은 맨 위 머리줄에 — 컴퓨터·태블릿은 오른쪽 머리글(언어 단추 앞), 폰은 위 가로 바(로고 오른쪽). 보이는 자리 한 곳에만 그린다 */
     const bellWide = window.matchMedia('(min-width: 768px)');
     let lastBellHtml = '';
@@ -1499,6 +1546,16 @@
     });
     window.addEventListener('pageshow', e => { if (e.persisted && document.body.classList.contains('hub-nav-open')) toggleHubNav(false); });   // 뒤로가기로 돌아오면 서랍은 닫힌 채로
     window.addEventListener('resize', () => { if (window.innerWidth >= 768 && document.body.classList.contains('hub-nav-open')) toggleHubNav(false); });
+    function setPasswordVisibility(button, visible) {
+      const field = $(button.getAttribute('aria-controls'));
+      field.type = visible ? 'text' : 'password';
+      button.dataset.t = visible ? 'hidePassword' : 'showPassword';
+      button.textContent = t(button.dataset.t);
+      button.setAttribute('aria-label', t(visible ? 'hidePasswordLabel' : 'showPasswordLabel', field.labels[0].textContent.trim()));
+    }
+    document.querySelectorAll('[data-password-toggle]').forEach(button => button.addEventListener('click', () => {
+      setPasswordVisibility(button, $(button.getAttribute('aria-controls')).type === 'password');
+    }));
     function applyLangToDOM() {
       document.documentElement.lang = hubLang === 'en' ? 'en' : 'ko';
       document.title = 'WOLKO Portal';
@@ -1507,6 +1564,9 @@
       });
       document.querySelectorAll('[data-t-title]').forEach(el => { el.title = t(el.dataset.tTitle); });
       document.querySelectorAll('[data-t-aria]').forEach(el => { el.setAttribute('aria-label', t(el.dataset.tAria)); });
+      document.querySelectorAll('[data-password-toggle]').forEach(button => {
+        setPasswordVisibility(button, $(button.getAttribute('aria-controls')).type === 'text');
+      });
       $('phSearch').placeholder = t('searchPh'); syncToolsBtn();
       $('signupNameInput').placeholder = t('namePlaceholder');
       $('signupPhoneInput').placeholder = t('phonePlaceholder');
@@ -1582,6 +1642,7 @@
     const SCREENS = ['emailScreen', 'signupScreen', 'statusScreen', 'resetRequestScreen', 'resetNewScreen'];
     function showScreen(id, focusTitle = true) {
       SCREENS.forEach(s => {
+        if (s !== id) $(s).querySelectorAll('[data-password-toggle]').forEach(button => setPasswordVisibility(button, false));
         $(s).style.display = s === id ? 'flex' : 'none';
         $(s).classList.toggle('hidden', s !== id);
       });

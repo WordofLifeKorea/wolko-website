@@ -181,15 +181,17 @@
   <header class="ed-top">
     <div class="ed-title">
       <button id="fvBack" class="btn ghost">← 책장으로</button>
-      <div><h1 id="fvTitle"></h1><p id="fvWhere" class="muted"></p><p id="fvPeople" class="muted" hidden></p></div>
+      <div><h1 id="fvTitle"></h1><p id="fvWhere" class="muted"></p><p id="fvPeople" class="muted" hidden></p>
+        <div class="fv-save-row"><p id="fvSaveState" class="fv-save-state" role="status"></p><button id="fvRetry" class="btn sm ghost" type="button" hidden>다시 저장</button><button id="fvDiscard" class="btn sm ghost" type="button" hidden>미저장 초안 버리기</button></div></div>
     </div>
     <div class="ed-actions">
       <span id="fvDsNow" class="fv-ds-now muted" hidden></span>
       <button type="button" id="fvDsMake" class="btn" hidden>디자인 만들기</button>
       <span class="fv-undo" role="group" aria-label="되돌리기"><button type="button" id="fvUndo" class="btn ghost" disabled title="방금 고친 글을 되돌려요 (⌘/Ctrl+Z)">↶ 되돌리기</button><button type="button" id="fvRedo" class="btn ghost" disabled title="되돌린 것을 다시 해요 (⇧⌘/Ctrl+Shift+Z)">↷ 다시 하기</button></span>
       <button type="button" id="fvCover" class="btn" hidden title="책 내용에 맞는 표지 그림을 그려 첫 쪽에 넣어요">표지 그림</button>
-      <button id="fvPdf" class="btn" hidden>확인용 PDF 저장</button>
-      <button id="fvPrint" class="btn primary" hidden title="재단 여백(3mm)을 넣은 인쇄소용 PDF 를 내려받기 폴더에 저장해요">인쇄소용 PDF 저장</button>
+      <span id="fvExportEdition" class="fv-export-edition" hidden></span>
+      <button id="fvPdf" class="btn" hidden>확인용</button>
+      <button id="fvPrint" class="btn primary" hidden title="재단 여백(3mm)을 넣은 인쇄소용 PDF 를 내려받기 폴더에 저장해요">인쇄소용 (3mm)</button>
     </div>
   </header>
   <div class="tabpane ed-grid fv-grid">
@@ -238,6 +240,7 @@
             </div>
           </div>
         </div>
+        <details id="fvEditable" class="fv-editable" hidden><summary>이 과에서 고칠 수 있는 글</summary><ul id="fvEditableItems"></ul></details>
         <details id="fvAll" hidden><summary id="fvAllSum">이 과의 칸 모두</summary><div id="fvAllForm" class="ms-form fv-form"></div></details>
       </div>
     </aside>

@@ -25,6 +25,7 @@
 :root:root .login-screen.portal-auth :is(.login-input, .ip-cc) {
   font-size: 16px; border-color: #8396a1; background: #fff;
 }
+.login-screen.portal-auth { --wb-in-h: 44px; }
 :root:root .login-screen.portal-auth .login-input::placeholder { color: #5f7581; opacity: 1; }
 :root:root .login-screen.portal-auth .login-input:hover { border-color: #5f7581; }
 :root:root .login-screen.portal-auth :is(.login-input, .ip-cc):focus {
@@ -160,3 +161,13 @@
 @media (prefers-reduced-motion: reduce) {
   .auth-welcome { animation: none; transition: none; }
 }
+
+/* 비밀번호 입력과 표시 단추는 좁은 화면에서도 나란히 둔다. */
+.portal-auth .auth-password-field { display: flex; align-items: stretch; gap: 6px; }
+.portal-auth .auth-password-field .login-input { flex: 1 1 0; min-width: 0; }
+:root:root:root .login-screen.portal-auth .auth-password-toggle {
+  flex: 0 0 auto; min-width: 54px; min-height: 44px !important; height: 44px !important; padding: 0 8px;
+  background: #fff; color: #004f68; border: 1px solid #8396a1;
+  border-radius: var(--ws-radius-sm, 8px); font: inherit; font-size: 13px; cursor: pointer;
+}
+.portal-auth .auth-password-toggle:hover { background: #f2f9fb; }

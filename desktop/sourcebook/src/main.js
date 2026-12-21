@@ -1244,7 +1244,7 @@ async function saveUnit(id, folder, info, unit, value) {
  * 보이는 글이 원래와 같아지면 고친 것을 지운다 (굵게·기울임 같은 원래 꾸밈이 돌아온다)
  */
 async function saveHtmlUnit(id, folder, info, unit, value) {
-  const u = info.units.find(x => x.f === unit.f && x.s === unit.s);
+  const u = info.units.find(x => unit.htmlKey ? x.key === unit.htmlKey : x.f === unit.f && x.s === unit.s);
   if (!u) return { ok: false, error: '이 글을 HTML 책에서 찾지 못했어요. NAS 책이 바뀌었을 수 있어요.' };
   const raw = String(value == null ? '' : value).replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').trim();
   if (!raw) return { ok: false, error: '빈 글로는 바꿀 수 없어요. 지우려면 리소스 개발 쪽에서 HTML 을 고쳐야 해요.' };
@@ -1372,7 +1372,7 @@ ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value }) => 
     const info = await sourceInfo(folder);
     if (info.kind === 'text') {
       if (!at || typeof at.f !== 'string' || !Number.isInteger(at.s)) return { ok: false, error: '없는 글이에요.' };
-      return saveUnit(id, folder, info, { f: at.f, s: at.s, all: !!at.all, same: typeof at.same === 'string' ? at.same.slice(0, 3000) : undefined, seen: typeof at.seen === 'string' ? at.seen.slice(0, 6000) : undefined }, value);
+      return saveUnit(id, folder, info, { f: at.f, s: at.s, htmlKey: typeof at.htmlKey === 'string' ? at.htmlKey : undefined, all: !!at.all, same: typeof at.same === 'string' ? at.same.slice(0, 3000) : undefined, seen: typeof at.seen === 'string' ? at.seen.slice(0, 6000) : undefined }, value);
     }
     const base = (current.manuscript && current.manuscript.lessons) || info.lessons;
     if (!Number.isInteger(index) || !base[index]) return { ok: false, error: '없는 과예요.' };
@@ -1409,12 +1409,19 @@ ipcMain.handle('manuscript:reset', async (_e, { id }) => {
 // ── NAS 「앱 수정본」: 고친 원고를 NAS 책 폴더 안에 따로 쓴다 (사용자 결정 2026-12-17, NAS 원본은 그대로) ─────────────
 // 고칠 때마다 바로 쓰지 않고 조금 기다렸다가 한 번에 (잇달아 고치면 마지막 것만). 결과는 화면에 알린다
 const nasTimers = new Map();
-const nasState = new Map(); // 책 id → { at, ok, error, count }
+const nasState = new Map(); // 책 id → { pending } 또는 { at, ok, error, count }
+const nasRuns = new Map();
+function setNasState(id, state) {
+  nasState.set(id, state);
+  send('manuscript:nas', { id, ...state });
+}
 function queueNasEdited(id, wait = 4000) {
   clearTimeout(nasTimers.get(id));
+  const request = { pending: true };
+  setNasState(id, request);
   nasTimers.set(id, setTimeout(() => {
     nasTimers.delete(id);
-    pushNasEdited(id).catch((e) => { nasState.set(id, { at: new Date().toISOString(), ok: false, error: e.message }); send('manuscript:nas', { id, ...nasState.get(id) }); });
+    runNasPush(id, request);
   }, wait));
 }
 async function nasEditedFiles(project, folder, info) {
@@ -1446,14 +1453,29 @@ async function pushNasEdited(id) {
   } catch (e) {
     state = { at: new Date().toISOString(), ok: false, error: e.message };
   }
-  nasState.set(id, state);
-  send('manuscript:nas', { id, ...state });
+  return state;
+}
+async function runNasPush(id, request) {
+  const run = (nasRuns.get(id) || Promise.resolve()).then(async () => {
+    if (nasState.get(id) !== request) return;
+    let state;
+    try { state = await pushNasEdited(id); }
+    catch (e) { state = { at: new Date().toISOString(), ok: false, error: e.message }; }
+    if (nasState.get(id) !== request) return;
+    if (state) setNasState(id, state);
+    else nasState.delete(id);
+  });
+  nasRuns.set(id, run);
+  try { await run; }
+  finally { if (nasRuns.get(id) === run) nasRuns.delete(id); }
 }
 ipcMain.handle('manuscript:nasState', (_e, { id }) => nasState.get(id) || null);
 ipcMain.handle('manuscript:nasPush', async (_e, { id }) => {
   needLogin();
   clearTimeout(nasTimers.get(id)); nasTimers.delete(id);
-  try { await pushNasEdited(id); } catch (e) { nasState.set(id, { at: new Date().toISOString(), ok: false, error: e.message }); }
+  const request = { pending: true };
+  setNasState(id, request);
+  await runNasPush(id, request);
   return nasState.get(id) || null;
 });
 const reportOver = (text) => (String(text || '').match(/over=([^\s]*)/) || [, ''])[1].split(',').filter(Boolean).map(x => x.split(':')[0]);
@@ -1600,7 +1622,14 @@ ipcMain.handle('manuscript:locate', async (_e, { id, text, prefer, context, data
       const i = byId >= 0 ? byId : M.locateUnit(units, String(text || '').slice(0, 5000), String(context || '').slice(0, 20000));
       if (i < 0) return { ok: true, at: null };
       const u = units[i];
-      return { ok: true, at: { unit: { f: u.f, s: u.s, t: u.t, line: u.line, edited: !!u.edited, orig: info.units[i].t, uses: units.filter(x => x.t === u.t).length } } };
+      const matches = units.filter(x => x.t === u.t);
+      const unit = { f: u.f, s: u.s, t: u.t, line: u.line, edited: !!u.edited, orig: info.units[i].t, uses: matches.length };
+      if (info.html) {
+        unit.htmlKey = u.key;
+        unit.editions = u.eds;
+        unit.sameEditions = [...new Set(matches.flatMap(x => x.eds))];
+      }
+      return { ok: true, at: { unit } };
     }
     const { fields } = await currentLessons(id);
     return { ok: true, at: M.locate(fields.map(f => ({ fields: f })), String(text || '').slice(0, 5000), Number.isInteger(prefer) ? prefer : -1) };

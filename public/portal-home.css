@@ -519,3 +519,18 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
   .hub-bell-panel.is-up::after { top: auto; bottom: -7px; border-top: 8px solid #fff; border-bottom: 0; }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) { .ph .ph-app-ico { transition: none; } .ph .ph-app:active .ph-app-ico { transform: none; } }
+
+.ph .ph-shortcuts { display: none; }
+@media (max-width: 767px) {
+  .ph .ph-shortcuts:not([hidden]) { display: block; margin: 0 0 16px; }
+  .ph .ph-shortcuts h2 { margin: 0 0 8px; color: #fff; font-size: 14px; font-weight: 700; }
+  .ph .ph-shortcuts > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+  .ph .ph-shortcuts a {
+    display: grid; place-items: center; min-height: 44px; padding: 5px 6px;
+    background: #fff; color: var(--ph-ink); border: 1px solid var(--ph-edge);
+    border-radius: var(--ph-rs); font: 650 12.5px/1.3 var(--f-body);
+    text-align: center; text-decoration: none; overflow-wrap: anywhere;
+  }
+  .ph .ph-shortcuts a:hover { background: var(--ph-accent-soft); }
+  .ph .ph-shortcuts a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+}

@@ -623,3 +623,15 @@ body.simple .book .pick { display: none; }
 .mod-off { color: #b5532a; font-weight: 700; }
 /* 책장 카드: 영어 원 모듈 이름 (제목 아래 작게) */
 .bk-orig { display: block; font-size: 11.5px; color: var(--paper-muted, #777); letter-spacing: .01em; margin-top: 1px; }
+
+#finView .ed-top { height: auto; min-height: 64px; padding-block: 8px; flex-wrap: wrap; gap: 8px 16px; }
+#finView .ed-actions { flex: 0 1 auto; flex-wrap: wrap; }
+.fv-export-edition { max-width: 220px; color: var(--paper-muted); font-size: 12px; overflow-wrap: anywhere; }
+.fv-save-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.fv-save-state { margin: 0; color: var(--paper-muted); font-size: 12px; }
+.fv-save-state.warn { color: #903225; }
+.fv-save-state:empty { display: none; }
+.fv-editable { margin: 12px 0 0; }
+.fv-editable summary { font-size: 13px; font-weight: 700; cursor: pointer; }
+.fv-editable ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; }
+.fv-editable li button { width: 100%; padding: 6px 8px; text-align: left; line-height: 1.4; cursor: pointer; }
