@@ -369,7 +369,7 @@
     try {
       const response = await fetch('/api/car/usage', { headers: headers() });
       const data = await response.json();
-      if (response.ok && Array.isArray(data.entries)) { entries = data.entries; renderEntries(); }
+      if (response.ok && Array.isArray(data.entries)) { entries = data.entries; entries.forEach(e => { if (e.settle) e.settle = overlaySettle(e.id, e.settle); }); renderEntries(); }
     } catch { /* 지금 목록을 그대로 둔다 */ }
     loadSettle();   // 금액 · 개인용 여부가 바뀌었을 수 있다(회계 담당자 화면만)
   }
@@ -427,10 +427,20 @@
     return b;
   }
   const dayOf = iso => iso ? shortDay(kstDay(Date.parse(iso))) : '';
+  /* 방금 누른 결과는 1분 30초 동안 화면에 그대로 둔다 — 서버 목록이 조금 늦게 따라올 수 있어서(되돌아 보이지 않게) */
+  const recentSettle = new Map();
+  const remember = (id, settle) => recentSettle.set(id, { settle, until: Date.now() + 90000 });
+  function overlaySettle(id, settle) {
+    const r = recentSettle.get(id);
+    if (!r) return settle;
+    if (Date.now() > r.until || (settle && settle.status === r.settle.status)) { recentSettle.delete(id); return settle; }
+    return r.settle;
+  }
   async function settleAction(id, action) {
     const response = await fetch('/api/car/settle', { method: 'POST', headers: { ...headers(), 'Content-Type': 'application/json' }, body: JSON.stringify({ id, action }) });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || t('stFail'));
+    remember(id, data.item.settle);
     const entry = entries.find(e => e.id === id);
     if (entry) entry.settle = data.item.settle;
     renderEntries();
@@ -487,6 +497,10 @@
       const data = await response.json().catch(() => ({}));
       if (gen !== SETTLE.gen) return;
       if (!response.ok) throw new Error(data.error || t('settleLoadFail'));
+      data.items.forEach(it => { it.settle = overlaySettle(it.id, it.settle); });
+      // 요약도 (방금 누른 결과까지 반영한) 목록에서 다시 센다
+      const open = data.items.filter(it => it.settle.status !== 'settled');
+      data.summary = { count: open.length, totalKrw: open.reduce((sum, it) => sum + it.settle.amountKrw, 0), paid: open.filter(it => it.settle.status === 'paid').length };
       SETTLE.data = data; SETTLE.state = 'ok';
     } catch { if (gen !== SETTLE.gen) return; SETTLE.state = 'fail'; }
     renderSettle();
@@ -512,7 +526,7 @@
       .sort((a, b) => open ? a.tripDate.localeCompare(b.tripDate) : String(b.settle.settledAt).localeCompare(String(a.settle.settledAt)));
     // 고른 건 중 목록에 없어진 것(정산 완료 등)은 뺀다
     const openIds = new Set(rows.map(it => it.id));
-    [...SETTLE.selected].forEach(id => { if (!open || !openIds.has(id)) SETTLE.selected.delete(id); });
+    if (open) [...SETTLE.selected].forEach(id => { if (!openIds.has(id)) SETTLE.selected.delete(id); });   // 다른 탭을 볼 때는 고른 것을 그대로 둔다
     if (!rows.length) { const p = document.createElement('p'); p.className = 'log-empty'; p.textContent = t(open ? 'settleNone' : 'settleDoneNone'); list.append(p); return; }
     const fmtKm = v => v == null ? '' : `${Number(v).toLocaleString(lang === 'en' ? 'en-US' : 'ko-KR', { maximumFractionDigits: 1 })} km`;
     const check = (checked, label, onChange, mixed = false) => {
@@ -570,11 +584,11 @@
     if (!confirm(t('settleBulkAsk', ids.length))) return;
     SETTLE.busy = true; $('settleBulkBtn').disabled = true;
     try {
-      for (let i = 0; i < ids.length; i += 200) {   // 서버는 한 번에 200건까지
-        const response = await fetch('/api/car/settle', { method: 'POST', headers: { ...headers(), 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids.slice(i, i + 200), action: 'settle' }) });
+      for (let i = 0; i < ids.length; i += 50) {   // 서버는 한 번에 50건까지
+        const response = await fetch('/api/car/settle', { method: 'POST', headers: { ...headers(), 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids.slice(i, i + 50), action: 'settle' }) });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || t('stFail'));
-        data.items.forEach(item => { const e = entries.find(x => x.id === item.id); if (e) e.settle = item.settle; SETTLE.selected.delete(item.id); });
+        data.items.forEach(item => { remember(item.id, item.settle); const e = entries.find(x => x.id === item.id); if (e) e.settle = item.settle; SETTLE.selected.delete(item.id); });
       }
     } catch (error) { alert(error.message); }
     SETTLE.busy = false;

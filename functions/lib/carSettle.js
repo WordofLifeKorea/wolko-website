@@ -17,7 +17,7 @@ import { tripDateOf, withGapCharges } from './carCost.js';
 import { listEntries } from './carUsage.js';
 
 export const SETTLE_PREFIX = 'car:settle:ev:';   // + {기록 id}:{시각}:{무작위} — 한 번 누를 때마다 새 키(덮어쓰지 않는다)
-const SUMMARY_KEY = 'car:settle-summary';           // 포탈 첫 화면 알림용 요약 캐시(5분)
+const SUMMARY_KEY = 'car:settle-summary';           // 포탈 첫 화면 알림용 요약 캐시(1분)
 /** 이 날짜(운행 날짜) 이후의 개인용 기록부터 정산 대상. 사용자 결정(2026-12-21): 지난 개인용 기록 전부 — 이미 낸 건은 회계 담당자가 정산 완료로 닫는다 */
 export const SETTLE_FROM = '2020-01-01';
 
@@ -47,34 +47,44 @@ export function foldEvents(events) {
 
 const eventFromKey = async (env, k) => k.metadata?.action ? k.metadata : await env.CAMP_KV.get(k.name, 'json');
 
-/** 정산 상태 전부(id → 상태) — 사건은 키 메타데이터에 있어 목록 한 번으로 읽는다. id 를 주면 그 기록 것만 */
-export async function readSettleRecords(env, id = '') {
+const LAST_PREFIX = 'car:settle:last:';   // + {기록 id} → 그 기록의 사건 전부(마지막으로 쓴 때 기준). 목록(list)은 최대 1분 늦게 보일 수 있어 직접 읽어 보탠다
+const evKey = ev => `${ev.at}|${ev.action}|${ev.by}`;
+
+/**
+ * 정산 상태(id → 상태) — 사건은 키 메타데이터에 있어 목록 한 번으로 읽는다. id 를 주면 그 기록 것만.
+ * fresh 에 준 기록들은 방금 쓴 사건이 목록에 아직 안 보일 수 있으니 last 키를 직접 읽어 합친다(버튼 처리 · 수정 잠금용).
+ */
+export async function readSettleRecords(env, id = '', fresh = id ? [id] : []) {
   const byId = new Map();
+  const add = (eid, ev) => {
+    if (!ev?.action) return;
+    if (!byId.has(eid)) byId.set(eid, new Map());
+    byId.get(eid).set(evKey(ev), ev);
+  };
   let cursor;
   do {
     const page = await env.CAMP_KV.list({ prefix: SETTLE_PREFIX + (id ? `${id}:` : ''), limit: 1000, ...(cursor ? { cursor } : {}) });
     const events = await Promise.all(page.keys.map(k => eventFromKey(env, k)));
-    page.keys.forEach((k, i) => {
-      const ev = events[i];
-      if (!ev?.action) return;
-      const eid = k.name.slice(SETTLE_PREFIX.length).split(':')[0];
-      if (!byId.has(eid)) byId.set(eid, []);
-      byId.get(eid).push(ev);
-    });
+    page.keys.forEach((k, i) => add(k.name.slice(SETTLE_PREFIX.length).split(':')[0], events[i]));
     cursor = page.list_complete ? null : page.cursor;
   } while (cursor);
-  return new Map([...byId].map(([eid, evs]) => [eid, foldEvents(evs)]));
+  const lasts = await Promise.all(fresh.map(eid => env.CAMP_KV.get(LAST_PREFIX + eid, 'json').catch(() => null)));
+  fresh.forEach((eid, i) => (Array.isArray(lasts[i]) ? lasts[i] : []).forEach(ev => add(eid, ev)));
+  return new Map([...byId].map(([eid, evs]) => [eid, foldEvents([...evs.values()])]));
 }
 
 /** 한 기록의 지금 정산 상태(pending · paid · settled) */
 export const settleStatusOf = async (env, id) => (await readSettleRecords(env, id)).get(id)?.status || 'pending';
 
-/** 사건 한 건 저장(새 키 — 이전 사건은 그대로) · 첫 화면 요약 캐시는 비운다 */
-export async function saveSettleEvent(env, entryId, ev) {
+/** 사건 한 건 저장(새 키 — 이전 사건은 그대로) + 그 기록의 last 키. rec 는 저장 전 상태(readSettleRecords 결과).
+ *  첫 화면 요약 캐시는 여기서 비우지 않는다 — 여러 건이면 끝난 뒤 clearSettleSummary 를 한 번 부른다 */
+export async function saveSettleEvent(env, entryId, ev, rec) {
   const key = `${SETTLE_PREFIX}${entryId}:${ev.at}:${crypto.randomUUID().slice(0, 8)}`;
   await env.CAMP_KV.put(key, JSON.stringify(ev), { metadata: ev });
-  await env.CAMP_KV.delete(SUMMARY_KEY).catch(() => {});
+  const past = (rec?.log || []).map(({ from, to, ignored, ...e }) => e);
+  await env.CAMP_KV.put(LAST_PREFIX + entryId, JSON.stringify([...past, ev]));
 }
+export const clearSettleSummary = env => env.CAMP_KV.delete(SUMMARY_KEY).catch(() => {});
 
 /** 화면에 보낼 정산 상태 */
 export function settleView(entry, rec) {
@@ -130,14 +140,14 @@ export async function settleTargets(env, all = null) {
 }
 
 /** 포탈 첫 화면 알림 — 회계 담당자에게만 { count, totalKrw, paid }, 정산할 건이 없거나 회계 담당자가 아니면 null.
- *  운행 기록 전체를 읽어야 해서 요약을 5분 캐시한다(정산 버튼을 누르면 바로 비운다) */
+ *  운행 기록 전체를 읽어야 해서 요약을 1분 캐시한다(정산 버튼을 누르면 바로 비운다) */
 export async function settleAlertFor(env, email) {
   if (!isAccountant(email)) return null;
   let sum = await env.CAMP_KV.get(SUMMARY_KEY, 'json').catch(() => null);
   if (!sum) {
     const [targets, records] = await Promise.all([settleTargets(env), readSettleRecords(env)]);
     sum = settleSummary(targets, records);
-    await env.CAMP_KV.put(SUMMARY_KEY, JSON.stringify(sum), { expirationTtl: 300 }).catch(() => {});
+    await env.CAMP_KV.put(SUMMARY_KEY, JSON.stringify(sum), { expirationTtl: 60 }).catch(() => {});   // 1분(KV 최소값) — 목록이 늦게 보여도 오래 남지 않게
   }
   return sum.count ? sum : null;
 }

@@ -198,3 +198,23 @@ test('dashboard settle alert is only for accountants and is cached until a settl
   const jeju = await buildDashboard(env, { email: ACCT, name: '이예영', role: 'admin' }, Date.parse('2026-12-21T03:00:00Z'), { campus: 'jeju' }).catch(() => null);
   if (jeju?.me) assert.equal(jeju.me.carSettle, null);
 });
+
+test('a just-written event counts even when the key list lags behind', async () => {
+  const { env, tok } = await setup();
+  // KV 목록이 늦게 따라오는 상황: 정산 사건 키가 목록에 아직 안 보인다
+  const orig = env.CAMP_KV.list.bind(env.CAMP_KV);
+  env.CAMP_KV.list = async opts => (opts.prefix.startsWith('car:settle:ev:') ? { keys: [], list_complete: true } : orig(opts));
+  assert.equal((await post(env, tok[ACCT], { id: 'p1', action: 'settle' })).status, 200);
+  const undo = await post(env, tok[ACCT], { id: 'p1', action: 'unsettle' });
+  assert.equal(undo.status, 200);
+  assert.equal((await undo.json()).item.settle.status, 'pending');
+  assert.equal((await post(env, tok[ACCT], { id: 'p1', action: 'settle' })).status, 200);
+  const { settleStatusOf } = await import('../functions/lib/carSettle.js');
+  assert.equal(await settleStatusOf(env, 'p1'), 'settled');   // 수정 잠금도 바로 걸린다
+});
+
+test('bulk settle accepts at most 50 trips per request', async () => {
+  const { env, tok } = await setup();
+  const ids = Array.from({ length: 51 }, (_, i) => `x${i}`);
+  assert.equal((await post(env, tok[ACCT], { ids, action: 'settle' })).status, 400);
+});
