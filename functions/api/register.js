@@ -12,11 +12,12 @@
  * 아니면(심사중/미설정) SMS로 자동 폴백.
  */
 import { recountChurches } from '../lib/campChurches.js';
+import { recountHeadcount } from '../lib/campHeadcount.js';
 import { attachFormTranslation } from '../lib/formTranslate.js';
 import { appendRow, appendRowsToTab } from '../lib/googleSheets.js';
 import { sendSms, sendAlimtalk } from '../lib/solapi.js';
 import { sendApplicantNotice } from '../lib/applicantNotice.js';
-import { GENDER_CAPACITY, WINTER_CAMP_POLICY, birthYearCheck, isUnionGroupCamp, registrationState, unityCampQuote, usesUnityCampPolicy, usesWinterCampPolicy, winterCampQuote, winterCamperScholarships } from '../lib/winterCampPolicy.js';
+import { GENDER_CAPACITY, WINTER_CAMP_POLICY, birthYearCheck, countsOnSubmit, isUnionGroupCamp, registrationState, unityCampQuote, usesUnityCampPolicy, usesWinterCampPolicy, winterCampQuote, winterCamperScholarships } from '../lib/winterCampPolicy.js';
 import { normalizePhone } from '../lib/phone.js';
 import { personDupeKey } from '../lib/personDupe.js';
 import { campCapacityFor } from '../lib/campCapacity.js';
@@ -607,6 +608,9 @@ export async function onRequestPost(context) {
     const spotsForCapacity  = deferParticipantDetails ? 0 : spotsNeeded;
     const spotsMForCapacity = deferParticipantDetails ? 0 : spotsM;
     const spotsFForCapacity = deferParticipantDetails ? 0 : spotsF;
+    // 연합캠프(countsOnSubmit)는 신청이 들어오자마자 적어 낸 인원을 센다(functions/lib/campHeadcount.js).
+    // 교회를 인원 때문에 돌려보내지는 않는다: 예비 자리가 남아 있으면 받고, 다 들어가지 못하는 교회는 예비로 받는다.
+    const headcountCamp = countsOnSubmit(campId);
 
     // 한 학부모가 같은 이메일로 자녀 여럿을 신청할 수 있으므로 이메일만으로는 막지 않는다.
     // 개인 신청은 이름과 전화번호가 모두 같을 때만 중복으로 본다.
@@ -621,7 +625,7 @@ export async function onRequestPost(context) {
     const subKeyF = `camp:${campId}:submissions:female`;
     const currentSubs = parseInt(await env.CAMP_KV.get(subKey) || '0');
 
-    if (registrationType === 'group' && !deferParticipantDetails && currentSubs + spotsForCapacity > campCapacity) {
+    if (registrationType === 'group' && !deferParticipantDetails && !headcountCamp && currentSubs + spotsForCapacity > campCapacity) {
       const remaining = Math.max(0, campCapacity - currentSubs);
       return Response.json({
         error: `현재 잔여 정원은 ${remaining}명입니다. 참여 인원을 줄여주세요.`,
@@ -630,7 +634,7 @@ export async function onRequestPost(context) {
 
     // 명단 추후 제출 단체는 0명으로 세므로, 정원과 예비가 이미 모두 찼으면 따로 마감 처리한다(0명이라 위 셈을 늘 통과하던 문제)
     const waitlistFull = currentSubs >= campCapacity + WAITLIST_SIZE;
-    if (currentSubs + spotsForCapacity > campCapacity + WAITLIST_SIZE || (deferParticipantDetails && waitlistFull)) {
+    if ((!headcountCamp && currentSubs + spotsForCapacity > campCapacity + WAITLIST_SIZE) || ((deferParticipantDetails || headcountCamp) && waitlistFull)) {
       return Response.json({
         error: '신청이 마감되었습니다. 정원과 예비 인원이 모두 찼습니다.',
       }, { status: 409, headers: CORS });
@@ -659,7 +663,8 @@ export async function onRequestPost(context) {
         }
       }
     }
-    const isWaitlist = genderCap
+    const isWaitlist = headcountCamp ? currentSubs + spotsNeeded > campCapacity
+      : genderCap
       ? ((spotsMForCapacity > 0 && curSubsMale >= genderCap.male) || (spotsFForCapacity > 0 && curSubsFemale >= genderCap.female))
       : currentSubs >= campCapacity;
     // 예비 번호: 인원으로 센 자리 순번. 단, 이미 준 번호는 다시 주지 않는다 — 명단 추후 제출 단체는 0명으로 세서
@@ -667,7 +672,9 @@ export async function onRequestPost(context) {
     const waitlistLastKey = !isWaitlist ? null
       : `camp:${campId}:waitlist:last` + (genderCap ? (spotsMForCapacity > 0 ? ':male' : ':female') : '');
     const lastWaitlistNumber = waitlistLastKey ? (parseInt(await env.CAMP_KV.get(waitlistLastKey) || '0', 10) || 0) : 0;
+    // 연합캠프는 인원으로 세면 번호가 크게 뛰므로 예비로 받은 순서대로 번호를 준다
     const waitlistNumber = !isWaitlist ? null
+      : headcountCamp ? lastWaitlistNumber + 1
       : Math.max(lastWaitlistNumber + 1, genderCap
         ? (spotsMForCapacity > 0 ? curSubsMale - genderCap.male + 1 : curSubsFemale - genderCap.female + 1)
         : (currentSubs - campCapacity + 1));
@@ -795,13 +802,22 @@ export async function onRequestPost(context) {
       waitlistLastKey ? env.CAMP_KV.put(waitlistLastKey, String(waitlistNumber)) : Promise.resolve(),
     ]);
 
+    // 연합캠프: 신청이 들어오자마자 인원(교회가 적어 낸 인원)과 참여 교회 수를 다시 센다 — 응답 전에 끝내서
+    // 신청 직후 카드를 다시 불러오면 바로 늘어난 숫자가 보이게 한다(실패해도 신청은 그대로).
+    if (countsOnSubmit(campId)) {
+      await Promise.all([
+        recountHeadcount(env, campId, { upsert: reg }).catch(e => console.error('headcount recount failed:', e)),
+        recountChurches(env, campId, { upsert: reg }).catch(e => console.error('church recount failed:', e)),
+      ]);
+    }
+
     // KV 저장 완료 후 이메일·시트·SMS는 백그라운드에서 실행 (응답 속도에 영향 없음)
     context.waitUntil(
       Promise.allSettled([
         // 교회 · 학교 · 메모 · 알게 된 경로(기타)를 한↔영 자동 번역해 기록에 붙인다(실패해도 신청은 그대로)
         attachFormTranslation(env, 'camp', `camp:${campId}:reg:${regId}`, reg),
-        // 연합캠프는 참여 교회 수를 다시 센다(신청 카드의 '참여 교회' 표시)
-        recountChurches(env, campId, { upsert: reg }).catch(e => console.error('church recount failed:', e)),
+        // 연합캠프는 참여 교회 수를 다시 센다(신청 카드의 '참여 교회' 표시) — 지금 정책 캠프는 위에서 이미 셌다
+        countsOnSubmit(campId) ? Promise.resolve() : recountChurches(env, campId, { upsert: reg }).catch(e => console.error('church recount failed:', e)),
         sendRegistrationEmail(env, reg).catch(e => console.error('registration email failed:', e)),
         syncToSheet(env, reg).catch(e => console.error('sheets sync failed:', e)),
         notifyAdmin(env, reg).catch(e => console.error('admin notify failed:', e)),

@@ -230,6 +230,10 @@ html, body { overflow-x: hidden; max-width: 100%; }
 .crp-reg-card > .crp-churches + .crp-cap { margin-top: 0; }
 .crp-churches .crp-cap-info { margin-bottom: 6px; }
 .crp-church-note { margin: 0; font-size: 13px; line-height: 1.55; color: var(--c-body); }
+/* 최소 교회 수를 채우면: 조건 문구는 줄을 긋고 흐리게, 그 아래에 진행 확정 안내 */
+.crp-church-met { display: none; margin: 4px 0 0; font-size: 13px; line-height: 1.55; font-weight: 600; color: var(--c-deep); }
+.crp-churches.is-met .crp-church-met { display: block; }
+.crp-churches.is-met .crp-church-note { color: var(--c-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
 /* 정원 막대와 버튼은 카드 아래쪽에 붙인다 (카드 높이가 달라도 버튼 줄이 맞는다) */
 .crp-reg-card > .crp-cap { margin-top: auto; }
 .crp-reg-card > .crp-cap ~ .crp-reg-btn,
@@ -1805,7 +1809,7 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
                       </details>
                     )}
                     {churchMinimum(s.id) && d.status === 'open' && !d.use_external_form && (
-                      <div class="crp-churches" data-church-id={s.id}>
+                      <div class="crp-churches" data-church-id={s.id} data-church-min={churchMinimum(s.id).min}>
                         <div class="crp-cap-info">
                           <span><span class="wl-ko">참여 교회</span><span class="wl-en">Churches</span></span>
                           <strong><span class="crp-church-count">—</span>{` / ${churchMinimum(s.id).min}`}<span class="wl-ko">곳</span></strong>
@@ -1813,6 +1817,11 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
                         <p class="crp-church-note">
                           <span class="wl-ko">{`${UNITY_CAMP_POLICY.minChurchesByKo}까지 ${churchMinimum(s.id).min}개 교회 이상 참여 신청 시 캠프가 진행됩니다.`}</span>
                           <span class="wl-en">{`The camp goes ahead if at least ${churchMinimum(s.id).min} churches apply by ${UNITY_CAMP_POLICY.minChurchesByEn}.`}</span>
+                        </p>
+                        {/* 참여 교회가 최소 수를 채우면(스크립트가 .is-met) 위 조건 문구에 줄을 긋고 이 안내를 띄운다 */}
+                        <p class="crp-church-met">
+                          <span class="wl-ko">{`${churchMinimum(s.id).min}개 이상 교회가 참여하여 연합캠프가 진행될 예정입니다.`}</span>
+                          <span class="wl-en">{`${churchMinimum(s.id).min} or more churches have joined, so the Unity Camp will go ahead.`}</span>
                         </p>
                       </div>
                     )}
@@ -2246,8 +2255,8 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
       <div id="crpWaitlistNotice" class="crp-waitlist-notice" hidden>
         <strong class="wl-ko">정원이 다 차서 예비 신청으로 접수돼요.</strong>
         <strong class="wl-en">Camp is full — this will be a waitlist registration.</strong>
-        <span class="wl-ko" style="display:block;margin-top:2px;">지금 신청하면 예비 <strong class="crp-waitlist-num"></strong>번으로 접수돼요. 자리가 생기면 담당자가 따로 연락드려요.</span>
-        <span class="wl-en" style="display:block;margin-top:2px;">You will be placed as waitlist #<strong class="crp-waitlist-num"></strong>. We will contact you if a spot opens up.</span>
+        <span class="wl-ko crp-waitlist-line" style="display:block;margin-top:2px;">지금 신청하면 예비 <strong class="crp-waitlist-num"></strong>번으로 접수돼요. 자리가 생기면 담당자가 따로 연락드려요.</span>
+        <span class="wl-en crp-waitlist-line" style="display:block;margin-top:2px;">You will be placed as waitlist #<strong class="crp-waitlist-num"></strong>. We will contact you if a spot opens up.</span>
       </div>
 
       <!-- 신청 유형 탭 -->
@@ -3392,7 +3401,12 @@ async function loadCrpCapacities() {
       updateCrpCapBar(el, subsData, cap);
       // 연합캠프: 같은 응답의 참여 교회 수
       var churchBox = document.querySelector('.crp-churches[data-church-id="' + campId + '"]');
-      if (churchBox && typeof data.churches === 'number') churchBox.querySelector('.crp-church-count').textContent = data.churches;
+      if (churchBox && typeof data.churches === 'number') {
+        churchBox.querySelector('.crp-church-count').textContent = data.churches;
+        // 최소 교회 수를 채우면 조건 문구에 줄을 긋고 '진행될 예정' 안내를 띄운다
+        var churchMin = parseInt(churchBox.dataset.churchMin, 10) || 0;
+        churchBox.classList.toggle('is-met', churchMin > 0 && data.churches >= churchMin);
+      }
       if (btn) {
         if (subs >= cap + WAITLIST_SIZE) {
           btn.disabled = true;
@@ -3536,6 +3550,22 @@ function setWinterScholarshipMode() {
 
 function crpIsUnionCampId(campId) {
   return isUnionGroupCamp(campId);
+}
+
+/** 예비 안내 두 줄을 번호가 있는 원래 문구로 되돌린다(연합캠프 신청서를 연 뒤 다른 캠프 — 성별 정원 캠프 포함 — 를 열 때) */
+function crpResetWaitlistLines(notice) {
+  var lines = notice.querySelectorAll('.crp-waitlist-line');
+  if (lines[0]) lines[0].innerHTML = '지금 신청하면 예비 <strong class="crp-waitlist-num"></strong>번으로 접수돼요. 자리가 생기면 담당자가 따로 연락드려요.';
+  if (lines[1]) lines[1].innerHTML = 'You will be placed as waitlist #<strong class="crp-waitlist-num"></strong>. We will contact you if a spot opens up.';
+}
+
+/** 연합캠프: 정원 안에 다 들어가지 못해 예비로 접수된 교회에 알린다(서버 응답의 isWaitlist · waitlistNumber) */
+function crpUnityWaitlistLine(data, isEn) {
+  if (!data || !data.isWaitlist) return '';
+  var n = parseInt(data.waitlistNumber, 10) || 0;
+  return isEn
+    ? '<br>The camp is full, so this is a <strong>waitlist' + (n ? ' #' + n : '') + '</strong> registration. We will contact you if spots open up.'
+    : '<br>정원이 차서 <strong>예비' + (n ? ' ' + n + '번' : '') + '</strong>으로 접수되었어요. 자리가 생기면 담당자가 따로 연락드려요.';
 }
 
 function crpIsUnionCampMode() {
@@ -4216,7 +4246,7 @@ document.querySelectorAll('.crp-open-btn').forEach(function(btn) {
     submitBtn.querySelector('.crp-submit-label').innerHTML =
       '<span class="wl-ko">신청 완료하기</span><span class="wl-en">Submit Registration</span>';
     var waitlistNotice = document.getElementById('crpWaitlistNotice');
-    if (waitlistNotice) waitlistNotice.hidden = true;
+    if (waitlistNotice) { waitlistNotice.hidden = true; crpResetWaitlistLines(waitlistNotice); }
     updateCrpModalCap({ count: '…', countMale: 0, countFemale: 0 }, capacity);
     // 오류 표시 · 확인 상자를 비우고, 빈 신청서 상태를 기억한 다음(닫기 확인 기준) 이 탭에 저장해 둔 같은 캠프 내용을 되살린다
     crpErrorsActive = false;
@@ -4248,7 +4278,14 @@ document.querySelectorAll('.crp-open-btn').forEach(function(btn) {
           if (waitlistNotice) waitlistNotice.hidden = true;
         } else if (subs >= capacity) {
           if (waitlistNotice) {
-            waitlistNotice.querySelector('.crp-waitlist-num').textContent = subs - capacity + 1;
+            var wlLines = waitlistNotice.querySelectorAll('.crp-waitlist-line');
+            if (crpIsUnionCampId(campId)) {
+              // 연합캠프는 예비로 받은 순서대로 번호를 주므로(인원으로 센 번호와 다르다) 여기서는 번호를 보이지 않는다
+              if (wlLines[0]) wlLines[0].textContent = '자리가 생기면 담당자가 따로 연락드려요.';
+              if (wlLines[1]) wlLines[1].textContent = 'We will contact you if a spot opens up.';
+            } else {
+              waitlistNotice.querySelectorAll('.crp-waitlist-num').forEach(function(el) { el.textContent = subs - capacity + 1; });
+            }
             waitlistNotice.hidden = false;
           }
           submitBtn.querySelector('.crp-submit-label').innerHTML =
@@ -4792,7 +4829,8 @@ function crpCollectErrors() {
     if (!byId('crpGPhone').value.trim()) add(byId('crpGPhone'), '연락 받을 번호를 적어 주세요.', 'Please enter a phone number where we can reach you.', 'crpGPhoneErr');
     var gRemaining = Math.max(0, (parseInt(campCapInput.value) || 40) - (currentRegisteredCount || 0));
     if (gTotal < 2) add(byId('crpGCount'), '참여 인원을 2명 이상 선택해 주세요.', 'Please select at least 2 participants.', 'crpGCountErr');
-    else if (currentRegisteredCount !== null && gTotal > gRemaining) add(byId('crpGCount'), '남은 자리가 ' + gRemaining + '명이에요. 참여 인원을 줄여 주세요.', 'Only ' + gRemaining + (gRemaining === 1 ? ' spot is' : ' spots are') + ' left. Please choose fewer participants.', 'crpGCountErr');
+    // 연합캠프는 남은 자리보다 많아도 받는다(다 들어가지 못하면 예비로 접수 — functions/api/register.js)
+    else if (!crpIsUnionCampMode() && currentRegisteredCount !== null && gTotal > gRemaining) add(byId('crpGCount'), '남은 자리가 ' + gRemaining + '명이에요. 참여 인원을 줄여 주세요.', 'Only ' + gRemaining + (gRemaining === 1 ? ' spot is' : ' spots are') + ' left. Please choose fewer participants.', 'crpGCountErr');
     if (!deferNames) {
       var rows = Array.from(document.querySelectorAll('.crp-group-participant'));
       var missing = [];
@@ -5114,6 +5152,7 @@ document.getElementById('crpForm').addEventListener('submit', async function(e) 
       successWrap.hidden = false;
       if (window.wolkoConversion) window.wolkoConversion('camp_register'); // 구글 광고 전환(개인 정보 없이 '신청 완료'만) — public/wolko-ads.js
       crpClearDraft(payload.campId); // 신청이 끝났으니 임시 저장을 지운다(다시 열면 빈 신청서)
+      loadCrpCapacities(); // 방금 신청한 인원 · 참여 교회 수를 카드에 바로 반영(연합캠프는 접수 즉시 센다)
       document.getElementById('crpRestoreNote').hidden = true;
 
       var successMsg = document.getElementById('crpSuccessMsg');
@@ -5167,7 +5206,7 @@ document.getElementById('crpForm').addEventListener('submit', async function(e) 
               ? 'Your group registration for <strong>' + gc + ' participants</strong> has been received. Please send the student list later.<br>Please transfer the deposit below.'
               : '<strong>총 ' + gc + '명</strong>의 단체 신청이 접수되었어요. 참가 학생 명단은 나중에 보내 주세요.<br>아래 계좌로 예약금을 입금해 주세요.') : crpUnityMode() ? (isEn
               ? 'Your Unity Camp registration for <strong>' + gc + ' participants</strong> has been received.<br>There is no deposit. Our team will contact you about paying the camp fee.'
-              : '<strong>총 ' + gc + '명</strong>의 연합캠프 신청이 접수되었어요.<br>예약금은 없고, 담당자가 따로 연락드려 참가비 납부를 안내해 드려요.') : (isEn
+              : '<strong>총 ' + gc + '명</strong>의 연합캠프 신청이 접수되었어요.<br>예약금은 없고, 담당자가 따로 연락드려 참가비 납부를 안내해 드려요.') + crpUnityWaitlistLine(data, isEn) : (isEn
               ? 'Your Unity Camp registration for <strong>' + gc + ' participants</strong> has been received.<br>Please transfer the deposit below.'
               : '<strong>총 ' + gc + '명</strong>의 연합캠프 신청이 접수되었어요.<br>아래 계좌로 예약금을 입금해 주세요.'))
           : (isEn

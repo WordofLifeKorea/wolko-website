@@ -1,4 +1,6 @@
 import { churchMinimum, readChurches } from '../../lib/campChurches.js';
+import { headcountMarkKey, recountHeadcount } from '../../lib/campHeadcount.js';
+import { countsOnSubmit } from '../../lib/winterCampPolicy.js';
 /**
  * GET /api/capacity/:campId
  * Returns final-confirmed participant counts for a camp session.
@@ -9,6 +11,10 @@ export async function onRequestGet(context) {
   const campId = params.campId;
 
   try {
+    // 연합캠프는 신청이 들어오자마자 센다(신청 · 관리 화면이 세어 둔다). 이 기준으로 한 번도 센 적이 없으면(배포 직후) 여기서 한 번 센다
+    if (countsOnSubmit(campId)) {
+      try { if (!await env.CAMP_KV.get(headcountMarkKey(campId))) await recountHeadcount(env, campId); } catch (e) { console.error('headcount recount failed:', e); }
+    }
     const [count, countMale, countFemale, submissions, subsMale, subsFemale] = await Promise.all([
       env.CAMP_KV.get(`camp:${campId}:count`).then(v => parseInt(v || '0')),
       env.CAMP_KV.get(`camp:${campId}:count:male`).then(v => parseInt(v || '0')),

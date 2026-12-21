@@ -111,6 +111,14 @@ export function usesUnityCampPolicy(campId) {
   return UNITY_CAMP_POLICY.campIds.includes(campId);
 }
 
+/**
+ * 신청이 들어오자마자 인원을 세는 캠프(연합캠프). 교회가 적어 낸 인원(groupCount)을 학생 명단을 받기 전에도 바로 센다.
+ * 예약금이 없어 '예약금 확인 뒤 반영' 기준으로는 숫자가 늘지 않기 때문. 지난 연합캠프(2026-inland-union)는 기록을 그대로 둔다.
+ */
+export function countsOnSubmit(campId) {
+  return usesUnityCampPolicy(campId);
+}
+
 /** 교회 연합캠프는 교회 단체로만 받고, 학생 명단은 신청 뒤에 받는다. */
 export function isUnionGroupCamp(campId) {
   return campId === '2026-inland-union' || usesUnityCampPolicy(campId);
