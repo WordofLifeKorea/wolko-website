@@ -337,3 +337,17 @@ button:disabled { opacity:.48; cursor:not-allowed; }
   .log-settle-month { padding:10px 12px; }
 }
 @media (max-width:640px) { .log-settle-bulk #settleBulkBtn { margin-left:0; width:100%; } }
+
+/* 정산 칸: 상태 배지가 버튼 바로 옆에 올 때는 버튼과 같은 높이 · 여백 · 글자(AGENTS.md) */
+.log-settle-side .log-line-settle { display:inline-flex; align-items:center; min-height:36px; padding:0 14px; font-size:12.5px; line-height:1.2; box-sizing:border-box; }
+/* 폰: 개인용 기록 줄의 정산 배지는 둘째 줄(이름 옆, km 앞)에 — 시각이 두 줄로 꺾이지 않게 */
+@container (max-width:540px) {
+  .log-line-toggle:has(.log-line-settle) { grid-template-columns:minmax(0,1fr) auto auto 12px; }
+  .log-line-toggle:has(.log-line-settle) .log-line-tags { display:contents; }
+  .log-line-toggle:has(.log-line-settle) .log-line-time { grid-column:1; grid-row:1; }
+  .log-line-toggle:has(.log-line-settle) .log-line-use { grid-column:2 / 4; grid-row:1; justify-self:end; align-self:end; }
+  .log-line-toggle:has(.log-line-settle) .log-line-who { grid-column:1; grid-row:2; }
+  .log-line-toggle:has(.log-line-settle) .log-line-settle { grid-column:2; grid-row:2; align-self:start; justify-self:end; }
+  .log-line-toggle:has(.log-line-settle) .log-line-km { grid-column:3; grid-row:2; align-self:start; }
+  .log-line-toggle:has(.log-line-settle) .log-chev { grid-column:4; grid-row:1 / span 2; }
+}

@@ -371,6 +371,7 @@
       const data = await response.json();
       if (response.ok && Array.isArray(data.entries)) { entries = data.entries; renderEntries(); }
     } catch { /* 지금 목록을 그대로 둔다 */ }
+    loadSettle();   // 금액 · 개인용 여부가 바뀌었을 수 있다(회계 담당자 화면만)
   }
 
   async function loadData() {
@@ -448,10 +449,10 @@
       });
       out.push(b);
     };
-    if (own && s.status === 'pending') add('stMarkPaid', 'paid', '', 'is-quiet');
-    if (own && s.status === 'paid') add('stUnmarkPaid', 'unpaid', '', 'is-quiet');
+    if (own && s.status === 'pending') add('stMarkPaid', 'paid', '', '');
+    if (own && s.status === 'paid') add('stUnmarkPaid', 'unpaid', '', '');
     if (me && me.canSettle && s.status !== 'settled') add('stSettle', 'settle', '', 'is-go');
-    if (me && me.canSettle && s.status === 'settled') add('stUnsettle', 'unsettle', 'stUnsettleAsk', 'is-quiet');
+    if (me && me.canSettle && s.status === 'settled') add('stUnsettle', 'unsettle', 'stUnsettleAsk', '');
     return out;
   }
   function settleBlock(entry) {
@@ -476,16 +477,18 @@
     return box;
   }
   /* 회계 담당자 화면: 정산할 건 · 정산 완료 목록 */
-  const SETTLE = { data: null, tab: 'open', state: 'idle', selected: new Set(), busy: false, rows: [] };
+  const SETTLE = { data: null, tab: 'open', state: 'idle', selected: new Set(), busy: false, rows: [], gen: 0 };
   async function loadSettle() {
     if (!me || !me.canSettle) return;
+    const gen = ++SETTLE.gen;   // 늦게 도착한 예전 응답이 새 목록을 덮지 않게
     SETTLE.state = 'loading';
     try {
       const response = await fetch('/api/car/settle', { headers: headers() });
       const data = await response.json().catch(() => ({}));
+      if (gen !== SETTLE.gen) return;
       if (!response.ok) throw new Error(data.error || t('settleLoadFail'));
       SETTLE.data = data; SETTLE.state = 'ok';
-    } catch { SETTLE.state = 'fail'; }
+    } catch { if (gen !== SETTLE.gen) return; SETTLE.state = 'fail'; }
     renderSettle();
     // 포탈 알림에서 /portal/car-log/#settle 로 들어오면 정산 칸으로 한 번 내려간다
     if (location.hash === '#settle' && !SETTLE.scrolled) { SETTLE.scrolled = true; $('settle').scrollIntoView({ block: 'start' }); }

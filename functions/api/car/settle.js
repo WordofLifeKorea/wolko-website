@@ -8,7 +8,7 @@
 import { fileKV } from '../../lib/nasFileKV.js';
 import { ENTRY_PREFIX, fail, listEntries, usageSession } from '../../lib/carUsage.js';
 import { tripDateOf, withGapCharges } from '../../lib/carCost.js';
-import { SETTLE_FROM, SETTLE_PREFIX, applySettleAction, isAccountant, isSettleTarget, readSettleRecords, settleSummary, settleTargets, settleView } from '../../lib/carSettle.js';
+import { SETTLE_FROM, applySettleAction, isAccountant, isSettleTarget, readSettleRecords, saveSettleEvent, settleSummary, settleTargets, settleView } from '../../lib/carSettle.js';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 export const MAX_BULK = 200;
@@ -42,17 +42,15 @@ export async function onRequestPost({ env, request }) {
     const ids = [...new Set(body.ids.map(String))].filter(Boolean);
     if (!ids.length) return fail('정산할 기록을 골라 주세요.');
     if (ids.length > MAX_BULK) return fail(`한 번에 ${MAX_BULK}건까지 처리할 수 있습니다.`);
-    const targets = new Map((await settleTargets(env)).map(e => [e.id, e]));
+    const [targetList, records] = await Promise.all([settleTargets(env), readSettleRecords(env)]);
+    const targets = new Map(targetList.map(e => [e.id, e]));
     const items = [], skipped = [];
     for (const id of ids) {
       const entry = targets.get(id);
       if (!entry) { skipped.push(id); continue; }
-      const key = `${SETTLE_PREFIX}${id}`;
-      const rec = await env.CAMP_KV.get(key, 'json');
-      const out = applySettleAction(entry, rec, 'settle', session);
+      const out = applySettleAction(entry, records.get(id), 'settle', session);
       if (out.error) { skipped.push(id); continue; }
-      out.rec.log[out.rec.log.length - 1].bulk = true;
-      await env.CAMP_KV.put(key, JSON.stringify(out.rec));
+      await saveSettleEvent(env, id, { ...out.event, bulk: true });
       items.push(item(entry, out.rec));
     }
     return Response.json({ items, skipped }, { headers: NO_STORE });
@@ -65,10 +63,9 @@ export async function onRequestPost({ env, request }) {
   if (entry.userEmail !== session.email && !isAccountant(session.email)) return fail('본인이 기록한 운행만 볼 수 있습니다.', 403);
   if (!entry.cost && entry.tripKm == null) [entry] = await withGapCharges(env, await listEntries(env), [entry]);
   if (!isSettleTarget(entry)) return fail('정산 대상인 개인용 운행이 아닙니다.', 409);
-  const key = `${SETTLE_PREFIX}${id}`;
-  const rec = await env.CAMP_KV.get(key, 'json');
+  const rec = (await readSettleRecords(env, id)).get(id);
   const out = applySettleAction(entry, rec, action, session);
   if (out.error) return fail(out.error, out.status);
-  await env.CAMP_KV.put(key, JSON.stringify(out.rec));
+  await saveSettleEvent(env, id, out.event);
   return Response.json({ item: item(entry, out.rec) }, { headers: NO_STORE });
 }

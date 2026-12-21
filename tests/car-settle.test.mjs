@@ -3,22 +3,23 @@ import test from 'node:test';
 import { createHubSessionToken } from '../functions/lib/hubAccounts.js';
 import { onRequestGet as getSettle, onRequestPost as postSettle } from '../functions/api/car/settle.js';
 import { onRequestGet as listUsage } from '../functions/api/car/usage.js';
-import { applySettleAction, isSettleTarget, settleAlertFor, settleView, SETTLE_FROM } from '../functions/lib/carSettle.js';
+import { applySettleAction, foldEvents, isSettleTarget, readSettleRecords, settleAlertFor, settleView, SETTLE_FROM } from '../functions/lib/carSettle.js';
 
 function memoryEnv() {
-  const values = new Map();
+  const values = new Map(), metas = new Map();
   return {
     ADMIN_PASSWORD: 'test-secret',
     values,
     CAMP_KV: {
       async get(key, type) { const v = values.get(key); if (v === undefined) return null; return type === 'json' ? JSON.parse(v) : v; },
-      async put(key, value) { values.set(key, value); },
-      async getWithMetadata(key) { const v = values.get(key); return { value: v ?? null, metadata: null }; },
-      async delete(key) { values.delete(key); },
-      async list({ prefix }) { return { keys: [...values.keys()].filter(n => n.startsWith(prefix)).map(name => ({ name })), list_complete: true }; },
+      async put(key, value, opts) { values.set(key, value); if (opts?.metadata) metas.set(key, opts.metadata); },
+      async getWithMetadata(key) { const v = values.get(key); return { value: v ?? null, metadata: metas.get(key) ?? null }; },
+      async delete(key) { values.delete(key); metas.delete(key); },
+      async list({ prefix }) { return { keys: [...values.keys()].filter(n => n.startsWith(prefix)).sort().map(name => ({ name, ...(metas.has(name) ? { metadata: metas.get(name) } : {}) })), list_complete: true }; },
     },
   };
 }
+const settleKeys = env => [...env.values.keys()].filter(k => k.startsWith('car:settle:ev:'));
 
 const DRIVER = 'driver@wol.org', OTHER = 'other@wol.org', ACCT = 'ylee7@wol.org';
 const cost = totalKrw => ({ totalKrw, dieselKrw: 1800, maintenancePerKm: 35, kmPerLiter: 11, splitCount: 1, perPersonKrw: totalKrw, usdKrw: 1400 });
@@ -94,9 +95,10 @@ test('driver marks paid, only the accountant can settle, and undo keeps an audit
 
   const undo = await post(env, tok[ACCT], { id: 'p1', action: 'unsettle' });
   assert.equal((await undo.json()).item.settle.status, 'paid');   // 보냈다고 표시한 상태로 돌아간다
-  const rec = JSON.parse(env.values.get('car:settle:p1'));
+  const rec = (await readSettleRecords(env)).get('p1');
   assert.deepEqual(rec.log.map(l => l.action), ['paid', 'settle', 'unsettle']);
   assert.ok(rec.log.every(l => l.at && l.by));
+  assert.equal(settleKeys(env).filter(k => k.includes(':p1:')).length, 3);   // 누를 때마다 새 키 — 덮어쓰지 않는다
   // 운행 기록 자체는 바뀌지 않는다
   assert.deepEqual(JSON.parse(env.values.get('car:usage:entry:p1')), entry('p1'));
 });
@@ -116,7 +118,8 @@ test('usage list shows settlement status only to the driver and accountants', as
 
 test('amount edited after settlement is flagged, not silently changed', () => {
   const session = { email: ACCT, name: '이예영' };
-  const { rec } = applySettleAction(entry('x'), null, 'settle', session);
+  const { rec, event } = applySettleAction(entry('x'), null, 'settle', session);
+  assert.equal(event.action, 'settle');
   assert.equal(rec.settledKrw, 5000);
   const v = settleView(entry('x', { cost: cost(6000) }), rec);
   assert.equal(v.amountKrw, 6000);
@@ -134,6 +137,64 @@ test('accountant can settle many trips at once; others cannot', async () => {
   const body = await res.json();
   assert.deepEqual(body.items.map(i => i.id), ['p1', 'p-old']);
   assert.deepEqual(body.skipped, ['p2', 'm1', 'nope']);
-  assert.equal(JSON.parse(env.values.get('car:settle:p1')).log[0].bulk, true);
+  assert.equal((await readSettleRecords(env)).get('p1').log[0].bulk, true);
   assert.equal(await settleAlertFor(env, ACCT), null);
+});
+
+test('a paid mark and a settle saved from stale views both survive', () => {
+  // 회계 담당자가 오래된 목록을 보고 정산 완료 — 그 사이 운전자가 보냈어요를 눌렀어도 둘 다 남는다
+  const rec = foldEvents([
+    { action: 'settle', at: '2026-12-21T10:00:05Z', by: ACCT, name: '이예영', amountKrw: 5000 },
+    { action: 'paid', at: '2026-12-21T10:00:01Z', by: DRIVER, name: '운전자', amountKrw: 5000 },
+  ]);
+  assert.equal(rec.status, 'settled');
+  assert.equal(rec.paidName, '운전자');
+  // 순서가 반대면(정산 뒤 보냈어요) 보냈어요는 기록에만 남고 상태는 정산 완료 그대로
+  const late = foldEvents([
+    { action: 'settle', at: '2026-12-21T10:00:01Z', by: ACCT, name: '이예영', amountKrw: 5000 },
+    { action: 'paid', at: '2026-12-21T10:00:05Z', by: DRIVER, name: '운전자', amountKrw: 5000 },
+  ]);
+  assert.equal(late.status, 'settled');
+  assert.equal(late.log[1].ignored, true);
+});
+
+test('settled trips cannot be moved or re-priced until the accountant undoes it', async () => {
+  const { onRequestPatch: patchUsage } = await import('../functions/api/car/usage.js');
+  const { env, tok } = await setup();
+  await post(env, tok[ACCT], { id: 'p1', action: 'settle' });
+  const patch = (token, body) => patchUsage({ env, request: new Request('https://x/api/car/usage', { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
+  for (const edit of [{ useType: 'ministry', purpose: 'x', chargeAccount: 'wolko' }, { tripDate: '2026-12-11' }, { tripKm: 0 }]) {
+    const res = await patch(tok[DRIVER], { id: 'p1', edit });
+    assert.equal(res.status, 400, JSON.stringify(edit));
+    assert.match((await res.json()).error, /정산 완료/);
+  }
+  assert.equal((await patch(tok[DRIVER], { id: 'p1', tollKrw: 3000 })).status, 409);
+  assert.deepEqual(JSON.parse(env.values.get('car:usage:entry:p1')), entry('p1'));
+  // 정산 대기인 기록은 그대로 고칠 수 있다
+  assert.equal((await patch(tok[OTHER], { id: 'p2', edit: { tripDate: '2026-12-13' } })).status, 200);
+});
+
+test('usage list does not read settle records when no visible trip is a target', async () => {
+  const env = memoryEnv();
+  await env.CAMP_KV.put(`hub:account:${DRIVER}`, JSON.stringify({ email: DRIVER, name: '운전자', status: 'approved' }));
+  await env.CAMP_KV.put('car:usage:entry:m1', JSON.stringify(entry('m1', { useType: 'ministry', chargeAccount: 'wolko', purpose: 'Camp' })));
+  const lists = [];
+  const orig = env.CAMP_KV.list.bind(env.CAMP_KV);
+  env.CAMP_KV.list = opts => { lists.push(opts.prefix); return orig(opts); };
+  const token = await createHubSessionToken(env.ADMIN_PASSWORD, DRIVER, 'admin');
+  await listUsage({ env, request: new Request('https://x/api/car/usage', { headers: { Authorization: `Bearer ${token}` } }) });
+  assert.ok(!lists.some(p => p.startsWith('car:settle')));
+});
+
+test('dashboard settle alert is only for accountants and is cached until a settle action', async () => {
+  const { buildDashboard } = await import('../functions/lib/portalDashboard.js');
+  const { env, tok } = await setup();
+  assert.equal(await settleAlertFor(env, DRIVER), null);
+  assert.equal((await settleAlertFor(env, ACCT)).count, 3);
+  assert.ok(env.values.has('car:settle-summary'));
+  await post(env, tok[ACCT], { id: 'p1', action: 'settle' });
+  assert.ok(!env.values.has('car:settle-summary'));
+  assert.equal((await settleAlertFor(env, ACCT)).count, 2);
+  const jeju = await buildDashboard(env, { email: ACCT, name: '이예영', role: 'admin' }, Date.parse('2026-12-21T03:00:00Z'), { campus: 'jeju' }).catch(() => null);
+  if (jeju?.me) assert.equal(jeju.me.carSettle, null);
 });
