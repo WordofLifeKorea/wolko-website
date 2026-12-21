@@ -50,7 +50,7 @@ function createDraftStore(storage) {
 function matchesUnit(draft, unit) {
   return !!unit && !!draft && draft.dataId === unit.id && unit.eds.includes(draft.ed)
     && Array.isArray(draft.editions) && draft.editions.length === unit.eds.length
-    && draft.editions.every(ed => unit.eds.includes(ed));
+    && unit.eds.every(ed => draft.editions.includes(ed));
 }
 
 module.exports = { createDraftStore, matchesUnit };

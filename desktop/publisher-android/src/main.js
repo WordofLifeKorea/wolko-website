@@ -362,7 +362,7 @@ function openEditions() {
     const b = el('button', { type: 'button', text });
     b.setAttribute('aria-pressed', String(o.name === my.ed));
     b.addEventListener('click', () => {
-      $('#edSheet').hidden = true;
+      hideReaderSheet('#edSheet');
       if (book !== my || my.ed === o.name) return;
       my.ed = o.name; localStorage.setItem(LS.ed + my.id, my.ed); showEdition(my); render();
     });
@@ -374,11 +374,11 @@ function openEditions() {
       el('div', { class: 'ed-grid' }, ...g.items.map(x => pick(outs[x.i], x.who)))))
     : [el('section', { class: 'ed-group' }, el('div', { class: 'ed-grid wide' }, ...outs.map(o => pick(o, o.label))))];
   $('#edList').replaceChildren(...list);
-  $('#edSheet').hidden = false;
+  showReaderSheet('#edSheet', '#edTitle');
 }
 $('#editionBtn').addEventListener('click', openEditions);
-$('#edClose').addEventListener('click', () => { $('#edSheet').hidden = true; });
-$('#edSheet').addEventListener('click', (ev) => { if (ev.target === $('#edSheet')) $('#edSheet').hidden = true; });
+$('#edClose').addEventListener('click', () => hideReaderSheet('#edSheet'));
+$('#edSheet').addEventListener('click', ev => { if (ev.target === $('#edSheet')) hideReaderSheet('#edSheet'); });
 $('#lesson').addEventListener('change', () => {
   const doc = $('#page').contentDocument; const no = $('#lesson').value; if (!doc || !no) return;
   const a = doc.querySelector(`article.lesson[data-lesson="${CSS.escape(no)}"]`) || [...doc.querySelectorAll('article.lesson')][Number(no) - 1];
@@ -726,7 +726,7 @@ try {
   App.addListener('backButton', () => {
     if (!$('#sheet').hidden) closeSheet();
     else if (!$('#fragmentSheet').hidden) hideReaderSheet('#fragmentSheet');
-    else if (!$('#edSheet').hidden) $('#edSheet').hidden = true;
+    else if (!$('#edSheet').hidden) hideReaderSheet('#edSheet');
     else if (!$('#reader').hidden) $('#backBtn').click();
     else App.exitApp();
   });
@@ -736,6 +736,7 @@ document.addEventListener('keydown', ev => {
   if (ev.key !== 'Escape') return;
   if (!$('#sheet').hidden) closeSheet();
   else if (!$('#fragmentSheet').hidden) hideReaderSheet('#fragmentSheet');
+  else if (!$('#edSheet').hidden) hideReaderSheet('#edSheet');
 });
 
 // ── 시작 ────────────────────────────────────────────────
