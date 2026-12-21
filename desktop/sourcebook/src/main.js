@@ -1131,6 +1131,10 @@ function localFonts(html, srcDir) {
   });
 }
 async function sourceInfo(folder) { return msCache.get(folder) || openSource(folder); }
+// 자릿수로만 글을 찾는 예전 원고는, 초안을 다른 버전 원고의 같은 번호에 쓰지 않는다.
+function sourceVersion(info, folder) {
+  return crypto.createHash('sha256').update(JSON.stringify([folder, info.kind, info.units || info.lessons])).digest('hex');
+}
 /** 고친 구절의 장이 성경 저장본(bib/)에 있는지 — 없으면 원고 틀이 짜다가 멈춘다 */
 async function missingChapters(info, value) {
   const out = [];
@@ -1160,7 +1164,7 @@ ipcMain.handle('manuscript:open', async (_e, { id }) => {
       if (!eds.length) return { ok: false, error: '원고 틀이 짜는 책자 중 이 책의 PDF 와 맞는 것을 찾지 못했어요.' };
       const first = info.outputs.find(o => o.name === eds[0].ed);
       return {
-        ok: true, kind: 'text', project, folder, stale: info.stale, edited: msEdited(project), missed: textMissed(project, info),
+        ok: true, kind: 'text', project, folder, sourceVersion: info.html ? undefined : sourceVersion(info, folder), stale: info.stale, edited: msEdited(project), missed: textMissed(project, info),
         editions: eds.map(e => ({ ed: e.ed, label: e.label })), lessons: info.html ? H.lessonsOf(first ? first.html : '') : M.heroes(first ? first.html : ''), html: !!info.html, bookCover: !!info.coverRel,
         // HTML 책의 「결정 필요」(data-review) 수: 판마다
         reviews: info.html ? Object.fromEntries(info.outputs.map(o => [o.name, H.reviewsOf(o.html).length])) : null,
@@ -1169,7 +1173,7 @@ ipcMain.handle('manuscript:open', async (_e, { id }) => {
     }
     const lessons = (project.manuscript && project.manuscript.lessons) || info.lessons;
     return {
-      ok: true, project, folder, stale: info.stale, editions: info.editions, edited: !!(project.manuscript && project.manuscript.lessons),
+      ok: true, project, folder, sourceVersion: sourceVersion(info, folder), stale: info.stale, editions: info.editions, edited: !!(project.manuscript && project.manuscript.lessons),
       lessons: lessons.map(l => ({ no: l.no, unit: l.unit || '', title: l.title || '', fields: M.lessonFields(l, info.books) })),
     };
   } catch (e) { return { ok: false, error: e.message }; }
@@ -1363,13 +1367,17 @@ ipcMain.handle('manuscript:unit', async (_e, { id, f, s }) => {
     return u ? { ok: true, t: u.t, edited: !!u.edited } : { ok: false };
   } catch (e) { return { ok: false, error: e.message }; }
 });
-ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value }) => {
+ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value, expected }) => {
   needLogin();
   try {
     const current = await shelf.current(id);
     const folder = sourceFolder(current, []) || (current.finished && (await moduleList().then(l => sourceFolder(current, l.modules)).catch(() => null)));
     if (!folder) return { ok: false, error: '원고 폴더를 찾지 못했어요.' };
     const info = await sourceInfo(folder);
+    const version = at?.sourceVersion || expected?.sourceVersion;
+    if (version && (info.html || version !== sourceVersion(info, folder))) {
+      return { ok: false, error: '원고가 바뀌어 글을 저장하지 못했어요. 미저장 초안을 복사해 새 원고에서 다시 찾아 주세요.' };
+    }
     if (info.kind === 'text') {
       if (!at || typeof at.f !== 'string' || !Number.isInteger(at.s)) return { ok: false, error: '없는 글이에요.' };
       return saveUnit(id, folder, info, { f: at.f, s: at.s, htmlKey: typeof at.htmlKey === 'string' ? at.htmlKey : undefined, all: !!at.all, same: typeof at.same === 'string' ? at.same.slice(0, 3000) : undefined, seen: typeof at.seen === 'string' ? at.seen.slice(0, 6000) : undefined }, value);
@@ -1383,6 +1391,14 @@ ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value }) => 
     let error = null;
     const saved = await shelf.update(id, (p) => {
       const lessons = (p.manuscript && p.manuscript.lessons) || JSON.parse(JSON.stringify(info.lessons));
+      if (expected) {
+        const field = lessons[index] && M.lessonFields(lessons[index], info.books)
+          .find(candidate => JSON.stringify(candidate.path) === JSON.stringify(at));
+        if (!field || JSON.stringify(field.value) !== JSON.stringify(expected.base)) {
+          error = '그사이 이 칸이 바뀌었어요. 미저장 초안을 복사한 뒤 팀 책장에서 다시 열어 주세요.';
+          return false;
+        }
+      }
       const r = M.setField(lessons[index], at, value, info.books);
       if (r.error) { error = r.error; return false; }
       lessons[index] = r.lesson;
@@ -1393,7 +1409,10 @@ ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value }) => 
     });
     if (error) return { ok: false, error };
     queueNasEdited(id);
-    return { ok: true, lesson: saved.manuscript ? saved.manuscript.lessons[index] : null };
+    const lesson = saved.manuscript?.lessons[index];
+    const fieldValue = lesson && M.lessonFields(lesson, info.books)
+      .find(candidate => JSON.stringify(candidate.path) === JSON.stringify(at))?.value;
+    return { ok: true, lesson, fieldValue };
   } catch (e) { return { ok: false, error: e.message }; }
 });
 ipcMain.handle('manuscript:reset', async (_e, { id }) => {

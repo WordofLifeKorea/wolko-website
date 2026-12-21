@@ -7,13 +7,14 @@ const vm = require('node:vm');
 const renderer = fs.readFileSync(path.join(__dirname, '../src/renderer/app.js'), 'utf8');
 const region = (start, end) => renderer.slice(renderer.indexOf(start), renderer.indexOf(end, renderer.indexOf(start)));
 
-function editor(storage, save, email = 'editor@example.com') {
+function editor(storage, save, email = 'editor@example.com', kind = 'text') {
   const fv = {
-    id: 'book', ed: 'teacher', ms: { editions: ['teacher'], lessons: [] },
+    id: 'book', ed: 'teacher',
+    ms: { editions: ['teacher'], sourceVersion: 'source-v1', lessons: [{ no: 1, fields: [{ path: ['text'], value: '원문' }] }] },
     drafts: new Map(), pending: new Map(), timers: new Map(), failed: new Map(), known: new Map(),
   };
   const context = vm.createContext({
-    fv, myEmail: () => email, isTextMs: () => true,
+    fv, myEmail: () => email, isTextMs: () => kind === 'text',
     localStorage: {
       getItem: key => storage.get(key),
       setItem: (key, value) => storage.set(key, value),
@@ -26,9 +27,10 @@ function editor(storage, save, email = 'editor@example.com') {
   });
   const api = vm.runInContext([
     region('function fvDraftKey()', "$('#fvRetry').addEventListener"),
+    region('const fvBox = ', '/** 함께 보는 분들'),
     region('function finishFvSave(', "document.querySelector('#finView aside').addEventListener('input', (e) => {\n  const el = e.target;\n  fv.typedAt"),
     region('async function fvFlush()', '// ── 되돌리기'),
-    '({ rememberFvDrafts, restoreFvDrafts, fvSaveUnit, fvReady })',
+    '({ rememberFvDrafts, restoreFvDrafts, fvSave, fvSaveUnit, fvReady })',
   ].join('\n'), context);
   return { ...api, fv };
 }
@@ -83,4 +85,31 @@ test('먼저 보낸 저장 결과가 그 뒤에 쓴 미저장 초안을 지우�
   reopened.restoreFvDrafts();
   assert.equal(reopened.fv.drafts.get(key).seen, '먼저 쓴 글');
   assert.equal(reopened.fv.drafts.get(key).value, '그 뒤에 쓴 글');
+});
+
+test('구형 원고에서 같은 글을 다시 쓰더라도 중간에 저장한 답이 마지막 초안을 덮지 않는다', async () => {
+  const storage = new Map();
+  const responses = [];
+  const writes = [];
+  const first = editor(storage, (id, lesson, target, value) => {
+    writes.push(value);
+    return new Promise(resolve => responses.push(() => resolve({ ok: true, fieldValue: value })));
+  }, undefined, 'lessons');
+  const set = value => first.fv.drafts.set('0:0', { value, base: '원문', path: ['text'], sourceVersion: 'source-v1' });
+  set('A');
+  const a = first.fvSave(0, 0);
+  await Promise.resolve();
+  set('B');
+  const b = first.fvSave(0, 0);
+  set('A');
+  const c = first.fvSave(0, 0);
+  responses.shift()();
+  await a;
+  assert.equal(first.fv.drafts.get('0:0').value, 'A');
+  responses.shift()();
+  await b;
+  responses.shift()();
+  await c;
+  assert.deepEqual(writes, ['A', 'B', 'A']);
+  assert.equal(storage.size, 0);
 });

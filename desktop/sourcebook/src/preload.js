@@ -50,7 +50,7 @@ contextBridge.exposeInMainWorld('sourcebook', {
   // 원고 고치기: 완성본을 만든 원고를 칸마다 고치고, 원래 틀 그대로 다시 짠다
   manuscript: {
     open: (id) => ipcRenderer.invoke('manuscript:open', { id }),
-    save: (id, index, at, value) => ipcRenderer.invoke('manuscript:save', { id, index, path: at, value }),
+    save: (id, index, at, value, expected) => ipcRenderer.invoke('manuscript:save', { id, index, path: at, value, expected }),
     unit: (id, f, s) => ipcRenderer.invoke('manuscript:unit', { id, f, s }),
     reset: (id) => ipcRenderer.invoke('manuscript:reset', { id }),
     // NAS 「앱 수정본」에 고친 원고 쓰기 (저장하면 앱이 알아서 쓴다) — 상태 · 지금 쓰기 · 다 쓴 뒤 알림

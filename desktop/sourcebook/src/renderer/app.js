@@ -550,8 +550,17 @@ document.querySelector('#finView aside').addEventListener('change', (e) => {
   const u = fv.sel && fv.sel.unit;
   if (!u) return;
   fv.sameFor = e.target.checked ? `${u.f}:${u.s}` : null;
+  const key = `u:${u.f}:${u.s}`;
+  const draft = fv.drafts.get(key);
+  if (draft && !fv.pending.has(key) && !fv.timers.has(key)) {
+    const next = { ...draft, all: e.target.checked };
+    fv.drafts.set(key, next);
+    if (fv.conflict?.key === key.slice(2)) fv.conflict.d = next;
+    rememberFvDrafts();
+    return;
+  }
   const ta = $('#fvField textarea[data-unit]');
-  if (e.target.checked && ta) ta.dispatchEvent(new Event('input', { bubbles: true }));
+  if (ta && (draft || e.target.checked)) ta.dispatchEvent(new Event('input', { bubbles: true }));
 });
 const edName = (ed) => (fv.ms && fv.ms.names && fv.ms.names[ed]) || ED_NAMES[ed] || ed;
 const overText = (label, over) => (over && over.length ? `${label} ${over.join('·')}쪽에서 글이 쪽 밖으로 넘쳐요. 넘친 글은 잘려 보이니 줄여 주세요.` : '');
@@ -578,9 +587,13 @@ function restoreFvDrafts() {
   try {
     const drafts = JSON.parse(localStorage.getItem(key) || '[]');
     for (const [k, draft] of drafts) {
+      if (!draft || typeof draft !== 'object') continue;
+      fv.drafts.set(k, draft);
+      fv.failed.set(k, '지난번에 저장하지 못한 글을 불러왔어요.');
       if (k.startsWith('u:') !== isTextMs()) continue;
+      if (draft.sourceVersion && draft.sourceVersion !== fv.ms.sourceVersion) continue;
       if (k.startsWith('u:')) {
-        if (!draft?.selection?.unit) continue;
+        if (!draft.selection?.unit) continue;
         fv.lesson = draft.lesson;
         fv.sel = draft.selection;
         if (fv.ms.editions.includes(draft.ed)) fv.ed = draft.ed;
@@ -591,8 +604,6 @@ function restoreFvDrafts() {
         fv.lesson = index;
         fv.sel = { index, fi };
       }
-      fv.drafts.set(k, draft);
-      fv.failed.set(k, '지난번에 저장하지 못한 글을 불러왔어요.');
     }
     fv.draftOnDisk = fv.drafts.size > 0;
   } catch { /* 읽을 수 없는 초안은 적용하지 않는다 */ }
@@ -612,6 +623,13 @@ function renderFvSaveState() {
   status.classList.toggle('warn', failed || fv.nas?.ok === false);
   $('#fvRetry').hidden = busy || !waiting || !!fv.conflict;
   $('#fvDiscard').hidden = busy || !waiting || !!fv.conflict;
+  const recovered = $('#fvRecovery');
+  const unmatched = [...fv.drafts].filter(([key, draft]) =>
+    key.startsWith('u:') !== isTextMs()
+    || (draft.sourceVersion && draft.sourceVersion !== fv.ms?.sourceVersion));
+  recovered.hidden = !unmatched.length;
+  const text = unmatched.map(([, draft]) => Array.isArray(draft.value) ? draft.value.flat().join('\n') : draft.value).join('\n\n');
+  if ($('#fvRecoveryText').value !== text) $('#fvRecoveryText').value = text;
 }
 async function fvReady(message = '저장하지 못한 글이 있어요. 다시 저장하거나 초안을 버려 주세요.') {
   await fvFlush();
@@ -680,8 +698,8 @@ async function openFinished(id) {
     if (seq !== fv.seq) return;
     if (m.ok) {
       fv.ms = m.kind === 'text'
-        ? { kind: 'text', html: !!m.html, bookCover: !!m.bookCover, reviews: m.reviews || null, reviewNote: m.reviewNote || '', lessons: m.lessons || [], editions: m.editions.map(e => e.ed), names: Object.fromEntries(m.editions.map(e => [e.ed, e.label])), folder: m.folder, edited: m.edited, stale: m.stale, missed: m.missed || 0 }
-        : { kind: 'lessons', lessons: m.lessons, editions: ED_ORDER.filter(e => (m.editions || []).includes(e)), folder: m.folder, edited: m.edited, stale: m.stale };
+        ? { kind: 'text', html: !!m.html, sourceVersion: m.sourceVersion, bookCover: !!m.bookCover, reviews: m.reviews || null, reviewNote: m.reviewNote || '', lessons: m.lessons || [], editions: m.editions.map(e => e.ed), names: Object.fromEntries(m.editions.map(e => [e.ed, e.label])), folder: m.folder, edited: m.edited, stale: m.stale, missed: m.missed || 0 }
+        : { kind: 'lessons', lessons: m.lessons, sourceVersion: m.sourceVersion, editions: ED_ORDER.filter(e => (m.editions || []).includes(e)), folder: m.folder, edited: m.edited, stale: m.stale };
       if (m.project) fv.project = m.project;
       fv.ed = fv.ms.editions[0] || null;
       restoreFvDrafts(); renderFvSaveState();
@@ -905,17 +923,20 @@ function renderFvUnit() {
   $('#fvAll').hidden = true;
   $('#fvHint').textContent = '가운데 책에서 고칠 글을 누르면 여기에 열려요.';
   if (!u) return; // 고를 수 없는 곳을 눌렀을 뿐이면 고르던 충돌은 그대로 둔다 (다른 글을 고르거나 책을 닫을 때 정리)
-  $('#fvAt').textContent = `${l ? `${l.no}과 「${l.title}」 쪽 · ` : ''}${u.f === 'html' ? `글 ${u.line}` : `원고 ${u.f} ${u.line}째 줄`}`;
-  $('#fvField').innerHTML = `<div class="ms-field" data-unit="${esc(`${u.f}:${u.s}`)}"><span class="ms-label">글</span>`
+  // 사람에게 뜻 없는 글 번호(data-id)·원고 파일 이름은 보이지 않게 (마우스를 올리면 보인다)
+  $('#fvAt').textContent = l ? `${l.no}과 「${l.title}」` : '고른 글';
+  $('#fvAt').title = u.f === 'html' ? `글 번호 ${u.line}` : `원고 ${u.f} ${u.line}째 줄`;
+  const key = `u:${u.f}:${u.s}`;
+  const draft = fv.drafts.get(key);
+  const together = draft?.all ?? (fv.sameFor === key.slice(2));
+  $('#fvField').innerHTML = `<div class="ms-field" data-unit="${esc(`${u.f}:${u.s}`)}"><span class="ms-label">고칠 글</span>`
     + `<textarea rows="3" data-unit="${esc(`${u.f}:${u.s}`)}">${esc(u.t)}</textarea>`
-    + (u.uses > 1 ? `<label class="ms-same"><input type="checkbox" id="fvSame"${fv.sameFor === `${u.f}:${u.s}` ? ' checked' : ''}> 원고에 같은 글이 ${u.uses - 1}곳 더 있어요. 함께 바꾸기</label>` : '')
+    + (u.uses > 1 ? `<label class="ms-same"><span class="ms-same-t">같은 글이 다른 ${u.uses - 1}곳에도 있어요</span><span class="ms-same-row"><span>함께 바꾸기</span><input type="checkbox" class="sw" role="switch" id="fvSame"${together ? ' checked' : ''}></span></label>` : '')
     + (u.editions?.length ? `<span class="ms-note">같은 글이 연결된 판 · ${esc(u.editions.map(edName).join(', '))}</span>` : '')
     + (u.sameEditions?.length && u.uses > 1 ? `<span class="ms-note">함께 바꾸기를 선택하면 포함되는 판 · ${esc(u.sameEditions.map(edName).join(', '))}</span>` : '')
     + (u.edited && u.orig ? `<span class="ms-note">처음 글 · 「${esc(u.orig)}」</span>` : '')
     + '<span class="ms-err" hidden></span></div>';
   const target = $('#fvField').querySelector('textarea');
-  const key = `u:${u.f}:${u.s}`;
-  const draft = fv.drafts.get(key);
   if (draft) target.value = draft.value;
   const err = $('#fvField .ms-err');
   err.hidden = !fv.failed.has(key);
@@ -942,7 +963,7 @@ function renderFvSide() {
   if (f) {
     $('#fvAt').textContent = `${l.no}과 · ${f.group} · ${f.label}${s.j != null && f.kind !== 'text' ? ` ${s.j + 1}번` : ''}`;
     const key = `${fv.lesson}:${s.fi}`;
-    $('#fvField').innerHTML = msFieldHtml({ ...f, value: fv.drafts.get(key) ?? f.value }, s.fi);
+    $('#fvField').innerHTML = msFieldHtml({ ...f, value: fv.drafts.get(key)?.value ?? f.value }, s.fi);
     const err = $('#fvField .ms-err');
     err.hidden = !fv.failed.has(key);
     err.textContent = fv.failed.get(key) || '';
@@ -957,7 +978,7 @@ function renderFvSide() {
     let html = '', group = '';
     l.fields.forEach((x, fi) => {
       if (f && fi === s.fi) return;
-      const h = msFieldHtml({ ...x, value: fv.drafts.get(`${fv.lesson}:${fi}`) ?? x.value }, fi);
+      const h = msFieldHtml({ ...x, value: fv.drafts.get(`${fv.lesson}:${fi}`)?.value ?? x.value }, fi);
       if (!h) return;
       if (x.group !== group) { group = x.group; html += `<h3>${esc(group)}</h3>`; }
       html += h;
@@ -977,7 +998,7 @@ function renderFvAsk() {
   $('#fvProposal').hidden = !pr;
   if (pr) { $('#fvPropText').textContent = pr.text; $('#fvPropWhy').textContent = pr.why || ''; }
   $('#fvAsk').disabled = fv.asking;
-  $('#fvAsk').textContent = fv.asking ? '고치는 중…' : '고쳐 받기';
+  $('#fvAsk').textContent = fv.asking ? '다듬는 중…' : '다듬어 주세요';
 }
 /** 칸의 지금 값 (화면에서 모은다) */
 function fvValue(box, f) {
@@ -996,17 +1017,24 @@ async function fvSave(index, fi) {
   const f = l && l.fields[fi];
   const box = fvBox(index, fi);
   // 칸 화면이 이미 바뀌었으면(다른 과·글을 눌렀으면) 쓸 때 적어 둔 값으로 저장한다
-  const value = fv.drafts.get(key);
-  if (!f || value === undefined) return;
+  const draft = fv.drafts.get(key);
+  if (!draft) return;
+  if (!f || draft.sourceVersion !== fv.ms?.sourceVersion) {
+    toast('원고가 바뀌어 이 초안을 같은 자리에 저장할 수 없어요. 복구할 글에서 내용을 복사할 수 있어요.', 6000);
+    return;
+  }
+  const { value } = draft;
   if (box) { box.classList.add('saving'); box.classList.remove('saved'); }
   const prior = fv.pending.get(key) || Promise.resolve();
-  const job = prior.then(() => sb.manuscript.save(id, index, f.path, value)).catch(e => ({ ok: false, error: errText(e) }));
+  const job = prior.then(previous => sb.manuscript.save(id, index, draft.path, value, {
+    sourceVersion: draft.sourceVersion, base: previous?.ok ? previous.fieldValue : draft.base,
+  })).catch(e => ({ ok: false, error: errText(e) }));
   fv.pending.set(key, job);
   renderFvSaveState();
   const r = await job;
   if (fv.pending.get(key) === job) fv.pending.delete(key);
   if (fv.id !== id) return;
-  finishFvSave(key, value, r);
+  finishFvSave(key, draft, r);
   const now = fvBox(index, fi);
   if (now) {
     now.classList.remove('saving');
@@ -1016,7 +1044,12 @@ async function fvSave(index, fi) {
   } else if (!r.ok) toast(`${l.no}과 ${f.label}: ${r.error}`, 8000); // 칸이 화면에 없으면 알림으로
 
   if (r.ok) {
-    f.value = r.lesson ? f.path.reduce((o, k) => (o == null ? undefined : o[k]), r.lesson) : value;
+    f.value = r.fieldValue ?? value;
+    const latest = fv.drafts.get(key);
+    if (latest && latest !== draft) {
+      latest.base = f.value;
+      rememberFvDrafts();
+    }
     if (f.path.length === 1 && f.path[0] === 'title') { l.title = f.value; renderFvLessons(); }
     if (fv.project) fv.project.manuscript = fv.project.manuscript || { lessons: [] };
     $('#fvReset').hidden = false;
@@ -1134,6 +1167,10 @@ async function fvSaveUnit(key) {
   fv.timers.delete(key);
   const d = fv.drafts.get(key);
   if (!d) return;
+  if ((d.sourceVersion && d.sourceVersion !== fv.ms?.sourceVersion) || !isTextMs()) {
+    toast('원고가 바뀌어 이 초안을 같은 자리에 저장할 수 없어요. 복구할 글에서 내용을 복사할 수 있어요.', 6000);
+    return;
+  }
   if (d.hist) fv.drafts.delete(key);
   const id = fv.id;
   const ukey = key.slice(2);
@@ -1148,7 +1185,7 @@ async function fvSaveUnit(key) {
     const seen = d.hist ? d.before : fv.known.has(ukey) ? fv.known.get(ukey) : d.seen;
     if (d.before === undefined) d.before = seen; // 되돌리기에 쓸 고치기 전 글
     if (fv.conflict?.key === ukey) return { ok: false, blocked: true };
-    return sb.manuscript.save(id, null, { f: d.f, s: d.s, htmlKey: d.selection?.unit?.htmlKey || d.htmlKey, all: !!d.all, same: d.same, seen }, d.value).catch(e => ({ ok: false, error: errText(e) }));
+    return sb.manuscript.save(id, null, { f: d.f, s: d.s, htmlKey: d.selection?.unit?.htmlKey || d.htmlKey, sourceVersion: d.sourceVersion, all: !!d.all, same: d.same, seen }, d.value).catch(e => ({ ok: false, error: errText(e) }));
   });
   fv.pending.set(key, job);
   renderFvSaveState();
@@ -1220,7 +1257,7 @@ document.querySelector('#finView aside').addEventListener('input', (e) => {
     const draft = {
       f: el.dataset.unit.slice(0, at), s: Number(el.dataset.unit.slice(at + 1)),
       value: el.value, all: !!$('#fvSame')?.checked, same: fv.sel?.unit?.base,
-      seen: fv.known.get(el.dataset.unit), selection: fv.sel, lesson: fv.lesson, ed: fv.ed,
+      seen: fv.known.get(el.dataset.unit), sourceVersion: fv.ms.sourceVersion, selection: fv.sel, lesson: fv.lesson, ed: fv.ed,
     };
     fv.drafts.set(key, draft);
     rememberFvDrafts();
@@ -1235,7 +1272,7 @@ document.querySelector('#finView aside').addEventListener('input', (e) => {
   const index = fv.lesson;
   const f = fv.ms && fv.ms.lessons[index] && fv.ms.lessons[index].fields[Number(el.dataset.fi)];
   if (!f) return;
-  fv.drafts.set(key, fvValue(el.closest('.ms-field'), f));
+  fv.drafts.set(key, { value: fvValue(el.closest('.ms-field'), f), base: f.value, path: f.path, sourceVersion: fv.ms.sourceVersion });
   rememberFvDrafts();
   fv.timers.set(key, setTimeout(() => fvSave(index, Number(el.dataset.fi)), 700));
   renderFvSaveState();
@@ -1746,7 +1783,7 @@ $('#fvPreview').addEventListener('load', () => {
     // HTML 책: 고칠 수 있는 글은 [data-id] — 누른 곳에서 가장 가까운 것
     const idEl = isHtmlMs() && el.closest && el.closest('[data-id]');
     if (idEl) el = idEl;
-    while (el && el !== doc.body && (el.textContent || '').trim().length < 2) el = el.parentElement;
+    while (!idEl && el && el !== doc.body && (el.textContent || '').trim().length < 2) el = el.parentElement;
     if (!el || el === doc.body || el.classList.contains('page')) return;
     doc.querySelectorAll('.fv-sel').forEach(x => x.classList.remove('fv-sel'));
     el.classList.add('fv-sel');
@@ -1811,7 +1848,7 @@ function renderFvNas(st) {
     : st.pending ? '팀 책장에 저장했어요. NAS 반영을 기다리고 있어요.'
     : st.ok ? `${when} NAS에 저장했어요${st.count ? ` (고친 글 ${st.count}곳)` : ' (고친 글 없음)'}.`
       : `NAS에 저장하지 못했어요: ${st.error}`;
-  $('#fvNasText').classList.toggle('warn', !!(st && !st.ok));
+  $('#fvNasText').classList.toggle('warn', st?.ok === false);
 }
 sb.manuscript.onNas((st) => { if (st && st.id === fv.id) renderFvNas(st); });
 $('#fvNasPush').addEventListener('click', async () => {
@@ -1827,12 +1864,17 @@ $('#fvPrint').addEventListener('click', () => fvRender(true));
 $('#fvReset').addEventListener('click', async () => {
   if (!fv.id || !confirm('이 책에서 고친 글을 모두 지우고 NAS 원본 글로 되돌릴까요?\n팀원 모두에게 적용되고, 「되돌리기」로도 다시 살릴 수 없어요.')) return;
   const id = fv.id;
-  fv.timers.forEach(t => clearTimeout(t)); fv.timers.clear(); fv.drafts.clear();
-  await Promise.all([...fv.pending.values()]);
-  fv.drafts.clear(); fv.failed.clear(); fv.conflict = null;
-  rememberFvDrafts(); renderFvSaveState();
-  await sb.manuscript.reset(id);
-  openFinished(id);
+  const view = $('#finView');
+  view.inert = true;
+  try {
+    if (!(await fvReady()) || fv.id !== id) return;
+    await sb.manuscript.reset(id);
+    await openFinished(id);
+  } catch (error) {
+    toast(`원본으로 되돌리지 못했어요. ${errText(error)}`, 8000);
+  } finally {
+    view.inert = false;
+  }
 });
 $('#fvRemove').addEventListener('click', async () => {
   const p = fv.project;
@@ -3481,7 +3523,7 @@ function renderEdPart() {
     $('#edPropWhy').textContent = pr.why || '';
   }
   $('#edAsk').disabled = edv.asking;
-  $('#edAsk').textContent = edv.asking ? '고치는 중…' : '고쳐 받기';
+  $('#edAsk').textContent = edv.asking ? '다듬는 중…' : '다듬어 주세요';
 }
 /**
  * 고른 글을 저장한다. text 를 주면 그 글로(Claude 안 반영), base 는 그 안을 만들 때 본 글 (없으면 저장할 때의 s.base).

@@ -152,7 +152,7 @@
           <div class="memo-actions"><button id="edPartUndo" class="btn sm ghost">이 세션·과 마지막 고침 되돌리기</button><button id="edPartSave" class="btn sm primary">저장</button></div>
           <div class="ask-card">
             <div class="ask-head"><h3 class="ed-ask-h">Claude에게 부탁하기</h3><p class="ask-hint">어떻게 고칠지 한 줄로 알려 주세요.</p></div>
-            <div class="ask-input"><textarea id="edAskNote" rows="2" placeholder="예: 학생에게 말하듯 더 쉽게"></textarea><button id="edAsk" class="btn sm primary pill">고쳐 받기</button></div>
+            <div class="ask-input"><textarea id="edAskNote" rows="2" placeholder="예: 학생에게 말하듯 더 쉽게"></textarea><button id="edAsk" class="btn sm primary pill">다듬어 주세요</button></div>
             <p id="edAskErr" class="ask-err" role="alert" hidden></p>
             <div id="edProposal" class="ed-proposal" hidden>
               <small id="edPropLabel">Claude가 고친 글 · 눌러서 더 다듬을 수 있어요</small>
@@ -224,13 +224,14 @@
     <aside class="col-side">
       <div class="ed-part">
         <h3>글 고치기</h3>
+        <details id="fvRecovery" class="fv-editable" open hidden><summary>원고가 바뀌기 전에 쓴 글</summary><textarea id="fvRecoveryText" aria-label="복구할 글" rows="4" readonly></textarea></details>
         <p id="fvHint" class="muted small">가운데 책에서 고칠 글을 누르면 여기에 열려요.</p>
         <div id="fvBox" hidden>
           <p id="fvAt" class="ed-where"></p>
           <div id="fvField" class="ms-form fv-form"></div>
           <div id="fvAskBox" class="ask-card">
             <div class="ask-head"><h3 class="ed-ask-h">Claude에게 부탁하기</h3><p class="ask-hint">어떻게 고칠지 한 줄로 알려 주세요.</p></div>
-            <div class="ask-input"><textarea id="fvAskNote" rows="2" placeholder="예: 학생에게 말하듯 더 쉽게"></textarea><button type="button" id="fvAsk" class="btn sm primary pill">고쳐 받기</button></div>
+            <div class="ask-input"><textarea id="fvAskNote" rows="2" placeholder="예: 학생에게 말하듯 더 쉽게"></textarea><button type="button" id="fvAsk" class="btn sm primary pill">다듬어 주세요</button></div>
             <p id="fvAskErr" class="ask-err" role="alert" hidden></p>
             <div id="fvProposal" class="ed-proposal" hidden>
               <small>Claude가 고친 글 · 눌러서 더 다듬을 수 있어요</small>
