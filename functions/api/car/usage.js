@@ -1,6 +1,7 @@
 import { fileKV } from '../../lib/nasFileKV.js';
 import { clearDraft } from './usage-draft.js';
 import { costRates, personalCost, recalcCost, cleanToll, cleanSplitNote, cleanSplitCount, cleanTripDate, todayKst, tripDateOf, withGapCharges } from '../../lib/carCost.js';
+import { isAccountant, isSettleTarget, readSettleRecords, settleStatusOf, settleView } from '../../lib/carSettle.js';
 import { AFTER_SUFFIX, CHARGE_ACCOUNTS, ENTRY_PREFIX, PHOTO_PREFIX, TRASH_ENTRY_PREFIX, TRASH_PHOTO_PREFIX, fail, isChargeAccount, listEntries, usageSession, selectableVehicles } from '../../lib/carUsage.js';
 
 const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
@@ -11,7 +12,13 @@ export async function onRequestGet({ env, request }) {
   const [entries, vehicles] = await Promise.all([listEntries(env), Promise.resolve(selectableVehicles())]);
   // 운행 거리가 없는 예전 기록은 앞뒤 기록의 계기판 숫자로 빠진 거리와 금액을 계산해 붙인다
   const shown = await withGapCharges(env, entries, entries.slice(0, 100));
-  return Response.json({ user: session, vehicles: [...vehicles].map(([id, name]) => ({ id, name })), chargeAccounts: CHARGE_ACCOUNTS, entries: shown }, {
+  // 개인용 정산 상태: 기록한 본인과 회계 담당자에게만 붙인다(다른 사람의 정산 상태는 보이지 않게)
+  const canSettle = isAccountant(session.email);
+  const visible = e => isSettleTarget(e) && (canSettle || e.userEmail === session.email);
+  // 읽지 못하면 상태를 붙이지 않는다(모두 '정산 대기'로 잘못 보이지 않게)
+  const records = shown.some(visible) ? await readSettleRecords(env).catch(() => null) : new Map();
+  const withSettle = records ? shown.map(e => (visible(e) ? { ...e, settle: settleView(e, records.get(e.id)) } : e)) : shown;
+  return Response.json({ user: { ...session, canSettle }, vehicles: [...vehicles].map(([id, name]) => ({ id, name })), chargeAccounts: CHARGE_ACCOUNTS, entries: withSettle }, {
     headers: { 'Cache-Control': 'no-store' },
   });
 }
@@ -48,6 +55,8 @@ export function diffEntry(before, after, fields) {
 }
 const EDIT_FIELDS = ['tripDate', 'vehicleId', 'useType', 'purpose', 'chargeAccount', 'splitNote', 'splitCount', 'tripKm', 'tollKrw'];
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const SETTLE_LOCKED = ['tripDate', 'vehicleId', 'useType', 'splitNote', 'splitCount', 'tripKm', 'tollKrw'];
+const SETTLED_MSG = '정산 완료된 기록이라 금액 · 사용 목적 · 날짜를 고칠 수 없어요. 회계 담당자에게 정산 되돌리기를 부탁한 뒤 고쳐 주세요.';
 
 /** 기록 한 건 고치기(지난 기록도) — 운행 날짜 · 차량 · 사용 목적 · 메모 · 계좌 · 나눠 내기 · 운행 거리 · 하이패스. 비용은 그 운행 날짜 기준으로 다시 계산한다 */
 async function editEntry(env, entry, raw, session) {
@@ -97,6 +106,8 @@ async function editEntry(env, entry, raw, session) {
   }
   const changes = diffEntry(entry, next, EDIT_FIELDS);
   if (!changes.length) return { error: '바뀐 내용이 없어요.' };
+  // 정산 완료된 개인용 기록은 금액 · 사용 목적 · 날짜에 영향을 주는 항목을 고칠 수 없다(회계 담당자가 되돌린 뒤 고친다)
+  if (changes.some(c => SETTLE_LOCKED.includes(c.field)) && entry.useType === 'personal' && await settleStatusOf(env, entry.id) === 'settled') return { error: SETTLED_MSG };
   // 비용: 금액에 영향을 주는 항목이 바뀔 때만 다시 계산한다. 운행 날짜가 그대로면 저장해 둔 기준값(기름값 · 환율)을 그대로 쓴다 —
   // 이미 정산한 달의 금액이 오늘 기준값으로 슬그머니 바뀌지 않게. 날짜가 바뀌었거나 비용이 없던 기록만 그 날짜 기준값을 새로 받는다.
   const costFields = ['tripDate', 'vehicleId', 'useType', 'splitCount', 'tripKm', 'tollKrw'];
@@ -160,6 +171,11 @@ export async function onRequestPatch({ env, request }) {
     if (useType && !['ministry', 'personal'].includes(useType)) return fail('사역용 또는 개인용을 선택해 주세요.');
     if (chargeAccount && !isChargeAccount(chargeAccount)) return fail('비용 처리 계좌를 확인해 주세요.');
     if (!vehicleId && !useType && !chargeAccount) return fail('바꿀 내용을 골라 주세요.');
+    if (vehicleId || useType) {
+      const locked = [];
+      for (const id of ids) if (await settleStatusOf(env, id) === 'settled') locked.push(id);
+      if (locked.length) return fail(`정산 완료된 기록 ${locked.length}건이 들어 있어요. ${SETTLED_MSG}`, 409);
+    }
     const updated = [];
     for (const id of ids) {
       const entry = await fileKV(env).get(`${ENTRY_PREFIX}${id}`, 'json');
@@ -195,6 +211,7 @@ export async function onRequestPatch({ env, request }) {
     return Response.json({ entry: out.entry }, { headers: { 'Cache-Control': 'no-store' } });
   }
   if (body?.tripKm !== undefined || body?.tollKrw !== undefined) {
+    if (entry.useType === 'personal' && await settleStatusOf(env, entry.id) === 'settled') return fail(SETTLED_MSG, 409);
     const before = { ...entry };
     if (body?.tripKm !== undefined) {
       const trip = Math.round(Number(body.tripKm) * 10) / 10;

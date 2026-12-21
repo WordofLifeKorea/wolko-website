@@ -12,6 +12,7 @@ import { needsTranslation, translateNotice } from './prayerTranslate.js';
 import { alwaysExempt, PENDING_ALERT_FROM } from './gospelReminder.js';
 import { reportMonth, loadMonth, ownerOf } from './gospelStats.js';
 import { crsLocation } from './crsMinistry.js';
+import { settleAlertFor } from './carSettle.js';
 import { NOTICE_AUDIENCES, normalizeCampus } from './campus.js';
 
 export const NOTICES_KEY = 'portal:notices';
@@ -204,7 +205,7 @@ export async function buildDashboard(env, session, now = Date.now(), { campus = 
   const may = href => !tools || tools.includes(href);
   const settle = async fn => { try { return await fn(); } catch (error) { console.error('dashboard piece failed:', error.message); return null; } };
   // 주방 당번·차량 운행은 평택 캠퍼스의 도구라 제주에는 해당 정보가 없다 — 제주에서는 아예 읽지 않고 칸도 보이지 않는다
-  const [notices, kitchen, car, events, churches, prayerData, me] = await Promise.all([
+  const [notices, kitchen, car, events, churches, prayerData, me, carSettle] = await Promise.all([
     settle(async () => noticesForWeek(noticesForCampus(await readNotices(env), campus), weekStart, today)),
     jeju || !may('/portal/kitchen') ? null : settle(() => kitchenToday(env, today)),
     jeju || !may('/portal/car-drive') ? null : settle(() => carToday(env, today)),
@@ -212,8 +213,11 @@ export async function buildDashboard(env, session, now = Date.now(), { campus = 
     settle(() => recentChurchList(env, campus)),
     settle(() => prayerBoard(env, session, { now })),   // 첫 화면 — 올린 지 1주일이 안 된 것만
     settle(() => mySchedule(env, session, today)),
+    // 차량 개인 사용 정산 — 회계 담당자에게만 아직 정산 완료하지 않은 건수 · 금액(0건이면 없음, 5분 캐시)
+    jeju ? null : settle(() => settleAlertFor(env, session.email)),
   ]);
   if (me) me.campRequests = (await settle(() => inboxFor(env, session.email))) || [];   // 캠프팀 포털에서 온 요청(환규 선교사님께는 인계 요청, 팀에게는 완료 알림) — 해당하는 사람에게만 있다
+  if (me) me.carSettle = carSettle;
   if (me) {   // 내 알림에서도 쓸 수 없는 도구의 항목은 뺀다
     if (!may('/portal/kitchen')) me.kitchen = [];
     if (!may('/portal/car-drive')) me.car = [];
