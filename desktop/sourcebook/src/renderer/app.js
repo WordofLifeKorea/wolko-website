@@ -533,7 +533,7 @@ const fv = {
   id: null, project: null, source: null, ms: null, // ms: { lessons:[{no,unit,title,fields}], editions, folder, edited }
   ed: null, pdfPath: null, lesson: -1, sel: null, // sel: { index, fi, j, k } · 글 토막 꼴은 { unit: { f, s, t, line, edited, orig } }
   timers: new Map(), pending: new Map(), drafts: new Map(), seq: 0, scrollY: 0, over: [], proposal: null, asking: false, note: '',
-  failed: new Map(), recovery: new Map(), savedAt: 0, nas: null, draftOnDisk: false,
+  failed: new Map(), recovery: new Map(), resetting: false, savedAt: 0, nas: null, draftOnDisk: false,
   pdfSeq: 0, pdfPal: null, // 원고 없는 책: 띄운 PDF 차례(늦게 온 답 버리기) · PDF 틀 색 { path, palette, error }
   // 함께 고치기: 글 토막마다 마지막으로 안 서버 글('파일:자리' → 글). 저장할 때 보내 그사이 다른 분이 고쳤는지 서버가 견준다
   known: new Map(), conflict: null, // conflict: { key, d, theirs, by } 다른 분과 같은 글을 함께 고친 때
@@ -1317,7 +1317,7 @@ function renderFvHistory() {
 }
 let fvHistBusy = false;
 async function fvHistory(dir) {
-  if (fvHistBusy || !fv.id || !fv.ms || fv.ms.kind !== 'text') return;
+  if (fvHistBusy || fv.resetting || !fv.id || !fv.ms || fv.ms.kind !== 'text') return;
   fvHistBusy = true;
   try {
     if (!(await fvReady())) return; // 치던 글을 먼저 저장해 한 걸음으로
@@ -1866,9 +1866,10 @@ $('#fvNasPush').addEventListener('click', async () => {
 $('#fvPdf').addEventListener('click', () => fvRender(false));
 $('#fvPrint').addEventListener('click', () => fvRender(true));
 $('#fvReset').addEventListener('click', async () => {
-  if (!fv.id || !confirm('이 책에서 고친 글을 모두 지우고 NAS 원본 글로 되돌릴까요?\n팀원 모두에게 적용되고, 「되돌리기」로도 다시 살릴 수 없어요.')) return;
+  if (!fv.id || fvHistBusy || fv.resetting || !confirm('이 책에서 고친 글을 모두 지우고 NAS 원본 글로 되돌릴까요?\n팀원 모두에게 적용되고, 「되돌리기」로도 다시 살릴 수 없어요.')) return;
   const id = fv.id;
   const view = $('#finView');
+  fv.resetting = true;
   view.inert = true;
   try {
     if (!(await fvReady()) || fv.id !== id) return;
@@ -1878,6 +1879,7 @@ $('#fvReset').addEventListener('click', async () => {
     toast(`원본으로 되돌리지 못했어요. ${errText(error)}`, 8000);
   } finally {
     view.inert = false;
+    fv.resetting = false;
   }
 });
 $('#fvRemove').addEventListener('click', async () => {
