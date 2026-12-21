@@ -3552,6 +3552,13 @@ function crpIsUnionCampId(campId) {
   return isUnionGroupCamp(campId);
 }
 
+/** 예비 안내 두 줄을 번호가 있는 원래 문구로 되돌린다(연합캠프 신청서를 연 뒤 다른 캠프 — 성별 정원 캠프 포함 — 를 열 때) */
+function crpResetWaitlistLines(notice) {
+  var lines = notice.querySelectorAll('.crp-waitlist-line');
+  if (lines[0]) lines[0].innerHTML = '지금 신청하면 예비 <strong class="crp-waitlist-num"></strong>번으로 접수돼요. 자리가 생기면 담당자가 따로 연락드려요.';
+  if (lines[1]) lines[1].innerHTML = 'You will be placed as waitlist #<strong class="crp-waitlist-num"></strong>. We will contact you if a spot opens up.';
+}
+
 /** 연합캠프: 정원 안에 다 들어가지 못해 예비로 접수된 교회에 알린다(서버 응답의 isWaitlist · waitlistNumber) */
 function crpUnityWaitlistLine(data, isEn) {
   if (!data || !data.isWaitlist) return '';
@@ -4239,7 +4246,7 @@ document.querySelectorAll('.crp-open-btn').forEach(function(btn) {
     submitBtn.querySelector('.crp-submit-label').innerHTML =
       '<span class="wl-ko">신청 완료하기</span><span class="wl-en">Submit Registration</span>';
     var waitlistNotice = document.getElementById('crpWaitlistNotice');
-    if (waitlistNotice) waitlistNotice.hidden = true;
+    if (waitlistNotice) { waitlistNotice.hidden = true; crpResetWaitlistLines(waitlistNotice); }
     updateCrpModalCap({ count: '…', countMale: 0, countFemale: 0 }, capacity);
     // 오류 표시 · 확인 상자를 비우고, 빈 신청서 상태를 기억한 다음(닫기 확인 기준) 이 탭에 저장해 둔 같은 캠프 내용을 되살린다
     crpErrorsActive = false;
@@ -4277,8 +4284,6 @@ document.querySelectorAll('.crp-open-btn').forEach(function(btn) {
               if (wlLines[0]) wlLines[0].textContent = '자리가 생기면 담당자가 따로 연락드려요.';
               if (wlLines[1]) wlLines[1].textContent = 'We will contact you if a spot opens up.';
             } else {
-              if (wlLines[0]) wlLines[0].innerHTML = '지금 신청하면 예비 <strong class="crp-waitlist-num"></strong>번으로 접수돼요. 자리가 생기면 담당자가 따로 연락드려요.';
-              if (wlLines[1]) wlLines[1].innerHTML = 'You will be placed as waitlist #<strong class="crp-waitlist-num"></strong>. We will contact you if a spot opens up.';
               waitlistNotice.querySelectorAll('.crp-waitlist-num').forEach(function(el) { el.textContent = subs - capacity + 1; });
             }
             waitlistNotice.hidden = false;

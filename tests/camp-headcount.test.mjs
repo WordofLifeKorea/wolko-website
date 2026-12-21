@@ -147,4 +147,5 @@ test('신청 화면: 연합캠프 예비 접수를 알리고, 사전 안내에�
   assert.match(page, /\+ crpUnityWaitlistLine\(data, isEn\)/);
   assert.match(page, /function crpUnityWaitlistLine\(data, isEn\) \{\n  if \(!data \|\| !data\.isWaitlist\) return '';/);
   assert.match(page, /if \(crpIsUnionCampId\(campId\)\) \{\n\s+\/\/ 연합캠프는 예비로 받은 순서대로 번호를 주므로/);
+  assert.match(page, /if \(waitlistNotice\) \{ waitlistNotice\.hidden = true; crpResetWaitlistLines\(waitlistNotice\); \}/, '다른 캠프(성별 정원 캠프 포함)를 열면 번호 문구를 되돌린다');
 });
