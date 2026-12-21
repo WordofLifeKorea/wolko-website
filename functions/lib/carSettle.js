@@ -7,7 +7,7 @@
  * 저장: CAMP_KV `car:settle:{기록 id}` = { status, paidAt, paidBy, paidName, settledAt, settledBy, settledName, settledKrw, log[] }
  *  - 운행 기록(car:usage:entry:*) 자체는 고치지 않는다. 정산 기록이 없으면 '정산 대기'다.
  *  - 정산 기록은 지우지 않는다. 되돌리기도 상태만 바꾸고 log 에 누가 · 언제 · 무엇을 했는지 남긴다(지난 50번까지).
- * 대상: 개인용이고, 운행 비용(합계)이 0원보다 크고, 운행 날짜가 SETTLE_FROM 이후인 기록. 그 전 기록은 정산 대상으로 만들지 않는다.
+ * 대상: 개인용이고, 운행 비용(합계)이 0원보다 크고, 운행 날짜가 SETTLE_FROM 이후인 기록(지금은 지난 기록 전부).
  * 권한: 정산 완료 · 되돌리기는 회계 담당자(ACCOUNTANT_EMAILS)만. '보냈어요'는 기록한 본인만. 일반 사용자는 자기 기록의 상태만 본다.
  */
 import { ACCOUNTANT_EMAILS } from './expenses.js';
@@ -15,8 +15,8 @@ import { tripDateOf, withGapCharges } from './carCost.js';
 import { listEntries } from './carUsage.js';
 
 export const SETTLE_PREFIX = 'car:settle:';
-/** 이 날짜(운행 날짜) 이후의 개인용 기록부터 정산 대상 — 그 전 기록은 이미 따로 정산했다고 보고 건드리지 않는다 */
-export const SETTLE_FROM = '2026-12-01';
+/** 이 날짜(운행 날짜) 이후의 개인용 기록부터 정산 대상. 사용자 결정(2026-12-21): 지난 개인용 기록 전부 — 이미 낸 건은 회계 담당자가 정산 완료로 닫는다 */
+export const SETTLE_FROM = '2020-01-01';
 const MAX_LOG = 50;
 
 export const isAccountant = email => ACCOUNTANT_EMAILS.includes(String(email || '').trim().toLowerCase());

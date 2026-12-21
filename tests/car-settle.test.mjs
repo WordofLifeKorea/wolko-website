@@ -45,9 +45,9 @@ const get = (env, token) => getSettle({ env, request: new Request('https://x/api
 const post = (env, token, body) => postSettle({ env, request: new Request('https://x/api/car/settle', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
 
 test('only personal trips with a cost from SETTLE_FROM on are settlement targets', () => {
-  assert.equal(SETTLE_FROM, '2026-12-01');
+  assert.equal(SETTLE_FROM, '2020-01-01');   // 사용자 결정: 지난 개인용 기록 전부
   assert.ok(isSettleTarget(entry('a')));
-  assert.ok(!isSettleTarget(entry('b', { tripDate: '2026-11-30' })));
+  assert.ok(isSettleTarget(entry('b', { tripDate: '2026-10-08' })));
   assert.ok(!isSettleTarget(entry('c', { useType: 'ministry' })));
   assert.ok(!isSettleTarget(entry('d', { cost: cost(0) })));
   assert.ok(!isSettleTarget(entry('e', { cost: undefined })));
@@ -58,13 +58,13 @@ test('accountant sees every unsettled personal trip with its amount; others see 
   assert.equal((await get(env, '')).status, 401);
   const acct = await (await get(env, tok[ACCT])).json();
   assert.equal(acct.canSettle, true);
-  assert.deepEqual(acct.items.map(i => i.id).sort(), ['p1', 'p2']);
-  assert.deepEqual(acct.summary, { count: 2, totalKrw: 17000, paid: 0 });
+  assert.deepEqual(acct.items.map(i => i.id).sort(), ['p-old', 'p1', 'p2']);
+  assert.deepEqual(acct.summary, { count: 3, totalKrw: 22000, paid: 0 });
   assert.equal(acct.items.find(i => i.id === 'p2').settle.status, 'pending');
 
   const mine = await (await get(env, tok[DRIVER])).json();
   assert.equal(mine.canSettle, false);
-  assert.deepEqual(mine.items.map(i => i.id), ['p1']);
+  assert.deepEqual(mine.items.map(i => i.id), ['p1', 'p-old']);
   assert.ok(await settleAlertFor(env, ACCT));
   assert.equal(await settleAlertFor(env, DRIVER), null);
 });
@@ -74,7 +74,6 @@ test('driver marks paid, only the accountant can settle, and undo keeps an audit
   assert.equal((await post(env, tok[OTHER], { id: 'p1', action: 'paid' })).status, 403);
   assert.equal((await post(env, tok[DRIVER], { id: 'p1', action: 'settle' })).status, 403);
   assert.equal((await post(env, tok[DRIVER], { id: 'm1', action: 'paid' })).status, 409);
-  assert.equal((await post(env, tok[DRIVER], { id: 'p-old', action: 'paid' })).status, 409);
 
   const paid = await post(env, tok[DRIVER], { id: 'p1', action: 'paid' });
   assert.equal(paid.status, 200);
@@ -90,6 +89,7 @@ test('driver marks paid, only the accountant can settle, and undo keeps an audit
 
   // 운전자가 표시하지 않은 건도 회계 담당자가 바로 정산 완료할 수 있다
   assert.equal((await (await post(env, tok[ACCT], { id: 'p2', action: 'settle' })).json()).item.settle.status, 'settled');
+  assert.equal((await (await post(env, tok[ACCT], { id: 'p-old', action: 'settle' })).json()).item.settle.status, 'settled');
   assert.equal(await settleAlertFor(env, ACCT), null);
 
   const undo = await post(env, tok[ACCT], { id: 'p1', action: 'unsettle' });
@@ -107,7 +107,7 @@ test('usage list shows settlement status only to the driver and accountants', as
   const d = await list(DRIVER);
   assert.equal(d.entries.find(e => e.id === 'p1').settle.status, 'pending');
   assert.equal(d.entries.find(e => e.id === 'p2').settle, undefined);
-  assert.equal(d.entries.find(e => e.id === 'p-old').settle, undefined);
+  assert.equal(d.entries.find(e => e.id === 'p-old').settle.status, 'pending');
   assert.equal(d.entries.find(e => e.id === 'm1').settle, undefined);
   const a = await list(ACCT);
   assert.equal(a.user.canSettle, true);

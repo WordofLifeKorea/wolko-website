@@ -46,7 +46,7 @@
       stMarkPaid: '보냈어요', stUnmarkPaid: '보냈어요 취소', stSettle: '정산 완료', stUnsettle: '정산 되돌리기',
       stUnsettleAsk: '이 기록의 정산 완료를 되돌릴까요? 되돌린 기록도 남아요.', stFail: '처리하지 못했어요. 잠시 후 다시 해 주세요.',
       stPaidHelp: '계좌로 보냈다면 눌러 주세요. 회계 담당자가 입금을 확인하고 정산을 마칩니다.',
-      settleTitle: '개인 사용 정산', settleHelp: c => `${c} 이후 개인용 운행 비용입니다. 입금을 확인한 건에 「정산 완료」를 눌러 주세요. 잘못 눌렀으면 정산 완료 목록에서 되돌릴 수 있어요.`,
+      settleTitle: '개인 사용 정산', settleHelp: () => `개인용 운행 비용입니다. 입금을 확인한 건에 「정산 완료」를 눌러 주세요. 잘못 눌렀으면 정산 완료 목록에서 되돌릴 수 있어요.`,
       settleSum: c => `정산할 건 ${c.count}건 · ₩${c.krw}` + (c.paid ? ` (보냈다고 표시 ${c.paid}건)` : ''),
       settleOpen: '정산할 건', settleDone: '정산 완료', settleNone: '정산할 건이 없어요.', settleDoneNone: '정산 완료된 건이 없어요.', settleLoadFail: '정산 목록을 불러오지 못했어요.',
     },
@@ -92,7 +92,7 @@
       stMarkPaid: 'I paid', stUnmarkPaid: 'Undo “I paid”', stSettle: 'Mark settled', stUnsettle: 'Undo settlement',
       stUnsettleAsk: 'Undo the settlement of this trip? The undo is logged too.', stFail: 'Could not update. Please try again shortly.',
       stPaidHelp: 'Tap this once you have sent the money. The accountant checks the deposit and settles it.',
-      settleTitle: 'Personal use settlement', settleHelp: c => `Personal trip costs from ${c} on. Tap “Mark settled” once the deposit is confirmed. You can undo it from the Settled list.`,
+      settleTitle: 'Personal use settlement', settleHelp: () => `Personal trip costs. Tap “Mark settled” once the deposit is confirmed. You can undo it from the Settled list.`,
       settleSum: c => `${c.count} to settle · ₩${c.krw}` + (c.paid ? ` (${c.paid} marked as paid)` : ''),
       settleOpen: 'To settle', settleDone: 'Settled', settleNone: 'Nothing to settle.', settleDoneNone: 'Nothing settled yet.', settleLoadFail: 'Could not load the settlement list.',
     },
@@ -494,7 +494,7 @@
     panel.hidden = !(me && me.canSettle);
     if (panel.hidden) return;
     const d = SETTLE.data;
-    $('settleHelp').textContent = t('settleHelp', d ? shortDay(d.from) : '');
+    $('settleHelp').textContent = t('settleHelp');
     $('settleSum').textContent = d ? t('settleSum', { count: d.summary.count, krw: won(d.summary.totalKrw), paid: d.summary.paid }) : (SETTLE.state === 'fail' ? t('settleLoadFail') : '');
     document.querySelectorAll('[data-settle-tab]').forEach(b => { const on = b.dataset.settleTab === SETTLE.tab; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
     const list = $('settleList');
