@@ -151,8 +151,9 @@
           <p class="muted small">[[낱말]]은 빈칸이에요. 강사용·교사용에는 정답으로, 참가자·학생용에는 빈칸으로 찍혀요.</p>
           <div class="memo-actions"><button id="edPartUndo" class="btn sm ghost">이 세션·과 마지막 고침 되돌리기</button><button id="edPartSave" class="btn sm primary">저장</button></div>
           <div class="ask-card">
-            <div class="ask-head"><h3 class="ed-ask-h">Claude에게 부탁하기</h3><p class="ask-hint">어떻게 고칠지 한 줄로 알려 주세요.</p></div>
-            <div class="ask-input"><textarea id="edAskNote" rows="2" placeholder="예: 학생에게 말하듯 더 쉽게"></textarea><button id="edAsk" class="btn sm primary pill">다듬어 주세요</button></div>
+            <div class="ask-head"><h3 class="ed-ask-h">수정사항 Claude에게 전달하기</h3><p class="ask-hint">어떻게 고칠지 한 줄로 알려 주세요.</p></div>
+            <textarea id="edAskNote" class="ask-note" rows="2" placeholder="예: 학생에게 말하듯 더 쉽게"></textarea>
+            <div class="memo-actions"><button id="edAsk" class="btn sm primary pill">보내기</button></div>
             <p id="edAskErr" class="ask-err" role="alert" hidden></p>
             <div id="edProposal" class="ed-proposal" hidden>
               <small id="edPropLabel">Claude가 고친 글 · 눌러서 더 다듬을 수 있어요</small>
@@ -230,8 +231,9 @@
           <p id="fvAt" class="ed-where"></p>
           <div id="fvField" class="ms-form fv-form"></div>
           <div id="fvAskBox" class="ask-card">
-            <div class="ask-head"><h3 class="ed-ask-h">Claude에게 부탁하기</h3><p class="ask-hint">어떻게 고칠지 한 줄로 알려 주세요.</p></div>
-            <div class="ask-input"><textarea id="fvAskNote" rows="2" placeholder="예: 학생에게 말하듯 더 쉽게"></textarea><button type="button" id="fvAsk" class="btn sm primary pill">다듬어 주세요</button></div>
+            <div class="ask-head"><h3 class="ed-ask-h">수정사항 Claude에게 전달하기</h3><p class="ask-hint">어떻게 고칠지 한 줄로 알려 주세요.</p></div>
+            <textarea id="fvAskNote" class="ask-note" rows="2" placeholder="예: 학생에게 말하듯 더 쉽게"></textarea>
+            <div class="memo-actions"><button type="button" id="fvAsk" class="btn sm primary pill">보내기</button></div>
             <p id="fvAskErr" class="ask-err" role="alert" hidden></p>
             <div id="fvProposal" class="ed-proposal" hidden>
               <small>Claude가 고친 글 · 눌러서 더 다듬을 수 있어요</small>
