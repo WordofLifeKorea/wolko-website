@@ -85,6 +85,11 @@
             <button type="button" data-settle-tab="done" data-t="settleDone">정산 완료</button>
           </span>
         </div>
+        <div class="log-settle-bulk" id="settleBulk" hidden>
+          <label class="log-check"><input type="checkbox" id="settleAll"><span data-t="settleAll">모두 고르기</span></label>
+          <span id="settlePicked" class="log-sel-count" aria-live="polite"></span>
+          <button type="button" id="settleBulkBtn" class="log-settle-btn is-go" disabled data-t="settleBulk">고른 건 정산 완료</button>
+        </div>
         <div id="settleList" class="log-settle-list"></div>
       </section>
       <section class="log-panel" data-wl-card="record">

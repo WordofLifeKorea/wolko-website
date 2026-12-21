@@ -322,3 +322,18 @@ button:disabled { opacity:.48; cursor:not-allowed; }
   .log-settle-side { grid-column:1 / -1; justify-content:space-between; }
   .log-settle-side .log-settle-btn { flex:1; }
 }
+
+/* 여러 건 정산 완료: 달별 묶음 · 체크박스 */
+.log-settle-bulk { display:flex; align-items:center; gap:10px 14px; flex-wrap:wrap; margin:0 0 10px; }
+.log-settle-bulk #settleBulkBtn { margin-left:auto; }
+.log-settle-month { display:flex; align-items:center; gap:10px; padding:10px 16px; background:#f4f8fa; border-top:1px solid #edf2f5; color:var(--ink); font-size:13px; font-weight:800; cursor:pointer; }
+.log-settle-month:first-child { border-top:0; }
+.log-settle-check { width:18px; height:18px; margin:0; flex:none; accent-color:var(--blue); }
+.log-settle-row.has-check { grid-template-columns:auto minmax(0,1fr) auto auto; }
+.log-settle-row.is-selected { background:#f4fafc; }
+@container settle (max-width:520px) {
+  .log-settle-row.has-check { grid-template-columns:auto minmax(0,1fr) auto; }
+  .log-settle-row.has-check .log-settle-side { grid-column:2 / -1; }
+  .log-settle-month { padding:10px 12px; }
+}
+@media (max-width:640px) { .log-settle-bulk #settleBulkBtn { margin-left:0; width:100%; } }

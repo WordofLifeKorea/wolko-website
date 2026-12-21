@@ -3,6 +3,7 @@
  *  GET  /api/car/settle            → 회계 담당자: 정산 대상 전체 / 그 밖의 사람: 자기 기록만
  *       { canSettle, from, summary, items: [{ id, tripDate, vehicleName, userName, km, splitCount, splitNote, settle }] }
  *  POST /api/car/settle { id, action }  action: paid · unpaid(기록한 본인) / settle · unsettle(회계 담당자)
+ *  POST /api/car/settle { ids: [...], action: 'settle' }  여러 건 한꺼번에 정산 완료(회계 담당자, 200건까지)
  */
 import { fileKV } from '../../lib/nasFileKV.js';
 import { ENTRY_PREFIX, fail, listEntries, usageSession } from '../../lib/carUsage.js';
@@ -10,6 +11,7 @@ import { tripDateOf, withGapCharges } from '../../lib/carCost.js';
 import { SETTLE_FROM, SETTLE_PREFIX, applySettleAction, isAccountant, isSettleTarget, readSettleRecords, settleSummary, settleTargets, settleView } from '../../lib/carSettle.js';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
+export const MAX_BULK = 200;
 
 const item = (e, rec) => ({
   id: e.id, tripDate: tripDateOf(e), vehicleId: e.vehicleId, vehicleName: e.vehicleName, userName: e.userName,
@@ -33,6 +35,28 @@ export async function onRequestPost({ env, request }) {
   if (!session) return fail('포탈 로그인이 필요합니다.', 401);
   let body;
   try { body = await request.json(); } catch { return fail('잘못된 요청입니다.'); }
+  // 여러 건 한꺼번에 정산 완료(회계 담당자만) — 이미 낸 지난 기록을 한 번에 닫을 때. 이미 정산 완료된 건은 건너뛴다
+  if (Array.isArray(body?.ids)) {
+    if (!isAccountant(session.email)) return fail('회계 담당자만 정산 완료를 처리할 수 있습니다.', 403);
+    if (body.action !== 'settle') return fail('여러 건은 정산 완료만 할 수 있습니다.');
+    const ids = [...new Set(body.ids.map(String))].filter(Boolean);
+    if (!ids.length) return fail('정산할 기록을 골라 주세요.');
+    if (ids.length > MAX_BULK) return fail(`한 번에 ${MAX_BULK}건까지 처리할 수 있습니다.`);
+    const targets = new Map((await settleTargets(env)).map(e => [e.id, e]));
+    const items = [], skipped = [];
+    for (const id of ids) {
+      const entry = targets.get(id);
+      if (!entry) { skipped.push(id); continue; }
+      const key = `${SETTLE_PREFIX}${id}`;
+      const rec = await env.CAMP_KV.get(key, 'json');
+      const out = applySettleAction(entry, rec, 'settle', session);
+      if (out.error) { skipped.push(id); continue; }
+      out.rec.log[out.rec.log.length - 1].bulk = true;
+      await env.CAMP_KV.put(key, JSON.stringify(out.rec));
+      items.push(item(entry, out.rec));
+    }
+    return Response.json({ items, skipped }, { headers: NO_STORE });
+  }
   const id = String(body?.id || '');
   const action = String(body?.action || '');
   let entry = id ? await fileKV(env).get(`${ENTRY_PREFIX}${id}`, 'json') : null;

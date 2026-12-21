@@ -124,3 +124,16 @@ test('amount edited after settlement is flagged, not silently changed', () => {
   assert.equal(v.amountChanged, true);
   assert.equal(settleView(entry('x'), rec).amountChanged, undefined);
 });
+
+test('accountant can settle many trips at once; others cannot', async () => {
+  const { env, tok } = await setup();
+  assert.equal((await post(env, tok[DRIVER], { ids: ['p1'], action: 'settle' })).status, 403);
+  assert.equal((await post(env, tok[ACCT], { ids: ['p1'], action: 'unsettle' })).status, 400);
+  await post(env, tok[ACCT], { id: 'p2', action: 'settle' });
+  const res = await post(env, tok[ACCT], { ids: ['p1', 'p-old', 'p2', 'm1', 'nope'], action: 'settle' });
+  const body = await res.json();
+  assert.deepEqual(body.items.map(i => i.id), ['p1', 'p-old']);
+  assert.deepEqual(body.skipped, ['p2', 'm1', 'nope']);
+  assert.equal(JSON.parse(env.values.get('car:settle:p1')).log[0].bulk, true);
+  assert.equal(await settleAlertFor(env, ACCT), null);
+});

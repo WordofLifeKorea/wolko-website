@@ -48,6 +48,7 @@
       stPaidHelp: '계좌로 보냈다면 눌러 주세요. 회계 담당자가 입금을 확인하고 정산을 마칩니다.',
       settleTitle: '개인 사용 정산', settleHelp: () => `개인용 운행 비용입니다. 입금을 확인한 건에 「정산 완료」를 눌러 주세요. 잘못 눌렀으면 정산 완료 목록에서 되돌릴 수 있어요.`,
       settleSum: c => `정산할 건 ${c.count}건 · ₩${c.krw}` + (c.paid ? ` (보냈다고 표시 ${c.paid}건)` : ''),
+      settleMonth: c => `${c.month} · ${c.n}건 · ₩${c.krw}`, settlePickMonth: m => `${m} 모두 고르기`, settleAll: '모두 고르기', settlePicked: c => c.n ? `${c.n}건 고름 · ₩${c.krw}` : '고른 건 없음', settleBulk: '고른 건 정산 완료', settleBulkAsk: n => `고른 ${n}건을 정산 완료로 처리할까요? 잘못 처리한 건은 정산 완료 목록에서 하나씩 되돌릴 수 있어요.`,
       settleOpen: '정산할 건', settleDone: '정산 완료', settleNone: '정산할 건이 없어요.', settleDoneNone: '정산 완료된 건이 없어요.', settleLoadFail: '정산 목록을 불러오지 못했어요.',
     },
     en: {
@@ -94,6 +95,7 @@
       stPaidHelp: 'Tap this once you have sent the money. The accountant checks the deposit and settles it.',
       settleTitle: 'Personal use settlement', settleHelp: () => `Personal trip costs. Tap “Mark settled” once the deposit is confirmed. You can undo it from the Settled list.`,
       settleSum: c => `${c.count} to settle · ₩${c.krw}` + (c.paid ? ` (${c.paid} marked as paid)` : ''),
+      settleMonth: c => `${c.month} · ${c.n} · ₩${c.krw}`, settlePickMonth: m => `Select all in ${m}`, settleAll: 'Select all', settlePicked: c => c.n ? `${c.n} selected · ₩${c.krw}` : 'None selected', settleBulk: 'Mark selected settled', settleBulkAsk: n => `Mark ${n} selected trips as settled? You can undo any of them one by one from the Settled list.`,
       settleOpen: 'To settle', settleDone: 'Settled', settleNone: 'Nothing to settle.', settleDoneNone: 'Nothing settled yet.', settleLoadFail: 'Could not load the settlement list.',
     },
   };
@@ -474,7 +476,7 @@
     return box;
   }
   /* 회계 담당자 화면: 정산할 건 · 정산 완료 목록 */
-  const SETTLE = { data: null, tab: 'open', state: 'idle' };
+  const SETTLE = { data: null, tab: 'open', state: 'idle', selected: new Set(), busy: false, rows: [] };
   async function loadSettle() {
     if (!me || !me.canSettle) return;
     SETTLE.state = 'loading';
@@ -499,15 +501,41 @@
     document.querySelectorAll('[data-settle-tab]').forEach(b => { const on = b.dataset.settleTab === SETTLE.tab; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
     const list = $('settleList');
     list.replaceChildren();
+    const bulk = $('settleBulk');
+    bulk.hidden = true;
     if (!d) return;
-    const rank = { paid: 0, pending: 1 };
-    const rows = d.items.filter(it => (SETTLE.tab === 'done') === (it.settle.status === 'settled'))
-      .sort((a, b) => SETTLE.tab === 'done' ? String(b.settle.settledAt).localeCompare(String(a.settle.settledAt)) : (rank[a.settle.status] - rank[b.settle.status]) || a.tripDate.localeCompare(b.tripDate));
-    if (!rows.length) { const p = document.createElement('p'); p.className = 'log-empty'; p.textContent = t(SETTLE.tab === 'done' ? 'settleDoneNone' : 'settleNone'); list.append(p); return; }
+    const open = SETTLE.tab === 'open';
+    const rows = d.items.filter(it => open === (it.settle.status !== 'settled'))
+      .sort((a, b) => open ? a.tripDate.localeCompare(b.tripDate) : String(b.settle.settledAt).localeCompare(String(a.settle.settledAt)));
+    // 고른 건 중 목록에 없어진 것(정산 완료 등)은 뺀다
+    const openIds = new Set(rows.map(it => it.id));
+    [...SETTLE.selected].forEach(id => { if (!open || !openIds.has(id)) SETTLE.selected.delete(id); });
+    if (!rows.length) { const p = document.createElement('p'); p.className = 'log-empty'; p.textContent = t(open ? 'settleNone' : 'settleDoneNone'); list.append(p); return; }
     const fmtKm = v => v == null ? '' : `${Number(v).toLocaleString(lang === 'en' ? 'en-US' : 'ko-KR', { maximumFractionDigits: 1 })} km`;
+    const check = (checked, label, onChange, mixed = false) => {
+      const c = document.createElement('input');
+      c.type = 'checkbox'; c.className = 'log-settle-check'; c.checked = checked; c.indeterminate = mixed; c.setAttribute('aria-label', label);
+      c.addEventListener('change', () => onChange(c.checked));
+      return c;
+    };
+    const monthLabel = m => new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ko-KR', { year: 'numeric', month: 'long' }).format(new Date(m + '-15T12:00:00+09:00'));
+    let month = '';
     rows.forEach(it => {
+      // 정산할 건: 달마다 묶어 '이 달 모두 고르기' — 이미 낸 지난달 기록을 한 번에 닫을 수 있게
+      if (open && it.tripDate.slice(0, 7) !== month) {
+        month = it.tripDate.slice(0, 7);
+        const inMonth = rows.filter(x => x.tripDate.slice(0, 7) === month);
+        const picked = inMonth.filter(x => SETTLE.selected.has(x.id)).length;
+        const head = document.createElement('label');
+        head.className = 'log-settle-month';
+        const text = document.createElement('span');
+        text.textContent = t('settleMonth', { month: monthLabel(month), n: inMonth.length, krw: won(inMonth.reduce((sum, x) => sum + x.settle.amountKrw, 0)) });
+        head.append(check(picked === inMonth.length, t('settlePickMonth', monthLabel(month)), on => { inMonth.forEach(x => (on ? SETTLE.selected.add(x.id) : SETTLE.selected.delete(x.id))); renderSettle(); }, picked > 0 && picked < inMonth.length), text);
+        list.append(head);
+      }
       const row = document.createElement('div');
-      row.className = 'log-settle-row';
+      row.className = 'log-settle-row' + (open ? ' has-check' : '') + (SETTLE.selected.has(it.id) ? ' is-selected' : '');
+      if (open) row.append(check(SETTLE.selected.has(it.id), `${shownName(it.userName)} ${it.tripDate}`, on => { if (on) SETTLE.selected.add(it.id); else SETTLE.selected.delete(it.id); renderSettle(); }));
       const main = document.createElement('span'); main.className = 'log-settle-main';
       const who = document.createElement('b'); who.textContent = shownName(it.userName);
       const meta = document.createElement('span'); meta.className = 'log-settle-meta';
@@ -521,7 +549,35 @@
       row.append(main, amt, side);
       list.append(row);
     });
+    if (open) {
+      bulk.hidden = false;
+      const n = SETTLE.selected.size;
+      const all = $('settleAll');
+      all.checked = n > 0 && n === rows.length; all.indeterminate = n > 0 && n < rows.length;
+      const krw = rows.filter(x => SETTLE.selected.has(x.id)).reduce((sum, x) => sum + x.settle.amountKrw, 0);
+      $('settlePicked').textContent = t('settlePicked', { n, krw: won(krw) });
+      $('settleBulkBtn').disabled = !n || SETTLE.busy;
+      SETTLE.rows = rows;
+    }
   }
+  $('settleAll').addEventListener('change', e => { (SETTLE.rows || []).forEach(x => (e.target.checked ? SETTLE.selected.add(x.id) : SETTLE.selected.delete(x.id))); renderSettle(); });
+  $('settleBulkBtn').addEventListener('click', async () => {
+    const ids = [...SETTLE.selected];
+    if (!ids.length || SETTLE.busy) return;
+    if (!confirm(t('settleBulkAsk', ids.length))) return;
+    SETTLE.busy = true; $('settleBulkBtn').disabled = true;
+    try {
+      for (let i = 0; i < ids.length; i += 200) {   // 서버는 한 번에 200건까지
+        const response = await fetch('/api/car/settle', { method: 'POST', headers: { ...headers(), 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids.slice(i, i + 200), action: 'settle' }) });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || t('stFail'));
+        data.items.forEach(item => { const e = entries.find(x => x.id === item.id); if (e) e.settle = item.settle; SETTLE.selected.delete(item.id); });
+      }
+    } catch (error) { alert(error.message); }
+    SETTLE.busy = false;
+    renderEntries();
+    await loadSettle();
+  });
   document.querySelectorAll('[data-settle-tab]').forEach(b => b.addEventListener('click', () => { SETTLE.tab = b.dataset.settleTab; renderSettle(); }));
 
   function renderEntries() {
