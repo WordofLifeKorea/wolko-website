@@ -87,13 +87,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .fv-nas .warn { color: var(--danger, #b42318); }
 .fv-nas + .fv-foot { margin-top: 0; }
 .fv-foot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 14px; }
-#fvBox { display: flex; flex-direction: column; gap: 8px; }
+#fvBox { display: flex; flex-direction: column; gap: 12px; }
+#fvBox .ms-field { margin: 0; }
+#fvAt { cursor: default; }
 #fvBox[hidden], #fvAskBox[hidden] { display: none; }
 #fvAskBox { display: flex; flex-direction: column; gap: 8px; }
 #fvAll summary { cursor: pointer; font-size: 13px; color: var(--paper-muted); padding: 6px 0; }
 .fv-form { padding: 0; overflow: visible; }
 .fv-form .ms-field textarea, .fv-form .ms-field input { background: var(--paper-card); border-color: var(--paper-btn); }
-.fv-form .fv-target { outline: 2px solid var(--acc); outline-offset: -1px; background: #fff; }
+.fv-form .ms-field textarea, .fv-form .ms-field input[type="text"] { border-radius: 12px; padding: 10px 12px; background: #fff; }
+.fv-form .ms-field textarea { resize: none; }
+.fv-form .ms-field textarea:focus, .fv-form .ms-field input[type="text"]:focus { outline: none; border-color: var(--acc); box-shadow: 0 0 0 3px rgba(0, 79, 104, .14); }
+.fv-form .fv-target { outline: none; border-color: var(--acc); background: #fff; }
 /* 가운데 책자에서 지금 보이는 글의 칸 (형광펜처럼 옅게) */
 .fv-form .ms-field.fv-vis { background: #fbeec2; box-shadow: 0 0 0 6px #fbeec2; border-radius: 2px; transition: background .25s, box-shadow .25s; }
 .fv-form .ms-field.fv-vis > .ms-label { color: var(--paper-ink); font-weight: 700; }
@@ -109,10 +114,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ms-field .ms-err { display: block; color: var(--accent); font-size: 12px; margin-top: 4px; }
 .ms-field .ms-err .ms-cf { display: flex; gap: 6px; margin-top: 6px; }
 #fvPeople { margin-top: 2px; font-size: 12px; }
-.ms-field .ms-same { display: flex; gap: 6px; align-items: center; font-size: 12px; margin-top: 6px; color: var(--ink); }
-.ms-field .ms-note { display: block; color: var(--muted, #6b6459); font-size: 12px; margin-top: 4px; line-height: 1.5; }
-.ms-field.saving > .ms-label::after { content: " · 저장 중"; }
-.ms-field.saved > .ms-label::after { content: " · 저장됨"; color: var(--ok); }
+/* 같은 글이 다른 곳에도 있을 때: 옅은 띠 카드 (위: 알림, 아래: 「함께 바꾸기」 + 켜고 끄는 스위치) */
+.ms-field .ms-same { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #eef4f6; border: 1px solid #d3e3e9; color: var(--ink); cursor: pointer; }
+.ms-field .ms-same-t { font-size: 12.5px; font-weight: 700; color: var(--acc); line-height: 1.4; }
+.ms-field .ms-same-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; line-height: 1; }
+.ms-field .ms-same input.sw { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 38px; height: 22px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: #c9d3d8; cursor: pointer; transition: background .15s; }
+.ms-field .ms-same input.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s; }
+.ms-field .ms-same input.sw:checked { background: var(--acc); }
+.ms-field .ms-same input.sw:checked::after { transform: translateX(16px); }
+.ms-field .ms-same input.sw:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.ms-field .ms-note { display: block; color: var(--muted, #6b6459); font-size: 12px; margin-top: 6px; line-height: 1.5; }
+/* 저장 상태: 칸 이름 옆 작은 알약 */
+.ms-field.saving > .ms-label::after, .ms-field.saved > .ms-label::after { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; font-size: 11px; line-height: 18px; font-weight: 400; vertical-align: 1px; }
+.ms-field.saving > .ms-label::after { content: "저장 중"; background: var(--paper-hi, #efe3cf); color: var(--muted); }
+.ms-field.saved > .ms-label::after { content: "저장됨 ✓"; background: #e6f0e9; color: var(--ok); }
 .shelf { list-style: none; margin: 0; padding: 24px 40px 40px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 28px 24px; align-content: start; flex: 1; }
 .book { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cover { aspect-ratio: 148 / 210; width: 100%; border: 0; border-radius: 0; padding: 18px 16px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; color: #fff; cursor: pointer; position: relative; margin-bottom: 6px; transition: transform .15s, box-shadow .15s; }

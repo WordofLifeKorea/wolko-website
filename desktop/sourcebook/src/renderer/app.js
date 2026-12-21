@@ -817,11 +817,13 @@ function renderFvUnit() {
   $('#fvAll').hidden = true;
   $('#fvHint').textContent = '가운데 책에서 고칠 글을 누르면 여기에 열려요.';
   if (!u) return; // 고를 수 없는 곳을 눌렀을 뿐이면 고르던 충돌은 그대로 둔다 (다른 글을 고르거나 책을 닫을 때 정리)
-  $('#fvAt').textContent = `${l ? `${l.no}과 「${l.title}」 쪽 · ` : ''}${u.f === 'html' ? `글 ${u.line}` : `원고 ${u.f} ${u.line}째 줄`}`;
-  $('#fvField').innerHTML = `<div class="ms-field" data-unit="${esc(`${u.f}:${u.s}`)}"><span class="ms-label">글</span>`
+  // 사람에게 뜻 없는 글 번호(data-id)·원고 파일 이름은 보이지 않게 (마우스를 올리면 보인다)
+  $('#fvAt').textContent = l ? `${l.no}과 「${l.title}」` : '고른 글';
+  $('#fvAt').title = u.f === 'html' ? `글 번호 ${u.line}` : `원고 ${u.f} ${u.line}째 줄`;
+  $('#fvField').innerHTML = `<div class="ms-field" data-unit="${esc(`${u.f}:${u.s}`)}"><span class="ms-label">고칠 글</span>`
     + `<textarea rows="3" data-unit="${esc(`${u.f}:${u.s}`)}">${esc(u.t)}</textarea>`
-    + (u.uses > 1 ? `<label class="ms-same"><input type="checkbox" id="fvSame"${fv.sameFor === `${u.f}:${u.s}` ? ' checked' : ''}> 원고에 같은 글이 ${u.uses - 1}곳 더 있어요. 함께 바꾸기</label>` : '')
-    + `<span class="ms-note">${u.f === 'html' ? '여섯 판에 같은 글(같은 id)이 있으면 모두 함께 바뀌어요.' : '원고 틀이 이 글을 여러 쪽에 쓰면 그 쪽들도 함께 바뀌어요.'}${u.edited && u.orig ? ` 처음 글: 「${esc(u.orig)}」` : ''}</span>`
+    + (u.uses > 1 ? `<label class="ms-same"><span class="ms-same-t">같은 글이 다른 ${u.uses - 1}곳에도 있어요</span><span class="ms-same-row"><span>함께 바꾸기</span><input type="checkbox" class="sw" role="switch" id="fvSame"${fv.sameFor === `${u.f}:${u.s}` ? ' checked' : ''}></span></label>` : '')
+    + `<span class="ms-note">${u.f === 'html' ? '다른 판의 같은 자리 글도 함께 바뀌어요.' : '이 글을 쓰는 다른 쪽도 함께 바뀌어요.'}${u.edited && u.orig ? ` 처음 글: 「${esc(u.orig)}」` : ''}</span>`
     + '<span class="ms-err" hidden></span></div>';
   const target = $('#fvField').querySelector('textarea');
   target.classList.add('fv-target');
@@ -876,7 +878,7 @@ function renderFvAsk() {
   $('#fvProposal').hidden = !pr;
   if (pr) { $('#fvPropText').textContent = pr.text; $('#fvPropWhy').textContent = pr.why || ''; }
   $('#fvAsk').disabled = fv.asking;
-  $('#fvAsk').textContent = fv.asking ? '고치는 중…' : '고쳐 받기';
+  $('#fvAsk').textContent = fv.asking ? '다듬는 중…' : '다듬어 주세요';
 }
 /** 칸의 지금 값 (화면에서 모은다) */
 function fvValue(box, f) {
@@ -3300,7 +3302,7 @@ function renderEdPart() {
     $('#edPropWhy').textContent = pr.why || '';
   }
   $('#edAsk').disabled = edv.asking;
-  $('#edAsk').textContent = edv.asking ? '고치는 중…' : '고쳐 받기';
+  $('#edAsk').textContent = edv.asking ? '다듬는 중…' : '다듬어 주세요';
 }
 /**
  * 고른 글을 저장한다. text 를 주면 그 글로(Claude 안 반영), base 는 그 안을 만들 때 본 글 (없으면 저장할 때의 s.base).
