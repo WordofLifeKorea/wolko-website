@@ -40,6 +40,15 @@
       costLine: c => `${c.ministry ? '사역' : '개인'} 사용 비용 ₩${c.krw}${c.usd ? ` · ${c.usd}` : ''}${c.day ? ` (${c.day} 기준)` : ''}`, costLineSplit: c => `${c.n}명 나눠 1인당 ₩${c.krw}${c.usd ? ` · ${c.usd}` : ''}`, splitWith: '함께',
       tollLabel: '하이패스 사용 금액 (원, 선택)', tollPh: '예: 3400', tollHelp: '하이패스로 낸 통행료를 적으면 운행 비용에 더해져요. 모르면 비워 두고 나중에 기록에서 적어도 돼요.', tollNeeded: '하이패스 금액은 0 이상의 숫자(원)로 적어 주세요.',
       tollCalc: c => `하이패스 ₩${c}`, tollRow: '하이패스', tollEdit: '수정', tollAdd: '하이패스 금액 적기', tollSave: '저장', tollInputPh: '하이패스 금액 (원)', payTitle: '비용 내는 방법', payBank: '농협(NH)', payHolder: '예금주', payCopy: '계좌번호 복사', payCopied: '계좌번호를 복사했어요.', payLine: '비용 내는 계좌: 농협(NH) 301-0278-8185-71 (예금주 (사)한국생명의말씀협회)', editRecord: '기록 수정', editRecordTitle: '이 기록 고치기', editRecordNote: '고치면 누가 언제 무엇을 고쳤는지 아래 수정 기록에 남아요.', editRecordSave: '저장', editRecordCancel: '취소', editRecordSaved: '기록을 고쳤어요.', editLogTitle: '수정 기록', editNone: '없음', fVehicle: '차량', fUse: '사용 목적', fPurpose: '운행 목적', fCharge: '처리 계좌', fSplitNote: '나눠 낼 사람', fSplitCount: '나눌 인원(본인 포함)', fTripKm: '총 운행 거리 (km)', fToll: '하이패스 (원)', fMileage: '사용 후 마일리지', fTripDate: '운행 날짜', fCost: '운행 비용', editNoChange: '바뀐 내용이 없어요.', peopleN: n => `${n}명`,
+      stPending: '정산 대기', stPaid: '지불 확인 중', stSettled: '정산 완료',
+      stRow: '정산', stPaidBy: c => `${c.name} 님이 보냈다고 표시 · ${c.day}`, stSettledBy: c => `${c.name} 님이 정산 완료 · ${c.day}`,
+      stChanged: c => `정산 뒤 금액이 바뀌었어요 (정산한 금액 ₩${c})`,
+      stMarkPaid: '보냈어요', stUnmarkPaid: '보냈어요 취소', stSettle: '정산 완료', stUnsettle: '정산 되돌리기',
+      stUnsettleAsk: '이 기록의 정산 완료를 되돌릴까요? 되돌린 기록도 남아요.', stFail: '처리하지 못했어요. 잠시 후 다시 해 주세요.',
+      stPaidHelp: '계좌로 보냈다면 눌러 주세요. 회계 담당자가 입금을 확인하고 정산을 마칩니다.',
+      settleTitle: '개인 사용 정산', settleHelp: c => `${c} 이후 개인용 운행 비용입니다. 입금을 확인한 건에 「정산 완료」를 눌러 주세요. 잘못 눌렀으면 정산 완료 목록에서 되돌릴 수 있어요.`,
+      settleSum: c => `정산할 건 ${c.count}건 · ₩${c.krw}` + (c.paid ? ` (보냈다고 표시 ${c.paid}건)` : ''),
+      settleOpen: '정산할 건', settleDone: '정산 완료', settleNone: '정산할 건이 없어요.', settleDoneNone: '정산 완료된 건이 없어요.', settleLoadFail: '정산 목록을 불러오지 못했어요.',
     },
     en: {
       pageTitle: 'Vehicle Schedule', docTitle: 'Vehicle Usage Log — WOLKO', menuLabel: 'Vehicle menu',
@@ -77,6 +86,15 @@
       costLine: c => `${c.ministry ? 'Ministry' : 'Personal'} use cost ₩${c.krw}${c.usd ? ` · ${c.usd}` : ''}${c.day ? ` (as of ${c.day})` : ''}`, costLineSplit: c => `Split ${c.n} ways: ₩${c.krw}${c.usd ? ` · ${c.usd}` : ''} each`, splitWith: 'With',
       tollLabel: 'Hi-pass toll amount (KRW, optional)', tollPh: 'e.g. 3400', tollHelp: 'Tolls paid with the Hi-pass card are added to the trip cost. Leave it blank if unsure and add it later from the log.', tollNeeded: 'Enter the Hi-pass amount as a number (KRW) of 0 or more.',
       tollCalc: c => `Hi-pass toll ₩${c}`, tollRow: 'Hi-pass', tollEdit: 'Edit', tollAdd: 'Add Hi-pass amount', tollSave: 'Save', tollInputPh: 'Hi-pass amount (KRW)', payTitle: 'How to pay', payBank: 'NongHyup (NH)', payHolder: 'Account holder', payCopy: 'Copy account number', payCopied: 'Account number copied.', payLine: 'Pay to: NongHyup (NH) 301-0278-8185-71 (account holder: (사)한국생명의말씀협회)', editRecord: 'Edit record', editRecordTitle: 'Edit this record', editRecordNote: 'Your changes are logged below with your name and the time.', editRecordSave: 'Save', editRecordCancel: 'Cancel', editRecordSaved: 'Record updated.', editLogTitle: 'Edit history', editNone: 'none', fVehicle: 'Vehicle', fUse: 'Use', fPurpose: 'Trip purpose', fCharge: 'Charged to', fSplitNote: 'Sharing the cost with', fSplitCount: 'People sharing (incl. you)', fTripKm: 'Total distance (km)', fToll: 'Hi-pass (KRW)', fMileage: 'Mileage after use', fTripDate: 'Date of the trip', fCost: 'Trip cost', editNoChange: 'Nothing has changed.', peopleN: n => `${n} people`,
+      stPending: 'Unsettled', stPaid: 'Payment sent', stSettled: 'Settled',
+      stRow: 'Settlement', stPaidBy: c => `${c.name} marked it as paid · ${c.day}`, stSettledBy: c => `Settled by ${c.name} · ${c.day}`,
+      stChanged: c => `The amount changed after settlement (settled at ₩${c})`,
+      stMarkPaid: 'I paid', stUnmarkPaid: 'Undo “I paid”', stSettle: 'Mark settled', stUnsettle: 'Undo settlement',
+      stUnsettleAsk: 'Undo the settlement of this trip? The undo is logged too.', stFail: 'Could not update. Please try again shortly.',
+      stPaidHelp: 'Tap this once you have sent the money. The accountant checks the deposit and settles it.',
+      settleTitle: 'Personal use settlement', settleHelp: c => `Personal trip costs from ${c} on. Tap “Mark settled” once the deposit is confirmed. You can undo it from the Settled list.`,
+      settleSum: c => `${c.count} to settle · ₩${c.krw}` + (c.paid ? ` (${c.paid} marked as paid)` : ''),
+      settleOpen: 'To settle', settleDone: 'Settled', settleNone: 'Nothing to settle.', settleDoneNone: 'Nothing settled yet.', settleLoadFail: 'Could not load the settlement list.',
     },
   };
   let lang = (() => { try { return localStorage.getItem('wolkoCarLang') === 'en' ? 'en' : 'ko'; } catch { return 'ko'; } })();
@@ -92,7 +110,7 @@
     $('langEnBtn').classList.toggle('is-active', lang === 'en');
     const select = $('vehicleSelect');
     if (select.options.length) select.options[0].text = t('pickVehicle');
-    if (!$('logApp').hidden) { renderChargeOptions(); renderEntries(); renderCost(); }
+    if (!$('logApp').hidden) { renderChargeOptions(); renderEntries(); renderCost(); renderSettle(); }
   }
   function setLang(next) {
     if (next === lang) return;
@@ -374,6 +392,8 @@
     renderChargeOptions();
     entries = data.entries || [];
     renderEntries();
+    renderSettle();
+    loadSettle();
     updateReady();
     await restoreDraft();
   }
@@ -393,6 +413,116 @@
     $('selectAll').checked = entries.length > 0 && n === entries.length;
     $('selectAll').indeterminate = n > 0 && n < entries.length;
   }
+
+  /* ── 개인 사용 정산 (서버 /api/car/settle · functions/lib/carSettle.js) ──
+     정산 대기 → (본인 '보냈어요') 지불 확인 중 → (회계 담당자 '정산 완료') 정산 완료. 회계 담당자는 정산 완료를 되돌릴 수 있다. */
+  const ST_KEY = { pending: 'stPending', paid: 'stPaid', settled: 'stSettled' };
+  function settleBadge(status) {
+    const b = document.createElement('span');
+    b.className = 'log-line-settle is-' + (ST_KEY[status] ? status : 'pending');
+    b.textContent = t(ST_KEY[status] || 'stPending');
+    return b;
+  }
+  const dayOf = iso => iso ? shortDay(kstDay(Date.parse(iso))) : '';
+  async function settleAction(id, action) {
+    const response = await fetch('/api/car/settle', { method: 'POST', headers: { ...headers(), 'Content-Type': 'application/json' }, body: JSON.stringify({ id, action }) });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || t('stFail'));
+    const entry = entries.find(e => e.id === id);
+    if (entry) entry.settle = data.item.settle;
+    renderEntries();
+    if (me && me.canSettle) loadSettle();
+    return data.item;
+  }
+  function settleButtons(id, s, own) {
+    const out = [];
+    const add = (label, action, ask, cls) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'log-settle-btn' + (cls ? ' ' + cls : ''); b.textContent = t(label);
+      b.addEventListener('click', async () => {
+        if (ask && !confirm(t(ask))) return;
+        b.disabled = true;
+        try { await settleAction(id, action); } catch (error) { alert(error.message); b.disabled = false; }
+      });
+      out.push(b);
+    };
+    if (own && s.status === 'pending') add('stMarkPaid', 'paid', '', 'is-quiet');
+    if (own && s.status === 'paid') add('stUnmarkPaid', 'unpaid', '', 'is-quiet');
+    if (me && me.canSettle && s.status !== 'settled') add('stSettle', 'settle', '', 'is-go');
+    if (me && me.canSettle && s.status === 'settled') add('stUnsettle', 'unsettle', 'stUnsettleAsk', 'is-quiet');
+    return out;
+  }
+  function settleBlock(entry) {
+    const s = entry.settle;
+    const box = document.createElement('div');
+    box.className = 'log-settle';
+    const head = document.createElement('span');
+    head.className = 'log-settle-head';
+    const label = document.createElement('b'); label.textContent = t('stRow');
+    const amt = document.createElement('span'); amt.textContent = '₩' + won(s.amountKrw);
+    head.append(label, settleBadge(s.status), amt);
+    box.append(head);
+    const notes = [];
+    if (s.paidAt) notes.push(t('stPaidBy', { name: shownName(s.paidName), day: dayOf(s.paidAt) }));
+    if (s.status === 'settled') notes.push(t('stSettledBy', { name: shownName(s.settledName), day: dayOf(s.settledAt) }));
+    if (s.amountChanged) notes.push(t('stChanged', won(s.settledKrw)));
+    const own = me && entry.userEmail === me.email;
+    if (own && s.status === 'pending') notes.push(t('stPaidHelp'));
+    notes.forEach(n => { const p = document.createElement('span'); p.className = 'log-settle-note'; p.textContent = n; box.append(p); });
+    const btns = settleButtons(entry.id, s, own);
+    if (btns.length) { const row = document.createElement('span'); row.className = 'log-settle-actions'; row.append(...btns); box.append(row); }
+    return box;
+  }
+  /* 회계 담당자 화면: 정산할 건 · 정산 완료 목록 */
+  const SETTLE = { data: null, tab: 'open', state: 'idle' };
+  async function loadSettle() {
+    if (!me || !me.canSettle) return;
+    SETTLE.state = 'loading';
+    try {
+      const response = await fetch('/api/car/settle', { headers: headers() });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || t('settleLoadFail'));
+      SETTLE.data = data; SETTLE.state = 'ok';
+    } catch { SETTLE.state = 'fail'; }
+    renderSettle();
+    // 포탈 알림에서 /portal/car-log/#settle 로 들어오면 정산 칸으로 한 번 내려간다
+    if (location.hash === '#settle' && !SETTLE.scrolled) { SETTLE.scrolled = true; $('settle').scrollIntoView({ block: 'start' }); }
+  }
+  function renderSettle() {
+    const panel = $("settle");
+    if (!panel) return;
+    panel.hidden = !(me && me.canSettle);
+    if (panel.hidden) return;
+    const d = SETTLE.data;
+    $('settleHelp').textContent = t('settleHelp', d ? shortDay(d.from) : '');
+    $('settleSum').textContent = d ? t('settleSum', { count: d.summary.count, krw: won(d.summary.totalKrw), paid: d.summary.paid }) : (SETTLE.state === 'fail' ? t('settleLoadFail') : '');
+    document.querySelectorAll('[data-settle-tab]').forEach(b => { const on = b.dataset.settleTab === SETTLE.tab; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
+    const list = $('settleList');
+    list.replaceChildren();
+    if (!d) return;
+    const rank = { paid: 0, pending: 1 };
+    const rows = d.items.filter(it => (SETTLE.tab === 'done') === (it.settle.status === 'settled'))
+      .sort((a, b) => SETTLE.tab === 'done' ? String(b.settle.settledAt).localeCompare(String(a.settle.settledAt)) : (rank[a.settle.status] - rank[b.settle.status]) || a.tripDate.localeCompare(b.tripDate));
+    if (!rows.length) { const p = document.createElement('p'); p.className = 'log-empty'; p.textContent = t(SETTLE.tab === 'done' ? 'settleDoneNone' : 'settleNone'); list.append(p); return; }
+    const fmtKm = v => v == null ? '' : `${Number(v).toLocaleString(lang === 'en' ? 'en-US' : 'ko-KR', { maximumFractionDigits: 1 })} km`;
+    rows.forEach(it => {
+      const row = document.createElement('div');
+      row.className = 'log-settle-row';
+      const main = document.createElement('span'); main.className = 'log-settle-main';
+      const who = document.createElement('b'); who.textContent = shownName(it.userName);
+      const meta = document.createElement('span'); meta.className = 'log-settle-meta';
+      meta.textContent = [shortDay(it.tripDate), it.vehicleName, fmtKm(it.km), it.splitNote ? `${t('splitWith')}: ${it.splitNote}` : ''].filter(Boolean).join(' · ');
+      main.append(who, meta);
+      if (it.settle.status === 'settled') { const n = document.createElement('span'); n.className = 'log-settle-meta'; n.textContent = t('stSettledBy', { name: shownName(it.settle.settledName), day: dayOf(it.settle.settledAt) }); main.append(n); }
+      else if (it.settle.paidAt) { const n = document.createElement('span'); n.className = 'log-settle-meta'; n.textContent = t('stPaidBy', { name: shownName(it.settle.paidName), day: dayOf(it.settle.paidAt) }); main.append(n); }
+      const amt = document.createElement('b'); amt.className = 'log-settle-amt'; amt.textContent = '₩' + won(it.settle.amountKrw);
+      const side = document.createElement('span'); side.className = 'log-settle-side';
+      side.append(settleBadge(it.settle.status), ...settleButtons(it.id, it.settle, false));
+      row.append(main, amt, side);
+      list.append(row);
+    });
+  }
+  document.querySelectorAll('[data-settle-tab]').forEach(b => b.addEventListener('click', () => { SETTLE.tab = b.dataset.settleTab; renderSettle(); }));
 
   function renderEntries() {
     const list = $('entryList');
@@ -445,7 +575,7 @@
           }
           const toggle = document.createElement('button');
           toggle.type = 'button'; toggle.className = 'log-line-toggle'; toggle.setAttribute('aria-expanded', String(expanded));
-          toggle.innerHTML = '<span class="log-line-time"></span><span class="log-line-who"></span><span class="log-line-use"></span><span class="log-line-km"></span><svg class="log-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>';
+          toggle.innerHTML = '<span class="log-line-time"></span><span class="log-line-who"></span><span class="log-line-tags"><span class="log-line-use"></span></span><span class="log-line-km"></span><svg class="log-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6l6 -6"/></svg>';
           toggle.querySelector('.log-line-time').textContent = shortTime(entry.photoTakenAt);
           const who = toggle.querySelector('.log-line-who');
           const whoName = document.createElement('span');
@@ -460,6 +590,8 @@
           const use = toggle.querySelector('.log-line-use');
           use.textContent = entry.useType === 'ministry' ? t('useMinistry') : t('usePersonal');
           use.classList.add(entry.useType === 'ministry' ? 'is-ministry' : 'is-personal');
+          // 개인용 정산 상태(본인 · 회계 담당자에게만 서버가 보내 준다)
+          if (entry.useType === 'personal' && entry.settle) toggle.querySelector('.log-line-tags').prepend(settleBadge(entry.settle.status));
           const kmLabel = kmText(entry);
           toggle.querySelector('.log-line-km').textContent = kmLabel;
           if (kmLabel) toggle.classList.add('has-km');
@@ -498,6 +630,7 @@
               detail.append(charge);
             }
             if (entry.cost || (entry.autoKm && entry.autoKm.pending)) detail.append(costLine(entry));
+            if (entry.useType === 'personal' && entry.settle) detail.append(settleBlock(entry));
             if (entry.tripDate && entry.tripDate !== kstDay(Date.parse(entry.photoTakenAt))) {
               const td = document.createElement('span');
               td.className = 'log-line-purpose';

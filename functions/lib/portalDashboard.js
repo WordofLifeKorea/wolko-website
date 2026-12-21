@@ -12,6 +12,7 @@ import { needsTranslation, translateNotice } from './prayerTranslate.js';
 import { alwaysExempt, PENDING_ALERT_FROM } from './gospelReminder.js';
 import { reportMonth, loadMonth, ownerOf } from './gospelStats.js';
 import { crsLocation } from './crsMinistry.js';
+import { settleAlertFor } from './carSettle.js';
 import { NOTICE_AUDIENCES, normalizeCampus } from './campus.js';
 
 export const NOTICES_KEY = 'portal:notices';
@@ -214,6 +215,8 @@ export async function buildDashboard(env, session, now = Date.now(), { campus = 
     settle(() => mySchedule(env, session, today)),
   ]);
   if (me) me.campRequests = (await settle(() => inboxFor(env, session.email))) || [];   // 캠프팀 포털에서 온 요청(환규 선교사님께는 인계 요청, 팀에게는 완료 알림) — 해당하는 사람에게만 있다
+  // 차량 개인 사용 정산 — 회계 담당자에게만 아직 정산 완료하지 않은 건수 · 금액(0건이면 없음)
+  if (me) me.carSettle = jeju ? null : await settle(() => settleAlertFor(env, session.email));
   if (me) {   // 내 알림에서도 쓸 수 없는 도구의 항목은 뺀다
     if (!may('/portal/kitchen')) me.kitchen = [];
     if (!may('/portal/car-drive')) me.car = [];

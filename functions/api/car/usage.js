@@ -1,6 +1,7 @@
 import { fileKV } from '../../lib/nasFileKV.js';
 import { clearDraft } from './usage-draft.js';
 import { costRates, personalCost, recalcCost, cleanToll, cleanSplitNote, cleanSplitCount, cleanTripDate, todayKst, tripDateOf, withGapCharges } from '../../lib/carCost.js';
+import { isAccountant, isSettleTarget, readSettleRecords, settleView } from '../../lib/carSettle.js';
 import { AFTER_SUFFIX, CHARGE_ACCOUNTS, ENTRY_PREFIX, PHOTO_PREFIX, TRASH_ENTRY_PREFIX, TRASH_PHOTO_PREFIX, fail, isChargeAccount, listEntries, usageSession, selectableVehicles } from '../../lib/carUsage.js';
 
 const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
@@ -11,7 +12,11 @@ export async function onRequestGet({ env, request }) {
   const [entries, vehicles] = await Promise.all([listEntries(env), Promise.resolve(selectableVehicles())]);
   // 운행 거리가 없는 예전 기록은 앞뒤 기록의 계기판 숫자로 빠진 거리와 금액을 계산해 붙인다
   const shown = await withGapCharges(env, entries, entries.slice(0, 100));
-  return Response.json({ user: session, vehicles: [...vehicles].map(([id, name]) => ({ id, name })), chargeAccounts: CHARGE_ACCOUNTS, entries: shown }, {
+  // 개인용 정산 상태: 기록한 본인과 회계 담당자에게만 붙인다(다른 사람의 정산 상태는 보이지 않게)
+  const canSettle = isAccountant(session.email);
+  const records = shown.some(isSettleTarget) ? await readSettleRecords(env).catch(() => new Map()) : new Map();
+  const withSettle = shown.map(e => (isSettleTarget(e) && (canSettle || e.userEmail === session.email) ? { ...e, settle: settleView(e, records.get(e.id)) } : e));
+  return Response.json({ user: { ...session, canSettle }, vehicles: [...vehicles].map(([id, name]) => ({ id, name })), chargeAccounts: CHARGE_ACCOUNTS, entries: withSettle }, {
     headers: { 'Cache-Control': 'no-store' },
   });
 }

@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
-  <link rel="stylesheet" href="/car-log.css?v=30">
+  <link rel="stylesheet" href="/car-log.css?v=31">
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=19">
   <link rel="stylesheet" href="/wolko-ui.css?v=6">
@@ -26,7 +26,7 @@
   <script src="/wolko-rail.js?v=65" defer></script>
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
   <script src="/wolko-customize.js?v=6" defer></script>
-  <script src="/car-log.js?v=38" defer></script>
+  <script src="/car-log.js?v=39" defer></script>
   <meta name="theme-color" content="#004f68">
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
 </head>
@@ -74,6 +74,19 @@
     </section>
 
     <div id="logApp" hidden data-wl-cards>
+      <!-- 개인 사용 정산 — 회계 담당자에게만 보인다(public/car-log.js renderSettle, 서버 /api/car/settle) -->
+      <section class="log-panel log-settle-panel" id="settle" data-wl-card="settle" hidden>
+        <div class="log-panel-head"><h2 data-t="settleTitle">개인 사용 정산</h2></div>
+        <p class="log-help" id="settleHelp"></p>
+        <div class="log-settle-bar">
+          <strong id="settleSum" aria-live="polite"></strong>
+          <span class="log-settle-tabs" role="group">
+            <button type="button" data-settle-tab="open" data-t="settleOpen">정산할 건</button>
+            <button type="button" data-settle-tab="done" data-t="settleDone">정산 완료</button>
+          </span>
+        </div>
+        <div id="settleList" class="log-settle-list"></div>
+      </section>
       <section class="log-panel" data-wl-card="record">
         <div class="log-panel-head"><span class="log-step">01</span><h2 data-t="recordTitle">운행 전 기록</h2></div>
         <p class="log-user"><span data-t="recorder">기록자</span> <strong id="currentUser"></strong></p>

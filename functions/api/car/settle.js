@@ -1,0 +1,50 @@
+/**
+ * 차량 개인 사용 정산 (functions/lib/carSettle.js 참고)
+ *  GET  /api/car/settle            → 회계 담당자: 정산 대상 전체 / 그 밖의 사람: 자기 기록만
+ *       { canSettle, from, summary, items: [{ id, tripDate, vehicleName, userName, km, splitCount, splitNote, settle }] }
+ *  POST /api/car/settle { id, action }  action: paid · unpaid(기록한 본인) / settle · unsettle(회계 담당자)
+ */
+import { fileKV } from '../../lib/nasFileKV.js';
+import { ENTRY_PREFIX, fail, listEntries, usageSession } from '../../lib/carUsage.js';
+import { tripDateOf, withGapCharges } from '../../lib/carCost.js';
+import { SETTLE_FROM, SETTLE_PREFIX, applySettleAction, isAccountant, isSettleTarget, readSettleRecords, settleSummary, settleTargets, settleView } from '../../lib/carSettle.js';
+
+const NO_STORE = { 'Cache-Control': 'no-store' };
+
+const item = (e, rec) => ({
+  id: e.id, tripDate: tripDateOf(e), vehicleId: e.vehicleId, vehicleName: e.vehicleName, userName: e.userName,
+  km: e.tripKm ?? e.autoKm?.km ?? null, ...(e.splitNote ? { splitNote: e.splitNote, splitCount: e.cost?.splitCount || e.splitCount || 1 } : {}),
+  settle: settleView(e, rec),
+});
+
+export async function onRequestGet({ env, request }) {
+  const session = await usageSession(request, env);
+  if (!session) return fail('포탈 로그인이 필요합니다.', 401);
+  const canSettle = isAccountant(session.email);
+  const [targets, records] = await Promise.all([settleTargets(env), readSettleRecords(env)]);
+  const shown = canSettle ? targets : targets.filter(e => e.userEmail === session.email);
+  const items = shown.map(e => item(e, records.get(e.id)))
+    .sort((a, b) => b.tripDate.localeCompare(a.tripDate));
+  return Response.json({ canSettle, from: SETTLE_FROM, summary: settleSummary(shown, records), items }, { headers: NO_STORE });
+}
+
+export async function onRequestPost({ env, request }) {
+  const session = await usageSession(request, env);
+  if (!session) return fail('포탈 로그인이 필요합니다.', 401);
+  let body;
+  try { body = await request.json(); } catch { return fail('잘못된 요청입니다.'); }
+  const id = String(body?.id || '');
+  const action = String(body?.action || '');
+  let entry = id ? await fileKV(env).get(`${ENTRY_PREFIX}${id}`, 'json') : null;
+  if (!entry) return fail('기록을 찾을 수 없습니다.', 404);
+  // 다른 사람의 기록은 회계 담당자만 다룰 수 있다(무엇이 있는지도 알려 주지 않는다)
+  if (entry.userEmail !== session.email && !isAccountant(session.email)) return fail('본인이 기록한 운행만 볼 수 있습니다.', 403);
+  if (!entry.cost && entry.tripKm == null) [entry] = await withGapCharges(env, await listEntries(env), [entry]);
+  if (!isSettleTarget(entry)) return fail('정산 대상인 개인용 운행이 아닙니다.', 409);
+  const key = `${SETTLE_PREFIX}${id}`;
+  const rec = await env.CAMP_KV.get(key, 'json');
+  const out = applySettleAction(entry, rec, action, session);
+  if (out.error) return fail(out.error, out.status);
+  await env.CAMP_KV.put(key, JSON.stringify(out.rec));
+  return Response.json({ item: item(entry, out.rec) }, { headers: NO_STORE });
+}
