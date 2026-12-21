@@ -124,3 +124,29 @@ test('신청 카드: 최소 교회 수를 채우면 조건 문구에 줄을 긋�
   assert.match(page, /churchBox\.classList\.toggle\('is-met', churchMin > 0 && data\.churches >= churchMin\)/);
   assert.match(page, /loadCrpCapacities\(\); \/\/ 방금 신청한 인원/, '신청 직후 카드 숫자를 다시 불러온다');
 });
+
+test('연합캠프 정원 · 예비: 교회는 인원 때문에 돌려보내지 않고, 다 들어가지 못하면 예비 · 예비 자리까지 차면 마감', async () => {
+  const { store, signup, pub } = await setup();
+  store.set(`camp:${UNITY}:reg:old`, JSON.stringify({ regId: 'old', campId: UNITY, registrationType: 'group', groupCount: 55, participants: [], church: '가' }));
+  assert.equal((await pub(UNITY)).count, 55);
+  const fit = await (await signup({ church: '나', groupCount: 15 })).json();
+  assert.deepEqual([fit.success, fit.isWaitlist], [true, false], '55 + 15 = 70, 정원 안');
+  const wait = await (await signup({ church: '다', groupCount: 12, phone: '01000000002' })).json();
+  assert.deepEqual([wait.success, wait.isWaitlist, wait.waitlistNumber], [true, true, 1], '남은 자리보다 많아도 예비로 받는다');
+  assert.equal((await pub(UNITY)).count, 82);
+  const closed = await signup({ church: '라', groupCount: 3, phone: '01000000003' });
+  assert.equal(closed.status, 409, '예비 자리(70 + 10)까지 차면 마감');
+  assert.match((await closed.json()).error, /마감/);
+  assert.equal((await pub(UNITY)).count, 82, '거절된 신청은 세지 않는다');
+  const page = readFileSync(new URL('../src/pages/camp-register/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /else if \(!crpIsUnionCampMode\(\) && currentRegisteredCount !== null && gTotal > gRemaining\)/, '신청서도 연합캠프는 남은 자리로 막지 않는다');
+});
+
+test('거의 동시에 들어온 신청이 목록에 아직 안 보여도 신청 때 숫자를 줄이지 않는다', async () => {
+  const { store, signup, pub } = await setup();
+  await signup({ church: '가', groupCount: 10 });
+  // 다른 곳에서 방금 들어온 신청(카운터에는 반영됐지만 KV 목록에는 아직 안 보이는 기록)
+  store.set(`camp:${UNITY}:submissions`, '17');
+  await signup({ church: '나', groupCount: 5, phone: '01000000009' });
+  assert.equal((await pub(UNITY)).count, 22, '17 + 5, 목록으로만 세면 15');
+});

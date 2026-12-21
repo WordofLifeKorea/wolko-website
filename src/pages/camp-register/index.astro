@@ -4806,7 +4806,8 @@ function crpCollectErrors() {
     if (!byId('crpGPhone').value.trim()) add(byId('crpGPhone'), '연락 받을 번호를 적어 주세요.', 'Please enter a phone number where we can reach you.', 'crpGPhoneErr');
     var gRemaining = Math.max(0, (parseInt(campCapInput.value) || 40) - (currentRegisteredCount || 0));
     if (gTotal < 2) add(byId('crpGCount'), '참여 인원을 2명 이상 선택해 주세요.', 'Please select at least 2 participants.', 'crpGCountErr');
-    else if (currentRegisteredCount !== null && gTotal > gRemaining) add(byId('crpGCount'), '남은 자리가 ' + gRemaining + '명이에요. 참여 인원을 줄여 주세요.', 'Only ' + gRemaining + (gRemaining === 1 ? ' spot is' : ' spots are') + ' left. Please choose fewer participants.', 'crpGCountErr');
+    // 연합캠프는 남은 자리보다 많아도 받는다(다 들어가지 못하면 예비로 접수 — functions/api/register.js)
+    else if (!crpIsUnionCampMode() && currentRegisteredCount !== null && gTotal > gRemaining) add(byId('crpGCount'), '남은 자리가 ' + gRemaining + '명이에요. 참여 인원을 줄여 주세요.', 'Only ' + gRemaining + (gRemaining === 1 ? ' spot is' : ' spots are') + ' left. Please choose fewer participants.', 'crpGCountErr');
     if (!deferNames) {
       var rows = Array.from(document.querySelectorAll('.crp-group-participant'));
       var missing = [];
