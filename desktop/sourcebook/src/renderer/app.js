@@ -817,11 +817,13 @@ function renderFvUnit() {
   $('#fvAll').hidden = true;
   $('#fvHint').textContent = '가운데 책에서 고칠 글을 누르면 여기에 열려요.';
   if (!u) return; // 고를 수 없는 곳을 눌렀을 뿐이면 고르던 충돌은 그대로 둔다 (다른 글을 고르거나 책을 닫을 때 정리)
-  $('#fvAt').textContent = `${l ? `${l.no}과 「${l.title}」 쪽 · ` : ''}${u.f === 'html' ? `글 ${u.line}` : `원고 ${u.f} ${u.line}째 줄`}`;
-  $('#fvField').innerHTML = `<div class="ms-field" data-unit="${esc(`${u.f}:${u.s}`)}"><span class="ms-label">글</span>`
+  // 사람에게 뜻 없는 글 번호(data-id)·원고 파일 이름은 보이지 않게 (마우스를 올리면 보인다)
+  $('#fvAt').textContent = l ? `${l.no}과 「${l.title}」` : '고른 글';
+  $('#fvAt').title = u.f === 'html' ? `글 번호 ${u.line}` : `원고 ${u.f} ${u.line}째 줄`;
+  $('#fvField').innerHTML = `<div class="ms-field" data-unit="${esc(`${u.f}:${u.s}`)}"><span class="ms-label">고칠 글</span>`
     + `<textarea rows="3" data-unit="${esc(`${u.f}:${u.s}`)}">${esc(u.t)}</textarea>`
-    + (u.uses > 1 ? `<label class="ms-same"><input type="checkbox" id="fvSame"${fv.sameFor === `${u.f}:${u.s}` ? ' checked' : ''}> 원고에 같은 글이 ${u.uses - 1}곳 더 있어요. 함께 바꾸기</label>` : '')
-    + `<span class="ms-note">${u.f === 'html' ? '여섯 판에 같은 글(같은 id)이 있으면 모두 함께 바뀌어요.' : '원고 틀이 이 글을 여러 쪽에 쓰면 그 쪽들도 함께 바뀌어요.'}${u.edited && u.orig ? ` 처음 글: 「${esc(u.orig)}」` : ''}</span>`
+    + (u.uses > 1 ? `<label class="ms-same"><input type="checkbox" id="fvSame"${fv.sameFor === `${u.f}:${u.s}` ? ' checked' : ''}><span>같은 글이 다른 ${u.uses - 1}곳에도 있어요. 함께 바꾸기</span></label>` : '')
+    + `<span class="ms-note">${u.f === 'html' ? '다른 판의 같은 자리 글도 함께 바뀌어요.' : '이 글을 쓰는 다른 쪽도 함께 바뀌어요.'}${u.edited && u.orig ? ` 처음 글: 「${esc(u.orig)}」` : ''}</span>`
     + '<span class="ms-err" hidden></span></div>';
   const target = $('#fvField').querySelector('textarea');
   target.classList.add('fv-target');
