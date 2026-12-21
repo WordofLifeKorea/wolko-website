@@ -1389,18 +1389,24 @@ ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value, expec
     const miss = await missingChapters(info, M.getAt(first.lesson, at));
     if (miss.length) return { ok: false, error: `성경 저장본에 없는 장을 받지 못했어요: ${miss.join(', ')}. 성경에 있는 장인지, 인터넷이 되는지 확인해 주세요.` };
     let error = null;
+    let existing;
+    const fieldAt = lesson => lesson && M.lessonFields(lesson, info.books)
+      .find(candidate => JSON.stringify(candidate.path) === JSON.stringify(at));
     const saved = await shelf.update(id, (p) => {
       const lessons = (p.manuscript && p.manuscript.lessons) || JSON.parse(JSON.stringify(info.lessons));
+      const r = M.setField(lessons[index], at, value, info.books);
+      if (r.error) { error = r.error; return false; }
       if (expected) {
-        const field = lessons[index] && M.lessonFields(lessons[index], info.books)
-          .find(candidate => JSON.stringify(candidate.path) === JSON.stringify(at));
+        const field = fieldAt(lessons[index]);
+        if (field && JSON.stringify(field.value) === JSON.stringify(fieldAt(r.lesson)?.value)) {
+          existing = lessons[index];
+          return false;
+        }
         if (!field || JSON.stringify(field.value) !== JSON.stringify(expected.base)) {
           error = '그사이 이 칸이 바뀌었어요. 미저장 초안을 복사한 뒤 팀 책장에서 다시 열어 주세요.';
           return false;
         }
       }
-      const r = M.setField(lessons[index], at, value, info.books);
-      if (r.error) { error = r.error; return false; }
       lessons[index] = r.lesson;
       const now = new Date().toISOString();
       const first = !(p.manuscript && p.manuscript.lessons);
@@ -1408,11 +1414,9 @@ ipcMain.handle('manuscript:save', async (_e, { id, index, path: at, value, expec
       if (first) p.log.push({ at: now, text: `원고를 앱에서 고치기 시작함 (NAS ${folder}/source)` });
     });
     if (error) return { ok: false, error };
-    queueNasEdited(id);
-    const lesson = saved.manuscript?.lessons[index];
-    const fieldValue = lesson && M.lessonFields(lesson, info.books)
-      .find(candidate => JSON.stringify(candidate.path) === JSON.stringify(at))?.value;
-    return { ok: true, lesson, fieldValue };
+    if (!existing) queueNasEdited(id);
+    const lesson = existing || saved.manuscript?.lessons[index];
+    return { ok: true, lesson, fieldValue: fieldAt(lesson)?.value };
   } catch (e) { return { ok: false, error: e.message }; }
 });
 ipcMain.handle('manuscript:reset', async (_e, { id }) => {

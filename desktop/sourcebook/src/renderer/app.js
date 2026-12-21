@@ -533,7 +533,7 @@ const fv = {
   id: null, project: null, source: null, ms: null, // ms: { lessons:[{no,unit,title,fields}], editions, folder, edited }
   ed: null, pdfPath: null, lesson: -1, sel: null, // sel: { index, fi, j, k } · 글 토막 꼴은 { unit: { f, s, t, line, edited, orig } }
   timers: new Map(), pending: new Map(), drafts: new Map(), seq: 0, scrollY: 0, over: [], proposal: null, asking: false, note: '',
-  failed: new Map(), savedAt: 0, nas: null, draftOnDisk: false,
+  failed: new Map(), recovery: new Map(), savedAt: 0, nas: null, draftOnDisk: false,
   pdfSeq: 0, pdfPal: null, // 원고 없는 책: 띄운 PDF 차례(늦게 온 답 버리기) · PDF 틀 색 { path, palette, error }
   // 함께 고치기: 글 토막마다 마지막으로 안 서버 글('파일:자리' → 글). 저장할 때 보내 그사이 다른 분이 고쳤는지 서버가 견준다
   known: new Map(), conflict: null, // conflict: { key, d, theirs, by } 다른 분과 같은 글을 함께 고친 때
@@ -576,41 +576,47 @@ function rememberFvDrafts() {
   if (!key) return;
   const drafts = [...fv.drafts].filter(([, draft]) => !draft?.hist);
   try {
-    if (drafts.length) localStorage.setItem(key, JSON.stringify(drafts));
-    else localStorage.removeItem(key);
-    fv.draftOnDisk = !!drafts.length;
+    if (drafts.length || fv.recovery.size) {
+      localStorage.setItem(key, JSON.stringify({ drafts, recovery: [...fv.recovery] }));
+      fv.draftOnDisk = true;
+    } else localStorage.removeItem(key);
   } catch { /* 저장소가 비활성화되어도 열린 책에는 초안을 둔다 */ }
 }
 function restoreFvDrafts() {
   const key = fvDraftKey();
   if (!key) return;
   try {
-    const drafts = JSON.parse(localStorage.getItem(key) || '[]');
-    for (const [k, draft] of drafts) {
+    const stored = JSON.parse(localStorage.getItem(key) || '{}');
+    fv.recovery = new Map(stored.recovery || []);
+    for (const [k, draft] of stored.drafts || []) {
       if (!draft || typeof draft !== 'object') continue;
+      const unitDraft = k.startsWith('u:');
+      const [index, fi] = unitDraft ? [] : k.split(':').map(Number);
+      const field = fv.ms.lessons[index]?.fields[fi];
+      const compatible = unitDraft === isTextMs() && draft.sourceVersion === fv.ms.sourceVersion
+        && (unitDraft ? !!draft.selection?.unit : !!field && JSON.stringify(field.path) === JSON.stringify(draft.path));
+      if (!compatible) {
+        fv.recovery.set(JSON.stringify([k, draft.sourceVersion]), draft);
+        continue;
+      }
       fv.drafts.set(k, draft);
       fv.failed.set(k, '지난번에 저장하지 못한 글을 불러왔어요.');
-      if (k.startsWith('u:') !== isTextMs()) continue;
-      if (draft.sourceVersion && draft.sourceVersion !== fv.ms.sourceVersion) continue;
-      if (k.startsWith('u:')) {
-        if (!draft.selection?.unit) continue;
+      if (unitDraft) {
         fv.lesson = draft.lesson;
         fv.sel = draft.selection;
         if (fv.ms.editions.includes(draft.ed)) fv.ed = draft.ed;
         fv.known.set(k.slice(2), draft.seen);
       } else {
-        const [index, fi] = k.split(':').map(Number);
-        if (!fv.ms.lessons[index]?.fields[fi]) continue;
         fv.lesson = index;
         fv.sel = { index, fi };
       }
     }
-    fv.draftOnDisk = fv.drafts.size > 0;
+    fv.draftOnDisk = fv.drafts.size + fv.recovery.size > 0;
   } catch { /* 읽을 수 없는 초안은 적용하지 않는다 */ }
 }
 function renderFvSaveState() {
   const busy = fv.pending.size > 0 || fv.timers.size > 0;
-  const waiting = fv.drafts.size;
+  const waiting = fv.drafts.size + fv.recovery.size;
   const failed = fv.failed.size > 0 || !!fv.conflict;
   const messages = [];
   if (busy) messages.push('팀 책장에 저장 중…');
@@ -621,19 +627,16 @@ function renderFvSaveState() {
   const status = $('#fvSaveState');
   status.textContent = messages.join(' · ');
   status.classList.toggle('warn', failed || fv.nas?.ok === false);
-  $('#fvRetry').hidden = busy || !waiting || !!fv.conflict;
+  $('#fvRetry').hidden = busy || !fv.drafts.size || !!fv.conflict;
   $('#fvDiscard').hidden = busy || !waiting || !!fv.conflict;
   const recovered = $('#fvRecovery');
-  const unmatched = [...fv.drafts].filter(([key, draft]) =>
-    key.startsWith('u:') !== isTextMs()
-    || (draft.sourceVersion && draft.sourceVersion !== fv.ms?.sourceVersion));
-  recovered.hidden = !unmatched.length;
-  const text = unmatched.map(([, draft]) => Array.isArray(draft.value) ? draft.value.flat().join('\n') : draft.value).join('\n\n');
+  recovered.hidden = !fv.recovery.size;
+  const text = [...fv.recovery.values()].map(draft => Array.isArray(draft.value) ? draft.value.flat().join('\n') : draft.value).join('\n\n');
   if ($('#fvRecoveryText').value !== text) $('#fvRecoveryText').value = text;
 }
 async function fvReady(message = '저장하지 못한 글이 있어요. 다시 저장하거나 초안을 버려 주세요.') {
   await fvFlush();
-  if (!fv.drafts.size && !fv.conflict) return true;
+  if (!fv.drafts.size && !fv.recovery.size && !fv.conflict) return true;
   toast(message, 6000);
   return false;
 }
@@ -646,9 +649,9 @@ $('#fvRetry').addEventListener('click', async () => {
   renderFvSide();
 });
 $('#fvDiscard').addEventListener('click', () => {
-  if (fv.pending.size || fv.timers.size || fv.conflict || !fv.drafts.size) return;
+  if (fv.pending.size || fv.timers.size || fv.conflict || (!fv.drafts.size && !fv.recovery.size)) return;
   if (!confirm('이 기기에 남은 미저장 글을 버릴까요? 팀 책장에 저장한 글은 남아요.')) return;
-  fv.drafts.clear(); fv.failed.clear();
+  fv.drafts.clear(); fv.failed.clear(); fv.recovery.clear();
   rememberFvDrafts(); renderFvSaveState(); renderFvSide();
 });
 
@@ -657,7 +660,7 @@ async function openFinished(id) {
   if (!(await fvReady())) return;
   const p = state.projects.find(x => x.id === id);
   $('#fvFilesBox').open = true;
-  fv.drafts.clear(); fv.failed.clear(); fv.savedAt = 0; fv.draftOnDisk = false;
+  fv.drafts.clear(); fv.failed.clear(); fv.recovery.clear(); fv.savedAt = 0; fv.draftOnDisk = false;
   renderFvSaveState();
   fv.known.clear(); fv.conflict = null;
   fv.undo = []; fv.redo = []; renderFvHistory();
@@ -901,16 +904,17 @@ async function pickFvLesson(i, scroll) {
   renderFvLessons(); renderFvSide(); renderFvEditable();
   if (scroll) scrollFvToLesson(i);
 }
-function msFieldHtml(f, fi) {
+function msFieldHtml(f, fi, draft) {
+  const value = draft?.value ?? f.value;
   const area = (v, j) => `<textarea rows="2" data-fi="${fi}"${j != null ? ` data-j="${j}"` : ''}>${esc(v)}</textarea>`;
   const line = (v, j) => `<input type="text" data-fi="${fi}"${j != null ? ` data-j="${j}"` : ''} value="${esc(v)}">`;
   const refText = (r) => `${r[0]} ${r[1]}:${String(r[2]).replace(/-/g, '–')}`;
   let body = '';
-  if (f.kind === 'text') body = area(f.value);
-  else if (f.kind === 'texts') body = f.value.map((v, j) => `<div class="ms-item"><span>${j + 1}</span>${area(v, j)}</div>`).join('');
-  else if (f.kind === 'pairs') body = f.value.map((v, j) => `<div class="ms-pair"><span>${j + 1}</span><textarea rows="1" data-fi="${fi}" data-j="${j}" data-k="0" aria-label="${esc((f.hint || [])[0] || '')}">${esc(v[0])}</textarea><textarea rows="1" data-fi="${fi}" data-j="${j}" data-k="1" aria-label="${esc((f.hint || [])[1] || '')}">${esc(v[1])}</textarea></div>`).join('');
-  else if (f.kind === 'ref') body = line(refText(f.value));
-  else if (f.kind === 'refs') body = f.value.map((v, j) => `<div class="ms-item"><span>${j + 1}</span>${line(refText(v), j)}</div>`).join('');
+  if (f.kind === 'text') body = area(value);
+  else if (f.kind === 'texts') body = value.map((v, j) => `<div class="ms-item"><span>${j + 1}</span>${area(v, j)}</div>`).join('');
+  else if (f.kind === 'pairs') body = value.map((v, j) => `<div class="ms-pair"><span>${j + 1}</span><textarea rows="1" data-fi="${fi}" data-j="${j}" data-k="0" aria-label="${esc((f.hint || [])[0] || '')}">${esc(v[0])}</textarea><textarea rows="1" data-fi="${fi}" data-j="${j}" data-k="1" aria-label="${esc((f.hint || [])[1] || '')}">${esc(v[1])}</textarea></div>`).join('');
+  else if (f.kind === 'ref') body = line(draft ? value : refText(value));
+  else if (f.kind === 'refs') body = value.map((v, j) => `<div class="ms-item"><span>${j + 1}</span>${line(draft ? v : refText(v), j)}</div>`).join('');
   else return '';
   return `<div class="ms-field" data-fi="${fi}"><span class="ms-label">${esc(f.label)}</span>${body}<span class="ms-err" hidden></span></div>`;
 }
@@ -963,7 +967,7 @@ function renderFvSide() {
   if (f) {
     $('#fvAt').textContent = `${l.no}과 · ${f.group} · ${f.label}${s.j != null && f.kind !== 'text' ? ` ${s.j + 1}번` : ''}`;
     const key = `${fv.lesson}:${s.fi}`;
-    $('#fvField').innerHTML = msFieldHtml({ ...f, value: fv.drafts.get(key)?.value ?? f.value }, s.fi);
+    $('#fvField').innerHTML = msFieldHtml(f, s.fi, fv.drafts.get(key));
     const err = $('#fvField .ms-err');
     err.hidden = !fv.failed.has(key);
     err.textContent = fv.failed.get(key) || '';
@@ -978,7 +982,7 @@ function renderFvSide() {
     let html = '', group = '';
     l.fields.forEach((x, fi) => {
       if (f && fi === s.fi) return;
-      const h = msFieldHtml({ ...x, value: fv.drafts.get(`${fv.lesson}:${fi}`)?.value ?? x.value }, fi);
+      const h = msFieldHtml(x, fi, fv.drafts.get(`${fv.lesson}:${fi}`));
       if (!h) return;
       if (x.group !== group) { group = x.group; html += `<h3>${esc(group)}</h3>`; }
       html += h;

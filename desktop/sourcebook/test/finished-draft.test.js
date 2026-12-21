@@ -10,8 +10,8 @@ const region = (start, end) => renderer.slice(renderer.indexOf(start), renderer.
 function editor(storage, save, email = 'editor@example.com', kind = 'text') {
   const fv = {
     id: 'book', ed: 'teacher',
-    ms: { editions: ['teacher'], sourceVersion: 'source-v1', lessons: [{ no: 1, fields: [{ path: ['text'], value: '원문' }] }] },
-    drafts: new Map(), pending: new Map(), timers: new Map(), failed: new Map(), known: new Map(),
+    ms: { editions: ['teacher'], sourceVersion: kind === 'text' ? undefined : 'source-v1', lessons: [{ no: 1, fields: [{ path: ['text'], value: '원문' }] }] },
+    drafts: new Map(), pending: new Map(), timers: new Map(), failed: new Map(), recovery: new Map(), known: new Map(),
   };
   const context = vm.createContext({
     fv, myEmail: () => email, isTextMs: () => kind === 'text',
@@ -112,4 +112,17 @@ test('구형 원고에서 같은 글을 다시 쓰더라도 중간에 저장한 
   await c;
   assert.deepEqual(writes, ['A', 'B', 'A']);
   assert.equal(storage.size, 0);
+});
+
+test('원고 버전이 바뀌면 구형 초안을 기존 칸에 넣지 않고 복구용으로만 보관한다', async () => {
+  const storage = new Map();
+  const first = editor(storage, async () => {}, undefined, 'lessons');
+  first.fv.drafts.set('0:0', { value: '복구할 글', base: '원문', path: ['text'], sourceVersion: 'source-v1' });
+  first.rememberFvDrafts();
+  const reopened = editor(storage, async () => assert.fail('다른 버전의 글을 저장하면 안 됨'), undefined, 'lessons');
+  reopened.fv.ms.sourceVersion = 'source-v2';
+  reopened.restoreFvDrafts();
+  assert.equal(reopened.fv.drafts.size, 0);
+  assert.equal([...reopened.fv.recovery.values()][0].value, '복구할 글');
+  assert.equal(await reopened.fvReady(), false);
 });
