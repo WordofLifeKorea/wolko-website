@@ -385,6 +385,21 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ed-proposal small { color: var(--paper-muted); }
 .ed-proposal .proposal { background: #fff; border: 1px solid var(--acc); border-radius: 4px; padding: 8px 10px; line-height: 1.7; white-space: pre-wrap; font-size: 13px; }
 .ed-proposal .why { margin: 0; color: var(--paper-muted); font-size: 12px; }
+/* Claude 에게 부탁하기: 둥근 카드 + 입력 칸 안 오른쪽 아래 알약 단추 (판 고르기 창과 같은 결) */
+.ask-card { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; padding: 12px 12px 14px; background: var(--paper-card); border: 1px solid var(--paper-line); border-radius: 14px; box-shadow: 0 1px 3px rgba(60, 40, 20, .06); }
+.ask-card[hidden] { display: none; }
+.ask-head { display: flex; flex-direction: column; gap: 2px; }
+.ed-part .ask-card .ed-ask-h { margin: 0; font-size: 13.5px; }
+.ask-hint { margin: 0; font-size: 12px; color: var(--paper-muted); }
+.ask-input { position: relative; }
+.ed-part .ask-input textarea { display: block; width: 100%; box-sizing: border-box; min-height: 84px; padding: 10px 12px 44px; border: 1px solid var(--paper-btn); border-radius: 12px; background: #fff; font-size: 13px; line-height: 1.6; resize: none; }
+.ed-part .ask-input textarea:focus { outline: none; border-color: var(--acc); box-shadow: 0 0 0 3px rgba(0, 79, 104, .14); }
+.ask-input .btn { position: absolute; right: 8px; bottom: 8px; }
+.editor .btn.pill, .btn.pill { border-radius: 999px; padding: 0 16px; }
+.ask-err { margin: 0; padding: 7px 10px; border-radius: 10px; background: #fbf0ec; color: #8a3a22; font-size: 12px; line-height: 1.5; }
+.ask-err[hidden] { display: none; }
+.ask-card .ed-proposal { padding-top: 10px; border-top: 1px dashed var(--paper-line); }
+.ask-card .ed-proposal .proposal { border-radius: 12px; padding: 10px 12px; }
 
 /* ── 디자인 만들기 ───────────────────────────────────────── */
 /* Claude 가 만든 디자인의 작은 표지 (책장·디자인 창). 책자 표지(design-covers.css)와 같은 짜임을 작게. 색은 표지에 붙인 --c1(주색) --c2t --accent --ds-paper --ds-block */

@@ -111,11 +111,11 @@
       </div>
       <div class="memo-panel">
         <div class="memo-head"><h3>책자 메모</h3><button id="reviseAll" class="btn sm">열린 메모 모두 Claude에게</button></div>
-        <p class="muted small">원문이나 책자에서 고칠 문단을 누르고 메모를 남기세요. Claude가 고친 안을 보여 주면, 보고 반영해요.</p>
+        <p class="muted small">원문이나 책자에서 고칠 문단을 누르고 메모를 남기세요. Claude가 고친 글을 보여 주면, 보고 바꿀 수 있어요.</p>
         <div id="memoCompose" class="memo-compose" hidden>
           <blockquote id="memoTarget"></blockquote>
           <textarea id="memoText" placeholder="예: 너무 딱딱해요. 청소년에게 말하듯 부드럽게"></textarea>
-          <div class="memo-actions"><button id="memoCancel" class="btn sm ghost">닫기</button><button id="memoSave" class="btn sm">메모만 남기기</button><button id="memoAsk" class="btn sm primary">Claude에게 맡기기</button></div>
+          <div class="memo-actions"><button id="memoCancel" class="btn sm ghost">닫기</button><button id="memoSave" class="btn sm">메모만 남기기</button><button id="memoAsk" class="btn sm primary">Claude에게 부탁하기</button></div>
         </div>
         <ol id="memoList" class="memo-list"></ol>
       </div>
@@ -150,14 +150,16 @@
           <textarea id="edPartText" rows="6"></textarea>
           <p class="muted small">[[낱말]]은 빈칸이에요. 강사용·교사용에는 정답으로, 참가자·학생용에는 빈칸으로 찍혀요.</p>
           <div class="memo-actions"><button id="edPartUndo" class="btn sm ghost">이 세션·과 마지막 고침 되돌리기</button><button id="edPartSave" class="btn sm primary">저장</button></div>
-          <h3 class="ed-ask-h">Claude에게 맡기기</h3>
-          <textarea id="edAskNote" rows="3" placeholder="예: 학생에게 말하듯 더 쉽게"></textarea>
-          <div class="memo-actions"><button id="edAsk" class="btn sm">고친 안 받기</button></div>
-          <div id="edProposal" class="ed-proposal" hidden>
-            <small id="edPropLabel">Claude가 고친 안</small>
-            <div id="edPropText" class="proposal" contenteditable="true" spellcheck="false"></div>
-            <p id="edPropWhy" class="why"></p>
-            <div class="memo-actions"><button id="edPropDrop" class="btn sm ghost">버리기</button><button id="edPropApply" class="btn sm primary">반영</button></div>
+          <div class="ask-card">
+            <div class="ask-head"><h3 class="ed-ask-h">Claude에게 부탁하기</h3><p class="ask-hint">어떻게 고칠지 한 줄로 알려 주세요.</p></div>
+            <div class="ask-input"><textarea id="edAskNote" rows="2" placeholder="예: 학생에게 말하듯 더 쉽게"></textarea><button id="edAsk" class="btn sm primary pill">고쳐 받기</button></div>
+            <p id="edAskErr" class="ask-err" role="alert" hidden></p>
+            <div id="edProposal" class="ed-proposal" hidden>
+              <small id="edPropLabel">Claude가 고친 글 · 눌러서 더 다듬을 수 있어요</small>
+              <div id="edPropText" class="proposal" contenteditable="true" spellcheck="false"></div>
+              <p id="edPropWhy" class="why"></p>
+              <div class="memo-actions"><button id="edPropDrop" class="btn sm ghost pill">버리기</button><button id="edPropApply" class="btn sm primary pill">이 글로 바꾸기</button></div>
+            </div>
           </div>
         </div>
       </div>
@@ -224,15 +226,15 @@
         <div id="fvBox" hidden>
           <p id="fvAt" class="ed-where"></p>
           <div id="fvField" class="ms-form fv-form"></div>
-          <div id="fvAskBox">
-            <h3 class="ed-ask-h">Claude에게 맡기기</h3>
-            <textarea id="fvAskNote" rows="3" placeholder="예: 학생에게 말하듯 더 쉽게"></textarea>
-            <div class="memo-actions"><button type="button" id="fvAsk" class="btn sm">고친 안 받기</button></div>
+          <div id="fvAskBox" class="ask-card">
+            <div class="ask-head"><h3 class="ed-ask-h">Claude에게 부탁하기</h3><p class="ask-hint">어떻게 고칠지 한 줄로 알려 주세요.</p></div>
+            <div class="ask-input"><textarea id="fvAskNote" rows="2" placeholder="예: 학생에게 말하듯 더 쉽게"></textarea><button type="button" id="fvAsk" class="btn sm primary pill">고쳐 받기</button></div>
+            <p id="fvAskErr" class="ask-err" role="alert" hidden></p>
             <div id="fvProposal" class="ed-proposal" hidden>
-              <small>Claude가 고친 안</small>
+              <small>Claude가 고친 글 · 눌러서 더 다듬을 수 있어요</small>
               <div id="fvPropText" class="proposal" contenteditable="true" spellcheck="false"></div>
               <p id="fvPropWhy" class="why"></p>
-              <div class="memo-actions"><button type="button" id="fvPropDrop" class="btn sm ghost">버리기</button><button type="button" id="fvPropApply" class="btn sm primary">반영</button></div>
+              <div class="memo-actions"><button type="button" id="fvPropDrop" class="btn sm ghost pill">버리기</button><button type="button" id="fvPropApply" class="btn sm primary pill">이 글로 바꾸기</button></div>
             </div>
           </div>
         </div>

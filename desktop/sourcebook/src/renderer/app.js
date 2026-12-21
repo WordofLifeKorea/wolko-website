@@ -866,12 +866,17 @@ function renderFvSide() {
   }
   if (fv.viewText) markFvVisible(fv.viewText, false);
 }
+/** Claude 부탁 칸 아래 한 줄 안내 (msg 없으면 지운다) */
+function askErr(pre, msg) {
+  const el = $(`#${pre}AskErr`);
+  el.textContent = msg || ''; el.hidden = !msg;
+}
 function renderFvAsk() {
   const pr = fv.proposal;
   $('#fvProposal').hidden = !pr;
   if (pr) { $('#fvPropText').textContent = pr.text; $('#fvPropWhy').textContent = pr.why || ''; }
   $('#fvAsk').disabled = fv.asking;
-  $('#fvAsk').textContent = fv.asking ? 'Claude가 고치는 중…' : '고친 안 받기';
+  $('#fvAsk').textContent = fv.asking ? '고치는 중…' : '고쳐 받기';
 }
 /** 칸의 지금 값 (화면에서 모은다) */
 function fvValue(box, f) {
@@ -1339,14 +1344,15 @@ $('#fvAsk').addEventListener('click', async () => {
   const s = fv.sel;
   const note = $('#fvAskNote').value.trim();
   if (!s || !fv.id) return;
-  if (!note) { toast('어떻게 고칠지 메모를 써 주세요.'); $('#fvAskNote').focus(); return; }
+  if (!note) { askErr('fv', '어떻게 고칠지 한 줄 써 주세요.'); $('#fvAskNote').focus(); return; }
+  askErr('fv');
   await fvFlush();
   fv.asking = true; fv.proposal = null; renderFvAsk();
   const r = await sb.manuscript.ask(fv.id, s, note).catch(e => ({ ok: false, error: errText(e) }));
   fv.asking = false;
   renderFvAsk();
   if (fv.sel !== s) return;
-  if (!r.ok) { toast(r.error, 6000); renderFvAsk(); return; }
+  if (!r.ok) { askErr('fv', '고치지 못했어요. ' + (r.error || '잠시 뒤 다시 해 주세요.')); renderFvAsk(); return; }
   fv.proposal = { text: r.text, why: r.explanation };
   renderFvAsk();
 });
@@ -1598,7 +1604,7 @@ $('#fvPreview').addEventListener('load', () => {
       if (who.length) toast(`${who.join(', ')} 님이 지금 이 글을 고치고 있어요. 함께 고치면 나중에 저장하는 쪽에서 어느 글로 할지 물어봐요.`, 6000);
     } else sb.projects.presence(id);
     fv.lesson = r.at.unit ? prefer : r.at.index; fv.sel = r.at; fv.proposal = null;
-    $('#fvAskNote').value = '';
+    $('#fvAskNote').value = ''; askErr('fv');
     renderFvLessons(); renderFvSide();
     $('#fvAll').open = false;
   });
@@ -3044,7 +3050,7 @@ function renderMemos() {
     if (c.state === 'proposed') body += `<div class="before">${esc(c.base || '')}</div><div class="proposal" contenteditable="true" spellcheck="false">${esc(c.proposal)}</div>${c.explanation ? `<p class="why">${esc(c.explanation)}</p>` : ''}`;
     if (c.state === 'applied') body += `<p class="why">반영했어요 · ${esc(fmtTime(c.appliedAt))}</p>`;
     if (c.state === 'dismissed') body += '<p class="why">버린 메모</p>';
-    const acts = c.state === 'open' ? `<button class="btn sm ghost dismiss">버리기</button><button class="btn sm primary ask" ${busy ? 'disabled' : ''}>${busy ? 'Claude가 고치는 중…' : 'Claude에게 맡기기'}</button>`
+    const acts = c.state === 'open' ? `<button class="btn sm ghost dismiss">버리기</button><button class="btn sm primary ask" ${busy ? 'disabled' : ''}>${busy ? '고치는 중…' : 'Claude에게 부탁하기'}</button>`
       : c.state === 'proposed' ? `<button class="btn sm ghost dismiss">버리기</button><button class="btn sm ask" ${busy ? 'disabled' : ''}>${busy ? '다시 고치는 중…' : '다시 고치기'}</button><button class="btn sm primary apply">반영</button>`
       : c.state === 'applied' && b.history && b.history.length && b.history[b.history.length - 1].note === c.note ? '<button class="btn sm ghost undo">되돌리기</button>' : '';
     return `<li class="memo ${n ? '' : 'done'} ${b.id === memo.blockId ? 'on' : ''}" data-b="${esc(b.id)}" data-c="${esc(c.id)}"><div class="mh">${n ? `<span class="pin">${n}</span>` : '<span></span>'}<span class="muted small">${target}</span></div>${body}<div class="acts">${acts}</div></li>`;
@@ -3273,7 +3279,7 @@ function selectPart(index, partPath, label) {
   edv.sel = { kind, plannedAt: ed.plannedAt, index, path: partPath, base: text, label };
   edv.proposal = null;
   $('#edPartText').value = text;
-  $('#edAskNote').value = '';
+  $('#edAskNote').value = ''; askErr('ed');
   renderEdPart();
   markEdSel();
   document.querySelectorAll('#edUnits li').forEach(li => li.classList.toggle('on', Number(li.dataset.u) === index));
@@ -3289,12 +3295,12 @@ function renderEdPart() {
   const pr = edv.proposal;
   $('#edProposal').hidden = !pr;
   if (pr) {
-    $('#edPropLabel').textContent = pr.mine ? '내가 쓴 글 (그사이 다른 곳에서 바뀌어 넣지 않았어요)' : 'Claude가 고친 안';
+    $('#edPropLabel').textContent = pr.mine ? '내가 쓴 글 (그사이 다른 곳에서 바뀌어 넣지 않았어요)' : 'Claude가 고친 글 · 눌러서 더 다듬을 수 있어요';
     $('#edPropText').textContent = pr.text;
     $('#edPropWhy').textContent = pr.why || '';
   }
   $('#edAsk').disabled = edv.asking;
-  $('#edAsk').textContent = edv.asking ? 'Claude가 고치는 중…' : '고친 안 받기';
+  $('#edAsk').textContent = edv.asking ? '고치는 중…' : '고쳐 받기';
 }
 /**
  * 고른 글을 저장한다. text 를 주면 그 글로(Claude 안 반영), base 는 그 안을 만들 때 본 글 (없으면 저장할 때의 s.base).
@@ -3374,13 +3380,14 @@ $('#edAsk').addEventListener('click', async () => {
   const s = edv.sel;
   const note = $('#edAskNote').value.trim();
   if (!s) return;
-  if (!note) { toast('어떻게 고칠지 메모를 써 주세요.'); $('#edAskNote').focus(); return; }
+  if (!note) { askErr('ed', '어떻게 고칠지 한 줄 써 주세요.'); $('#edAskNote').focus(); return; }
+  askErr('ed');
   await flushEdPart();
   edv.asking = true; renderEdPart();
   const r = await sb.editions.revise({ id: state.current.id, kind: s.kind, plannedAt: s.plannedAt, index: s.index, path: s.path, note }).catch(e => ({ ok: false, error: errText(e) }));
   edv.asking = false;
   if (edv.sel !== s) return;
-  if (!r.ok) { toast(r.error, 6000); renderEdPart(); return; }
+  if (!r.ok) { askErr('ed', '고치지 못했어요. ' + (r.error || '잠시 뒤 다시 해 주세요.')); renderEdPart(); return; }
   edv.proposal = { text: r.text, why: r.explanation, base: r.base };
   renderEdPart();
 });
