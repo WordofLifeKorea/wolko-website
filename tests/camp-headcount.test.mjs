@@ -142,11 +142,9 @@ test('연합캠프 정원 · 예비: 교회는 인원 때문에 돌려보내지 
   assert.match(page, /else if \(!crpIsUnionCampMode\(\) && currentRegisteredCount !== null && gTotal > gRemaining\)/, '신청서도 연합캠프는 남은 자리로 막지 않는다');
 });
 
-test('거의 동시에 들어온 신청이 목록에 아직 안 보여도 신청 때 숫자를 줄이지 않는다', async () => {
-  const { store, signup, pub } = await setup();
-  await signup({ church: '가', groupCount: 10 });
-  // 다른 곳에서 방금 들어온 신청(카운터에는 반영됐지만 KV 목록에는 아직 안 보이는 기록)
-  store.set(`camp:${UNITY}:submissions`, '17');
-  await signup({ church: '나', groupCount: 5, phone: '01000000009' });
-  assert.equal((await pub(UNITY)).count, 22, '17 + 5, 목록으로만 세면 15');
+test('신청 화면: 연합캠프 예비 접수를 알리고, 사전 안내에는 인원으로 센 예비 번호를 보이지 않는다', () => {
+  const page = readFileSync(new URL('../src/pages/camp-register/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /\+ crpUnityWaitlistLine\(data, isEn\)/);
+  assert.match(page, /function crpUnityWaitlistLine\(data, isEn\) \{\n  if \(!data \|\| !data\.isWaitlist\) return '';/);
+  assert.match(page, /if \(crpIsUnionCampId\(campId\)\) \{\n\s+\/\/ 연합캠프는 예비로 받은 순서대로 번호를 주므로/);
 });

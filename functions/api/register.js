@@ -806,7 +806,7 @@ export async function onRequestPost(context) {
     // 신청 직후 카드를 다시 불러오면 바로 늘어난 숫자가 보이게 한다(실패해도 신청은 그대로).
     if (countsOnSubmit(campId)) {
       await Promise.all([
-        recountHeadcount(env, campId, { upsert: reg, floor: { total: currentSubs + spotsNeeded, male: curSubsM + spotsM, female: curSubsF + spotsF } }).catch(e => console.error('headcount recount failed:', e)),
+        recountHeadcount(env, campId, { upsert: reg }).catch(e => console.error('headcount recount failed:', e)),
         recountChurches(env, campId, { upsert: reg }).catch(e => console.error('church recount failed:', e)),
       ]);
     }

@@ -6,7 +6,8 @@
  *  - 예약금 확인을 기다리지 않는다(연합캠프는 예약금이 없다).
  * 신청할 때마다 신청 기록 전체를 다시 세어 camp:<id>:submissions 에 둔다(예전 값이 어긋나 있어도 바로잡힌다).
  * KV 목록은 다른 곳에서 방금 쓴 기록이 잠깐(최대 1분쯤) 안 보일 수 있어, 거의 동시에 들어온 신청은 다음 신청이나
- * 관리 화면을 열 때까지 잠깐 덜 셀 수 있다. 지우기 · 되살리기 · 명단 고치기는 관리 화면이 같은 기준으로 다시 센다.
+ * 관리 화면을 열 때까지 잠깐 덜 셀 수 있다(다음에 다시 셀 때 저절로 맞는다 — 카운터를 바닥값으로 붙잡으면 반대로 너무 큰 값이
+ * 남아 신청으로는 다시 내려가지 않으므로 그렇게 하지 않는다). 지우기 · 되살리기 · 명단 고치기는 관리 화면이 같은 기준으로 다시 센다.
  * 공개 화면에는 인원 수만 나간다(이름 · 연락처는 나가지 않는다).
  */
 import { countsOnSubmit } from './winterCampPolicy.js';
@@ -53,7 +54,7 @@ export function sumSpots(regs) {
  * 연합캠프 인원을 신청 기록 전체에서 다시 센다. KV 목록은 방금 쓴 값이 바로 안 보일 수 있으므로
  * upsert(방금 저장한 신청) · removeRegId(방금 지운 신청)로 알려 준다. 값이 바뀐 때만 쓴다(KV 쓰기 한도).
  */
-export async function recountHeadcount(env, campId, { upsert = null, removeRegId = '', floor = null } = {}) {
+export async function recountHeadcount(env, campId, { upsert = null, removeRegId = '' } = {}) {
   if (!countsOnSubmit(campId)) return null;
   const prefix = `camp:${campId}:reg:`;
   const keys = [];
@@ -67,9 +68,6 @@ export async function recountHeadcount(env, campId, { upsert = null, removeRegId
   const regs = await Promise.all(keys.filter(k => !skip.has(k)).map(k => env.CAMP_KV.get(k, 'json').catch(() => null)));
   if (upsert && upsert.regId !== removeRegId) regs.push(upsert);
   const totals = sumSpots(regs.filter(Boolean).map(reg => ({ ...reg, campId: reg.campId || campId })));
-  // 신청 때는 floor(신청 전 카운터 + 이번 인원) 아래로 내리지 않는다 — 다른 곳에서 방금 들어온 신청이 목록에 아직
-  // 안 보여 빠지는 일을 막는다. 줄이는 일(지우기 · 명단 줄이기)은 관리 화면이 기록 전체로 다시 세어 맞춘다.
-  if (floor) for (const k of ['total', 'male', 'female']) totals[k] = Math.max(totals[k], toInt(floor[k]));
   const want = {
     [`camp:${campId}:submissions`]: String(totals.total),
     [`camp:${campId}:submissions:male`]: String(totals.male),

@@ -13,6 +13,9 @@ const NO_CAP_FIELD = '2027-siheung-jungang-elementary-english';
 // 신청 테스트는 고정 목록으로 한다 — 캠프 파일의 정원이 바뀌어도 테스트가 깨지지 않게(wolko-dev-guide 3번)
 const FIXTURE = [{ id: UNITY, capacity: 70 }, { id: NO_CAP_FIELD, capacity: 40 }, { id: '2027-jeju-english', capacity: 60 }, { id: '2027-wolko-winter', capacity: 50 }];
 const fixtureAssets = (opts = {}) => fakeAssets({ list: FIXTURE, ...opts });
+// 연합캠프는 신청 기록 전체에서 인원을 다시 세므로, 카운터만이 아니라 그만큼의 신청 기록도 넣어 둔다
+const unityFilled = n => ({ [`camp:${UNITY}:submissions`]: String(n),
+  [`camp:${UNITY}:reg:seed`]: JSON.stringify({ regId: 'seed', campId: UNITY, registrationType: 'group', groupCount: n, participants: [], church: '먼저 신청한 교회' }) });
 
 async function register(overrides = {}, { assets = fixtureAssets(), seed = {} } = {}) {
   resetCampCapacityCache();
@@ -137,16 +140,16 @@ test('명단 추후 제출 단체도 정원과 예비가 모두 차면 마감으
   assert.equal(jejuFull.response.status, 409, JSON.stringify(jejuFull.body));
   assert.equal(jejuFull.regs.length, 0);
   // 예비 자리가 하나라도 남아 있으면 교회는 인원과 관계없이 받는다 — 연합캠프는 적어 낸 인원을 바로 센다(campHeadcount)
-  const open = await register({ registrationType: 'group', groupCount: 30, participants: [] }, { seed: { [`camp:${UNITY}:submissions`]: '79' } });
+  const open = await register({ registrationType: 'group', groupCount: 30, participants: [] }, { seed: unityFilled(79) });
   assert.equal(open.response.status, 200, JSON.stringify(open.body));
-  assert.equal(open.regs.length, 1);
+  assert.equal(open.regs.length, 2, '먼저 신청한 교회 + 이번 교회');
   assert.equal(open.body.isWaitlist, true, '다 들어가지 못하는 교회는 예비로');
   assert.equal(open.store.get(`camp:${UNITY}:submissions`), '109');
   // 정원 안에 다 들어가면 예비가 아니다
-  const fits = await register({ registrationType: 'group', groupCount: 10, participants: [] }, { seed: { [`camp:${UNITY}:submissions`]: '60' } });
+  const fits = await register({ registrationType: 'group', groupCount: 10, participants: [] }, { seed: unityFilled(60) });
   assert.equal(fits.body.isWaitlist, false, JSON.stringify(fits.body));
   assert.equal(fits.store.get(`camp:${UNITY}:submissions`), '70');
-  const wait = await register({ registrationType: 'group', groupCount: 11, participants: [] }, { seed: { [`camp:${UNITY}:submissions`]: '60' } });
+  const wait = await register({ registrationType: 'group', groupCount: 11, participants: [] }, { seed: unityFilled(60) });
   assert.equal(wait.response.status, 200, JSON.stringify(wait.body));
   assert.equal(wait.body.isWaitlist, true);
   assert.equal(wait.store.get(`camp:${UNITY}:submissions`), '71');
@@ -182,7 +185,7 @@ test('예비 번호는 겹치지 않는다 — 0명으로 세는 명단 추후 �
 });
 
 test('연합캠프 예비 번호는 예비로 받은 순서대로(인원으로 세면 번호가 크게 뛴다)', async () => {
-  const seed = { [`camp:${UNITY}:submissions`]: '75' };
+  const seed = unityFilled(75);
   const group = { registrationType: 'group', groupCount: 30, participants: [] };
   const first = await register(group, { seed });
   assert.equal(first.body.waitlistNumber, 1, JSON.stringify(first.body));
