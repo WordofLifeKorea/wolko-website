@@ -358,7 +358,7 @@
     var ko = currentLang() !== 'en';
     var drawer = document.createElement('nav');
     drawer.className = 'wolko-drawer'; drawer.id = 'wolkoDrawer'; drawer.setAttribute('aria-label', 'WOLKO Portal');
-    var html = '<div class="wolko-drawer-head"><img src="/images/WOLKO Circle.png" alt=""><b>WOLKO Portal</b><button type="button" class="wolko-drawer-close" aria-label="Close menu">×</button></div>';
+    var html = '<div class="wolko-drawer-head"><img src="/images/wolko-logo-portal.svg?v=1" width="185" height="36" alt="WOLKO 월코 Portal"><button type="button" class="wolko-drawer-close" aria-label="Close menu">×</button></div>';
     GROUPS.forEach(function (g) {
       html += '<div class="wolko-drawer-group" data-ko="' + g.ko + '" data-en="' + g.en + '"></div>';
       TOOLS.filter(function (tool) { return tool.group === g.id; }).forEach(function (tool) {
@@ -424,8 +424,7 @@
     rail.className = 'wolko-rail';
 
     var html = '<a class="wolko-rail-logo-link" href="/portal">' +
-      '<img class="wolko-rail-logo" src="/images/WOLKO Circle.png" alt="WOLKO">' +
-      '<span class="wolko-rail-logo-text"><span class="wolko-rail-logo-name">WOLKO Portal</span><span class="wolko-rail-logo-sub">Word of Life Korea</span></span></a>' +
+      '<img class="wolko-rail-logo" src="/images/wolko-logo-portal.svg?v=1" width="196" height="38" alt="WOLKO 월코 Portal"></a>' +
       '<div class="wolko-rail-divider"></div>';
 
     GROUPS.forEach(function (g) {

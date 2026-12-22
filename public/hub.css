@@ -94,13 +94,8 @@ body.hub-modal-open { overflow: hidden; }
   text-decoration: none;
   color: #fff;
 }
-.hub-sidebar-brand img {
-  width: 32px; height: 32px; border-radius: var(--ws-radius-sm, 8px); flex-shrink: 0;
-  box-shadow: none;
-}
-.hub-sidebar-brand-text { display: flex; flex-direction: column; gap: 1px; }
-.hub-sidebar-brand-name { font: 800 14.5px/1.2 var(--f-sans); letter-spacing: -.01em; }
-.hub-sidebar-brand-sub { font: 700 9.5px/1 var(--f-sans); letter-spacing: .09em; color: rgba(255,255,255,.5); text-transform: uppercase; }
+.hub-sidebar-brand picture { display: block; min-width: 0; }
+.hub-sidebar-brand img { display: block; width: auto; height: 38px; max-width: 100%; }
 
 .hub-nav-label {
   padding: 0 11px 8px;
@@ -258,8 +253,7 @@ body.hub-modal-open { overflow: hidden; }
     overflow: visible;
   }
   .hub-sidebar-brand { padding: 0; margin: 0; border: none; }
-  .hub-sidebar-brand img { width: 30px; height: 30px; border-radius: var(--ws-radius-sm, 8px); }
-  .hub-sidebar-brand-text { display: none; }
+  .hub-sidebar-brand img { height: 32px; }
   .hub-nav-label { display: none; }
   /* 도구 메뉴는 본문의 카드 그리드가 이미 같은 목록을 훨씬 큼직하게 보여주므로,
      좁은 화면에서 로고와 승인 대기 버튼 사이에 끼어 거의 안 보이던 가로 스크롤
@@ -917,9 +911,8 @@ body.hub-modal-open { overflow: hidden; }
   .hub-nav { display: flex; position: fixed; top: 0; bottom: 0; right: 0; left: auto; z-index: 60; width: min(310px, 86vw); padding: calc(14px + var(--hub-safe-top)) 14px calc(24px + var(--hub-safe-bottom)); flex: none; overflow-y: auto; overscroll-behavior: contain; background: radial-gradient(circle at 15% 0%, rgba(255,255,255,.08), transparent 45%), linear-gradient(175deg, #003548 0%, #004f68 45%, #00668a 100%); box-shadow: -18px 0 40px -12px rgba(0, 20, 30, .5); transform: translateX(105%); visibility: hidden; transition: transform .28s cubic-bezier(.2, .8, .3, 1), visibility 0s linear .28s; }
   body.hub-nav-open .hub-nav { transform: none; visibility: visible; transition: transform .28s cubic-bezier(.2, .8, .3, 1); }
   .hub-nav .hub-nav-label { display: block; }
-  .hub-drawer-head { display: flex; align-items: center; gap: 10px; padding: 4px 4px 14px; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,.12); color: #fff; }
-  .hub-drawer-head img { width: 32px; height: 32px; border-radius: var(--ws-radius-sm, 8px); }
-  .hub-drawer-head b { flex: 1; font: 800 15px/1.2 var(--f-sans); }
+  .hub-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 4px 14px; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,.12); color: #fff; }
+  .hub-drawer-head img { width: auto; height: 36px; }
   .hub-drawer-close { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,.12); color: #fff; font: 400 24px/1 var(--f-sans); cursor: pointer; }
   .hub-nav-item { padding: 11px 12px 11px 14px; font-size: 14.5px; }
   .hub-nav-backdrop { display: block; position: fixed; inset: 0; z-index: 55; background: rgba(0, 18, 28, .52); opacity: 0; pointer-events: none; transition: opacity .25s; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
@@ -1033,12 +1026,10 @@ body.hub-modal-open { overflow: hidden; }
   .hub-meals, .hub-runs { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* 휴대폰 상단 바: 로고 옆에 이름(WOLKO 포탈)을 보이고, 로그아웃은 아이콘 단추로 줄여 자리를 낸다 — 다른 포탈 페이지와 같은 모양 */
+/* 휴대폰 상단 바: 로고가 남는 폭에 맞춰 줄고(object-fit), 로그아웃은 아이콘 단추로 줄여 자리를 낸다 — 다른 포탈 페이지와 같은 모양 */
 @media (max-width: 767px) {
   .hub-sidebar-brand { flex: 1 1 auto; min-width: 0; gap: 8px; }
-  .hub-sidebar-brand-text { display: flex; min-width: 0; }
-  .hub-sidebar-brand-sub { display: none; }
-  .hub-sidebar-brand-name { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hub-sidebar-brand img { object-fit: contain; object-position: left center; }
 }
 @media (max-width: 480px) {
   /* inline-grid 로 두면 숨긴 글자(font-size 0)가 보이지 않는 둘째 줄이 되어 아이콘이 위로 4px 밀린다 → flex 로 가운데 */
