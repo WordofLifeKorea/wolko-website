@@ -1027,6 +1027,7 @@ async function openSource(folder) {
   const { srcDir, stale } = await syncSource(folder);
   if (isHtmlFolder(folder)) {
     const info = openHtml(srcDir);
+    info.syncedAt = Date.now();
     msCache.set(folder, info);
     return { ...info, stale };
   }
@@ -1130,7 +1131,18 @@ function localFonts(html, srcDir) {
     return m;
   });
 }
-async function sourceInfo(folder) { return msCache.get(folder) || openSource(folder); }
+// NAS HTML 책은 앱을 켜 둔 사이에도 NAS 에서 그림·style.css·판 HTML 이 바뀔 수 있다 (디자인 작업).
+// 1분이 지났으면 다시 맞춰 본다 (바뀐 파일만 받는다). NAS 에 닿지 못하면 지난번 것을 그대로
+const HTML_RESYNC_MS = 60 * 1000;
+const resyncing = new Map();
+async function sourceInfo(folder) {
+  const c = msCache.get(folder);
+  const html = typeof folder === 'string' && folder.startsWith(HTML_PREFIX);
+  if (c && !(html && Date.now() - (c.syncedAt || 0) > HTML_RESYNC_MS)) return c;
+  if (!c) return openSource(folder);
+  if (!resyncing.has(folder)) resyncing.set(folder, openSource(folder).then(i => msCache.get(folder) || i, () => c).finally(() => resyncing.delete(folder)));
+  return resyncing.get(folder);
+}
 // 자릿수로만 글을 찾는 예전 원고는, 초안을 다른 버전 원고의 같은 번호에 쓰지 않는다.
 function sourceVersion(info, folder) {
   return crypto.createHash('sha256').update(JSON.stringify([folder, info.kind, info.units || info.lessons])).digest('hex');
