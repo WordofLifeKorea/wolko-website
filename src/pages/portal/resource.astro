@@ -130,9 +130,10 @@ const pyeongtaekMissionaries = (await getCollection('team'))
     .pub-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px 10px 20px; background: #fff; border-bottom: 1px solid #e6dfd3; }
     .pub-head strong { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pub-head-btns { display: flex; gap: 8px; align-items: center; flex: none; }
-    .pub-head .log-secondary { min-height: 36px; padding: 0 14px; font-size: 13px; }
-    .pub-x { width: 36px; height: 36px; border: 0; border-radius: 999px; background: #f1ece3; cursor: pointer; font-size: 16px; }
+    .pub-head .log-secondary { min-height: 46px; padding: 0 14px; font-size: 13px; }
+    .pub-x { width: 46px; height: 46px; border: 0; border-radius: 999px; background: #f1ece3; cursor: pointer; font-size: 16px; }
     .pub-frame { flex: 1; width: 100%; border: 0; background: #f7f2ea; }
+    .resource-card[aria-busy="true"] { opacity: .6; cursor: progress; }
     .resource-card.has-pub .resource-thumb img { object-fit: cover; }
     @media (max-width: 720px) { .pub-overlay { padding: 0; } .pub-card { border-radius: 0; height: 100%; } }
   </style>
@@ -670,7 +671,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
     function loadPubBooks() {
       if (pubLoading) return pubLoading;
       pubLoading = (async () => {
-        const res = await fetch('/api/sourcebook/books', { headers: authHeaders() });
+        const res = await fetch('/api/sourcebook/books', { headers: authHeaders(), signal: AbortSignal.timeout(10000) });
         if (!res.ok) return;
         const data = await res.json();
         const rank = b => Number.isInteger(b.order) ? b.order : 9999;
@@ -716,8 +717,11 @@ const pyeongtaekMissionaries = (await getCollection('team'))
       // 책장 목록이 오기 전에 눌러도 정보 창으로 새지 않고 그 책이 열리게 기다린다
       if (!pubBooks) {
         pubOpening = id;
+        const waiting = document.querySelector(`#resourceGrid [data-rid="${CSS.escape(id)}"]`);
+        waiting?.setAttribute('aria-busy', 'true');
         await loadPubBooks();
-        if (pubOpening !== id) return; // 기다리는 동안 다른 카드를 눌렀다
+        waiting?.removeAttribute('aria-busy');
+        if (pubOpening !== id) return; // 기다리는 동안 다른 카드나 다른 창을 열었다
         pubOpening = '';
       }
       const item = resources.find(x => x.id === id);
@@ -732,10 +736,15 @@ const pyeongtaekMissionaries = (await getCollection('team'))
       box.addEventListener('click', ev => { if (ev.target === box) closePub(); });
       document.body.append(box);
       document.body.style.overflow = 'hidden';
+      pubCardId = id;
+      box.querySelector('.pub-x').focus({ preventScroll: true });
     }
+    let pubCardId = '';
     function closePub() {
       const box = document.getElementById('pubOverlay');
-      if (box) { box.remove(); document.body.style.overflow = ''; }
+      if (!box) return;
+      box.remove(); document.body.style.overflow = '';
+      document.querySelector(`#resourceGrid [data-rid="${CSS.escape(pubCardId)}"]`)?.focus({ preventScroll: true });
     }
     document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document.getElementById('pubOverlay')) closePub(); });
 
@@ -2771,6 +2780,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
       openEditor(currentItem.id);
     }
     function openEditor(id = '') {
+      pubOpening = '';
       const item = resources.find(entry => entry.id === id) || null;
       currentItem = item;
       currentFolderId = null;
@@ -2921,6 +2931,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
     let matMonths = [];
     const matTime = ms => { try { return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms)); } catch { return ''; } };
     function openMatReport() {
+      pubOpening = '';
       if (!canWrite) return;
       $('matOverlay').hidden = false; document.body.style.overflow = 'hidden';
       document.querySelectorAll('#matOverlay [data-mt]').forEach(el => { el.textContent = mt(el.dataset.mt); });
