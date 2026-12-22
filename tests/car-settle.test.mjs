@@ -236,3 +236,10 @@ test('only drivers with a personal trip of their own are told to load the settle
   const acct = await user(ACCT);
   assert.deepEqual([acct.canSettle, acct.settleMine], [true, false]);
 });
+
+test('items carry the driver email for grouping by person, and drivers get only their own', async () => {
+  const { env, tok } = await setup();
+  const items = async email => (await (await get(env, tok[email])).json()).items;
+  assert.deepEqual([...new Set((await items(ACCT)).map(i => i.userEmail))].sort(), [DRIVER, OTHER].sort());
+  assert.deepEqual([...new Set((await items(DRIVER)).map(i => i.userEmail))], [DRIVER]);
+});

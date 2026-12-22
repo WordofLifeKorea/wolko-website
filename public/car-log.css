@@ -323,20 +323,39 @@ button:disabled { opacity:.48; cursor:not-allowed; }
   .log-settle-side .log-settle-btn { flex:1; }
 }
 
-/* 여러 건 정산 완료: 달별 묶음 · 체크박스 */
+/* 회계 칸 접기 — 머리글 어디를 눌러도 접고 펼친다(버튼이 머리글을 덮는다) */
+.log-settle-fold { position:relative; flex-wrap:wrap; gap:4px 12px; padding-right:36px; }
+.log-settle-panel.is-shut .log-settle-fold { margin-bottom:0; }
+.log-settle-count { color:var(--muted); font-size:14px; font-weight:800; font-variant-numeric:tabular-nums; }
+.log-settle-count:empty { display:none; }
+.log-settle-count.has-open { color:#8a5300; }
+.log-settle-toggle { position:absolute; inset:0; display:flex; align-items:center; justify-content:flex-end; padding:0 6px 0 0; border:0; background:none; cursor:pointer; }
+.log-settle-fold .log-settle-toggle { min-height:0 !important; height:auto !important; }
+.log-settle-toggle::after { content:''; position:absolute; inset:-14px -12px; }
+.log-settle-toggle:focus-visible { outline:2px solid var(--blue); outline-offset:6px; border-radius: var(--ws-radius-sm, 8px); }
+.log-settle-toggle[aria-expanded="true"] .log-chev { transform:rotate(180deg); }
 /* 고르기 줄은 목록을 내리는 동안 머리글(--settle-stick, car-log.js stickyTop) 바로 밑에 붙어 있다 */
 .log-settle-bulk { position:sticky; top:var(--settle-stick, 0px); z-index:6; display:flex; align-items:center; flex-wrap:wrap; gap:10px 14px; margin:0 0 10px; padding:8px 0; background:#fff; }
 .log-settle-bulk #settleBulkBtn { margin-left:auto; }
 .log-settle-pay { margin:0 0 14px; padding:12px 14px; border:1px solid var(--line); border-radius: var(--ws-radius-sm, 8px); background:#fbfcfd; }
-.log-settle-month { display:flex; align-items:center; gap:10px; padding:10px 16px; background:#f4f8fa; border-top:1px solid #edf2f5; color:var(--ink); font-size:13px; font-weight:800; cursor:pointer; }
-.log-settle-month:first-child { border-top:0; }
+/* 달 고르기 — 옆 탭과 같은 높이 · 글자 */
+.log-settle-monthpick { width:auto; height:38px; margin-left:auto; padding:0 30px 0 12px; border:1px solid var(--line); border-radius: var(--ws-radius-sm, 8px); background-color:#fff; color:var(--ink); font-size:12.5px; font-weight:800; }
+.log-settle-monthpick:not([hidden]) + .log-settle-tabs { margin-left:0; }
 .log-settle-check { width:18px; height:18px; margin:0; flex:none; accent-color:var(--blue); }
 .log-settle-row.has-check { grid-template-columns:auto minmax(0,1fr) auto auto; }
 .log-settle-row.is-selected { background:#f4fafc; }
+/* 사람별 합계 줄 아래 펼친 운행 한 건씩 */
+.log-settle-row.is-sub { padding-left:44px; background:#f7fafb; }
+.log-settle-row.is-sub .log-settle-main b, .log-settle-row.is-sub .log-settle-amt { font-size:13px; }
 @container settle (max-width:520px) {
   .log-settle-row.has-check { grid-template-columns:auto minmax(0,1fr) auto; }
   .log-settle-row.has-check .log-settle-side { grid-column:2 / -1; }
-  .log-settle-month { padding:10px 12px; }
+  .log-settle-row.is-sub { padding-left:28px; }
+}
+@media (max-width:640px) {
+  /* 폰: 요약 한 줄, 그 아래 달 고르기와 탭이 나란히 */
+  .log-settle-bar strong { flex:1 1 100%; }
+  .log-settle-bar .log-settle-monthpick { flex:1 1 130px; min-width:0; margin-left:0; }
 }
 @media (max-width:640px) { .log-settle-bulk .log-check { flex:none; } .log-settle-bulk #settleBulkBtn { flex:1 1 180px; } }
 
