@@ -348,12 +348,14 @@ async function onRequestDeleteBase(context) {
     // 스태프 · 크루 지원서는 이메일 중복 표시도 함께 지워야 같은 이메일로 다시 지원할 수 있다(그 사이 새 지원서의 표시로 바뀌었으면 그대로 둔다)
     const staffKey = reg.registrationType === 'staff' && reg.email ? staffEmailKey(campId, reg.email) : null;
     const clearStaffKey = !!staffKey && await env.CAMP_KV.get(staffKey) === regId;
+    // 같은 이메일의 지원서가 또 남아 있으면(동시에 두 번 접수된 경우) 표시를 지우지 않고 그 지원서로 옮긴다
+    const otherStaff = clearStaffKey && campRegs.find(r => r.regId !== regId && r.registrationType === 'staff' && r.email === reg.email);
     await env.CAMP_KV.put(trashKey(campId, regId), JSON.stringify({ campId, regId, deletedAt: new Date().toISOString(), reg }), { expirationTtl: TRASH_TTL_SECONDS });
     await Promise.all([
       env.CAMP_KV.delete(regKey),
       reg.email ? env.CAMP_KV.delete(dupeKey) : Promise.resolve(),
       personKey ? env.CAMP_KV.delete(personKey) : Promise.resolve(),
-      clearStaffKey ? env.CAMP_KV.delete(staffKey) : Promise.resolve(),
+      otherStaff ? env.CAMP_KV.put(staffKey, otherStaff.regId) : clearStaffKey ? env.CAMP_KV.delete(staffKey) : Promise.resolve(),
     ]);
 
     const remainingRegs = campRegs.filter(item => item.regId !== regId);

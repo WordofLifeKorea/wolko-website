@@ -85,3 +85,27 @@ test('복원하면 이메일 중복 표시도 돌아온다', async t => {
   assert.equal(s.store.get(emailKey), old.regId);
   assert.equal((await s.apply(crewForm)).status, 409);
 });
+
+test('여러 캠프에 스태프로 지원했으면 모두 지워야 크루로 다시 지원할 수 있다(반만 크루가 되지 않는다)', async t => {
+  const s = await setup(t);
+  const other = '2027-summer';
+  const two = { availableCamps: [campId, other], availableCampNames: ['겨울 캠프', '여름 캠프'] };
+  assert.equal((await s.apply({ ...staffForm, ...two })).status, 200);
+  await s.remove(s.regs()[0].regId);
+  const half = await s.apply({ ...crewForm, ...two });
+  assert.equal(half.status, 409);
+  assert.match(half.body.error, /스태프로 지원하신 캠프.*여름 캠프/);
+  assert.equal(s.regs().length, 0, '일부만 접수되지 않는다');
+  assert.equal((await s.apply({ ...staffForm, ...two })).status, 200, '같은 구분이면 예전처럼 빠진 캠프만 새로 받는다');
+  assert.equal(s.regs().length, 1);
+});
+
+test('같은 이메일 지원서가 둘이면 하나를 지워도 남은 지원서가 계속 막는다', async t => {
+  const s = await setup(t);
+  await s.apply(staffForm);
+  const [first] = s.regs();
+  s.store.set(`camp:${campId}:reg:twin`, JSON.stringify({ ...first, regId: 'twin' }));
+  await s.remove(first.regId);
+  assert.equal(s.store.get(emailKey), 'twin');
+  assert.equal((await s.apply(crewForm)).status, 409);
+});

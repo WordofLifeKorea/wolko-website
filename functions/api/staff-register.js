@@ -267,6 +267,13 @@ export async function onRequestPost(context) {
     // 선택한 캠프마다 한 건씩 저장해서 캠프별 관리자 목록에 모두 보이게 한다.
     // 이미 같은 이메일로 지원한 캠프는 건너뛰고, 전부 이미 지원한 캠프면 409. 관리자가 지운 지원서는 치지 않는다(잘못 지원 → 삭제 → 다시 지원).
     const dupeChecks = await Promise.all(availableCamps.map(id => activeStaffRegId(env, id, email)));
+    // 고른 캠프 중 하나라도 다른 구분(스태프 ↔ 크루)으로 낸 지원서가 남아 있으면 받지 않는다 — 한 사람이 캠프마다 스태프와 크루로 갈리지 않게
+    const activeRegs = await Promise.all(availableCamps.map((id, i) => dupeChecks[i] ? env.CAMP_KV.get(`camp:${id}:reg:${dupeChecks[i]}`, 'json') : null));
+    const otherRole = availableCamps.map((id, i) => i).filter(i => activeRegs[i] && (activeRegs[i].role || 'staff') !== role);
+    if (otherRole.length) {
+      const names = otherRole.map(i => activeRegs[i].campTitleKo || availableCamps[i]).join(', ');
+      return Response.json({ error: `이미 ${role === 'crew' ? '스태프' : '크루'}로 지원하신 캠프가 있습니다: ${names}. 지원 구분을 바꾸시려면 월코에 연락해 기존 지원서를 먼저 삭제해 주세요.` }, { status: 409, headers: CORS });
+    }
     const newCampIdx = availableCamps.map((_, i) => i).filter(i => !dupeChecks[i]);
     if (!newCampIdx.length) {
       return Response.json({ error: '선택한 캠프에 이미 지원하신 이메일 주소입니다.' }, { status: 409, headers: CORS });
