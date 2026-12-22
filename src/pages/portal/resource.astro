@@ -731,20 +731,29 @@ const pyeongtaekMissionaries = (await getCollection('team'))
       const box = document.createElement('div');
       box.id = 'pubOverlay'; box.className = 'pub-overlay';
       box.innerHTML = `<div class="pub-card" role="dialog" aria-modal="true" aria-label="${esc(item.title)}"><div class="pub-head"><strong>${esc(item.title)}</strong><span class="pub-head-btns"><button type="button" class="log-secondary pub-info">${esc(mt('pubInfo'))}</button><button type="button" class="pub-x" aria-label="닫기 / Close">✕</button></span></div><iframe class="pub-frame" title="WOLKO Publisher" src="/publisher/?book=${encodeURIComponent(book.id)}"></iframe></div>`;
-      box.querySelector('.pub-x').addEventListener('click', closePub);
-      box.querySelector('.pub-info').addEventListener('click', () => { closePub(); openEditor(id); });
+      box.querySelector('.pub-x').addEventListener('click', () => closePub());
+      box.querySelector('.pub-info').addEventListener('click', () => pubToEditor(id));
       box.addEventListener('click', ev => { if (ev.target === box) closePub(); });
       document.body.append(box);
       document.body.style.overflow = 'hidden';
       pubCardId = id;
       box.querySelector('.pub-x').focus({ preventScroll: true });
     }
+    // 책 창 → 정보 창. 책 창이 쓰던 뒤로가기 칸(wolko-back-close 의 wlm)이 치워진 뒤에 열어야 뒤로가기 한 번에 정보 창이 닫힌다
+    async function pubToEditor(id) {
+      closePub(false);
+      pubOpening = id;
+      for (let i = 0; i < 20 && (i < 3 || history.state?.wlm); i++) await new Promise(done => setTimeout(done, 30));
+      if (pubOpening !== id) return; // 그 사이 다른 창을 열었다
+      openEditor(id);
+      $('editorOverlay').querySelector('.icon-close')?.focus({ preventScroll: true });
+    }
     let pubCardId = '';
-    function closePub() {
+    function closePub(refocus = true) {
       const box = document.getElementById('pubOverlay');
       if (!box) return;
       box.remove(); document.body.style.overflow = '';
-      document.querySelector(`#resourceGrid [data-rid="${CSS.escape(pubCardId)}"]`)?.focus({ preventScroll: true });
+      if (refocus) document.querySelector(`#resourceGrid [data-rid="${CSS.escape(pubCardId)}"]`)?.focus({ preventScroll: true });
     }
     document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document.getElementById('pubOverlay')) closePub(); });
 
