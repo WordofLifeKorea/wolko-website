@@ -135,3 +135,10 @@ test('mouse highlight anchors its start boundary on pointerdown, follows scroll,
   assert.match(page, /function layerEdgeBoundary\(textLayerEl, x, y\)/);
   assert.match(page, /document\.addEventListener\('pointerup', onUp\)/);
 });
+
+// 카드와 책 창은 스크립트가 만든다. 그냥 <style>이면 Astro 가 범위를 붙여 스타일이 빠지고,
+// 책 창이 페이지 맨 아래에 생겨 카드를 눌러도 안 열리는 것처럼 보인다 (2026-12-22)
+test('책 창 스타일은 스크립트가 만든 요소에도 적용된다', () => {
+  assert.doesNotMatch(page, /<style>/);
+  assert.match(page, /\.pub-overlay \{ position: fixed/);
+});

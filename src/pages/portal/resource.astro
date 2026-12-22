@@ -121,8 +121,10 @@ const pyeongtaekMissionaries = (await getCollection('team'))
   </script>
   <script is:inline src="/wolko-session.js?v=2"></script>
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
-  <style>
-    /* 작업 중인 자료 → WOLKO Publisher 창 (책 읽기·판 고르기·문구 고치기) */
+  <style is:inline>
+    /* 작업 중인 자료 → WOLKO Publisher 창 (책 읽기·판 고르기·문구 고치기)
+       is:inline 필수: 카드와 창을 스크립트가 만들어서, 그냥 style 태그면 Astro 가 붙이는 범위 표시가 없어 스타일이 안 먹는다
+       (2026-12-22: 창이 화면 위가 아니라 페이지 맨 아래에 생겨 눌러도 안 열리는 것처럼 보였다) */
     .pub-overlay { position: fixed; inset: 0; z-index: 1200; background: rgba(15, 30, 40, .55); display: flex; align-items: center; justify-content: center; padding: 24px; }
     .pub-card { width: min(1280px, 100%); height: min(920px, 100%); background: #f7f2ea; border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(0, 0, 0, .3); }
     .pub-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px 10px 20px; background: #fff; border-bottom: 1px solid #e6dfd3; }
@@ -674,7 +676,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
         const rank = b => Number.isInteger(b.order) ? b.order : 9999;
         pubBooks = (Array.isArray(data.books) ? data.books : []).filter(b => b && b.html === true && typeof b.fromPath === 'string' && b.fromPath).sort((a, b) => rank(a) - rank(b));
         paintPubCovers();
-      })().catch(() => {});
+      })().catch(() => {}).finally(() => { if (!pubBooks) pubLoading = null; }); // 못 받았으면 다음에 누를 때 다시
       return pubLoading;
     }
     function pubCoverUrl(ref) {
@@ -709,7 +711,15 @@ const pyeongtaekMissionaries = (await getCollection('team'))
         thumb.replaceChildren(img);
       });
     }
-    function openResource(id) {
+    let pubOpening = '';
+    async function openResource(id) {
+      // 책장 목록이 오기 전에 눌러도 정보 창으로 새지 않고 그 책이 열리게 기다린다
+      if (!pubBooks) {
+        pubOpening = id;
+        await loadPubBooks();
+        if (pubOpening !== id) return; // 기다리는 동안 다른 카드를 눌렀다
+        pubOpening = '';
+      }
       const item = resources.find(x => x.id === id);
       const book = pubBookFor(item);
       if (!book) return openEditor(id);
