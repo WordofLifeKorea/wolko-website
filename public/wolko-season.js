@@ -47,7 +47,7 @@
     + '.ws-art .ws-glow{mix-blend-mode:screen;animation:ws-twinkle 2.8s ease-in-out infinite alternate}'
     + '@keyframes ws-twinkle{from{opacity:.25}to{opacity:1}}'
     // 모서리 전나무 · 호랑가시: 왼쪽 그림을 뒤집어 오른쪽에 쓴다
-    + '.ws-bough{top:0;z-index:1;width:clamp(170px,31vw,440px);aspect-ratio:840/850;filter:drop-shadow(0 8px 14px rgba(0,0,0,.35));animation:ws-drop 1.1s .2s cubic-bezier(.2,.8,.2,1) both}'
+    + '.ws-bough{top:0;z-index:1;width:clamp(104px,17vw,236px);aspect-ratio:840/850;filter:drop-shadow(0 4px 8px rgba(0,0,0,.28));animation:ws-drop 1.1s .2s cubic-bezier(.2,.8,.2,1) both}'
     + '.ws-bough--l{left:-10px;--ws-flip:1}.ws-bough--r{right:-10px;--ws-flip:-1}'
     + '@keyframes ws-drop{from{opacity:0;transform:translateY(-36px) scaleX(var(--ws-flip))}to{opacity:1;transform:scaleX(var(--ws-flip))}}'
     // 포탈 로그인: 카드는 장식 · 눈보다 위, 언어 단추는 장식 위에서도 읽히게 바탕을 짙게
@@ -95,7 +95,7 @@
   (document.head || document.documentElement).appendChild(style);
 
   /* ───────── 그림(제미나이로 그린 것) — 장식이라 읽어 주지 않고(alt=""), 그림을 바꾸면 V 를 올린다 ───────── */
-  var IMG = '/images/season/xmas-', V = '.webp?v=1';
+  var IMG = '/images/season/xmas-', V = '.webp?v=2';
   function pic(name, cls) { return '<img src="' + IMG + name + V + '" alt="" decoding="async" draggable="false"' + (cls ? ' class="' + cls + '"' : '') + '>'; }
   /** 전구가 깜박이는 장식 한 개 */
   function art(name, cls) {
