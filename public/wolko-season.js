@@ -1,11 +1,11 @@
 /*
  * 계절 장식 — 성탄 (12월 1일 ~ 12월 26일, 한국 시간). 날짜가 되면 저절로 켜지고 지나면 꺼진다.
- *   홈페이지: 첫 화면(#heroSection) 위쪽 두 모서리에 전나무 · 호랑가시 장식(꼬마전구가 은은히 깜박인다)과 천천히 내리는 눈,
+ *   홈페이지: 메뉴 막대(#mainNav) 위에 쌓인 눈과 작은 고드름, 아래에 꼬마전구 줄(하나씩 따로 은은히 깜박이고 살짝 흔들린다). 첫 화면에는 천천히 내리는 눈,
  *             그 아래에 베들레헴 밤 그림 띠(말씀 한 구절 + 성탄절까지 N일). 모든 페이지의 머리글 로고에 호랑가시 가지
- *   포탈: 메뉴 · 머리글 로고에 같은 가지, 첫 화면 인사 자리(.ph-head)를 눈 내린 교회 그림 배너로, 로그인 화면에도 장식과 눈
+ *   포탈: 메뉴 · 머리글 로고에 같은 가지, 첫 화면 인사 자리(.ph-head)를 눈 내린 교회 그림 배너로, 로그인 화면에는 위쪽 전구 줄 · 카드 위에 쌓인 눈 · 내리는 눈
  * 그림은 제미나이로 그려 /images/season/xmas-*.webp 에 둔다(2026-12). 기간에만 받는다 — 기간이 지나면 이 파일이 아무것도 하지 않는다.
  * 미리 보기: 주소 끝에 ?season=christmas (끄기: ?season=off) — 이 탭에서만 기억한다.
- * 움직임 줄이기 설정이면 눈은 내리지 않는다. 장식은 모두 클릭을 막지 않는다(pointer-events: none).
+ * 움직임 줄이기 설정이면 눈은 내리지 않고 전구 · 눈 장식은 멈춘 그림으로 둔다. 장식은 모두 클릭을 막지 않는다(pointer-events: none).
  * BaseLayout(홈페이지)과 wolko-rail.js(포탈 도구 페이지)가 불러오므로, 두 번 불려도 한 번만 돈다.
  */
 (function () {
@@ -46,13 +46,12 @@
     + '.ws-art img{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;margin:0;border:0;border-radius:0;box-shadow:none}'
     + '.ws-art .ws-glow{mix-blend-mode:screen;animation:ws-twinkle 2.8s ease-in-out infinite alternate}'
     + '@keyframes ws-twinkle{from{opacity:.25}to{opacity:1}}'
-    // 모서리 전나무 · 호랑가시: 왼쪽 그림을 뒤집어 오른쪽에 쓴다
-    + '.ws-bough{top:0;z-index:1;width:clamp(104px,17vw,236px);aspect-ratio:840/850;filter:drop-shadow(0 4px 8px rgba(0,0,0,.28));animation:ws-drop 1.1s .2s cubic-bezier(.2,.8,.2,1) both}'
-    + '.ws-bough--l{left:-10px;--ws-flip:1}.ws-bough--r{right:-10px;--ws-flip:-1}'
-    + '@keyframes ws-drop{from{opacity:0;transform:translateY(-36px) scaleX(var(--ws-flip))}to{opacity:1;transform:scaleX(var(--ws-flip))}}'
+    // 메뉴 막대 · 로그인 화면 위쪽의 눈과 전구 줄(캔버스). z-index -1: 막대 바탕 위 · 글자와 단추 아래라 아무것도 가리지 않는다
+    + '.ws-trim{position:absolute;z-index:-1;display:block;max-width:none;pointer-events:none;opacity:0;transition:opacity .5s ease}.ws-trim.on{opacity:1}'
+    + 'html:has(.mobile-menu.open) #mainNav>.ws-trim{opacity:0;transition:none}'   // 휴대폰 메뉴를 펴면 전구가 첫 항목에 겹치므로 감춘다
+    + '.login-screen.portal-auth>.ws-trim{z-index:1;margin:0}'
     // 포탈 로그인: 카드는 장식 · 눈보다 위, 언어 단추는 장식 위에서도 읽히게 바탕을 짙게
     + '.login-screen.portal-auth>.login-card{position:relative;z-index:2}'
-    + '.login-screen.portal-auth>.ws-bough--r{right:0}'   // 이 화면은 스스로 스크롤하므로 밖으로 내밀면 옆으로 밀린다
     + '.auth-lang{background:rgba(4,34,46,.82)!important}'
     // 홈페이지: 베들레헴 밤 띠
     + '.ws-nativity{position:relative;isolation:isolate;overflow:hidden;background:#0d1b2b;color:#fff}'
@@ -87,8 +86,8 @@
     +   '.ws-nativity-in{min-height:0;padding:322px 0 44px}.ws-nativity-in>*{max-width:none}'
     +   '.ws-nativity-verse{font-size:25px}'
     + '}'
-    + '@media print{.ws-art,.ws-snow,.ws-nativity,.ws-banner{display:none!important}}'
-    + '@media (prefers-reduced-motion:reduce){.ws-holly,.ws-bough,.ws-art .ws-glow{animation:none}.ws-bough{transform:scaleX(var(--ws-flip))}}';
+    + '@media print{.ws-art,.ws-trim,.ws-snow,.ws-nativity,.ws-banner{display:none!important}}'
+    + '@media (prefers-reduced-motion:reduce){.ws-holly,.ws-art .ws-glow{animation:none}.ws-trim{transition:none}}';
   var style = document.createElement('style');
   style.setAttribute('data-wolko-season', '');
   style.textContent = css;
@@ -103,11 +102,6 @@
     el.className = 'ws-art ' + cls; el.setAttribute('aria-hidden', 'true');
     el.innerHTML = pic(name) + pic(name + '-glow', 'ws-glow');
     return el;
-  }
-  /** 위쪽 두 모서리에 전나무 · 호랑가시. before 가 있으면 그 앞(글자 아래)에 둔다 */
-  function boughs(host, before) {
-    if (!host || host.querySelector('.ws-bough')) return;
-    ['l', 'r'].forEach(function (side) { host.insertBefore(art('corner', 'ws-bough ws-bough--' + side), before || null); });
   }
   var HOLLY = pic('sprig');
   var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.5l2.6 6.1 6.6.6-5 4.4 1.5 6.5L12 16.7 6.3 20.1l1.5-6.5-5-4.4 6.6-.6z" fill="#ffd65a" stroke="#c99a12" stroke-width="1" stroke-linejoin="round"/></svg>';
@@ -207,6 +201,136 @@
     start();
   }
 
+  /* ───────── 쌓인 눈 · 고드름 · 꼬마전구 줄 — 캔버스 한 장에 그린다. 눈은 한 번만 그려 두고 전구와 반짝임만 다시 그린다 ─────────
+   * host: 붙일 곳(메뉴 막대, 로그인 카드, 로그인 화면). opt.snow 위에 눈 / opt.ice 아래 양 끝 고드름 / opt.lights 아래 전구 줄
+   * opt.bar: 막대 높이까지 덮는다(전구가 막대 아래에 달린다). 없으면 host 의 윗변만 꾸민다. opt.hide(host): true 면 숨긴다 */
+  var TAU = Math.PI * 2;
+  /** 정해진 순서의 난수 — 화면 크기가 바뀌어도 모양이 크게 달라지지 않게 */
+  function seeded(n) { return function () { n = (n * 16807) % 2147483647; return (n - 1) / 2147483646; }; }
+  function sheet(w, h, d) { var c = document.createElement('canvas'); c.width = Math.ceil(w * d); c.height = Math.ceil(h * d); var x = c.getContext('2d'); x.scale(d, d); return { c: c, x: x, w: w, h: h }; }
+  function sparkle(c, x, y, r) {
+    c.fillStyle = '#fffaf0'; c.beginPath();
+    for (var i = 0; i < 8; i++) { var a = i * TAU / 8, q = i % 2 ? r * .1 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+    c.fill();
+  }
+  /** 전구 한 알(on: 켜진 모습) — 28×40, 매달리는 점은 (14, 12) */
+  function bulbSheet(d, on) {
+    var s = sheet(28, 40, d), c = s.x; c.translate(14, 12);
+    c.fillStyle = '#1f3529'; c.fillRect(-2.3, -1, 4.6, 5.5);
+    var g = c.createRadialGradient(0, 9, 0, 0, 10, 8);
+    g.addColorStop(0, on ? '#fffbe6' : 'rgba(255,232,180,.7)'); g.addColorStop(.5, on ? '#ffd278' : 'rgba(226,168,84,.75)'); g.addColorStop(1, on ? '#e8932c' : 'rgba(168,98,32,.85)');
+    c.fillStyle = g; c.beginPath(); c.moveTo(-2.4, 4.2); c.bezierCurveTo(-5.6, 8, -4.6, 14, 0, 17); c.bezierCurveTo(4.6, 14, 5.6, 8, 2.4, 4.2); c.fill();
+    return s;
+  }
+  function glowSheet(d) {
+    var s = sheet(60, 60, d), g = s.x.createRadialGradient(30, 30, 0, 30, 30, 30);
+    g.addColorStop(0, 'rgba(255,176,74,.6)'); g.addColorStop(.35, 'rgba(255,176,74,.21)'); g.addColorStop(1, 'rgba(255,176,74,0)');
+    s.x.fillStyle = g; s.x.fillRect(0, 0, 60, 60); return s;
+  }
+  function trim(host, opt) {
+    if (!host || host.querySelector(':scope > .ws-trim')) return;
+    var PX = opt.lights && !opt.edge ? 20 : 0, PT = opt.snow ? 14 : 0;   // 좌우(전구 빛) · 위(눈)로 내미는 만큼. 스스로 스크롤하는 로그인 화면에서는 옆으로 내밀지 않는다
+    var cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+    cv.className = 'ws-trim'; cv.setAttribute('aria-hidden', 'true');
+    cv.style.left = -PX + 'px'; cv.style.top = -PT + 'px';
+    host.insertBefore(cv, host.firstChild);
+    var W = 0, bar = 0, H = 0, d = 1, still = null, flecks = [], wire = null, lit, dim, glow, raf = 0, last = 0, seen = true, timer = 0;
+
+    /** 쌓인 눈: 위는 완만하게 솟고 아래는 군데군데 흘러내린다. 둥근 모서리 안쪽에서 끝난다 */
+    function drawSnow(c, big) {
+      var r = seeded(21), a = 9, b = W - 9, n = Math.max(4, Math.ceil((b - a) / (big ? 46 : 26))), st = (b - a) / n, hs = [], i, y, x, py;
+      for (i = 0; i <= n; i++) hs.push([r(), r()]);
+      c.beginPath(); c.moveTo(a + 1, 6); py = 5;
+      for (i = 0; i <= n; i++) {
+        var e = Math.min(1, Math.min(i, n - i) / 1.6); y = 2 - e * (4 + hs[i][0] * (big ? 7 : 6)); x = a + st * i;
+        if (i) c.bezierCurveTo(x - st / 2, py, x - st / 2, y, x, y); else { c.quadraticCurveTo(a - 1, 4, x, y + 1); y += 1; }
+        py = y;
+      }
+      c.quadraticCurveTo(b + 2, 4, b - 1, 6); py = 6;
+      for (i = n; i >= 0; i--) {
+        y = 6 + Math.min(1, Math.min(i, n - i) / 1.6) * (Math.pow(hs[i][1], 2.2) * (big ? 10 : 6) - 1); x = a + st * i;
+        if (i < n) c.bezierCurveTo(x + st / 2, py, x + st / 2, y, x, y); py = y;
+      }
+      c.closePath();
+      var g = c.createLinearGradient(0, -12, 0, 18); g.addColorStop(0, '#fff'); g.addColorStop(.55, '#f3f8fc'); g.addColorStop(1, '#bcd3e2');
+      c.save(); c.shadowColor = 'rgba(6,34,50,.42)'; c.shadowBlur = 7 * d; c.shadowOffsetY = 3 * d; c.fillStyle = g; c.fill(); c.restore();
+      for (i = 0; i < (big ? 14 : 6); i++) flecks.push([a + 20 + r() * (b - a - 40), -4 + r() * 7, r() * TAU, 4]);
+    }
+    function drawIce(c, big) {
+      var r = seeded(77);
+      for (var side = 0; side < 2; side++) for (var i = 0; i < (big ? 5 : 3); i++) {
+        var q = (big ? 24 : 20) + i * (big ? 21 : 17) + r() * 8, len = (big ? 19 : 12) * (1 - i / (big ? 7 : 5)) * (.6 + r() * .6) + 4, w = 2.4 + r() * 1.6, x = side ? W - q : q, y = bar - 1;
+        var g = c.createLinearGradient(x - w, 0, x + w, 0); g.addColorStop(0, 'rgba(255,255,255,.92)'); g.addColorStop(.5, 'rgba(190,222,240,.72)'); g.addColorStop(1, 'rgba(255,255,255,.8)');
+        c.fillStyle = g; c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x - w * .35, y + len * .55, x, y + len); c.quadraticCurveTo(x + w * .35, y + len * .55, x + w, y); c.fill();
+        if (i % 2 === 0) flecks.push([x - 1, y + len * .35, r() * TAU, 7]);
+      }
+    }
+    function width() { return opt.edge ? host.clientWidth : host.offsetWidth; }   // 스스로 스크롤하는 화면은 스크롤바 폭을 빼야 옆으로 밀리지 않는다
+    function build() {
+      timer = 0;
+      if (!alive || !host.offsetWidth) return;
+      W = width(); bar = opt.bar ? host.offsetHeight : 0; d = Math.min(2, window.devicePixelRatio || 1);
+      var big = W > 640, sag = big ? 30 : 20;
+      H = PT + bar + (opt.lights ? sag + 34 : opt.ice ? 44 : 26);
+      cv.width = Math.round((W + PX * 2) * d); cv.height = Math.round(H * d); cv.style.width = W + PX * 2 + 'px'; cv.style.height = H + 'px';
+      still = sheet(W + PX * 2, H, d); still.x.translate(PX, PT); flecks = [];
+      if (opt.ice) drawIce(still.x, big);
+      if (opt.snow) drawSnow(still.x, big);
+      wire = null;
+      if (opt.lights) {
+        var a = opt.edge ? 0 : 16, n = Math.max(2, Math.round((W - a * 2) / (big ? 205 : 108))), w = (W - a * 2) / n, m = Math.max(3, Math.round(w / (big ? 33 : 26))), r = seeded(3), bulbs = [];
+        for (var k = 0; k < n; k++) for (var i = 0; i < m; i++) bulbs.push([k, (i + .5) / m, r() * TAU, .7 + r() * .9]);
+        wire = { a: a, n: n, w: w, sag: sag, z: big ? 1 : .8, bulbs: bulbs };
+        lit = bulbSheet(d, true); dim = bulbSheet(d, false); glow = glowSheet(d);
+      }
+      paint(reduce ? 2 : performance.now() / 1000);
+      cv.classList.add('on'); start();
+    }
+    function paint(t) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(still.c, 0, 0);
+      ctx.setTransform(d, 0, 0, d, PX * d, PT * d);
+      if (wire) {
+        var sway = reduce ? 0 : Math.sin(t * .7) * 1.6, y0 = bar ? bar - 1 : 0, k, i, u;
+        var px = function (k, u) { return wire.a + wire.w * (k + u) + Math.sin(u * Math.PI) * sway; }, py = function (u) { return y0 + wire.sag * 4 * u * (1 - u); };
+        ctx.lineWidth = 1.7; ctx.strokeStyle = '#16281f'; ctx.beginPath();
+        for (k = 0; k < wire.n; k++) for (i = 0; i <= 20; i++) { u = i / 20; if (k || i) ctx.lineTo(px(k, u), py(u)); else ctx.moveTo(px(k, u), py(u)); }
+        ctx.stroke();
+        wire.bulbs.forEach(function (b) {
+          var on = .5 + .5 * Math.sin(t * b[3] + b[2]);
+          ctx.save(); ctx.translate(px(b[0], b[1]), py(b[1])); ctx.rotate((b[1] - .5) * -.5 + (reduce ? 0 : Math.sin(t * .9 + b[2]) * .07)); ctx.scale(wire.z, wire.z);
+          ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .35 + .65 * on; ctx.drawImage(glow.c, -30, -20, 60, 60);
+          ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.drawImage(dim.c, -14, -12, 28, 40);
+          ctx.globalAlpha = .3 + .7 * on; ctx.drawImage(lit.c, -14, -12, 28, 40);
+          ctx.restore();
+        });
+      }
+      if (!reduce) flecks.forEach(function (f) { var a = Math.pow(Math.max(0, Math.sin(t * 1.1 + f[2])), 12); if (a > .08) { ctx.globalAlpha = a; sparkle(ctx, f[0], f[1], f[3]); } });
+      ctx.globalAlpha = 1;
+    }
+    // 천천히 움직이므로 1초에 30번만 그린다. 숨었거나 탭이 뒤로 가면 멈춘다
+    function frame(now) {
+      raf = 0;
+      if (!alive) { cv.remove(); return; }
+      if (!cv.classList.contains('on') || !seen || document.hidden) return;
+      if (now - last > 30) { last = now; paint(now / 1000); }
+      raf = requestAnimationFrame(frame);
+    }
+    function start() { if (!reduce && alive && !raf && seen && !document.hidden) raf = requestAnimationFrame(frame); }
+    // 막대 크기가 바뀌는 동안(스크롤 전환)에는 숨겨 두고, 멈춘 뒤에 새 크기로 그린다
+    function refresh() {
+      clearTimeout(timer); timer = 0;
+      if (opt.hide && opt.hide()) { cv.classList.remove('on'); return; }
+      if (width() === W && (!opt.bar || host.offsetHeight === bar) && cv.classList.contains('on')) return;
+      if (W) cv.classList.remove('on');
+      timer = setTimeout(build, W ? 180 : 0);
+    }
+    if ('ResizeObserver' in window) new ResizeObserver(refresh).observe(host); else window.addEventListener('resize', refresh);
+    if (opt.hide) new MutationObserver(refresh).observe(host, { attributes: true, attributeFilter: ['class'] });
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { seen = es[es.length - 1].isIntersecting; start(); }).observe(cv);
+    document.addEventListener('visibilitychange', start);
+    refresh();
+  }
+
   /* ───────── 포탈 첫 화면 인사 카드: '성탄절까지 N일' 한 줄 ───────── */
   function daysToChristmas() {
     var t = Date.UTC(today.y, today.m - 1, today.d), x = Date.UTC(today.y, 11, 25);
@@ -254,9 +378,10 @@
   /** 포탈 로그인 · 가입 · 비밀번호 화면: 보이는 화면에만 장식과 눈 */
   function decorateLogin() {
     document.querySelectorAll('.login-screen.portal-auth').forEach(function (scr) {
-      if (scr.classList.contains('hidden') || scr.querySelector('.ws-bough') || getComputedStyle(scr).display === 'none') return;   // 로그인한 뒤에는 style 로 숨긴다 — 그때는 그림을 받지 않는다
+      if (scr.classList.contains('hidden') || scr.querySelector('.ws-trim') || getComputedStyle(scr).display === 'none') return;   // 로그인한 뒤에는 style 로 숨긴다 — 그때는 그리지 않는다
       var card = scr.querySelector('.login-card');
-      boughs(scr, card);
+      trim(scr, { lights: true, edge: true });
+      trim(card, { snow: true });
       snow(scr, { below: '.login-card', max: 70, density: 12000 });
     });
   }
@@ -264,7 +389,8 @@
   function decorateHome() {
     var hero = document.getElementById('heroSection');
     if (!hero) return;
-    boughs(hero, hero.querySelector('.hm-hero-inner'));
+    var nav = document.getElementById('mainNav');   // 스크롤하면 막대가 화면 위에 붙어 눈이 설 자리가 없으므로 그동안은 숨긴다
+    trim(nav, { bar: true, snow: true, ice: true, lights: true, hide: function () { return nav.classList.contains('scrolled'); } });
     if (document.querySelector('.ws-nativity')) return;
     var sec = document.createElement('section');
     sec.className = 'ws-nativity'; sec.setAttribute('aria-label', 'Merry Christmas');
@@ -287,7 +413,7 @@
     if (inSeason()) { if (repaintLine) repaintLine(); if (paintHome) paintHome(); return; }
     alive = false;   // 눈 캔버스는 다음 프레임에 스스로 지운다
     watcher.disconnect();
-    document.querySelectorAll('.ws-holly, #wsXmasLine, .ws-snow, .ws-art, .ws-banner, .ws-nativity').forEach(function (el) { el.remove(); });
+    document.querySelectorAll('.ws-holly, #wsXmasLine, .ws-snow, .ws-trim, .ws-art, .ws-banner, .ws-nativity').forEach(function (el) { el.remove(); });
     document.querySelectorAll('[data-xmas-slot]').forEach(function (el) { el.hidden = true; });
     document.querySelectorAll('.ws-has-banner').forEach(function (el) { el.classList.remove('ws-has-banner'); });
     style.remove();
