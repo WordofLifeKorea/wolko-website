@@ -218,3 +218,21 @@ test('bulk settle accepts at most 50 trips per request', async () => {
   const ids = Array.from({ length: 51 }, (_, i) => `x${i}`);
   assert.equal((await post(env, tok[ACCT], { ids, action: 'settle' })).status, 400);
 });
+
+test('events made in the same millisecond keep their order', () => {
+  const session = { email: ACCT, name: '이예영' }, now = '2026-12-21T03:00:00.000Z';
+  let rec;
+  for (const action of ['settle', 'unsettle', 'settle']) ({ rec } = applySettleAction(entry('x'), rec, action, session, now));
+  assert.equal(rec.status, 'settled');
+  assert.deepEqual(rec.log.map(e => e.at), ['2026-12-21T03:00:00.000Z', '2026-12-21T03:00:00.001Z', '2026-12-21T03:00:00.002Z']);
+});
+
+test('only drivers with a personal trip of their own are told to load the settlement list', async () => {
+  const { env, tok } = await setup();
+  await env.CAMP_KV.put('car:usage:entry:p2', JSON.stringify(entry('p2', { userEmail: OTHER, useType: 'ministry', chargeAccount: 'wolko', purpose: 'Camp' })));
+  const user = async email => (await (await listUsage({ env, request: new Request('https://x/api/car/usage', { headers: { Authorization: `Bearer ${tok[email]}` } }) })).json()).user;
+  assert.equal((await user(DRIVER)).settleMine, true);
+  assert.equal((await user(OTHER)).settleMine, false);
+  const acct = await user(ACCT);
+  assert.deepEqual([acct.canSettle, acct.settleMine], [true, false]);
+});

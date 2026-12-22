@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
-  <link rel="stylesheet" href="/car-log.css?v=32">
+  <link rel="stylesheet" href="/car-log.css?v=33">
   <link rel="stylesheet" href="/wolko-rail.css?v=24">
   <link rel="stylesheet" href="/wolko-header.css?v=19">
   <link rel="stylesheet" href="/wolko-ui.css?v=6">
@@ -26,7 +26,7 @@
   <script src="/wolko-rail.js?v=65" defer></script>
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
   <script src="/wolko-customize.js?v=6" defer></script>
-  <script src="/car-log.js?v=41" defer></script>
+  <script src="/car-log.js?v=42" defer></script>
   <meta name="theme-color" content="#004f68">
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
 </head>
@@ -74,10 +74,17 @@
     </section>
 
     <div id="logApp" hidden data-wl-cards>
-      <!-- 개인 사용 정산 — 회계 담당자에게만 보인다(public/car-log.js renderSettle, 서버 /api/car/settle) -->
+      <!-- 개인 사용 정산 — 회계 담당자: 모든 사람의 정산 목록 · 운전자: 아직 정산 안 된 내 개인용 기록이 있을 때만(public/car-log.js renderSettle, 서버 /api/car/settle) -->
       <section class="log-panel log-settle-panel" id="settle" data-wl-card="settle" hidden>
         <div class="log-panel-head"><h2 data-t="settleTitle">개인 사용 정산</h2></div>
         <p class="log-help" id="settleHelp"></p>
+        <div class="log-pay log-settle-pay" id="settlePay" hidden>
+          <div class="log-pay-account">
+            <span class="log-pay-no"><span data-t="payBank">농협(NH)</span> <b id="settlePayNo">301-0278-8185-71</b></span>
+            <button type="button" class="log-pay-copy" id="settlePayCopy" data-t="payCopy">계좌번호 복사</button>
+          </div>
+          <span class="log-pay-holder"><span data-t="payHolder">예금주</span> (사)한국생명의말씀협회</span>
+        </div>
         <div class="log-settle-bar">
           <strong id="settleSum" aria-live="polite"></strong>
           <span class="log-settle-tabs" role="group">
@@ -87,8 +94,7 @@
         </div>
         <div class="log-settle-bulk" id="settleBulk" hidden>
           <label class="log-check"><input type="checkbox" id="settleAll"><span data-t="settleAll">모두 고르기</span></label>
-          <span id="settlePicked" class="log-sel-count" aria-live="polite"></span>
-          <button type="button" id="settleBulkBtn" class="log-settle-btn is-go" disabled data-t="settleBulk">고른 건 정산 완료</button>
+          <button type="button" id="settleBulkBtn" class="log-settle-btn is-go" disabled>고른 건 정산 완료</button>
         </div>
         <div id="settleList" class="log-settle-list"></div>
       </section>

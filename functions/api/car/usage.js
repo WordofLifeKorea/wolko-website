@@ -18,7 +18,9 @@ export async function onRequestGet({ env, request }) {
   // 읽지 못하면 상태를 붙이지 않는다(모두 '정산 대기'로 잘못 보이지 않게)
   const records = shown.some(visible) ? await readSettleRecords(env).catch(() => null) : new Map();
   const withSettle = records ? shown.map(e => (visible(e) ? { ...e, settle: settleView(e, records.get(e.id)) } : e)) : shown;
-  return Response.json({ user: { ...session, canSettle }, vehicles: [...vehicles].map(([id, name]) => ({ id, name })), chargeAccounts: CHARGE_ACCOUNTS, entries: withSettle }, {
+  // 운전자 정산 칸(car-log.js loadSettle)은 내 개인용 기록이 하나라도 있을 때만 정산 목록을 따로 받는다
+  const settleMine = !canSettle && entries.some(e => e.useType === 'personal' && e.userEmail === session.email);
+  return Response.json({ user: { ...session, canSettle, settleMine }, vehicles: [...vehicles].map(([id, name]) => ({ id, name })), chargeAccounts: CHARGE_ACCOUNTS, entries: withSettle }, {
     headers: { 'Cache-Control': 'no-store' },
   });
 }
