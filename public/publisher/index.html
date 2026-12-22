@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>WOLKO Publisher (웹)</title>
+  <link rel="stylesheet" href="fonts/pretendard.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main id="login" class="screen" hidden>
+    <div class="login-box">
+      <p class="brand">WOLKO Publisher 0.1.11</p>
+      <h1>월코 포탈 계정으로 로그인</h1>
+      <form id="loginForm" autocomplete="on">
+        <label>이메일<input id="email" type="email" autocomplete="username" required></label>
+        <label for="password">비밀번호</label>
+        <div class="password-row">
+          <input id="password" type="password" autocomplete="current-password" required>
+          <button type="button" class="plain" id="passwordToggle" aria-controls="password" aria-label="비밀번호 보기">보기</button>
+        </div>
+        <button type="submit" class="primary" id="loginBtn">로그인</button>
+        <p id="loginMsg" class="msg" role="alert"></p>
+      </form>
+      <p class="fine">컴퓨터의 WOLKO Publisher 와 같은 팀 책장을 봅니다. 웹에서도 HTML 책을 읽고 문구를 고칠 수 있어요.</p>
+    </div>
+  </main>
+
+  <main id="shelf" class="screen" hidden>
+    <header class="bar">
+      <div class="bar-title"><p class="brand">WOLKO Publisher</p><h1>팀 책장</h1></div>
+      <button type="button" class="plain" id="refreshBtn">새로 고침</button>
+      <button type="button" class="plain" id="logoutBtn">로그아웃</button>
+    </header>
+    <div id="update" class="update" hidden>
+      <p id="updateText"></p>
+      <div class="row"><button type="button" class="plain" id="updateLater">나중에</button><button type="button" class="primary" id="updateBtn">새 판 받기</button></div>
+    </div>
+    <div class="shelf-tools"><input id="search" type="search" placeholder="책 이름으로 찾기" aria-label="책 이름으로 찾기"></div>
+    <p id="shelfMsg" class="msg shelf-msg"></p>
+    <div id="books" class="books"></div>
+  </main>
+
+  <main id="reader" class="screen" hidden>
+    <header class="bar">
+      <button type="button" class="plain" id="backBtn">책장</button>
+      <div class="bar-title"><h1 id="bookTitle"></h1><p id="bookWho" class="who"></p></div>
+    </header>
+    <div class="reader-tools">
+      <button type="button" id="editionBtn" class="pick" aria-haspopup="dialog" aria-label="판 고르기"><span id="editionName"></span></button>
+      <select id="lesson" aria-label="과로 가기"></select>
+      <div class="zoom"><button type="button" class="plain" id="zoomOut" aria-label="작게">가-</button><button type="button" class="plain" id="zoomIn" aria-label="크게">가+</button></div>
+    </div>
+    <div class="frame-wrap">
+      <iframe id="page" title="책 쪽" sandbox="allow-same-origin"></iframe>
+      <div id="loading" class="loading" hidden><p id="loadingText">책을 받는 중이에요…</p></div>
+    </div>
+    <footer class="status">
+      <p id="status" role="status"></p>
+      <div class="reader-actions">
+        <button type="button" id="editListBtn" aria-haspopup="dialog" disabled>고칠 글 찾기</button>
+        <button type="button" id="draftListBtn" aria-haspopup="dialog" hidden></button>
+        <button type="button" id="nasRetry" hidden>NAS 다시 저장</button>
+      </div>
+    </footer>
+  </main>
+
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <h2 id="sheetTitle" tabindex="-1">글 고치기</h2>
+      <p id="sheetNote" class="note" hidden></p>
+      <textarea id="sheetText" rows="6" aria-label="고칠 글"></textarea>
+      <div id="sheetConflict" class="conflict" hidden>
+        <p id="conflictText"></p>
+        <div class="row"><button type="button" class="plain" id="keepTheirs">그분 글 그대로 두기</button><button type="button" class="primary" id="useMine">내 글로 바꾸기</button></div>
+      </div>
+      <p id="sheetMsg" class="msg" role="alert"></p>
+      <p id="sheetDraft" class="fine draft-state" role="status" hidden></p>
+      <div class="row sheet-actions" id="sheetActions">
+        <button type="button" class="plain" id="discardEdit" hidden>초안 지우기</button>
+        <button type="button" class="plain" id="cancelEdit">닫기</button>
+        <button type="button" class="primary" id="saveEdit">팀 책장에 저장</button>
+      </div>
+    </div>
+  </div>
+  <div id="fragmentSheet" class="sheet" hidden>
+    <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="fragmentTitle">
+      <div class="ed-head"><h2 id="fragmentTitle" tabindex="-1"></h2><button type="button" class="plain" id="fragmentClose">닫기</button></div>
+      <p id="fragmentHint" class="fine" hidden></p>
+      <ul id="fragmentList" class="fragment-list"></ul>
+    </div>
+  </div>
+  <div id="edSheet" class="sheet" hidden>
+    <div class="sheet-box ed-box" role="dialog" aria-modal="true" aria-labelledby="edTitle">
+      <div class="ed-head"><h2 id="edTitle" tabindex="-1">판 고르기</h2><button type="button" class="plain" id="edClose">닫기</button></div>
+      <div id="edList" class="ed-list"></div>
+    </div>
+  </div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

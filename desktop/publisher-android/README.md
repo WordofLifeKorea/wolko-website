@@ -25,6 +25,9 @@
 - 서명: 저장소 비밀값 `ANDROID_KEYSTORE_BASE64`·`ANDROID_KEYSTORE_PASSWORD`·`ANDROID_KEY_ALIAS`·`ANDROID_KEY_PASSWORD` 가 있으면 정식 서명, 없으면 테스트용 서명(열쇠는 Actions 캐시에 두어 이어 씁니다. 캐시가 지워지면 한 번 지우고 다시 깔아야 합니다).
 - 판 번호: `package.json` 의 version 이 앱 판 이름, Actions 실행 번호가 versionCode.
 
+## 웹 판 (wolko.org/publisher/)
+선교사들이 브라우저에서 같은 책장을 보도록, 같은 화면 코드를 홈페이지에도 올립니다. `npm run build:web` (= `node build.mjs --web`) 이 `public/publisher/` 를 만들고, 그 파일을 저장소에 함께 올립니다 (홈페이지 빌드는 이 폴더를 그대로 내보냅니다). 같은 주소의 `/api/*` 를 쓰고, 승인된 포탈 계정으로 로그인해야 책이 보입니다. 앱 새 판 받기는 웹에서 하지 않습니다. 폰 화면 코드(`src/`)를 고치면 웹 판도 다시 만들어 올려 주세요.
+
 ## 서버
 데스크톱과 같은 `/api/sourcebook/*` 를 그대로 씁니다. 폰(웹뷰)이 파일을 받을 수 있게 `modules/source`(파일 받기)와 `books/:id/cover`(그림) 응답에 `Access-Control-Allow-Origin: *` 를 더했습니다 (로그인 토큰이 있어야 하는 것은 같습니다).
 
