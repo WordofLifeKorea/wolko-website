@@ -157,7 +157,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
     <section class="summary-grid" id="summaryGrid"></section>
 
     <section class="report-section">
-      <div class="section-head"><div><h2 data-t="sectionTitle">작업 중인 자료</h2></div><div class="mat-head-btns"><button class="log-secondary mat-report-btn" id="matReportBtn" type="button" hidden onclick="openMatReport()"><span data-mt="reportBtn">교재 배포 현황</span></button><button class="add-resource" id="addResourceBtn" type="button" hidden onclick="openEditor()"><span>+</span> <span data-t="addResourceBtn">항목 추가</span></button></div></div>
+      <div class="section-head"><div><h2 data-t="sectionTitle">작업 중인 자료</h2></div><div class="mat-head-btns"><a class="log-secondary mat-report-btn" id="publisherLink" href="/publisher/" style="text-decoration:none"><span data-mt="publisherBtn">교재 책장 보기 (Publisher)</span></a><button class="log-secondary mat-report-btn" id="matReportBtn" type="button" hidden onclick="openMatReport()"><span data-mt="reportBtn">교재 배포 현황</span></button><button class="add-resource" id="addResourceBtn" type="button" hidden onclick="openEditor()"><span>+</span> <span data-t="addResourceBtn">항목 추가</span></button></div></div>
       <p class="report-updated" id="updatedAt"></p>
       <div class="rr-filters" id="resourceFilters" role="group"></div>
       <div class="resource-grid" id="resourceGrid"></div>
@@ -2761,7 +2761,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
         publish: '교회에 배포 켜기', unpublish: '교회 배포 끄기', badge: '배포 중',
         toastOn: '공개 자료실에 올렸어요. 이제 교회와 개인이 내려받을 수 있어요.', toastOff: '배포를 껐어요. 공개 자료실에서 사라졌어요.',
         toastNonPdf: 'PDF가 아니어서 워터마크(이름·확인번호)가 찍히지 않아요.', failed: '배포 표시를 바꾸지 못했어요.',
-        reportBtn: '교재 배포 현황', reportTitle: '교재 배포 현황', refresh: '새로고침', csv: '엑셀(CSV)로 받기', publicLink: '공개 자료실 주소', copy: '주소 복사', copied: '주소를 복사했어요.',
+        publisherBtn: '교재 책장 보기 (Publisher)', reportBtn: '교재 배포 현황', reportTitle: '교재 배포 현황', refresh: '새로고침', csv: '엑셀(CSV)로 받기', publicLink: '공개 자료실 주소', copy: '주소 복사', copied: '주소를 복사했어요.',
         allTime: '전체 기간', loading: '불러오는 중…', loadFail: '현황을 불러오지 못했어요.',
         cDownloads: '총 내려받기', cChurches: '서로 다른 교회·단체', cPeople: '서로 다른 사람', cKinds: '개인 / 교회 / 단체',
         secMaterials: '교재별', secChurches: '교회·단체별', secRecent: '최근 기록', secDelete: '삭제 요청 처리',
@@ -2777,7 +2777,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
         publish: 'Share with churches', unpublish: 'Stop sharing', badge: 'Shared',
         toastOn: 'Added to the public library. Churches and individuals can now download it.', toastOff: 'Sharing turned off. It is no longer in the public library.',
         toastNonPdf: 'This is not a PDF, so no watermark (name and code) will be added.', failed: 'Could not change the sharing setting.',
-        reportBtn: 'Download report', reportTitle: 'Materials download report', refresh: 'Refresh', csv: 'Download CSV', publicLink: 'Public library address', copy: 'Copy address', copied: 'Address copied.',
+        publisherBtn: 'Open book shelf (Publisher)', reportBtn: 'Download report', reportTitle: 'Materials download report', refresh: 'Refresh', csv: 'Download CSV', publicLink: 'Public library address', copy: 'Copy address', copied: 'Address copied.',
         allTime: 'All time', loading: 'Loading…', loadFail: 'Could not load the report.',
         cDownloads: 'Total downloads', cChurches: 'Distinct churches / groups', cPeople: 'Distinct people', cKinds: 'Individual / Church / Org.',
         secMaterials: 'By material', secChurches: 'By church / organization', secRecent: 'Recent downloads', secDelete: 'Deletion requests',

@@ -21,7 +21,16 @@ const LS = { token: 'wp.token', email: 'wp.email', device: 'wp.device', zoom: 'w
 const POLL_MS = 5000; // 다른 분이 고친 글 받기 (데스크톱과 같은 5초)
 const PRESENCE_MS = 30000;
 
-let token = localStorage.getItem(LS.token) || '';
+// 웹 판: 같은 홈페이지의 포탈에 로그인해 있으면 그 로그인을 그대로 쓴다 (포탈 「자료」 화면에서 열 때 다시 로그인하지 않게)
+function portalToken() {
+  if (!WEB) return '';
+  try {
+    const t = sessionStorage.getItem('wolko-hub-token') || '';
+    const p = atob(t).split(':');
+    return p[0] === 'wolko-hub' && p.length === 5 && Number(p[3]) > Date.now() ? t : '';
+  } catch { return ''; }
+}
+let token = localStorage.getItem(LS.token) || portalToken();
 let me = localStorage.getItem(LS.email) || '';
 const device = localStorage.getItem(LS.device) || (() => { const d = `${WEB ? 'web' : 'android'}-${crypto.randomUUID()}`; localStorage.setItem(LS.device, d); return d; })();
 const api = createApi({ getToken: () => token, server: HOST });
