@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/hub.css?v=101">
+  <link rel="stylesheet" href="/hub.css?v=102">
   <!-- 하늘 배너는 2026-12 런처 화면에서 뺐다. hub-sky.css 는 알림 종 · 알림 목록 모양 때문에, hub-sky.js 는 시간대 하늘 계산(WolkoSkyTime — 왼쪽 메뉴 색) 때문에 그대로 읽는다 -->
   <link rel="stylesheet" href="/hub-sky.css?v=16">
   <script src="/hub-sky.js?v=7" defer></script>
@@ -30,8 +30,8 @@
   <link rel="stylesheet" href="/portal-remember.css?v=1">
   <link rel="stylesheet" href="/wolko-auth.css?v=5">
   <link rel="stylesheet" href="/wolko-ui.css?v=6">
-  <link rel="stylesheet" href="/wolko-rail.css?v=24">
-  <link rel="stylesheet" href="/wolko-site.css?v=16">
+  <link rel="stylesheet" href="/wolko-rail.css?v=25">
+  <link rel="stylesheet" href="/wolko-site.css?v=17">
   <link rel="stylesheet" href="/wolko-login.css?v=1">
   <link rel="stylesheet" href="/portal-auth.css?v=6">
   <!-- 로그인 전 화면의 제출 단추가 보내는 동안(aria-disabled): 지금의 :disabled 모양(wolko-auth.css)과 같게 흐리고, 마우스를 올려도 색이 바뀌지 않게 -->
@@ -42,7 +42,7 @@
   </style>
   <link rel="stylesheet" href="/wolko-customize.css?v=4">
   <script src="/wolko-customize.js?v=6" defer></script>
-  <script src="/wolko-rail.js?v=65" defer></script>
+  <script src="/wolko-rail.js?v=66" defer></script>
   <script src="/portal-teams.js?v=3" defer></script>
   <link rel="manifest" href="/portal-manifest.json">
   <meta name="theme-color" content="#ffffff" media="(min-width: 768px)">
@@ -58,7 +58,7 @@
 <script is:inline src="/phone-input.js?v=3" defer></script>
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
   <!-- 첫 화면(2026-12: 컴퓨터는 밝은 현황판 — 시안 A, 폰은 앱 홈 화면 — 시안 J) — 위의 모든 스타일 다음에 -->
-  <link rel="stylesheet" href="/portal-home.css?v=13">
+  <link rel="stylesheet" href="/portal-home.css?v=14">
 </head>
 <body>
 
@@ -210,11 +210,8 @@
     <nav class="hub-sidebar" id="hubSidebar">
       <button type="button" class="hub-burger" id="hubBurger" aria-label="메뉴 열기" aria-expanded="false" aria-controls="hubNav" onclick="toggleHubNav()"><span></span><span></span><span></span></button>
       <a class="hub-sidebar-brand" href="/">
-        <img src="/images/WOLKO Circle.png" alt="WOLKO">
-        <span class="hub-sidebar-brand-text">
-          <span class="hub-sidebar-brand-name" data-t="headerTitle">WOLKO Portal</span>
-          <span class="hub-sidebar-brand-sub">Word of Life Korea</span>
-        </span>
+        <!-- 휴대폰에서는 이 칸이 청록 가로 바라서 어두운 바탕용 로고를 쓴다 -->
+        <picture><source media="(max-width: 767px)" srcset="/images/wolko-logo-portal-reverse.svg?v=1"><img src="/images/wolko-logo-portal.svg?v=1" width="196" height="38" alt="WOLKO 월코 Portal"></picture>
       </a>
 
       <div class="hub-nav" id="hubNav"></div>
@@ -416,7 +413,7 @@
 
     const HUB_T = {
       ko: {
-        headerTitle: 'WOLKO Portal', homeTitle: '포탈 홈',
+        homeTitle: '포탈 홈',
         navLabel: '도구',
         kicker: 'WOLKO 내부용',
         pageTitle: '이번 주 월코',
@@ -516,7 +513,7 @@
         roleRequiredToast: '역할을 선택해 주세요.',
       },
       en: {
-        headerTitle: 'WOLKO Portal', homeTitle: 'Portal Home',
+        homeTitle: 'Portal Home',
         navLabel: 'Tools',
         kicker: 'WOLKO Internal',
         pageTitle: 'This Week at WOLKO',
@@ -1482,7 +1479,7 @@
           </span>
           <span class="hub-nav-item-label">${hubLang === 'en' ? tool.title_en : tool.title_ko}</span>
         </a>`;
-      $('hubNav').innerHTML = `<div class="hub-drawer-head"><img src="/images/WOLKO Circle.png" alt=""><b>WOLKO Portal</b><button type="button" class="hub-drawer-close" aria-label="${hubLang === 'en' ? 'Close menu' : '메뉴 닫기'}" onclick="toggleHubNav(false)">×</button></div>` + GROUPS.map(g => {
+      $('hubNav').innerHTML = `<div class="hub-drawer-head"><img src="/images/wolko-logo-portal.svg?v=1" width="185" height="36" alt="WOLKO 월코 Portal"><button type="button" class="hub-drawer-close" aria-label="${hubLang === 'en' ? 'Close menu' : '메뉴 닫기'}" onclick="toggleHubNav(false)">×</button></div>` + GROUPS.map(g => {
         const open = TOOLS.filter(x => x.group === g.id && toolOpen(x.href));
         return open.length ? `
         <p class="hub-nav-label">${hubLang === 'en' ? g.en : g.ko}</p>

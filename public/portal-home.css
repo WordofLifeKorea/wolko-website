@@ -51,8 +51,6 @@ html body .hub-sidebar { background: #fff !important; background-image: none !im
 html body .hub-sidebar::-webkit-scrollbar-thumb { background: #d6d6d0; }
 html body .hub-sidebar-brand { color: #1c1c1a; border-bottom-color: #ecece7 !important; }
 @media (min-width: 768px) { html body :is(.hub-sidebar-brand, .hub-sidebar-foot) { flex-shrink: 0; } }
-html body .hub-sidebar-brand-name { font-family: var(--f-body) !important; font-weight: 700 !important; letter-spacing: -.01em !important; }
-html body .hub-sidebar-brand-sub { color: #73736b; }
 html body .hub-nav-label { color: #73736b !important; font-weight: 600 !important; letter-spacing: .08em !important; }
 html body .hub-nav-label::before { display: none; }
 html body .hub-nav-item { color: #3d3d39; font-weight: 500 !important; }
@@ -393,10 +391,6 @@ html body .ph h1.ph-title { font-family: var(--f-body) !important; font-weight: 
   /* 위 가로 바 — 같은 청록, 로고 · WOLKO · 언어 · 메뉴 */
   html body .hub-shell .hub-sidebar { background: #1f5465 !important; border: 0; box-shadow: none; }
   html body .hub-sidebar-brand { display: flex; align-items: center; gap: 9px; color: #fff; }
-  html body .hub-sidebar-brand img { box-shadow: 0 0 0 1px rgba(255, 255, 255, .25); }
-  html body .hub-sidebar-brand-text { display: flex; }
-  html body .hub-sidebar-brand-name { color: #fff; font-size: 16px !important; }
-  html body .hub-sidebar-brand-sub { display: none; }
   html body .hub-sidebar-foot > :is(#pendingBtn, #teamsBtn, #installAppBtn, .hub-foot-logout) { display: none !important; }
   html body .hub-sidebar-foot { gap: 8px; margin-left: auto; }
   html body .hub-shell .hub-lang-toggle { border-color: rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .1); }
