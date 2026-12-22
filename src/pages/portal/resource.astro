@@ -121,6 +121,19 @@ const pyeongtaekMissionaries = (await getCollection('team'))
   </script>
   <script is:inline src="/wolko-session.js?v=2"></script>
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
+  <style>
+    /* 작업 중인 자료 → WOLKO Publisher 창 (책 읽기·판 고르기·문구 고치기) */
+    .pub-overlay { position: fixed; inset: 0; z-index: 1200; background: rgba(15, 30, 40, .55); display: flex; align-items: center; justify-content: center; padding: 24px; }
+    .pub-card { width: min(1280px, 100%); height: min(920px, 100%); background: #f7f2ea; border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(0, 0, 0, .3); }
+    .pub-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px 10px 20px; background: #fff; border-bottom: 1px solid #e6dfd3; }
+    .pub-head strong { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pub-head-btns { display: flex; gap: 8px; align-items: center; flex: none; }
+    .pub-head .log-secondary { min-height: 36px; padding: 0 14px; font-size: 13px; }
+    .pub-x { width: 36px; height: 36px; border: 0; border-radius: 999px; background: #f1ece3; cursor: pointer; font-size: 16px; }
+    .pub-frame { flex: 1; width: 100%; border: 0; background: #f7f2ea; }
+    .resource-card.has-pub .resource-thumb img { object-fit: cover; }
+    @media (max-width: 720px) { .pub-overlay { padding: 0; } .pub-card { border-radius: 0; height: 100%; } }
+  </style>
 </head>
 <body>
   <div class="login-screen" id="loginScreen">
@@ -617,13 +630,14 @@ const pyeongtaekMissionaries = (await getCollection('team'))
       $('resourceGrid').innerHTML = total ? shown.map((item, i) => {
         const color = stageColor(item.stagePercents), idx = currentStageIndex(item.stagePercents), done = idx >= STAGE_COUNT;
         const thumb = item.thumbnailData ? `<img src="${item.thumbnailData}" alt="">` : `<span class="thumb-placeholder"><img src="/images/WOLKO Circle.png" alt="">RESOURCE</span>`;
-        return `<article class="resource-card rr-card rr-reveal ${done ? 'is-done' : 'is-active'}" style="--status:${color};--d:${(Math.min(i, 7) * .07).toFixed(2)}s" tabindex="0" role="button" onclick="openEditor('${item.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openEditor('${item.id}')}">`
+        return `<article class="resource-card rr-card rr-reveal ${done ? 'is-done' : 'is-active'}" style="--status:${color};--d:${(Math.min(i, 7) * .07).toFixed(2)}s" data-rid="${esc(item.id)}" tabindex="0" role="button" onclick="openResource('${item.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openResource('${item.id}')}">`
           + `<div class="resource-thumb">${thumb}</div><div class="resource-body"><div class="resource-top">${stageMarkup(item.stagePercents)}</div><h3>${esc(item.title)}</h3><p class="translation-line">${item.translation ? esc(item.translation) : esc(t('noTranslation'))}</p>${item.detail ? `<p class="detail-line">${esc(item.detail)}</p>` : ''}${stageSteps(item, idx)}</div>`
           + `<div class="card-ring"><div class="progress-ring" style="--progress:${item.progress};--ring-color:${color}"><div class="ring-inner"><strong data-count="${item.progress}" data-suffix="%">0%</strong></div></div></div></article>`;
       }).join('') + (shown.length ? '' : `<div class="rr-empty"><span>${esc(t('filterEmpty'))}</span></div>`)
         : `<div class="rr-empty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5l0 9l-8 4.5l-8 -4.5l0 -9l8 -4.5"/><path d="M12 12l8 -4.5"/><path d="M12 12l0 9"/><path d="M12 12l-8 -4.5"/><path d="M16 5.25l-8 4.5"/></svg><strong>${esc(t('emptyTitle'))}</strong><span>${esc(canEdit ? t('emptyHintWrite') : t('emptyHintRead'))}</span></div>`;
       $('addResourceBtn').hidden = !canEdit;
       $('matReportBtn').hidden = !canWrite;
+      paintPubCovers();
       document.querySelectorAll('[data-mt]').forEach(el => { el.textContent = mt(el.dataset.mt); });
       rrReveal();
     }
@@ -637,6 +651,83 @@ const pyeongtaekMissionaries = (await getCollection('team'))
       await loadMatPub();   // 어느 파일이 교회에 배포 중인지(표시만 — 못 불러와도 자료 화면은 그대로)
       render();
     }
+
+    /* ── 작업 중인 자료 ↔ WOLKO Publisher 책장 (2026-12-22) ──
+       제목으로 맞는 책장 책이 있으면 카드 표지를 NAS 책 폴더 표지(book.json cover 또는 html/images/cover.*)로 보이고,
+       카드를 누르면 웹 Publisher 로 그 책을 연다 (판 고르기·읽기·문구 고치기). 맞는 책이 없으면 예전처럼 정보 창.
+       항목 정보 고치기는 Publisher 창 위의 「항목 정보」 단추로 */
+    const PUB_COVERS = ['images/cover.png', 'images/cover.jpg', 'images/cover.jpeg', 'images/cover.webp'];
+    let pubBooks = null, pubLoading = null;
+    const pubCover = new Map();
+    const pubNorm = value => String(value || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    function pubBookFor(item) {
+      if (!pubBooks || !item) return null;
+      const title = pubNorm(item.title);
+      return pubBooks.find(b => [b.title, b.originalTitle].some(n => pubNorm(n).length >= 3 && title.includes(pubNorm(n)))) || null;
+    }
+    function loadPubBooks() {
+      if (pubLoading) return pubLoading;
+      pubLoading = (async () => {
+        const res = await fetch('/api/sourcebook/books', { headers: authHeaders() });
+        if (!res.ok) return;
+        const data = await res.json();
+        const rank = b => Number.isInteger(b.order) ? b.order : 9999;
+        pubBooks = (Array.isArray(data.books) ? data.books : []).filter(b => b && b.html === true && typeof b.fromPath === 'string' && b.fromPath).sort((a, b) => rank(a) - rank(b));
+        paintPubCovers();
+      })().catch(() => {});
+      return pubLoading;
+    }
+    function pubCoverUrl(ref) {
+      if (!pubCover.has(ref)) pubCover.set(ref, (async () => {
+        const src = (extra) => `/api/sourcebook/modules/source?path=${encodeURIComponent(ref)}&dir=html${extra}`;
+        const list = await (await fetch(src(''), { headers: authHeaders() })).json();
+        const has = new Set((list.files || []).map(f => f.path));
+        let rel = '';
+        if (has.has('book.json')) {
+          try {
+            const book = await (await fetch(src('&file=book.json'), { headers: authHeaders() })).json();
+            if (book && typeof book.cover === 'string' && has.has(book.cover) && /\.(png|jpe?g|webp)$/i.test(book.cover)) rel = book.cover;
+          } catch { /* 표지 이름 없이 */ }
+        }
+        rel = rel || PUB_COVERS.find(name => has.has(name)) || '';
+        if (!rel) return '';
+        const res = await fetch(src('&file=' + encodeURIComponent(rel)), { headers: authHeaders() });
+        return res.ok ? URL.createObjectURL(await res.blob()) : '';
+      })().catch(() => ''));
+      return pubCover.get(ref);
+    }
+    function paintPubCovers() {
+      if (!pubBooks) { loadPubBooks(); return; }
+      document.querySelectorAll('#resourceGrid [data-rid]').forEach(async card => {
+        const book = pubBookFor(resources.find(x => x.id === card.dataset.rid));
+        if (!book) return;
+        card.classList.add('has-pub');
+        const url = await pubCoverUrl(book.fromPath);
+        const thumb = card.querySelector('.resource-thumb');
+        if (!url || !card.isConnected || !thumb) return;
+        const img = new Image(); img.src = url; img.alt = '';
+        thumb.replaceChildren(img);
+      });
+    }
+    function openResource(id) {
+      const item = resources.find(x => x.id === id);
+      const book = pubBookFor(item);
+      if (!book) return openEditor(id);
+      closePub();
+      const box = document.createElement('div');
+      box.id = 'pubOverlay'; box.className = 'pub-overlay';
+      box.innerHTML = `<div class="pub-card" role="dialog" aria-modal="true" aria-label="${esc(item.title)}"><div class="pub-head"><strong>${esc(item.title)}</strong><span class="pub-head-btns"><button type="button" class="log-secondary pub-info">${esc(mt('pubInfo'))}</button><button type="button" class="pub-x" aria-label="닫기 / Close">✕</button></span></div><iframe class="pub-frame" title="WOLKO Publisher" src="/publisher/?book=${encodeURIComponent(book.id)}"></iframe></div>`;
+      box.querySelector('.pub-x').addEventListener('click', closePub);
+      box.querySelector('.pub-info').addEventListener('click', () => { closePub(); openEditor(id); });
+      box.addEventListener('click', ev => { if (ev.target === box) closePub(); });
+      document.body.append(box);
+      document.body.style.overflow = 'hidden';
+    }
+    function closePub() {
+      const box = document.getElementById('pubOverlay');
+      if (box) { box.remove(); document.body.style.overflow = ''; }
+    }
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document.getElementById('pubOverlay')) closePub(); });
 
     /* ── 첨부 파일 (레슨 폴더 안에 원본/수정본으로 정리) ── */
     // 이미 올라간 파일을 다른 폴더(원본/수정본)나 미분류로 옮기는 드롭다운.
@@ -2761,7 +2852,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
         publish: '교회에 배포 켜기', unpublish: '교회 배포 끄기', badge: '배포 중',
         toastOn: '공개 자료실에 올렸어요. 이제 교회와 개인이 내려받을 수 있어요.', toastOff: '배포를 껐어요. 공개 자료실에서 사라졌어요.',
         toastNonPdf: 'PDF가 아니어서 워터마크(이름·확인번호)가 찍히지 않아요.', failed: '배포 표시를 바꾸지 못했어요.',
-        publisherBtn: '교재 책장 보기 (Publisher)', reportBtn: '교재 배포 현황', reportTitle: '교재 배포 현황', refresh: '새로고침', csv: '엑셀(CSV)로 받기', publicLink: '공개 자료실 주소', copy: '주소 복사', copied: '주소를 복사했어요.',
+        publisherBtn: '교재 책장 보기 (Publisher)', pubInfo: '항목 정보', reportBtn: '교재 배포 현황', reportTitle: '교재 배포 현황', refresh: '새로고침', csv: '엑셀(CSV)로 받기', publicLink: '공개 자료실 주소', copy: '주소 복사', copied: '주소를 복사했어요.',
         allTime: '전체 기간', loading: '불러오는 중…', loadFail: '현황을 불러오지 못했어요.',
         cDownloads: '총 내려받기', cChurches: '서로 다른 교회·단체', cPeople: '서로 다른 사람', cKinds: '개인 / 교회 / 단체',
         secMaterials: '교재별', secChurches: '교회·단체별', secRecent: '최근 기록', secDelete: '삭제 요청 처리',
@@ -2777,7 +2868,7 @@ const pyeongtaekMissionaries = (await getCollection('team'))
         publish: 'Share with churches', unpublish: 'Stop sharing', badge: 'Shared',
         toastOn: 'Added to the public library. Churches and individuals can now download it.', toastOff: 'Sharing turned off. It is no longer in the public library.',
         toastNonPdf: 'This is not a PDF, so no watermark (name and code) will be added.', failed: 'Could not change the sharing setting.',
-        publisherBtn: 'Open book shelf (Publisher)', reportBtn: 'Download report', reportTitle: 'Materials download report', refresh: 'Refresh', csv: 'Download CSV', publicLink: 'Public library address', copy: 'Copy address', copied: 'Address copied.',
+        publisherBtn: 'Open book shelf (Publisher)', pubInfo: 'Item details', reportBtn: 'Download report', reportTitle: 'Materials download report', refresh: 'Refresh', csv: 'Download CSV', publicLink: 'Public library address', copy: 'Copy address', copied: 'Address copied.',
         allTime: 'All time', loading: 'Loading…', loadFail: 'Could not load the report.',
         cDownloads: 'Total downloads', cChurches: 'Distinct churches / groups', cPeople: 'Distinct people', cKinds: 'Individual / Church / Org.',
         secMaterials: 'By material', secChurches: 'By church / organization', secRecent: 'Recent downloads', secDelete: 'Deletion requests',
