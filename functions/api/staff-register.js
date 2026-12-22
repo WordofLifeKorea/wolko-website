@@ -8,7 +8,7 @@ import { attachFormTranslation } from '../lib/formTranslate.js';
 import { appendRow } from '../lib/googleSheets.js';
 import { sendAlimtalk } from '../lib/solapi.js';
 import { normalizePhone } from '../lib/phone.js';
-import { STAFF_ROLES, ROLE_LABEL, GUARDIAN_RELATIONS, newConsentToken, consentKey, consentAppKey, sendConsentRequest, updateApplicationRegs, isCrewClosedCamp } from '../lib/staffCrew.js';
+import { STAFF_ROLES, ROLE_LABEL, GUARDIAN_RELATIONS, newConsentToken, consentKey, consentAppKey, sendConsentRequest, updateApplicationRegs, isCrewClosedCamp, staffEmailKey, activeStaffRegId } from '../lib/staffCrew.js';
 
 const CORS = {
   'Content-Type': 'application/json',
@@ -265,8 +265,8 @@ export async function onRequestPost(context) {
     }
 
     // 선택한 캠프마다 한 건씩 저장해서 캠프별 관리자 목록에 모두 보이게 한다.
-    // 이미 같은 이메일로 지원한 캠프는 건너뛰고, 전부 이미 지원한 캠프면 409.
-    const dupeChecks = await Promise.all(availableCamps.map(id => env.CAMP_KV.get(`camp:${id}:staff:email:${email}`)));
+    // 이미 같은 이메일로 지원한 캠프는 건너뛰고, 전부 이미 지원한 캠프면 409. 관리자가 지운 지원서는 치지 않는다(잘못 지원 → 삭제 → 다시 지원).
+    const dupeChecks = await Promise.all(availableCamps.map(id => activeStaffRegId(env, id, email)));
     const newCampIdx = availableCamps.map((_, i) => i).filter(i => !dupeChecks[i]);
     if (!newCampIdx.length) {
       return Response.json({ error: '선택한 캠프에 이미 지원하신 이메일 주소입니다.' }, { status: 409, headers: CORS });
@@ -316,7 +316,7 @@ export async function onRequestPost(context) {
     }));
     await Promise.all(regs.flatMap(reg => [
       env.CAMP_KV.put(`camp:${reg.campId}:reg:${reg.regId}`, JSON.stringify(reg)),
-      env.CAMP_KV.put(`camp:${reg.campId}:staff:email:${email}`, reg.regId),
+      env.CAMP_KV.put(staffEmailKey(reg.campId, email), reg.regId),
     ]));
 
     // 크루: 보호자 동의 링크(토큰)를 만들어 두고 문자·이메일로 보낸다. 보낸 경로는 각 지원 건에 적어 관리자 화면에 보여 준다.

@@ -29,6 +29,7 @@ const CORS = {
 };
 
 import { personDupeKey } from '../../lib/personDupe.js';
+import { activeStaffRegId, staffEmailKey } from '../../lib/staffCrew.js';
 
 const TRASH_TTL_SECONDS = 30 * 24 * 60 * 60;
 const trashKey = (campId, regId) => `trash:camp:${campId}:reg:${regId}`;
@@ -344,11 +345,15 @@ async function onRequestDeleteBase(context) {
 
     // 완전 삭제하지 않고 휴지통으로 옮긴다 — 30일 뒤 KV 만료로 자동 삭제.
     const personKey = personDupeKey(campId, reg);
+    // 스태프 · 크루 지원서는 이메일 중복 표시도 함께 지워야 같은 이메일로 다시 지원할 수 있다(그 사이 새 지원서의 표시로 바뀌었으면 그대로 둔다)
+    const staffKey = reg.registrationType === 'staff' && reg.email ? staffEmailKey(campId, reg.email) : null;
+    const clearStaffKey = !!staffKey && await env.CAMP_KV.get(staffKey) === regId;
     await env.CAMP_KV.put(trashKey(campId, regId), JSON.stringify({ campId, regId, deletedAt: new Date().toISOString(), reg }), { expirationTtl: TRASH_TTL_SECONDS });
     await Promise.all([
       env.CAMP_KV.delete(regKey),
       reg.email ? env.CAMP_KV.delete(dupeKey) : Promise.resolve(),
       personKey ? env.CAMP_KV.delete(personKey) : Promise.resolve(),
+      clearStaffKey ? env.CAMP_KV.delete(staffKey) : Promise.resolve(),
     ]);
 
     const remainingRegs = campRegs.filter(item => item.regId !== regId);
@@ -367,7 +372,7 @@ async function onRequestDeleteBase(context) {
  * POST /api/admin/registrations
  * Body: { action: 'restore'|'purge', regId, campId }
  *
- * restore — 휴지통에서 신청을 되살린다 (같은 이름·전화번호로 새 신청이 이미 있으면 409)
+ * restore — 휴지통에서 신청을 되살린다 (같은 이름·전화번호, 스태프 · 크루는 같은 이메일로 새 신청이 이미 있으면 409)
  * purge   — 휴지통에서 즉시 영구 삭제
  */
 async function onRequestPostBase(context) {
@@ -401,8 +406,17 @@ async function onRequestPostBase(context) {
       return Response.json({ error: '같은 이름·전화번호로 이미 새 신청이 있어 복원할 수 없습니다.' }, { status: 409, headers: CORS });
     }
 
+    const isStaff = reg.registrationType === 'staff' && !!reg.email;
+    if (isStaff) {
+      const activeId = await activeStaffRegId(env, campId, reg.email);
+      if (activeId && activeId !== regId) {
+        return Response.json({ error: '같은 이메일로 이미 새 지원서가 있어 복원할 수 없습니다.' }, { status: 409, headers: CORS });
+      }
+    }
+
     await env.CAMP_KV.put(`camp:${campId}:reg:${regId}`, JSON.stringify(reg));
     if (personKey) await env.CAMP_KV.put(personKey, regId);
+    if (isStaff) await env.CAMP_KV.put(staffEmailKey(campId, reg.email), regId);
     await env.CAMP_KV.delete(tKey);
 
     // KV 목록은 방금 쓴 값이 바로 안 보일 수 있어, 복원한 신청을 직접 넣어 집계한다.
