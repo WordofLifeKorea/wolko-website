@@ -6,6 +6,7 @@
   "private": true,
   "scripts": {
     "build": "node build.mjs",
+    "build:web": "node build.mjs --web",
     "test": "node --test test/*.test.js",
     "android:sync": "npm run build && npx cap sync android"
   },

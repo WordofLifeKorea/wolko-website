@@ -11,6 +11,10 @@ import { createDraftStore, matchesUnit } from './drafts.js';
 import { checkUpdate, fileUrl, toBase64 } from './update.js';
 
 const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0'; // build.mjs 가 package.json 판을 넣는다
+// 웹 판 (build.mjs --web → 홈페이지 /publisher/): 같은 주소의 서버를 쓰고, 앱 새 판 받기는 하지 않는다
+const WEB = typeof __WEB__ !== 'undefined' && __WEB__ === true;
+const HOST = WEB ? location.origin : SERVER;
+if (WEB) document.body.classList.add('web');
 
 const $ = (s) => document.querySelector(s);
 const LS = { token: 'wp.token', email: 'wp.email', device: 'wp.device', zoom: 'wp.zoom', ed: 'wp.ed.' };
@@ -19,8 +23,8 @@ const PRESENCE_MS = 30000;
 
 let token = localStorage.getItem(LS.token) || '';
 let me = localStorage.getItem(LS.email) || '';
-const device = localStorage.getItem(LS.device) || (() => { const d = `android-${crypto.randomUUID()}`; localStorage.setItem(LS.device, d); return d; })();
-const api = createApi({ getToken: () => token });
+const device = localStorage.getItem(LS.device) || (() => { const d = `${WEB ? 'web' : 'android'}-${crypto.randomUUID()}`; localStorage.setItem(LS.device, d); return d; })();
+const api = createApi({ getToken: () => token, server: HOST });
 const drafts = createDraftStore(localStorage);
 
 let books = [];
@@ -109,7 +113,7 @@ async function openShelf() {
 // 새 판 알림 (앱을 켜고 처음 책장을 열 때 한 번). NAS 의 APK 를 앱 안에서 받아 안드로이드 설치 화면을 띄운다
 let updateChecked = false, updating = false;
 async function findUpdate() {
-  if (updateChecked || !token) return;
+  if (WEB || updateChecked || !token) return;
   updateChecked = true;
   const u = await checkUpdate(api, APP_VERSION);
   if (!u) return;
@@ -130,7 +134,7 @@ async function installUpdate(u) {
       uri = u.size && st.size === u.size ? st.uri : null;
     } catch { uri = null; }
     if (!uri || localStorage.getItem('wp.updateVer') !== u.version) {
-      const res = await fetch(`${SERVER}${fileUrl(u)}`, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(`${HOST}${fileUrl(u)}`, { headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok || !res.body) throw new Error('down');
       const total = u.size || Number(res.headers.get('content-length')) || 0;
       const reader = res.body.getReader(), chunks = [];
@@ -171,7 +175,7 @@ async function loadShelf() {
     const r = await api.listBooks();
     books = C.htmlShelf(r.books);
     if (r.me) { me = r.me; localStorage.setItem(LS.email, me); }
-    $('#shelfMsg').textContent = books.length ? '' : '폰에서 열 수 있는 HTML 책이 아직 없어요.';
+    $('#shelfMsg').textContent = books.length ? '' : `${WEB ? '여기서' : '폰에서'} 열 수 있는 HTML 책이 아직 없어요.`;
     renderShelf();
   } catch (e) { if (!signedOut(e)) $('#shelfMsg').textContent = e.message; }
 }

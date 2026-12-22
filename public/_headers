@@ -10,6 +10,11 @@
   X-Robots-Tag: noindex, nofollow
 /portal-manifest.json
   X-Robots-Tag: noindex, nofollow
+# WOLKO Publisher 웹 판 — 책은 포탈 로그인 뒤에만 보이지만, 로그인 화면도 검색에 나오지 않게
+/publisher
+  X-Robots-Tag: noindex, nofollow
+/publisher/*
+  X-Robots-Tag: noindex, nofollow
 
 # 스태프 · 크루 서약서 — 링크를 받은 사람만 들어온다. 검색에 나오지 않게 하고(검색결과 · 캐시 보관본 · 미리보기 글 모두 막음) 링크 따라가기도 막는다
 /staff-agreements

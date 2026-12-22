@@ -1002,7 +1002,7 @@ function renderFvAsk() {
   $('#fvProposal').hidden = !pr;
   if (pr) { $('#fvPropText').textContent = pr.text; $('#fvPropWhy').textContent = pr.why || ''; }
   $('#fvAsk').disabled = fv.asking;
-  $('#fvAsk').textContent = fv.asking ? '다듬는 중…' : '다듬어 주세요';
+  $('#fvAsk').textContent = fv.asking ? '보내는 중…' : '보내기';
 }
 /** 칸의 지금 값 (화면에서 모은다) */
 function fvValue(box, f) {
@@ -3529,7 +3529,7 @@ function renderEdPart() {
     $('#edPropWhy').textContent = pr.why || '';
   }
   $('#edAsk').disabled = edv.asking;
-  $('#edAsk').textContent = edv.asking ? '다듬는 중…' : '다듬어 주세요';
+  $('#edAsk').textContent = edv.asking ? '보내는 중…' : '보내기';
 }
 /**
  * 고른 글을 저장한다. text 를 주면 그 글로(Claude 안 반영), base 는 그 안을 만들 때 본 글 (없으면 저장할 때의 s.base).

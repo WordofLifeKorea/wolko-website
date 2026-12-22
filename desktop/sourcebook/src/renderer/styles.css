@@ -406,10 +406,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ask-head { display: flex; flex-direction: column; gap: 2px; }
 .ed-part .ask-card .ed-ask-h { margin: 0; font-size: 13.5px; }
 .ask-hint { margin: 0; font-size: 12px; color: var(--paper-muted); }
-.ask-input { position: relative; }
-.ed-part .ask-input textarea { display: block; width: 100%; box-sizing: border-box; min-height: 84px; padding: 10px 12px 44px; border: 1px solid var(--paper-btn); border-radius: 12px; background: #fff; font-size: 13px; line-height: 1.6; resize: none; }
-.ed-part .ask-input textarea:focus { outline: none; border-color: var(--acc); box-shadow: 0 0 0 3px rgba(0, 79, 104, .14); }
-.ask-input .btn { position: absolute; right: 8px; bottom: 8px; }
+.ed-part .ask-card textarea.ask-note { display: block; width: 100%; box-sizing: border-box; min-height: 64px; padding: 10px 12px; border: 1px solid var(--paper-btn); border-radius: 12px; background: #fff; font-size: 13px; line-height: 1.6; resize: none; }
+.ed-part .ask-card textarea.ask-note:focus { outline: none; border-color: var(--acc); box-shadow: 0 0 0 3px rgba(0, 79, 104, .14); }
 .editor .btn.pill, .btn.pill { border-radius: 999px; padding: 0 16px; }
 .ask-err { margin: 0; padding: 7px 10px; border-radius: 10px; background: #fbf0ec; color: #8a3a22; font-size: 12px; line-height: 1.5; }
 .ask-err[hidden] { display: none; }
