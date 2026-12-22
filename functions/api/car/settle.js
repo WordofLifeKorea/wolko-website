@@ -1,7 +1,7 @@
 /**
  * 차량 개인 사용 정산 (functions/lib/carSettle.js 참고)
  *  GET  /api/car/settle            → 회계 담당자: 정산 대상 전체 / 그 밖의 사람: 자기 기록만
- *       { canSettle, from, summary, items: [{ id, tripDate, vehicleName, userName, km, splitCount, splitNote, settle }] }
+ *       { canSettle, from, summary, items: [{ id, tripDate, vehicleName, userName, userEmail, km, splitCount, splitNote, settle }] }
  *  POST /api/car/settle { id, action }  action: paid · unpaid(기록한 본인) / settle · unsettle(회계 담당자)
  *  POST /api/car/settle { ids: [...], action: 'settle' }  여러 건 한꺼번에 정산 완료(회계 담당자, 50건까지)
  */
@@ -14,7 +14,7 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 export const MAX_BULK = 50;   // 한 건마다 KV 읽기 · 쓰기가 몇 번씩 — 요청 하나의 KV 한도(1000) 안에 넉넉히
 
 const item = (e, rec) => ({
-  id: e.id, tripDate: tripDateOf(e), vehicleId: e.vehicleId, vehicleName: e.vehicleName, userName: e.userName,
+  id: e.id, tripDate: tripDateOf(e), vehicleId: e.vehicleId, vehicleName: e.vehicleName, userName: e.userName, userEmail: e.userEmail,   // userEmail: 회계 화면이 사람별로 묶는 기준(본인 · 회계 담당자에게만 나간다)
   km: e.tripKm ?? e.autoKm?.km ?? null, ...(e.splitNote ? { splitNote: e.splitNote, splitCount: e.cost?.splitCount || e.splitCount || 1 } : {}),
   settle: settleView(e, rec),
 });
