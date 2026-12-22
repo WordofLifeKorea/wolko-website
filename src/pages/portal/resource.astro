@@ -122,20 +122,13 @@ const pyeongtaekMissionaries = (await getCollection('team'))
   <script is:inline src="/wolko-session.js?v=2"></script>
   <link rel="stylesheet" href="/wolko-buttons.css?v=4" />
   <style is:inline>
-    /* 작업 중인 자료 → WOLKO Publisher 창 (책 읽기·판 고르기·문구 고치기)
-       is:inline 필수: 카드와 창을 스크립트가 만들어서, 그냥 style 태그면 Astro 가 붙이는 범위 표시가 없어 스타일이 안 먹는다
-       (2026-12-22: 창이 화면 위가 아니라 페이지 맨 아래에 생겨 눌러도 안 열리는 것처럼 보였다) */
-    .pub-overlay { position: fixed; inset: 0; z-index: 1200; background: rgba(15, 30, 40, .55); display: flex; align-items: center; justify-content: center; padding: 24px; }
-    .pub-card { width: min(1280px, 100%); height: min(920px, 100%); background: #f7f2ea; border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(0, 0, 0, .3); }
-    .pub-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px 10px 20px; background: #fff; border-bottom: 1px solid #e6dfd3; }
-    .pub-head strong { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .pub-head-btns { display: flex; gap: 8px; align-items: center; flex: none; }
-    .pub-head .log-secondary { min-height: 46px; padding: 0 14px; font-size: 13px; }
-    .pub-x { width: 46px; height: 46px; border: 0; border-radius: 999px; background: #f1ece3; cursor: pointer; font-size: 16px; }
-    .pub-frame { flex: 1; width: 100%; border: 0; background: #f7f2ea; }
+    /* 작업 중인 자료 → WOLKO Publisher (카드를 누르면 새 창에서 책이 열린다)
+       is:inline 필수: 카드와 단추를 스크립트가 만들어서, 그냥 style 태그면 Astro 가 붙이는 범위 표시가 없어 스타일이 안 먹는다 */
     .resource-card[aria-busy="true"] { opacity: .6; cursor: progress; }
     .resource-card.has-pub .resource-thumb img { object-fit: cover; }
-    @media (max-width: 720px) { .pub-overlay { padding: 0; } .pub-card { border-radius: 0; height: 100%; } }
+    .resource-card.has-pub { position: relative; }
+    .pub-info-btn { position: absolute; top: 10px; right: 10px; z-index: 2; min-height: 30px; padding: 0 12px; border: 1px solid rgba(0, 0, 0, .12); border-radius: 999px; background: rgba(255, 255, 255, .92); font: inherit; font-size: 12px; cursor: pointer; }
+    .pub-info-btn:hover { background: #fff; }
   </style>
 </head>
 <body>
@@ -705,6 +698,13 @@ const pyeongtaekMissionaries = (await getCollection('team'))
         const book = pubBookFor(resources.find(x => x.id === card.dataset.rid));
         if (!book) return;
         card.classList.add('has-pub');
+        if (!card.querySelector('.pub-info-btn')) {
+          const info = document.createElement('button');
+          info.type = 'button'; info.className = 'pub-info-btn'; info.textContent = mt('pubInfo');
+          info.addEventListener('click', ev => { ev.stopPropagation(); openEditor(card.dataset.rid); });
+          info.addEventListener('keydown', ev => ev.stopPropagation());
+          card.append(info);
+        }
         const url = await pubCoverUrl(book.fromPath);
         const thumb = card.querySelector('.resource-thumb');
         if (!url || !card.isConnected || !thumb) return;
@@ -712,50 +712,29 @@ const pyeongtaekMissionaries = (await getCollection('team'))
         thumb.replaceChildren(img);
       });
     }
+    // 퍼블리셔 책이 있는 카드는 그 책을 새 창에서 바로 연다 (window.open 은 이 탭의 로그인(sessionStorage)을 새 창에 넘겨 준다)
     let pubOpening = '';
     async function openResource(id) {
-      // 책장 목록이 오기 전에 눌러도 정보 창으로 새지 않고 그 책이 열리게 기다린다
+      let win = null;
+      // 책장 목록이 오기 전에 눌러도 정보 창으로 새지 않고 그 책이 열리게 기다린다.
+      // 기다린 뒤에 여는 창은 팝업 차단에 걸리므로, 누른 순간 빈 창을 먼저 열어 둔다
       if (!pubBooks) {
         pubOpening = id;
+        win = window.open('', 'wolko-pub');
         const waiting = document.querySelector(`#resourceGrid [data-rid="${CSS.escape(id)}"]`);
         waiting?.setAttribute('aria-busy', 'true');
         await loadPubBooks();
         waiting?.removeAttribute('aria-busy');
-        if (pubOpening !== id) return; // 기다리는 동안 다른 카드나 다른 창을 열었다
+        if (pubOpening !== id) { win?.close(); return; } // 기다리는 동안 다른 카드를 눌렀다
         pubOpening = '';
       }
       const item = resources.find(x => x.id === id);
       const book = pubBookFor(item);
-      if (!book) return openEditor(id);
-      closePub();
-      const box = document.createElement('div');
-      box.id = 'pubOverlay'; box.className = 'pub-overlay';
-      box.innerHTML = `<div class="pub-card" role="dialog" aria-modal="true" aria-label="${esc(item.title)}"><div class="pub-head"><strong>${esc(item.title)}</strong><span class="pub-head-btns"><button type="button" class="log-secondary pub-info">${esc(mt('pubInfo'))}</button><button type="button" class="pub-x" aria-label="닫기 / Close">✕</button></span></div><iframe class="pub-frame" title="WOLKO Publisher" src="/publisher/?book=${encodeURIComponent(book.id)}"></iframe></div>`;
-      box.querySelector('.pub-x').addEventListener('click', () => closePub());
-      box.querySelector('.pub-info').addEventListener('click', () => pubToEditor(id));
-      box.addEventListener('click', ev => { if (ev.target === box) closePub(); });
-      document.body.append(box);
-      document.body.style.overflow = 'hidden';
-      pubCardId = id;
-      box.querySelector('.pub-x').focus({ preventScroll: true });
+      if (!book) { win?.close(); return openEditor(id); }
+      const url = '/publisher/?book=' + encodeURIComponent(book.id);
+      if (win) win.location.href = url; else win = window.open(url, 'wolko-pub-' + book.id);
+      if (win) win.focus(); else location.href = url;
     }
-    // 책 창 → 정보 창. 책 창이 쓰던 뒤로가기 칸(wolko-back-close 의 wlm)이 치워진 뒤에 열어야 뒤로가기 한 번에 정보 창이 닫힌다
-    async function pubToEditor(id) {
-      closePub(false);
-      pubOpening = id;
-      for (let i = 0; i < 20 && (i < 3 || history.state?.wlm); i++) await new Promise(done => setTimeout(done, 30));
-      if (pubOpening !== id) return; // 그 사이 다른 창을 열었다
-      openEditor(id);
-      $('editorOverlay').querySelector('.icon-close')?.focus({ preventScroll: true });
-    }
-    let pubCardId = '';
-    function closePub(refocus = true) {
-      const box = document.getElementById('pubOverlay');
-      if (!box) return;
-      box.remove(); document.body.style.overflow = '';
-      if (refocus) document.querySelector(`#resourceGrid [data-rid="${CSS.escape(pubCardId)}"]`)?.focus({ preventScroll: true });
-    }
-    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && document.getElementById('pubOverlay')) closePub(); });
 
     /* ── 첨부 파일 (레슨 폴더 안에 원본/수정본으로 정리) ── */
     // 이미 올라간 파일을 다른 폴더(원본/수정본)나 미분류로 옮기는 드롭다운.

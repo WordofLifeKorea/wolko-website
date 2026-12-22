@@ -17,7 +17,7 @@ const HOST = WEB ? location.origin : SERVER;
 if (WEB) document.body.classList.add('web');
 
 const $ = (s) => document.querySelector(s);
-const LS = { token: 'wp.token', email: 'wp.email', device: 'wp.device', zoom: 'wp.zoom', ed: 'wp.ed.' };
+const LS = { token: 'wp.token', email: 'wp.email', device: 'wp.device', zoom: 'wp.zoom', view: 'wp.view', ed: 'wp.ed.' };
 const POLL_MS = 5000; // 다른 분이 고친 글 받기 (데스크톱과 같은 5초)
 const PRESENCE_MS = 30000;
 
@@ -41,6 +41,8 @@ let book = null; // { id, rev, project, ref, info, files, coverUrl, coverRel, pi
 let editing = null; // { s, key, seen, el }
 let saving = false;
 let userZoom = Number(localStorage.getItem(LS.zoom)) || 1;
+// 보기: fill = 폭에 맞춰 채워 보기, page = 한 화면에 한 페이지씩
+let viewMode = localStorage.getItem(LS.view) === 'page' ? 'page' : 'fill';
 let pollTimer = null, presenceTimer = null, nasTimer = null;
 
 // ── 작은 도우미 ───────────────────────────────────────────
@@ -114,12 +116,12 @@ async function pool(items, n, fn) {
 // ── 책장 ────────────────────────────────────────────────
 const coverMemo = new Map(); // ref → blob 주소 | null
 async function openShelf() {
+  // 웹 판: 포탈 「자료」 화면에서 고른 책 (/publisher/?book=<책장 id>) 은 책장을 거치지 않고 바로 연다. 책장은 뒤에서 받아 둔다
+  if (WEB && startBook) { const id = startBook; startBook = ''; loadShelf(); return openBook(id); }
   closeBook();
   show('shelf');
   findUpdate();
   await loadShelf();
-  // 웹 판: 포탈 「자료」 화면에서 책 하나를 바로 연다 (/publisher/?book=<책장 id>). 한 번만
-  if (WEB && startBook) { const id = startBook; startBook = ''; if (books.some(b => b.id === id)) openBook(id); }
 }
 let startBook = WEB ? (new URLSearchParams(location.search).get('book') || '') : '';
 // 새 판 알림 (앱을 켜고 처음 책장을 열 때 한 번). NAS 의 APK 를 앱 안에서 받아 안드로이드 설치 화면을 띄운다
@@ -307,7 +309,8 @@ async function loadAssets(my) {
   const refs = new Set();
   for (const o of my.info.outputs) for (const p of C.relRefs(o.html)) refs.add(p);
   if (my.coverRel) refs.add(my.coverRel);
-  const need = [...refs].filter(p => !C.isBundledFont(p) && my.files.has(p) && !/^fonts\//i.test(p));
+  // 폰은 데이터를 아끼려고 책 글꼴(fonts/)을 받지 않지만, 웹은 책에 든 글꼴을 모두 받아 책 모양 그대로 보여 준다
+  const need = [...refs].filter(p => !C.isBundledFont(p) && my.files.has(p) && (WEB || !/^fonts\//i.test(p)));
   let done = 0;
   await pool(need, 4, async (p) => {
     try { my.blobs.set(p, blobUrl(await htmlFile(my.ref, my.files.get(p)), p)); } catch { /* 그림 없이 */ }
@@ -356,10 +359,30 @@ function fit() {
   const doc = $('#page').contentDocument; if (!doc) return;
   const page = doc.querySelector('section.page');
   doc.documentElement.style.zoom = '';
-  const w = page ? page.getBoundingClientRect().width : 0;
-  const fitZ = w ? Math.max(0.2, ($('#page').clientWidth - 12) / w) : 1;
-  doc.documentElement.style.zoom = String(Math.round(fitZ * userZoom * 1000) / 1000);
+  const box = page ? page.getBoundingClientRect() : null;
+  const frame = $('#page');
+  const fitZ = box && box.width ? Math.max(0.2, (frame.clientWidth - 12) / box.width) : 1;
+  let z = fitZ * userZoom;
+  // 한 페이지: 쪽 하나가 화면 높이에 다 들어오게 줄이고, 넘길 때 쪽마다 멈춘다
+  const one = viewMode === 'page' && box && box.height;
+  if (one) z = Math.min(fitZ, Math.max(0.1, (frame.clientHeight - 24) / box.height));
+  doc.documentElement.style.zoom = String(Math.round(z * 1000) / 1000);
+  doc.documentElement.style.scrollSnapType = one ? 'y mandatory' : '';
+  for (const s of doc.querySelectorAll('section.page')) s.style.scrollSnapAlign = one ? 'center' : '';
+  $('#zoomIn').disabled = $('#zoomOut').disabled = viewMode === 'page';
 }
+function setView(m) {
+  viewMode = m; localStorage.setItem(LS.view, m);
+  $('#viewFill').setAttribute('aria-pressed', String(m === 'fill'));
+  $('#viewPage').setAttribute('aria-pressed', String(m === 'page'));
+  const doc = $('#page').contentDocument;
+  const cur = doc && [...doc.querySelectorAll('section.page')].find(s => s.getBoundingClientRect().bottom > 40);
+  fit();
+  if (cur) cur.scrollIntoView({ block: m === 'page' ? 'center' : 'start' });
+}
+$('#viewFill').addEventListener('click', () => setView('fill'));
+$('#viewPage').addEventListener('click', () => setView('page'));
+setView(viewMode);
 window.addEventListener('resize', fit);
 function setZoom(z) { userZoom = Math.max(1, Math.min(2.5, Math.round(z * 10) / 10)); localStorage.setItem(LS.zoom, String(userZoom)); fit(); }
 $('#zoomIn').addEventListener('click', () => setZoom(userZoom + 0.25));
