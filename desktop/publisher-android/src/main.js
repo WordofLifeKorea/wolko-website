@@ -118,7 +118,10 @@ async function openShelf() {
   show('shelf');
   findUpdate();
   await loadShelf();
+  // 웹 판: 포탈 「자료」 화면에서 책 하나를 바로 연다 (/publisher/?book=<책장 id>). 한 번만
+  if (WEB && startBook) { const id = startBook; startBook = ''; if (books.some(b => b.id === id)) openBook(id); }
 }
+let startBook = WEB ? (new URLSearchParams(location.search).get('book') || '') : '';
 // 새 판 알림 (앱을 켜고 처음 책장을 열 때 한 번). NAS 의 APK 를 앱 안에서 받아 안드로이드 설치 화면을 띄운다
 let updateChecked = false, updating = false;
 async function findUpdate() {
