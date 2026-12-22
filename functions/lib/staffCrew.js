@@ -40,6 +40,16 @@ export const SITE_ORIGIN = 'https://wolko.org';
 export const consentKey = token => `staff-consent:${token}`;
 export const consentAppKey = applicationId => `staff-consent-app:${applicationId}`;
 
+/** 같은 이메일로 같은 캠프에 두 번 지원하지 못하게 남겨 두는 표시(값은 지원서 regId) */
+export const staffEmailKey = (campId, email) => `camp:${campId}:staff:email:${email}`;
+
+/** 이 이메일로 지금 남아 있는 지원서의 regId. 표시만 남고 지원서는 지워졌으면(휴지통 이동) null — 다시 지원할 수 있다 */
+export async function activeStaffRegId(env, campId, email) {
+  const regId = await env.CAMP_KV.get(staffEmailKey(campId, email));
+  if (!regId) return null;
+  return await env.CAMP_KV.get(`camp:${campId}:reg:${regId}`) ? regId : null;
+}
+
 export function newConsentToken() {
   const bytes = new Uint8Array(24);
   crypto.getRandomValues(bytes);
