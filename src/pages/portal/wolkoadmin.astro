@@ -3600,7 +3600,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
             <td class="col-gender">${esc(genderLabel(e.gender))}</td>
             <td class="col-birth">${esc(e.birthDate || t('notEntered'))}</td>
             <td>${esc(e.grade)}</td>
-            <td>${esc(e.org)}</td>
+            <td class="col-org">${esc(e.org)}</td>
             <td>${esc(e.counselor)}</td>
             <td class="col-phone">${esc(e.phone)}</td>
             <td class="col-check"></td>
