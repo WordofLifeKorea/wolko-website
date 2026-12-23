@@ -24,3 +24,13 @@ test('생년월일로 학년을 계산한다', () => {
   assert.match(gradeOn('2026-12-23T12:00:00', '2011-05-05', 'en'), /^Middle 3 /);
   assert.equal(gradeOn('2026-12-23T12:00:00', ''), '');
 });
+
+test('CSV 생년월일 칸: 개인은 본인, 단체는 학생마다, 빠진 값은 미입력', () => {
+  const src = page.match(/function birthDateCsv\(r\) \{[\s\S]*?\n    \}/)[0];
+  const birthDateCsv = new Function('t', `${src}; return birthDateCsv;`)(() => '미입력');
+  assert.equal(birthDateCsv({ registrationType: 'individual', birthDate: '2014-05-05' }), '2014-05-05');
+  assert.equal(birthDateCsv({ registrationType: 'individual' }), '미입력');
+  assert.equal(birthDateCsv({ registrationType: 'group' }), '미입력');
+  assert.equal(birthDateCsv({ registrationType: 'group', participants: [{ name: '가', birthDate: '2013-01-02' }, { name: '' }, { name: '나' }] }),
+    '1. 가: 2013-01-02\n3. 나: 미입력');
+});
