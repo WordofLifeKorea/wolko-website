@@ -3246,7 +3246,7 @@ tbody tr.camp-tint.is-dedicated:hover td {
   }
 
   /* 이름 (첫 td) — 첫째 줄 좌측
-     데스크톱 테이블용 td:first-child { padding-left:34px } 규칙이 특이도가
+     데스크톱 테이블용 td:first-child { padding-left:28px } 규칙이 특이도가
      더 높아 모바일 카드에도 새어 들어와 이름 앞에 불필요한 여백이
      생기므로 0으로 되돌림 (행 자체 padding-left로 이미 여백 확보됨) */
   .camp-reg-table tbody tr.registration-summary-row.camp-tint td:first-child,
@@ -3614,7 +3614,7 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .roster-print-sub { margin: 4px 0 0; font-size: 12px; color: #555; }
 .roster-print-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .roster-print-table th, .roster-print-table td {
-  border: 1px solid #999; padding: 6px 8px; text-align: left; vertical-align: middle;
+  border: 1px solid #999; padding: 6px 5px; text-align: left; vertical-align: middle;
   word-break: keep-all; /* 이름 · 낱말이 중간에서 끊기지 않게 */
   white-space: normal; /* 화면 표의 nowrap 을 물려받으면 A4 폭을 넘는다 */
 }
@@ -3622,10 +3622,11 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .roster-print-table td.col-no, .roster-print-table th.col-no { text-align: center; width: 34px; }
 .roster-print-table td.col-check, .roster-print-table th.col-check { width: 48px; }
 .roster-print-table td.col-gender, .roster-print-table th.col-gender { text-align: center; width: 40px; }
-.roster-print-table td.col-org { overflow-wrap: anywhere; } /* 아주 긴 소속만 칸 안에서 끊는다 */
+.roster-print-table td.col-camp { width: 92px; }
+.roster-print-table td.col-org { width: 24%; overflow-wrap: anywhere; } /* 아주 긴 소속만 칸 안에서 끊는다 */
 .roster-print-table td.col-birth, .roster-print-table th.col-birth, .roster-print-table td.col-phone, .roster-print-table th.col-no { white-space: nowrap; }
 .roster-print-group-row td {
-  background: #f4f7f9; font-weight: 800; color: #004f68; font-size: 11.5px;
+  background: #f4f7f9; font-weight: 800; color: #004f68; font-size: 13px;
 }
 
 @media print {
