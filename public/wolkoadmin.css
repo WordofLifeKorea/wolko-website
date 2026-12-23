@@ -3651,12 +3651,13 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .roster-print-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .roster-print-table th, .roster-print-table td {
   border: 1px solid #999; padding: 6px 8px; text-align: left; vertical-align: middle;
+  white-space: normal; /* 화면 표의 nowrap 을 물려받으면 A4 폭을 넘는다 */
 }
-.roster-print-table th { background: #eef2f4; font-weight: 800; font-size: 11px; }
+.roster-print-table th { background: #eef2f4; font-weight: 800; font-size: 11px; letter-spacing: 0; }
 .roster-print-table td.col-no, .roster-print-table th.col-no { text-align: center; width: 34px; }
 .roster-print-table td.col-check, .roster-print-table th.col-check { width: 48px; }
 .roster-print-table td.col-gender, .roster-print-table th.col-gender { text-align: center; width: 40px; }
-.roster-print-table td.col-birth, .roster-print-table th.col-birth { white-space: nowrap; }
+.roster-print-table td.col-birth, .roster-print-table th.col-birth, .roster-print-table td.col-phone, .roster-print-table th.col-no { white-space: nowrap; }
 .roster-print-group-row td {
   background: #f4f7f9; font-weight: 800; color: #004f68; font-size: 11.5px;
 }

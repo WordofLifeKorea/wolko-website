@@ -3439,12 +3439,12 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
     // ── CSV ──
     // 생년월일 칸: 개인은 본인, 단체는 학생마다 한 줄씩(값이 없으면 '미입력'으로 드러낸다)
     function birthDateCsv(r) {
-      if (r.registrationType !== 'group') return r.birthDate || '';
+      if (r.registrationType !== 'group') return r.birthDate || t('notEntered');
       return (Array.isArray(r.participants) ? r.participants : [])
         .map((p, i) => ({ p, no: i + 1 }))
         .filter(({ p }) => p?.name || p?.birthDate)
         .map(({ p, no }) => `${no}. ${p.name || t('notEntered')}: ${p.birthDate || t('notEntered')}`)
-        .join('\n');
+        .join('\n') || t('notEntered');
     }
     function downloadCsv(type = 'camp') {
       const campName = activeCamp === 'all' ? t('campAll') : campDisplayName(activeCamp);
@@ -3598,11 +3598,11 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
             <td class="col-no">${no}</td>
             <td>${esc(e.name)}</td>
             <td class="col-gender">${esc(genderLabel(e.gender))}</td>
-            <td class="col-birth">${esc(e.birthDate)}</td>
+            <td class="col-birth">${esc(e.birthDate || t('notEntered'))}</td>
             <td>${esc(e.grade)}</td>
             <td>${esc(e.org)}</td>
             <td>${esc(e.counselor)}</td>
-            <td>${esc(e.phone)}</td>
+            <td class="col-phone">${esc(e.phone)}</td>
             <td class="col-check"></td>
           </tr>`;
         }).join('');
