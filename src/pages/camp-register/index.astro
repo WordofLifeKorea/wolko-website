@@ -320,6 +320,7 @@ html, body { overflow-x: hidden; max-width: 100%; }
   color: var(--c-body); font-size: 14px; font-weight: 600; line-height: 1.6; word-break: keep-all;
 }
 .crp-window-notice[hidden] { display: none; }
+.crp-closed-note { margin: 12px 0 0; font-size: 13px; line-height: 1.6; text-align: center; color: var(--c-muted); word-break: keep-all; overflow-wrap: anywhere; }
 
 /* English copy runs longer, so keep the cards compact and let text wrap cleanly. */
 #lang-root.lang-en .crp-reg-title,
@@ -1954,6 +1955,17 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
                         <span class="wl-ko">오픈 예정</span>
                         <span class="wl-en">Opening Soon</span>
                       </span>
+                    ) : d.status === 'closed' && UNITY_CAMP_POLICY.campIds.includes(s.id) ? (
+                      <>
+                      <span class="crp-reg-btn crp-reg-btn-disabled">
+                        <span class="wl-ko">{UNITY_CAMP_POLICY.closedKo}</span>
+                        <span class="wl-en">{UNITY_CAMP_POLICY.closedEn}</span>
+                      </span>
+                      <p class="crp-closed-note">
+                        <span class="wl-ko">{UNITY_CAMP_POLICY.closedNoteKo}</span>
+                        <span class="wl-en">{UNITY_CAMP_POLICY.closedNoteEn}</span>
+                      </p>
+                      </>
                     ) : (
                       <span class="crp-reg-btn crp-reg-btn-disabled">
                         <span class="wl-ko">{d.status === 'full' ? '정원이 마감되었어요' : '신청이 마감되었어요'}</span>

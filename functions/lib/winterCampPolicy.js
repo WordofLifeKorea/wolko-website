@@ -40,6 +40,11 @@ export const REGISTRATION_WINDOWS = {
   '2026-jeju-campus-day': [
     { round: 1, from: null, to: '2026-10-21T14:00:00+09:00' },
   ],
+  // 2027 겨울 연합캠프: 12월 23일 접수 마감. 카드는 캠프 일정의 status 'closed' 로 닫고, 이 줄은 서버가 새 신청을 받지 않게 한다
+  // (서버는 status 를 보지 않는다). 다시 열려면 status 와 이 줄을 함께 바꾼다.
+  '2027-unity-winter': [
+    { round: 1, from: null, to: '2026-12-23T16:30:00+09:00' },
+  ],
 };
 
 /**
@@ -105,6 +110,11 @@ export const UNITY_CAMP_POLICY = {
   minChurchesBy: '2026-12-18',
   minChurchesByKo: '12월 18일',
   minChurchesByEn: 'Dec 18',
+  // 접수가 마감된 뒤 캠프 신청 카드의 단추 글자와 그 아래 안내
+  closedKo: '캠프 신청이 마감되었습니다',
+  closedEn: 'Camp registration is closed',
+  closedNoteKo: '이미 신청하신 교회는 월코에서 곧 연락드리겠습니다.',
+  closedNoteEn: 'If your church has already applied, WOLKO will contact you soon.',
 };
 
 export function usesUnityCampPolicy(campId) {

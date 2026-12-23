@@ -329,3 +329,15 @@ test('camp registration keeps how the family heard about WOLKO Camp (individual 
   const church = await register({ campId: '2027-unity-winter', registrationType: 'group', groupCount: 5, participants: [], church: '평택교회', referralSource: '교회', __now: '2026-11-20T12:00:00+09:00' });
   assert.equal(JSON.parse([...church.store.entries()].find(([key]) => key.includes(':reg:'))[1]).referralSource, '교회');
 });
+
+test('연합캠프는 12월 23일 마감 뒤 서버가 새 신청을 받지 않고, 카드도 마감이다', async () => {
+  const id = '2027-unity-winter';
+  assert.equal(registrationState(id, Date.parse('2026-12-23T16:29:59+09:00')).state, 'open');
+  const closed = registrationState(id, Date.parse('2026-12-23T16:30:01+09:00'));
+  assert.equal(closed.state, 'gap'); assert.equal(closed.nextOpenAt, null);
+  const late = { campId: id, registrationType: 'group', groupCount: 5, participants: [], church: '늦은교회', referralSource: '교회', __now: '2026-12-23T17:00:00+09:00' };
+  const { response, store } = await register(late);
+  assert.notEqual(response.status, 200);
+  assert.match((await response.json()).error, /신청 기간이 아닙니다/);
+  assert.equal([...(store.keys?.() ?? Object.keys(store))].some((k) => k.startsWith(`camp:${id}:reg:`)), false, '신청 기록이 남지 않는다');
+});
