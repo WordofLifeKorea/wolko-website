@@ -60,8 +60,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 /* 읽기 */
 #reader { display: flex; flex-direction: column; height: 100%; }
-.reader-tools { display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
-.reader-tools select, .reader-tools .pick { flex: 1; min-width: 0; }
+.reader-tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+/* 좁은 화면: 판·과 고르기가 첫 줄, 보기·글자 크기가 둘째 줄 (한 줄에 다 넣으면 「12과 교사용」이 한 글자씩 세로로 접혔다) */
+.reader-tools select, .reader-tools .pick { flex: 1 1 140px; min-width: 0; }
+.reader-tools .pick { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.reader-tools .viewmode, .reader-tools .zoom { flex: none; }
+@media (max-width: 560px) { .reader-tools .viewmode { flex: 1 1 auto; } .reader-tools .viewmode button { flex: 1; } }
 .pick { min-height: 44px; padding: 5px 10px; text-align: left; line-height: 1.25; overflow-wrap: anywhere; font-weight: 600; color: var(--main); }
 .pick::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-3px) rotate(45deg); }
 
