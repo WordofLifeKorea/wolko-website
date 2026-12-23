@@ -22,7 +22,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Noto+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/wolkoadmin.css?v=98">
+  <link rel="stylesheet" href="/wolkoadmin.css?v=99">
   <link rel="stylesheet" href="/wolko-auth.css?v=2">
   <link rel="stylesheet" href="/wolko-rail.css?v=25">
   <link rel="stylesheet" href="/wolko-header.css?v=19">
@@ -3437,6 +3437,15 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
     }
 
     // ── CSV ──
+    // 생년월일 칸: 개인은 본인, 단체는 학생마다 한 줄씩(값이 없으면 '미입력'으로 드러낸다)
+    function birthDateCsv(r) {
+      if (r.registrationType !== 'group') return r.birthDate || '';
+      return (Array.isArray(r.participants) ? r.participants : [])
+        .map((p, i) => ({ p, no: i + 1 }))
+        .filter(({ p }) => p?.name || p?.birthDate)
+        .map(({ p, no }) => `${no}. ${p.name || t('notEntered')}: ${p.birthDate || t('notEntered')}`)
+        .join('\n');
+    }
     function downloadCsv(type = 'camp') {
       const campName = activeCamp === 'all' ? t('campAll') : campDisplayName(activeCamp);
       const today = new Date().toISOString().slice(0, 10);
@@ -3469,8 +3478,8 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         const regs = sortedRegs(filteredRegs().filter(r => r.registrationType !== 'staff'));
         if (regs.length === 0) { showToast(t('csvNoCamp'), 'error'); return; }
         const headers = adminLang === 'en'
-          ? ['No','Status','Camp','Type','Name','Students','Counselor','Saved','Dedicated','Counselor Note','Testimony','Phone','Email','Grade/Count','Gender','Church','School','Emergency','Refund Bank','Refund Account','Refund Holder','Discounts','Discount Details','Final Payment','Notes','Auto-translated','Registered','RegID']
-          : ['번호','상태','캠프','유형','이름','학생 명단','담당 카운슬러','구원','헌신','상담자 메모','간증문','연락처','이메일','학년/인원','성별','교회','학교','비상연락처','환불 은행','환불 계좌','예금주','장학금/할인','할인 상세','총 납입금','메모','자동 번역','신청일시','RegID'];
+          ? ['No','Status','Camp','Type','Name','Students','Counselor','Saved','Dedicated','Counselor Note','Testimony','Phone','Email','Grade/Count','Gender','Birth Date','Church','School','Emergency','Refund Bank','Refund Account','Refund Holder','Discounts','Discount Details','Final Payment','Notes','Auto-translated','Registered','RegID']
+          : ['번호','상태','캠프','유형','이름','학생 명단','담당 카운슬러','구원','헌신','상담자 메모','간증문','연락처','이메일','학년/인원','성별','생년월일','교회','학교','비상연락처','환불 은행','환불 계좌','예금주','장학금/할인','할인 상세','총 납입금','메모','자동 번역','신청일시','RegID'];
         const rows = regs.map((r, i) => {
           const date = new Date(r.registeredAt).toLocaleString('ko-KR');
           const gradeOrCount = r.registrationType === 'group' ? `${t('groupBadge')} ${tt('personCountFn', r.groupCount)}` : (r.grade || '');
@@ -3506,7 +3515,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
             i + 1, statusVal, campDisplayName(r.campId),
             r.registrationType === 'group' ? t('groupBadge') : t('individualBadge'),
             r.name, participantList, counselor?.name || '', savedTimingLabel(r), r.dedicated ? 'O' : '', r.counselorMemo || '', r.testimony || '',
-            r.phone, r.email, gradeOrCount, genderVal,
+            r.phone, r.email, gradeOrCount, genderVal, birthDateCsv(r),
             r.church || '', r.school || '', r.emergency || '',
             r.refundBank || '', r.refundAccount || '', r.refundHolder || '',
             r.scholarshipDiscountText || '', r.scholarshipDiscountDetailText || '', r.campFeeFinal ? formatAdminWon(r.campFeeFinal) : '',
@@ -3546,6 +3555,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
             pushEntry(r.campId, {
               name: nm,
               gender: p.gender,
+              birthDate: p.birthDate || '',
               grade: p.grade || t('groupBadge'),
               org: [r.name, r.church].filter(Boolean).join(' · '),
               counselor: counselorNameFor(r.campId, p.counselorRegId),
@@ -3556,6 +3566,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
           pushEntry(r.campId, {
             name: r.name,
             gender: r.gender,
+            birthDate: r.birthDate || '',
             grade: r.grade || t('individualBadge'),
             org: [r.church, r.school].filter(Boolean).join(' · '),
             counselor: counselorNameFor(r.campId, r.counselorRegId),
@@ -3573,20 +3584,21 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
 
       const genderLabel = g => g === 'male' ? t('male') : g === 'female' ? t('female') : '';
       const cols = adminLang === 'en'
-        ? ['No.', 'Name', 'Sex', 'Grade/Type', 'Affiliation', 'Counselor', 'Phone', 'Check']
-        : ['번호', '이름', '성별', '학년/구분', '소속', '담당 카운슬러', '연락처', '확인'];
+        ? ['No.', 'Name', 'Sex', 'Birth Date', 'Grade/Type', 'Affiliation', 'Counselor', 'Phone', 'Check']
+        : ['번호', '이름', '성별', '생년월일', '학년/구분', '소속', '담당 카운슬러', '연락처', '확인'];
       const campScope = activeCamp === 'all' ? t('campAll') : campDisplayName(activeCamp);
       const printedAt = new Date().toLocaleString(adminLang === 'en' ? 'en-US' : 'ko-KR');
 
       let no = 0;
       const bodyRows = [...byCamp.entries()].map(([campId, list]) => {
-        const header = `<tr class="roster-print-group-row"><td colspan="8">${esc(campDisplayName(campId))} · ${list.length}${adminLang === 'en' ? '' : '명'}</td></tr>`;
+        const header = `<tr class="roster-print-group-row"><td colspan="${cols.length}">${esc(campDisplayName(campId))} · ${list.length}${adminLang === 'en' ? '' : '명'}</td></tr>`;
         const rows = list.map(e => {
           no += 1;
           return `<tr>
             <td class="col-no">${no}</td>
             <td>${esc(e.name)}</td>
             <td class="col-gender">${esc(genderLabel(e.gender))}</td>
+            <td class="col-birth">${esc(e.birthDate)}</td>
             <td>${esc(e.grade)}</td>
             <td>${esc(e.org)}</td>
             <td>${esc(e.counselor)}</td>
@@ -3603,7 +3615,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
           <p class="roster-print-sub">${adminLang === 'en' ? 'Total' : '총'} ${total}${adminLang === 'en' ? ' campers' : '명'} · ${esc(printedAt)}</p>
         </div>
         <table class="roster-print-table">
-          <thead><tr>${cols.map((c, i) => `<th class="${i === 0 ? 'col-no' : i === 2 ? 'col-gender' : i === 7 ? 'col-check' : ''}">${esc(c)}</th>`).join('')}</tr></thead>
+          <thead><tr>${cols.map((c, i) => `<th class="${i === 0 ? 'col-no' : i === 2 ? 'col-gender' : i === 3 ? 'col-birth' : i === cols.length - 1 ? 'col-check' : ''}">${esc(c)}</th>`).join('')}</tr></thead>
           <tbody>${bodyRows}</tbody>
         </table>`;
       window.print();

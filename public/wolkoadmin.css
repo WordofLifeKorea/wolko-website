@@ -3656,6 +3656,7 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .roster-print-table td.col-no, .roster-print-table th.col-no { text-align: center; width: 34px; }
 .roster-print-table td.col-check, .roster-print-table th.col-check { width: 48px; }
 .roster-print-table td.col-gender, .roster-print-table th.col-gender { text-align: center; width: 40px; }
+.roster-print-table td.col-birth, .roster-print-table th.col-birth { white-space: nowrap; }
 .roster-print-group-row td {
   background: #f4f7f9; font-weight: 800; color: #004f68; font-size: 11.5px;
 }
