@@ -3580,7 +3580,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
     // 행마다 넣는 짧은 캠프 이름 — 묶음 제목에 전체 이름이 있으니 앞의 연도·계절은 뺀다
     function shortCampName(campId) {
       const full = String(campDisplayName(campId));
-      return full.replace(/^20\d{2}\s*(?:(?:겨울|여름|Winter|Summer)\s+)?/i, '').trim() || full;
+      return full.replace(/^20\d{2}\s+(?:(?:겨울|여름|Winter|Summer)\s+)?/i, '').trim() || full;
     }
 
     function printRoster() {
@@ -3590,7 +3590,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
 
       const genderLabel = g => g === 'male' ? t('male') : g === 'female' ? t('female') : '';
       const cols = adminLang === 'en'
-        ? ['No.', 'Name', 'Sex', 'Birth Date', 'Camp', 'Grade/Type', 'Affiliation', 'Counselor', 'Phone', 'Check']
+        ? ['No.', 'Name', 'Sex', 'Birth Date', 'Camp', 'Grade / Type', 'Affiliation', 'Counselor', 'Phone', 'Check']
         : ['번호', '이름', '성별', '생년월일', '캠프', '학년/구분', '소속', '담당 카운슬러', '연락처', '확인'];
       const campScope = activeCamp === 'all' ? t('campAll') : campDisplayName(activeCamp);
       const printedAt = new Date().toLocaleString(adminLang === 'en' ? 'en-US' : 'ko-KR');
@@ -3609,7 +3609,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
             <td class="col-camp">${esc(campShort)}</td>
             <td>${esc(e.grade)}</td>
             <td class="col-org">${esc(e.org)}</td>
-            <td>${esc(e.counselor)}</td>
+            <td class="col-counselor">${esc(e.counselor)}</td>
             <td class="col-phone">${esc(e.phone)}</td>
             <td class="col-check"></td>
           </tr>`;

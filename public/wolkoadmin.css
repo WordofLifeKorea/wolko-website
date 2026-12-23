@@ -3623,6 +3623,7 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .roster-print-table td.col-check, .roster-print-table th.col-check { width: 48px; }
 .roster-print-table td.col-gender, .roster-print-table th.col-gender { text-align: center; width: 40px; }
 .roster-print-table td.col-camp { width: 92px; }
+.roster-print-table td.col-counselor { overflow-wrap: anywhere; }
 .roster-print-table td.col-org { width: 24%; overflow-wrap: anywhere; } /* 아주 긴 소속만 칸 안에서 끊는다 */
 .roster-print-table td.col-birth, .roster-print-table th.col-birth, .roster-print-table td.col-phone, .roster-print-table th.col-no { white-space: nowrap; }
 .roster-print-group-row td {
