@@ -338,6 +338,6 @@ test('연합캠프는 12월 23일 마감 뒤 서버가 새 신청을 받지 않�
   const late = { campId: id, registrationType: 'group', groupCount: 5, participants: [], church: '늦은교회', referralSource: '교회', __now: '2026-12-23T17:00:00+09:00' };
   const { response, store } = await register(late);
   assert.notEqual(response.status, 200);
-  assert.match((await response.json()).error, /신청 기간이 아닙니다/);
+  assert.match((await response.json()).error, /^캠프 신청이 마감되었습니다\.$/);
   assert.equal([...(store.keys?.() ?? Object.keys(store))].some((k) => k.startsWith(`camp:${id}:reg:`)), false, '신청 기록이 남지 않는다');
 });
