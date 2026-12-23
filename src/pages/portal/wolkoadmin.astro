@@ -574,7 +574,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
     function t(key) { return ADMIN_T[adminLang]?.[key] ?? ADMIN_T.ko?.[key] ?? key; }
     // 생년월일로 지금 학년을 계산한다 — 한국 학제(3월 새 학년): 학년 = 올해 − 출생연도 − 6 (1~6 초, 7~9 중, 10~12 고). 1·2월은 아직 이전 학년도.
     function gradeFromBirth(birthDate) {
-      const m = /^(d{4})-(d{2})-(d{2})$/.exec(String(birthDate || '').trim());
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(birthDate || '').trim());
       if (!m) return '';
       const now = new Date();
       const schoolYear = now.getMonth() < 2 ? now.getFullYear() - 1 : now.getFullYear();
@@ -2006,12 +2006,13 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
                 ${detailItem(t('thType'), typeBadge)}
                 ${detailItem(t('thGrade'), esc(r.registrationType !== 'group' && !r.grade && r.birthDate ? gradeFromBirth(r.birthDate) || gradeOrCount : gradeOrCount))}
                 ${detailItem(t('thGender'), genderCell)}
+                ${detailItem(t('thBirthDate'), esc(r.birthDate || '—'))}
                 ${detailItem(t('thChurch'), trHtml(r, 'church'))}
                 ${detailItem(t('thSchool'), trHtml(r, 'school'))}
                 ${detailItem(t('thEmergency'), esc(r.emergency || '—'))}
+                ${detailItem(t('thPhone'), esc(r.phone || '—'))}
                 ${detailItem(t('thMediaConsent'), mediaConsentHtml(r), true)}
                 ${r.referralSource ? detailItem(t('thReferral'), trHtml(r, 'referralSource')) : ''}
-                ${detailItem(t('thPhone'), esc(r.phone || '—'))}
                 ${detailItem(t('thEmail'), esc(r.email || '—'))}
                 ${detailItem(t('thNotes'), applicantMemo ? trHtml(r, 'notes') : '—', true)}
               </div>
