@@ -22,7 +22,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Noto+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/wolkoadmin.css?v=99">
+  <link rel="stylesheet" href="/wolkoadmin.css?v=100">
   <link rel="stylesheet" href="/wolko-auth.css?v=2">
   <link rel="stylesheet" href="/wolko-rail.css?v=25">
   <link rel="stylesheet" href="/wolko-header.css?v=19">
@@ -3577,6 +3577,12 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       return byCamp;
     }
 
+    // 행마다 넣는 짧은 캠프 이름 — 묶음 제목에 전체 이름이 있으니 앞의 연도·계절은 뺀다
+    function shortCampName(campId) {
+      const full = String(campDisplayName(campId));
+      return full.replace(/^20\d{2}\s+(?:(?:겨울|여름|Winter|Summer)\s+)?/i, '').trim() || full;
+    }
+
     function printRoster() {
       const byCamp = rosterEntriesByCamp();
       const total = [...byCamp.values()].reduce((sum, list) => sum + list.length, 0);
@@ -3584,14 +3590,15 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
 
       const genderLabel = g => g === 'male' ? t('male') : g === 'female' ? t('female') : '';
       const cols = adminLang === 'en'
-        ? ['No.', 'Name', 'Sex', 'Birth Date', 'Grade/Type', 'Affiliation', 'Counselor', 'Phone', 'Check']
-        : ['번호', '이름', '성별', '생년월일', '학년/구분', '소속', '담당 카운슬러', '연락처', '확인'];
+        ? ['No.', 'Name', 'Sex', 'Birth Date', 'Camp', 'Grade / Type', 'Affiliation', 'Counselor', 'Phone', 'Check']
+        : ['번호', '이름', '성별', '생년월일', '캠프', '학년/구분', '소속', '담당 카운슬러', '연락처', '확인'];
       const campScope = activeCamp === 'all' ? t('campAll') : campDisplayName(activeCamp);
       const printedAt = new Date().toLocaleString(adminLang === 'en' ? 'en-US' : 'ko-KR');
 
       let no = 0;
       const bodyRows = [...byCamp.entries()].map(([campId, list]) => {
         const header = `<tr class="roster-print-group-row"><td colspan="${cols.length}">${esc(campDisplayName(campId))} · ${list.length}${adminLang === 'en' ? '' : '명'}</td></tr>`;
+        const campShort = shortCampName(campId);
         const rows = list.map(e => {
           no += 1;
           return `<tr>
@@ -3599,9 +3606,10 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
             <td>${esc(e.name)}</td>
             <td class="col-gender">${esc(genderLabel(e.gender))}</td>
             <td class="col-birth">${esc(e.birthDate || t('notEntered'))}</td>
+            <td class="col-camp">${esc(campShort)}</td>
             <td>${esc(e.grade)}</td>
             <td class="col-org">${esc(e.org)}</td>
-            <td>${esc(e.counselor)}</td>
+            <td class="col-counselor">${esc(e.counselor)}</td>
             <td class="col-phone">${esc(e.phone)}</td>
             <td class="col-check"></td>
           </tr>`;

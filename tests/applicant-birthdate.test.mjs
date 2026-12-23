@@ -34,3 +34,17 @@ test('CSV 생년월일 칸: 개인은 본인, 단체는 학생마다, 빠진 값
   assert.equal(birthDateCsv({ registrationType: 'group', participants: [{ name: '가', birthDate: '2013-01-02' }, { name: '' }, { name: '나' }] }),
     '1. 가: 2013-01-02\n3. 나: 미입력');
 });
+
+test('인쇄 명단: 행마다 짧은 캠프 이름이 들어가고, 제목과 칸 수가 맞는다', () => {
+  const src = page.match(/function shortCampName\(campId\) \{[\s\S]*?\n    \}/)[0];
+  const short = new Function('campDisplayName', `${src}; return shortCampName;`)(id => id);
+  assert.equal(short('2027 겨울 월코 영어 캠프'), '월코 영어 캠프');
+  assert.equal(short('2027 1차 모멘텀 캠프'), '1차 모멘텀 캠프');
+  assert.equal(short('2027 Winter WOLKO English Camp'), 'WOLKO English Camp');
+  assert.equal(short('시흥중앙성결교회 초등영어캠프'), '시흥중앙성결교회 초등영어캠프');
+  assert.equal(short('2027'), '2027');
+  assert.equal(short('2025-old-camp'), '2025-old-camp', '이름 없는 캠프는 id 그대로');
+  const roster = page.slice(page.indexOf('function printRoster()'), page.indexOf('window.print();'));
+  const cells = roster.match(/return `<tr>([\s\S]*?)<\/tr>`/)[1].match(/<td/g).length;
+  for (const m of roster.matchAll(/\['(?:No\.|번호)'[^\]]*\]/g)) assert.equal(new Function(`return ${m[0]}`)().length, cells);
+});
