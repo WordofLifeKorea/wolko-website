@@ -22,7 +22,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Noto+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/wolkoadmin.css?v=102">
+  <link rel="stylesheet" href="/wolkoadmin.css?v=103">
   <link rel="stylesheet" href="/wolko-auth.css?v=2">
   <link rel="stylesheet" href="/wolko-rail.css?v=25">
   <link rel="stylesheet" href="/wolko-header.css?v=19">
@@ -91,7 +91,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         <input type="search" class="camp-search wl-tall" id="campSearch" autocomplete="off" enterkeyhint="search" placeholder="이름, 교회, 연락처로 찾기" aria-label="이름, 교회, 연락처로 찾기" oninput="setCampQuery(this.value)">
         <button type="button" class="btn-print camp-tools-toggle" id="campToolsToggle" aria-expanded="false" aria-controls="campTools" onclick="toggleCampTools()"><span data-t="listTools">관리</span></button>
         <div class="camp-tools" id="campTools">
-          <button class="btn-edit-mode" id="btnCamperEditMode" onclick="toggleCamperEditMode()">
+          <button class="btn-edit-mode" id="btnCamperEditMode" aria-pressed="false" onclick="toggleCamperEditMode()">
             <span data-t="editMode">수정 모드</span>
           </button>
           <button class="btn-print" onclick="printRoster()">
@@ -325,7 +325,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         noData:'없음', 
 
 
-        dataLoadFail:'데이터를 불러오지 못했습니다: ', dataLoadRetry:'데이터를 불러오지 못했습니다.<br>잠시 후 다시 시도해주세요.',
+        reload:'다시 불러오기', dataLoadFail:'데이터를 불러오지 못했습니다: ', dataLoadRetry:'데이터를 불러오지 못했습니다.<br>잠시 후 다시 시도해주세요.',
         teamSettingsLoading:'팀 설정을 불러오는 중입니다...',
         teamOverviewSyncErr:'팀 오버뷰 서버 동기화 실패: 로컬 설정을 임시로 사용합니다. ',
         teamOverviewSaveErr:'팀 오버뷰 저장 실패: ',
@@ -439,7 +439,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         noData:'None', 
 
 
-        dataLoadFail:'Could not load data: ', dataLoadRetry:'Could not load data.<br>Please try again shortly.',
+        reload:'Reload', dataLoadFail:'Could not load data: ', dataLoadRetry:'Could not load data.<br>Please try again shortly.',
         teamSettingsLoading:'Loading team settings...',
         teamOverviewSyncErr:'Team overview sync failed. Using local settings temporarily. ',
         teamOverviewSaveErr:'Team overview save failed: ',
@@ -1336,7 +1336,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       } catch (e) {
         showToast(t('dataLoadFail') + e.message, 'error');
         const errHtml = `<div class="state-box"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c42a36" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><p>${t('dataLoadRetry')}</p></div>`;
-        document.getElementById('campRegBody').innerHTML = `<tr><td>${errHtml}</td></tr>`;
+        document.getElementById('campRegBody').innerHTML = `<tr><td>${errHtml}<div class="camp-retry"><button type="button" class="btn-print" onclick="this.disabled=true;loadRegs()">${t('reload')}</button></div></td></tr>`;
         campLoadFailed = true;
         renderDash();
         document.getElementById('staffRegBody').innerHTML = `<tr><td colspan="5">${errHtml}</td></tr>`;
@@ -1628,29 +1628,10 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         const date = new Date(r.registeredAt);
         const dateStr = `${date.getFullYear()}.${String(date.getMonth()+1).padStart(2,'0')}.${String(date.getDate()).padStart(2,'0')} ${String(date.getHours()).padStart(2,'0')}:${String(date.getMinutes()).padStart(2,'0')}`;
         const campLabel = campDisplayName(r.campId);
-        const typeBadge = r.registrationType === 'staff'
-          ? `<span class="badge" style="background:rgba(13,148,136,0.12);color:#0d9488;">${t('staffBadge')}</span>`
-          : r.registrationType === 'group'
-          ? `<span class="badge badge-group">${t('groupBadge')}</span>`
-          : `<span class="badge badge-individual">${t('individualBadge')}</span>`;
         const typeDot = r.registrationType === 'group'
           ? `<span class="reg-type-dot reg-type-dot-group" title="${t('groupBadge')}"></span>`
           : `<span class="reg-type-dot reg-type-dot-individual" title="${t('individualBadge')}"></span>`;
         const gradeOrCount = r.registrationType === 'group' ? tt('personCountFn', regHeadcount(r)) : (r.grade || '—');
-
-        let genderCell;
-        if (r.registrationType === 'group') {
-          const { male: m, female: f } = regGenderCounts(r);
-          genderCell = (m > 0 || f > 0)
-            ? `<span style="font-size:12px;white-space:nowrap"><span style="color:#3b82f6;font-weight:600">${t('male')} ${m}</span> · <span style="color:#ec4899;font-weight:600">${t('female')} ${f}</span></span>`
-            : `<span style="color:var(--light)">—</span>`;
-        } else {
-          genderCell = r.gender === 'male'
-            ? `<span style="display:inline-block;padding:2px 10px;border-radius:100px;background:rgba(59,130,246,0.12);color:#2563eb;font-size:11px;font-weight:700;">${t('male')}</span>`
-            : r.gender === 'female'
-            ? `<span style="display:inline-block;padding:2px 10px;border-radius:100px;background:rgba(236,72,153,0.12);color:#db2777;font-size:11px;font-weight:700;">${t('female')}</span>`
-            : `<span style="color:var(--light)">—</span>`;
-        }
 
         // 상태 셀: 3단계 (대기중 → 예약금수납 → 최종확정)
         const regStatus = r.status || (r.confirmed === true ? 'confirmed' : 'pending');
@@ -1726,7 +1707,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         const nameNotes = [
           shownTab === 'waitlist' ? `<span class="camp-rank" title="${adminLang === 'en' ? 'Waitlist order follows deposit confirmation' : '예비 순위는 예약금 확인 순서입니다'}">${tt('waitlistFn', waitlistRank)}</span>${hasAction ? '' : `<span>${t(regStatus === 'deposit' ? 'depositPaid' : 'depositUnpaid')}</span>`}` : '',
           matchedStudents.length ? `<span>${esc(tt('matchedStudentFn', matchedStudents.slice(0, 3).join(', ') + (matchedStudents.length > 3 ? '…' : '')))}</span>` : '',
-          !showChurchCol && r.church ? `<span>${trHtml(r, 'church')}</span>` : '',
+          !showChurchCol && r.church ? `<span>${churchHtml(r)}</span>` : '',
           r.mediaConsent === 'no' ? `<span class="media-flag" title="${esc(t('mediaNoHint'))}">${esc(t('mediaNoChip'))}</span>` : '',
         ].filter(Boolean).join('');
         const groupSize = Number(r.groupCount) || 0;
@@ -1741,10 +1722,12 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         const counselorName = r.registrationType === 'group'
           ? tt('studentListFn', completedParticipants, groupParticipants.length, false)
           : esc(counselorStaff.find(staff => staff.regId === r.counselorRegId)?.name || t('unassignedShort'));
-        const spiritualSummary = r.registrationType === 'group'
-          ? (groupParticipants.length ? t('summaryGroupManaged') : t('groupBadge'))
-          : `${savedTimingLabel(r)}${r.saved && r.dedicated ? ' · ' : ''}${r.dedicated ? t('dedicatedLabel') : ''}` || t('summaryNoCounseling');
-        const counselingSummary = `<div class="summary-stack"><strong>${counselorName}</strong><span>${esc(spiritualSummary)}${r.counselorMemo ? ' · ' + t('summaryMemoExists') : ''}${r.testimony ? ' · ' + t('summaryTestimonyExists') : ''}</span></div>`;
+        // 상담 칸: 기록이 있을 때만 둘째 줄을 쓴다. 아무것도 없으면 옅은 「미배정」 한 줄
+        const counselingNotes = isGroup
+          ? [t('summaryGroupManaged')]
+          : [savedTimingLabel(r), r.dedicated && t('dedicatedLabel'), r.counselorMemo && t('summaryMemoExists'), r.testimony && t('summaryTestimonyExists')].filter(Boolean);
+        const counselorAssigned = isGroup || counselorStaff.some(staff => staff.regId === r.counselorRegId);
+        const counselingSummary = `<div class="summary-stack">${counselorAssigned ? `<strong>${counselorName}</strong>` : `<em>${counselorName}</em>`}${counselingNotes.length ? `<span>${counselingNotes.join(' · ')}</span>` : ''}</div>`;
         const detailItem = (label, value, wide = false) => `<div class="registration-detail-item${wide ? ' registration-detail-wide' : ''}">
           <span class="registration-detail-label">${label}</span>
           <span class="registration-detail-value">${value}</span>
@@ -1755,7 +1738,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
             ${r.payOnSite ? detailItem(t('thPayMethod'), esc(t('payOnSiteLabel'))) : ''}
             ${detailItem(t('thRefundBank'), esc(r.refundBank || '—'))}
             ${detailItem(t('thRefundAccount'), esc(r.refundAccount || '—'))}
-            ${detailItem(t('thRefundHolder'), esc(r.refundHolder || '—'))}
+            ${detailItem(t('thRefundHolder'), esc(r.refundHolder || '—'), !r.payOnSite)}
           </div>
         </div>`;
         const scholarshipDetailSection = renderScholarshipEditor(r, detailItem, baseFee, discountAmount, finalFee);
@@ -1922,17 +1905,17 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
           : `<div class="registration-detail-section">
               <div class="registration-detail-section-title">${t('detailApplicationInfo')}</div>
               <div class="registration-detail-grid">
-                ${detailItem(t('thType'), typeBadge)}
+                ${detailItem(t('thType'), t('individualBadge'))}
                 ${detailItem(t('thGrade'), esc(r.registrationType !== 'group' && !r.grade && r.birthDate ? gradeFromBirth(r.birthDate) || gradeOrCount : gradeOrCount))}
-                ${detailItem(t('thGender'), genderCell)}
+                ${detailItem(t('thGender'), r.gender === 'male' || r.gender === 'female' ? `<span class="reg-gender-${r.gender}">${t(r.gender)}</span>` : '—')}
                 ${detailItem(t('thBirthDate'), esc(r.birthDate || '—'))}
                 ${detailItem(t('thChurch'), trHtml(r, 'church'))}
                 ${detailItem(t('thSchool'), trHtml(r, 'school'))}
-                ${detailItem(t('thEmergency'), esc(r.emergency || '—'))}
                 ${detailItem(t('thPhone'), esc(r.phone || '—'))}
-                ${detailItem(t('thMediaConsent'), mediaConsentHtml(r), true)}
-                ${r.referralSource ? detailItem(t('thReferral'), trHtml(r, 'referralSource')) : ''}
                 ${detailItem(t('thEmail'), esc(r.email || '—'))}
+                ${detailItem(t('thEmergency'), esc(r.emergency || '—'), !r.referralSource)}
+                ${r.referralSource ? detailItem(t('thReferral'), trHtml(r, 'referralSource')) : ''}
+                ${detailItem(t('thMediaConsent'), mediaConsentHtml(r), true)}
                 ${detailItem(t('thNotes'), applicantMemo ? trHtml(r, 'notes') : '—', true)}
               </div>
             </div>
@@ -1961,7 +1944,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
           </td>
           <td class="c-grade">${esc(listGrade)}</td>
           <td class="c-gender">${listGender}</td>
-          ${showChurchCol ? `<td class="c-church">${trHtml(r, 'church')}</td>` : ''}
+          ${showChurchCol ? `<td class="c-church">${churchHtml(r)}</td>` : ''}
           ${wide ? `<td class="c-phone">${contactCell}</td>${hasAction ? '' : `<td class="c-counsel">${counselingSummary}</td>`}<td class="c-date" title="${dateStr}">${dateStr.slice(0, 10)}</td>` : ''}
           ${hasAction ? `<td class="c-action">${actionBtn}</td>` : ''}
           <td class="c-open" aria-hidden="true"></td>
@@ -2826,6 +2809,10 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       if (!info) return esc(String(reg?.[key] ?? '') || fallback);
       return `<span title="${esc(t(info.altKey) + ': ' + info.alt)}">${esc(info.main)}</span>`;
     }
+    // 좁은 칸에서 「…성결교 / 회」처럼 끊기지 않게, 줄은 「교회」 앞에서 바뀐다
+    function churchHtml(reg) {
+      return trHtml(reg, 'church').replace(/([가-힣])교회(?=[^"<>]*(?:<|$))/g, '$1<wbr>교회');
+    }
     function trMemoFull(reg, key) {
       const info = trInfo(reg, key);
       if (!info) return renderMemoFull(String(reg?.[key] ?? ''));
@@ -3046,7 +3033,12 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       camperEditMode = !camperEditMode;
       const btn = document.getElementById('btnCamperEditMode');
       btn.classList.toggle('active', camperEditMode);
+      btn.setAttribute('aria-pressed', String(camperEditMode));
       btn.querySelector('[data-t]').dataset.t = camperEditMode ? 'editing' : 'editMode';
+      // 휴대폰에서는 도구를 접어도 수정 중인 것이 보여야 한다
+      const toggle = document.getElementById('campToolsToggle');
+      toggle.classList.toggle('active', camperEditMode);
+      toggle.querySelector('[data-t]').dataset.t = camperEditMode ? 'editing' : 'listTools';
       applyLangToDOM();
       renderCampTable();
     }

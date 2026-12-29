@@ -48,3 +48,16 @@ test('화면 글에 같은 이름이 두 번 없다 (뒤엣것이 앞엣것을 �
     for (const key of ['campEmpty', 'campLoading', 'tabEmpty', 'listTools']) assert.equal(text.match(new RegExp(`\\b${key}:`, 'g')).length, 1, key);
   }
 });
+
+test('교회 이름은 「교회」 앞에서만 줄이 바뀌게 하고, 번역 안내(title)는 건드리지 않는다', () => {
+  const churchHtml = html => new Function('trHtml', `${fn('churchHtml')}; return churchHtml({});`)(() => html);
+  assert.equal(churchHtml('가상중앙성결교회'), '가상중앙성결<wbr>교회');
+  assert.equal(churchHtml('—'), '—');
+  assert.equal(churchHtml('<span title="원문: 가상교회">Example Church</span>'), '<span title="원문: 가상교회">Example Church</span>');
+  assert.equal(churchHtml('<span title="자동 번역: Example &amp; Church">가상교회</span>'), '<span title="자동 번역: Example &amp; Church">가상<wbr>교회</span>');
+});
+
+test('수정 모드가 켜지면 단추가 채워지고, 휴대폰에서 도구를 접어도 「수정 중」이 보인다', () => {
+  assert.match(fn('toggleCamperEditMode'), /campToolsToggle[\s\S]*'editing' : 'listTools'/);
+  assert.match(css, /:root:root:root:root :is\(\.btn-edit-mode, \.camp-tools-toggle\)\.active \{[^}]*background: var\(--ws-deep, #004f68\) !important/);
+});

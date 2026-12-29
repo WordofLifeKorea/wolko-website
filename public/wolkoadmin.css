@@ -908,9 +908,9 @@ table th:nth-child(4), table td:nth-child(4) { min-width: 64px; }
 .registration-detail-section-title {
   margin-bottom: 8px;
   color: var(--blue);
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
 }
 .registration-detail-grid {
   display: grid;
@@ -928,7 +928,7 @@ table th:nth-child(4), table td:nth-child(4) { min-width: 64px; }
   min-height: 38px;
   padding: 9px 0;
   border-bottom: 1px solid #edf3f5;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
 }
 .registration-detail-item:nth-child(odd) {
@@ -940,8 +940,8 @@ table th:nth-child(4), table td:nth-child(4) { min-width: 64px; }
 }
 .registration-detail-label {
   min-width: 0;
-  color: #7890a0;
-  font-weight: 800;
+  color: #4a5f69;
+  font-weight: 500;
   white-space: normal; /* 긴 항목 이름(예: 하나님의 교회·신천지 참여)이 옆 값 위로 겹치지 않게 칸 안에서 줄을 바꾼다 */
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -967,7 +967,7 @@ table th:nth-child(4), table td:nth-child(4) { min-width: 64px; }
 .registration-detail-row .counselor-memo-input { width: min(320px, 100%); }
 .registration-detail-row .counselor-memo-readonly { max-width: 100%; white-space: normal; }
 .registration-counseling-section {
-  background: linear-gradient(180deg, rgba(244,250,251,0.9) 0%, #fff 100%);
+  background: #fff;
 }
 .counseling-detail-grid {
   display: grid;
@@ -983,8 +983,8 @@ table th:nth-child(4), table td:nth-child(4) { min-width: 64px; }
   box-shadow: none;
 }
 .counseling-detail-card-primary {
-  border-color: rgba(0,119,163,0.18);
-  background: linear-gradient(180deg, #ffffff 0%, #f4fbfe 100%);
+  border-color: rgba(0,79,104,0.12);
+  background: #fff;
 }
 .counseling-detail-card-wide {
   grid-column: 1 / -1;
@@ -992,10 +992,10 @@ table th:nth-child(4), table td:nth-child(4) { min-width: 64px; }
 .counseling-detail-label {
   display: block;
   margin-bottom: 8px;
-  color: #7890a0;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.02em;
+  color: #4a5f69;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 .counseling-detail-value {
   min-width: 0;
@@ -1091,13 +1091,13 @@ table th:nth-child(4), table td:nth-child(4) { min-width: 64px; }
 .scholarship-edit-copy strong {
   color: var(--text);
   font-size: 13px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.35;
 }
 .scholarship-edit-copy small {
-  color: var(--mid);
-  font-size: 11px;
-  font-weight: 800;
+  color: #4a5f69;
+  font-size: 12px;
+  font-weight: 500;
 }
 .scholarship-edit-summary {
   display: grid;
@@ -1119,9 +1119,9 @@ table th:nth-child(4), table td:nth-child(4) { min-width: 64px; }
   border-bottom: 0;
 }
 .scholarship-edit-summary span {
-  color: #7890a0;
-  font-size: 11px;
-  font-weight: 900;
+  color: #4a5f69;
+  font-size: 13px;
+  font-weight: 500;
 }
 .scholarship-edit-summary strong {
   min-width: 0;
@@ -1299,8 +1299,8 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .group-participant-spiritual { min-width: 116px; }
 .group-participant-memo .counselor-memo-input { width: 100%; max-width: 260px; }
 .group-participant-label {
-  display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px;
-  background: rgba(196,122,0,0.10); color: #a76700; font-size: 11px; font-weight: 700;
+  display: inline-flex; align-items: center; padding: 0; border-radius: 999px;
+  background: none; color: #4a5f69; font-size: 12px; font-weight: 600;
   white-space: nowrap; flex-shrink: 0; line-height: 1.4;
 }
 .group-participant-name { font-weight: 700; color: var(--text); }
@@ -1336,8 +1336,8 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .group-participant-select.saving { opacity: 0.5; pointer-events: none; }
 .group-participant-input.saved,
 .group-participant-select.saved { border-color: rgba(22,163,74,0.55); background: rgba(22,163,74,0.05); }
-.group-participant-readonly { color: var(--text); font-size: 12px; font-weight: 600; }
-.group-participant-empty { color: var(--light); font-size: 11px; }
+.group-participant-readonly { color: var(--text); font-size: 13px; font-weight: 600; }
+.group-participant-empty { color: #5c707a; font-size: 12px; }
 .group-participant-state {
   display: inline-block; padding: 2px 8px; border-radius: 100px; font-size: 11px; font-weight: 700;
 }
@@ -1374,10 +1374,10 @@ tbody tr.camp-tint.is-dedicated:hover td {
   white-space: nowrap;
 }
 .group-participant-gender {
-  display: inline-block; padding: 2px 10px; border-radius: 100px; font-size: 11px; font-weight: 700;
+  font-size: 13px; font-weight: 600;
 }
-.group-participant-gender.male { background: rgba(59,130,246,0.12); color: #2563eb; }
-.group-participant-gender.female { background: rgba(236,72,153,0.12); color: #db2777; }
+.group-participant-gender.male { color: #2456b8; }
+.group-participant-gender.female { color: #b8286a; }
 
 .badge { display: inline-block; padding: 3px 10px; border-radius: var(--ws-radius-sm, 8px); font-size: 11px; font-weight: 600; font-family: var(--f-sans); white-space: nowrap; }
 .badge-individual { background: #e8f4fb; color: #0077a3; }
@@ -1503,12 +1503,8 @@ tbody tr.camp-tint.is-dedicated:hover td {
   font-family: var(--f-body);
 }
 .btn-print:hover { border-color: #004f68; background: #f2f8fb; }
-.btn-edit-mode.active {
-  background: rgba(217,119,6,0.10);
-  border-color: rgba(217,119,6,0.35);
-  color: #b45309;
-}
-.btn-edit-mode.active:hover { background: rgba(217,119,6,0.16); }
+/* 켜져 있는 동안 채운다. 공용 보조 단추 규칙(wolko-site.css, !important)보다 세야 보인다 */
+:root:root:root:root :is(.btn-edit-mode, .camp-tools-toggle).active { border-color: var(--ws-deep, #004f68) !important; background: var(--ws-deep, #004f68) !important; color: #fff !important; }
 
 /* ── INLINE EDIT INPUTS ── */
 .edit-input {
@@ -2125,14 +2121,14 @@ tbody tr.camp-tint.is-dedicated:hover td {
 
 /* ── PARTICIPANT LIST INSIDE DETAIL PANEL ── */
 .registration-detail-participants {
-  background: rgba(251,248,241,0.7);
-  border-top: 2px solid rgba(196,122,0,0.18) !important;
+  background: #fff;
+  border-top: 1px solid rgba(0,79,104,0.10) !important;
 }
 .registration-detail-panel > .registration-detail-participants:first-child {
   border-top: 0 !important;
 }
 .registration-detail-participants .registration-detail-section-title {
-  color: #a76700;
+  color: var(--blue);
 }
 .detail-participant-list {
   margin-top: 6px;
@@ -2181,11 +2177,11 @@ tbody tr.camp-tint.is-dedicated:hover td {
   align-items: center;
   justify-content: center;
   min-height: 22px;
-  padding: 2px 8px;
+  padding: 0;
   border-radius: 999px;
-  background: rgba(0,79,104,0.07);
-  color: var(--mid);
-  font-size: 10px;
+  background: none;
+  color: var(--blue);
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -2211,7 +2207,7 @@ tbody tr.camp-tint.is-dedicated:hover td {
   display: grid;
   gap: 10px;
   padding-top: 10px;
-  border-top: 1px dashed rgba(196,122,0,0.18);
+  border-top: 1px solid #edf3f5;
   cursor: default;
 }
 .group-participant-basic-grid {
@@ -2235,10 +2231,10 @@ tbody tr.camp-tint.is-dedicated:hover td {
   min-width: 0;
 }
 .group-participant-admin-label {
-  color: var(--light);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  color: #4a5f69;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
   line-height: 1.2;
 }
 .group-participant-admin-value {
@@ -2253,7 +2249,7 @@ tbody tr.camp-tint.is-dedicated:hover td {
   overflow-wrap: anywhere;
 }
 .registration-detail-participants.is-readonly .detail-participant-item:hover {
-  border-color: rgba(196,122,0,0.12);
+  border-color: rgba(0,79,104,0.28);
   box-shadow: none;
 }
 .registration-detail-participants.is-readonly .group-participant-admin-value,
@@ -2310,6 +2306,7 @@ tbody tr.camp-tint.is-dedicated:hover td {
 }
 .camp-counseling-summary .counseling-stat-chip.is-saved { background: none; color: #14709f; }
 .camp-counseling-summary .counseling-stat-chip.is-dedicated { background: none; color: #1f7237; }
+:root:root:root:root .group-counseling-summary .group-notes-toggle { padding-inline: 0 !important; }
 :is(#campCounselingSummary, #staffTestimonySummary) .group-notes-toggle { margin: 0; padding-inline: 0 !important; text-align: left; }
 .camp-counseling-summary .group-notes-panel { flex: 1 0 100%; margin: 4px 0 8px; }
 .staff-section .camp-counseling-summary { border-bottom: 1px solid var(--border); }
@@ -3116,8 +3113,8 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .camp-list .btn-revert,
 .camp-list .btn-del {
   display: inline-flex !important; align-items: center; justify-content: center; box-sizing: border-box;
-  height: 24px !important; min-height: 24px !important; padding: 0 10px !important;
-  border-radius: var(--ws-radius-sm, 8px) !important; font-size: 11px !important; font-weight: 700 !important; line-height: 1 !important;
+  height: 32px !important; min-height: 32px !important; padding: 0 12px !important;
+  border-radius: var(--ws-radius-sm, 8px) !important; font-size: 13px !important; font-weight: 700 !important; line-height: 1 !important;
   font-family: var(--f-body); white-space: nowrap;
 }
 
@@ -3131,7 +3128,7 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .campus-chip { display: inline-flex; align-items: center; flex: none; height: 20px; padding: 0 8px; border-radius: 999px; font-family: var(--f-sans); font-size: 11px; font-weight: 800; letter-spacing: .02em; line-height: 1; white-space: nowrap; vertical-align: middle; }
 .campus-chip--wolko { background: #dff1ee; color: #1f6f65; }
 .campus-chip--wolbi { background: #fbead6; color: #9a5b16; }
-.campus-head-count { font-size: 12px; font-weight: 700; color: var(--light); }
+.campus-head-count { font-size: 12px; font-weight: 600; color: #4a5f69; }
 .campus-divider-row td { padding: 22px 24px 8px !important; background: transparent !important; box-shadow: none !important; border: 0 !important; }
 .campus-divider { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 2px solid var(--text); font-family: var(--f-sans); }
 .campus-divider strong { font-size: 15px; font-weight: 800; color: var(--text); }
@@ -3141,7 +3138,7 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .media-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-family: var(--f-sans); font-size: 12px; font-weight: 800; vertical-align: middle; }
 .media-chip--yes { background: #e3f4e8; color: #23733f; }
 .media-chip--no { background: #fde8e8; color: #b42828; }
-.media-hint { display: inline-block; margin-left: 8px; font-size: 12.5px; font-weight: 600; color: var(--light); vertical-align: middle; }
+.media-hint { display: inline-block; margin-left: 8px; font-size: 12.5px; font-weight: 500; color: #4a5f69; vertical-align: middle; }
 .media-chip--no + .media-hint { color: #b42828; }
 .media-flag { display: inline-flex; align-items: center; height: 18px; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: #fde8e8; color: #b42828; font-family: var(--f-sans); font-size: 10.5px; font-weight: 800; white-space: nowrap; vertical-align: 1px; }
 
@@ -3206,10 +3203,12 @@ tbody tr.camp-tint.is-dedicated:hover td {
 /* 찾기 · 명단 도구 */
 .camp-roster { overflow: clip; font-family: var(--f-sans); }
 .camp-roster-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px 10px; }
-:root:root .camp-search { box-sizing: border-box; flex: 1 1 auto; min-width: 0; max-width: 420px; height: 40px; padding: 0 14px; border: 1px solid var(--ws-field, #cdd7dc); background: var(--ws-fill, #f3f7f9); color: var(--text); font: 500 16px/1.4 var(--f-sans); }
+:root:root .camp-search { box-sizing: border-box; flex: 1 1 auto; min-width: 0; max-width: 420px; padding: 0 14px; border: 1px solid var(--ws-field, #cdd7dc); background: var(--ws-fill, #f3f7f9); color: var(--text); font: 500 16px/1.4 var(--f-sans); }
 .camp-search::placeholder { color: #5c707a; opacity: 1; }
 .camp-tools { display: flex; flex: none; gap: 6px; }
 .camp-tools-toggle { display: none; }
+/* 찾기 칸 옆 단추는 입력칸과 같은 높이 */
+:root:root:root:root .camp-roster-top button { min-height: var(--wb-in-h, 36px) !important; }
 
 /* 상태별 탭: 숫자는 그 탭의 신청 건수 */
 .camp-tabs { display: flex; padding: 0 24px; border-bottom: 1px solid var(--ws-line, #d6dee2); }
@@ -3220,27 +3219,28 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .camp-tab[aria-selected="true"] { border-bottom-color: var(--ws-deep, #004f68); color: var(--ws-deep, #004f68); }
 .camp-tab:focus-visible { outline: 2px solid var(--ws-deep, #004f68); outline-offset: -2px; border-radius: var(--ws-radius-sm, 8px); }
 .camp-list-meta { padding: 11px 24px; }
+#campCounselingSummary .camp-counseling-summary { padding-top: 0; }
 .camp-list-meta p { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0; font-size: 14px; line-height: 1.5; color: #4a5f69; font-variant-numeric: tabular-nums; }
 
 /* 명단 표 */
 .camp-list { table-layout: fixed; font-family: var(--f-sans); font-size: 14px; }
-.camp-list th { padding: 9px 8px; border-top: 1px solid var(--ws-line, #d6dee2); border-bottom: 1px solid var(--ws-line, #d6dee2); background: var(--ws-fill, #f3f7f9); color: #4a5f69; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
-:root:root:root:root .camp-list .sort-btn { min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: none !important; color: inherit; font-size: 13px !important; font-weight: 600; letter-spacing: 0; }
+.camp-list th { padding: 9px 8px; border-top: 1px solid var(--ws-line, #d6dee2); border-bottom: 1px solid var(--ws-line, #d6dee2); background: var(--ws-fill, #f3f7f9); color: #4a5f69; font-size: 13px; font-weight: 600; line-height: 18px; letter-spacing: 0; text-transform: none; }
+:root:root:root:root .camp-list .sort-btn { min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: none !important; color: inherit; font-size: 13px !important; line-height: 18px !important; font-weight: 600; letter-spacing: 0; vertical-align: top; }
 :root:root:root:root .camp-list .sort-btn.active { color: var(--ws-deep, #004f68); }
-.camp-list td { min-width: 0; padding: 12px 8px; border-bottom: 1px solid #e3e9ec; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
+.camp-list td { min-width: 0; padding: 12px 8px; border-bottom: 1px solid #e3e9ec; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.4; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
 .camp-list :is(th, td):first-child { padding-left: 24px; }
 .camp-list .registration-summary-row { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .camp-list .registration-summary-row:hover td { background: #f7fafb; }
-.camp-list .registration-summary-row.is-expanded td { background: var(--ws-fill, #f3f7f9); }
+.camp-list .registration-summary-row.is-expanded td { border-bottom-color: transparent; background: var(--ws-fill, #f3f7f9); }
 .camp-list .registration-summary-row:focus-visible { outline: 2px solid var(--ws-deep, #004f68); outline-offset: -2px; }
 /* 바탕색은 구원 · 헌신처럼 뜻이 있을 때만 쓴다 */
 .camp-list .registration-summary-row.is-saved td { background: #e6f6ff; }
 .camp-list .registration-summary-row.is-dedicated td { background: #e9f8ee; }
 .camp-list .c-grade { width: 72px; }
-.camp-list .c-gender { width: 94px; }
+.camp-list .c-gender { width: 84px; }
 .camp-list .c-church { width: 18%; }
-.camp-list .c-phone { width: 19%; }
-.camp-list .c-counsel { width: 17%; }
+.camp-list .c-phone { width: 18%; }
+.camp-list .c-counsel { width: 15%; }
 .camp-list .c-date { width: 96px; white-space: nowrap; }
 .camp-list .c-action { width: 104px; text-align: right; }
 .camp-list .c-open { width: 34px; padding: 0 16px 0 0; }
@@ -3248,18 +3248,26 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .camp-list .is-expanded td.c-open::after { margin-top: 3px; transform: rotate(225deg); }
 .camp-person { display: flex; align-items: baseline; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
 .camp-person .reg-type-dot { position: relative; top: -2px; width: 8px; height: 8px; margin-right: 8px; }
-.camp-person-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin: 3px 0 0 16px; color: #4a5f69; font-size: 13px; }
+.camp-person-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin: 3px 0 0 16px; color: #4a5f69; font-size: 13px; }
 .camp-person-notes .media-flag { margin-left: 0; }
 .camp-rank { color: #92500b; font-weight: 700; }
 .reg-gender-male, .reg-gender-female { white-space: nowrap; }
 .reg-gender-male { color: #2456b8; }
 .reg-gender-female { color: #b8286a; }
 .camp-list .summary-stack strong { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
-.camp-list .summary-stack span { display: block; overflow: hidden; color: #4a5f69; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.camp-list .summary-stack em { color: #5c707a; font-size: 13.5px; font-style: normal; }
+.camp-list .summary-stack span { display: block; overflow: hidden; color: #4a5f69; font-size: 12.5px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.camp-list .c-counsel .summary-stack span { white-space: normal; }
 .camp-list .registration-detail-row td { padding: 0 16px 16px; background: var(--ws-fill, #f3f7f9); }
 .camp-list .camp-section-row td { padding: 16px 24px 7px; background: #fff; }
 .camp-list-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 44px 8px; color: #4a5f69; font-size: 14px; text-align: center; }
 .camp-list-empty p { margin: 0; }
+.camp-roster .state-box { padding: 44px 20px 14px; color: #4a5f69; }
+.camp-retry { padding-bottom: 44px; text-align: center; }
+
+@media (min-width: 761px) and (max-width: 1239px) {
+  .camp-list .c-church { width: 36%; }
+}
 
 @media (max-width: 760px) {
   /* 휴대폰: 상자 없이 화면 끝까지 흰 바탕 하나로 이어진다 */
@@ -3279,21 +3287,24 @@ tbody tr.camp-tint.is-dedicated:hover td {
   .camp-card-nums { flex-direction: column; align-items: flex-end; line-height: 1.45; }
   html body :is(.camp-roster, .staff-section).table-section { width: auto; margin-inline: calc(var(--wl-page-x) * -1); border: 0 !important; border-bottom: 1px solid var(--ws-line, #d6dee2) !important; border-radius: 0 !important; }
   .camp-roster-top { flex-wrap: wrap; gap: 0 8px; padding: 0 16px 4px; }
-  :root:root .camp-search { flex: 1 1 0; max-width: none; height: 44px; }
-  :root:root:root:root .camp-tools-toggle { display: inline-flex; flex: none; align-items: center; min-height: 44px !important; padding-inline: 14px !important; font-size: 14px !important; }
+  :root:root .camp-search { flex: 1 1 0; max-width: none; }
+  :root:root:root:root .camp-tools-toggle { display: inline-flex; flex: none; align-items: center; padding-inline: 14px !important; }
   .camp-tools { display: none; }
   .camp-tools.is-open { display: grid; flex: 1 0 100%; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 0 6px; }
-  :root:root:root:root .camp-tools > button { width: 100%; max-width: none; min-height: 40px !important; justify-content: center; }
+  :root:root:root:root .camp-tools > button { width: 100%; max-width: none; justify-content: center; }
   .camp-tabs { padding: 0 16px; }
   .camp-tab { flex: 1 1 0; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 9px 2px 8px; }
   .camp-list-meta { padding: 10px 16px; }
   .camp-counseling-summary { padding: 10px 16px; }
   .camp-list :is(th, td) { padding-inline: 5px; }
   .camp-list :is(th, td):first-child { padding-left: 16px; }
-  .camp-list .c-grade { width: 52px; }
+  .camp-list .c-grade { width: 50px; }
   .camp-list .c-gender { width: 42px; }
-  .camp-list .c-church { width: 31%; }
-  .camp-list .c-action { width: 98px; }
+  .camp-list .c-church { width: 34%; font-size: 13.5px; }
+  .camp-list .c-name { padding-right: 0; }
+  .camp-roster .media-hint { display: block; margin: 3px 0 0; }
+  .camp-list .registration-detail-actions { padding-inline: 10px; }
+  .camp-list .c-action { width: 102px; }
   .camp-list .c-open { width: 25px; padding: 0 14px 0 0; }
   .camp-list :is(.camp-section-row, .campus-divider-row) { display: table-row !important; }
   .camp-list :is(.camp-section-row, .campus-divider-row) td { display: table-cell !important; }
