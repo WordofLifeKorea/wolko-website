@@ -9,6 +9,7 @@ dist/
 .claude/*
 !.claude/skills/
 !.claude/settings.json
+!.claude/agents/
 
 # Environment
 .env
@@ -34,3 +35,30 @@ npm-debug.log*
 
 # scripts/photo-faces.py 준비용 가상환경
 .venv-faces/
+
+# impeccable 이 내려받은 검사 프로그램
+.claude/skills/impeccable/scripts/bin/
+
+# impeccable-ignore-start
+# Ephemeral output, runtime state, and per-dev overrides.
+# The **/ prefix covers .impeccable at the repo root or in a nested workspace.
+# Shared artifacts stay tracked: config.json, live/config.json,
+# design.json, design-full.md, surfaces/*.md, critique/ignore.md, audit/ignore.md.
+**/.impeccable/config.local.json
+**/.impeccable/hook.cache.json
+**/.impeccable/hook.pending.json
+**/.impeccable/*.png
+**/.impeccable/review/
+**/.impeccable/questions/
+**/.impeccable/live/server.json
+**/.impeccable/live/sessions/
+**/.impeccable/live/previews/
+**/.impeccable/live/annotations/
+**/.impeccable/live/cache/
+**/.impeccable/live/manual-edit-apply-transaction.json
+**/.impeccable/live/manual-edit-events.jsonl
+**/.impeccable/live/manual-edit-evidence/
+**/.impeccable/live/pending-manual-edits.json
+**/.impeccable/live/deferred-svelte-component-accepts.json
+**/.impeccable/live/*.png
+# impeccable-ignore-end
