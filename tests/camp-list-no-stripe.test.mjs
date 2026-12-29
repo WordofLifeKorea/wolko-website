@@ -12,12 +12,33 @@ test('캠프 신청 · 스태프 명단에는 왼쪽 색 막대가 없고, 이�
   assert.match(css, /\.reg-type-dot-group \{ background/);
 });
 
-test('캠프 신청 목록은 상태를 점 대신 띠로 나누고, 같은 말을 줄마다 되풀이하지 않는다', async () => {
-  const page = await readFile(new URL('../src/pages/portal/wolkoadmin.astro', import.meta.url), 'utf8');
+const page = await readFile(new URL('../src/pages/portal/wolkoadmin.astro', import.meta.url), 'utf8');
+const fn = name => page.match(new RegExp(`    function ${name}\\([\\s\\S]*?\\n    \\}`))[0];
+
+test('신청은 확정 · 예약금 · 대기 · 예비 가운데 탭 하나에만 들어간다', () => {
+  const regTab = new Function(`${fn('regTab')}; return regTab;`)();
+  assert.equal(regTab({ status: 'confirmed', isWaitlist: true }), 'confirmed', '확정되면 예비에서 빠진다');
+  assert.equal(regTab({ confirmed: true }), 'confirmed', '예전 기록');
+  assert.equal(regTab({ status: 'deposit' }), 'deposit');
+  assert.equal(regTab({ status: 'deposit', isWaitlist: true }), 'waitlist');
+  assert.equal(regTab({ status: 'pending', isWaitlist: true }), 'waitlist');
+  assert.equal(regTab({}), 'pending');
+  assert.equal(regTab({ status: '모르는 값' }), 'pending', '어느 탭에도 없는 신청이 생기지 않는다');
+  for (const id of ['confirmed', 'deposit', 'pending', 'waitlist']) assert.match(page, new RegExp(`\\['${id}', 'tab`));
   assert.doesNotMatch(page + css, /camp-status-dot/);
-  for (const status of ['confirmed', 'deposit', 'pending']) assert.match(page, new RegExp(`camp-status-group" data-status="${status}"`));
-  assert.match(page, /byCamp\.size > 1 \? `&nbsp;<span class="camp-section-count">/);
-  // 휴대폰: 상태 이름은 숨기되 예비 순위 · 처리 단추가 든 칸(td:nth-child(2))은 숨기지 않는다
-  assert.match(css, /\.registration-summary-row \.reg-status-badge,[\s\S]{0,160}display: none !important/);
-  assert.doesNotMatch(css, /td:nth-child\(2\)[^{}]*\{[^}]*display: none/);
+});
+
+test('찾기: 이름 · 단체 학생 이름 · 교회 · 연락처', () => {
+  const regMatches = new Function(`${fn('regMatches')}; return regMatches;`)();
+  const one = { registrationType: 'individual', name: '홍길동', church: '예시 교회', phone: '010-0000-1234', emergency: '홍부모 010-0000-5678', tr: { church: { text: 'Example Church' } } };
+  for (const q of ['', '길동', '홍 길동', '예시교회', 'example', '1234', '0000-12', '010 0000 1234', '5678']) assert.ok(regMatches(one, q), q);
+  for (const q of ['김예시', '9999', '1']) assert.ok(!regMatches(one, q), q);
+  const group = { registrationType: 'group', name: '박인솔', participants: [{ name: '이가상' }, null, {}] };
+  assert.ok(regMatches(group, '이가상'));
+  assert.ok(!regMatches(group, '최가상'));
+  assert.ok(regMatches({}, '') && !regMatches({}, '가'));
+});
+
+test('인쇄 · CSV 는 찾기와 탭에 상관없이 고른 캠프 전체를 담는다', () => {
+  for (const name of ['filteredRegs', 'rosterEntriesByCamp', 'downloadCsv']) assert.doesNotMatch(fn(name), /campQuery|campTab/);
 });

@@ -314,194 +314,6 @@ body.account-modal-open { overflow:hidden; }
   padding: 40px clamp(14px, 2vw, 32px) 100px;
 }
 
-/* ── SEASON CARD ── */
-.camp-season-card { min-width: 150px; }
-.season-card-nav { margin-bottom: 18px; }
-.season-select {
-  width: 100%; padding: 6px 10px;
-  border: 1.5px solid var(--border); border-radius: var(--ws-radius-sm, 8px);
-  background: #f8fafb; color: var(--text);
-  font-size: 14px; font-weight: 600; font-family: var(--f-body);
-  cursor: pointer; outline: none;
-  transition: border-color 0.15s;
-}
-.season-select:hover, .season-select:focus { border-color: var(--blue); }
-
-/* ── CAMP CARDS ── */
-.camp-cards-label {
-  font-size: 11px; font-weight: 600; letter-spacing: 0.1em;
-  text-transform: uppercase; color: var(--light);
-  font-family: var(--f-sans); margin-bottom: 14px;
-}
-.camp-cards {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 36px;
-}
-.camp-card {
-  flex: 1;
-  min-width: 160px;
-  background: var(--card);
-  border: 1.5px solid var(--border);
-  border-radius: var(--ws-radius-sm, 8px);
-  padding: 20px 22px;
-  cursor: pointer;
-  transition: border-color 0.18s, box-shadow 0.18s;
-  position: relative;
-  user-select: none;
-}
-.camp-card:hover { border-color: rgba(0,79,104,0.25); box-shadow: none; }
-.camp-card.active { border: 2px solid var(--blue); box-shadow: none; }
-/* 캠프별 색상 (시즌 카드 제외) */
-.camp-card:not(.camp-season-card) { background: var(--card-camp-bg, var(--card)); }
-.camp-card:not(.camp-season-card).active { border-color: var(--card-camp-border, var(--blue)); }
-.camp-card:not(.camp-season-card):hover { border-color: var(--card-camp-border, rgba(0,79,104,0.25)); }
-
-.camp-card-top {
-  display: flex; align-items: center;
-  margin-bottom: 12px;
-}
-.camp-card-kicker {
-  font-size: 11px; font-weight: 600; letter-spacing: 0.08em;
-  text-transform: uppercase; font-family: var(--f-sans);
-  color: var(--light);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.camp-card-badge {
-  display: none;
-  margin-left: auto;
-  font-size: 11px; font-weight: 700;
-  padding: 2px 9px; border-radius: var(--ws-radius-sm, 8px);
-  font-family: var(--f-sans);
-  max-width: 78px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.camp-card.active .camp-card-badge {
-  display: inline-block;
-  background: var(--blue);
-  color: #fff;
-}
-.camp-card:not(.camp-season-card).active .camp-card-badge {
-  background: var(--card-camp-border, var(--blue));
-  color: #fff;
-}
-
-.camp-card-title {
-  font-size: 16px; font-weight: 600;
-  color: var(--text); margin-bottom: 18px;
-  line-height: 1.3; font-family: var(--f-body);
-}
-.camp-card-stats { display: flex; align-items: center; gap: 18px; }
-.camp-card-stat { display: flex; flex-direction: column; gap: 4px; }
-.camp-card-stat-val {
-  font-size: 22px; font-weight: 600;
-  font-family: var(--f-sans); color: var(--text); line-height: 1;
-}
-.camp-card-stat-val.green { color: var(--green); }
-.camp-card-stat-lbl {
-  font-size: 11px; color: var(--light);
-  font-family: var(--f-sans); letter-spacing: 0.05em;
-}
-.camp-card-sep { width: 1px; height: 28px; background: var(--border); }
-
-/* ── 캠프 카드 정리: 시즌 선택이 맨 위 한 줄(1순위), 아래 캠프 카드는 같은 크기의 격자로 ── */
-.camp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; align-items: stretch; }
-.camp-cards .camp-card { flex: none; min-width: 0; display: flex; flex-direction: column; padding: 18px 20px; }
-.camp-cards .camp-card .camp-card-stats { margin-top: auto; }
-.camp-cards .camp-card-title { margin-bottom: 16px; }
-
-.camp-cards .camp-season-card {
-  grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px 26px;
-  padding: 16px 22px; background: #fff; border: 2px solid var(--blue); box-shadow: none;
-}
-.camp-cards .camp-season-card .camp-card-top { margin: 0; }
-.camp-cards .camp-season-card .camp-card-badge { display: none !important; }
-.camp-cards .camp-season-card .camp-card-kicker { font-size: 12px; font-weight: 800; color: var(--blue); letter-spacing: .06em; }
-.camp-cards .camp-season-card .season-card-nav { margin: 0; flex: 0 1 300px; min-width: 180px; }
-.camp-cards .camp-season-card .season-select { height: 44px; padding: 0 14px; font-size: 16px; font-weight: 800; background: #fff; border-color: rgba(0,79,104,.3); }
-.camp-cards .camp-season-card .camp-card-stats { margin: 0 0 0 auto; }
-.camp-cards .camp-season-card .campus-row { flex: 1 0 100%; display: flex; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
-.camp-cards .camp-season-card .campus-tabs { margin: 0; }
-.camp-cards .camp-season-card:not(.active) { border-color: var(--border); box-shadow: none; }
-
-/* 캠프 카드는 캠프 색으로 옅게 물들이고(바탕 + 같은 색 테두리), 선택된 카드는 더 진하게 — 아래 신청 목록의 줄 색과 같은 색이다 */
-.camp-cards .camp-card:not(.camp-season-card) {
-  background: color-mix(in srgb, var(--card-camp-bg, #fff) 45%, #fff);
-  border-color: color-mix(in srgb, var(--card-camp-border, var(--line)) 35%, #fff);
-}
-.camp-cards .camp-card:not(.camp-season-card).active { background: var(--card-camp-bg, var(--card)); }
-@media (max-width: 680px) {
-  .camp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .camp-cards .camp-card { padding: 14px 14px; }
-  .camp-cards .camp-season-card { padding: 14px; gap: 10px 16px; }
-  .camp-cards .camp-season-card .season-card-nav { flex: 1 1 100%; }
-  .camp-cards .camp-season-card .camp-card-stats { margin-left: 0; }
-  .camp-cards .camp-season-card .campus-row { align-items: flex-start; flex-direction: column; gap: 8px; }
-}
-
-/* ── STATS TABLE ── */
-.stats-wrap {
-  background: var(--card);
-  border-radius: var(--ws-radius-sm, 8px);
-  border: 1px solid var(--border);
-  margin-bottom: 28px;
-  overflow: hidden;
-  box-shadow: none;
-}
-.stats-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.stats-tbl thead tr { border-bottom: 1px solid var(--border); }
-.stats-tbl thead th {
-  padding: 11px 20px 9px;
-  font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
-  font-family: var(--f-sans); color: var(--light);
-  text-align: left; white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.stats-tbl thead th.c-green  { color: var(--green); }
-.stats-tbl thead th.c-orange { color: var(--orange); }
-.stats-tbl thead th.c-amber  { color: #b45309; }
-.stats-tbl thead th.c-teal   { color: #0d9488; }
-.stats-tbl thead th.c-blue   { color: #3b82f6; }
-.stats-tbl thead th.c-pink   { color: #db2777; }
-.stats-tbl tbody td {
-  padding: 14px 20px 16px;
-  vertical-align: top;
-  border-right: 1px solid var(--border);
-}
-.stats-tbl tbody td:last-child { border-right: none; }
-.sv {
-  display: block; font-size: 26px; font-weight: 700;
-  font-family: var(--f-sans); color: var(--blue); line-height: 1; margin-bottom: 4px;
-}
-.sv.c-green  { color: var(--green); }
-.sv.c-orange { color: var(--orange); }
-.sv.c-amber  { color: #d97706; }
-.sv.c-teal   { color: #0d9488; }
-.sv.c-blue   { color: #3b82f6; }
-.sv.c-pink   { color: #db2777; }
-.sv.c-red    { color: var(--red); }
-.stats-tbl small {
-  font-size: 11px; color: var(--light); display: block; line-height: 1.4; margin-top: 3px;
-  white-space: normal; overflow-wrap: break-word;
-}
-
-/* ── PROGRESS BAR ── */
-.progress-wrap { margin-bottom: 28px; }
-.progress-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.progress-title { font-size: 13px; font-weight: 600; color: var(--mid); }
-.progress-pct { font-size: 13px; font-weight: 700; color: var(--blue); font-family: var(--f-sans); }
-.progress-bar-bg { height: 10px; background: var(--border); border-radius: var(--ws-radius-sm, 8px); overflow: hidden; }
-.progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--blue), var(--blue-lt)); border-radius: var(--ws-radius-sm, 8px); transition: width 0.5s ease; }
-.progress-bar-fill.warn { background: linear-gradient(90deg, var(--orange), #f59f2a); }
-.progress-bar-fill.full { background: linear-gradient(90deg, var(--red), #e85565); }
-
 /* ── TABLE SECTION ── */
 .table-section { background: var(--card); border-radius: var(--ws-radius-sm, 8px); border: 1px solid var(--border); box-shadow: none; overflow: clip; }
 .table-toolbar { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 12px; }
@@ -545,48 +357,11 @@ body.account-modal-open { overflow:hidden; }
   border-radius: 100px;
 }
 
-/* ── 캠프 신청 상태별 카드 ── */
-/* 상태는 점 대신 옅은 바탕 띠와 글자색으로 구분한다 */
-.camp-status-group { --st-ink: #17643a; --st-bg: #eef7f1; border-top: 1px solid var(--border); }
-.camp-status-group[data-status="deposit"] { --st-ink: #1f4fa8; --st-bg: #eff4fc; }
-.camp-status-group[data-status="pending"] { --st-ink: #92500b; --st-bg: #fdf5e9; }
-.camp-status-group-head {
-  display: flex; align-items: baseline; gap: 8px;
-  padding: 11px 24px;
-  background: var(--st-bg);
-  color: var(--st-ink);
-  font-family: var(--f-sans);
-}
-.camp-status-group-title { font-size: 14px; font-weight: 800; letter-spacing: -0.01em; }
-.camp-status-group-count { font-size: 13px; font-weight: 600; }
-
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.camp-reg-table,
 .staff-reg-table {
   table-layout: fixed;
 }
-/* 캠프 신청 테이블 — 화면 폭 안에서 먼저 버티고, 상세는 펼침 패널로 확인 */
-.camp-reg-table {
-  min-width: 0;
-}
-.camp-reg-table th,
-.camp-reg-table td { padding-left: 12px; padding-right: 12px; }
-.camp-reg-table th:first-child,
-.camp-reg-table td:first-child {
-  padding-left: 24px;
-}
-.camp-reg-table td {
-  min-width: 0;
-  overflow: hidden;
-  white-space: normal;
-}
-/* 캠프 이름은 바로 위 묶음 제목에 있으므로 줄마다 되풀이하지 않는다 */
-.camp-reg-table th:nth-child(3), .camp-reg-table td:nth-child(3) { display: none; }
-.camp-reg-table th:nth-child(1), .camp-reg-table td:nth-child(1) { width: 25%; }
-.camp-reg-table th:nth-child(2), .camp-reg-table td:nth-child(2) { width: 25%; }
-.camp-reg-table th:nth-child(4), .camp-reg-table td:nth-child(4) { width: 19%; }
-.camp-reg-table th:nth-child(5), .camp-reg-table td:nth-child(5) { width: 17%; }
-.camp-reg-table th:nth-child(6), .camp-reg-table td:nth-child(6) { width: 14%; }
+
 /* 스태프 테이블 — PC도 요약 리스트 + 상세 펼침으로 정리 */
 .staff-reg-table {
   min-width: 0;
@@ -607,9 +382,6 @@ table { width: 100%; border-collapse: collapse; font-size: 13px; }
   min-width: 0;
   white-space: normal;
 }
-.camp-reg-table td:nth-child(3),
-.camp-reg-table td:nth-child(5),
-.camp-reg-table td:nth-child(6),
 .staff-reg-table td:nth-child(2),
 .staff-reg-table td:nth-child(3),
 .staff-reg-table td:nth-child(4),
@@ -624,17 +396,11 @@ tr:last-child td { border-bottom: none; }
 tr:hover td { background: #f8fafc; }
 table th:nth-child(4), table td:nth-child(4) { min-width: 64px; }
 .delete-col { min-width: 60px; text-align: center; padding-right: 22px; }
-
-.registration-summary-row {
-  cursor: pointer;
-  outline: none;
-}
 .staff-summary-row {
   cursor: pointer;
   outline: none;
   transition: background 0.15s ease, box-shadow 0.15s ease;
 }
-.registration-summary-row:hover td,
 .staff-summary-row:hover td {
   background: color-mix(in srgb, var(--camp-row-bg) 62%, #fff);
 }
@@ -644,73 +410,16 @@ table th:nth-child(4), table td:nth-child(4) { min-width: 64px; }
 .staff-summary-row:focus-visible td:first-child {
   box-shadow: inset 0 0 0 2px rgba(13,148,136,0.16);
 }
-.registration-summary-row.is-expanded td {
-  background: color-mix(in srgb, var(--camp-row-bg) 72%, #fff);
-  border-bottom-color: rgba(0,79,104,0.06);
-}
 .staff-summary-row.is-expanded td {
   background: color-mix(in srgb, var(--camp-row-bg) 72%, #fff);
   border-bottom-color: rgba(13,148,136,0.08);
 }
-.registration-summary-row td { transition: background 0.15s ease, box-shadow 0.15s ease; }
-.registration-summary-row:focus-visible td {
-  background: color-mix(in srgb, var(--camp-row-bg) 76%, #fff);
-}
-.registration-summary-row:focus-visible td:first-child {
-  box-shadow: inset 0 0 0 2px rgba(0,79,104,0.16);
-}
-.registration-summary-open td { padding-top: 10px; padding-bottom: 10px; }
 .registration-status-cell {
   display: inline-flex;
   align-items: center;
   gap: 12px;
   min-width: 0;
   max-width: 100%;
-}
-.camp-reg-table .registration-status-cell {
-  display: flex;
-}
-.camp-reg-table .registration-status-content {
-  position: relative;
-  width: 100%;
-  padding-right: 18px;
-}
-.camp-reg-table .registration-status-content::after {
-  content: "";
-  position: absolute;
-  right: 1px;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  border-right: 1.8px solid currentColor;
-  border-bottom: 1.8px solid currentColor;
-  color: var(--light);
-  opacity: 0.75;
-  transform: translateY(-60%) rotate(45deg);
-  transition: transform 0.15s ease, opacity 0.15s ease;
-}
-.registration-summary-row.is-expanded .registration-status-content::after {
-  opacity: 0.85;
-  transform: translateY(-30%) rotate(225deg);
-}
-.camp-reg-table td:nth-child(2) > span {
-  flex-wrap: wrap !important;
-  white-space: normal !important;
-}
-.camp-reg-table td:nth-child(2) .btn-confirm,
-.camp-reg-table td:nth-child(2) .btn-revert {
-  padding-left: 8px;
-  padding-right: 8px;
-}
-.registration-status-content { min-width: 0; }
-.registration-person-name {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text);
-  font-weight: 800;
-  line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* 단체/개인 구분 점 — 신청자 이름 앞에 항상 표시 (모바일 카드뷰에서도 보임) */
 .reg-type-dot {
@@ -721,28 +430,10 @@ table th:nth-child(4), table td:nth-child(4) { min-width: 64px; }
   vertical-align: middle;
   flex-shrink: 0;
 }
-/* 사진 공유 안 됨 표시는 칸이 좁아도 잘리지 않고 다음 줄로 내려온다 */
-.camp-reg-table .registration-person-name:has(.media-flag) { white-space: normal; padding-left: 13px; text-indent: -13px; }
-.registration-person-name .media-flag { text-indent: 0; }
+
 .reg-type-dot-group { background: #c47a00; }
 .reg-type-dot-individual { background: #0077a3; }
-/* 상태 이름은 글자색만 — 옆의 처리 단추와 헷갈리거나 높이가 어긋나지 않게 */
-.reg-status-label { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; }
-:root:root .reg-status-badge { padding: 0 !important; background: none !important; font-size: 12px; font-weight: 700; color: #92500b; }
-:root:root .camp-status-group[data-status="confirmed"] .reg-status-badge { color: #17643a; }
-:root:root .camp-status-group[data-status="deposit"] .reg-status-badge { color: #1f4fa8; }
-/* 목록 줄의 둘째 줄(유형 · 학년/인원 · 성별): 알약 없이 글자로만, 이름 글자와 왼쪽을 맞춘다 */
-.camp-reg-table .registration-expanded-meta {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; /* 좁으면 자르지 않고 다음 줄로 — 숫자가 잘리면 틀린 인원으로 읽힌다 */
-  overflow: visible;
-  margin: 3px 0 0 13px;
-  font-family: var(--f-sans); font-weight: 600;
-}
-.camp-reg-table .registration-expanded-meta > span { white-space: nowrap; }
-.reg-meta-type { color: #4a5f69; }
-.reg-meta-type.is-group { color: #9a5b00; }
-.reg-meta-male { color: #2456b8; }
-.reg-meta-female { color: #b8286a; }
+
 .staff-reg-table .registration-status-cell {
   gap: 14px;
 }
@@ -1067,15 +758,6 @@ table th:nth-child(4), table td:nth-child(4) { min-width: 64px; }
   overflow: hidden;
   color: var(--text);
   font-weight: 800;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.registration-expanded-meta {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--mid);
-  font-size: 12px;
-  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1512,9 +1194,6 @@ table th:nth-child(4), table td:nth-child(4) { min-width: 64px; }
 tbody tr.camp-tint td {
   background: #fff;
   border-bottom-color: rgba(0,79,104,0.10);
-}
-.camp-reg-table tbody tr.camp-tint td:first-child {
-  padding-left: 24px;
 }
 tbody tr.camp-tint:hover td,
 tbody tr.camp-tint.is-expanded td {
@@ -2926,7 +2605,6 @@ tbody tr.camp-tint.is-dedicated:hover td {
   .registration-status-cell { gap: 9px; }
   .staff-reg-table .registration-status-cell { gap: 10px; }
   .registration-expanded-strip { gap: 8px; }
-  .registration-expanded-meta { display: none; }
   .registration-detail-section { padding: 12px 10px 13px; }
   .registration-detail-section-title { margin-bottom: 6px; }
   .registration-detail-grid { grid-template-columns: 1fr; padding: 0; }
@@ -2941,65 +2619,36 @@ tbody tr.camp-tint.is-dedicated:hover td {
   .staff-section .table-scroll { overflow-x: auto; overflow-y: auto; }
 
   /* 캠프 신청 목록은 모바일에서 가로 테이블 대신 카드형으로 읽히게 전환 */
-  .table-section:not(.staff-section) {
-    border-radius: var(--ws-radius-sm, 8px);
-    overflow: visible;
-  }
-  .table-section:not(.staff-section) .table-toolbar {
-    align-items: stretch;
-    padding: 14px;
-  }
-  .camp-reg-table {
-    min-width: 0;
-    border-collapse: separate;
-    border-spacing: 0;
-  }
-  .camp-reg-table thead {
-    display: none;
-  }
-  .camp-reg-table,
-  .camp-reg-table tbody {
-    display: block;
-    width: 100%;
-  }
-  .camp-reg-table tbody {
-    padding: 12px;
-    background: #f6fafb;
-  }
   /* (구형 카드형 변환 규칙 제거됨 — 760px 목록형 스타일이 전 구간에 적용됨) */
-  .camp-reg-table .camper-select,
-  .camp-reg-table .edit-input,
-  .camp-reg-table .edit-input-wide,
-  .camp-reg-table .counselor-memo-input {
+  .camp-list .camper-select,
+  .camp-list .edit-input,
+  .camp-list .edit-input-wide,
+  .camp-list .counselor-memo-input {
     width: min(190px, 100%);
     max-width: 100%;
   }
-  .camp-reg-table .counselor-memo-readonly {
+  .camp-list .counselor-memo-readonly {
     max-width: 100%;
     white-space: normal;
     text-align: right;
   }
-  .camp-reg-table .delete-col {
-    min-width: 0;
-    padding-right: 12px;
-  }
-  .camp-reg-table .btn-del,
-  .camp-reg-table .btn-confirm,
-  .camp-reg-table .btn-revert {
+  .camp-list .btn-del,
+  .camp-list .btn-confirm,
+  .camp-list .btn-revert {
     min-height: 30px;
   }
-  .camp-reg-table .registration-detail-row {
+  .camp-list .registration-detail-row {
     display: block;
     margin: -8px 0 12px;
   }
-  .camp-reg-table .registration-detail-row td {
+  .camp-list .registration-detail-row td {
     display: block;
     padding: 0 12px 12px;
     background: #f6fafb !important;
     box-shadow: none !important;
     white-space: normal;
   }
-  .camp-reg-table .registration-detail-panel {
+  .camp-list .registration-detail-panel {
     border-radius: var(--ws-radius-sm, 8px);
   }
   .detail-participant-list {
@@ -3027,21 +2676,9 @@ tbody tr.camp-tint.is-dedicated:hover td {
     display: none;
   }
 
-  /* 캠프 카드 */
-  .camp-cards { flex-direction: column; gap: 10px; margin-bottom: 24px; }
-  .camp-card { min-width: 0; padding: 16px 18px; }
-  .camp-card-title { font-size: 14px; margin-bottom: 12px; }
-  .camp-card-stat-val { font-size: 18px; }
-  .camp-card-stats { gap: 14px; }
-
   /* 모바일 테이블 패딩 */
   th, td { padding: 10px 12px; }
-  /* 통계 테이블 모바일 스크롤 */
-  .stats-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .stats-tbl { min-width: 420px; }
-  .stats-tbl thead th { padding: 9px 12px; font-size: 9px; }
-  .stats-tbl tbody td { padding: 10px 12px; }
-  .sv { font-size: 18px; }
+
   /* 모바일 row-toggle-btn 슬림하게 */
   .row-toggle-btn { width: 56px; min-width: 56px; padding: 0 7px; font-size: 10px; }
   .registration-status-cell { gap: 8px; }
@@ -3107,7 +2744,6 @@ tbody tr.camp-tint.is-dedicated:hover td {
     overflow: visible;
   }
 
-  .camp-reg-table,
   .staff-reg-table {
     display: block;
     width: 100%;
@@ -3117,12 +2753,10 @@ tbody tr.camp-tint.is-dedicated:hover td {
     table-layout: auto;
   }
 
-  .camp-reg-table thead,
   .staff-reg-table thead {
     display: none;
   }
 
-  .camp-reg-table tbody,
   .staff-reg-table tbody {
     display: block;
     width: 100%;
@@ -3131,9 +2765,7 @@ tbody tr.camp-tint.is-dedicated:hover td {
     background: #f6fafb;
   }
 
-  .camp-reg-table tr,
   .staff-reg-table tr,
-  .camp-reg-table td,
   .staff-reg-table td {
     position: static !important;
     left: auto !important;
@@ -3143,14 +2775,12 @@ tbody tr.camp-tint.is-dedicated:hover td {
   }
 
   /* ── 모바일: 카드형 → 목록형으로 전환 ── */
-  .camp-reg-table tbody,
   .staff-reg-table tbody {
     padding: 0;
     background: #fff;
   }
 
   /* 화면 밖 행/카드는 렌더링을 미뤄서 스크롤 끊김 완화 (신청·스태프 목록이 길어질수록 효과 큼) */
-  .camp-reg-table .registration-summary-row.camp-tint,
   .staff-reg-table tbody tr.staff-summary-row.camp-tint,
   .camp-team-member,
   .detail-participant-item {
@@ -3158,7 +2788,6 @@ tbody tr.camp-tint.is-dedicated:hover td {
     contain-intrinsic-size: auto 56px;
   }
 
-  .camp-reg-table .registration-summary-row.camp-tint,
   .staff-reg-table tbody tr.staff-summary-row.camp-tint {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -3177,7 +2806,6 @@ tbody tr.camp-tint.is-dedicated:hover td {
     -webkit-tap-highlight-color: transparent;
   }
   /* 행 사이 초박형 헤어라인 (마지막 행 제외) — 카드 사이를 부드럽게 구분 */
-  .camp-reg-table .registration-summary-row.camp-tint::after,
   .staff-reg-table tbody tr.staff-summary-row.camp-tint::after {
     content: "";
     position: absolute;
@@ -3185,31 +2813,24 @@ tbody tr.camp-tint.is-dedicated:hover td {
     height: 1px;
     background: rgba(0,79,104,0.10);
   }
-  .camp-reg-table .registration-summary-row.camp-tint:last-of-type::after,
   .staff-reg-table tbody tr.staff-summary-row.camp-tint:last-of-type::after,
-  .camp-reg-table .registration-summary-row.camp-tint.is-expanded::after,
   .staff-reg-table tbody tr.staff-summary-row.camp-tint.is-expanded::after {
     display: none;
   }
-  .camp-reg-table .registration-summary-row.camp-tint.is-expanded,
   .staff-reg-table tbody tr.staff-summary-row.camp-tint.is-expanded {
     background: color-mix(in srgb, var(--camp-row-bg) 42%, #fff);
     box-shadow: none;
   }
-  .camp-reg-table .registration-summary-row.camp-tint:active,
   .staff-reg-table tbody tr.staff-summary-row.camp-tint:active {
     background: color-mix(in srgb, var(--camp-row-bg) 55%, #fff);
   }
 
-  .camp-reg-table .registration-summary-row.camp-tint:hover td,
-  .camp-reg-table .registration-summary-row.camp-tint.is-expanded td,
   .staff-reg-table tbody tr.staff-summary-row.camp-tint:hover td,
   .staff-reg-table tbody tr.staff-summary-row.camp-tint.is-expanded td {
     background: transparent !important;
   }
 
   /* 모든 td를 인라인 흐름으로 풀어둠 */
-  .camp-reg-table .registration-summary-row.camp-tint td,
   .staff-reg-table tbody tr.staff-summary-row.camp-tint td {
     display: inline;
     padding: 0;
@@ -3225,7 +2846,6 @@ tbody tr.camp-tint.is-dedicated:hover td {
     overflow: visible !important;
     text-overflow: clip !important;
   }
-  .camp-reg-table .registration-summary-row.camp-tint td::before,
   .staff-reg-table tbody tr.staff-summary-row.camp-tint td::before {
     display: none;
   }
@@ -3234,7 +2854,6 @@ tbody tr.camp-tint.is-dedicated:hover td {
      데스크톱 테이블용 td:first-child { padding-left:28px } 규칙이 특이도가
      더 높아 모바일 카드에도 새어 들어와 이름 앞에 불필요한 여백이
      생기므로 0으로 되돌림 (행 자체 padding-left로 이미 여백 확보됨) */
-  .camp-reg-table tbody tr.registration-summary-row.camp-tint td:first-child,
   .staff-reg-table tbody tr.staff-summary-row.camp-tint td:nth-child(1) {
     grid-column: 1;
     grid-row: 1;
@@ -3252,34 +2871,14 @@ tbody tr.camp-tint.is-dedicated:hover td {
     text-align: right;
   }
 
-  /* 캠퍼: 상태 배지 (둘째 td) — 우측 */
-  .camp-reg-table .registration-summary-row.camp-tint td:nth-child(2) {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: center;
-    text-align: right;
-    font-size: 11.5px !important;
-  }
-
   /* 한 줄 목록: 캠프명(캠퍼 td3)은 캠프 헤더에서, 연락처(스태프 td3)는
      펼침 상세에서 이미 보이므로 행에서는 숨겨 높이를 얇게 유지 */
-  .camp-reg-table .registration-summary-row.camp-tint td:nth-child(3),
-  .camp-reg-table .registration-summary-row.camp-tint td:nth-child(4),
-  .camp-reg-table .registration-summary-row.camp-tint td:nth-child(5),
-  .camp-reg-table .registration-summary-row.camp-tint td:nth-child(6),
   .staff-reg-table tbody tr.staff-summary-row.camp-tint td:nth-child(3),
   .staff-reg-table tbody tr.staff-summary-row.camp-tint td:nth-child(4),
   .staff-reg-table tbody tr.staff-summary-row.camp-tint td:nth-child(5) {
     display: none !important;
   }
 
-  /* 이름·메타를 세로로 쌓아 한눈에 읽히는 계층 구조 */
-  .camp-reg-table .registration-summary-row.camp-tint td:first-child .registration-status-content {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-  .camp-reg-table .registration-person-name,
   .staff-reg-table .staff-name-cell {
     display: inline;
     overflow: visible;
@@ -3292,12 +2891,6 @@ tbody tr.camp-tint.is-dedicated:hover td {
     text-overflow: clip;
     white-space: normal;
   }
-  /* 이름 앞 색 점을 조금 더 또렷하게 */
-  .camp-reg-table .registration-summary-row.camp-tint .reg-type-dot {
-    width: 6px; height: 6px;
-    margin-right: 7px;
-    vertical-align: 1px;
-  }
 
   .staff-reg-table .staff-name-line {
     display: inline-flex;
@@ -3306,19 +2899,9 @@ tbody tr.camp-tint.is-dedicated:hover td {
     gap: 7px;
   }
 
-  /* 상태 이름은 바로 위 띠에 있으므로 줄마다 되풀이하지 않는다 — 예비 순위와 처리 단추만 남긴다 */
-  .camp-reg-table .registration-summary-row .reg-status-badge,
-  .camp-reg-table .registration-summary-row .reg-status-label:has(> .reg-status-badge:only-child) { display: none !important; }
-  .camp-reg-table .registration-summary-row .reg-status-label { margin: 0; }
-
   /* 펼침 표시: 신청 목록은 줄 오른쪽 끝에 옅게, 스태프 목록은 쓰지 않는다 */
-  .camp-reg-table .registration-summary-row.camp-tint { padding-right: 40px; }
-  .camp-reg-table .registration-status-content { position: static; padding-right: 0; }
-  .camp-reg-table .registration-status-content::after { right: 19px; }
   .staff-reg-table .staff-name-line::after { display: none; }
 
-  .camp-reg-table .summary-stack,
-  .camp-reg-table .summary-actions,
   .staff-reg-table .staff-memo-wrap,
   .staff-reg-table .staff-memo-cell,
   .staff-reg-table .staff-memo-popover {
@@ -3327,19 +2910,11 @@ tbody tr.camp-tint.is-dedicated:hover td {
     text-align: left;
     white-space: normal;
   }
-  .camp-reg-table .summary-stack {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-  }
 
   .staff-reg-table .staff-memo-popover {
     display: none !important;
   }
 
-  .camp-reg-table .summary-stack strong,
-  .camp-reg-table .summary-stack span,
   .staff-reg-table td > span,
   .staff-reg-table td > div {
     min-width: 0;
@@ -3375,26 +2950,13 @@ tbody tr.camp-tint.is-dedicated:hover td {
     grid-template-columns: 96px minmax(0, 1fr);
   }
 
-  .camp-reg-table .registration-summary-row.camp-tint td:nth-child(2) > span { gap: 8px !important; }
-  .camp-reg-table .registration-summary-row.camp-tint td:nth-child(2) .btn-confirm,
-  .camp-reg-table .registration-summary-row.camp-tint td:nth-child(2) .btn-revert {
-    min-height: 25px;
-    padding: 0 9px;
-    font-size: 10.5px;
-    white-space: nowrap;
-  }
-  .camp-reg-table .summary-actions {
-    flex-wrap: wrap !important;
-    justify-content: flex-end;
-  }
-
-  .camp-reg-table .registration-detail-row,
+  .camp-list .registration-detail-row,
   .staff-reg-table .staff-detail-row {
     display: block;
     margin: -6px 0 12px;
   }
 
-  .camp-reg-table .registration-detail-row td,
+  .camp-list .registration-detail-row td,
   .staff-reg-table .staff-detail-row td {
     display: block;
     padding: 0 10px 12px;
@@ -3423,7 +2985,6 @@ tbody tr.camp-tint.is-dedicated:hover td {
     grid-template-columns: 94px minmax(0, 1fr);
   }
 
-  .camp-reg-table .state-box,
   .staff-reg-table .state-box {
     white-space: normal;
   }
@@ -3460,7 +3021,6 @@ tbody tr.camp-tint.is-dedicated:hover td {
   }
 
   /* ── 모바일: 상태 띠 · 캠프 제목 — 목록 줄과 같은 왼쪽 기준선(16px) ── */
-  .camp-status-group-head { padding: 10px 16px; }
   .camp-section-row { display: block !important; }
   .camp-section-row td {
     display: block !important;
@@ -3471,7 +3031,7 @@ tbody tr.camp-tint.is-dedicated:hover td {
   }
   .camp-section-title { font-size: 13px; }
   .campus-divider-row, .campus-divider-row td { display: block !important; }
-  :is(.camp-reg-table, .staff-reg-table) .campus-divider-row td { padding: 18px 16px 6px !important; }
+  .staff-reg-table .campus-divider-row td { padding: 18px 16px 6px !important; }
 
   /* ── 모바일: 스태프 행 폰트 통일 ── */
   .staff-reg-table tbody tr.staff-summary-row.camp-tint td,
@@ -3539,17 +3099,6 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .hover-popover-float.is-team .person-team-badge { position: static; flex: none; }
 .hover-popover-float.is-memo { width: max-content; max-width: min(420px, 72vw); padding: 10px 12px; color: var(--text); font-size: 12px; font-weight: 500; line-height: 1.65; white-space: pre-wrap; }
 
-/* 캠프 카드 꾹 눌러 순서 바꾸기 */
-.camp-cards .camp-card:not(.camp-season-card) { touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
-.camp-cards .camp-card.is-dragging { position: relative; z-index: 40; cursor: grabbing; box-shadow: 0 16px 38px rgba(0,79,104,0.22); opacity: .96; transition: none; pointer-events: none; }
-.camp-cards.is-reordering .camp-card:not(.is-dragging) { transition: none; }
-.camp-cards.is-reordering { cursor: grabbing; }
-
-/* 선택됨 뱃지는 카드 오른쪽 아래(숫자 줄 끝)에 두어 글자가 잘리지 않게 하고, 캠프 일정은 제목 아래에 보여준다 */
-.camp-cards .camp-card:not(.camp-season-card) .camp-card-badge { position: absolute; right: 16px; bottom: 18px; margin: 0; max-width: none; overflow: visible; text-overflow: clip; padding: 3px 11px; font-size: 11.5px; }
-.camp-cards .camp-card:not(.camp-season-card) .camp-card-top { padding-right: 0; }
-.camp-card-date { margin: -8px 0 14px; color: var(--mid); font-size: 12px; font-weight: 600; line-height: 1.45; }
-
 /* 휴지통 */
 .trash-dialog { width:min(560px,100%); }
 .trash-list { display:grid;gap:10px;padding:16px 22px 22px; }
@@ -3562,24 +3111,16 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .trash-restore { border:1px solid var(--blue);background:var(--blue);color:#fff; }
 .trash-purge { border:1px solid #e3b4b8;background:#fff;color:#c42a36; }
 
-/* 상태 배지(대기중·예약금확인·최종확정)와 옆의 처리 버튼(예약금수납·최종확정·되돌리기), 삭제 버튼은 높이·여백·글자 크기를 똑같이 맞춘다 */
-.camp-reg-table .reg-status-badge,
-.camp-reg-table .btn-confirm,
-.camp-reg-table .btn-revert,
-.camp-reg-table .btn-del {
+/* 처리 버튼(예약금수납·최종확정·되돌리기)과 삭제 버튼은 높이·여백·글자 크기를 똑같이 맞춘다 */
+.camp-list .btn-confirm,
+.camp-list .btn-revert,
+.camp-list .btn-del {
   display: inline-flex !important; align-items: center; justify-content: center; box-sizing: border-box;
   height: 24px !important; min-height: 24px !important; padding: 0 10px !important;
   border-radius: var(--ws-radius-sm, 8px) !important; font-size: 11px !important; font-weight: 700 !important; line-height: 1 !important;
   font-family: var(--f-body); white-space: nowrap;
 }
 
-/* 캠퍼스 탭 — 전체 | 월코(평택) | 월비(제주) */
-.campus-tabs { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 14px; }
-.campus-tab { display:inline-flex; align-items:center; gap:8px; min-height:38px; padding:0 16px; border:1px solid rgba(0,79,104,0.16); border-radius: var(--ws-radius-sm, 8px); background:#fff; color:var(--mid); font:700 13px/1 var(--f-body); cursor:pointer; transition:background .15s, border-color .15s, color .15s; }
-.campus-tab:hover { border-color:rgba(0,79,104,0.34); color:var(--text); }
-.campus-tab.active { background:rgba(0,79,104,0.09); border-color:var(--blue); color:var(--blue); }
-.campus-tab-count { min-width:22px; padding:3px 7px; border-radius: var(--ws-radius-sm, 8px); background:rgba(0,79,104,0.08); color:var(--mid); font-size:11px; text-align:center; }
-.campus-tab.active .campus-tab-count { background:var(--blue); color:#fff; }
 .campus-empty { grid-column:1 / -1; padding:18px 20px; border:1px dashed rgba(0,79,104,0.22); border-radius: var(--ws-radius-sm, 8px); background:rgba(0,79,104,0.03); color:var(--mid); font-size:13px; }
 
 /* 신청서 자동 번역: 화면 언어 쪽이 위, 다른 쪽(원문 또는 번역)은 아래에 작게 */
@@ -3590,8 +3131,6 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .campus-chip { display: inline-flex; align-items: center; flex: none; height: 20px; padding: 0 8px; border-radius: 999px; font-family: var(--f-sans); font-size: 11px; font-weight: 800; letter-spacing: .02em; line-height: 1; white-space: nowrap; vertical-align: middle; }
 .campus-chip--wolko { background: #dff1ee; color: #1f6f65; }
 .campus-chip--wolbi { background: #fbead6; color: #9a5b16; }
-.camp-cards .campus-card-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); font-family: var(--f-sans); }
-.camp-cards .campus-card-head strong { font-size: 15px; font-weight: 800; color: var(--text); }
 .campus-head-count { font-size: 12px; font-weight: 700; color: var(--light); }
 .campus-divider-row td { padding: 22px 24px 8px !important; background: transparent !important; box-shadow: none !important; border: 0 !important; }
 .campus-divider { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 2px solid var(--text); font-family: var(--f-sans); }
@@ -3606,25 +3145,9 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .media-chip--no + .media-hint { color: #b42828; }
 .media-flag { display: inline-flex; align-items: center; height: 18px; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: #fde8e8; color: #b42828; font-family: var(--f-sans); font-size: 10.5px; font-weight: 800; white-space: nowrap; vertical-align: 1px; }
 
-/* 캠퍼스 단추: 좁은 화면에서는 짧은 이름으로 세 개를 한 줄에 나란히 */
-.campus-tab-short { display: none; }
 .campus-head-count { white-space: nowrap; }
-@media (max-width: 680px) {
-  .camp-cards .camp-season-card .campus-row .campus-tabs { width: 100%; }
-  .campus-tabs { flex-wrap: nowrap; }
-  .campus-tabs { gap: 6px; }
-  .campus-tab { flex: 1 1 auto; min-width: 0; justify-content: center; gap: 6px; padding: 0 10px; white-space: nowrap; }
-  .campus-tab-long { display: none; }
-  .campus-tab-short { display: inline; }
-  .camp-cards .campus-card-head .campus-chip { display: none; }
-  .camp-cards .campus-card-head strong { font-size: 14px; }
-}
 
-/* 휴대폰: 도구 단추는 글자 길이만큼 한 줄에, 요약은 목록과 같은 기준선에 */
 @media (max-width: 760px) {
-  .table-section:not(.staff-section) .table-toolbar { padding: 14px 16px; gap: 10px; }
-  .table-section:not(.staff-section) .table-toolbar > .table-toolbar-actions { display: flex !important; flex-wrap: wrap; gap: 6px !important; }
-  :root:root .table-section:not(.staff-section) .table-toolbar .table-toolbar-actions > button { flex: 1 1 auto; justify-content: center; width: auto; padding-inline: 6px !important; font-size: 12.5px !important; }
   .camp-counseling-summary { padding: 10px 16px; }
 }
 /* 휴대폰 상단바: 이름을 숨긴 계정 칩에 남던 빈칸을 없애 「캠프 관리자」가 잘리지 않게 */
@@ -3641,9 +3164,140 @@ tbody tr.camp-tint.is-dedicated:hover td {
   :root:root:root:root body > header.adm-header .wl-user-chip { padding: 0 1px !important; }
   :root:root:root:root body > header.adm-header .wolko-burger { margin: 0 !important; }
   :root:root:root:root body > header.adm-header .adm-lang-switch { height: 33px !important; min-height: 33px !important; width: 66px !important; min-width: 0; padding: 2px !important; }
-  :root:root .table-section:not(.staff-section) .table-toolbar .table-toolbar-actions { gap: 5px !important; }
-  :root:root .table-section:not(.staff-section) .table-toolbar .table-toolbar-actions > button { padding-inline: 3px !important; font-size: 12px !important; }
 }
-@media (max-width: 340px) {
-  :root:root .table-section:not(.staff-section) .table-toolbar .table-toolbar-actions { display: grid !important; grid-template-columns: 1fr 1fr; }
+
+/* ══ 캠프 신청: 명단 먼저 ══
+   맨 위에 지금 보는 캠프, 그 아래 찾기 칸 · 상태별 탭 · 표. 왼쪽 기준선은 PC 24px, 휴대폰 16px. */
+.camp-pick { margin-bottom: 20px; font-family: var(--f-sans); }
+.camp-pick-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.camp-pick-text { min-width: 0; }
+.camp-pick-text p { margin: 0; font-size: 14px; line-height: 1.5; color: #4a5f69; }
+:root:root .camp-pick-name { margin: 2px 0 3px; font-family: var(--f-sans); font-size: 28px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em; color: var(--ws-navy, #0b2430); word-break: keep-all; overflow-wrap: anywhere; }
+:root:root:root:root .camp-pick-btn { flex: none; min-height: 40px !important; padding-inline: 16px !important; font-size: 14px !important; }
+
+/* 캠프 고르기 목록 (캠프는 꾹 눌러 끌어 순서를 바꿀 수 있다) */
+.camp-cards { margin-top: 16px; padding: 16px; border: 1px solid var(--ws-line, #d6dee2); border-radius: var(--ws-radius-sm, 8px); background: #fff; }
+.camp-cards[hidden] { display: none; }
+.camp-season-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.season-select { flex: 0 1 220px; min-width: 0; padding: 0 12px; border: 1px solid var(--ws-field, #cdd7dc); background: #fff; color: var(--text); font: 600 14px/1.4 var(--f-sans); cursor: pointer; }
+.campus-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.campus-tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--ws-field, #cdd7dc); background: #fff; color: #4a5f69; font-family: var(--f-sans); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.campus-tab.active { border-color: var(--ws-deep, #004f68); background: var(--ws-deep, #004f68); color: #fff; }
+.campus-tab-count { font-weight: 500; opacity: .85; font-variant-numeric: tabular-nums; }
+.campus-tab-short { display: none; }
+.camp-card { display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; padding: 11px 12px; border-top: 1px solid var(--ws-line, #d6dee2); color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.campus-card-head + .camp-card { border-top: 0; }
+.camp-card:hover { background: var(--ws-fill, #f3f7f9); }
+.camp-card.active { background: #e6f0f3; }
+.camp-card:focus-visible { outline: 2px solid var(--ws-deep, #004f68); outline-offset: -2px; }
+.camp-card:not(.camp-season-card) { touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.camp-card.is-dragging { position: relative; z-index: 40; background: #fff; box-shadow: 0 16px 38px rgba(0,79,104,0.22); cursor: grabbing; pointer-events: none; }
+.camp-cards.is-reordering { cursor: grabbing; }
+.camp-card-text { min-width: 0; }
+.camp-card-title { font-size: 15px; font-weight: 700; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+.camp-card-date { font-size: 13px; line-height: 1.45; color: #4a5f69; }
+.camp-card-nums { display: flex; flex: none; justify-content: flex-end; gap: 0 14px; font-size: 13px; color: #4a5f69; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.camp-card-nums strong { color: var(--text); font-weight: 700; }
+.camp-card-nums .is-waiting { order: -1; color: #92500b; font-weight: 700; }
+.campus-card-head { display: flex; align-items: baseline; gap: 8px; margin-top: 14px; padding: 0 12px 7px; border-bottom: 1px solid var(--ws-line, #d6dee2); font-size: 13px; color: #4a5f69; }
+.campus-card-head .campus-chip { display: none; }
+.campus-empty { padding: 18px 12px; color: #4a5f69; font-size: 14px; }
+
+/* 찾기 · 명단 도구 */
+.camp-roster { overflow: clip; font-family: var(--f-sans); }
+.camp-roster-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px 10px; }
+:root:root .camp-search { box-sizing: border-box; flex: 1 1 auto; min-width: 0; max-width: 420px; height: 40px; padding: 0 14px; border: 1px solid var(--ws-field, #cdd7dc); background: var(--ws-fill, #f3f7f9); color: var(--text); font: 500 16px/1.4 var(--f-sans); }
+.camp-search::placeholder { color: #5c707a; opacity: 1; }
+.camp-tools { display: flex; flex: none; gap: 6px; }
+.camp-tools-toggle { display: none; }
+
+/* 상태별 탭: 숫자는 그 탭의 신청 건수 */
+.camp-tabs { display: flex; padding: 0 24px; border-bottom: 1px solid var(--ws-line, #d6dee2); }
+.camp-tab { display: flex; align-items: baseline; justify-content: center; gap: 7px; min-width: 112px; padding: 12px 18px 11px; border: 0; border-bottom: 3px solid transparent; background: none; color: #4a5f69; font-family: var(--f-sans); cursor: pointer; }
+.camp-tab strong { font-size: 22px; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.camp-tab span { font-size: 14px; font-weight: 700; }
+@media (hover: hover) { .camp-tab:hover { color: var(--text); } }
+.camp-tab[aria-selected="true"] { border-bottom-color: var(--ws-deep, #004f68); color: var(--ws-deep, #004f68); }
+.camp-tab:focus-visible { outline: 2px solid var(--ws-deep, #004f68); outline-offset: -2px; border-radius: var(--ws-radius-sm, 8px); }
+.camp-list-meta { padding: 11px 24px; }
+.camp-list-meta p { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 0; font-size: 14px; line-height: 1.5; color: #4a5f69; font-variant-numeric: tabular-nums; }
+
+/* 명단 표 */
+.camp-list { table-layout: fixed; font-family: var(--f-sans); font-size: 14px; }
+.camp-list th { padding: 9px 8px; border-top: 1px solid var(--ws-line, #d6dee2); border-bottom: 1px solid var(--ws-line, #d6dee2); background: var(--ws-fill, #f3f7f9); color: #4a5f69; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+:root:root:root:root .camp-list .sort-btn { min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: none !important; color: inherit; font-size: 13px !important; font-weight: 600; letter-spacing: 0; }
+:root:root:root:root .camp-list .sort-btn.active { color: var(--ws-deep, #004f68); }
+.camp-list td { min-width: 0; padding: 12px 8px; border-bottom: 1px solid #e3e9ec; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
+.camp-list :is(th, td):first-child { padding-left: 24px; }
+.camp-list .registration-summary-row { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.camp-list .registration-summary-row:hover td { background: #f7fafb; }
+.camp-list .registration-summary-row.is-expanded td { background: var(--ws-fill, #f3f7f9); }
+.camp-list .registration-summary-row:focus-visible { outline: 2px solid var(--ws-deep, #004f68); outline-offset: -2px; }
+/* 바탕색은 구원 · 헌신처럼 뜻이 있을 때만 쓴다 */
+.camp-list .registration-summary-row.is-saved td { background: #e6f6ff; }
+.camp-list .registration-summary-row.is-dedicated td { background: #e9f8ee; }
+.camp-list .c-grade { width: 72px; }
+.camp-list .c-gender { width: 94px; }
+.camp-list .c-church { width: 18%; }
+.camp-list .c-phone { width: 19%; }
+.camp-list .c-counsel { width: 17%; }
+.camp-list .c-date { width: 96px; white-space: nowrap; }
+.camp-list .c-action { width: 104px; text-align: right; }
+.camp-list .c-open { width: 34px; padding: 0 16px 0 0; }
+.camp-list td.c-open::after { content: ""; display: block; width: 7px; height: 7px; margin: -3px 0 0 auto; border-right: 1.6px solid #6b7f8a; border-bottom: 1.6px solid #6b7f8a; transform: rotate(45deg); }
+.camp-list .is-expanded td.c-open::after { margin-top: 3px; transform: rotate(225deg); }
+.camp-person { display: flex; align-items: baseline; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.camp-person .reg-type-dot { position: relative; top: -2px; width: 8px; height: 8px; margin-right: 8px; }
+.camp-person-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin: 3px 0 0 16px; color: #4a5f69; font-size: 13px; }
+.camp-person-notes .media-flag { margin-left: 0; }
+.camp-rank { color: #92500b; font-weight: 700; }
+.reg-gender-male, .reg-gender-female { white-space: nowrap; }
+.reg-gender-male { color: #2456b8; }
+.reg-gender-female { color: #b8286a; }
+.camp-list .summary-stack strong { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.camp-list .summary-stack span { display: block; overflow: hidden; color: #4a5f69; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.camp-list .registration-detail-row td { padding: 0 16px 16px; background: var(--ws-fill, #f3f7f9); }
+.camp-list .camp-section-row td { padding: 16px 24px 7px; background: #fff; }
+.camp-list-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 44px 8px; color: #4a5f69; font-size: 14px; text-align: center; }
+.camp-list-empty p { margin: 0; }
+
+@media (max-width: 760px) {
+  /* 휴대폰: 상자 없이 화면 끝까지 흰 바탕 하나로 이어진다 */
+  .camp-pick { margin: calc(var(--wl-page-top) * -1) calc(var(--wl-page-x) * -1) 0; padding: 18px 16px 14px; background: #fff; }
+  :root:root .camp-pick-name { font-size: 23px; }
+  .camp-pick-head { gap: 12px; }
+  :root:root:root:root .camp-pick-btn { padding-inline: 13px !important; }
+  .camp-cards { padding: 12px 0 0; border: 0; border-top: 1px solid var(--ws-line, #d6dee2); border-radius: 0; }
+  .camp-season-bar { gap: 8px; }
+  .season-select { flex: 1 1 100%; font-size: 16px; }
+  .campus-tabs { flex: 1 1 100%; flex-wrap: nowrap; }
+  :root:root:root:root .campus-tab { flex: 1 1 auto; min-width: 0; padding-inline: 6px !important; }
+  .campus-tab-long { display: none; }
+  .campus-tab-short { display: inline; }
+  .camp-card { margin-inline: -16px; padding-inline: 16px; }
+  .campus-card-head { padding-inline: 0; }
+  .camp-card-nums { flex-direction: column; align-items: flex-end; line-height: 1.45; }
+  html body :is(.camp-roster, .staff-section).table-section { width: auto; margin-inline: calc(var(--wl-page-x) * -1); border: 0 !important; border-bottom: 1px solid var(--ws-line, #d6dee2) !important; border-radius: 0 !important; }
+  .camp-roster-top { flex-wrap: wrap; gap: 0 8px; padding: 0 16px 4px; }
+  :root:root .camp-search { flex: 1 1 0; max-width: none; height: 44px; }
+  :root:root:root:root .camp-tools-toggle { display: inline-flex; flex: none; align-items: center; min-height: 44px !important; padding-inline: 14px !important; font-size: 14px !important; }
+  .camp-tools { display: none; }
+  .camp-tools.is-open { display: grid; flex: 1 0 100%; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 0 6px; }
+  :root:root:root:root .camp-tools > button { width: 100%; max-width: none; min-height: 40px !important; justify-content: center; }
+  .camp-tabs { padding: 0 16px; }
+  .camp-tab { flex: 1 1 0; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 9px 2px 8px; }
+  .camp-list-meta { padding: 10px 16px; }
+  .camp-counseling-summary { padding: 10px 16px; }
+  .camp-list :is(th, td) { padding-inline: 5px; }
+  .camp-list :is(th, td):first-child { padding-left: 16px; }
+  .camp-list .c-grade { width: 52px; }
+  .camp-list .c-gender { width: 42px; }
+  .camp-list .c-church { width: 31%; }
+  .camp-list .c-action { width: 98px; }
+  .camp-list .c-open { width: 25px; padding: 0 14px 0 0; }
+  .camp-list :is(.camp-section-row, .campus-divider-row) { display: table-row !important; }
+  .camp-list :is(.camp-section-row, .campus-divider-row) td { display: table-cell !important; }
+  .camp-list .campus-divider-row td { padding: 18px 16px 6px !important; }
+  .camp-list .registration-detail-row { display: table-row; }
+  .camp-list .registration-detail-row td { display: table-cell; padding: 0 10px 12px; background: var(--ws-fill, #f3f7f9) !important; }
 }
