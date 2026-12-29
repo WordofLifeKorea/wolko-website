@@ -269,7 +269,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         goToHubBtn:'포탈로 이동',
         campSwitch:'캠프 바꾸기', campSwitchClose:'닫기', campSearchPh:'이름, 교회, 연락처로 찾기', listTools:'관리', campTabsLabel:'신청 상태',
         tabConfirmed:'확정', tabDeposit:'예약금', tabPending:'대기', tabWaitlist:'예비', thAction:'처리', listGrade:'학년', listGender:'성별', listDate:'신청일',
-        depositPaid:'예약금 확인', depositUnpaid:'예약금 전', capacityUnset:'정원 미정', tabEmpty:'이 상태의 신청이 없습니다.', campEmpty:'아직 신청이 없습니다.', searchAllCamps:'전체 캠프에서 찾기',
+        depositPaid:'예약금 확인', depositUnpaid:'예약금 전', capacityUnset:'정원 미정', tabEmpty:'이 상태의 신청이 없습니다.', campEmpty:'아직 신청이 없습니다.', campLoading:'불러오는 중…', searchAllCamps:'전체 캠프에서 찾기',
         seatsFn: (cap, left)=>`정원 ${cap}명, ${left}자리 남음`, appliedFn: n=>`신청 ${n}명`, seatsLeftFn: n=>`${n}자리 남음`, waitingFn: n=>`대기 ${n}건`,
         noMatchFn: q=>`「${q}」에 맞는 신청이 이 캠프에 없습니다.`, otherCampMatchFn: n=>`다른 캠프에 ${n}건이 있습니다.`, matchedStudentFn: names=>`학생 ${names}`,
         campRegTitle:'캠프 신청 목록', editMode:'수정 모드', editing:'수정 중', csvDownload:'CSV 다운로드', rosterPrint:'명단 인쇄',
@@ -315,7 +315,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         createTeam:'팀 만들기', newTeamPh:'새 팀 이름 입력', createBtn:'만들기',
         deleteTeam:'팀 삭제', customTeamsLabel:'사용자 정의 팀',
         noPending:'스태프 지원 내역이 없습니다.', noRegs:'신청 내역이 없습니다.',
-        campEmpty:'등록된 스태프가 없습니다.',
+        
         noChurch:'교회 미입력', notEntered:'미입력', unset:'—',
         male:'남', female:'여',
         cmsLink:'콘텐츠 편집 (CMS) — wolko.org/admin', sheetsLink:'신청 백업 시트 (Google Sheets)',
@@ -381,7 +381,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         goToHubBtn:'Go to Portal',
         campSwitch:'Change camp', campSwitchClose:'Close', campSearchPh:'Search name, church or phone', listTools:'Tools', campTabsLabel:'Registration status',
         tabConfirmed:'Confirmed', tabDeposit:'Deposit', tabPending:'Pending', tabWaitlist:'Waitlist', thAction:'Action', listGrade:'Grade', listGender:'Sex', listDate:'Applied',
-        depositPaid:'Deposit paid', depositUnpaid:'No deposit yet', capacityUnset:'Capacity unset', tabEmpty:'No registrations in this status.', campEmpty:'No registrations yet.', searchAllCamps:'Search all camps',
+        depositPaid:'Deposit paid', depositUnpaid:'No deposit yet', capacityUnset:'Capacity unset', tabEmpty:'No registrations in this status.', campEmpty:'No registrations yet.', campLoading:'Loading…', searchAllCamps:'Search all camps',
         seatsFn: (cap, left)=>`${left} of ${cap} seats left`, appliedFn: n=>`${n} applied`, seatsLeftFn: n=>`${n} seats left`, waitingFn: n=>`${n} pending`,
         noMatchFn: q=>`No registration in this camp matches “${q}”.`, otherCampMatchFn: n=>`${n} found in other camps.`, matchedStudentFn: names=>`Student ${names}`,
         campRegTitle:'Camp Registrations', editMode:'Edit Mode', editing:'Editing', csvDownload:'Export CSV', rosterPrint:'Print Roster',
@@ -429,7 +429,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         createTeam:'Create Team', newTeamPh:'New team name', createBtn:'Create',
         deleteTeam:'Delete Team', customTeamsLabel:'Custom Teams',
         noPending:'No staff applications.', noRegs:'No registrations.',
-        campEmpty:'No staff registered.',
+        
         noChurch:'No church', notEntered:'N/A', unset:'—',
         male:'M', female:'F',
         cmsLink:'Content Editor (CMS) — wolko.org/admin', sheetsLink:'Registration Backup (Google Sheets)',
@@ -1084,6 +1084,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
 
     /* ── 지금 보는 캠프: 마지막에 본 캠프를 이 브라우저에 기억하고, 없으면 신청이 가장 많은 캠프를 연다 ── */
     const CAMP_CHOICE_KEY = 'wolko-admin-camp';
+    let campLoadFailed = false;
     let campChoiceReady = false; // 신청 목록을 처음 불러온 뒤 한 번만 정한다
     function saveCampChoice() {
       try { localStorage.setItem(CAMP_CHOICE_KEY, JSON.stringify({ season: activeSeason, camp: activeCamp })); } catch (e) {}
@@ -1110,11 +1111,13 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
 
     // 시즌 · 캠퍼스 · 캠프 가운데 무엇이 바뀌든 화면 전체를 같은 순서로 다시 그린다
     async function refreshCampView() {
+      campTab = 'confirmed';
       campTabAuto = true;
       saveCampChoice();
       buildCampCards();
       updateCardStats();
       renderDash();
+      renderCampTable(); // 팀 설정을 기다리는 동안 앞 캠프의 명단이 남아 있지 않게
       await loadTeamOverviewConfig(activeCamp);
       renderTable();
     }
@@ -1237,7 +1240,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         const over = others.find(c => { const r = c.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
         if (over) {
           const r = over.getBoundingClientRect();
-          const before = (y < r.top + r.height / 2 && x < r.left + r.width / 2) || y < r.top + r.height * 0.3 || (Math.abs(y - (r.top + r.height / 2)) < r.height * 0.4 && x < r.left + r.width / 2);
+          const before = y < r.top + r.height / 2; // 한 줄에 캠프 하나
           wrap.insertBefore(card, before ? over : over.nextSibling);
         }
         // 2) 카드는 손가락·커서를 따라가도록 현재 자리에서의 차이만큼 이동시킨다
@@ -1310,6 +1313,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
     }
 
     buildCampCards();
+    renderDash();
 
     // ── Fetch ──
     async function loadRegs() {
@@ -1333,7 +1337,8 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         showToast(t('dataLoadFail') + e.message, 'error');
         const errHtml = `<div class="state-box"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c42a36" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><p>${t('dataLoadRetry')}</p></div>`;
         document.getElementById('campRegBody').innerHTML = `<tr><td>${errHtml}</td></tr>`;
-        if (!campChoiceReady) document.getElementById('campPickName').textContent = t('campRegTitle');
+        campLoadFailed = true;
+        renderDash();
         document.getElementById('staffRegBody').innerHTML = `<tr><td colspan="5">${errHtml}</td></tr>`;
       }
     }
@@ -1464,7 +1469,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       const search = document.getElementById('campSearch');
       search.placeholder = t('campSearchPh');
       search.setAttribute('aria-label', t('campSearchPh'));
-      if (!campChoiceReady) return;
+      if (!campChoiceReady) { document.getElementById('campPickName').textContent = t(campLoadFailed ? 'campRegTitle' : 'campLoading'); return; }
       const season = activeSeason === 'all' ? (adminLang === 'en' ? 'All seasons' : '전체 시즌') : seasonDisplayName(SEASONS.find(s => s.id === activeSeason));
       const campus = activeCamp === 'all' ? activeCampus : campusOf(activeCamp);
       const campusName = campus === 'all' ? [t('campusShortWolko'), t('campusShortWolbi')].join(', ') : t(campus === 'wolbi' ? 'campusShortWolbi' : 'campusShortWolko');
@@ -1475,7 +1480,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
 
     /* ── 상태별 탭 · 찾기 ── */
     const CAMP_TABS = [['confirmed', 'tabConfirmed'], ['deposit', 'tabDeposit'], ['pending', 'tabPending'], ['waitlist', 'tabWaitlist']];
-    let campTab = 'confirmed';
+    let campTab = 'confirmed'; // 사람이 고른 탭. 화면에 보이는 탭은 renderCampTable 이 정한다
     let campTabAuto = true; // 직접 고르기 전에는, 빈 탭 대신 신청이 있는 첫 탭을 연다
     let campQuery = '';
     // 신청 하나는 탭 하나에만 들어간다: 예비는 확정되기 전까지 예비 탭에서 순위대로 본다
@@ -1515,7 +1520,10 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       document.querySelector('#campTabs [aria-selected="true"]').focus();
     }
     function sortCampList(key) {
-      sortState = { key, direction: sortState.key === key && sortState.direction === 'asc' ? 'desc' : 'asc' };
+      // 오름차순 → 내림차순 → 처음 순서(최근 신청 먼저, 예비는 순위대로)
+      if (sortState.key !== key) sortState = { key, direction: 'asc' };
+      else if (sortState.direction === 'asc') sortState = { key, direction: 'desc' };
+      else sortState = key === 'registeredAt' ? { key, direction: 'asc' } : { key: 'registeredAt', direction: 'desc' };
       renderTable();
     }
     function toggleCampTools() {
@@ -1597,14 +1605,23 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
     }
 
     function renderCampTable() {
+      if (!campChoiceReady) return; // 신청을 불러오기 전(또는 실패)에는 불러오는 중 · 오류 안내를 그대로 둔다
+      // 다시 그려도 키보드 초점은 같은 탭 · 정렬 단추 · 줄에 남긴다
+      const focused = document.activeElement?.closest('#campTabs [data-tab], #campRegHead [data-sort], #campRegBody [data-reg]');
+      const focusSelector = !focused ? '' : focused.dataset.tab ? '#campTabs [aria-selected="true"]'
+        : focused.dataset.sort ? `#campRegHead [data-sort="${focused.dataset.sort}"]` : document.activeElement === focused ? `#campRegBody [data-reg="${CSS.escape(focused.dataset.reg)}"]` : '';
+      drawCampTable();
+      if (focusSelector) document.querySelector(focusSelector)?.focus({ preventScroll: true });
+    }
+    function drawCampTable() {
       const regs = sortedRegs(filteredRegs().filter(r => r.registrationType !== 'staff'));
       renderCampCounselingSummary(regs);
 
       const found = regs.filter(r => regMatches(r, campQuery));
       const byTab = Object.fromEntries(CAMP_TABS.map(([id]) => [id, found.filter(r => regTab(r) === id)]));
-      if (campTabAuto && !byTab[campTab].length) campTab = (CAMP_TABS.find(([id]) => byTab[id].length) || CAMP_TABS[0])[0];
+      const shownTab = campTabAuto && !byTab[campTab].length ? (CAMP_TABS.find(([id]) => byTab[id].length) || [campTab])[0] : campTab;
       const wide = campListWide.matches;
-      const hasAction = canProcess && (campTab !== 'confirmed' || camperEditMode);
+      const hasAction = canProcess && (shownTab !== 'confirmed' || camperEditMode);
       const colCount = 5 + (wide ? 3 : 0);
 
       const renderCampRow = (r, i) => {
@@ -1707,7 +1724,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         const showChurchCol = wide || !hasAction;
         const matchedStudents = isGroup && campQuery ? namedParticipants.filter(p => regMatches({ name: p.name }, campQuery)).map(p => p.name) : [];
         const nameNotes = [
-          campTab === 'waitlist' ? `<span class="camp-rank" title="${adminLang === 'en' ? 'Waitlist order follows deposit confirmation' : '예비 순위는 예약금 확인 순서입니다'}">${tt('waitlistFn', waitlistRank)}</span>${hasAction ? '' : `<span>${t(regStatus === 'deposit' ? 'depositPaid' : 'depositUnpaid')}</span>`}` : '',
+          shownTab === 'waitlist' ? `<span class="camp-rank" title="${adminLang === 'en' ? 'Waitlist order follows deposit confirmation' : '예비 순위는 예약금 확인 순서입니다'}">${tt('waitlistFn', waitlistRank)}</span>${hasAction ? '' : `<span>${t(regStatus === 'deposit' ? 'depositPaid' : 'depositUnpaid')}</span>`}` : '',
           matchedStudents.length ? `<span>${esc(tt('matchedStudentFn', matchedStudents.slice(0, 3).join(', ') + (matchedStudents.length > 3 ? '…' : '')))}</span>` : '',
           !showChurchCol && r.church ? `<span>${trHtml(r, 'church')}</span>` : '',
           r.mediaConsent === 'no' ? `<span class="media-flag" title="${esc(t('mediaNoHint'))}">${esc(t('mediaNoChip'))}</span>` : '',
@@ -1892,6 +1909,8 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         const detailPanelContent = r.registrationType === 'group'
           ? `<div class="registration-detail-section">
               <div class="registration-detail-grid">
+                ${detailItem(t('thPhone'), esc(r.phone || '—'))}
+                ${detailItem(t('thEmail'), esc(r.email || '—'))}
                 ${r.church ? detailItem(t('thChurch'), trHtml(r, 'church')) : ''}
                 ${r.referralSource ? detailItem(t('thReferral'), trHtml(r, 'referralSource')) : ''}
                 ${detailItem(t('thMediaConsent'), mediaConsentHtml(r), true)}
@@ -1935,7 +1954,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
             </tr>`
           : '';
 
-        return `<tr class="registration-summary-row${spiritualClass}${isExpanded ? ' is-expanded' : ''}" tabindex="0" aria-expanded="${isExpanded}" onclick="toggleRegistrationDetailFromRow(event,'${r.regId}')" onkeydown="handleRegistrationDetailKey(event,'${r.regId}')">
+        return `<tr class="registration-summary-row${spiritualClass}${isExpanded ? ' is-expanded' : ''}" data-reg="${esc(r.regId)}" tabindex="0" aria-expanded="${isExpanded}" onclick="toggleRegistrationDetailFromRow(event,'${r.regId}')" onkeydown="handleRegistrationDetailKey(event,'${r.regId}')">
           <td class="c-name">
             <div class="camp-person">${typeDot}<span>${esc(r.name)}</span></div>
             ${nameNotes ? `<div class="camp-person-notes">${nameNotes}</div>` : ''}
@@ -1982,14 +2001,14 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       // 예비는 순위대로(남 · 여 · 단체 따로), 나머지는 고른 정렬대로
       const rankOf = r => WolkoWaitlist.rankFor(r, allRegs) || Number(r.waitlistNumber) || 999;
       const rankGroup = r => (r.registrationType === 'group' ? 2 : r.gender === 'female' ? 1 : 0);
-      const rows = campTab === 'waitlist' && sortState.key === 'registeredAt'
+      const rows = shownTab === 'waitlist' && sortState.key === 'registeredAt' && sortState.direction === 'desc'
         ? [...byTab.waitlist].sort((a, b) => rankGroup(a) - rankGroup(b) || rankOf(a) - rankOf(b))
-        : byTab[campTab];
+        : byTab[shownTab];
 
       const tabs = document.getElementById('campTabs');
       tabs.setAttribute('aria-label', t('campTabsLabel'));
       tabs.innerHTML = CAMP_TABS.map(([id, key]) => {
-        const on = id === campTab;
+        const on = id === shownTab;
         return `<button type="button" class="camp-tab" role="tab" data-tab="${id}" aria-selected="${on}" aria-controls="campListPanel" tabindex="${on ? 0 : -1}" onclick="selectCampTab('${id}')" onkeydown="moveCampTab(event)"><strong>${byTab[id].length}</strong><span>${t(key)}</span></button>`;
       }).join('');
 

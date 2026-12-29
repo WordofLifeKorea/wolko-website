@@ -3301,3 +3301,7 @@ tbody tr.camp-tint.is-dedicated:hover td {
   .camp-list .registration-detail-row { display: table-row; }
   .camp-list .registration-detail-row td { display: table-cell; padding: 0 10px 12px; background: var(--ws-fill, #f3f7f9) !important; }
 }
+@media (max-width: 340px) {
+  .camp-person-notes { margin-left: 0; }
+  .camp-person-notes .media-flag { padding: 0 5px; font-size: 10px; letter-spacing: -0.03em; }
+}

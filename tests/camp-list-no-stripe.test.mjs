@@ -42,3 +42,9 @@ test('찾기: 이름 · 단체 학생 이름 · 교회 · 연락처', () => {
 test('인쇄 · CSV 는 찾기와 탭에 상관없이 고른 캠프 전체를 담는다', () => {
   for (const name of ['filteredRegs', 'rosterEntriesByCamp', 'downloadCsv']) assert.doesNotMatch(fn(name), /campQuery|campTab/);
 });
+
+test('화면 글에 같은 이름이 두 번 없다 (뒤엣것이 앞엣것을 덮어쓴다)', () => {
+  for (const text of page.match(/campSwitch:'[\s\S]*?\n      \}/g)) {
+    for (const key of ['campEmpty', 'campLoading', 'tabEmpty', 'listTools']) assert.equal(text.match(new RegExp(`\\b${key}:`, 'g')).length, 1, key);
+  }
+});
