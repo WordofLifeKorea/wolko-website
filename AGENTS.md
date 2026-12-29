@@ -18,6 +18,6 @@
 
 # Design tool (impeccable)
 
-- The `impeccable` skill in `.claude/skills/` (from https://github.com/pbakaus/impeccable, the user asked for it on 2026-12-29) helps critique, polish and lay out pages. Its hooks in `.claude/settings.json` check UI files after each edit and when a turn ends.
+- The `impeccable` skill in `.claude/skills/` (from https://github.com/pbakaus/impeccable, the user asked for it on 2026-12-29) helps critique, polish and lay out pages. Its hooks in `.claude/settings.json` check UI files after each Edit/Write (not files changed through Bash) and when a turn ends.
 - The Design Preferences above and the user's earlier decisions always win over impeccable's advice and findings. Do not change a page's existing look, fonts or colors only because the tool flags them.
 - To turn the automatic check off, set `hook.enabled` to `false` in `.impeccable/config.json`. Telemetry is off there too; keep it off.
