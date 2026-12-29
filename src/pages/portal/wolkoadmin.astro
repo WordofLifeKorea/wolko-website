@@ -159,7 +159,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
               <tr>
                 <th><button class="sort-btn" type="button" data-sort="name"><span data-t="thApplicant">신청자</span></button></th>
                 <th><span data-t="thStatus">상태</span></th>
-                <th><button class="sort-btn" type="button" data-sort="camp"><span data-t="thCamp">캠프</span></button></th>
+                <th><span data-t="thCamp">캠프</span></th>
                 <th><button class="sort-btn" type="button" data-sort="phone"><span data-t="thPhone">연락처</span></button></th>
                 <th><span data-t="thCounseling">상담</span></th>
                 <th><button class="sort-btn" type="button" data-sort="registeredAt"><span data-t="thDate">신청일시</span></button></th>
@@ -188,7 +188,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
               <tr>
                 <th><button class="sort-btn" type="button" data-sort="name"><span data-t="thApplicant">신청자</span></button></th>
                 <th><span data-t="thStatus">상태</span></th>
-                <th><button class="sort-btn" type="button" data-sort="camp"><span data-t="thCamp">캠프</span></button></th>
+                <th><span data-t="thCamp">캠프</span></th>
                 <th><button class="sort-btn" type="button" data-sort="phone"><span data-t="thPhone">연락처</span></button></th>
                 <th><span data-t="thCounseling">상담</span></th>
                 <th><button class="sort-btn" type="button" data-sort="registeredAt"><span data-t="thDate">신청일시</span></button></th>
@@ -210,7 +210,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
               <tr>
                 <th><button class="sort-btn" type="button" data-sort="name"><span data-t="thApplicant">신청자</span></button></th>
                 <th><span data-t="thStatus">상태</span></th>
-                <th><button class="sort-btn" type="button" data-sort="camp"><span data-t="thCamp">캠프</span></button></th>
+                <th><span data-t="thCamp">캠프</span></th>
                 <th><button class="sort-btn" type="button" data-sort="phone"><span data-t="thPhone">연락처</span></button></th>
                 <th><span data-t="thCounseling">상담</span></th>
                 <th><button class="sort-btn" type="button" data-sort="registeredAt"><span data-t="thDate">신청일시</span></button></th>
@@ -2067,7 +2067,8 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         const groupsHtml = [];
         // 전체 캠퍼스를 볼 때는 평택 캠프 묶음 → 제주 캠프 묶음 순서로, 묶음마다 제목 줄을 넣는다
         const campusRank = id => (campusOf(id) === 'wolbi' ? 1 : 0);
-        const campOrder = [...byCamp.keys()].sort((a, b) => campusRank(a) - campusRank(b));
+        const campOrder = [...byCamp.keys()].sort((a, b) => campusRank(a) - campusRank(b)
+          || campDisplayName(a).localeCompare(campDisplayName(b), 'ko')); // 줄 정렬을 바꿔도 캠프 순서는 그대로
         const showCampusHead = activeCampus === 'all' && new Set(campOrder.map(campusOf)).size > 1;
         let lastCampus = null;
         campOrder.forEach(campId => {
@@ -2086,8 +2087,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
             <td colspan="6">
               <div class="camp-section-head">
                 ${campusChip(campId)}
-                <span class="camp-section-title">${esc(campLabel)}</span>
-                ${byCamp.size > 1 ? `<span class="camp-section-count">${tt('tableCountFn', entries.length)}</span>` : ''}
+                <span class="camp-section-title">${esc(campLabel)}${byCamp.size > 1 ? `&nbsp;<span class="camp-section-count">${tt('tableCountFn', entries.length)}</span>` : ''}</span>
               </div>
             </td>
           </tr>`);

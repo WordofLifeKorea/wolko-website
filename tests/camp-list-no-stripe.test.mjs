@@ -16,7 +16,7 @@ test('캠프 신청 목록은 상태를 점 대신 띠로 나누고, 같은 말�
   const page = await readFile(new URL('../src/pages/portal/wolkoadmin.astro', import.meta.url), 'utf8');
   assert.doesNotMatch(page + css, /camp-status-dot/);
   for (const status of ['confirmed', 'deposit', 'pending']) assert.match(page, new RegExp(`camp-status-group" data-status="${status}"`));
-  assert.match(page, /byCamp\.size > 1 \? `<span class="camp-section-count">/);
+  assert.match(page, /byCamp\.size > 1 \? `&nbsp;<span class="camp-section-count">/);
   // 휴대폰: 상태 이름은 숨기되 예비 순위 · 처리 단추가 든 칸(td:nth-child(2))은 숨기지 않는다
   assert.match(css, /\.registration-summary-row \.reg-status-badge,[\s\S]{0,160}display: none !important/);
   assert.doesNotMatch(css, /td:nth-child\(2\)[^{}]*\{[^}]*display: none/);

@@ -722,7 +722,8 @@ table th:nth-child(4), table td:nth-child(4) { min-width: 64px; }
   flex-shrink: 0;
 }
 /* 사진 공유 안 됨 표시는 칸이 좁아도 잘리지 않고 다음 줄로 내려온다 */
-.registration-person-name:has(.media-flag) { white-space: normal; }
+.camp-reg-table .registration-person-name:has(.media-flag) { white-space: normal; padding-left: 13px; text-indent: -13px; }
+.registration-person-name .media-flag { text-indent: 0; }
 .reg-type-dot-group { background: #c47a00; }
 .reg-type-dot-individual { background: #0077a3; }
 /* 상태 이름은 글자색만 — 옆의 처리 단추와 헷갈리거나 높이가 어긋나지 않게 */
@@ -732,10 +733,13 @@ table th:nth-child(4), table td:nth-child(4) { min-width: 64px; }
 :root:root .camp-status-group[data-status="deposit"] .reg-status-badge { color: #1f4fa8; }
 /* 목록 줄의 둘째 줄(유형 · 학년/인원 · 성별): 알약 없이 글자로만, 이름 글자와 왼쪽을 맞춘다 */
 .camp-reg-table .registration-expanded-meta {
-  display: flex; align-items: baseline; gap: 9px;
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 9px; /* 좁으면 자르지 않고 다음 줄로 — 숫자가 잘리면 틀린 인원으로 읽힌다 */
+  overflow: visible;
   margin: 3px 0 0 13px;
   font-family: var(--f-sans); font-weight: 600;
 }
+.camp-reg-table .registration-expanded-meta > span { white-space: nowrap; }
+.reg-meta-type { color: #4a5f69; }
 .reg-meta-type.is-group { color: #9a5b00; }
 .reg-meta-male { color: #2456b8; }
 .reg-meta-female { color: #b8286a; }
@@ -1012,6 +1016,8 @@ table th:nth-child(4), table td:nth-child(4) { min-width: 64px; }
   line-height: 1.3;
 }
 .camp-section-count {
+  margin-left: 2px;
+  white-space: nowrap;
   font-family: var(--f-sans);
   font-size: 12px;
   font-weight: 600;
@@ -3464,6 +3470,8 @@ tbody tr.camp-tint.is-dedicated:hover td {
     font-family: var(--f-sans) !important;
   }
   .camp-section-title { font-size: 13px; }
+  .campus-divider-row, .campus-divider-row td { display: block !important; }
+  :is(.camp-reg-table, .staff-reg-table) .campus-divider-row td { padding: 18px 16px 6px !important; }
 
   /* ── 모바일: 스태프 행 폰트 통일 ── */
   .staff-reg-table tbody tr.staff-summary-row.camp-tint td,
@@ -3585,7 +3593,7 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .camp-cards .campus-card-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); font-family: var(--f-sans); }
 .camp-cards .campus-card-head strong { font-size: 15px; font-weight: 800; color: var(--text); }
 .campus-head-count { font-size: 12px; font-weight: 700; color: var(--light); }
-.campus-divider-row td { padding: 22px 4px 8px !important; background: transparent !important; box-shadow: none !important; border: 0 !important; }
+.campus-divider-row td { padding: 22px 24px 8px !important; background: transparent !important; box-shadow: none !important; border: 0 !important; }
 .campus-divider { display: flex; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 2px solid var(--text); font-family: var(--f-sans); }
 .campus-divider strong { font-size: 15px; font-weight: 800; color: var(--text); }
 .campus-divider .campus-chip { height: 24px; padding: 0 10px; font-size: 12px; }
@@ -3632,7 +3640,10 @@ tbody tr.camp-tint.is-dedicated:hover td {
   :root:root { --wl-head-ctl: 33px; }
   :root:root:root:root body > header.adm-header .wl-user-chip { padding: 0 1px !important; }
   :root:root:root:root body > header.adm-header .wolko-burger { margin: 0 !important; }
-  :root:root:root:root body > header.adm-header .adm-lang-switch { width: 66px !important; min-width: 0; padding: 2px !important; }
+  :root:root:root:root body > header.adm-header .adm-lang-switch { height: 33px !important; min-height: 33px !important; width: 66px !important; min-width: 0; padding: 2px !important; }
   :root:root .table-section:not(.staff-section) .table-toolbar .table-toolbar-actions { gap: 5px !important; }
   :root:root .table-section:not(.staff-section) .table-toolbar .table-toolbar-actions > button { padding-inline: 3px !important; font-size: 12px !important; }
+}
+@media (max-width: 340px) {
+  :root:root .table-section:not(.staff-section) .table-toolbar .table-toolbar-actions { display: grid !important; grid-template-columns: 1fr 1fr; }
 }
