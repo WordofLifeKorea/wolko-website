@@ -141,7 +141,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
           <a class="btn-csv" id="guardianConsentsLink" href="/portal/guardian-consents/" style="display:none;text-decoration:none;">
             <span data-t="guardianConsentsView">부모님 서명 현황</span>
           </a>
-          <button class="btn-edit-mode" id="btnStaffEditMode" onclick="toggleEditMode()">
+          <button class="btn-edit-mode" id="btnStaffEditMode" aria-pressed="false" onclick="toggleEditMode()">
             <span data-t="editMode">수정 모드</span>
           </button>
           <button class="btn-csv" onclick="downloadCsv('staff')" style="background:rgba(13,148,136,0.08);color:#0d9488;border-color:rgba(13,148,136,0.2);">
@@ -1316,6 +1316,12 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
     renderDash();
 
     // ── Fetch ──
+    // 불러오기 실패 안내의 단추. 또 실패하면 새로 그려진 단추에 초점을 돌려준다
+    async function retryLoad(btn) {
+      btn.disabled = true;
+      await loadRegs();
+      document.querySelector('.camp-retry button')?.focus();
+    }
     async function loadRegs() {
       try {
         const res = await fetch('/api/admin/registrations', { headers: authHeaders() });
@@ -1336,7 +1342,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       } catch (e) {
         showToast(t('dataLoadFail') + e.message, 'error');
         const errHtml = `<div class="state-box"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c42a36" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><p>${t('dataLoadRetry')}</p></div>`;
-        document.getElementById('campRegBody').innerHTML = `<tr><td>${errHtml}<div class="camp-retry"><button type="button" class="btn-print" onclick="this.disabled=true;loadRegs()">${t('reload')}</button></div></td></tr>`;
+        document.getElementById('campRegBody').innerHTML = `<tr><td>${errHtml}<div class="camp-retry"><button type="button" class="btn-print" onclick="retryLoad(this)">${t('reload')}</button></div></td></tr>`;
         campLoadFailed = true;
         renderDash();
         document.getElementById('staffRegBody').innerHTML = `<tr><td colspan="5">${errHtml}</td></tr>`;
@@ -1727,7 +1733,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
           ? [t('summaryGroupManaged')]
           : [savedTimingLabel(r), r.dedicated && t('dedicatedLabel'), r.counselorMemo && t('summaryMemoExists'), r.testimony && t('summaryTestimonyExists')].filter(Boolean);
         const counselorAssigned = isGroup || counselorStaff.some(staff => staff.regId === r.counselorRegId);
-        const counselingSummary = `<div class="summary-stack">${counselorAssigned ? `<strong>${counselorName}</strong>` : `<em>${counselorName}</em>`}${counselingNotes.length ? `<span>${counselingNotes.join(' · ')}</span>` : ''}</div>`;
+        const counselingSummary = `<div class="summary-stack">${counselorAssigned ? `<strong>${counselorName}</strong>` : `<em>${counselorName}</em>`}${counselingNotes.length ? `<span>${counselingNotes.map((note, n) => `<i>${note}${n < counselingNotes.length - 1 ? ' ·' : ''}</i>`).join(' ')}</span>` : ''}</div>`;
         const detailItem = (label, value, wide = false) => `<div class="registration-detail-item${wide ? ' registration-detail-wide' : ''}">
           <span class="registration-detail-label">${label}</span>
           <span class="registration-detail-value">${value}</span>
@@ -3024,6 +3030,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       staffEditMode = !staffEditMode;
       const btn = document.getElementById('btnStaffEditMode');
       btn.classList.toggle('active', staffEditMode);
+      btn.setAttribute('aria-pressed', String(staffEditMode));
       btn.querySelector('[data-t]').dataset.t = staffEditMode ? 'editing' : 'editMode';
       applyLangToDOM();
       renderStaffTable();
