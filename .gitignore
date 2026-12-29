@@ -9,6 +9,7 @@ dist/
 .claude/*
 !.claude/skills/
 !.claude/settings.json
+!.claude/agents/
 
 # Environment
 .env
@@ -34,3 +35,8 @@ npm-debug.log*
 
 # scripts/photo-faces.py 준비용 가상환경
 .venv-faces/
+
+# impeccable 디자인 도구: 내려받은 검사 프로그램과 개인 · 임시 파일 (config.json 은 올린다)
+.claude/skills/impeccable/scripts/bin/
+.impeccable/*
+!.impeccable/config.json
