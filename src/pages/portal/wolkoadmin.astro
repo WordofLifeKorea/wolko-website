@@ -22,7 +22,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Noto+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/wolkoadmin.css?v=100">
+  <link rel="stylesheet" href="/wolkoadmin.css?v=101">
   <link rel="stylesheet" href="/wolko-auth.css?v=2">
   <link rel="stylesheet" href="/wolko-rail.css?v=25">
   <link rel="stylesheet" href="/wolko-header.css?v=19">
@@ -132,7 +132,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
           <span class="table-title" data-t="campRegTitle">캠프 신청 목록</span>
           <span class="table-count" id="campTableCount"></span>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;">
+        <div class="table-toolbar-actions">
           <button class="btn-edit-mode" id="btnCamperEditMode" onclick="toggleCamperEditMode()">
             <span data-t="editMode">수정 모드</span>
           </button>
@@ -150,7 +150,6 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       <div id="campCounselingSummary"></div>
       <div class="camp-status-group" data-status="confirmed">
         <div class="camp-status-group-head">
-          <span class="camp-status-dot camp-status-dot-confirmed"></span>
           <span class="camp-status-group-title" data-t="confirmed">최종확정</span>
           <span class="camp-status-group-count" id="campCountConfirmed"></span>
         </div>
@@ -180,7 +179,6 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
 
       <div class="camp-status-group" data-status="deposit">
         <div class="camp-status-group-head">
-          <span class="camp-status-dot camp-status-dot-deposit"></span>
           <span class="camp-status-group-title" data-t="depositConfirmed">예약금확인</span>
           <span class="camp-status-group-count" id="campCountDeposit"></span>
         </div>
@@ -203,7 +201,6 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
 
       <div class="camp-status-group" data-status="pending">
         <div class="camp-status-group-head">
-          <span class="camp-status-dot camp-status-dot-pending"></span>
           <span class="camp-status-group-title" data-t="pending">대기중</span>
           <span class="camp-status-group-count" id="campCountPending"></span>
         </div>
@@ -415,7 +412,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         male:'남', female:'여',
         cmsLink:'콘텐츠 편집 (CMS) — wolko.org/admin', sheetsLink:'신청 백업 시트 (Google Sheets)',
         selected:'선택됨', season:'시즌', applicationShort:'신청', remainingShort:'잔여',
-        capacityFn: n=>`정원 ${n}명`, tableCountFn: n=>`(${n}건)`, personCountFn: n=>`${n}명`,
+        capacityFn: n=>`정원 ${n}명`, tableCountFn: n=>`${n}건`, personCountFn: n=>`${n}명`,
         dashboardTotalFn: (confirmed, pending)=>`명 · 확정 ${confirmed} · 미확정 ${pending}`,
         waitlistCountFn: n=>`${n}명 예비 대기`, noData:'없음', staffCountFn2: n=>`${n}명 지원`,
         capacityBasisFn: cap=>`정원 ${cap}명 기준`, capacityProgressFn: camp=>`${camp} 정원 현황 (확정 기준)`,
@@ -524,7 +521,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         male:'M', female:'F',
         cmsLink:'Content Editor (CMS) — wolko.org/admin', sheetsLink:'Registration Backup (Google Sheets)',
         selected:'Selected', season:'Season', applicationShort:'Reg.', remainingShort:'Open',
-        capacityFn: n=>`Cap. ${n}`, tableCountFn: n=>`(${n})`, personCountFn: n=>`${n}`,
+        capacityFn: n=>`Cap. ${n}`, tableCountFn: n=>`${n}`, personCountFn: n=>`${n}`,
         dashboardTotalFn: (confirmed, pending)=>`people · confirmed ${confirmed} · pending ${pending}`,
         waitlistCountFn: n=>`${n} waitlisted`, noData:'None', staffCountFn2: n=>`${n} applied`,
         capacityBasisFn: cap=>`capacity ${cap}`, capacityProgressFn: camp=>`${camp} capacity (confirmed)`,
@@ -1739,17 +1736,17 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
             ? `<button class="btn-revert" onclick="revertReg('${r.regId}','${r.campId}')" title="예약금확인 상태로 되돌리기"><span>예약금</span></button>`
             : '';
           statusCell = `<span style="display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;">
-            <span style="display:inline-flex;align-items:center;gap:2px;"><span class="reg-status-badge" style="display:inline-block;padding:2px 8px;border-radius:100px;background:rgba(22,163,74,0.12);color:#16a34a;font-size:11px;font-weight:700;">${t('confirmed')}</span>${waitlistBadge}</span>
+            <span class="reg-status-label"><span class="reg-status-badge">${t('confirmed')}</span>${waitlistBadge}</span>
             ${revertBtn}
           </span>`;
         } else if (regStatus === 'deposit') {
           statusCell = `<span style="display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;">
-            <span style="display:inline-flex;align-items:center;gap:2px;"><span class="reg-status-badge" style="display:inline-block;padding:2px 8px;border-radius:100px;background:rgba(59,130,246,0.12);color:#2563eb;font-size:11px;font-weight:700;">${t('depositConfirmed')}</span>${waitlistBadge}</span>
+            <span class="reg-status-label"><span class="reg-status-badge">${t('depositConfirmed')}</span>${waitlistBadge}</span>
             ${canProcess ? `<button class="btn-confirm" onclick="confirmReg('${r.regId}','${r.campId}')">${t('finalConfirmBtn')}</button>` : ''}
           </span>`;
         } else {
           statusCell = `<span style="display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;">
-            <span style="display:inline-flex;align-items:center;gap:2px;"><span class="reg-status-badge" style="display:inline-block;padding:2px 8px;border-radius:100px;background:rgba(217,119,6,0.12);color:#d97706;font-size:11px;font-weight:700;">${t('pending')}</span>${waitlistBadge}</span>
+            <span class="reg-status-label"><span class="reg-status-badge">${t('pending')}</span>${waitlistBadge}</span>
             ${canProcess ? `<button class="btn-confirm btn-deposit" onclick="depositReg('${r.regId}','${r.campId}')">${t('depositBtn')}</button>` : ''}
           </span>`;
         }
@@ -1811,14 +1808,17 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         const completedParticipants = namedParticipants.length;
         const namedMaleCount = namedParticipants.filter(participant => participant.gender === 'male').length;
         const namedFemaleCount = namedParticipants.filter(participant => participant.gender === 'female').length;
-        const groupGenderCell = (namedMaleCount > 0 || namedFemaleCount > 0)
-          ? `<span style="font-size:12px;white-space:nowrap"><span style="color:#3b82f6;font-weight:600">${t('male')} ${namedMaleCount}</span> · <span style="color:#ec4899;font-weight:600">${t('female')} ${namedFemaleCount}</span></span>`
-          : '';
         const isExpanded = expandedRegistrationDetails.has(r.regId);
-        const typeMeta = r.registrationType === 'group'
-          ? `${esc(gradeOrCount)}${groupGenderCell ? ' · ' + groupGenderCell : ''}`
-          : (r.grade ? `${esc(r.grade)} · ${genderCell}` : genderCell);
-        const typeText = `${typeBadge}<span class="registration-type-meta">${typeMeta}</span>`;
+        // 목록 줄의 둘째 줄: 유형 · 학년(인원) · 성별을 알약 없이 글자로만 (알약은 펼친 상세에서만 쓴다)
+        const rowGender = (gender, label) => `<span class="reg-meta-${gender}">${label}</span>`;
+        const typeText = [
+          `<span class="reg-meta-type${r.registrationType === 'group' ? ' is-group' : ''}">${t(r.registrationType === 'group' ? 'groupBadge' : 'individualBadge')}</span>`,
+          ...(r.registrationType === 'group'
+            ? [`<span>${esc(gradeOrCount)}</span>`,
+               namedMaleCount || namedFemaleCount ? rowGender('male', `${t('male')} ${namedMaleCount}`) + rowGender('female', `${t('female')} ${namedFemaleCount}`) : '']
+            : [r.grade ? `<span>${esc(r.grade)}</span>` : '',
+               r.gender === 'male' || r.gender === 'female' ? rowGender(r.gender, t(r.gender)) : '']),
+        ].join('');
         const contactCell = `<div class="summary-stack"><strong>${esc(r.phone || '—')}</strong><span>${esc(r.email || '—')}</span></div>`;
         const counselorName = r.registrationType === 'group'
           ? tt('studentListFn', completedParticipants, groupParticipants.length, false)
@@ -2081,12 +2081,13 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
           const campStyle = getCampRowStyle({ campId });
           const headerStyle = `--camp-row-bg:${campStyle.bg};--camp-row-border:${campStyle.border};`;
           const campLabel = campDisplayName(campId);
+          // 캠프가 하나뿐이면 건수는 위 상태 제목과 같으므로 다시 쓰지 않는다
           groupsHtml.push(`<tr class="camp-section-row" style="${headerStyle}">
             <td colspan="6">
               <div class="camp-section-head">
                 ${campusChip(campId)}
                 <span class="camp-section-title">${esc(campLabel)}</span>
-                <span class="camp-section-count">${tt('tableCountFn', entries.length)}</span>
+                ${byCamp.size > 1 ? `<span class="camp-section-count">${tt('tableCountFn', entries.length)}</span>` : ''}
               </div>
             </td>
           </tr>`);
