@@ -34,11 +34,11 @@ export function expenseRows(reports, links) {
     (rep.rows || []).forEach((row, i) => {
       const link = links.get(`${rep.id}:${i}`);
       const linked = link && link.p === rowPrint(row) ? link : null;
-      const campExpense = CAMP_ACCOUNTS.includes(row.account) || CAMP_WITHDRAWS.includes(row.withdrawAccount) || !!row.campId;
+      const campExpense = CAMP_ACCOUNTS.includes(row.account) || CAMP_WITHDRAWS.includes(row.withdrawAccount);
       const earlier = campExpense && String(rep.submittedAt || '') <= EARLIER_CAMP.until ? EARLIER_CAMP.campId : '';
       out.push({
         reportId: rep.id, row: i, paid: rep.status === 'processed',
-        campId: linked ? linked.c || '' : row.campId || earlier,
+        campId: linked ? linked.c || '' : (campExpense && row.campId) || earlier,   // 회계가 다른 카테고리로 바꾼 항목에 남은 캠프는 쓰지 않는다
         campExpense,
         date: row.when || String(rep.submittedAt || '').slice(0, 10),
         item: row.item || '', purpose: row.ministryPurpose || '', source: row.source || '', account: row.account || '',

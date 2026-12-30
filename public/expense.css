@@ -1592,7 +1592,7 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
 @media (min-width: 641px) { :root:root body .ex-wrap .ex-row .ex-campline { grid-column: 2 / -2; } }
 @media (max-width: 640px) {
   :root:root:root:root body .ex-wrap .ex-row .ex-campline { grid-column: 1 / -1; grid-row: 3; padding: 10px 12px 12px; }
-  :root:root:root:root body .ex-wrap .ex-row .ex-fld-item { grid-row: 4; }
-  :root:root:root:root body .ex-wrap .ex-row .ex-fld-purpose { grid-row: 5; }
+  :root:root:root:root body .ex-wrap .ex-row .ex-r1:has(> .ex-campline:not([hidden])) > .ex-fld-item { grid-row: 4; }
+  :root:root:root:root body .ex-wrap .ex-row .ex-r1:has(> .ex-campline:not([hidden])) > .ex-fld-purpose { grid-row: 5; }
   :root:root body .ex-wrap .ex-row .ex-campline .ex-select { flex: 1 1 100%; width: 100%; }
 }

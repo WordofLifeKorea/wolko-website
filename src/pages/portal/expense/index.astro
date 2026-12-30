@@ -617,6 +617,7 @@ const CFG_CAMPS = (await getCollection('camp_schedules')).filter(c => !/test/.te
           <label class="ex-campline" data-campline ${isCampRow(r) ? '' : 'hidden'}><span>${esc(t('campWhich'))}</span><select class="ex-select ${r.campId ? '' : 'is-empty'}" data-f="campId" aria-label="${esc(t('campWhich'))}">
             <option value="" disabled hidden ${r.campId ? '' : 'selected'}>${esc(t('campNone'))}</option>
             ${campChoices(r.campId).map(c => `<option value="${esc(c.id)}" ${r.campId === c.id ? 'selected' : ''}>${esc(campName(c.id))}</option>`).join('')}
+            ${r.campId && r.campId !== CAMP_UNSURE && campName(r.campId) === r.campId ? `<option value="${esc(r.campId)}" selected>${esc(r.campId)}</option>` : ''}
             <option value="${CAMP_UNSURE}" ${r.campId === CAMP_UNSURE ? 'selected' : ''}>${esc(t('campUnsure'))}</option>
           </select></label>
           <span class="ex-fld ex-fld-item"><span class="ex-mlab">${t('mlItem')}</span><input class="ex-input ex-item ${scanFilled(r, 'item')}" data-f="item" placeholder="${t('itemPh')}" value="${esc(r.item)}" maxlength="120"></span>

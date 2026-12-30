@@ -118,12 +118,12 @@ test('경비를 캠프에 넣고 빼도 경비 리포트와 영수증은 그대�
 
 test('캠프 칸이 생기기 전에 낸 캠프 경비는 월코 영어 캠프로 세고, 직접 고른 캠프와 빼기 · 넣기가 먼저다', async () => {
   const { store, call, report } = setup(), before = '2026-12-20T00:00:00.000Z';
-  report('old', 'processed', [{ account: camp, item: '간식', amountKrw: 1 }, { account: 'Meals', item: '저녁', amountKrw: 2 }, { account: 'Meals', item: '물', amountKrw: 3, withdrawAccount: 'junior-camp' }, { account: camp, item: '버스', amountKrw: 4, campId: 'camp-a' }, { account: camp, item: '공통', amountKrw: 5, campId: 'undecided' }], before);
+  report('old', 'processed', [{ account: camp, item: '간식', amountKrw: 1 }, { account: 'Meals', item: '저녁', amountKrw: 2 }, { account: 'Meals', item: '물', amountKrw: 3, withdrawAccount: 'junior-camp' }, { account: camp, item: '버스', amountKrw: 4, campId: 'camp-a' }, { account: camp, item: '공통', amountKrw: 5, campId: 'undecided' }, { account: 'Meals', item: '바뀜', amountKrw: 8, campId: 'camp-a' }], before);
   report('wait', 'submitted', [{ account: camp, item: '대기', amountKrw: 6 }], before);
   report('new', 'approved', [{ account: camp, item: '나중', amountKrw: 7 }]);
   const kept = store.get('expense:report:old').value;
   const rows = async () => Object.fromEntries((await call(Fin.onRequestGet, accountant)).expenses.map(x => [`${x.reportId}:${x.row}`, x.campId]));
-  assert.deepEqual(await rows(), { 'old:0': '2027-wolko-winter', 'old:1': '', 'old:2': '2027-wolko-winter', 'old:3': 'camp-a', 'old:4': 'undecided', 'new:0': '' });
+  assert.deepEqual(await rows(), { 'old:0': '2027-wolko-winter', 'old:1': '', 'old:2': '2027-wolko-winter', 'old:3': 'camp-a', 'old:4': 'undecided', 'old:5': '', 'new:0': '' });
   await call(Fin.onRequestPost, accountant, { action: 'assign', reportId: 'old', row: 0, campId: '' });
   await call(Fin.onRequestPost, accountant, { action: 'assign', reportId: 'old', row: 2, campId: 'camp-b' });
   const got = await rows();

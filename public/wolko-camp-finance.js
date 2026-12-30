@@ -220,8 +220,8 @@
       const rows = ids.map(id => [id, numbers(id)]).sort((a, b) => empty(a[1]) - empty(b[1])); // 아직 오간 돈이 없는 캠프는 아래로
       const sum = (which, key) => rows.reduce((n, [, c]) => n + c[which][key], 0);
       const net = sum('now', 'net'), later = sum('all', 'net');
-      // 오간 돈이 없는 캠프는 접어 두고 단추로 편다. 고른 캠프는 돈이 없어도 늘 보인다
-      const quiet = rows.filter(([id, c]) => empty(c) && id !== S.camp), folds = quiet.length > 1;
+      // 오간 돈이 없는 캠프는 접어 두고 단추로 편다. 고른 캠프와, 금액을 몰라 빠진 신청이 있는 캠프는 늘 보인다
+      const quiet = rows.filter(([id, c]) => empty(c) && id !== S.camp && !c.notes.unknownFee && !c.notes.unknownDeposit), folds = quiet.length > 1;
       const shown = folds && !S.quiet ? rows.filter(r => !quiet.includes(r)) : rows;
       return `<dl class="fin-totals">
           <div><dt>${t('income')}</dt><dd>${won(sum('now', 'income'))}</dd></div>
