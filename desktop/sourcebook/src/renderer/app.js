@@ -1012,34 +1012,83 @@ function renderFvSide() {
 /** 지금 고른 자리의 열쇠 · 위치 · 고른 글 (글 토막 = '파일:자리', 원고 칸 = '과:칸') */
 function fvMemoSpot() {
   const u = fv.sel && fv.sel.unit;
-  const l = fv.ms && fv.ms.lessons[fv.lesson];
+  let l = fv.ms && fv.ms.lessons[fv.lesson];
   const ed = fv.ed ? ` · ${edName(fv.ed)}` : '';
-  if (u) return { key: `${u.f}:${u.s}`, ed: fv.ed || '', dataId: fv.selDataId || '', where: `${l ? `${l.no}과 「${l.title}」` : '고른 글'}${ed}`, quote: String(u.t || '').replace(/\s+/g, ' ').slice(0, 120) };
+  if (u && !l) { const at = memoDocAt({ ed: fv.ed, dataId: fv.selDataId, quote: u.t }); if (at && at.li >= 0) l = fv.ms.lessons[at.li]; }
+  if (u) return { key: `${u.f}:${u.s}`, ed: fv.ed || '', dataId: fv.selDataId || '', no: l ? l.no : 0, where: `${l ? `${l.no}과 「${l.title}」 · ` : ''}${ed.slice(3)}`, quote: String(u.t || '').replace(/\s+/g, ' ').slice(0, 120) };
   const f = fv.sel && l && l.fields[fv.sel.fi];
   if (f) return { key: `f:${l.no}:${fv.sel.fi}`, where: `${l.no}과 · ${f.label}${ed}`, quote: '' };
   return null;
 }
 const fvMemoList = () => ((fv.project && Array.isArray(fv.project.memos)) ? fv.project.memos : []);
-function memoItem(m, withWhere) {
+function memoItem(m, inList) {
   const when = m.at ? new Date(m.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
   const who = m.name || String(m.by || '').split('@')[0] || '알 수 없음';
   const mine = m.by && m.by === myEmail();
   const d = m.done;
   const doneWho = d ? (d.name || String(d.by || '').split('@')[0]) : '';
   const check = `<label class="mm-check" title="${d ? '완료 표시 풀기' : '고쳤으면 눌러 완료'}"><input type="checkbox" class="mm-done"${d ? ' checked' : ''} aria-label="작업 완료"></label>`;
-  return `<li data-m="${esc(m.id)}" class="${d ? 'done' : ''}">${check}<div class="mm-body">${withWhere ? `<div class="mm-where">${esc(m.where || '')}${m.quote ? ` · 「${esc(m.quote.slice(0, 40))}${m.quote.length > 40 ? '…' : ''}」` : ''}</div>` : ''}<div class="mm-text">${esc(m.text)}</div><div class="mm-meta"><span>${esc(who)} · ${esc(when)}</span>${mine ? '<button type="button" class="mm-del">지우기</button>' : ''}</div>${d ? `<div class="mm-donewho">완료 · ${esc(doneWho)}</div>` : ''}</div></li>`;
+  // 책 전체 목록: 메모 글이 먼저, 그 밑에 고른 글 한 줄(누르면 그 자리로), 맨 밑에 쓴 사람·시간
+  const quote = inList && m.quote ? `<div class="mm-quote" title="${esc(m.quote)}">「${esc(m.quote)}」</div>` : '';
+  return `<li data-m="${esc(m.id)}" class="${d ? 'done' : ''}">${check}<div class="mm-body"><div class="mm-text">${esc(m.text)}</div>${quote}<div class="mm-meta"><span>${esc(who)} · ${esc(when)}${d ? ` · <b class="mm-donewho">완료 ${esc(doneWho)}</b>` : ''}</span>${mine ? '<button type="button" class="mm-del">지우기</button>' : ''}</div></div></li>`;
+}
+/** 지금 미리보기(같은 판)에서 메모 글이 있는 자리: { pos: 책 안 순서, li: 과 번호(fv.ms.lessons 자리) } */
+function memoDocAt(m) {
+  const doc = $('#fvPreview') && $('#fvPreview').contentDocument;
+  if (!doc || !doc.body || doc.body.dataset.fv !== `${fv.id}:${fv.ed}`) return null;
+  if (m.ed && m.ed !== fv.ed) return null;
+  if (!m.ed) { const w = String(m.where || ''); if (fv.ed && !w.endsWith(edName(fv.ed))) return null; }
+  if (!fv.memoIdx || fv.memoIdx.doc !== doc) { const all = [...doc.querySelectorAll('[data-id]')]; fv.memoIdx = { doc, all, pos: new Map(all.map((e, i) => [e, i])) }; }
+  const { all, pos } = fv.memoIdx;
+  let el = m.dataId ? all.find(e => e.dataset.id === m.dataId) : null;
+  if (!el && m.quote) { const q = normText(m.quote).slice(0, 40); if (q) el = all.find(e => normText(e.textContent).startsWith(q)) || all.find(e => normText(e.textContent).includes(q)); }
+  if (!el) return null;
+  return { pos: pos.get(el), li: fvLessonOf(el) };
+}
+/** 메모의 판·과 (예전 메모는 위치 글이나 지금 미리보기에서 찾는다) */
+function memoPlace(m) {
+  const w = String(m.where || '');
+  let edLabel = m.ed ? edName(m.ed) : (w.includes(' · ') ? w.slice(w.lastIndexOf(' · ') + 3) : w.replace(/^고른 글\s*/, ''));
+  const lm = w.match(/(\d+)과 「([^」]*)」/);
+  let no = Number.isInteger(m.no) && m.no ? m.no : lm ? Number(lm[1]) : 0;
+  let title = lm ? lm[2] : '';
+  const at = memoDocAt(m);
+  if (!no && at && at.li >= 0) { const l = fv.ms.lessons[at.li]; no = l.no; title = l.title; }
+  const edIdx = fv.ms ? fv.ms.editions.findIndex(e => (m.ed ? e === m.ed : edName(e) === edLabel)) : -1;
+  return { edLabel: edLabel || '판 모름', edIdx: edIdx < 0 ? 999 : edIdx, no, title, pos: at ? at.pos : 1e9 };
 }
 function renderFvMemos() {
   const all = fvMemoList();
   const spot = fvMemoSpot();
   $('#fvMemoBox').hidden = !spot;
-  // 아직 할 메모가 위, 끝낸 메모는 아래
   const order = (list) => [...list.filter(m => !m.done), ...list.filter(m => m.done)];
   if (spot) $('#fvMemos').innerHTML = order(all.filter(m => m.key === spot.key)).map(m => memoItem(m, false)).join('');
-  const done = all.filter(m => m.done).length;
+  const done = all.filter(m => m.done);
+  const open = all.filter(m => !m.done);
   $('#fvMemoAll').hidden = !all.length;
-  $('#fvMemoAllSum').textContent = `이 책의 메모 ${all.length}개${done ? ` · 완료 ${done}` : ''}`;
-  $('#fvMemoAllList').innerHTML = order(all.slice().reverse()).map(m => memoItem(m, true)).join('');
+  $('#fvMemoAllSum').textContent = `이 책의 메모 · 남은 ${open.length}개${done.length ? ` · 완료 ${done.length}` : ''}`;
+  // 책 순서로: 판 → 과(과 밖의 글이 먼저) → 지금 판이면 책 안의 자리 → 쓴 차례
+  const places = new Map(all.map(m => [m, memoPlace(m)]));
+  const sortKey = (m) => { const p = places.get(m); return [p.edIdx, p.no, p.pos, m.at || '']; };
+  const cmp = (a, b) => { const x = sortKey(a), y = sortKey(b); for (let i = 0; i < x.length; i++) { if (x[i] < y[i]) return -1; if (x[i] > y[i]) return 1; } return 0; };
+  const grouped = (list) => {
+    let html = '', last = '';
+    for (const m of list.slice().sort(cmp)) {
+      const p = places.get(m);
+      const g = `${p.edLabel}|${p.no}|${p.no || p.pos < 1e9}`;
+      if (g !== last) {
+        last = g;
+        const lesson = p.no ? `${p.no}과${p.title ? ` ${esc(p.title)}` : ''}` : p.pos < 1e9 ? '과 밖의 글 (차례·소개 등)' : '과 모름 · 이 판을 열면 과별로 정리돼요';
+        html += `<li class="mm-group"><span class="mm-ed">${esc(p.edLabel)}</span><span class="mm-lesson">${lesson}</span></li>`;
+      }
+      html += memoItem(m, true);
+    }
+    return html;
+  };
+  $('#fvMemoAllList').innerHTML = (open.length ? grouped(open) : '<li class="mm-empty">남은 메모가 없어요.</li>')
+    + (done.length ? `<li class="mm-donebox"><details${fv.memoDoneOpen ? ' open' : ''}><summary>완료한 메모 ${done.length}개</summary><ol class="fv-memos">${grouped(done)}</ol></details></li>` : '');
+  const det = $('#fvMemoAllList').querySelector('.mm-donebox details');
+  if (det) det.addEventListener('toggle', () => { fv.memoDoneOpen = det.open; });
 }
 let fvMemoBusy = false;
 $('#fvMemoSave').addEventListener('click', async () => {
@@ -1898,6 +1947,7 @@ $('#fvPreview').addEventListener('load', () => {
   try { fr.contentWindow.scrollTo(0, fv.scrollY || 0); } catch { /* */ }
   fr.contentWindow.addEventListener('scroll', fvScrolled, { passive: true });
   fvScrolled();
+  renderFvMemos(); // 책 안의 자리 순으로 메모 목록을 다시 놓는다
   doc.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(userZoom + (e.deltaY < 0 ? 0.1 : -0.1)); } }, { passive: false });
   doc.addEventListener('click', async (e) => {
     e.preventDefault();

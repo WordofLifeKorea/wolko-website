@@ -667,4 +667,20 @@ body.simple .book .pick { display: none; }
 .fv-memos li .mm-donewho { margin-top: 2px; color: #2f7a4f; font-size: 11.5px; font-weight: 600; }
 #fvMemoAllList li { cursor: pointer; }
 #fvMemoAllList li:hover { border-color: #c9a94a; box-shadow: 0 1px 4px rgba(120, 90, 20, .12); }
-#fvMemoAllList li .mm-where::after { content: ' ↗'; color: #b08a1e; }
+/* 책 전체 메모 목록: 판·과 제목 아래로 묶고, 카드는 짧게 */
+#fvMemoAllList { gap: 4px; }
+#fvMemoAllList li.mm-group { display: block; cursor: default; margin: 10px 2px 2px; padding: 0 0 3px; background: none; border: 0; border-bottom: 1px solid var(--paper-line); border-radius: 0; box-shadow: none; }
+#fvMemoAllList li.mm-group:first-child { margin-top: 2px; }
+#fvMemoAllList li.mm-group:hover { box-shadow: none; }
+#fvMemoAllList .mm-ed { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: #e9eff1; color: #24505f; font-size: 11px; font-weight: 600; }
+#fvMemoAllList .mm-lesson { font-size: 12px; font-weight: 700; color: #3b3027; }
+#fvMemoAllList li[data-m] { padding: 7px 9px; }
+#fvMemoAllList .mm-text { font-weight: 600; color: #2b241e; }
+#fvMemoAllList .mm-quote { margin-top: 2px; color: var(--muted, #8a7f72); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#fvMemoAllList .mm-quote::after { content: ' ↗'; color: #b08a1e; }
+#fvMemoAllList li.done .mm-text { font-weight: 400; }
+.fv-memos .mm-donewho { color: #2f7a4f; font-weight: 600; }
+#fvMemoAllList li.mm-empty, #fvMemoAllList li.mm-donebox { display: block; cursor: default; padding: 4px 2px; background: none; border: 0; box-shadow: none; color: var(--muted, #8a7f72); font-size: 12px; }
+#fvMemoAllList li.mm-donebox summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+#fvMemoAllList li.mm-donebox:hover, #fvMemoAllList li.mm-empty:hover { box-shadow: none; }
+#fvMemoAllList li.mm-donebox ol { margin-top: 4px; }
