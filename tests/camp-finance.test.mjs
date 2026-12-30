@@ -56,6 +56,9 @@ test('연합캠프: 신청 인원 × 참가비, 12월 14일까지 접수했으�
   const g = { campId: 'w', registrationType: 'group', groupCount: 10, participants: [], scholarshipPolicyVersion: 'U', status: 'confirmed' };
   const c = run({ id: 'w' }, [{ ...g, registeredAt: '2026-12-10T00:00:00Z' }, { ...g, registeredAt: '2026-12-16T00:00:00Z' }]);
   assert.deepEqual([c.now.base, c.now.discount, c.now.income, c.now.heads], [1800000, 100000, 1700000, 20]);
+  // 관리자가 장학금을 준 기록은 기록된 할인을 그대로 쓴다
+  const staff = run({ id: 'w' }, [{ ...g, registeredAt: '2026-12-10T00:00:00Z', campFeeBase: 900000, scholarshipDiscountAmount: 250000, scholarshipDiscounts: { early_registration: 10, sibling: 3 } }]);
+  assert.deepEqual([staff.now.income, staff.parts.sibling.now, staff.parts.early_registration.now], [650000, 150000, 100000]);
 });
 
 function setup() {
@@ -121,10 +124,12 @@ test('직접 입력: 더하기 · 고치기 · 지우기 · 되살리기, 지워
   assert.equal(entry.title.length, 50);
   const key = `campfinance:entry:${entry.id}`;
   assert.ok(new TextEncoder().encode(JSON.stringify(store.get(key).metadata)).length <= 1024, 'KV 메타데이터 한도');
-  assert.equal((await post({ action: 'edit', id: entry.id, ...value, title: '식재료', amount: 13000 })).entry.amount, 13000);
-  assert.equal((await post({ action: 'remove', id: entry.id })).entry.deleted, true);
+  const seen = () => JSON.parse(store.get(key).value).updatedAt;
+  assert.equal((await post({ action: 'edit', id: entry.id, seen: 'old', ...value })).status, 409, '다른 곳에서 바뀐 내역은 덮어쓰지 않는다');
+  assert.equal((await post({ action: 'edit', id: entry.id, seen: seen(), ...value, title: '식재료', amount: 13000 })).entry.amount, 13000);
+  assert.equal((await post({ action: 'remove', id: entry.id, seen: seen() })).entry.deleted, true);
   assert.equal((await call(Fin.onRequestGet, accountant)).entries[0].deleted, true);
-  assert.equal((await post({ action: 'restore', id: entry.id })).entry.deleted, false);
+  assert.equal((await post({ action: 'restore', id: entry.id, seen: seen() })).entry.deleted, false);
   const saved = JSON.parse(store.get(key).value);
   assert.deepEqual(saved.log.map(l => l.action), ['add', 'edit', 'remove', 'restore']);
   assert.equal(saved.log[1].before.amount, 12000);
@@ -151,6 +156,9 @@ test('연합캠프 신청에서 학생을 빼도 1인 참가비가 그대로다(
   assert.equal(out.status, 200, out.error);
   const saved = JSON.parse(store.get(`camp:${id}:reg:u1`).value);
   assert.deepEqual([saved.campFeeBase, saved.scholarshipDiscountAmount, saved.campFeeFinal], [810000, 90000, 720000]);
+  const edit = await call(Admin.onRequestPut, 'admin@wolko.org', { regId: 'u1', campId: id, field: 'scholarshipDiscounts', value: { sibling: 3 } }, 'PUT');
+  assert.equal(edit.status, 200, edit.error);
+  assert.deepEqual([edit.reg.campFeeBase, edit.reg.campFeeFinal, edit.reg.scholarshipDiscounts], [810000, 570000, { early_registration: 9, sibling: 3 }], '미리 등록 할인도, 관리자가 준 장학금도 남는다');
 });
 
 test('화면: 재정 탭은 서버가 허락한 계정에만 켜진다', () => {

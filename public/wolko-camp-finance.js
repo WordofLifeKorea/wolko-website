@@ -20,19 +20,23 @@
     const heads = headsOf(reg);
     if (!heads) return null;
     const policy = policies[reg.scholarshipPolicyVersion];
-    if (policy && policy.early) { // 연합캠프: 접수 시각으로만 할인이 정해진다
-      const base = policy.fee * heads, on = Date.parse(reg.registeredAt) <= Date.parse(policy.early.until);
-      const discount = on ? policy.early.amount * heads : 0;
-      return { heads, base, discount, total: base - discount, parts: on ? { early_registration: { n: heads, amount: discount } } : {} };
-    }
     const fee = policy ? policy.fee : camp.fee;
     if (!fee) return null;
-    const base = num(reg.campFeeBase) ?? fee * heads;
+    let counts = reg.scholarshipDiscounts || {}, base = num(reg.campFeeBase) ?? (policy?.early ? 0 : fee * heads), discount = num(reg.scholarshipDiscountAmount) ?? 0;
+    let amounts = policies.basic.discounts;
+    if (policy?.early) { // 연합캠프: 미리 등록 할인 + 관리자가 준 장학금
+      amounts = { ...amounts, early_registration: policy.early.amount };
+      if (base !== fee * heads) { // 예전에 학생을 빼며 다른 캠프 금액으로 바뀐 기록은 접수 시각과 인원으로 다시 계산한다
+        base = fee * heads;
+        counts = { ...counts, early_registration: Date.parse(reg.registeredAt) <= Date.parse(policy.early.until) ? heads : 0 };
+        discount = Object.entries(counts).reduce((n, [key, count]) => n + (parseInt(count, 10) || 0) * (amounts[key] || 0), 0);
+      }
+    } else if (policy) amounts = policy.discounts;
     if (base !== fee * heads) return null;
-    const discount = Math.min(base, num(reg.scholarshipDiscountAmount) ?? 0);
-    const parts = {}, amounts = (policy || policies.basic).discounts;
+    discount = Math.min(base, discount);
+    const parts = {};
     let left = discount;
-    for (const [key, count] of Object.entries(reg.scholarshipDiscounts || {})) {
+    for (const [key, count] of Object.entries(counts)) {
       const n = parseInt(count, 10) || 0, amount = Math.min(left, n * (amounts[key] || 0));
       if (amount > 0) { parts[key] = { n, amount }; left -= amount; }
     }
@@ -104,7 +108,7 @@
       findPh: '품목, 제목, 이름, 금액으로 찾기', findHint: '캠프 경비로 골랐지만 어느 캠프인지 정하지 않은 항목입니다. 다른 경비는 위에서 찾아 주세요.', findNone: '맞는 경비가 없습니다.', findMore: n => `${n}건이 더 있습니다. 찾는 말을 더 적어 주세요.`,
       orphan: (n, m) => `어느 캠프인지 정하지 않은 캠프 경비가 ${n}건(${m}) 있습니다. 아직 어느 캠프에서도 빼지 않았습니다.`,
       own: '직접 입력', ownEmpty: '직접 입력한 내역이 없습니다.', add: '내역 추가', edit: '고치기', remove: '지우기', restore: '되살리기', trash: n => `지운 내역 ${n}건`, trashHide: '지운 내역 숨기기',
-      expense: '지출', kind: '종류', date: '날짜', what: '내용', whatPh: '예: 식재료', amount: '금액 (원)', note: '메모 (선택)', save: '저장', cancel: '취소', saved: '저장했습니다.', removed: '지웠습니다. 「지운 내역」에서 되살릴 수 있습니다.', restored: '되살렸습니다.', assigned: '이 캠프 지출에 넣었습니다.', dropped: '이 캠프에서 뺐습니다.', saveFail: '저장하지 못했습니다.', readOnly: '입력과 수정은 회계 담당자만 할 수 있습니다.',
+      expense: '지출', kind: '종류', date: '날짜', what: '내용', whatPh: '예: 식재료', amount: '금액 (원)', note: '메모 (선택)', save: '저장', cancel: '취소', saved: '저장했습니다.', removed: '지웠습니다. 「지운 내역」에서 되살릴 수 있습니다.', restored: '되살렸습니다.', assigned: '이 캠프 지출에 넣었습니다.', dropped: '이 캠프에서 뺐습니다.', leave: '쓰던 내역이 저장되지 않았습니다. 버리고 넘어갈까요?', saveFail: '저장하지 못했습니다.', readOnly: '입력과 수정은 회계 담당자만 할 수 있습니다.',
       won: n => `${n.toLocaleString('ko-KR')}원`,
     },
     en: {
@@ -125,7 +129,7 @@
       findPh: 'Search item, title, name or amount', findHint: 'These were filed as camp expenses without saying which camp. Search above for any other expense.', findNone: 'No matching expenses.', findMore: n => `${n} more. Type more to narrow it down.`,
       orphan: (n, m) => `${n} camp expense(s) (${m}) have no camp chosen and are not subtracted from any camp yet.`,
       own: 'Entered by hand', ownEmpty: 'Nothing entered yet.', add: 'Add entry', edit: 'Edit', remove: 'Delete', restore: 'Restore', trash: n => `${n} deleted`, trashHide: 'Hide deleted',
-      expense: 'Expense', kind: 'Type', date: 'Date', what: 'Description', whatPh: 'e.g. Groceries', amount: 'Amount (KRW)', note: 'Note (optional)', save: 'Save', cancel: 'Cancel', saved: 'Saved.', removed: 'Deleted. You can restore it from the deleted list.', restored: 'Restored.', assigned: 'Added to this camp.', dropped: 'Taken out of this camp.', saveFail: 'Could not save.', readOnly: 'Only accounting can add or change entries.',
+      expense: 'Expense', kind: 'Type', date: 'Date', what: 'Description', whatPh: 'e.g. Groceries', amount: 'Amount (KRW)', note: 'Note (optional)', save: 'Save', cancel: 'Cancel', saved: 'Saved.', removed: 'Deleted. You can restore it from the deleted list.', restored: 'Restored.', assigned: 'Added to this camp.', dropped: 'Taken out of this camp.', leave: 'Your entry is not saved. Discard it?', saveFail: 'Could not save.', readOnly: 'Only accounting can add or change entries.',
       won: n => `₩${n.toLocaleString('en-US')}`,
     },
   };
@@ -135,7 +139,7 @@
    */
   api.mount = function (ctx) {
     const RECENT = 'wolko-camp-finance-recent', FIND_MAX = 30;
-    const S = { data: null, failed: false, loading: false, season: null, camp: null, finding: false, query: '', form: null, trash: false, busy: false };
+    const S = { data: null, failed: false, loading: false, season: null, camp: null, finding: false, query: '', form: null, dirty: false, trash: false, busy: false };
     const t = (key, ...a) => { const v = (T[ctx.lang()] || T.ko)[key]; return typeof v === 'function' ? v(...a) : v; };
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const won = n => t('won', n);
@@ -165,10 +169,13 @@
     }
     async function load() {
       if (S.loading) return;
-      S.loading = true; S.failed = false; render();
+      S.loading = true; S.failed = false;
+      if (!S.data) render();
       try { S.data = await call({}); readRecent().forEach(apply); }
-      catch (e) { S.failed = true; }
-      S.loading = false; render();
+      catch (e) { if (S.data) ctx.toast(t('failed'), 'error'); else S.failed = true; }
+      S.loading = false;
+      // 뒤에서 새로 받는 동안 글을 쓰고 있으면 화면을 갈아엎지 않는다(다음에 그릴 때 새 값이 보인다)
+      if (!(ctx.el.contains(document.activeElement) && document.activeElement.matches('input'))) render();
     }
     async function save(payload, message) {
       if (S.busy) return false;
@@ -253,7 +260,7 @@
 
     function finder() {
       const q = flat(S.query);
-      const hits = loose().filter(x => (q ? [x.item, x.purpose, x.source, x.title, x.by, x.account, x.amount].some(v => flat(v).includes(q)) : x.campExpense)).sort(byDate);
+      const hits = loose().filter(x => (q ? [x.item, x.purpose, x.source, x.title, x.by, x.account, x.amount].some(v => flat(v).includes(q)) : x.campExpense || x.campId)).sort(byDate);
       return `${q ? '' : `<p class="fin-hint">${t('findHint')}</p>`}
         ${hits.length ? `<ul class="fin-lines">${hits.slice(0, FIND_MAX).map(x => expenseLine(x, `<div class="fin-line-act">${btn('take', t('take'), rowData(x))}</div>`)).join('')}</ul>` : `<p class="fin-empty">${t('findNone')}</p>`}
         ${hits.length > FIND_MAX ? `<p class="fin-hint">${t('findMore', hits.length - FIND_MAX)}</p>` : ''}`;
@@ -299,7 +306,7 @@
       if (S.failed || ctx.regsFailed()) return state(`<p>${t('failed')}</p>${btn('retry', t('retry'))}`);
       if (!S.data || !ctx.regsReady()) return state(`<p>${t('loading')}</p>`);
       const ids = pickCamp();
-      const lost = loose().filter(x => x.campExpense);
+      const lost = loose().filter(x => x.campExpense || x.campId);
       const seasons = ctx.seasons().filter(s => !/(^|-)other$/.test(s.id));
       ctx.el.innerHTML = `<section class="fin-card">
           <div class="fin-head"><h2>${t('title')}</h2><select class="season-select" data-fin-season aria-label="${esc(t('season'))}"><option value="all">${t('allSeasons')}</option>${seasons.map(s => `<option value="${esc(s.id)}">${esc(ctx.seasonName(s))}</option>`).join('')}</select></div>
@@ -309,7 +316,10 @@
         </section>${S.camp ? detail(numbers(S.camp)) : ''}`;
       ctx.el.querySelector('[data-fin-season]').value = S.season;
     }
+    // 쓰던 직접 입력을 버리게 될 때만 물어본다
+    const mayLeave = () => { if (S.form && S.dirty && !confirm(t('leave'))) return false; S.form = null; S.dirty = false; return true; };
     const focus = sel => ctx.el.querySelector(sel)?.focus({ preventScroll: true });
+    const seen = id => S.data.entries.find(e => e.id === id)?.updatedAt;
     const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 
     ctx.el.addEventListener('click', async e => {
@@ -317,32 +327,33 @@
       if (!b || S.busy) return;
       const { fin, id, report } = b.dataset, line = () => ({ action: 'assign', reportId: report, row: Number(b.dataset.row) });
       if (fin === 'retry') { ctx.reloadRegs(); load(); }
-      else if (fin === 'camp') { S.camp = id; S.form = null; S.trash = false; render(); focus(`[data-fin="camp"][data-id="${CSS.escape(id)}"]`); if (matchMedia('(max-width: 760px)').matches) ctx.el.querySelector('.fin-detail').scrollIntoView({ block: 'start' }); }
-      else if (fin === 'form-open') { S.form = { id: '', campId: S.camp, kind: 'expense', title: '', amount: '', date: today(), note: '' }; render(); focus('[name="title"]'); }
-      else if (fin === 'form-close') { S.form = null; render(); focus('[data-fin="form-open"]'); }
-      else if (fin === 'edit') { const x = S.data.entries.find(v => v.id === id); if (x) { S.form = { ...x }; render(); focus('[name="title"]'); ctx.el.querySelector('.fin-form').scrollIntoView({ block: 'nearest' }); } }
-      else if (fin === 'remove') { if (await save({ action: 'remove', id }, 'removed')) { if (S.form?.id === id) S.form = null; render(); focus('[data-fin="trash"]'); } }
-      else if (fin === 'restore') { if (await save({ action: 'restore', id }, 'restored')) { render(); focus('[data-fin="form-open"]'); } }
+      else if (fin === 'camp') { if (id !== S.camp) { if (!mayLeave()) return; S.camp = id; S.trash = false; } render(); focus(`[data-fin="camp"][data-id="${CSS.escape(id)}"]`); if (matchMedia('(max-width: 760px)').matches) ctx.el.querySelector('.fin-detail').scrollIntoView({ block: 'start' }); }
+      else if (fin === 'form-open') { S.dirty = false; S.form = { id: '', campId: S.camp, kind: 'expense', title: '', amount: '', date: today(), note: '' }; render(); focus('[name="title"]'); }
+      else if (fin === 'form-close') { S.form = null; S.dirty = false; render(); focus('[data-fin="form-open"]'); }
+      else if (fin === 'edit') { const x = S.data.entries.find(v => v.id === id); if (x && mayLeave()) { S.form = { ...x }; render(); focus('[name="title"]'); ctx.el.querySelector('.fin-form').scrollIntoView({ block: 'nearest' }); } }
+      else if (fin === 'remove') { if (await save({ action: 'remove', id, seen: seen(id) }, 'removed')) { if (S.form?.id === id) S.form = null; render(); focus('[data-fin="trash"]'); } }
+      else if (fin === 'restore') { if (await save({ action: 'restore', id, seen: seen(id) }, 'restored')) { render(); focus('[data-fin="form-open"]'); } }
       else if (fin === 'trash') { S.trash = !S.trash; render(); focus('[data-fin="trash"]'); }
       else if (fin === 'find') { S.finding = !S.finding; S.query = ''; render(); focus(S.finding ? '[data-fin-query]' : '[data-fin="find"]'); }
       else if (fin === 'take') { if (await save({ ...line(), campId: S.camp }, 'assigned')) { render(); focus('[data-fin-query]'); } }
       else if (fin === 'drop') { if (await save({ ...line(), campId: '' }, 'dropped')) { render(); focus('[data-fin="find"]'); } }
     });
     ctx.el.addEventListener('change', e => {
-      if (e.target.matches('[data-fin-season]')) { S.season = e.target.value; S.form = null; S.trash = false; render(); focus('[data-fin-season]'); }
+      if (e.target.matches('[data-fin-season]')) { if (!mayLeave()) { e.target.value = S.season; return; } S.season = e.target.value; S.trash = false; render(); focus('[data-fin-season]'); }
     });
     ctx.el.addEventListener('input', e => {
       if (e.target.matches('[data-fin-query]')) { S.query = e.target.value; ctx.el.querySelector('[data-fin-hits]').innerHTML = finder(); return; }
       if (!S.form || !e.target.form) return;
+      S.dirty = true;
       if (e.target.name === 'amount') { const digits = e.target.value.replace(/\D/g, '').slice(0, 11); e.target.value = digits ? Number(digits).toLocaleString('ko-KR') : ''; S.form.amount = Number(digits); }
       else S.form[e.target.name] = e.target.value;
     });
     ctx.el.addEventListener('submit', async e => {
       e.preventDefault();
       if (!S.form) return;
-      const { id, campId, kind, title, amount, date, note } = S.form;
-      if (await save({ action: id ? 'edit' : 'add', id, campId, kind, title, amount: Number(amount), date, note }, 'saved')) { S.form = null; render(); focus('[data-fin="form-open"]'); }
+      const { id, updatedAt, campId, kind, title, amount, date, note } = S.form;
+      if (await save({ action: id ? 'edit' : 'add', id, seen: updatedAt, campId, kind, title, amount: Number(amount), date, note }, 'saved')) { S.form = null; S.dirty = false; render(); focus('[data-fin="form-open"]'); }
     });
-    return { render, open() { if (!S.data) load(); else render(); } };
+    return { render, open() { render(); load(); } };
   };
 })(globalThis);

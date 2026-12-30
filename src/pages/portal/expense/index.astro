@@ -485,7 +485,7 @@ const CFG_CAMPS = (await getCollection('camp_schedules')).filter(c => !/test/.te
           source: x.source || x.account || '', account: APPROVAL_ACCOUNTS.includes(x.account) ? x.account : '', memo: x.memo || '', currency: x.currency || 'KRW', amount: String(x.amount),
           rate: asCopy || !x.rate ? '' : String(x.rate), rateNote: asCopy || !x.rate ? null : { k: 'rateSaved' },
           item: x.item || '', ministryPurpose: x.ministryPurpose, when: asCopy ? today() : (x.when || today()),
-          where: x.where || '', project: x.project || '', campId: x.campId || '',
+          where: x.where || '', project: x.project || '', campId: asCopy ? '' : (x.campId || ''), // 복사할 때는 지난 캠프가 그대로 남지 않게 다시 고른다
           recurring: asCopy ? null : (x.recurring || null),
           receipts: asCopy ? [] : (x.receipts || []).map(f => ({ ...f })),
           more: !!(x.where || x.project),

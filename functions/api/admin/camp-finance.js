@@ -2,7 +2,7 @@
  * GET  /api/admin/camp-finance — 캠프 재정: 경비 리포트 항목(승인 · 송금 완료)과 직접 입력한 내역
  * POST /api/admin/camp-finance — 회계 담당만
  *   { action: 'add', campId, kind: 'expense'|'income', date, title, amount, note }
- *   { action: 'edit', id, …같은 값 } · { action: 'remove'|'restore', id }  (지워도 기록은 남는다)
+ *   { action: 'edit', id, seen, …같은 값 } · { action: 'remove'|'restore', id, seen }  seen = 화면이 본 updatedAt  (지워도 기록은 남는다)
  *   { action: 'assign', reportId, row, campId }  경비 한 줄을 캠프에 넣기 · campId 를 비우면 빼기 (경비 리포트는 고치지 않는다)
  * 권한과 저장 방식은 functions/lib/campFinance.js
  */
@@ -59,6 +59,8 @@ export async function onRequestPost({ env, request }) {
       const id = clip(body.id, 60);
       const entry = id ? await env.CAMP_KV.get(ENTRY_PREFIX + id, 'json') : null;
       if (!entry) return fail('내역을 찾을 수 없습니다. 잠시 뒤 다시 해 주세요.', 404);
+      // 화면이 본 값과 저장된 값이 다르면(다른 사람이 방금 고쳤거나 저장소가 아직 옛 값을 주면) 덮어쓰지 않는다
+      if (entry.updatedAt !== body.seen) return fail('이 내역이 방금 다른 곳에서 바뀌었습니다. 잠시 뒤 새로고침하고 다시 해 주세요.', 409);
       const { campId, kind, date, title, amount, note } = entry;
       const log = [...(entry.log || []), { at, by: session.email, action: body.action, ...(body.action === 'edit' ? { before: { campId, kind, date, title, amount, note } } : {}) }];
       let next = { ...entry, updatedAt: at, log };
