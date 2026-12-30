@@ -60,7 +60,7 @@ export async function onRequestPost({ env, request }) {
       const entry = id ? await env.CAMP_KV.get(ENTRY_PREFIX + id, 'json') : null;
       if (!entry) return fail('내역을 찾을 수 없습니다. 잠시 뒤 다시 해 주세요.', 404);
       // 화면이 본 값과 저장된 값이 다르면(다른 사람이 방금 고쳤거나 저장소가 아직 옛 값을 주면) 덮어쓰지 않는다
-      if (entry.updatedAt !== body.seen) return fail('이 내역이 방금 다른 곳에서 바뀌었습니다. 잠시 뒤 새로고침하고 다시 해 주세요.', 409);
+      if (entry.updatedAt !== body.seen) return fail('이 내역이 방금 다른 곳에서 바뀌었습니다. 목록에서 바뀐 값을 확인하고 다시 해 주세요.', 409);
       const { campId, kind, date, title, amount, note } = entry;
       const log = [...(entry.log || []), { at, by: session.email, action: body.action, ...(body.action === 'edit' ? { before: { campId, kind, date, title, amount, note } } : {}) }];
       let next = { ...entry, updatedAt: at, log };

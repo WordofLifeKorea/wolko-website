@@ -164,7 +164,7 @@
       const res = await fetch('/api/admin/camp-finance', { ...opts, headers: ctx.headers() });
       if (res.status === 401) { ctx.onUnauthorized(); throw new Error('401'); }
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+      if (!res.ok) throw Object.assign(new Error(body.error || `HTTP ${res.status}`), { status: res.status });
       return body;
     }
     async function load() {
@@ -185,7 +185,12 @@
         const rec = out.entry ? { entry: out.entry } : { reportId: out.reportId, row: out.row, campId: out.campId };
         remember(rec); apply(rec); ctx.toast(t(message), 'success');
         return true;
-      } catch (e) { ctx.toast(e.message || t('saveFail'), 'error'); return false; }
+      } catch (e) {
+        ctx.toast(e.message || t('saveFail'), 'error');
+        // 다른 곳에서 바뀐 내역: 새 값을 받아 두고, 쓰던 글은 그대로 두어 확인한 뒤 다시 저장할 수 있게 한다
+        if (e.status === 409) load().then(() => { if (S.form?.id) S.form.updatedAt = seen(S.form.id); });
+        return false;
+      }
       finally { S.busy = false; ctx.el.removeAttribute('aria-busy'); }
     }
 
