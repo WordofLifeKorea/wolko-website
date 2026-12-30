@@ -242,7 +242,14 @@
               <div class="memo-actions"><button type="button" id="fvPropDrop" class="btn sm ghost pill">버리기</button><button type="button" id="fvPropApply" class="btn sm primary pill">이 글로 바꾸기</button></div>
             </div>
           </div>
+          <div id="fvMemoBox" class="ask-card memo-card">
+            <div class="ask-head"><h3 class="ed-ask-h">메모 남기기</h3><p class="ask-hint">글은 그대로 두고 생각만 적어 두어요. 팀 모두에게 보여요.</p></div>
+            <ol id="fvMemos" class="fv-memos"></ol>
+            <textarea id="fvMemoText" class="ask-note" rows="2" placeholder="예: 이 예화가 초등부에도 맞는지 함께 보기"></textarea>
+            <div class="memo-actions"><button type="button" id="fvMemoSave" class="btn sm pill">메모 남기기</button></div>
+          </div>
         </div>
+        <details id="fvMemoAll" class="fv-editable" hidden><summary id="fvMemoAllSum">이 책의 메모</summary><ol id="fvMemoAllList" class="fv-memos"></ol></details>
         <details id="fvEditable" class="fv-editable" hidden><summary>이 과에서 고칠 수 있는 글</summary><ul id="fvEditableItems"></ul></details>
         <details id="fvAll" hidden><summary id="fvAllSum">이 과의 칸 모두</summary><div id="fvAllForm" class="ms-form fv-form"></div></details>
       </div>

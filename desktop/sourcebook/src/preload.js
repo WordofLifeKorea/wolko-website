@@ -105,6 +105,10 @@ contextBridge.exposeInMainWorld('sourcebook', {
     undoBlock: (id, blockId, at) => ipcRenderer.invoke('chat:undoBlock', { id, blockId, at }),
   },
   booklet: { pdf: (id) => ipcRenderer.invoke('booklet:pdf', id), pdfMany: (ids) => ipcRenderer.invoke('booklet:pdfMany', ids), preview: (id) => ipcRenderer.invoke('booklet:preview', id) },
+  memos: {
+    add: (id, m) => ipcRenderer.invoke('memo:add', { id, ...m }),
+    remove: (id, memoId) => ipcRenderer.invoke('memo:remove', { id, memoId }),
+  },
   comments: {
     add: (id, blockId, note) => ipcRenderer.invoke('comment:add', { id, blockId, note }),
     revise: (id, blockId, commentId) => ipcRenderer.invoke('comment:revise', { id, blockId, commentId }),
