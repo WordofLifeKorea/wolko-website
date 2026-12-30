@@ -5,6 +5,7 @@
  */
 import { getAccount, isMasterEmail, isValidPhone, normalizeEmail, parseHubSessionToken, putAccount } from '../../lib/hubAccounts.js';
 import { ACCOUNTANT_EMAILS, pickName } from '../../lib/expenses.js';
+import { canViewCampFinance } from '../../lib/campFinance.js';
 import { workCampus } from '../../lib/campus.js';
 import { normalizePhone } from '../../lib/phone.js';
 import { allowedTools, deniedTools } from '../../lib/portalAccess.js';
@@ -36,6 +37,8 @@ const view = (email, account, session) => ({
   deniedTools: deniedTools(email),
   mustChangePassword: !!account?.mustChangePassword,
   isAccountant: ACCOUNTANT_EMAILS.includes(email),
+  // 캠프 관리자의 재정 탭(functions/api/admin/camp-finance.js)을 볼 수 있는지
+  canViewCampFinance: canViewCampFinance(email),
   // 캠프 스태프 · 크루 지원서 수락(functions/api/admin/staff-accept.js)과 같은 범위
   canAcceptStaff: session.role === 'admin' || session.role === 'master' || isCampRegistrationEditor(email),
 });

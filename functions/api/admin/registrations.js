@@ -34,10 +34,22 @@ import { activeStaffRegId, staffEmailKey } from '../../lib/staffCrew.js';
 const TRASH_TTL_SECONDS = 30 * 24 * 60 * 60;
 const trashKey = (campId, regId) => `trash:camp:${campId}:reg:${regId}`;
 
-import { GENDER_CAPACITY, WINTER_CAMP_POLICY, winterCampQuote } from '../../lib/winterCampPolicy.js';
+import { GENDER_CAPACITY, UNITY_CAMP_POLICY, WINTER_CAMP_POLICY, unityCampQuote, winterCampQuote } from '../../lib/winterCampPolicy.js';
 import { backfillFormTranslations, campBackfillItems } from '../../lib/formTranslate.js';
 
 function winterQuoteForRegistration(reg, values, spots) {
+  // 연합캠프는 1인 참가비가 달라, 신청할 때와 같은 요금(접수 시각 기준 할인)으로 다시 계산하고 관리자가 준 장학금도 그대로 뺀다
+  if (reg.scholarshipPolicyVersion === UNITY_CAMP_POLICY.version) {
+    const quote = unityCampQuote(spots, reg.registeredAt), extra = normalizeScholarshipDiscounts(values, spots);
+    const discount = Math.min(quote.campFeeBase, quote.scholarshipDiscountAmount + scholarshipDiscountAmount(extra));
+    return {
+      ...quote,
+      scholarshipDiscounts: { ...quote.scholarshipDiscounts, ...extra },
+      scholarshipDiscountAmount: discount,
+      scholarshipDiscountText: [quote.scholarshipDiscountText, scholarshipDiscountText(extra)].filter(Boolean).join(', '),
+      campFeeFinal: quote.campFeeBase - discount,
+    };
+  }
   if (reg.scholarshipPolicyVersion !== WINTER_CAMP_POLICY.version) return null;
   const quote = winterCampQuote(values, spots, reg.registeredAt);
   return {

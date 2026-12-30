@@ -1,10 +1,18 @@
 ---
-import { WINTER_CAMP_POLICY, countsOnSubmit } from '../../../functions/lib/winterCampPolicy.js';
+import { WINTER_CAMP_POLICY, UNITY_CAMP_POLICY, countsOnSubmit } from '../../../functions/lib/winterCampPolicy.js';
 import { getCollection } from 'astro:content';
 const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }) => ({
   id, title: data.title_ko, titleEn: data.title_en, dateKo: data.date_ko, dateEn: data.date_en,
   capacity: data.capacity ?? null, startDate: data.start_date, countsOnSubmit: countsOnSubmit(id),
+  // 재정 탭용: 1인 참가비는 '550,000원'처럼 금액 하나만 적힌 캠프만 읽는다(미정 · 조건이 붙은 가격은 비워 둔다)
+  fee: /^\d[\d,]*원$/.test(String(data.price_ko || '').trim()) ? Number(data.price_ko.replace(/\D/g, '')) : null,
+  deposit: data.deposit_amount ?? null,
 }));
+const financePolicies = {
+  basic: { discounts: { wolbi_syme: 50000, sibling: 50000, excellent_camper: 150000 } }, // functions/api/register.js 의 기본 장학금
+  [WINTER_CAMP_POLICY.version]: { fee: WINTER_CAMP_POLICY.fee, discounts: Object.fromEntries(Object.entries(WINTER_CAMP_POLICY.discounts).map(([key, d]) => [key, d.amount])) },
+  [UNITY_CAMP_POLICY.version]: { fee: UNITY_CAMP_POLICY.fee, early: { until: UNITY_CAMP_POLICY.earlyUntil, amount: UNITY_CAMP_POLICY.earlyDiscount } },
+};
 // Admin page — 별도 관리자 비밀번호 없이 포탈(/portal) 세션 토큰(포탈 멤버 누구나)으로 접속한다.
 // No BaseLayout; standalone page
 ---
@@ -23,6 +31,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Noto+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/wolkoadmin.css?v=104">
+  <link rel="stylesheet" href="/wolko-camp-finance.css?v=1">
   <link rel="stylesheet" href="/wolko-auth.css?v=2">
   <link rel="stylesheet" href="/wolko-rail.css?v=25">
   <link rel="stylesheet" href="/wolko-header.css?v=19">
@@ -71,7 +80,15 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
     </div>
   </header>
 
-  <div class="adm-wrap" data-wl-cards>
+  <!-- 화면 탭: 재정을 볼 수 있는 계정(경비 승인자 · 회계 담당)에게만 보인다. loadMe 가 켠다 -->
+  <div class="adm-wrap adm-views" id="admViews" hidden>
+    <div role="tablist" class="adm-views-tabs" data-t-aria="viewsLabel" aria-label="화면">
+      <button type="button" role="tab" id="viewTabRegs" aria-controls="regsView" aria-selected="true" onclick="showAdminView('regs')" data-t="viewRegs">신청 현황</button>
+      <button type="button" role="tab" id="viewTabFinance" aria-controls="financeView" aria-selected="false" tabindex="-1" onclick="showAdminView('finance')" data-t="viewFinance">재정</button>
+    </div>
+  </div>
+  <div class="adm-wrap fin" id="financeView" role="tabpanel" aria-labelledby="viewTabFinance" hidden></div>
+  <div class="adm-wrap" id="regsView" data-wl-cards>
     <!-- 캠프 현황판: 시즌 합계 + 캠프별 확정 인원 · 남은 자리. 줄을 누르면 아래 명단이 그 캠프로 바뀐다 -->
     <section class="camp-board" data-wl-card="campCards" data-wl-card-title="캠프 현황판" data-wl-card-title-en="Camp overview">
       <div class="camp-board-head">
@@ -248,7 +265,9 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
 
   <script type="application/json" id="adminWinterCampPolicy" set:html={JSON.stringify(WINTER_CAMP_POLICY).replace(/</g, '\\u003c')} />
   <script type="application/json" id="adminCampSchedules" set:html={JSON.stringify(adminSchedules).replace(/</g, '\\u003c')} />
+  <script type="application/json" id="adminFinancePolicies" set:html={JSON.stringify(financePolicies).replace(/</g, '\\u003c')} />
   <script is:inline src="/wolko-camp-catalog.js?v=1"></script>
+  <script is:inline src="/wolko-camp-finance.js?v=1"></script>
   <script is:inline src="/wolko-waitlist.js?v=1"></script>
   <script is:inline>
     const winterCampPolicy = JSON.parse(document.getElementById('adminWinterCampPolicy').textContent);
@@ -270,6 +289,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         hubLoginTitle:'포탈 로그인이 필요합니다',
         hubLoginDesc:'캠프 관리자는 WOLKO 포탈 계정으로 접속합니다. 포탈에 로그인한 뒤 캠프 관리자 카드를 눌러 다시 접속해 주세요.',
         goToHubBtn:'포탈로 이동',
+        viewRegs:'신청 현황', viewFinance:'재정', viewsLabel:'화면',
         boardTitle:'캠프 현황판', boardFold:'접기', boardOpen:'펼치기', boardLegend:'찬 자리 / 정원', boardStaff:'스태프', boardAll:'전체 캠프 명단 보기', boardCapUnset:'미정', boardApplied:'신청', boardFillFn: (n, cap)=>`정원 ${cap}명 가운데 ${n}명 참`, campSearchPh:'이름, 교회, 연락처로 찾기', listTools:'관리', campTabsLabel:'신청 상태',
         tabConfirmed:'확정', tabDeposit:'예약금', tabPending:'대기', tabWaitlist:'예비', thAction:'처리', listGrade:'학년', listGender:'성별', listDate:'신청일',
         depositPaid:'예약금 확인', depositUnpaid:'예약금 전', capacityUnset:'정원 미정', tabEmpty:'이 상태의 신청이 없습니다.', campEmpty:'아직 신청이 없습니다.', campLoading:'불러오는 중…', searchAllCamps:'전체 캠프에서 찾기',
@@ -382,6 +402,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         hubLoginTitle:'Portal login required',
         hubLoginDesc:'Camp Manager now signs in with your WOLKO Portal account. Log in at the Portal, then open the Camp Manager card again.',
         goToHubBtn:'Go to Portal',
+        viewRegs:'Registrations', viewFinance:'Finances', viewsLabel:'Views',
         boardTitle:'Camps', boardFold:'Fold', boardOpen:'Unfold', boardLegend:'Filled / capacity', boardStaff:'Staff', boardAll:'View all camps together', boardCapUnset:'TBD', boardApplied:'Applied', boardFillFn: (n, cap)=>`${n} of ${cap} seats filled`, campSearchPh:'Search name, church or phone', listTools:'Tools', campTabsLabel:'Registration status',
         tabConfirmed:'Confirmed', tabDeposit:'Deposit', tabPending:'Pending', tabWaitlist:'Waitlist', thAction:'Action', listGrade:'Grade', listGender:'Sex', listDate:'Applied',
         depositPaid:'Deposit paid', depositUnpaid:'No deposit yet', capacityUnset:'Capacity unset', tabEmpty:'No registrations in this status.', campEmpty:'No registrations yet.', campLoading:'Loading…', searchAllCamps:'Search all camps',
@@ -535,7 +556,9 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       updateCardStats();
       renderTable();
       renderDash();
+      finance?.render();
     }
+    let finance = null; // 재정 탭(public/wolko-camp-finance.js). 볼 수 있는 계정이면 loadMe 가 만든다
     applyLangToDOM();
 
     // 공개 모집 상태와 무관하게 일정 및 실제 신청 캠프를 모두 관리한다.
@@ -723,6 +746,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
     }
 
     let allRegs = [];
+    let regsLoaded = false;
     let activeCamp = 'all';
     let activeSeason = '2027-winter';
     let sortState = { key: 'registeredAt', direction: 'desc' }; // 상태별 그룹은 3개 카드로 물리적 분리되어 있음
@@ -1360,8 +1384,10 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         allRegs = data.registrations || [];
+        regsLoaded = true; campLoadFailed = false;
         refreshCampCatalog(allRegs);
         initCampChoice();
+        finance?.render();
         buildCampCards();
         await loadTeamOverviewConfig(activeCamp);
         updateCardStats();
@@ -1372,6 +1398,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         const errHtml = `<div class="state-box"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#c42a36" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg><p>${t('dataLoadRetry')}</p></div>`;
         document.getElementById('campRegBody').innerHTML = `<tr><td>${errHtml}<div class="camp-retry"><button type="button" class="btn-print" onclick="retryLoad(this)">${t('reload')}</button></div></td></tr>`;
         campLoadFailed = true;
+        finance?.render();
         renderDash();
         document.getElementById('staffRegBody').innerHTML = `<tr><td colspan="5">${errHtml}</td></tr>`;
       }
@@ -3318,12 +3345,45 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       const gl = document.getElementById('guardianConsentsLink'); if (!gl) return;
       try { const res = await fetch('/api/portal/guardian-consents?access=1', { headers: authHeaders() }); gl.style.display = res.ok ? 'inline-flex' : 'none'; } catch (e) { gl.style.display = 'none'; }
     }
+    // ── 화면 탭: 신청 현황 | 재정 ── 주소 끝의 #finance 로 재정 탭을 바로 열 수 있다
+    function setupFinance() {
+      if (finance) return;
+      finance = WolkoCampFinance.mount({
+        el: document.getElementById('financeView'),
+        policies: JSON.parse(document.getElementById('adminFinancePolicies').textContent),
+        money: Object.fromEntries(scheduledCamps.map(c => [c.id, { fee: c.fee, deposit: c.deposit }])),
+        lang: () => adminLang, regs: () => allRegs, regsReady: () => regsLoaded, regsFailed: () => campLoadFailed && !regsLoaded, reloadRegs: () => { if (!regsLoaded) { campLoadFailed = false; loadRegs(); } },
+        seasons: () => SEASONS, seasonName: seasonDisplayName, campName: campDisplayName, campDate: campDateLabel,
+        startSeason: () => activeSeason, startCamp: () => activeCamp,
+        headers: authHeaders, toast: showToast, onUnauthorized: goToHub,
+      });
+      const tabs = document.getElementById('admViews');
+      tabs.hidden = false;
+      tabs.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        const other = tabs.querySelector('[aria-selected="false"]');
+        other.click(); other.focus();
+      });
+      if (location.hash === '#finance') showAdminView('finance');
+    }
+    function showAdminView(view) {
+      const isFinance = view === 'finance';
+      for (const [tab, panel, on] of [['viewTabFinance', 'financeView', isFinance], ['viewTabRegs', 'regsView', !isFinance]]) {
+        const button = document.getElementById(tab);
+        button.setAttribute('aria-selected', String(on));
+        button.tabIndex = on ? 0 : -1;
+        document.getElementById(panel).hidden = !on;
+      }
+      history.replaceState(history.state, '', isFinance ? '#finance' : location.pathname + location.search);
+      if (isFinance) finance.open();
+    }
     async function loadMe() {
       try {
         const res = await fetch('/api/hub/me', { headers: authHeaders() });
         if (!res.ok) return;
         const me = await res.json();
         setCanProcess(!!me.isAccountant);
+        if (me.canViewCampFinance) setupFinance();
         showAgreementsLink();
         if (canAcceptStaff !== !!me.canAcceptStaff) { canAcceptStaff = !!me.canAcceptStaff; try { renderStaffTable(); } catch (e) {} }
         if (canAcceptStaff) {

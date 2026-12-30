@@ -13,7 +13,7 @@
  * 인증: Authorization: Bearer <포탈 세션 토큰>  (권한 규칙은 lib/expenses.js 참고)
  */
 import { sendEmail, listAccounts } from '../../lib/hubAccounts.js';
-import { ACCOUNTS, CAMPUSES, DEFAULT_CAMPUS, CAMPUS_OVERRIDES, FOREIGN_CURRENCIES, WITHDRAW_NOTE_REQUIRED, canonAccount } from '../../../src/lib/expense-config.js';
+import { ACCOUNTS, CAMP_ACCOUNTS, CAMPUSES, DEFAULT_CAMPUS, CAMPUS_OVERRIDES, FOREIGN_CURRENCIES, WITHDRAW_NOTE_REQUIRED, canonAccount } from '../../../src/lib/expense-config.js';
 import { DEFAULT_CODE_FOR, isWithdrawId, withAccountNumbers } from '../../lib/expenseAccounts.js';
 import {
   CORS, REPORT_PREFIX, RECEIPT_PREFIX, MAX_ROWS, MAX_RECEIPTS_PER_ROW,
@@ -67,6 +67,7 @@ function cleanRows(rawRows) {
       when: clip(r?.when, 20),
       where: clip(r?.where, 160),
       receipts,
+      ...(CAMP_ACCOUNTS.includes(account) && /^[A-Za-z0-9_-]{1,80}$/.test(String(r?.campId || '')) ? { campId: String(r.campId) } : {}), // 어느 캠프의 경비인지 — 캠프 관리자 재정 탭이 읽는다
       ...(recurring ? { recurring } : {}),
     });
   }
