@@ -168,16 +168,16 @@ body > header .wl-lang-btn, body > header .adm-lang-option, body > header .adm-l
   :root:root:root body > header .adm-header-badge { width: var(--wl-head-ctl); padding: 0 !important; }
   :root:root:root body > header .adm-account-button { display: none !important; }
 }
-/* 아주 좁은 화면(폰): 로고 옆 페이지 이름은 남기고(길면 …), 자리를 내주려고 로그아웃은 글자 대신 문 아이콘 단추로 */
+/* 아주 좁은 화면(폰): 로고 옆 페이지 이름은 남기고(길면 …), 자리를 내주려고 로그아웃은 글자 대신 전원 기호(끄기) 단추로 — 문 그림은 로그아웃으로 읽히지 않았고, 화살표는 쓰지 않는다(AGENTS.md) */
 @media (max-width: 480px) {
   :root:root:root body > header > :first-child { flex: 1 1 auto !important; gap: 8px !important; }
   :root:root:root body > header :is(.btn-logout, .logout-btn, #logoutBtn) {
-    display: inline-flex !important; align-items: center; justify-content: center; width: var(--wl-head-ctl) !important; padding: 0 !important; font-size: 0 !important;   /* grid 면 숨긴 글자가 둘째 줄이 되어 아이콘이 위로 밀린다 */
+    display: inline-flex !important; align-items: center; justify-content: center; gap: 0; width: var(--wl-head-ctl) !important; padding: 0 !important; font-size: 0 !important;   /* gap 이 남으면 숨긴 글자 몫만큼 아이콘이 왼쪽으로 밀린다. grid 면 숨긴 글자가 둘째 줄이 되어 아이콘이 위로 밀린다 */
   }
   :root:root:root body > header :is(.btn-logout, .logout-btn, #logoutBtn)::before {
     content: ''; width: 18px; height: 18px; background: currentColor;
-    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 12v.01'/%3E%3Cpath d='M3 21h18'/%3E%3Cpath d='M6 21v-16a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v16'/%3E%3C/svg%3E") center / contain no-repeat;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 12v.01'/%3E%3Cpath d='M3 21h18'/%3E%3Cpath d='M6 21v-16a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v16'/%3E%3C/svg%3E") center / contain no-repeat;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 6a7.75 7.75 0 1 0 10 0'/%3E%3Cpath d='M12 4v8'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 6a7.75 7.75 0 1 0 10 0'/%3E%3Cpath d='M12 4v8'/%3E%3C/svg%3E") center / contain no-repeat;
   }
 }
 @media (max-width: 360px) {
