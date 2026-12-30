@@ -48,3 +48,37 @@ test('화면 글에 같은 이름이 두 번 없다 (뒤엣것이 앞엣것을 �
     for (const key of ['campEmpty', 'campLoading', 'tabEmpty', 'listTools']) assert.equal(text.match(new RegExp(`\\b${key}:`, 'g')).length, 1, key);
   }
 });
+
+test('교회 이름은 「교회」 앞에서만 줄이 바뀌게 하고, 번역 안내(title)는 건드리지 않는다', () => {
+  const churchHtml = html => new Function('trHtml', `${fn('churchHtml')}; return churchHtml({});`)(() => html);
+  assert.equal(churchHtml('가상중앙성결교회'), '가상중앙성결<wbr>교회');
+  assert.equal(churchHtml('—'), '—');
+  assert.equal(churchHtml('<span title="원문: 가상교회">Example Church</span>'), '<span title="원문: 가상교회">Example Church</span>');
+  assert.equal(churchHtml('<span title="자동 번역: Example &amp; Church">가상교회</span>'), '<span title="자동 번역: Example &amp; Church">가상<wbr>교회</span>');
+});
+
+test('수정 모드가 켜지면 단추가 채워지고, 휴대폰에서 도구를 접어도 「수정 중」이 보인다', () => {
+  const make = () => { const on = new Set(), attrs = {}, label = { dataset: {} }; return { on, attrs, label, classList: { toggle: (c, v) => (v ? on.add(c) : on.delete(c)) }, setAttribute: (k, v) => { attrs[k] = v; }, querySelector: () => label }; };
+  const els = { btnCamperEditMode: make(), campToolsToggle: make() };
+  const toggle = new Function('document', 'applyLangToDOM', 'renderCampTable', `let camperEditMode = false; ${fn('toggleCamperEditMode')}; return toggleCamperEditMode;`)({ getElementById: id => els[id] }, () => {}, () => {});
+  toggle();
+  for (const el of Object.values(els)) { assert.ok(el.on.has('active')); assert.equal(el.label.dataset.t, 'editing'); }
+  assert.equal(els.btnCamperEditMode.attrs['aria-pressed'], 'true');
+  toggle();
+  for (const el of Object.values(els)) assert.ok(!el.on.has('active'));
+  assert.equal(els.campToolsToggle.label.dataset.t, 'listTools');
+  assert.match(css, /:root:root:root:root :is\(\.btn-edit-mode, \.camp-tools-toggle\)\.active \{[^}]*background: var\(--ws-deep, #004f68\) !important/);
+});
+
+test('상담 칸: 기록이 없으면 「미배정」만, 있으면 있는 것만 둘째 줄에', () => {
+  const code = page.match(/        const counselingNotes = isGroup[\s\S]*?const counselingSummary = [^\n]*\n/)[0];
+  const cell = (r, staff = []) => new Function('r', 'isGroup', 'counselorStaff', 'counselorName', 't', 'savedTimingLabel', `${code}; return counselingSummary;`)(r, r.registrationType === 'group', staff, staff[0]?.name || '미배정', k => k, x => (x.saved ? '구원' : ''));
+  assert.equal(cell({}), '<div class="summary-stack"><em>미배정</em></div>');
+  assert.match(cell({ saved: true, counselorMemo: '메모' }), /<em>미배정<\/em><span><i>구원 ·<\/i> <i>summaryMemoExists<\/i><\/span>/);
+  assert.match(cell({ counselorRegId: 's1' }, [{ regId: 's1', name: '박상담' }]), /<strong>박상담<\/strong><\/div>/);
+  assert.match(cell({ registrationType: 'group' }), /<strong>.*<i>summaryGroupManaged<\/i>/);
+});
+
+test('불러오기 실패 안내에는 다시 불러오는 단추가 있다', () => {
+  assert.match(page, /class="camp-retry"><button type="button" class="btn-print" onclick="retryLoad\(this\)">/);
+});
