@@ -77,7 +77,7 @@ function setup() {
     const res = await fn({ env, waitUntil: p => p, request: new Request(url, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }) });
     return { status: res.status, ...(await res.json()) };
   };
-  const report = (id, status, rows) => store.set(`expense:report:${id}`, { value: JSON.stringify({ id, status, submitterName: '예시', submitterEmail: 'a@wol.org', submittedAt: '2026-12-01T00:00:00Z', rows }) });
+  const report = (id, status, rows, submittedAt = '2026-12-31T00:00:00.000Z') => store.set(`expense:report:${id}`, { value: JSON.stringify({ id, status, submitterName: '예시', submitterEmail: 'a@wol.org', submittedAt, rows }) });
   return { store, env, call, report };
 }
 const camp = 'Junior Camp (8040)';
@@ -114,6 +114,29 @@ test('경비를 캠프에 넣고 빼도 경비 리포트와 영수증은 그대�
   assert.equal(store.get('expense:report:r1').value, before, '경비 리포트는 한 글자도 바뀌지 않는다');
   assert.equal((await call(Fin.onRequestPost, accountant, { action: 'assign', reportId: 'r3', row: 0, campId: 'camp-b' })).status, 404);
   assert.equal((await call(Fin.onRequestPost, accountant, { action: 'assign', reportId: 'r1', row: 9, campId: 'camp-b' })).status, 404);
+});
+
+test('캠프 칸이 생기기 전에 낸 캠프 경비는 월코 영어 캠프로 세고, 직접 고른 캠프와 빼기 · 넣기가 먼저다', async () => {
+  const { store, call, report } = setup(), before = '2026-12-20T00:00:00.000Z';
+  report('old', 'processed', [{ account: camp, item: '간식', amountKrw: 1 }, { account: 'Meals', item: '저녁', amountKrw: 2 }, { account: 'Meals', item: '물', amountKrw: 3, withdrawAccount: 'junior-camp' }, { account: camp, item: '버스', amountKrw: 4, campId: 'camp-a' }, { account: camp, item: '공통', amountKrw: 5, campId: 'undecided' }], before);
+  report('wait', 'submitted', [{ account: camp, item: '대기', amountKrw: 6 }], before);
+  report('new', 'approved', [{ account: camp, item: '나중', amountKrw: 7 }]);
+  const kept = store.get('expense:report:old').value;
+  const rows = async () => Object.fromEntries((await call(Fin.onRequestGet, accountant)).expenses.map(x => [`${x.reportId}:${x.row}`, x.campId]));
+  assert.deepEqual(await rows(), { 'old:0': '2027-wolko-winter', 'old:1': '', 'old:2': '2027-wolko-winter', 'old:3': 'camp-a', 'old:4': 'undecided', 'new:0': '' });
+  await call(Fin.onRequestPost, accountant, { action: 'assign', reportId: 'old', row: 0, campId: '' });
+  await call(Fin.onRequestPost, accountant, { action: 'assign', reportId: 'old', row: 2, campId: 'camp-b' });
+  const got = await rows();
+  assert.deepEqual([got['old:0'], got['old:2']], ['', 'camp-b']);
+  assert.equal(store.get('expense:report:old').value, kept);
+  report('wait', 'approved', [{ account: camp, item: '대기', amountKrw: 6 }], before); bustReportCache();   // 기다리던 리포트가 나중에 승인돼도 같다
+  assert.equal((await rows())['wait:0'], '2027-wolko-winter');
+});
+
+test('경비 리포트: 캠프 고르는 칸은 카테고리 바로 다음이고, 고르지 않으면 낼 수 없다', () => {
+  const page = readFileSync(new URL('../src/pages/portal/expense/index.astro', import.meta.url), 'utf8');
+  assert.match(page, /data-f="account"[\s\S]{0,500}data-campline[\s\S]{0,900}ex-fld-item/);
+  assert.match(page, /isCampRow\(r\) && !r\.campId\)[\s\S]{0,120}\n\s*if \(noCamp >= 0\) \{ toast/);
 });
 
 test('직접 입력: 더하기 · 고치기 · 지우기 · 되살리기, 지워도 기록과 고친 이력이 남는다', async () => {
