@@ -3163,46 +3163,66 @@ tbody tr.camp-tint.is-dedicated:hover td {
   :root:root:root:root body > header.adm-header .adm-lang-switch { height: 33px !important; min-height: 33px !important; width: 66px !important; min-width: 0; padding: 2px !important; }
 }
 
-/* ══ 캠프 신청: 명단 먼저 ══
-   맨 위에 지금 보는 캠프, 그 아래 찾기 칸 · 상태별 탭 · 표. 왼쪽 기준선은 PC 24px, 휴대폰 16px. */
-.camp-pick { margin-bottom: 20px; font-family: var(--f-sans); }
-.camp-pick-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.camp-pick-text { min-width: 0; }
-.camp-pick-text p { margin: 0; font-size: 14px; line-height: 1.5; color: #4a5f69; }
-:root:root .camp-pick-name { margin: 2px 0 3px; font-family: var(--f-sans); font-size: 28px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em; color: var(--ws-navy, #0b2430); word-break: keep-all; overflow-wrap: anywhere; }
-:root:root:root:root .camp-pick-btn { flex: none; min-height: 40px !important; padding-inline: 16px !important; font-size: 14px !important; }
+/* ══ 캠프 신청 ══
+   맨 위에 캠프 현황판, 그 아래 고른 캠프의 명단(찾기 칸 · 상태별 탭 · 표). 왼쪽 기준선은 PC 24px, 휴대폰 16px. */
+.camp-board { margin-bottom: 20px; padding: 18px 24px 12px; border: 1px solid var(--ws-line, #d6dee2); border-radius: var(--ws-radius-sm, 8px); background: #fff; font-family: var(--f-sans); }
+.camp-board-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+:root:root :is(.camp-board-title, .camp-roster-name) { margin: 0; font-family: var(--f-sans); font-size: 21px; font-weight: 800; line-height: 1.3; letter-spacing: -0.02em; color: var(--ws-navy, #0b2430); word-break: keep-all; overflow-wrap: anywhere; }
+.camp-board-title { flex: 1 1 auto; min-width: 0; }
+:root:root:root:root .camp-board-head .camp-board-fold { flex: none; min-height: var(--wb-in-h, 36px) !important; }
+.camp-board .season-select { flex: 0 1 180px; min-width: 0; padding: 0 12px; border: 1px solid var(--ws-field, #cdd7dc); background: #fff; color: var(--text); font: 600 14px/1.4 var(--f-sans); cursor: pointer; }
+.camp-totals { display: grid; grid-template-columns: repeat(4, 1fr); margin: 16px 0 4px; }
+.camp-totals > div { padding-left: 16px; border-left: 1px solid var(--ws-line, #d6dee2); }
+.camp-totals > div:first-child { padding-left: 0; border-left: 0; }
+.camp-totals dd { margin: 0; color: var(--ws-navy, #0b2430); font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.camp-totals dt { color: #4a5f69; font-size: 13px; font-weight: 500; line-height: 1.4; }
 
-/* 캠프 고르기 목록 (캠프는 꾹 눌러 끌어 순서를 바꿀 수 있다) */
-.camp-cards { margin-top: 16px; padding: 16px; border: 1px solid var(--ws-line, #d6dee2); border-radius: var(--ws-radius-sm, 8px); background: #fff; }
+/* 캠프 줄 (꾹 눌러 끌면 묶음 안에서 순서를 바꿀 수 있다) */
+.camp-cards { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 0 32px; margin: 12px -12px 0; }
 .camp-cards[hidden] { display: none; }
-.camp-season-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
-.season-select { flex: 0 1 220px; min-width: 0; padding: 0 12px; border: 1px solid var(--ws-field, #cdd7dc); background: #fff; color: var(--text); font: 600 14px/1.4 var(--f-sans); cursor: pointer; }
+.camp-cards > :is(.camp-season-card, .campus-empty, .camp-group:last-child:nth-child(2)) { grid-column: 1 / -1; }
+.camp-group:last-child:nth-child(2) { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+.camp-group:last-child:nth-child(2) .campus-card-head { grid-column: 1 / -1; }
 .campus-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .campus-tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--ws-field, #cdd7dc); background: #fff; color: #4a5f69; font-family: var(--f-sans); font-weight: 600; white-space: nowrap; cursor: pointer; }
 .campus-tab.active { border-color: var(--ws-deep, #004f68); background: var(--ws-deep, #004f68); color: #fff; }
 .campus-tab-count { font-weight: 500; opacity: .85; font-variant-numeric: tabular-nums; }
 .campus-tab-short { display: none; }
-.camp-card { display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; padding: 11px 12px; border-top: 1px solid var(--ws-line, #d6dee2); color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.campus-card-head + .camp-card { border-top: 0; }
+.camp-card { padding: 9px 12px 10px; border-bottom: 1px solid #e3e9ec; color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.camp-group .camp-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; }
+.camp-group .camp-card:last-child { border-bottom-color: transparent; }
 .camp-card:hover { background: var(--ws-fill, #f3f7f9); }
 .camp-card.active { background: #e6f0f3; }
 .camp-card:focus-visible { outline: 2px solid var(--ws-deep, #004f68); outline-offset: -2px; }
 .camp-card:not(.camp-season-card) { touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .camp-card.is-dragging { position: relative; z-index: 40; background: #fff; box-shadow: 0 16px 38px rgba(0,79,104,0.22); cursor: grabbing; pointer-events: none; }
 .camp-cards.is-reordering { cursor: grabbing; }
-.camp-card-text { min-width: 0; }
-.camp-card-title { font-size: 15px; font-weight: 700; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
-.camp-card-date { font-size: 13px; line-height: 1.45; color: #4a5f69; }
-.camp-card-nums { display: flex; flex: none; justify-content: flex-end; gap: 0 14px; font-size: 13px; color: #4a5f69; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.camp-card-nums strong { color: var(--text); font-weight: 700; }
-.camp-card-nums .is-waiting { order: -1; color: #92500b; font-weight: 700; }
-.campus-card-head { display: flex; align-items: baseline; gap: 8px; margin-top: 14px; padding: 0 12px 7px; border-bottom: 1px solid var(--ws-line, #d6dee2); font-size: 13px; color: #4a5f69; }
+.camp-card-title { min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+.camp-card-title > span:first-child { margin-right: 6px; }
+.camp-card-title .camp-card-date { display: none; white-space: nowrap; color: #4a5f69; font-size: 13px; font-weight: 500; }
+/* 날짜는 넓은 화면에서만. 좁으면 고른 캠프의 명단 위에서 본다 */
+@media (min-width: 1240px) { .camp-card-title .camp-card-date { display: inline-block; } }
+.camp-card-nums { display: contents; color: #4a5f69; font-size: 13px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.camp-card-nums:empty::after { content: ""; grid-column: 1 / -1; height: 30px; } /* 숫자가 들어올 자리 */
+.camp-card-count { grid-area: 1 / 2; font-size: 14px; text-align: right; white-space: nowrap; }
+.camp-card-count strong { color: var(--ws-navy, #0b2430); font-size: 17px; font-weight: 800; line-height: 1.2; }
+.camp-card-applied { grid-area: 2 / 1; }
+.camp-card-applied b { margin-left: 8px; color: #92500b; font-weight: 700; }
+.camp-card-left { grid-area: 2 / 2; text-align: right; white-space: nowrap; }
+.camp-card-bar { grid-area: 3 / 1 / 4 / 3; height: 5px; margin-top: 4px; overflow: hidden; border-radius: 3px; background: #dfe6e9; }
+.camp-card-bar i { display: block; height: 100%; background: #0077a3; }
+.campus-card-head { display: flex; align-items: baseline; gap: 8px; margin-top: 12px; padding: 0 12px 6px; border-bottom: 1px solid var(--ws-line, #d6dee2); font-size: 13px; color: #4a5f69; }
+.camp-group-legend { margin-left: auto; font-size: 12px; font-weight: 500; }
+.campus-card-head .campus-head-count { display: none; }
 .campus-card-head .campus-chip { display: none; }
 .campus-empty { padding: 18px 12px; color: #4a5f69; font-size: 14px; }
 
 /* 찾기 · 명단 도구 */
 .camp-roster { overflow: clip; font-family: var(--f-sans); }
-.camp-roster-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px 10px; }
+.camp-roster { scroll-margin-top: 76px; }
+.camp-roster-head { padding: 18px 24px 0; }
+.camp-roster-head p { margin: 2px 0 0; font-size: 14px; line-height: 1.5; color: #4a5f69; }
+.camp-roster-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 24px 10px; }
 :root:root .camp-search { box-sizing: border-box; flex: 1 1 auto; min-width: 0; max-width: 420px; padding: 0 14px; border: 1px solid var(--ws-field, #cdd7dc); background: var(--ws-fill, #f3f7f9); color: var(--text); font: 500 16px/1.4 var(--f-sans); }
 .camp-search::placeholder { color: #5c707a; opacity: 1; }
 .camp-tools { display: flex; flex: none; gap: 6px; }
@@ -3272,22 +3292,24 @@ tbody tr.camp-tint.is-dedicated:hover td {
 
 @media (max-width: 760px) {
   /* 휴대폰: 상자 없이 화면 끝까지 흰 바탕 하나로 이어진다 */
-  .camp-pick { margin: calc(var(--wl-page-top) * -1) calc(var(--wl-page-x) * -1) 0; padding: 18px 16px 14px; background: #fff; }
-  :root:root .camp-pick-name { font-size: 23px; }
-  .camp-pick-head { gap: 12px; }
-  :root:root:root:root .camp-pick-btn { padding-inline: 13px !important; }
-  .camp-cards { padding: 12px 0 0; border: 0; border-top: 1px solid var(--ws-line, #d6dee2); border-radius: 0; }
-  .camp-season-bar { gap: 8px; }
-  .season-select { flex: 1 1 100%; font-size: 16px; }
+  .camp-board { margin: calc(var(--wl-page-top) * -1) calc(var(--wl-page-x) * -1) 10px; padding: 14px 16px 4px; border: 0; border-bottom: 1px solid var(--ws-line, #d6dee2); border-radius: 0; }
+  .camp-board .season-select { flex: none; padding: 0 10px; font-size: 16px; }
+  :root:root .camp-board-title { font-size: 19px; }
+  .camp-totals { margin: 14px 0 2px; }
+  .camp-totals > div { padding-left: 12px; }
+  .camp-totals dd { font-size: 23px; }
+  .camp-cards, .camp-group:last-child:nth-child(2) { display: block; }
+  .camp-cards { margin: 8px -16px 0; }
+  .camp-cards[hidden] { display: none; }
   .campus-tabs { flex: 1 1 100%; flex-wrap: nowrap; }
   :root:root:root:root .campus-tab { flex: 1 1 auto; min-width: 0; padding-inline: 6px !important; }
   .campus-tab-long { display: none; }
   .campus-tab-short { display: inline; }
-  .camp-card { margin-inline: -16px; padding-inline: 16px; }
-  .campus-card-head { padding-inline: 0; }
-  .camp-card-nums { flex-direction: column; align-items: flex-end; line-height: 1.45; }
+  .camp-card, .campus-card-head { padding-inline: 16px; }
   html body :is(.camp-roster, .staff-section).table-section { width: auto; margin-inline: calc(var(--wl-page-x) * -1); border: 0 !important; border-bottom: 1px solid var(--ws-line, #d6dee2) !important; border-radius: 0 !important; }
-  .camp-roster-top { flex-wrap: wrap; gap: 0 8px; padding: 0 16px 4px; }
+  .camp-roster { border-top: 1px solid var(--ws-line, #d6dee2) !important; }
+  .camp-roster-head { padding: 16px 16px 0; }
+  .camp-roster-top { flex-wrap: wrap; gap: 0 8px; padding: 10px 16px 4px; }
   :root:root .camp-search { flex: 1 1 0; max-width: none; }
   :root:root:root:root .camp-tools-toggle { display: inline-flex; flex: none; align-items: center; padding-inline: 14px !important; }
   .camp-tools { display: none; }
