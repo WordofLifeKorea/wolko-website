@@ -604,7 +604,7 @@ function restoreFvDrafts() {
       if (unitDraft) {
         fv.lesson = draft.lesson;
         fv.sel = draft.selection;
-        if (fv.ms.editions.includes(draft.ed)) fv.ed = draft.ed;
+        if (fv.ms.editions.includes(draft.ed)) { fv.ed = draft.ed; edLessons(true); }
         fv.known.set(k.slice(2), draft.seen);
       } else {
         fv.lesson = index;
@@ -701,10 +701,11 @@ async function openFinished(id) {
     if (seq !== fv.seq) return;
     if (m.ok) {
       fv.ms = m.kind === 'text'
-        ? { kind: 'text', html: !!m.html, sourceVersion: m.sourceVersion, bookCover: !!m.bookCover, reviews: m.reviews || null, reviewNote: m.reviewNote || '', lessons: m.lessons || [], editions: m.editions.map(e => e.ed), names: Object.fromEntries(m.editions.map(e => [e.ed, e.label])), folder: m.folder, edited: m.edited, stale: m.stale, missed: m.missed || 0 }
+        ? { kind: 'text', html: !!m.html, lessonsBy: m.lessonsBy || null, sourceVersion: m.sourceVersion, bookCover: !!m.bookCover, reviews: m.reviews || null, reviewNote: m.reviewNote || '', lessons: m.lessons || [], editions: m.editions.map(e => e.ed), names: Object.fromEntries(m.editions.map(e => [e.ed, e.label])), folder: m.folder, edited: m.edited, stale: m.stale, missed: m.missed || 0 }
         : { kind: 'lessons', lessons: m.lessons, sourceVersion: m.sourceVersion, editions: ED_ORDER.filter(e => (m.editions || []).includes(e)), folder: m.folder, edited: m.edited, stale: m.stale };
       if (m.project) fv.project = m.project;
       fv.ed = fv.ms.editions[0] || null;
+      edLessons();
       restoreFvDrafts(); renderFvSaveState();
       $('#fvFilesBox').open = false; // 원고로 짠 책이 가운데에 — 처음 PDF 들은 접어 둔다
       renderFvLessons(); renderFvEds(); renderFvFiles(); renderFvSide(); renderFvHistory();
@@ -851,6 +852,7 @@ $('#fvEds').addEventListener('click', async (e) => {
   if (!b.dataset.ed || (fv.ed === b.dataset.ed && !$('#fvPreview').hidden)) return;
   if (!(await fvReady())) return;
   fv.ed = b.dataset.ed; fv.pdfPath = null; fv.scrollY = 0;
+  if (edLessons()) { fv.lesson = 0; fv.sel = null; fv.proposal = null; renderFvLessons(); renderFvSide(); }
   renderFvEditable();
   renderFvEds(); renderFvFiles();
   await refreshFvPreview();
@@ -889,6 +891,15 @@ function goFvReview(i) {
 }
 $('#fvReviews').addEventListener('click', (e) => { const li = e.target.closest('li[data-r]'); if (li) goFvReview(Number(li.dataset.r)); });
 $('#fvReviews').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const li = e.target.closest('li[data-r]'); if (li) goFvReview(Number(li.dataset.r)); } });
+/** HTML 책: 고른 판의 과 목록으로 바꾼다 (12과 판 → 12개, 4과 판 → 4개). 바뀌었으면 true */
+function edLessons(keep = false) {
+  const by = fv.ms && fv.ms.lessonsBy;
+  const ls = by && fv.ed && by[fv.ed];
+  if (!ls || ls === fv.ms.lessons) return false;
+  fv.ms.lessons = ls;
+  if (!keep || fv.lesson >= ls.length) fv.lesson = 0;
+  return true;
+}
 function renderFvLessons() {
   const ls = fv.ms ? fv.ms.lessons : [];
   $('#fvLessonsBox').hidden = !ls.length;
@@ -926,7 +937,7 @@ function renderFvUnit() {
   $('#fvHint').hidden = !!u;
   $('#fvAll').hidden = true;
   $('#fvHint').textContent = '가운데 책에서 고칠 글을 누르면 여기에 열려요.';
-  if (!u) return; // 고를 수 없는 곳을 눌렀을 뿐이면 고르던 충돌은 그대로 둔다 (다른 글을 고르거나 책을 닫을 때 정리)
+  if (!u) { renderFvMemos(); return; } // 고를 수 없는 곳을 눌렀을 뿐이면 고르던 충돌은 그대로 둔다 (다른 글을 고르거나 책을 닫을 때 정리)
   // 사람에게 뜻 없는 글 번호(data-id)·원고 파일 이름은 보이지 않게 (마우스를 올리면 보인다)
   $('#fvAt').textContent = l ? `${l.no}과 「${l.title}」` : '고른 글';
   $('#fvAt').title = u.f === 'html' ? `글 번호 ${u.line}` : `원고 ${u.f} ${u.line}째 줄`;
@@ -953,6 +964,7 @@ function renderFvUnit() {
   setTimeout(() => target.focus({ preventScroll: false }), 0);
   $('#fvAskBox').hidden = false;
   renderFvAsk();
+  renderFvMemos();
 }
 /** 오른쪽 칸: 고른 칸(위) + 그 과의 다른 칸 모두(접어 둠) */
 function renderFvSide() {
@@ -991,6 +1003,58 @@ function renderFvSide() {
     if (!f) $('#fvAll').open = true;
   }
   if (fv.viewText) markFvVisible(fv.viewText, false);
+  renderFvMemos();
+}
+// ── 팀 메모: 글은 그대로 두고 생각만 남긴다 (책에 저장돼 팀 모두가 본다. Claude 에게 가지 않는다) ──
+/** 지금 고른 자리의 열쇠 · 위치 · 고른 글 (글 토막 = '파일:자리', 원고 칸 = '과:칸') */
+function fvMemoSpot() {
+  const u = fv.sel && fv.sel.unit;
+  const l = fv.ms && fv.ms.lessons[fv.lesson];
+  const ed = fv.ed ? ` · ${edName(fv.ed)}` : '';
+  if (u) return { key: `${u.f}:${u.s}`, where: `${l ? `${l.no}과 「${l.title}」` : '고른 글'}${ed}`, quote: String(u.t || '').replace(/\s+/g, ' ').slice(0, 120) };
+  const f = fv.sel && l && l.fields[fv.sel.fi];
+  if (f) return { key: `f:${l.no}:${fv.sel.fi}`, where: `${l.no}과 · ${f.label}${ed}`, quote: '' };
+  return null;
+}
+const fvMemoList = () => ((fv.project && Array.isArray(fv.project.memos)) ? fv.project.memos : []);
+function memoItem(m, withWhere) {
+  const when = m.at ? new Date(m.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  const who = m.name || String(m.by || '').split('@')[0] || '알 수 없음';
+  const mine = m.by && m.by === myEmail();
+  return `<li data-m="${esc(m.id)}">${withWhere ? `<div class="mm-where">${esc(m.where || '')}${m.quote ? ` · 「${esc(m.quote.slice(0, 40))}${m.quote.length > 40 ? '…' : ''}」` : ''}</div>` : ''}<div class="mm-text">${esc(m.text)}</div><div class="mm-meta"><span>${esc(who)} · ${esc(when)}</span>${mine ? '<button type="button" class="mm-del">지우기</button>' : ''}</div></li>`;
+}
+function renderFvMemos() {
+  const all = fvMemoList();
+  const spot = fvMemoSpot();
+  $('#fvMemoBox').hidden = !spot;
+  if (spot) $('#fvMemos').innerHTML = all.filter(m => m.key === spot.key).map(m => memoItem(m, false)).join('');
+  $('#fvMemoAll').hidden = !all.length;
+  $('#fvMemoAllSum').textContent = `이 책의 메모 ${all.length}개`;
+  $('#fvMemoAllList').innerHTML = all.slice().reverse().map(m => memoItem(m, true)).join('');
+}
+let fvMemoBusy = false;
+$('#fvMemoSave').addEventListener('click', async () => {
+  const spot = fvMemoSpot();
+  const text = $('#fvMemoText').value.trim();
+  if (!spot || !text || fvMemoBusy || !fv.id) return;
+  const id = fv.id;
+  fvMemoBusy = true; $('#fvMemoSave').disabled = true; $('#fvMemoSave').textContent = '남기는 중…';
+  const vs = (fv.project && fv.project._meta && fv.project._meta.viewers) || [];
+  const name = (vs.find(v => v.email === myEmail()) || {}).name || '';
+  try {
+    const p = await sb.memos.add(id, { ...spot, text, name });
+    if (fv.id === id && p && p.id === id) { fv.project = p; $('#fvMemoText').value = ''; renderFvMemos(); toast('메모를 남겼어요. 팀 모두에게 보여요.', 3000); }
+  } catch (e) { toast(`메모를 남기지 못했어요: ${errText(e)}`, 6000); }
+  finally { fvMemoBusy = false; $('#fvMemoSave').disabled = false; $('#fvMemoSave').textContent = '메모 남기기'; }
+});
+for (const box of ['#fvMemos', '#fvMemoAllList']) {
+  $(box).addEventListener('click', async (e) => {
+    const b = e.target.closest('.mm-del'); if (!b || !fv.id) return;
+    const li = b.closest('li[data-m]'); const id = fv.id;
+    if (!confirm('이 메모를 지울까요?')) return;
+    try { const p = await sb.memos.remove(id, li.dataset.m); if (fv.id === id && p && p.id === id) { fv.project = p; renderFvMemos(); } }
+    catch (err) { toast(`메모를 지우지 못했어요: ${errText(err)}`, 6000); }
+  });
 }
 /** Claude 부탁 칸 아래 한 줄 안내 (msg 없으면 지운다) */
 function askErr(pre, msg) {
@@ -1134,7 +1198,7 @@ async function pollFv() {
     const by = r.project._meta && r.project._meta.updatedBy;
     const changed = r.project._meta.rev > p._meta.rev;
     fv.project = r.project;
-    renderFvPeople();
+    renderFvPeople(); renderFvMemos();
     if (!changed || !by || by.email === myEmail()) return;
     toast(`${by.name} 님이 고친 내용을 받았어요.`, 4000);
     if (!fv.ms) return;

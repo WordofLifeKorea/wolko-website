@@ -1177,7 +1177,9 @@ ipcMain.handle('manuscript:open', async (_e, { id }) => {
       const first = info.outputs.find(o => o.name === eds[0].ed);
       return {
         ok: true, kind: 'text', project, folder, sourceVersion: info.html ? undefined : sourceVersion(info, folder), stale: info.stale, edited: msEdited(project), missed: textMissed(project, info),
-        editions: eds.map(e => ({ ed: e.ed, label: e.label })), lessons: info.html ? H.lessonsOf(first ? first.html : '') : M.heroes(first ? first.html : ''), html: !!info.html, bookCover: !!info.coverRel,
+        editions: eds.map(e => ({ ed: e.ed, label: e.label })), lessons: info.html ? H.lessonsOf(first ? first.html : '') : M.heroes(first ? first.html : ''), html: !!info.html,
+        // HTML 책은 판마다 과가 다르다 (예: 12과 판과 4과 판이 한 책에) — 왼쪽 과 목록이 고른 판을 따르게
+        lessonsBy: info.html ? Object.fromEntries(eds.map(e => { const o = info.outputs.find(x => x.name === e.ed); return [e.ed, o ? H.lessonsOf(o.html) : []]; })) : null, bookCover: !!info.coverRel,
         // HTML 책의 「결정 필요」(data-review) 수: 판마다
         reviews: info.html ? Object.fromEntries(info.outputs.map(o => [o.name, H.reviewsOf(o.html).length])) : null,
         reviewNote: info.html ? await reviewNote(folder, info) : '',
@@ -2028,6 +2030,27 @@ function neighbours(project, blockId) {
   return { before: i > 0 ? (all[i - 1].ko || all[i - 1].src) : '', after: i >= 0 && i < all.length - 1 ? (all[i + 1].ko || all[i + 1].src) : '' };
 }
 
+// ── 팀 메모 (사용자 2026-12-30): 글은 그대로 두고 생각만 남긴다. 책(project.memos)에 저장돼 팀 모두가 본다. Claude 에게 가지 않는다
+const MEMO_MAX = 500;
+ipcMain.handle('memo:add', (_e, { id, key, where, quote, text, name }) => {
+  needLogin();
+  const t = String(text || '').trim().slice(0, 2000);
+  if (!t) return shelf.current(id);
+  const m = { id: newCid(), key: String(key || '').slice(0, 200), where: String(where || '').slice(0, 200), quote: String(quote || '').slice(0, 300), text: t, by: readSettings().email || '', name: String(name || '').slice(0, 60), at: new Date().toISOString() };
+  return shelf.update(id, (p) => {
+    p.memos = Array.isArray(p.memos) ? p.memos : [];
+    p.memos.push(m);
+    if (p.memos.length > MEMO_MAX) p.memos.splice(0, p.memos.length - MEMO_MAX);
+  });
+});
+ipcMain.handle('memo:remove', (_e, { id, memoId }) => {
+  needLogin();
+  return shelf.update(id, (p) => {
+    const before = Array.isArray(p.memos) ? p.memos.length : 0;
+    p.memos = (p.memos || []).filter(m => m.id !== memoId);
+    if (p.memos.length === before) return false;
+  });
+});
 ipcMain.handle('comment:add', (_e, { id, blockId, note }) => {
   needLogin();
   const payload = { blockId, note: String(note || '').trim().slice(0, 2000), cid: newCid(), at: new Date().toISOString() };
