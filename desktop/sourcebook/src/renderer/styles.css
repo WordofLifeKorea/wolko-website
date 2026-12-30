@@ -665,3 +665,6 @@ body.simple .book .pick { display: none; }
 .fv-memos li.done { background: #f3f1ec; }
 .fv-memos li.done .mm-text { color: var(--muted, #8a7f72); text-decoration: line-through; }
 .fv-memos li .mm-donewho { margin-top: 2px; color: #2f7a4f; font-size: 11.5px; font-weight: 600; }
+#fvMemoAllList li { cursor: pointer; }
+#fvMemoAllList li:hover { border-color: #c9a94a; box-shadow: 0 1px 4px rgba(120, 90, 20, .12); }
+#fvMemoAllList li .mm-where::after { content: ' ↗'; color: #b08a1e; }

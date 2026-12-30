@@ -851,12 +851,15 @@ $('#fvEds').addEventListener('click', async (e) => {
   if (b.dataset.pdf) { showFvPdf(b.dataset.pdf); return; }
   if (!b.dataset.ed || (fv.ed === b.dataset.ed && !$('#fvPreview').hidden)) return;
   if (!(await fvReady())) return;
-  fv.ed = b.dataset.ed; fv.pdfPath = null; fv.scrollY = 0;
+  await fvSwitchEd(b.dataset.ed);
+});
+async function fvSwitchEd(ed) {
+  fv.ed = ed; fv.pdfPath = null; fv.scrollY = 0;
   if (edLessons()) { fv.lesson = 0; fv.sel = null; fv.proposal = null; renderFvLessons(); renderFvSide(); }
   renderFvEditable();
   renderFvEds(); renderFvFiles();
   await refreshFvPreview();
-});
+}
 
 // 과 목록 · 원고 칸
 /** data-review 값의 사유 (앞의 「결정 필요:」는 뗀다 — lib/htmlbook.js reviewReason 과 같게) */
@@ -1011,7 +1014,7 @@ function fvMemoSpot() {
   const u = fv.sel && fv.sel.unit;
   const l = fv.ms && fv.ms.lessons[fv.lesson];
   const ed = fv.ed ? ` · ${edName(fv.ed)}` : '';
-  if (u) return { key: `${u.f}:${u.s}`, where: `${l ? `${l.no}과 「${l.title}」` : '고른 글'}${ed}`, quote: String(u.t || '').replace(/\s+/g, ' ').slice(0, 120) };
+  if (u) return { key: `${u.f}:${u.s}`, ed: fv.ed || '', dataId: fv.selDataId || '', where: `${l ? `${l.no}과 「${l.title}」` : '고른 글'}${ed}`, quote: String(u.t || '').replace(/\s+/g, ' ').slice(0, 120) };
   const f = fv.sel && l && l.fields[fv.sel.fi];
   if (f) return { key: `f:${l.no}:${fv.sel.fi}`, where: `${l.no}과 · ${f.label}${ed}`, quote: '' };
   return null;
@@ -1053,6 +1056,35 @@ $('#fvMemoSave').addEventListener('click', async () => {
   } catch (e) { toast(`메모를 남기지 못했어요: ${errText(e)}`, 6000); }
   finally { fvMemoBusy = false; $('#fvMemoSave').disabled = false; $('#fvMemoSave').textContent = '메모 남기기'; }
 });
+// 「이 책의 메모」에서 메모를 누르면 그 글 자리로 간다 (사용자 2026-12-30): 판이 다르면 판을 바꾸고, 그 글을 골라 오른쪽에 연다
+async function fvJumpToMemo(memoId) {
+  const m = fvMemoList().find(x => x.id === memoId);
+  if (!m || !fv.ms || !fv.id) return;
+  let ed = m.ed && fv.ms.editions.includes(m.ed) ? m.ed : '';
+  if (!ed && m.where) ed = fv.ms.editions.find(e => m.where.endsWith(` · ${edName(e)}`)) || ''; // 예전 메모: 위치 글의 판 이름으로
+  if (ed && ed !== fv.ed) {
+    if (!(await fvReady())) return;
+    await fvSwitchEd(ed);
+  } else if ($('#fvPreview').hidden) { await refreshFvPreview(); }
+  // 새 판 책자가 다 뜰 때까지 (누름 처리도 그때 붙는다) 조금 기다린다
+  const want = `${fv.id}:${fv.ed}`;
+  let doc = null;
+  for (let i = 0; i < 100; i++) {
+    const d = $('#fvPreview').contentDocument;
+    if (d && d.readyState === 'complete' && d.body && d.body.dataset.fv === want) { doc = d; break; }
+    await new Promise(r => setTimeout(r, 100));
+  }
+  if (!doc) { toast('책자를 띄우는 중이에요. 잠시 뒤 다시 눌러 주세요.', 4000); return; }
+  await new Promise(r => setTimeout(r, 50));
+  let el = m.dataId ? doc.querySelector(`[data-id="${CSS.escape(m.dataId)}"]`) : null;
+  if (!el && m.quote) {
+    const q = normText(m.quote).slice(0, 40);
+    if (q) el = [...doc.querySelectorAll(isHtmlMs() ? '[data-id]' : 'p, li, h1, h2, h3, h4, td')].find(x => normText(x.textContent).startsWith(q)) || null;
+  }
+  if (!el) { toast('이 메모의 글을 지금 판에서 찾지 못했어요. 글이 바뀌었거나 다른 판의 글일 수 있어요.', 5000); return; }
+  el.scrollIntoView({ block: 'center' });
+  el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); // 누른 것처럼: 오른쪽에 그 글과 메모가 열린다
+}
 for (const box of ['#fvMemos', '#fvMemoAllList']) {
   $(box).addEventListener('change', async (e) => {
     const c = e.target.closest('.mm-done'); if (!c || !fv.id) return;
@@ -1065,7 +1097,14 @@ for (const box of ['#fvMemos', '#fvMemoAllList']) {
     renderFvMemos();
   });
   $(box).addEventListener('click', async (e) => {
-    const b = e.target.closest('.mm-del'); if (!b || !fv.id) return;
+    const b = e.target.closest('.mm-del');
+    if (!b) {
+      // 책 전체 목록에서 메모 글을 누르면 그 자리로 (체크 칸·지우기는 그대로)
+      const li = box === '#fvMemoAllList' && !e.target.closest('.mm-check') && e.target.closest('li[data-m]');
+      if (li) fvJumpToMemo(li.dataset.m);
+      return;
+    }
+    if (!fv.id) return;
     const li = b.closest('li[data-m]'); const id = fv.id;
     if (!confirm('이 메모를 지울까요?')) return;
     try { const p = await sb.memos.remove(id, li.dataset.m); if (fv.id === id && p && p.id === id) { fv.project = p; renderFvMemos(); } }
@@ -1873,6 +1912,7 @@ $('#fvPreview').addEventListener('load', () => {
     el.classList.add('fv-sel');
     const prefer = fvLessonOf(el);
     const id = fv.id;
+    fv.selDataId = idEl ? idEl.dataset.id : '';
     if (!(await fvReady())) return;
     const page = el.closest('.page');
     const r = await sb.manuscript.locate(id, el.textContent, prefer, page ? page.textContent : '', idEl ? idEl.dataset.id : undefined, fv.ed).catch(err => ({ ok: false, error: errText(err) }));
