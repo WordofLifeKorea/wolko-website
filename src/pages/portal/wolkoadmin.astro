@@ -1,9 +1,9 @@
 ---
-import { WINTER_CAMP_POLICY } from '../../../functions/lib/winterCampPolicy.js';
+import { WINTER_CAMP_POLICY, countsOnSubmit } from '../../../functions/lib/winterCampPolicy.js';
 import { getCollection } from 'astro:content';
 const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }) => ({
   id, title: data.title_ko, titleEn: data.title_en, dateKo: data.date_ko, dateEn: data.date_en,
-  capacity: data.capacity ?? null, startDate: data.start_date,
+  capacity: data.capacity ?? null, startDate: data.start_date, countsOnSubmit: countsOnSubmit(id),
 }));
 // Admin page — 별도 관리자 비밀번호 없이 포탈(/portal) 세션 토큰(포탈 멤버 누구나)으로 접속한다.
 // No BaseLayout; standalone page
@@ -270,7 +270,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         hubLoginTitle:'포탈 로그인이 필요합니다',
         hubLoginDesc:'캠프 관리자는 WOLKO 포탈 계정으로 접속합니다. 포탈에 로그인한 뒤 캠프 관리자 카드를 눌러 다시 접속해 주세요.',
         goToHubBtn:'포탈로 이동',
-        boardTitle:'캠프 현황판', boardFold:'접기', boardOpen:'펼치기', boardLegend:'확정 / 정원', boardStaff:'스태프', boardAll:'전체 캠프 명단 보기', boardCapUnset:'미정', boardApplied:'신청', boardFillFn: (n, cap)=>`정원 ${cap}명 가운데 ${n}명 확정`, campSearchPh:'이름, 교회, 연락처로 찾기', listTools:'관리', campTabsLabel:'신청 상태',
+        boardTitle:'캠프 현황판', boardFold:'접기', boardOpen:'펼치기', boardLegend:'찬 자리 / 정원', boardStaff:'스태프', boardAll:'전체 캠프 명단 보기', boardCapUnset:'미정', boardApplied:'신청', boardFillFn: (n, cap)=>`정원 ${cap}명 가운데 ${n}명 참`, campSearchPh:'이름, 교회, 연락처로 찾기', listTools:'관리', campTabsLabel:'신청 상태',
         tabConfirmed:'확정', tabDeposit:'예약금', tabPending:'대기', tabWaitlist:'예비', thAction:'처리', listGrade:'학년', listGender:'성별', listDate:'신청일',
         depositPaid:'예약금 확인', depositUnpaid:'예약금 전', capacityUnset:'정원 미정', tabEmpty:'이 상태의 신청이 없습니다.', campEmpty:'아직 신청이 없습니다.', campLoading:'불러오는 중…', searchAllCamps:'전체 캠프에서 찾기',
         seatsFn: (cap, left)=>`정원 ${cap}명, ${left}자리 남음`, appliedFn: n=>`신청 ${n}명`, seatsLeftFn: n=>`${n}자리 남음`, waitingFn: n=>`대기 ${n}건`,
@@ -382,7 +382,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
         hubLoginTitle:'Portal login required',
         hubLoginDesc:'Camp Manager now signs in with your WOLKO Portal account. Log in at the Portal, then open the Camp Manager card again.',
         goToHubBtn:'Go to Portal',
-        boardTitle:'Camps', boardFold:'Fold', boardOpen:'Unfold', boardLegend:'Confirmed / capacity', boardStaff:'Staff', boardAll:'View all camps together', boardCapUnset:'TBD', boardApplied:'Applied', boardFillFn: (n, cap)=>`${n} of ${cap} seats confirmed`, campSearchPh:'Search name, church or phone', listTools:'Tools', campTabsLabel:'Registration status',
+        boardTitle:'Camps', boardFold:'Fold', boardOpen:'Unfold', boardLegend:'Filled / capacity', boardStaff:'Staff', boardAll:'View all camps together', boardCapUnset:'TBD', boardApplied:'Applied', boardFillFn: (n, cap)=>`${n} of ${cap} seats filled`, campSearchPh:'Search name, church or phone', listTools:'Tools', campTabsLabel:'Registration status',
         tabConfirmed:'Confirmed', tabDeposit:'Deposit', tabPending:'Pending', tabWaitlist:'Waitlist', thAction:'Action', listGrade:'Grade', listGender:'Sex', listDate:'Applied',
         depositPaid:'Deposit paid', depositUnpaid:'No deposit yet', capacityUnset:'Capacity unset', tabEmpty:'No registrations in this status.', campEmpty:'No registrations yet.', campLoading:'Loading…', searchAllCamps:'Search all camps',
         seatsFn: (cap, left)=>`${left} of ${cap} seats left`, appliedFn: n=>`${n} applied`, seatsLeftFn: n=>`${n} seats left`, waitingFn: n=>`${n} pending`,
@@ -1039,7 +1039,8 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       const done = selectCamp(id);
       document.querySelector(`#campCards .camp-card[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }); // 줄을 새로 그렸으니 초점을 되돌린다
       const roster = document.querySelector('.camp-roster');
-      if (roster.getBoundingClientRect().top > window.innerHeight * 0.6) {
+      const top = roster.getBoundingClientRect().top;
+      if (top > window.innerHeight * 0.6 || top < 0) {
         roster.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       }
       return done;
@@ -1096,6 +1097,7 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
     let campLoadFailed = false;
     let campChoiceReady = false; // 신청 목록을 처음 불러온 뒤 한 번만 정한다
     function saveCampChoice() {
+      if (!campChoiceReady) return; // 불러오는 동안 누른 것 때문에 기억해 둔 캠프가 지워지지 않게
       try { localStorage.setItem(CAMP_CHOICE_KEY, JSON.stringify({ season: activeSeason, camp: activeCamp })); } catch (e) {}
     }
     function busiestCamp() {
@@ -1157,7 +1159,9 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
     function renderCampusTabs() {
       const wrap = document.getElementById('campusTabs');
       wrap.setAttribute('aria-label', adminLang === 'en' ? 'Campus' : '캠퍼스');
-      const countFor = campus => allRegs.filter(r => ADMIN_CAMP_IDS.has(r.campId) && r.registrationType !== 'staff' && (campus === 'all' || campusOf(r.campId) === campus)).reduce((sum, r) => sum + regHeadcount(r), 0);
+      // 고른 시즌만 센다(캠퍼스는 가리지 않고 세 단추 모두)
+      const seasonIds = new Set((activeSeason === 'all' ? CAMP_GROUPS : (SEASONS.find(s => s.id === activeSeason)?.groups || [])).flatMap(g => g.camps.map(c => c.id)));
+      const countFor = campus => allRegs.filter(r => seasonIds.has(r.campId) && r.registrationType !== 'staff' && (campus === 'all' || campusOf(r.campId) === campus)).reduce((sum, r) => sum + regSpots(r), 0);
       // 좁은 화면에서는 짧은 이름(평택·제주)으로 바꿔 세 단추가 한 줄에 들어가게 한다
       wrap.innerHTML = [['all', t('campusAll'), t('campusAll')], ['wolko', t('campusWolko'), t('campusShortWolko')], ['wolbi', t('campusWolbi'), t('campusShortWolbi')]].map(([id, label, short]) =>
         `<button type="button" class="campus-tab${id === activeCampus ? ' active' : ''}" data-campus="${id}" aria-pressed="${id === activeCampus}" aria-label="${esc(label)}" onclick="selectCampus('${id}')"><span class="campus-tab-long">${esc(label)}</span><span class="campus-tab-short">${esc(short)}</span>${campChoiceReady ? `<span class="campus-tab-count">${countFor(id)}</span>` : ''}</button>`).join('');
@@ -1295,14 +1299,21 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       return r.status === 'confirmed' || (r.status === undefined && r.confirmed === true);
     }
 
-    // 한 캠프(또는 여러 캠프)의 신청 인원 · 정원 · 남은 자리. 정원은 최종확정 인원만 센다
+    // 신청 즉시 자리를 세는 캠프(연합캠프). 기준은 functions/lib/campHeadcount.js 와 같다
+    const countsOnSubmit = campId => scheduledCamps.some(c => c.id === campId && c.countsOnSubmit);
+    // 신청 한 건이 차지하는 자리. 연합캠프의 단체는 이름이 다 들어오기 전에도 적어 낸 인원만큼 센다
+    function regSpots(r) {
+      const named = regHeadcount(r);
+      return r.registrationType === 'group' && countsOnSubmit(r.campId) ? Math.max(named, parseInt(r.groupCount, 10) || 0) : named;
+    }
+    // 한 캠프(또는 여러 캠프)의 신청 인원 · 정원 · 찬 자리 · 남은 자리. 찬 자리는 최종확정 인원이고, 연합캠프만 들어온 신청을 모두 센다
     function campNumbers(ids) {
       const camps = ADMIN_CAMP_GROUPS.flatMap(g => g.camps).filter(c => ids.has(c.id));
       const regs = allRegs.filter(r => ids.has(r.campId) && r.registrationType !== 'staff');
-      const people = list => list.reduce((sum, r) => sum + regHeadcount(r), 0);
+      const people = list => list.reduce((sum, r) => sum + regSpots(r), 0);
       const cap = !camps.length || camps.some(c => c.capacity == null) ? null : camps.reduce((sum, c) => sum + c.capacity, 0);
-      const confirmed = people(regs.filter(isConfirmedReg));
-      return { total: people(regs), confirmed, cap, left: cap == null ? null : Math.max(0, cap - confirmed), waitlist: people(regs.filter(r => regTab(r) === 'waitlist')), waiting: regs.filter(r => regTab(r) === 'pending').length };
+      const taken = people(regs.filter(r => countsOnSubmit(r.campId) || isConfirmedReg(r)));
+      return { total: people(regs), confirmed: people(regs.filter(isConfirmedReg)), taken, cap, left: cap == null ? null : Math.max(0, cap - taken), waitlist: people(regs.filter(r => regTab(r) === 'waitlist')), waiting: regs.filter(r => regTab(r) === 'pending').length };
     }
     function updateCardStats() {
       renderCampusTabs();
@@ -1315,10 +1326,10 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
       document.querySelectorAll('#campCards [data-nums]').forEach(el => {
         if (!campChoiceReady) { el.innerHTML = ''; return; }
         const n = campNumbers(new Set([el.dataset.nums]));
-        el.innerHTML = `<span class="camp-card-count"><strong>${n.confirmed}</strong> / ${n.cap ?? t('boardCapUnset')}</span>
+        el.innerHTML = `<span class="camp-card-count"><strong>${n.taken}</strong> / ${n.cap ?? t('boardCapUnset')}</span>
           <span class="camp-card-applied">${tt('appliedFn', n.total)}${n.waiting ? ` <b>${tt('waitingFn', n.waiting)}</b>` : ''}</span>
           ${n.cap == null ? '' : `<span class="camp-card-left">${tt('seatsLeftFn', n.left)}</span>
-          <span class="camp-card-bar" role="img" aria-label="${tt('boardFillFn', n.confirmed, n.cap)}"><i style="width:${n.cap ? Math.min(100, n.confirmed / n.cap * 100) : 0}%"></i></span>`}`;
+          <span class="camp-card-bar" role="img" aria-label="${tt('boardFillFn', n.taken, n.cap)}"><i style="width:${n.cap ? Math.min(100, n.taken / n.cap * 100) : 0}%"></i></span>`}`;
       });
     }
 
@@ -1485,8 +1496,10 @@ const adminSchedules = (await getCollection('camp_schedules')).map(({ id, data }
 
     // ── 현황판 접기 단추 · 명단 위 캠프 이름 ──
     function renderDash() {
-      document.getElementById('campCards').hidden = boardFolded || (campLoadFailed && !campChoiceReady); // 불러오지 못했으면 다시 불러오는 단추가 바로 보이게 줄을 감춘다
+      const loadFailed = campLoadFailed && !campChoiceReady;
+      document.getElementById('campCards').hidden = boardFolded || loadFailed; // 불러오지 못했으면 다시 불러오는 단추가 바로 보이게 줄을 감춘다
       const btn = document.getElementById('campBoardFold');
+      btn.hidden = loadFailed;
       btn.textContent = t(boardFolded ? 'boardOpen' : 'boardFold');
       btn.setAttribute('aria-expanded', String(!boardFolded));
       const search = document.getElementById('campSearch');

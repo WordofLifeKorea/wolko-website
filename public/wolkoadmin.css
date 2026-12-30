@@ -3169,6 +3169,7 @@ tbody tr.camp-tint.is-dedicated:hover td {
 .camp-board-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 :root:root :is(.camp-board-title, .camp-roster-name) { margin: 0; font-family: var(--f-sans); font-size: 21px; font-weight: 800; line-height: 1.3; letter-spacing: -0.02em; color: var(--ws-navy, #0b2430); word-break: keep-all; overflow-wrap: anywhere; }
 .camp-board-title { flex: 1 1 auto; min-width: 0; }
+:root:root:root:root .camp-board-head .camp-board-fold[hidden] { display: none !important; }
 :root:root:root:root .camp-board-head .camp-board-fold { flex: none; min-height: var(--wb-in-h, 36px) !important; }
 .camp-board .season-select { flex: 0 1 180px; min-width: 0; padding: 0 12px; border: 1px solid var(--ws-field, #cdd7dc); background: #fff; color: var(--text); font: 600 14px/1.4 var(--f-sans); cursor: pointer; }
 .camp-totals { display: grid; grid-template-columns: repeat(4, 1fr); margin: 16px 0 4px; }
