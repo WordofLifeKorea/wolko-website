@@ -5,7 +5,7 @@
  *
  * 금액은 두 가지로 나눠 센다.
  *  - 지금까지(now) : 회계가 확인한 돈만. 최종 확정된 신청의 참가비 + 예약금 확인된 신청의 예약금, 송금 처리까지 끝난 경비, 직접 입력한 내역
- *  - 모두 끝나면(all): 지금 신청한 사람(예비 제외)이 모두 완납하고, 승인되어 송금을 기다리는 경비까지 나갔을 때
+ *  - 최종 합계(all): 지금 신청한 사람(예비 제외)이 모두 완납하고, 승인되어 송금을 기다리는 경비까지 나갔을 때
  * 참가비는 신청 기록의 금액(할인 전 · 할인 · 할인 후)을 쓴다. 캠프의 실제 참가비와 맞는지 알 수 없는 기록은 넣지 않고 몇 건인지 알린다
  * (참가비가 정해지지 않은 캠프도 신청서가 기본 금액을 적어 두기 때문이다).
  */
@@ -92,8 +92,8 @@
   const T = {
     ko: {
       title: '캠프 재정', season: '시즌', allSeasons: '전체 시즌', loading: '불러오는 중…', failed: '재정 자료를 불러오지 못했습니다.', retry: '다시 불러오기', none: '이 시즌에는 캠프가 없습니다.',
-      income: '수입', spent: '지출', profit: '흑자', loss: '적자', even: '수입과 지출이 같음', now: '지금까지', all: '모두 끝나면', camp: '캠프', result: '손익',
-      basis: '「지금까지」는 회계가 입금을 확인한 돈과 이미 나간 돈입니다. 「모두 끝나면」은 지금 신청한 사람이 모두 완납하고 승인된 경비까지 나갔을 때입니다.',
+      income: '수입', spent: '지출', now: '지금까지', all: '최종 합계', camp: '캠프', result: '손익',
+      basis: '「지금까지」는 회계가 입금을 확인한 돈과 이미 나간 돈입니다. 「최종 합계」는 지금 신청한 사람이 모두 완납하고 승인된 경비까지 나갔을 때입니다.',
       fees: '참가비 (할인 전)', confirmedN: n => `확정 ${n}명`, applied: n => `신청 ${n}명`, discount: '장학금 · 할인', deposit: '예약금', depositN: n => `잔금 전 ${n}명`, included: '참가비에 포함', other: '기타 수입', otherSub: '직접 입력',
       incomeSum: '수입 합계', report: '경비 리포트', reportSub: n => `송금 전 ${n}건`, manual: '직접 입력한 지출', spentSum: '지출 합계', netSum: '남은 금액',
       parts: { early_bird: '얼리버드', sibling: '친구 · 가족 함께 참여', excellent_camper: '베스트 캠퍼', wolbi_syme: '월비 · SYME', early_registration: '미리 등록 할인', other: '그 밖의 할인' }, people: n => `${n}명`,
@@ -101,7 +101,7 @@
       unknownShort: n => `참가비를 알 수 없는 신청 ${n}건 제외`,
       noRegs: '홈페이지로 들어온 참가비 기록이 없습니다. 다른 신청서로 받은 참가비는 「직접 입력」에 수입으로 적어 주세요.',
       unknownDeposit: n => `예약금 확인 ${n}건은 예약금이 얼마인지 기록이 없어 「지금까지」에 넣지 않았습니다.`,
-      waitDeposit: m => `예약금에는 예비 신청자의 ${m}이 들어 있습니다. 「모두 끝나면」에는 넣지 않았습니다.`,
+      waitDeposit: m => `예약금에는 예비 신청자의 ${m}이 들어 있습니다. 「최종 합계」에는 넣지 않았습니다.`,
       onSite: n => `확정된 신청 가운데 ${n}건은 현장 결제입니다. 실제로 받았는지 확인해 주세요.`,
       reward: m => `성경 암송을 통과하면 돌려줄 장학금(최대 ${m})은 아직 빼지 않았습니다. 지급하면 「직접 입력」에 지출로 적어 주세요.`,
       reports: '경비 리포트에서 온 지출', reportsEmpty: '이 캠프로 정한 경비가 아직 없습니다.', paid: '송금 완료', unpaid: '송금 전', find: '경비 찾아 넣기', findClose: '닫기', take: '이 캠프에 넣기', drop: '빼기',
@@ -113,8 +113,8 @@
     },
     en: {
       title: 'Camp finances', season: 'Season', allSeasons: 'All seasons', loading: 'Loading…', failed: 'Could not load the finances.', retry: 'Try again', none: 'No camps this season.',
-      income: 'Income', spent: 'Spent', profit: 'Surplus', loss: 'Deficit', even: 'Break-even', now: 'So far', all: 'Expected', camp: 'Camp', result: 'Result',
-      basis: '“So far” is money accounting has confirmed and money already paid out. “Expected” assumes every current applicant pays in full and all approved expenses go out.',
+      income: 'Income', spent: 'Spent', now: 'So far', all: 'Final total', camp: 'Camp', result: 'Result',
+      basis: '“So far” is money accounting has confirmed and money already paid out. “Final total” assumes every current applicant pays in full and all approved expenses go out.',
       fees: 'Camp fees (before discounts)', confirmedN: n => `${n} confirmed`, applied: n => `${n} applied`, discount: 'Scholarships and discounts', deposit: 'Deposits', depositN: n => `${n} with balance due`, included: 'Included above', other: 'Other income', otherSub: 'Entered by hand',
       incomeSum: 'Total income', report: 'Expense reports', reportSub: n => `${n} not paid yet`, manual: 'Expenses entered by hand', spentSum: 'Total spent', netSum: 'Balance',
       parts: { early_bird: 'Early Bird', sibling: 'With friend or family', excellent_camper: 'Best Camper', wolbi_syme: 'WOLBI / SYME', early_registration: 'Early registration', other: 'Other discounts' }, people: n => `${n}`,
@@ -122,7 +122,7 @@
       unknownShort: n => `${n} with unknown fee left out`,
       noRegs: 'No fees were recorded through the website. Add fees collected elsewhere as income under “Entered by hand”.',
       unknownDeposit: n => `${n} deposit(s) have no recorded amount and are left out of “So far”.`,
-      waitDeposit: m => `Deposits include ${m} from the waitlist, which is not in “Expected”.`,
+      waitDeposit: m => `Deposits include ${m} from the waitlist, which is not in “Final total”.`,
       onSite: n => `${n} confirmed registration(s) pay on site. Please check the money was received.`,
       reward: m => `Bible memory awards (up to ${m}) are not subtracted yet. When paid, add them as an expense under “Entered by hand”.`,
       reports: 'From expense reports', reportsEmpty: 'No expenses are assigned to this camp yet.', paid: 'Paid out', unpaid: 'Not paid yet', find: 'Find expenses', findClose: 'Close', take: 'Add to this camp', drop: 'Take out',
@@ -145,7 +145,7 @@
     const won = n => t('won', n);
     const minus = n => (n ? '−' + won(n) : won(0));
     const signed = n => (n < 0 ? '−' : '') + won(Math.abs(n));
-    const verdict = n => t(n > 0 ? 'profit' : n < 0 ? 'loss' : 'even');
+    // 흑자는 초록, 적자는 빨강(앞에 −)으로만 보여 준다. 글자로는 적지 않는다
     const tone = n => (n < 0 ? 'is-loss' : n > 0 ? 'is-profit' : '');
     const btn = (act, label, data = '', cls = 'btn-print') => `<button type="button" class="${cls}" data-fin="${act}" ${data}>${esc(label)}</button>`;
     const flat = v => String(v ?? '').toLowerCase().replace(/[\s,]+/g, '');
@@ -221,9 +221,9 @@
       return `<dl class="fin-totals">
           <div><dt>${t('income')}</dt><dd>${won(sum('now', 'income'))}</dd></div>
           <div><dt>${t('spent')}</dt><dd>${won(sum('now', 'spent'))}</dd></div>
-          <div class="${tone(net)}"><dt>${verdict(net)}</dt><dd>${signed(net)}</dd></div>
+          <div class="${tone(net)}"><dt>${t('netSum')}</dt><dd>${signed(net)}</dd></div>
         </dl>
-        <p class="fin-later">${t('all')} <b class="${tone(later)}">${signed(later)} ${later ? verdict(later) : ''}</b></p>
+        <p class="fin-later">${t('all')} <b class="${tone(later)}">${signed(later)}</b></p>
         <table class="fin-camps">
           <thead><tr><th scope="col">${t('camp')}</th><th scope="col">${t('income')}</th><th scope="col">${t('spent')}</th><th scope="col">${t('now')}</th><th scope="col">${t('all')}</th></tr></thead>
           <tbody>${rows.map(([id, c]) => `<tr class="${id === S.camp ? 'is-on' : ''} ${empty(c) ? 'is-zero' : ''}">
@@ -247,7 +247,7 @@
         row(t('report'), unpaid ? t('reportSub', unpaid) : '', minus(c.now.report), minus(c.all.report)),
         row(t('manual'), '', minus(c.now.manual), minus(c.all.manual)),
         row(t('spentSum'), '', minus(c.now.spent), minus(c.all.spent), 'is-sum'),
-        `<tr class="is-net"><th scope="row">${t('netSum')}</th>${[c.now.net, c.all.net].map(n => `<td class="${tone(n)}">${signed(n)}<small>${verdict(n)}</small></td>`).join('')}</tr>`,
+        `<tr class="is-net"><th scope="row">${t('netSum')}</th>${[c.now.net, c.all.net].map(n => `<td class="${tone(n)}">${signed(n)}</td>`).join('')}</tr>`,
       ];
       const n = c.notes;
       const notes = [
