@@ -2043,6 +2043,16 @@ ipcMain.handle('memo:add', (_e, { id, key, where, quote, text, name }) => {
     if (p.memos.length > MEMO_MAX) p.memos.splice(0, p.memos.length - MEMO_MAX);
   });
 });
+// 메모가 말한 것을 고쳤으면 체크 (사용자 2026-12-30): 누가 언제 끝냈는지 남긴다. 다시 누르면 풀린다
+ipcMain.handle('memo:done', (_e, { id, memoId, done, name }) => {
+  needLogin();
+  const mark = done ? { by: readSettings().email || '', name: String(name || '').slice(0, 60), at: new Date().toISOString() } : null;
+  return shelf.update(id, (p) => {
+    const m = (p.memos || []).find(x => x.id === memoId);
+    if (!m || !!m.done === !!done) return false;
+    if (mark) m.done = mark; else delete m.done;
+  });
+});
 ipcMain.handle('memo:remove', (_e, { id, memoId }) => {
   needLogin();
   return shelf.update(id, (p) => {

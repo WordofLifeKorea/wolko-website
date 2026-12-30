@@ -108,6 +108,7 @@ contextBridge.exposeInMainWorld('sourcebook', {
   memos: {
     add: (id, m) => ipcRenderer.invoke('memo:add', { id, ...m }),
     remove: (id, memoId) => ipcRenderer.invoke('memo:remove', { id, memoId }),
+    done: (id, memoId, done, name) => ipcRenderer.invoke('memo:done', { id, memoId, done, name }),
   },
   comments: {
     add: (id, blockId, note) => ipcRenderer.invoke('comment:add', { id, blockId, note }),

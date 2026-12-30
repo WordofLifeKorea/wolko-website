@@ -1021,16 +1021,22 @@ function memoItem(m, withWhere) {
   const when = m.at ? new Date(m.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
   const who = m.name || String(m.by || '').split('@')[0] || '알 수 없음';
   const mine = m.by && m.by === myEmail();
-  return `<li data-m="${esc(m.id)}">${withWhere ? `<div class="mm-where">${esc(m.where || '')}${m.quote ? ` · 「${esc(m.quote.slice(0, 40))}${m.quote.length > 40 ? '…' : ''}」` : ''}</div>` : ''}<div class="mm-text">${esc(m.text)}</div><div class="mm-meta"><span>${esc(who)} · ${esc(when)}</span>${mine ? '<button type="button" class="mm-del">지우기</button>' : ''}</div></li>`;
+  const d = m.done;
+  const doneWho = d ? (d.name || String(d.by || '').split('@')[0]) : '';
+  const check = `<label class="mm-check" title="${d ? '완료 표시 풀기' : '고쳤으면 눌러 완료'}"><input type="checkbox" class="mm-done"${d ? ' checked' : ''} aria-label="작업 완료"></label>`;
+  return `<li data-m="${esc(m.id)}" class="${d ? 'done' : ''}">${check}<div class="mm-body">${withWhere ? `<div class="mm-where">${esc(m.where || '')}${m.quote ? ` · 「${esc(m.quote.slice(0, 40))}${m.quote.length > 40 ? '…' : ''}」` : ''}</div>` : ''}<div class="mm-text">${esc(m.text)}</div><div class="mm-meta"><span>${esc(who)} · ${esc(when)}</span>${mine ? '<button type="button" class="mm-del">지우기</button>' : ''}</div>${d ? `<div class="mm-donewho">완료 · ${esc(doneWho)}</div>` : ''}</div></li>`;
 }
 function renderFvMemos() {
   const all = fvMemoList();
   const spot = fvMemoSpot();
   $('#fvMemoBox').hidden = !spot;
-  if (spot) $('#fvMemos').innerHTML = all.filter(m => m.key === spot.key).map(m => memoItem(m, false)).join('');
+  // 아직 할 메모가 위, 끝낸 메모는 아래
+  const order = (list) => [...list.filter(m => !m.done), ...list.filter(m => m.done)];
+  if (spot) $('#fvMemos').innerHTML = order(all.filter(m => m.key === spot.key)).map(m => memoItem(m, false)).join('');
+  const done = all.filter(m => m.done).length;
   $('#fvMemoAll').hidden = !all.length;
-  $('#fvMemoAllSum').textContent = `이 책의 메모 ${all.length}개`;
-  $('#fvMemoAllList').innerHTML = all.slice().reverse().map(m => memoItem(m, true)).join('');
+  $('#fvMemoAllSum').textContent = `이 책의 메모 ${all.length}개${done ? ` · 완료 ${done}` : ''}`;
+  $('#fvMemoAllList').innerHTML = order(all.slice().reverse()).map(m => memoItem(m, true)).join('');
 }
 let fvMemoBusy = false;
 $('#fvMemoSave').addEventListener('click', async () => {
@@ -1048,6 +1054,16 @@ $('#fvMemoSave').addEventListener('click', async () => {
   finally { fvMemoBusy = false; $('#fvMemoSave').disabled = false; $('#fvMemoSave').textContent = '메모 남기기'; }
 });
 for (const box of ['#fvMemos', '#fvMemoAllList']) {
+  $(box).addEventListener('change', async (e) => {
+    const c = e.target.closest('.mm-done'); if (!c || !fv.id) return;
+    const li = c.closest('li[data-m]'); const id = fv.id;
+    const vs = (fv.project && fv.project._meta && fv.project._meta.viewers) || [];
+    const name = (vs.find(v => v.email === myEmail()) || {}).name || '';
+    c.disabled = true;
+    try { const p = await sb.memos.done(id, li.dataset.m, c.checked, name); if (fv.id === id && p && p.id === id) fv.project = p; }
+    catch (err) { toast(`완료 표시를 저장하지 못했어요: ${errText(err)}`, 6000); }
+    renderFvMemos();
+  });
   $(box).addEventListener('click', async (e) => {
     const b = e.target.closest('.mm-del'); if (!b || !fv.id) return;
     const li = b.closest('li[data-m]'); const id = fv.id;
