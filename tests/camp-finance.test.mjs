@@ -20,7 +20,7 @@ const winter = { id: 'w', fee: 550000, deposit: 50000 };
 const reg = (over = {}) => ({ campId: 'w', registrationType: 'individual', status: 'confirmed', scholarshipPolicyVersion: 'W', campFeeBase: 550000, scholarshipDiscountAmount: 0, depositAmount: 50000, ...over });
 const run = (camp, regs, expenses = [], entries = []) => compute(camp, { regs, expenses, entries, policies });
 
-test('지금까지: 확정은 할인 뺀 참가비, 예약금 확인은 예약금만 · 모두 끝나면: 예비를 뺀 신청 모두 완납', () => {
+test('지금까지: 확정은 할인 뺀 참가비, 예약금 확인은 예약금만 · 최종 합계: 예비를 뺀 신청 모두 완납', () => {
   const c = run(winter, [
     reg({ scholarshipDiscountAmount: 100000, scholarshipDiscounts: { early_bird: 1, sibling: 1, james_memory: 1 }, scholarshipDeferredReward: 100000 }),
     reg({ status: 'deposit' }), reg({ status: 'pending' }),
@@ -35,7 +35,7 @@ test('지금까지: 확정은 할인 뺀 참가비, 예약금 확인은 예약�
   assert.equal(c.notes.waitDeposit, 50000);
 });
 
-test('지출: 송금 완료만 지금까지, 승인된 경비는 모두 끝나면에 · 직접 입력한 수입과 지출은 양쪽 · 지운 내역은 빼고 센다', () => {
+test('지출: 송금 완료만 지금까지, 승인된 경비는 최종 합계에 · 직접 입력한 수입과 지출은 양쪽 · 지운 내역은 빼고 센다', () => {
   const c = run(winter, [reg()], [
     { campId: 'w', amount: 200000, paid: true }, { campId: 'w', amount: 300000, paid: false }, { campId: '', amount: 999, paid: true },
   ], [
