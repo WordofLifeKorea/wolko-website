@@ -1,3 +1,4 @@
+import { registrationSpots } from '../functions/lib/campHeadcount.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -44,8 +45,8 @@ test('인쇄 · CSV 는 찾기와 탭에 상관없이 고른 캠프 전체를 �
 });
 
 test('화면 글에 같은 이름이 두 번 없다 (뒤엣것이 앞엣것을 덮어쓴다)', () => {
-  for (const text of page.match(/campSwitch:'[\s\S]*?\n      \}/g)) {
-    for (const key of ['campEmpty', 'campLoading', 'tabEmpty', 'listTools']) assert.equal(text.match(new RegExp(`\\b${key}:`, 'g')).length, 1, key);
+  for (const text of page.match(/boardTitle:'[\s\S]*?\n      \}/g)) {
+    for (const key of ['boardTitle', 'campEmpty', 'campLoading', 'tabEmpty', 'listTools']) assert.equal(text.match(new RegExp(`\\b${key}:`, 'g')).length, 1, key);
   }
 });
 
@@ -81,4 +82,31 @@ test('상담 칸: 기록이 없으면 「미배정」만, 있으면 있는 것�
 
 test('불러오기 실패 안내에는 다시 불러오는 단추가 있다', () => {
   assert.match(page, /class="camp-retry"><button type="button" class="btn-print" onclick="retryLoad\(this\)">/);
+});
+
+test('현황판 숫자: 찬 자리는 확정 인원, 연합캠프만 들어온 신청을 적어 낸 인원까지 모두 센다', () => {
+  const group = (n, groupCount) => ({ registrationType: 'group', groupCount, participants: Array.from({ length: n }, () => ({ name: '예시' })) });
+  const regs = [
+    { campId: 'a', status: 'confirmed', ...group(3, 9) }, { campId: 'a', status: 'deposit' }, { campId: 'a', status: 'pending', ...group(4, 4) },
+    { campId: 'a', status: 'deposit', isWaitlist: true, ...group(5, 5) }, { campId: 'a', status: 'confirmed', registrationType: 'staff' },
+    { campId: 'b', status: 'confirmed' }, { campId: 'u', status: 'pending', ...group(0, 28) }, { campId: 'u', status: 'confirmed', ...group(5, 3) },
+  ];
+  const campNumbers = new Function('allRegs', 'ADMIN_CAMP_GROUPS', 'countsOnSubmit', `${['isConfirmedReg', 'regTab', 'regHeadcount', 'regSpots', 'campNumbers'].map(fn).join(';')}; return campNumbers;`)(
+    regs, [{ camps: [{ id: 'a', capacity: 10 }, { id: 'b', capacity: null }, { id: 'u', capacity: 70 }] }], id => id === 'u');
+  assert.deepEqual(campNumbers(new Set(['a'])), { total: 13, confirmed: 3, taken: 3, cap: 10, left: 7, waitlist: 5, waiting: 1 });
+  assert.deepEqual(campNumbers(new Set(['u'])), { total: 33, confirmed: 5, taken: 33, cap: 70, left: 37, waitlist: 0, waiting: 1 });
+  assert.equal(campNumbers(new Set(['b'])).left, null);
+  // 서버(공개 현황)가 세는 기준과 같아야 한다
+  for (const r of regs.filter(r => r.campId === 'u')) assert.equal(new Function('countsOnSubmit', `${fn('regHeadcount')};${fn('regSpots')};return regSpots;`)(() => true)(r), registrationSpots({ ...r, campId: '2027-unity-winter' }).total);
+});
+
+test('캠퍼스 단추의 숫자는 고른 시즌만 센다', () => {
+  assert.match(fn('renderCampusTabs'), /seasonIds\.has\(r\.campId\)/);
+});
+
+test('현황판은 화면 맨 위에 있고, 불러오기 전에는 0 을 보여주지 않는다', () => {
+  const wrap = page.indexOf('<div class="adm-wrap" data-wl-cards>');
+  assert.ok(page.indexOf('class="camp-board"') > wrap && page.indexOf('class="camp-board"') < page.indexOf('camp-roster" data-wl-card'));
+  assert.match(fn('updateCardStats'), /campChoiceReady \? n : '–'/);
+  assert.match(fn('updateCardStats'), /if \(!campChoiceReady\) \{ el\.innerHTML = ''; return; \}/);
 });
