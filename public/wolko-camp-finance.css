@@ -130,14 +130,15 @@
   .fin-camps :is(th, td):last-child { padding-right: var(--fin-x); }
   :root:root:root:root .fin-camps th button { font-size: 14px !important; }
 
-  .fin-statement :is(th, td) { padding-left: 10px; font-size: 14px; }
+  .fin-statement :is(th, td) { padding-left: 8px; font-size: 14px; }
+  .fin-statement td { font-size: 13px; }
   .fin-statement td:not(:first-child) { width: 1%; }
   .fin-statement td:first-child { width: auto; }
   .fin-statement th small, .fin-statement td .fin-in { display: block; margin: 0; font-size: 13px; }
   .fin-statement .is-part :is(th, td) { font-size: 13px; }
   .fin-statement .is-part th { padding-left: 10px; }
   .fin-statement .is-part th small { display: inline; margin-left: 4px; }
-  .fin-statement .is-net :is(th, td) { padding-top: 12px; font-size: 16px; }
+  .fin-statement .is-net :is(th, td) { padding-top: 12px; font-size: 15px; }
 
   .fin-line-main b, .fin-line-money b { font-size: 14px; }
   .fin-lines li { flex-wrap: wrap; gap: 6px 12px; }
