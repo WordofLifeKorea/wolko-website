@@ -1,0 +1,152 @@
+/* 캠프 관리자 「재정」 탭 (public/wolko-camp-finance.js) + 신청 현황 | 재정 화면 탭.
+   왼쪽 기준선은 신청 현황과 같이 PC 24px, 휴대폰 16px. */
+.adm-wrap[hidden] { display: none !important; }
+
+/* 화면 탭 */
+:root:root body .adm-views { padding-bottom: 0 !important; }
+:root:root body .adm-views:not([hidden]) ~ .adm-wrap { padding-top: 16px !important; }
+.adm-views-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--ws-line, #d6dee2); }
+:root:root:root:root .adm-views-tabs button { min-height: 44px !important; margin-bottom: -1px; padding: 8px 18px !important; border: 0 !important; border-bottom: 3px solid transparent !important; border-radius: 0 !important; background: none !important; color: #4a5f69 !important; font: 700 17px/1.4 var(--f-sans) !important; cursor: pointer; }
+:root:root:root:root .adm-views-tabs button[aria-selected="true"] { border-bottom-color: var(--ws-deep, #004f68) !important; color: var(--ws-deep, #004f68) !important; }
+.adm-views-tabs button:focus-visible { outline: 2px solid var(--ws-deep, #004f68); outline-offset: -2px; }
+
+.fin { --fin-x: 24px; color: var(--text); font-family: var(--f-sans); word-break: keep-all; }
+.fin[aria-busy="true"] .fin-line-act, .fin[aria-busy="true"] .fin-form-act { opacity: .5; pointer-events: none; }
+.fin-card { margin-bottom: 20px; padding: 18px var(--fin-x) 20px; border: 1px solid var(--ws-line, #d6dee2); border-radius: var(--ws-radius-sm, 8px); background: #fff; }
+.fin-detail { scroll-margin-top: 76px; }
+.fin-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; }
+:root:root .fin-head h2 { margin: 0; color: var(--ws-navy, #0b2430); font: 800 21px/1.3 var(--f-sans); letter-spacing: -0.02em; }
+:root:root .fin-head h3 { margin: 0; color: var(--ws-navy, #0b2430); font: 800 17px/1.4 var(--f-sans); letter-spacing: -0.01em; }
+.fin-head p { margin: 2px 0 0; color: #4a5f69; font-size: 14px; line-height: 1.5; }
+.fin .season-select { flex: 0 1 180px; min-width: 0; padding: 0 12px; border: 1px solid var(--ws-field, #cdd7dc); border-radius: var(--ws-radius-sm, 8px); background: #fff; color: var(--text); font: 600 14px/1.4 var(--f-sans); cursor: pointer; }
+.fin-state { padding: 24px 0 8px; color: #4a5f69; font-size: 15px; }
+.fin-state p { margin: 0 0 12px; }
+.fin-empty { margin: 12px 0 0; color: #4a5f69; font-size: 14px; line-height: 1.6; }
+.fin-hint { max-width: 70ch; margin: 12px 0 0; color: #4a5f69; font-size: 13px; line-height: 1.6; }
+.fin-orphan { margin: 16px 0 0; padding: 11px 14px; border-radius: var(--ws-radius-sm, 8px); background: #fdf3e1; color: #6b3d05; font-size: 14px; font-weight: 600; line-height: 1.55; }
+.fin .is-loss { color: #b3242f; }
+.fin .is-profit { color: #0b6b43; }
+
+/* 시즌 합계 */
+.fin-totals { display: grid; grid-template-columns: repeat(3, 1fr); margin: 16px 0 0; }
+.fin-totals > div { padding-left: 16px; border-left: 1px solid var(--ws-line, #d6dee2); }
+.fin-totals > div:first-child { padding-left: 0; border-left: 0; }
+.fin-totals dt { color: #4a5f69; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.fin-totals dd { margin: 0; color: var(--ws-navy, #0b2430); font-size: 26px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.fin-totals .is-loss :is(dt, dd) { color: #b3242f; }
+.fin-totals .is-profit :is(dt, dd) { color: #0b6b43; }
+.fin-later { margin: 10px 0 0; color: #4a5f69; font-size: 14px; }
+.fin-later b { margin-left: 6px; font-variant-numeric: tabular-nums; }
+
+/* 캠프별 표: 누르면 아래에 그 캠프의 내역 */
+.fin :is(th, td) { background: none; color: var(--text); font-family: var(--f-sans); letter-spacing: 0; text-transform: none; white-space: normal; }
+.fin thead, .fin thead tr { background: none; }
+.fin table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.fin-camps { margin-top: 18px; }
+.fin-camps :is(th, td) { padding: 10px 12px; border-bottom: 1px solid #e3e9ec; font-size: 15px; text-align: right; white-space: nowrap; }
+.fin .fin-camps tbody tr:last-child :is(th, td) { border-bottom: 1px solid #e3e9ec; }
+.fin-camps thead th { border-top: 1px solid var(--ws-line, #d6dee2); background: var(--ws-fill, #f3f7f9); color: #4a5f69; font-size: 13px; font-weight: 600; }
+.fin-camps :is(thead, tbody) th:first-child { text-align: left; white-space: normal; }
+.fin-camps tbody tr { position: relative; cursor: pointer; }
+.fin-camps tbody tr:hover { background: var(--ws-fill, #f3f7f9); }
+.fin-camps th small { display: block; color: #8a4b08; font-size: 13px; font-weight: 600; line-height: 1.45; }
+.fin-camps tbody tr.is-zero :is(td, b) { color: #5c707a; font-weight: 500; }
+.fin-camps tbody tr.is-on { background: #e6f0f3; }
+:root:root:root:root .fin-camps th button { display: block; width: 100%; min-height: 0 !important; height: auto !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; color: inherit !important; font: 700 15px/1.45 var(--f-sans) !important; text-align: left; white-space: normal; cursor: pointer; }
+/* 줄 전체가 눌리게 단추를 줄 크기로 넓힌다 */
+.fin-camps th button::after { content: ""; position: absolute; inset: 0; }
+.fin-camps th button:focus-visible { outline: none; }
+.fin-camps th button:focus-visible::after { outline: 2px solid var(--ws-deep, #004f68); outline-offset: -2px; }
+
+/* 캠프 하나의 수입 · 지출 표 */
+.fin-statement { margin-top: 14px; }
+.fin-statement :is(th, td) { padding: 9px 0 9px 16px; border-bottom: 1px solid #e3e9ec; font-size: 15px; font-weight: 500; line-height: 1.45; text-align: right; vertical-align: baseline; }
+.fin-statement :is(th, td):first-child { padding-left: 0; text-align: left; }
+.fin-statement td { width: 24%; white-space: nowrap; }
+.fin-statement thead th { padding-top: 0; color: #4a5f69; font-size: 13px; font-weight: 600; }
+.fin .fin-statement tbody tr:hover :is(th, td) { background: none; }
+.fin-statement small { color: #4a5f69; font-size: 13px; font-weight: 500; }
+.fin-statement th small { margin-left: 6px; }
+.fin-statement .is-part :is(th, td) { padding-top: 5px; padding-bottom: 5px; border-bottom: 0; color: #4a5f69; font-size: 14px; }
+.fin-statement .is-part th { padding-left: 16px; }
+.fin-statement .is-part + tr:not(.is-part) :is(th, td) { border-top: 1px solid #e3e9ec; }
+.fin-statement .is-sum :is(th, td) { border-bottom-color: #9fb0b9; font-weight: 800; }
+.fin-statement td.is-loss { color: #b3242f; }
+.fin-statement td.is-profit { color: #0b6b43; }
+.fin-statement td .fin-in { font-size: 13px; }
+.fin-statement .is-net :is(th, td) { padding-top: 14px; border-bottom: 0; font-size: 20px; font-weight: 800; }
+.fin-statement .is-net td small { display: block; color: inherit; font-weight: 700; }
+.fin-notes { margin: 8px 0 0; padding: 14px 0 0 18px; border-top: 1px solid var(--ws-line, #d6dee2); color: #3d525c; font-size: 14px; line-height: 1.6; }
+.fin-notes li + li { margin-top: 4px; }
+
+/* 내역 목록 */
+.fin-lines { margin: 8px 0 0; padding: 0; list-style: none; }
+.fin-lines li { display: flex; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid #e3e9ec; }
+.fin-lines li:last-child { border-bottom: 0; }
+.fin-line-main { flex: 1 1 auto; min-width: 0; }
+.fin-line-main b { display: block; font-size: 15px; font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+.fin-lines small { display: block; color: #4a5f69; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.fin-line-money { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.fin-line-money b { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.fin-line-act { display: flex; flex: none; gap: 6px; }
+.fin-lines .is-deleted .fin-line-main b, .fin-lines .is-deleted .fin-line-money b { color: #4a5f69; text-decoration: line-through; }
+.fin-trash { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ws-line, #d6dee2); }
+.fin-find { margin-top: 12px; padding: 14px 16px; border-radius: var(--ws-radius-sm, 8px); background: var(--ws-fill, #f3f7f9); }
+:root:root .fin-find .camp-search { width: 100%; max-width: 520px; border-radius: var(--ws-radius-sm, 8px); background: #fff; }
+
+/* 직접 입력 */
+.fin-form { display: grid; grid-template-columns: auto minmax(200px, 2fr) minmax(130px, 1fr) minmax(150px, 1fr); gap: 12px; align-items: end; margin-top: 12px; padding: 16px; border-radius: var(--ws-radius-sm, 8px); background: var(--ws-fill, #f3f7f9); }
+.fin-form :is(label > span, legend) { display: block; margin: 0 0 5px; padding: 0; color: #3d525c; font-size: 13px; font-weight: 600; line-height: 1.4; }
+.fin-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.fin-form fieldset label { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin-right: 14px; cursor: pointer; }
+.fin-form fieldset label > span { margin: 0; color: var(--text); font-size: 15px; }
+.fin-form input[type="radio"] { width: 18px; height: 18px; margin: 0; accent-color: var(--ws-deep, #004f68); }
+.fin-form input:not([type="radio"]) { box-sizing: border-box; width: 100%; min-width: 0; padding: 0 12px; border: 1px solid var(--ws-field, #cdd7dc); border-radius: var(--ws-radius-sm, 8px); background: #fff; color: var(--text); font: 500 16px/1.4 var(--f-sans); }
+.fin-form [name="amount"] { text-align: right; font-variant-numeric: tabular-nums; }
+.fin-f-note { grid-column: 1 / 3; }
+.fin-form-act { display: flex; grid-column: 3 / -1; justify-content: flex-end; gap: 8px; }
+
+@media (max-width: 760px) {
+  .fin { --fin-x: 16px; }
+  .adm-views-tabs button { flex: 1 1 0; }
+  .fin-card { padding-top: 14px; padding-bottom: 16px; }
+  .fin-totals { grid-template-columns: 1fr; gap: 4px; margin-top: 12px; }
+  .fin-totals > div { display: flex; align-items: baseline; justify-content: space-between; padding: 0; border: 0; }
+  .fin-totals dt { font-size: 15px; }
+  .fin-totals dd { font-size: 20px; }
+  .fin-totals > div:last-child { padding-top: 6px; border-top: 1px solid var(--ws-line, #d6dee2); }
+  .fin-totals > div:last-child dd { font-size: 24px; }
+  .fin-later { display: flex; justify-content: space-between; margin-top: 4px; }
+
+  /* 캠프별 표를 캠프마다 세 줄로: 이름과 지금 손익 / 수입과 앞으로의 손익 / 지출 */
+  .fin-camps thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fin-camps, .fin-camps tbody { display: block; }
+  .fin .fin-camps { width: auto; margin: 14px calc(var(--fin-x) * -1) 0; border-top: 1px solid var(--ws-line, #d6dee2); }
+  .fin-camps tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 11px var(--fin-x); border-bottom: 1px solid #e3e9ec; }
+  .fin .fin-camps tbody tr:nth-child(n) :is(th, td) { padding: 0; border: 0; font-size: 14px; }
+  .fin-camps tbody td:is(:nth-child(2), :nth-child(3), :nth-child(5)) { font-size: 13px !important; }
+  .fin-camps tbody td:nth-child(2) { grid-area: 2 / 1; text-align: left; }
+  .fin-camps tbody td:nth-child(3) { grid-area: 3 / 1; text-align: left; }
+  .fin .fin-camps tbody td:nth-child(4) { grid-area: 1 / 2; font-size: 15px; }
+  .fin-camps tbody .is-zero td:not(:nth-child(4)) { display: none; }
+  .fin-camps tbody td:nth-child(5) { grid-area: 2 / 2; }
+  .fin-camps tbody td:not(:nth-child(4))::before { content: attr(data-label) " "; color: #4a5f69; font-size: 13px; }
+
+  .fin-statement :is(th, td) { padding-left: 6px; font-size: 13px; }
+  .fin-statement th { font-size: 14px; }
+  .fin-statement td { width: 1%; }
+  .fin-statement th small, .fin-statement td .fin-in { display: block; margin: 0; font-size: 12px; }
+  .fin-statement .is-part :is(th, td) { font-size: 13px; }
+  .fin-statement .is-part th { padding-left: 8px; }
+  .fin-statement .is-part th small { display: inline; margin-left: 4px; }
+  .fin-statement .is-net :is(th, td) { font-size: 15px; }
+
+  .fin-lines li { flex-wrap: wrap; gap: 6px 12px; }
+  .fin-line-main { flex-basis: 55%; }
+  .fin-line-money { align-self: flex-start; }
+  .fin-line-act { flex-basis: 100%; justify-content: flex-end; }
+  .fin-find { padding: 12px; }
+  .fin-form { grid-template-columns: 1fr 1fr; padding: 14px 12px; }
+  .fin-form :is(fieldset, .fin-f-what, .fin-f-note, .fin-form-act) { grid-column: 1 / -1; }
+  .fin-form-act > * { flex: 1 1 0; justify-content: center; max-width: none; }
+}

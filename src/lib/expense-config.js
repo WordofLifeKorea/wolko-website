@@ -17,6 +17,10 @@ export const RETIRED_ACCOUNTS = ['Car Tax (8320)', 'SYME Program Event (8974)', 
 /** 예전 이름이면 새 이름으로, 지금 쓰는 값이 아니면 빈 값 */
 export const canonAccount = v => { const x = ACCOUNT_ALIASES[v] || v; return ACCOUNTS.includes(x) ? x : ''; };
 
+/** 캠프 경비로 보는 계정과목 · 출금 계좌 — 이 계정과목을 고르면 어느 캠프인지 함께 고르고, 캠프 관리자의 재정 탭이 그 캠프 지출로 뺀다 */
+export const CAMP_ACCOUNTS = ['Junior Camp (8040)'];
+export const CAMP_WITHDRAWS = ['junior-camp'];
+
 /**
  * 출금 계좌 — 승인자가 항목마다 "어느 계좌에서 나가는 돈인지" 확정한다. 화면에는 별칭만 보이고,
  * 계좌번호는 서버(functions/lib/expenseAccounts.js)에만 있으며 회계 담당자에게만 내려간다.

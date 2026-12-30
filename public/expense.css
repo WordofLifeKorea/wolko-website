@@ -1584,3 +1584,10 @@ a.ex-title:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offs
   .ex-wrap .ex-total-bar .ex-draft-status { flex: 0 1 auto; max-width: 54%; margin: 0; text-align: right; }
   .ex-wrap .ex-total-bar .ex-draft-status.is-conflict { max-width: none; text-align: left; }
 }
+
+/* 캠프 경비: 어느 캠프인지 고르는 줄 (Junior Camp 카테고리를 고른 항목만) */
+.ex-campline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; color: #4a5f69; font-size: 14px; font-weight: 600; }
+.ex-campline[hidden] { display: none; }
+:root:root body .ex-wrap .ex-row .ex-campline .ex-select { flex: 0 1 360px; min-width: 0; max-width: 100%; }
+@media (min-width: 641px) { .ex-campline { padding-left: 42px; } }
+@media (max-width: 640px) { :root:root body .ex-wrap .ex-row .ex-campline .ex-select { flex: 1 1 100%; width: 100%; } }

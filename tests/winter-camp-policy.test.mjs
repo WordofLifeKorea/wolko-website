@@ -140,7 +140,7 @@ test('other camps keep their original pricing', async () => {
 test('admin uses original application date for Early Bird and preserves old policies', () => {
   const source = readFileSync(new URL('../functions/api/admin/registrations.js', import.meta.url), 'utf8');
   const fn = source.match(/function winterQuoteForRegistration\(reg, values, spots\) \{[\s\S]*?\n\}/)[0];
-  const quoteFor = runInNewContext(`${fn}\nwinterQuoteForRegistration`, { WINTER_CAMP_POLICY: policy, winterCampQuote });
+  const quoteFor = runInNewContext(`${fn}\nwinterQuoteForRegistration`, { WINTER_CAMP_POLICY: policy, UNITY_CAMP_POLICY, winterCampQuote, unityCampQuote });
   const reg = { scholarshipPolicyVersion: policy.version, registeredAt: beforeDeadline };
   assert.equal(quoteFor(reg, { early_bird: 1 }, 1).campFeeFinal, 500000);
   assert.throws(() => quoteFor({ ...reg, registeredAt: '2026-11-05T00:00:00+09:00' }, { early_bird: 1 }, 1), /기한/);
