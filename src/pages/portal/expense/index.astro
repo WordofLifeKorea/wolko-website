@@ -21,7 +21,7 @@ const CFG_CAMPS = (await getCollection('camp_schedules')).filter(c => !/test/.te
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/expense.css?v=169">
+  <link rel="stylesheet" href="/expense.css?v=170">
   <link rel="stylesheet" href="/wolko-lang-toggle.css?v=2">
   <link rel="stylesheet" href="/wolko-rail.css?v=25">
   <link rel="stylesheet" href="/wolko-header.css?v=20">
@@ -70,7 +70,8 @@ const CFG_CAMPS = (await getCollection('camp_schedules')).filter(c => !/test/.te
     const wdName = id => { const a = WITHDRAW_ALL.find(x => x.id === id); return a ? (lang === 'en' ? a.en : a.ko) : ''; };
     // 캠프 경비: 이 카테고리를 고른 줄은 어느 캠프인지 고른다(끝난 지 넉 달이 안 된 캠프와 앞으로 열릴 캠프)
     const isCampRow = r => (CFG.CAMP_ACCOUNTS || []).includes(r.account);
-    const campName = id => { const c = (CFG.CAMPS || []).find(x => x.id === id); return c ? (lang === 'en' ? c.en : c.ko) : (id || ''); };
+    const CAMP_UNSURE = 'undecided';   // 어느 캠프인지 모르거나 여러 캠프가 함께 쓴 경비 — 회계가 재정 탭에서 정한다
+    const campName = id => { if (id === CAMP_UNSURE) return t('campUnsure'); const c = (CFG.CAMPS || []).find(x => x.id === id); return c ? (lang === 'en' ? c.en : c.ko) : (id || ''); };
     const campChoices = cur => (CFG.CAMPS || []).filter(c => c.id === cur || !c.start || Date.now() - Date.parse(c.start) < 120 * 864e5);
     const APPROVAL_ACCOUNTS = CFG.ACCOUNTS;                                 // 승인자가 확정할 수 있는 전체 목록(Other/Unknown 포함)
     /* ── 번역 사전 (한국어/English). 화면 문구는 전부 여기서만 관리 ── */
@@ -125,7 +126,7 @@ const CFG_CAMPS = (await getCollection('camp_schedules')).filter(c => !/test/.te
         cRestore: '이 리포트를 복구할까요?', tRestored: '복구했습니다.',
         noteTrashed: (n, d) => '삭제됨 — ' + n + ' · ' + d,
         campus_wolko: '평택', campus_jeju: '제주', mng: '관리', mngDone: '완료', delSel: n => `선택 삭제 (${n})`, delSelConfirm: n => `선택한 리포트 ${n}건을 삭제합니다. (삭제 보관함에 백업돼 복구할 수 있어요)`, autoSaved: '저장됨', btnTrashAll: '전체 비우기', cTrashAll: '지금 있는 모든 리포트를 삭제합니다.\n(백업되어 "삭제됨"에서 하나씩 복구할 수 있어요)\n\n계속하려면 "삭제"라고 입력하세요.', tTrashAll: n => n + '건을 삭제했어요.',
-        campWhich: '어느 캠프의 경비인가요?', campNone: '캠프 고르기',
+        campWhich: '어느 캠프의 경비인가요?', campNone: '캠프를 골라 주세요', campUnsure: '모르겠음 · 여러 캠프 공통 (회계가 정함)', campNeedAll: '어느 캠프의 경비인지 골라 주세요',
         catConfirm: '확인', catDone: '✓ 확인됨', catConfirmAll: '카테고리 모두 확인', wdPersonalAll: n => `개인 사역계좌 ${n}건 한번에 확인`, wdPersonalDone: '✓ 개인 사역계좌 모두 확인됨', catPick: '카테고리 선택', cfOpen: '펼치기', cfClose: '접기', wdLbl: '출금 계좌', wdPick: '출금 계좌 선택', catLbl: '카테고리', wdRecommend: '추천 출금 계좌', aMemoNeedPh: '승인 메모 (필수) — 어디에 쓰는 돈인지', wdNoteNeed: '“Others”는 승인 메모를 꼭 적어야 확인할 수 있어요.', wdShort: n => `출금: ${n}`, suggestedTag: '추천',
         catNeed: '모든 항목의 출금 계좌를 확인해야 승인할 수 있어요.', catDelegate: '카테고리 | 코드 회계 담당자에게 위임하기', catAuto: '✓ 위임됨', catDelegated: '✓ 카테고리 | 코드 회계 담당자에게 위임됨 (취소)', catDelegateNote: '“확인”하지 않은 항목은 자동으로 확인 처리되고, 그 항목의 카테고리 | 코드만 회계 담당자에게 위임돼요.', delegatedWait: '모든 항목의 코드를 선택하고 저장해야 송금 처리할 수 있어요.', catNeedAll: '모든 항목의 카테고리를 선택해 주세요.',
         catHint: '항목마다 출금 계좌를 고르고 “확인”을 눌러야 승인할 수 있어요. 메모가 있는 항목은 꼭 확인해 주세요. 코드(계정과목)는 회계 담당자가 마지막에 확인해요.',
@@ -186,7 +187,7 @@ const CFG_CAMPS = (await getCollection('camp_schedules')).filter(c => !/test/.te
         cRestore: 'Restore this report?', tRestored: 'Restored.',
         noteTrashed: (n, d) => 'Deleted — ' + n + ' · ' + d,
         campus_wolko: 'Pyeongtaek', campus_jeju: 'Jeju', mng: 'Manage', mngDone: 'Done', delSel: n => `Delete selected (${n})`, delSelConfirm: n => `Delete the ${n} selected report(s)? (They go to the deleted-items backup and can be restored.)`, autoSaved: 'Saved', btnTrashAll: 'Delete all', cTrashAll: 'This deletes ALL current reports.\n(They are backed up and can be restored one by one from "Deleted")\n\nType DELETE to continue.', tTrashAll: n => n + ' report(s) deleted.',
-        campWhich: 'Which camp is this for?', campNone: 'Choose a camp',
+        campWhich: 'Which camp is this for?', campNone: 'Choose a camp', campUnsure: 'Not sure, or shared by camps (accounting decides)', campNeedAll: 'Please choose which camp each camp expense is for',
         catConfirm: 'Confirm', catDone: '✓ Confirmed', catConfirmAll: 'Confirm all categories', wdPersonalAll: n => `Confirm ${n} personal account item${n > 1 ? 's' : ''} at once`, wdPersonalDone: '✓ All personal account items confirmed', catPick: 'Select category', cfOpen: 'Expand', cfClose: 'Collapse', wdLbl: 'Withdrawal account', wdPick: 'Select withdrawal account', catLbl: 'Category', wdRecommend: 'Suggested account', aMemoNeedPh: 'Approver note (required) — what is it for?', wdNoteNeed: 'A note is required before you can confirm “Others”.', wdShort: n => `From: ${n}`, suggestedTag: 'suggested',
         catNeed: 'Confirm the withdrawal account of every item before approving.', catDelegate: 'Delegate categories to accounting', catAuto: '✓ Delegated', catDelegated: '✓ Delegated to accounting (cancel)', catDelegateNote: 'Items you have not confirmed are confirmed automatically, and only their category | code is delegated to accounting.', delegatedWait: 'Pick and save the code for every item before marking payment done.', catNeedAll: 'Pick a category for every item.',
         catHint: 'Pick the withdrawal account for every item and press Confirm before approving. Items with a memo must be confirmed. Accounting confirms the code (category) at the end.',
@@ -613,6 +614,12 @@ const CFG_CAMPS = (await getCollection('camp_schedules')).filter(c => !/test/.te
             <option value="" disabled hidden ${r.account ? '' : 'selected'}>${esc(t('catPick'))}</option>
             ${APPROVAL_ACCOUNTS.map(a => `<option value="${esc(a)}" ${r.account === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
           </select></span>
+          <label class="ex-campline" data-campline ${isCampRow(r) ? '' : 'hidden'}><span>${esc(t('campWhich'))}</span><select class="ex-select ${r.campId ? '' : 'is-empty'}" data-f="campId" aria-label="${esc(t('campWhich'))}">
+            <option value="" disabled hidden ${r.campId ? '' : 'selected'}>${esc(t('campNone'))}</option>
+            ${campChoices(r.campId).map(c => `<option value="${esc(c.id)}" ${r.campId === c.id ? 'selected' : ''}>${esc(campName(c.id))}</option>`).join('')}
+            ${r.campId && r.campId !== CAMP_UNSURE && campName(r.campId) === r.campId ? `<option value="${esc(r.campId)}" selected>${esc(r.campId)}</option>` : ''}
+            <option value="${CAMP_UNSURE}" ${r.campId === CAMP_UNSURE ? 'selected' : ''}>${esc(t('campUnsure'))}</option>
+          </select></label>
           <span class="ex-fld ex-fld-item"><span class="ex-mlab">${t('mlItem')}</span><input class="ex-input ex-item ${scanFilled(r, 'item')}" data-f="item" placeholder="${t('itemPh')}" value="${esc(r.item)}" maxlength="120"></span>
           <span class="ex-fld ex-fld-purpose ${r.ministryPurpose ? 'has-val' : ''}"><span class="ex-mlab">${t('mlPurpose')}</span><input class="ex-input ex-purpose" data-f="ministryPurpose" placeholder="${t('purposePh')}" value="${esc(r.ministryPurpose)}" maxlength="500"></span>
           ${form.rows.length > 1 ? `<button class="ex-x" data-act="del-row" data-i="${i}" aria-label="${t('delRow')}">×</button>` : '<span class="ex-x-space"></span>'}
@@ -624,10 +631,6 @@ const CFG_CAMPS = (await getCollection('camp_schedules')).filter(c => !/test/.te
           <label class="ex-btn sm ex-attach" title="${t('attachTitle')}">📎 ${t('attach')}${r.receipts.length ? ' ' + r.receipts.length : ''}<input type="file" data-f="receipt" accept="image/*,application/pdf" multiple hidden></label>
           <button class="ex-btn sm ex-more-btn" data-act="toggle-more" data-i="${i}" aria-expanded="${r.more}">${r.more ? t('less') : '<span class="ex-more-short">+ ' + t('moreShort') + '</span><span class="ex-more-txt">' + t('moreFieldsM') + '</span>'}</button>
         </div>
-        <label class="ex-campline" data-campline ${isCampRow(r) ? '' : 'hidden'}><span>${esc(t('campWhich'))}</span><select class="ex-select" data-f="campId" aria-label="${esc(t('campWhich'))}">
-          <option value="">${esc(t('campNone'))}</option>
-          ${campChoices(r.campId).map(c => `<option value="${esc(c.id)}" ${r.campId === c.id ? 'selected' : ''}>${esc(campName(c.id))}</option>`).join('')}
-        </select></label>
         ${scanLineHtml(r, i)}
         ${r.receipts.length ? `<div class="ex-receipts">${r.receipts.map((f, k) => `<span class="ex-chip"><span class="ex-chip-main" data-act="open-receipt" data-rid="${esc(form.editingId || '')}" data-fid="${esc(f.id)}" data-name="${esc(f.name)}" data-type="${esc(f.type)}">${thumbHtml(f)}${esc(f.name)}</span><button data-act="del-receipt" data-i="${i}" data-k="${k}" aria-label="${t('remove')}">×</button></span>`).join('')}</div>` : ''}
         <div class="ex-rateline" data-rateline ${isFx(r.currency) ? '' : 'hidden'}></div>
@@ -1881,6 +1884,8 @@ const CFG_CAMPS = (await getCollection('camp_schedules')).filter(c => !/test/.te
       const unchecked = form.rows.findIndex(r => r.scan && r.scan.state === 'check');
       if (unchecked >= 0) { toast(t('scanNeedCheck'), true); document.querySelector(`.ex-row[data-i="${unchecked}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
       if (form.rows.some(r => !APPROVAL_ACCOUNTS.includes(r.account))) { toast(t('catNeedAll'), true); return; }
+      const noCamp = form.rows.findIndex(r => isCampRow(r) && !r.campId);   // 캠프별 합계가 맞도록 캠프 경비는 캠프를 고르고 낸다
+      if (noCamp >= 0) { toast(t('campNeedAll'), true); const sel = document.querySelector(`.ex-row[data-i="${noCamp}"] [data-f="campId"]`); sel?.scrollIntoView({ block: 'center', behavior: 'smooth' }); sel?.focus({ preventScroll: true }); return; }
       const btn = $('fSubmit'); btn.disabled = true;
       try {
         const payload = {
@@ -2264,9 +2269,10 @@ const CFG_CAMPS = (await getCollection('camp_schedules')).filter(c => !/test/.te
           const line = rowEl.querySelector('[data-campline]');
           if (line) {
             line.hidden = !isCampRow(r);
-            if (isCampRow(r) && !r.campId) { r.campId = form.rows.slice(0, +rowEl.dataset.i).reverse().find(x => isCampRow(x) && x.campId)?.campId || ''; line.querySelector('select').value = r.campId; }   // 바로 위 캠프 경비와 같은 캠프를 먼저 골라 둔다
+            if (isCampRow(r) && !r.campId) { r.campId = form.rows.slice(0, +rowEl.dataset.i).reverse().find(x => isCampRow(x) && x.campId)?.campId || ''; const sel = line.querySelector('select'); sel.value = r.campId; sel.classList.toggle('is-empty', !r.campId); }   // 바로 위 캠프 경비와 같은 캠프를 먼저 골라 둔다
           }
         }
+        else if (f === 'campId') { r.campId = el.value; el.classList.remove('is-empty'); }
         else { r[f] = el.value; refreshComputed(); if (f === 'amount') refreshDupLines(); }
       }
       scheduleDraft();

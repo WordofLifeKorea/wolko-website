@@ -10,7 +10,8 @@
 :root:root:root:root .adm-views-tabs button[aria-selected="true"] { border-bottom-color: var(--ws-deep, #004f68) !important; color: var(--ws-deep, #004f68) !important; }
 .adm-views-tabs button:focus-visible { outline: 2px solid var(--ws-deep, #004f68); outline-offset: -2px; }
 
-.fin { --fin-x: 24px; color: var(--text); font-family: var(--f-sans); word-break: keep-all; }
+/* 숫자와 한글이 다른 글꼴로 섞이지 않게 재정 화면은 본문 글꼴 하나로 쓴다 */
+.fin { --f-sans: var(--f-body); --fin-x: 24px; color: var(--text); font-family: var(--f-sans); word-break: keep-all; }
 .fin[aria-busy="true"] .fin-line-act, .fin[aria-busy="true"] .fin-form-act { opacity: .5; pointer-events: none; }
 .fin-card { margin-bottom: 20px; padding: 18px var(--fin-x) 20px; border: 1px solid var(--ws-line, #d6dee2); border-radius: var(--ws-radius-sm, 8px); background: #fff; }
 .fin-detail { scroll-margin-top: 76px; }
@@ -23,20 +24,21 @@
 .fin-state p { margin: 0 0 12px; }
 .fin-empty { margin: 12px 0 0; color: #4a5f69; font-size: 14px; line-height: 1.6; }
 .fin-hint { max-width: 70ch; margin: 12px 0 0; color: #4a5f69; font-size: 13px; line-height: 1.6; }
-.fin-orphan { margin: 16px 0 0; padding: 11px 14px; border-radius: var(--ws-radius-sm, 8px); background: #fdf3e1; color: #6b3d05; font-size: 14px; font-weight: 600; line-height: 1.55; }
+.fin-orphan { margin: 14px 0 0; padding: 10px 14px; border-radius: var(--ws-radius-sm, 8px); background: #fdf3e1; color: #6b3d05; font-size: 14px; font-weight: 500; line-height: 1.55; }
+.fin-basis { margin-top: 14px; }
+.fin-basis summary { width: fit-content; padding: 4px 0; color: #4a5f69; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; list-style: none; cursor: pointer; }
+.fin-basis summary::-webkit-details-marker { display: none; }
+.fin-basis .fin-hint { margin-top: 4px; }
+.fin-quiet { margin-top: 12px; }
 .fin .is-loss { color: #b3242f; }
 .fin .is-profit { color: #0b6b43; }
 
-/* 시즌 합계 */
-.fin-totals { display: grid; grid-template-columns: repeat(3, 1fr); margin: 16px 0 0; }
-.fin-totals > div { padding-left: 16px; border-left: 1px solid var(--ws-line, #d6dee2); }
-.fin-totals > div:first-child { padding-left: 0; border-left: 0; }
+/* 시즌 합계: 네 금액을 같은 크기로. PC 는 한 줄, 휴대폰은 두 칸씩 */
+.fin-totals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 16px; margin: 14px 0 0; }
 .fin-totals dt { color: #4a5f69; font-size: 13px; font-weight: 600; line-height: 1.4; }
-.fin-totals dd { margin: 0; color: var(--ws-navy, #0b2430); font-size: 26px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.fin-totals dd { margin: 0; color: var(--ws-navy, #0b2430); font-size: 22px; font-weight: 700; line-height: 1.35; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fin-totals .is-loss dd { color: #b3242f; }
 .fin-totals .is-profit dd { color: #0b6b43; }
-.fin-later { margin: 10px 0 0; color: #4a5f69; font-size: 14px; }
-.fin-later b { margin-left: 6px; font-variant-numeric: tabular-nums; }
 
 /* 캠프별 표: 누르면 아래에 그 캠프의 내역 */
 .fin :is(th, td) { background: none; color: var(--text); font-family: var(--f-sans); letter-spacing: 0; text-transform: none; white-space: normal; }
@@ -50,7 +52,10 @@
 .fin-camps tbody tr { position: relative; cursor: pointer; }
 .fin-camps tbody tr:hover { background: var(--ws-fill, #f3f7f9); }
 .fin-camps th small { display: block; color: #8a4b08; font-size: 13px; font-weight: 600; line-height: 1.45; }
-.fin-camps tbody tr.is-zero :is(td, b) { color: #5c707a; font-weight: 500; }
+.fin-camps tbody td:nth-last-child(-n+2) { font-weight: 700; }
+.fin-camps tbody tr.is-zero td { color: #5c707a; font-weight: 500; }
+.fin-camps tbody td.is-loss { color: #b3242f; }
+.fin-camps tbody td.is-profit { color: #0b6b43; }
 .fin-camps tbody tr.is-on { background: #e6f0f3; }
 :root:root:root:root .fin-camps th button { display: block; width: 100%; min-height: 0 !important; height: auto !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; color: inherit !important; font: 700 15px/1.45 var(--f-sans) !important; text-align: left; white-space: normal; cursor: pointer; }
 /* 줄 전체가 눌리게 단추를 줄 크기로 넓힌다 */
@@ -63,6 +68,8 @@
 .fin-statement :is(th, td) { padding: 9px 0 9px 16px; border-bottom: 1px solid #e3e9ec; font-size: 15px; font-weight: 500; line-height: 1.45; text-align: right; vertical-align: baseline; }
 .fin-statement :is(th, td):first-child { padding-left: 0; text-align: left; }
 .fin-statement td { width: 24%; white-space: nowrap; }
+.fin-statement thead :is(th, td) { border-bottom: 0; }
+.fin-statement tbody tr:first-child :is(th, td) { border-top: 1px solid #e3e9ec; }
 .fin-statement thead th { padding-top: 0; color: #4a5f69; font-size: 13px; font-weight: 600; }
 .fin .fin-statement tbody tr:hover :is(th, td) { background: none; }
 .fin-statement small { color: #4a5f69; font-size: 13px; font-weight: 500; }
@@ -109,37 +116,31 @@
   .fin { --fin-x: 16px; }
   .adm-views-tabs button { flex: 1 1 0; }
   .fin-card { padding-top: 14px; padding-bottom: 16px; }
-  .fin-totals { grid-template-columns: 1fr; gap: 4px; margin-top: 12px; }
-  .fin-totals > div { display: flex; align-items: baseline; justify-content: space-between; padding: 0; border: 0; }
-  .fin-totals dt { font-size: 15px; }
-  .fin-totals dd { font-size: 20px; }
-  .fin-totals > div:last-child { padding-top: 6px; border-top: 1px solid var(--ws-line, #d6dee2); }
-  .fin-totals > div:last-child dd { font-size: 24px; }
-  .fin-later { display: flex; justify-content: space-between; margin-top: 4px; }
+  :root:root .fin-head h2 { font-size: 18px; }
+  :root:root .fin-head h3 { font-size: 16px; }
+  .fin-totals { grid-template-columns: 1fr 1fr; gap: 10px 12px; margin-top: 10px; }
+  .fin-totals dd { font-size: 18px; }
 
-  /* 캠프별 표를 캠프마다 세 줄로: 이름과 지금 손익 / 수입과 앞으로의 손익 / 지출 */
-  .fin-camps thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .fin-camps, .fin-camps tbody { display: block; }
-  .fin .fin-camps { width: auto; margin: 14px calc(var(--fin-x) * -1) 0; border-top: 1px solid var(--ws-line, #d6dee2); }
-  .fin-camps tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; padding: 11px var(--fin-x); border-bottom: 1px solid #e3e9ec; }
-  .fin .fin-camps tbody tr:nth-child(n) :is(th, td) { padding: 0; border: 0; font-size: 14px; }
-  .fin-camps tbody td:is(:nth-child(2), :nth-child(3), :nth-child(5)) { font-size: 13px !important; }
-  .fin-camps tbody td:nth-child(2) { grid-area: 2 / 1; text-align: left; }
-  .fin-camps tbody td:nth-child(3) { grid-area: 3 / 1; text-align: left; }
-  .fin .fin-camps tbody td:nth-child(4) { grid-area: 1 / 2; font-size: 15px; }
-  .fin-camps tbody .is-zero td:not(:nth-child(4)) { display: none; }
-  .fin-camps tbody td:nth-child(5) { grid-area: 2 / 2; }
-  .fin-camps tbody td:not(:nth-child(4))::before { content: attr(data-label) " "; color: #4a5f69; font-size: 13px; }
+  /* 캠프별 표: 이름 · 남은 금액 · 최종 합계 세 칸만. 수입과 지출은 눌러서 아래 내역에서 본다 */
+  .fin-camps .fin-wide { display: none; }
+  .fin .fin-camps { width: calc(100% + var(--fin-x) * 2); margin: 14px calc(var(--fin-x) * -1) 0; }
+  .fin-camps :is(th, td) { padding: 10px 0 10px 12px; font-size: 14px; vertical-align: baseline; }
+  .fin-camps thead th { padding-top: 7px; padding-bottom: 7px; }
+  .fin-camps :is(th, td):first-child { padding-left: var(--fin-x); }
+  .fin-camps :is(th, td):last-child { padding-right: var(--fin-x); }
+  :root:root:root:root .fin-camps th button { font-size: 14px !important; }
 
-  .fin-statement :is(th, td) { padding-left: 6px; font-size: 13px; }
-  .fin-statement th { font-size: 14px; }
-  .fin-statement td { width: 1%; }
-  .fin-statement th small, .fin-statement td .fin-in { display: block; margin: 0; font-size: 12px; }
+  .fin-statement :is(th, td) { padding-left: 8px; font-size: 14px; }
+  .fin-statement td { font-size: 13px; }
+  .fin-statement td:not(:first-child) { width: 1%; }
+  .fin-statement td:first-child { width: auto; }
+  .fin-statement th small, .fin-statement td .fin-in { display: block; margin: 0; font-size: 13px; }
   .fin-statement .is-part :is(th, td) { font-size: 13px; }
-  .fin-statement .is-part th { padding-left: 8px; }
+  .fin-statement .is-part th { padding-left: 10px; }
   .fin-statement .is-part th small { display: inline; margin-left: 4px; }
-  .fin-statement .is-net :is(th, td) { font-size: 15px; }
+  .fin-statement .is-net :is(th, td) { padding-top: 12px; font-size: 15px; }
 
+  .fin-line-main b, .fin-line-money b { font-size: 14px; }
   .fin-lines li { flex-wrap: wrap; gap: 6px 12px; }
   .fin-line-main { flex-basis: 55%; }
   .fin-line-money { align-self: flex-start; }

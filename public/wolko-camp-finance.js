@@ -92,8 +92,9 @@
   const T = {
     ko: {
       title: '캠프 재정', season: '시즌', allSeasons: '전체 시즌', loading: '불러오는 중…', failed: '재정 자료를 불러오지 못했습니다.', retry: '다시 불러오기', none: '이 시즌에는 캠프가 없습니다.',
-      income: '수입', spent: '지출', now: '지금까지', all: '최종 합계', camp: '캠프', result: '손익',
-      basis: '「지금까지」는 회계가 입금을 확인한 돈과 이미 나간 돈입니다. 「최종 합계」는 지금 신청한 사람이 모두 완납하고 승인된 경비까지 나갔을 때입니다.',
+      income: '수입', spent: '지출', now: '지금까지', all: '최종 합계', camp: '캠프',
+      basisAsk: '금액을 세는 기준', quiet: n => `아직 오간 돈이 없는 캠프 ${n}곳 보기`, quietHide: '오간 돈이 없는 캠프 접기',
+      basis: '「수입」, 「지출」, 「남은 금액」은 회계가 입금을 확인한 돈과 이미 나간 돈만 센 지금까지의 금액입니다. 「최종 합계」는 지금 신청한 사람이 모두 완납하고 승인된 경비까지 나갔을 때입니다.',
       fees: '참가비 (할인 전)', confirmedN: n => `확정 ${n}명`, applied: n => `신청 ${n}명`, discount: '장학금 · 할인', deposit: '예약금', depositN: n => `잔금 전 ${n}명`, included: '참가비에 포함', other: '기타 수입', otherSub: '직접 입력',
       incomeSum: '수입 합계', report: '경비 리포트', reportSub: n => `송금 전 ${n}건`, manual: '직접 입력한 지출', spentSum: '지출 합계', netSum: '남은 금액',
       parts: { early_bird: '얼리버드', sibling: '친구 · 가족 함께 참여', excellent_camper: '베스트 캠퍼', wolbi_syme: '월비 · SYME', early_registration: '미리 등록 할인', other: '그 밖의 할인' }, people: n => `${n}명`,
@@ -113,8 +114,9 @@
     },
     en: {
       title: 'Camp finances', season: 'Season', allSeasons: 'All seasons', loading: 'Loading…', failed: 'Could not load the finances.', retry: 'Try again', none: 'No camps this season.',
-      income: 'Income', spent: 'Spent', now: 'So far', all: 'Final total', camp: 'Camp', result: 'Result',
-      basis: '“So far” is money accounting has confirmed and money already paid out. “Final total” assumes every current applicant pays in full and all approved expenses go out.',
+      income: 'Income', spent: 'Spent', now: 'So far', all: 'Final total', camp: 'Camp',
+      basisAsk: 'How these are counted', quiet: n => `Show ${n} camps with no money yet`, quietHide: 'Hide camps with no money yet',
+      basis: '“Income”, “Spent” and “Balance” count only money accounting has confirmed and money already paid out so far. “Final total” assumes every current applicant pays in full and all approved expenses go out.',
       fees: 'Camp fees (before discounts)', confirmedN: n => `${n} confirmed`, applied: n => `${n} applied`, discount: 'Scholarships and discounts', deposit: 'Deposits', depositN: n => `${n} with balance due`, included: 'Included above', other: 'Other income', otherSub: 'Entered by hand',
       incomeSum: 'Total income', report: 'Expense reports', reportSub: n => `${n} not paid yet`, manual: 'Expenses entered by hand', spentSum: 'Total spent', netSum: 'Balance',
       parts: { early_bird: 'Early Bird', sibling: 'With friend or family', excellent_camper: 'Best Camper', wolbi_syme: 'WOLBI / SYME', early_registration: 'Early registration', other: 'Other discounts' }, people: n => `${n}`,
@@ -139,7 +141,7 @@
    */
   api.mount = function (ctx) {
     const RECENT = 'wolko-camp-finance-recent', FIND_MAX = 30;
-    const S = { data: null, failed: false, loading: false, season: null, camp: null, finding: false, query: '', form: null, dirty: false, trash: false, busy: false };
+    const S = { data: null, failed: false, loading: false, season: null, camp: null, finding: false, query: '', form: null, dirty: false, trash: false, quiet: false, busy: false };
     const t = (key, ...a) => { const v = (T[ctx.lang()] || T.ko)[key]; return typeof v === 'function' ? v(...a) : v; };
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const won = n => t('won', n);
@@ -212,26 +214,30 @@
       return ids;
     }
 
-    const cell = (label, value, cls = '') => `<td class="${cls}" data-label="${esc(label)}">${value}</td>`;
+    const cell = (value, cls = '') => `<td class="${cls}">${value}</td>`;
     function overview(ids) {
       const empty = c => !c.now.income && !c.now.spent && !c.all.income && !c.all.spent;
       const rows = ids.map(id => [id, numbers(id)]).sort((a, b) => empty(a[1]) - empty(b[1])); // 아직 오간 돈이 없는 캠프는 아래로
       const sum = (which, key) => rows.reduce((n, [, c]) => n + c[which][key], 0);
       const net = sum('now', 'net'), later = sum('all', 'net');
+      // 오간 돈이 없는 캠프는 접어 두고 단추로 편다. 고른 캠프와, 금액을 몰라 빠진 신청이 있는 캠프는 늘 보인다
+      const quiet = rows.filter(([id, c]) => empty(c) && id !== S.camp && !c.notes.unknownFee && !c.notes.unknownDeposit), folds = quiet.length > 1;
+      const shown = folds && !S.quiet ? rows.filter(r => !quiet.includes(r)) : rows;
       return `<dl class="fin-totals">
           <div><dt>${t('income')}</dt><dd>${won(sum('now', 'income'))}</dd></div>
           <div><dt>${t('spent')}</dt><dd>${won(sum('now', 'spent'))}</dd></div>
           <div class="${tone(net)}"><dt>${t('netSum')}</dt><dd>${signed(net)}</dd></div>
+          <div class="${tone(later)}"><dt>${t('all')}</dt><dd>${signed(later)}</dd></div>
         </dl>
-        <p class="fin-later">${t('all')} <b class="${tone(later)}">${signed(later)}</b></p>
         <table class="fin-camps">
-          <thead><tr><th scope="col">${t('camp')}</th><th scope="col">${t('income')}</th><th scope="col">${t('spent')}</th><th scope="col">${t('now')}</th><th scope="col">${t('all')}</th></tr></thead>
-          <tbody>${rows.map(([id, c]) => `<tr class="${id === S.camp ? 'is-on' : ''} ${empty(c) ? 'is-zero' : ''}">
+          <thead><tr><th scope="col">${t('camp')}</th><th scope="col" class="fin-wide">${t('income')}</th><th scope="col" class="fin-wide">${t('spent')}</th><th scope="col">${t('netSum')}</th><th scope="col">${t('all')}</th></tr></thead>
+          <tbody>${shown.map(([id, c]) => `<tr class="${id === S.camp ? 'is-on' : ''} ${empty(c) ? 'is-zero' : ''}">
             <th scope="row"><button type="button" data-fin="camp" data-id="${esc(id)}" aria-pressed="${id === S.camp}">${esc(ctx.campName(id))}</button>${c.notes.unknownFee ? `<small>${t('unknownShort', c.notes.unknownFee)}</small>` : ''}</th>
-            ${cell(t('income'), won(c.now.income))}${cell(t('spent'), won(c.now.spent))}
-            ${cell(t('now'), `<b class="${tone(c.now.net)}">${signed(c.now.net)}</b>`)}${cell(t('all'), `<span class="${tone(c.all.net)}">${signed(c.all.net)}</span>`)}
+            ${cell(won(c.now.income), 'fin-wide')}${cell(won(c.now.spent), 'fin-wide')}
+            ${cell(signed(c.now.net), tone(c.now.net))}${cell(signed(c.all.net), tone(c.all.net))}
           </tr>`).join('')}</tbody>
-        </table>`;
+        </table>
+        ${folds ? `<div class="fin-quiet">${btn('quiet', S.quiet ? t('quietHide') : t('quiet', quiet.length), `aria-expanded="${!!S.quiet}"`)}</div>` : ''}`;
     }
 
     function statement(c) {
@@ -317,7 +323,7 @@
           <div class="fin-head"><h2>${t('title')}</h2><select class="season-select" data-fin-season aria-label="${esc(t('season'))}"><option value="all">${t('allSeasons')}</option>${seasons.map(s => `<option value="${esc(s.id)}">${esc(ctx.seasonName(s))}</option>`).join('')}</select></div>
           ${ids.length ? overview(ids) : `<p class="fin-empty">${t('none')}</p>`}
           ${lost.length ? `<p class="fin-orphan">${esc(t('orphan', lost.length, won(lost.reduce((n, x) => n + x.amount, 0))))}</p>` : ''}
-          <p class="fin-hint">${t('basis')}</p>
+          <details class="fin-basis"><summary>${t('basisAsk')}</summary><p class="fin-hint">${t('basis')}</p></details>
         </section>${S.camp ? detail(numbers(S.camp)) : ''}`;
       ctx.el.querySelector('[data-fin-season]').value = S.season;
     }
@@ -333,6 +339,7 @@
       const { fin, id, report } = b.dataset, line = () => ({ action: 'assign', reportId: report, row: Number(b.dataset.row) });
       if (fin === 'retry') { ctx.reloadRegs(); load(); }
       else if (fin === 'camp') { if (id !== S.camp) { if (!mayLeave()) return; S.camp = id; S.trash = false; } render(); focus(`[data-fin="camp"][data-id="${CSS.escape(id)}"]`); if (matchMedia('(max-width: 760px)').matches) ctx.el.querySelector('.fin-detail').scrollIntoView({ block: 'start' }); }
+      else if (fin === 'quiet') { S.quiet = !S.quiet; render(); focus('[data-fin="quiet"]'); }
       else if (fin === 'form-open') { S.dirty = false; S.form = { id: '', campId: S.camp, kind: 'expense', title: '', amount: '', date: today(), note: '' }; render(); focus('[name="title"]'); }
       else if (fin === 'form-close') { S.form = null; S.dirty = false; render(); focus('[data-fin="form-open"]'); }
       else if (fin === 'edit') { const x = S.data.entries.find(v => v.id === id); if (x && mayLeave()) { S.form = { ...x }; render(); focus('[name="title"]'); ctx.el.querySelector('.fin-form').scrollIntoView({ block: 'nearest' }); } }

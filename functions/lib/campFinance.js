@@ -19,6 +19,10 @@ export const CAMP_ID = /^[A-Za-z0-9_-]{1,80}$/;
 export const canEditCampFinance = email => ACCOUNTANT_EMAILS.includes(email);
 export const canViewCampFinance = email => canEditCampFinance(email) || EXPENSE_ADMIN_EMAILS.includes(email);
 
+/** 리포트에 캠프를 고르는 칸이 생기기 전에 낸 캠프 경비는 모두 2027 겨울 월코 영어 캠프로 센다(2026-12-30 결정).
+ *  읽을 때만 붙이는 값이라 리포트는 그대로이고, 재정 탭에서 빼거나 다른 캠프에 넣은 연결이 늘 먼저다. */
+export const EARLIER_CAMP = { campId: '2027-wolko-winter', until: '2026-12-30T05:36:26.000Z' };
+
 /** 연결할 때의 내용. 리포트가 되돌아가 고쳐져 줄이 바뀌면 예전 연결을 다른 줄에 잘못 쓰지 않게 한다 */
 export const rowPrint = row => [Math.round(Number(row?.amountKrw) || 0), row?.when || '', String(row?.item || '').slice(0, 30)].join('|');
 
@@ -30,10 +34,12 @@ export function expenseRows(reports, links) {
     (rep.rows || []).forEach((row, i) => {
       const link = links.get(`${rep.id}:${i}`);
       const linked = link && link.p === rowPrint(row) ? link : null;
+      const campExpense = CAMP_ACCOUNTS.includes(row.account) || CAMP_WITHDRAWS.includes(row.withdrawAccount);
+      const earlier = campExpense && String(rep.submittedAt || '') <= EARLIER_CAMP.until ? EARLIER_CAMP.campId : '';
       out.push({
         reportId: rep.id, row: i, paid: rep.status === 'processed',
-        campId: linked ? linked.c || '' : row.campId || '',
-        campExpense: CAMP_ACCOUNTS.includes(row.account) || CAMP_WITHDRAWS.includes(row.withdrawAccount) || !!row.campId,
+        campId: linked ? linked.c || '' : (campExpense && row.campId) || earlier,   // 회계가 다른 카테고리로 바꾼 항목에 남은 캠프는 쓰지 않는다
+        campExpense,
         date: row.when || String(rep.submittedAt || '').slice(0, 10),
         item: row.item || '', purpose: row.ministryPurpose || '', source: row.source || '', account: row.account || '',
         title: row.project || rep.project || '', by: rep.submitterName || '', amount: Math.round(Number(row.amountKrw) || 0),
