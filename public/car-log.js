@@ -738,7 +738,6 @@
           if (entry.useType === 'personal' && entry.settle) toggle.querySelector('.log-line-tags').prepend(settleBadge(entry.settle.status));
           const kmLabel = kmText(entry);
           toggle.querySelector('.log-line-km').textContent = kmLabel;
-          if (kmLabel) toggle.classList.add('has-km');
           toggle.addEventListener('click', () => { if (openEntries.has(entry.id)) openEntries.delete(entry.id); else openEntries.add(entry.id); renderEntries(); });
           line.append(toggle);
           row.append(line);
