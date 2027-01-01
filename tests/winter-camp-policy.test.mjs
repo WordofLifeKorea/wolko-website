@@ -330,12 +330,13 @@ test('camp registration keeps how the family heard about WOLKO Camp (individual 
   assert.equal(JSON.parse([...church.store.entries()].find(([key]) => key.includes(':reg:'))[1]).referralSource, '교회');
 });
 
-test('연합캠프는 12월 23일 마감 뒤 서버가 새 신청을 받지 않고, 카드도 마감이다', async () => {
+test('연합캠프는 다시 열어 1월 22일 밤까지 받고, 그 뒤에는 서버가 새 신청을 받지 않는다', async () => {
   const id = '2027-unity-winter';
-  assert.equal(registrationState(id, Date.parse('2026-12-23T16:29:59+09:00')).state, 'open');
-  const closed = registrationState(id, Date.parse('2026-12-23T16:30:01+09:00'));
+  assert.equal(registrationState(id, Date.parse('2027-01-22T23:59:58+09:00')).state, 'open');
+  assert.equal(registrationState(id, Date.parse('2027-01-01T13:00:00+09:00')).state, 'open', '1월 1일 다시 열림');
+  const closed = registrationState(id, Date.parse('2027-01-23T00:00:01+09:00'));
   assert.equal(closed.state, 'gap'); assert.equal(closed.nextOpenAt, null);
-  const late = { campId: id, registrationType: 'group', groupCount: 5, participants: [], church: '늦은교회', referralSource: '교회', __now: '2026-12-23T17:00:00+09:00' };
+  const late = { campId: id, registrationType: 'group', groupCount: 5, participants: [], church: '늦은교회', referralSource: '교회', __now: '2027-01-23T09:00:00+09:00' };
   const { response, store } = await register(late);
   assert.notEqual(response.status, 200);
   assert.match((await response.json()).error, /^캠프 신청이 마감되었습니다\.$/);
