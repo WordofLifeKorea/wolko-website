@@ -48,11 +48,16 @@ import { REGISTRATION_WINDOWS, WINTER_CAMP_POLICY, usesWinterCampPolicy } from '
 // 겨울 영어캠프 카드의 '장학금' 줄 — 금액은 장학금 규칙(winterCampPolicy.js)에서 그대로 가져온다
 const WD = WINTER_CAMP_POLICY.discounts, won = n => (n / 10000) + '만원', usd = n => '₩' + n.toLocaleString('en-US');
 // [이름, 금액] — 이름과 금액을 따로 두어 한 줄에 이름은 왼쪽, 금액은 오른쪽에 나란히 (말 중간에서 줄이 바뀌지 않게)
+// 두 칸으로 나눈다: 할인 장학금 / 암송 · 시상. 암송은 '최대 2가지'에 들어가고 베스트 캠퍼만 별도다(서버 규칙: winterCamperScholarships)
 const SCHOLARSHIPS = [
-  { ko: ['얼리버드', '1차 신청 · 11월 4일까지'], en: ['Early Bird', 'Round 1 · until Nov 4'], amtKo: `${won(WD.early_bird.amount)} 할인`, amtEn: `${usd(WD.early_bird.amount)} off` },
-  { ko: ['친구 · 가족과 함께', ''], en: ['With a friend or family', ''], amtKo: `${won(WD.sibling.amount)} 할인`, amtEn: `${usd(WD.sibling.amount)} off` },
-  { ko: ['야고보서 1–5장 암송', '통과 시 캠프 후 환급'], en: ['Memorize James 1–5', 'paid back after camp'], amtKo: `${won(WD.james_memory.reward)} 환급`, amtEn: `${usd(WD.james_memory.reward)} back` },
-  { ko: ['베스트 캠퍼', '직전 캠프'], en: ['Best Camper', 'of the last camp'], amtKo: `${won(WD.excellent_camper.amount)} 할인`, amtEn: `${usd(WD.excellent_camper.amount)} off` },
+  { ko: '장학금', en: 'Scholarships', limit: true, items: [
+    { ko: ['얼리버드', '1차 신청 · 11월 4일까지'], en: ['Early Bird', 'Round 1 · until Nov 4'], amtKo: `${won(WD.early_bird.amount)} 할인`, amtEn: `${usd(WD.early_bird.amount)} off` },
+    { ko: ['친구 · 가족과 함께', ''], en: ['With a friend or family', ''], amtKo: `${won(WD.sibling.amount)} 할인`, amtEn: `${usd(WD.sibling.amount)} off` },
+  ] },
+  { ko: '암송 · 시상', en: 'Awards', limit: false, items: [
+    { ko: ['야고보서 1\u2060–\u20605장 암송', '통과 시 캠프 후 환급'], en: ['Memorize James 1–5', 'paid back after camp'], amtKo: `${won(WD.james_memory.reward)} 환급`, amtEn: `${usd(WD.james_memory.reward)} back` },
+    { ko: ['베스트 캠퍼', '직전 캠프'], en: ['Best Camper', 'of the last camp'], amtKo: `${won(WD.excellent_camper.amount)} 할인`, amtEn: `${usd(WD.excellent_camper.amount)} off` },
+  ] },
 ];
 import { isCrewClosedCamp } from '../../../functions/lib/staffCrew.js';   // 연합캠프는 크루 지원을 받지 않는다(서버와 같은 판단)
 
@@ -205,7 +210,7 @@ html, body { overflow-x: hidden; max-width: 100%; }
 .crp-sch-name { flex: 1 1 6em; min-width: 0; } /* 칸이 좁으면 이름을 글자마다 끊지 않고 금액을 아랫줄로 내린다 */
 .crp-sch-name small { display: block; margin-top: 1px; font-size: .82em; color: #6b7d86; }
 .crp-sch-amt { flex: none; white-space: nowrap; font-weight: 700; color: #004f68; }
-.crp-sch-note { font-size: .85em; color: #6b7d86; }
+.crp-sch-note { font-size: .88em; line-height: 1.6; color: #3d515b; word-break: keep-all; }
 .crp-reg-meta { display: flex; flex-direction: column; margin-bottom: 20px; }
 .crp-reg-meta-row {
   display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px; align-items: baseline;
@@ -1786,20 +1791,25 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
                               <span class="crp-reg-meta-value"><span class="wl-ko" set:html={metaHtml(d.deadline_ko)}></span><span class="wl-en" set:html={metaHtml(d.deadline_en)}></span></span>
                             </div>
                           )}
-                          {usesWinterCampPolicy(s.id) && (
+                          {usesWinterCampPolicy(s.id) && SCHOLARSHIPS.map((g) => (
                             <div class="crp-reg-meta-row">
-                              <span class="crp-reg-meta-label"><span class="wl-ko">장학금</span><span class="wl-en">Scholarships</span></span>
+                              <span class="crp-reg-meta-label"><span class="wl-ko">{g.ko}</span><span class="wl-en">{g.en}</span></span>
                               <span class="crp-reg-meta-value crp-reg-scholar">
-                                {SCHOLARSHIPS.map((x) => (
+                                {g.items.map((x) => (
                                   <span class="crp-sch-item">
                                     <span class="crp-sch-name"><span class="wl-ko">{x.ko[0]}{x.ko[1] && <small>{x.ko[1]}</small>}</span><span class="wl-en">{x.en[0]}{x.en[1] && <small>{x.en[1]}</small>}</span></span>
                                     <span class="crp-sch-amt"><span class="wl-ko">{x.amtKo}</span><span class="wl-en">{x.amtEn}</span></span>
                                   </span>
                                 ))}
-                                <span class="crp-sch-note"><span class="wl-ko">최대 두 가지까지 · 베스트 캠퍼는 별도</span><span class="wl-en">Up to two · Best Camper is extra</span></span>
+                                {g.limit && (
+                                  <span class="crp-sch-note">
+                                    <span class="wl-ko">최대 2가지 장학금 적용 가능 (암송 포함).<br />베스트 캠퍼는 별도로 적용 가능.</span>
+                                    <span class="wl-en">Up to 2 scholarships, James memorization included.<br />Best Camper can be added on top.</span>
+                                  </span>
+                                )}
                               </span>
                             </div>
-                          )}
+                          ))}
                         </div>
                         {(d.notes_ko || d.notes_en) && (
                           <p class="crp-reg-notes">
@@ -2061,20 +2071,25 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
                               <span class="crp-reg-meta-value"><span class="wl-ko" set:html={metaHtml(d.deadline_ko)}></span><span class="wl-en" set:html={metaHtml(d.deadline_en)}></span></span>
                             </div>
                           )}
-                          {usesWinterCampPolicy(s.id) && (
+                          {usesWinterCampPolicy(s.id) && SCHOLARSHIPS.map((g) => (
                             <div class="crp-reg-meta-row">
-                              <span class="crp-reg-meta-label"><span class="wl-ko">장학금</span><span class="wl-en">Scholarships</span></span>
+                              <span class="crp-reg-meta-label"><span class="wl-ko">{g.ko}</span><span class="wl-en">{g.en}</span></span>
                               <span class="crp-reg-meta-value crp-reg-scholar">
-                                {SCHOLARSHIPS.map((x) => (
+                                {g.items.map((x) => (
                                   <span class="crp-sch-item">
                                     <span class="crp-sch-name"><span class="wl-ko">{x.ko[0]}{x.ko[1] && <small>{x.ko[1]}</small>}</span><span class="wl-en">{x.en[0]}{x.en[1] && <small>{x.en[1]}</small>}</span></span>
                                     <span class="crp-sch-amt"><span class="wl-ko">{x.amtKo}</span><span class="wl-en">{x.amtEn}</span></span>
                                   </span>
                                 ))}
-                                <span class="crp-sch-note"><span class="wl-ko">최대 두 가지까지 · 베스트 캠퍼는 별도</span><span class="wl-en">Up to two · Best Camper is extra</span></span>
+                                {g.limit && (
+                                  <span class="crp-sch-note">
+                                    <span class="wl-ko">최대 2가지 장학금 적용 가능 (암송 포함).<br />베스트 캠퍼는 별도로 적용 가능.</span>
+                                    <span class="wl-en">Up to 2 scholarships, James memorization included.<br />Best Camper can be added on top.</span>
+                                  </span>
+                                )}
                               </span>
                             </div>
-                          )}
+                          ))}
                         </div>
                         {(d.notes_ko || d.notes_en) && (
                           <p class="crp-reg-notes">
@@ -2508,7 +2523,7 @@ body.lang-en .crp-modal-card .wl-en { display: block !important; }
               <span class="wl-ko">참가비는 1인 90,000원(지도교사 포함)이에요. 12월 15일 전에 등록하면 1인 10,000원 할인이 저절로 적용돼요. 예약금은 없어요.</span>
               <span class="wl-en">The camp fee is KRW 90,000 per person, leaders included. Register before December 15 and KRW 10,000 per person comes off automatically. There is no deposit.</span>
             </p>
-            <p id="crpWinterScholarshipNotice" hidden><span class="wl-ko">최대 두 항목까지 고를 수 있어요 (베스트 캠퍼는 별도, 중복 선택 가능). 단체도 똑같이 적용돼요. 암송 장학금은 캠프가 끝난 뒤 확인하고 지급하며, 참가비에서 미리 빼지 않아요.</span><span class="wl-en">Pick up to two options, and it works for groups too! Best Camper is a bonus and doesn't count toward the limit. The memorization reward is given after camp once we've checked, so it isn't taken off your fee upfront.</span></p>
+            <p id="crpWinterScholarshipNotice" hidden><span class="wl-ko">최대 2가지 장학금을 적용할 수 있어요 (암송 포함). 베스트 캠퍼는 별도로 적용할 수 있어요. 단체도 똑같이 적용돼요. 암송 장학금은 캠프가 끝난 뒤 확인하고 지급하며, 참가비에서 미리 빼지 않아요.</span><span class="wl-en">Pick up to 2 scholarships (James memorization included), and it works for groups too! Best Camper can be added on top. The memorization reward is given after camp once we've checked, so it isn't taken off your fee upfront.</span></p>
             <div class="crp-scholarship-options crp-unity-hide" id="crpScholarshipIndividual">
               <label class="crp-scholarship-option">
                 <input type="checkbox" name="scholarshipDiscount" value="wolbi_syme">
@@ -4001,8 +4016,8 @@ function crpSyncPerCamperUi() {
   var perCamperWrap = document.getElementById('crpCamperScholarships');
   if (perCamperWrap) perCamperWrap.hidden = !crpPerCamperMode();
   document.getElementById('crpWinterScholarshipNotice').innerHTML = crpPerCamperMode()
-    ? '<span class="wl-ko">캠퍼마다 장학금을 최대 두 개까지 고를 수 있어요 (베스트 캠퍼는 별도, 중복 선택 가능). 아래에서 학생별로 눌러 해당하는 장학금을 골라 주세요. 암송 장학금은 캠프가 끝난 뒤 확인하고 지급하며, 참가비에서 미리 빼지 않아요.</span><span class="wl-en">Each camper can have up to two scholarships (Best Camper is a bonus and does not count toward the limit). Tap each student below to select their scholarships. The memorization reward is given after camp once verified and is not deducted upfront.</span>'
-    : '<span class="wl-ko">최대 두 항목까지 고를 수 있어요 (베스트 캠퍼는 별도, 중복 선택 가능). 암송 장학금은 캠프가 끝난 뒤 확인하고 지급하며, 참가비에서 미리 빼지 않아요.</span><span class="wl-en">Pick up to two options. Best Camper is a bonus and doesn\'t count toward the limit. The memorization reward is given after camp once we\'ve checked, so it isn\'t taken off your fee upfront.</span>';
+    ? '<span class="wl-ko">캠퍼마다 최대 2가지 장학금을 적용할 수 있어요 (암송 포함). 베스트 캠퍼는 별도로 적용할 수 있어요. 아래에서 학생별로 눌러 해당하는 장학금을 골라 주세요. 암송 장학금은 캠프가 끝난 뒤 확인하고 지급하며, 참가비에서 미리 빼지 않아요.</span><span class="wl-en">Each camper can have up to 2 scholarships (James memorization included). Best Camper can be added on top. Tap each student below to select their scholarships. The memorization reward is given after camp once verified and is not deducted upfront.</span>'
+    : '<span class="wl-ko">최대 2가지 장학금을 적용할 수 있어요 (암송 포함). 베스트 캠퍼는 별도로 적용할 수 있어요. 암송 장학금은 캠프가 끝난 뒤 확인하고 지급하며, 참가비에서 미리 빼지 않아요.</span><span class="wl-en">Pick up to 2 scholarships (James memorization included). Best Camper can be added on top. The memorization reward is given after camp once we\'ve checked, so it isn\'t taken off your fee upfront.</span>';
 }
 function crpCamperRows() {
   return Array.from(document.querySelectorAll('#crpCamperScholarships .crp-gsch-row'));
@@ -4036,7 +4051,7 @@ function crpCamperRowHtml(index) {
   return '<details class="crp-gsch-row" data-index="' + index + '">' +
     '<summary><span class="crp-gsch-name"></span><span class="crp-gsch-summary"></span></summary>' +
     '<div class="crp-gsch-body">' +
-      '<div class="crp-gsch-title">' + (en ? 'Up to 2 scholarships (Best Camper is extra)' : '최대 2개 선택 (베스트 캠퍼는 별도)') + '</div>' +
+      '<div class="crp-gsch-title">' + (en ? 'Up to 2 scholarships, James memorization included. Best Camper can be added on top.' : '최대 2가지 장학금 적용 가능 (암송 포함). 베스트 캠퍼는 별도로 적용 가능') + '</div>' +
       '<div class="crp-gsch-options">' + keys.map(function(key) {
         var item = WINTER_CAMP_POLICY.discounts[key];
         var extra = item.reward ? (en ? ' (reward after camp)' : ' (종료 후 지급)') : ' (−' + (item.amount || 0).toLocaleString('ko-KR') + (en ? ' KRW)' : '원)');
